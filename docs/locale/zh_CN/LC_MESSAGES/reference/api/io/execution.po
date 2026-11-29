@@ -1911,3 +1911,7 @@ msgstr "所选具体实现的只读 eth 事实。"
 #: ../../../../../../docs/reference/api/io/execution.md:95
 msgid "Readonly eth_frames facts for one selected implementation."
 msgstr "所选具体实现的只读 eth_frames 事实。"
+
+#: ../../../../../../docs/reference/api/io/execution.md:95
+msgid "Private circular DMA halves are copied into immutable consumer slots."
+msgstr "驱动将私有循环 DMA 缓冲区的半区数据复制到交付后保持不变的消费槽。"
