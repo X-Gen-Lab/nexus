@@ -72,6 +72,7 @@ set(f1_adc_pad_modes ${f1_adc})
 list(REMOVE_ITEM f1_adc_pad_modes "internal-scan")
 nexus_controller_modes(f1_exti exti)
 nexus_controller_modes(f1_pwm pwm)
+nexus_controller_modes(f1_pwm_group pwm_group)
 nexus_controller_modes(f1_encoder encoder)
 nexus_controller_modes(f1_timer_capture timer_capture)
 nexus_controller_modes(f1_timer_pulse timer_pulse)
@@ -111,6 +112,7 @@ if(
     OR f1_adc_pad_modes
     OR f1_exti
     OR f1_pwm
+    OR f1_pwm_group
     OR f1_encoder
     OR f1_timer_capture
     OR f1_timer_pulse
@@ -152,6 +154,13 @@ endif()
 nexus_controller_modes(f1_uart4 uart UART4)
 if("irq-byte-event" IN_LIST f1_uart4)
     target_compile_definitions(nexus_soc_stm32f1 PRIVATE NEXUS_STM32F1_UART4=1)
+endif()
+nexus_controller_modes(f1_uart5 uart UART5)
+if("irq-byte-event" IN_LIST f1_uart5)
+    if(NOT NEXUS_EXACT_PART STREQUAL "STM32F103ZET6")
+        message(FATAL_ERROR "UART5 split-bank route requires exact F103ZE")
+    endif()
+    target_compile_definitions(nexus_soc_stm32f1 PRIVATE NEXUS_STM32F1_UART5=1)
 endif()
 if("irq-wire" IN_LIST f1_uart)
     # The resolver owns routing. Select only wire code present in this image.

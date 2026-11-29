@@ -36,6 +36,34 @@ nx_result_t nx_stm32f103rb_fault_capture(volatile nx_fault_record_t* record,
                                          uint32_t sequence, uint32_t reason,
                                          uint32_t exception_return);
 
+/** \brief Numeric evidence from a trusted pre-prologue exception entry. */
+typedef struct {
+    uintptr_t pointer;
+    uintptr_t writable_begin;
+    uintptr_t writable_end;
+} nx_stm32f103rb_fault_stack_t;
+
+/**
+ * \brief Capture SCB status and an independently bounded Cortex-M3 frame.
+ * \param[in,out] record: Aligned retained internal SRAM, disjoint from all
+ *           executing and interrupted stack storage.
+ * \param[in] sequence: Caller-owned identity for acknowledgement.
+ * \param[in] reason: Caller-owned raw diagnostic reason.
+ * \param[in] exception_return: EXC_RETURN saved before the C prologue.
+ * \param[in] stack: Raw pre-prologue SP selected by EXC_RETURN and the exact
+ *           writable stack allocation as a half-open SRAM interval.
+ * \return Legacy capture results. An overlapping admitted interval is INVALID.
+ * \note A frame is optional. Unproved bounds, a non-exception caller, an
+ *       unsupported EXC_RETURN or stacking faults preserve only raw status.
+ *       A published basic frame contains R0-R3, R12, LR, return PC and xPSR.
+ *       Only the selected MSP or PSP field is populated. The handler must
+ *       keep the numeric bounds authoritative and the stack readable through
+ *       capture. No exception vectors or reset policy are installed.
+ */
+nx_result_t nx_stm32f103rb_fault_capture_stacked(
+    volatile nx_fault_record_t* record, uint32_t sequence, uint32_t reason,
+    uint32_t exception_return, nx_stm32f103rb_fault_stack_t stack);
+
 #ifdef __cplusplus
 }
 #endif

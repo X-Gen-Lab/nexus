@@ -342,6 +342,9 @@
             "encoder": [
               "quadrature"
             ],
+            "pwm_group": [
+              "coherent-pwm"
+            ],
             "timer_pulse": [
               "one-pulse"
             ]
@@ -365,7 +368,8 @@
         },
         "PVD": {
           "modes": [
-            "pvd-level"
+            "pvd-level",
+            "pvd-events"
           ]
         },
         "CAN1": {
@@ -699,6 +703,31 @@
         }
       }
     },
+    "f103-ze-uart5": {
+      "controllers": {
+        "UART5": {
+          "kind": "uart",
+          "irq": [
+            "UART5_IRQn"
+          ],
+          "irq_numbers": {
+            "UART5_IRQn": 53
+          },
+          "pins": [
+            "PC12",
+            "PD2"
+          ],
+          "clock_domain": "apb1"
+        }
+      },
+      "modes": {
+        "UART5": {
+          "modes": [
+            "irq-byte-event"
+          ]
+        }
+      }
+    },
     "f103-ze-i2s2": {
       "controllers": {
         "I2S2": {
@@ -745,6 +774,8 @@
       "modes": {
         "SDIO": {
           "modes": [
+            "sdio-cmd52-poll",
+            "sdio-cmd53-read-poll",
             "sdio-mmc-poll",
             "sdio-poll",
             "sdio-poll-write",

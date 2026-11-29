@@ -24,4 +24,5 @@ nx_result_t nx_stm32f1_pvd_admit(const nx_stm32f1_pvd_t* port, uint8_t code);
 nx_result_t nx_stm32f1_pvd_prepare(nx_stm32f1_pvd_t* port, uint8_t code);
 /** \brief Restore inactive PLS and release the acquired PWR clock. */
 nx_result_t nx_stm32f1_pvd_close(nx_stm32f1_pvd_t* port);
+nx_result_t nx_stm32f1_pvd_level(const void* context, bool* high);
 #endif

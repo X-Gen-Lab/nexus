@@ -257,9 +257,13 @@ def describe(item, endpoint=None, *, public_class=None):
         limits.update(unit="ticks", max_transfer_units=65536)
     elif kind == "block":
         if item.options.protocol == "sdio":
-            limits.update(unit="bytes", unit_bytes=1,
-                          buffer_alignment=16 if item.mode == "sdio-dma" else 4,
-                          max_transfer_units=item.options.max_blocks * 2048)
+            if item.mode == "sdio-cmd53-read-poll":
+                limits.update(unit="bytes", unit_bytes=1, buffer_alignment=4,
+                              max_transfer_units=512)
+            elif item.mode != "sdio-cmd52-poll":
+                limits.update(unit="bytes", unit_bytes=1,
+                              buffer_alignment=16 if item.mode == "sdio-dma" else 4,
+                              max_transfer_units=item.options.max_blocks * 2048)
         else:
             limits.update(unit="blocks", unit_bytes=512,
                           buffer_alignment=16 if item.mode == "sdio-dma" else 4,

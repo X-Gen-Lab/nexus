@@ -13,6 +13,7 @@
 #include "nexus/soc/stm32f103rb_fault.h"
 
 static nx_fault_record_t sample;
+static uint32_t stack_probe[8];
 
 /** \brief Exercise observation from a known-good C execution path. */
 static bool check_record(void) {
@@ -23,9 +24,22 @@ static bool check_record(void) {
     }
     const uint32_t causes = nx_reset_cause();
     nx_reset_record_t boot;
-    return nx_reset_record_read(&sample, causes, &boot) == NX_SUCCESS &&
-           boot.reset_causes == causes && boot.has_fault &&
-           boot.fault.sequence == 1U && boot.fault.reason == reason;
+    if (nx_reset_record_read(&sample, causes, &boot) != NX_SUCCESS ||
+        boot.reset_causes != causes || !boot.has_fault ||
+        boot.fault.sequence != 1U || boot.fault.reason != reason ||
+        nx_fault_record_ack(&sample, 1U) != NX_SUCCESS)
+        return false;
+
+    /* A Thread call has no actual exception frame, despite numeric bounds. */
+    const uintptr_t start = (uintptr_t)stack_probe;
+    const nx_stm32f103rb_fault_stack_t stack = {start, start,
+                                                start + sizeof(stack_probe)};
+    return nx_stm32f103rb_fault_capture_stacked(&sample, 2U, reason,
+                                                UINT32_C(0xfffffff9),
+                                                stack) == NX_SUCCESS &&
+           nx_fault_record_read(&sample, &boot.fault) == NX_SUCCESS &&
+           boot.fault.sequence == 2U &&
+           boot.fault.flags == NX_FAULT_STATUS_VALID;
 }
 #endif
 

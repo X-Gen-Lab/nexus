@@ -37,7 +37,7 @@
         "serial_buses": "Sections 9.3.9, 9.3.10, 26 and 28; actual default I2C1 and SPI2 routes",
         "i2c_ten_bit": "Section 26.3.3, Figures 273-277 and Section 26.6.7: EV5, EV9 and EV6 ordering",
         "control": "Table 44 and section 15.3.9 TIM3 CH1 PWM; 11.3, 11.4 and 11.12 ADC1; 9.4.6 and 10.3 EXTI13",
-        "pvd": "Sections 5.2, 5.4 and 10.2.5 for raw PVD polling, PLS and PVDO",
+        "pvd": "Sections 5.2, 5.4 and 10.2.5 for raw PVD PLS, PVDO and EXTI16 IRQ",
         "wwdg": "Sections 20.3 and 20.6, Table 98: PCLK1 prescale, one-way activation and feed window",
         "can_packet_sram_and_loopback": "Sections 23.2, 24.2, 24.5.3 and 24.8; dedicated SRAM, silent internal loopback and exact bit timing.",
         "dac": "Sections 12.3 and 12.5, direct DAC output; reviewed without trigger, DMA or waveform generation.",
@@ -508,6 +508,7 @@
           "crc:crc32-words",
           "encoder:quadrature",
           "exti:edge-event",
+          "exti:pvd-events",
           "exti:pvd-level",
           "exti:stop-wake",
           "flash:poll-halfword",
@@ -521,6 +522,7 @@
           "i2c_target:target-write-read-irq",
           "pwm:fixed-pwm",
           "pwm_adc:finite-injected",
+          "pwm_group:coherent-pwm",
           "rtc:backup-adopt",
           "rtc:backup-provision",
           "spi:dma",
@@ -633,7 +635,7 @@
             "revisions": "AAAAAAAA",
             "assessment": "silicon_limit",
             "condition": "A PVD EXTI event cannot wake the core from WFE-based sleep as described.",
-            "handling": "The maintained HSI8 PVD route reads the comparator level through PWR only. It admits no IRQ, event wake or millivolt claim.",
+            "handling": "The HSI8 route offers a raw comparator poll or run-mode IRQ only. Neither mode enables EXTI16 event wake or promises a measured threshold.",
             "implementation": [
               "soc/stm32/stm32f1/drivers/pvd/pvd.c"
             ],
@@ -1355,6 +1357,8 @@
           "advanced_pwm:complementary-pwm",
           "audio:master-rx",
           "audio:master-tx",
+          "block:sdio-cmd52-poll",
+          "block:sdio-cmd53-read-poll",
           "block:sdio-mmc-poll",
           "block:sdio-poll",
           "block:sdio-poll-4bit",
@@ -3349,6 +3353,6 @@
     "F100, F101, F102, F105 and F107 exact software references select HSI8, GPIO output and USART2 IRQ byte events.",
     "F100 high-density, F101 low/high/XL-density and F102 low-density software references select HSI8, GPIO output and USART2 IRQ byte events.",
     "The exact F103RB HSI8 control slice uses TIM3 CH1 on PA6, ADC1 regular sampling of PA0, and EXTI13 PC13 IRQ events with the documented B1 wiring.",
-    "PVD polling on the exact F103RB HSI8 fixture supplies a raw threshold code and comparator state. Electrical trip points and wake behavior require separate qualification."
+    "PVD on the exact F103RB HSI8 fixture supplies a raw threshold code and comparator state, with optional run-mode IRQ events. Electrical trip points require physical qualification. No PVD wake behavior is admitted."
   ]
 }

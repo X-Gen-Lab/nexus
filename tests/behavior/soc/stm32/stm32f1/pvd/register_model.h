@@ -19,6 +19,11 @@ void nx_pvd_model_write(volatile uint32_t* reg, uint32_t value);
 uint32_t nx_pvd_model_enabled(void);
 uint32_t nx_pvd_model_pending(void);
 uint32_t nx_pvd_model_active(void);
+uint32_t nx_pvd_model_priority(void);
+void nx_pvd_model_set_priority(uint32_t priority);
+void nx_pvd_model_enable(void);
+void nx_pvd_model_disable(void);
+void nx_pvd_model_clear_pending(void);
 #ifdef __cplusplus
 }
 #endif
@@ -29,6 +34,11 @@ uint32_t nx_pvd_model_active(void);
 #undef NVIC_GetEnableIRQ
 #undef NVIC_GetPendingIRQ
 #undef NVIC_GetActive
+#undef NVIC_GetPriority
+#undef NVIC_SetPriority
+#undef NVIC_EnableIRQ
+#undef NVIC_DisableIRQ
+#undef NVIC_ClearPendingIRQ
 #define RCC                          (&nx_pvd_model_rcc)
 #define PWR                          (&nx_pvd_model_pwr)
 #define EXTI                         (&nx_pvd_model_exti)
@@ -36,4 +46,9 @@ uint32_t nx_pvd_model_active(void);
 #define NVIC_GetEnableIRQ(irq)       nx_pvd_model_enabled()
 #define NVIC_GetPendingIRQ(irq)      nx_pvd_model_pending()
 #define NVIC_GetActive(irq)          nx_pvd_model_active()
+#define NVIC_GetPriority(irq)        nx_pvd_model_priority()
+#define NVIC_SetPriority(irq, value) nx_pvd_model_set_priority(value)
+#define NVIC_EnableIRQ(irq)          nx_pvd_model_enable()
+#define NVIC_DisableIRQ(irq)         nx_pvd_model_disable()
+#define NVIC_ClearPendingIRQ(irq)    nx_pvd_model_clear_pending()
 #endif

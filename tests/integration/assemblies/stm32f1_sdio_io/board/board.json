@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "stm32f103ze-sdio-function-1bit-software",
+  "soc": "STM32F103ZET6",
+  "soc_family": "stm32f1",
+  "source_revision": "F103ZE one-bit SD I/O CMD52 software reference",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "sdio0",
+      "controller": "SDIO",
+      "route": "sdio-function-pc8-pc12-pd2-pc13"
+    }
+  ],
+  "reserved_resources": ["PA13", "PA14", "PA15", "PB3", "PB4"],
+  "unknowns": [
+    "The carrier owns dedicated stable 3.3 V power, external CMD and DAT0 pull-ups, and an externally debounced active-low PC13 presence input.",
+    "This configuration assumes a pure SD I/O card supporting one-bit default-speed operation. PCB wiring and card behavior have not been observed."
+  ],
+  "provenance": [
+    "https://www.st.com/resource/en/datasheet/stm32f103ze.pdf",
+    "https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32-bit-mcus-stmicroelectronics.pdf",
+    "https://www.sdcard.org/downloads/pls/"
+  ],
+  "backend_support": ["baremetal"]
+}

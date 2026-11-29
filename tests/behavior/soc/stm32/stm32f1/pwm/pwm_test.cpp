@@ -6,6 +6,7 @@
  * \date            2026-11-28
  * \copyright       Copyright (c) 2026 Nexus Team
  */
+#include "group.h"
 #include "instance.h"
 #include "system/platform.h"
 #include <cstring>
@@ -22,6 +23,7 @@ constexpr uint32_t alternate_pin = GPIO_CRL_MODE6_1 | GPIO_CRL_CNF6_1;
 constexpr uint32_t original_pads = 0x44644444U;
 constexpr uint32_t original_latch = pwm_pin | (1U << 5U);
 uint32_t active_compare;
+uint32_t active_compare_b;
 unsigned updates;
 unsigned update_delay_reads;
 unsigned pending_update_reads;
@@ -29,6 +31,10 @@ bool system_live;
 bool refuse_compare;
 bool refuse_pin_change;
 bool refuse_reset;
+bool overflow_during_compare;
+bool refuse_compare_b;
+bool refuse_ccer_disable;
+bool group_vector_idle;
 
 bool wire_high() {
     if ((GPIOA->CRL & pin_mask) == alternate_pin) {
@@ -44,7 +50,10 @@ void tick() {
     ++TIM3->CNT;
     if (TIM3->CNT > TIM3->ARR) {
         TIM3->CNT = 0U;
-        active_compare = TIM3->CCR1;
+        if ((TIM3->CR1 & TIM_CR1_UDIS) == 0U) {
+            active_compare = TIM3->CCR1;
+            active_compare_b = TIM3->CCR2;
+        }
     }
 }
 
@@ -64,10 +73,13 @@ class F1Pwm : public testing::Test {
         ASSERT_EQ(mapping, reinterpret_cast<void*>(peripheral_base));
         GPIOA->CRL = original_pads;
         GPIOA->ODR = original_latch;
-        active_compare = updates = 0U;
+        active_compare = active_compare_b = updates = 0U;
         update_delay_reads = pending_update_reads = 0U;
         system_live = true;
         refuse_compare = refuse_pin_change = refuse_reset = false;
+        overflow_during_compare = refuse_compare_b = refuse_ccer_disable =
+            false;
+        group_vector_idle = true;
     }
 
     void TearDown() override {
@@ -201,8 +213,16 @@ extern "C" bool nx_stm32f1_system_live(void) {
     return system_live;
 }
 
+extern "C" uint32_t nx_pwm_model_group_vector_idle(void) {
+    return group_vector_idle ? 1U : 0U;
+}
+
 extern "C" void nx_pwm_model_write(volatile uint32_t* reg, uint32_t value) {
     if (reg == &TIM3->CCR1 && refuse_compare) {
+        return;
+    }
+    if ((reg == &TIM3->CCR2 && refuse_compare_b) ||
+        (reg == &TIM3->CCER && value == 0U && refuse_ccer_disable)) {
         return;
     }
     if (reg == &GPIOA->CRL && refuse_pin_change) {
@@ -220,11 +240,16 @@ extern "C" void nx_pwm_model_write(volatile uint32_t* reg, uint32_t value) {
         return;
     }
     *reg = value;
+    if (reg == &TIM3->CCR1 && overflow_during_compare) {
+        TIM3->CNT = TIM3->ARR;
+        tick();
+    }
     if (reg == &TIM3->EGR && (value & TIM_EGR_UG) != 0U) {
         ++updates;
         pending_update_reads = update_delay_reads;
         if (pending_update_reads == 0U) {
             active_compare = TIM3->CCR1;
+            active_compare_b = TIM3->CCR2;
             TIM3->CNT = 0U;
             TIM3->SR |= TIM_SR_UIF;
         }
@@ -235,6 +260,7 @@ extern "C" uint32_t nx_pwm_model_read(volatile const uint32_t* reg) {
     if (reg == &TIM3->SR && pending_update_reads != 0U &&
         --pending_update_reads == 0U) {
         active_compare = TIM3->CCR1;
+        active_compare_b = TIM3->CCR2;
         TIM3->CNT = 0U;
         TIM3->SR |= TIM_SR_UIF;
     }
@@ -244,3 +270,110 @@ extern "C" uint32_t nx_pwm_model_read(volatile const uint32_t* reg) {
 extern "C" void nx_pwm_model_bsrr(GPIO_TypeDef* reg, uint32_t value) {
     reg->ODR = (reg->ODR | (value & UINT16_MAX)) & ~(value >> 16U);
 }
+
+namespace {
+class F1PwmGroup : public F1Pwm {
+  protected:
+    nx_stm32f1_pwm_group_t group_owner{};
+    const nx_stm32f1_pwm_group_config_t group_config{1000000U, 10U, 16U};
+    const nx_pwm_group_t group{&nx_stm32f1_pwm_group_ops, &group_owner};
+
+    nx_result_t prepare_group() {
+        return nx_stm32f1_pwm_group_prepare(&group_owner, &group_config);
+    }
+
+    nx_result_t commit_pair(uint32_t first, uint32_t second) {
+        const uint32_t duties[] = {first, second};
+        const nx_pwm_group_frame_t frame{duties, 2U, 0U};
+        return nx_pwm_group_commit(&group, &frame);
+    }
+};
+
+TEST_F(F1PwmGroup, OverflowBetweenWritesKeepsOldPairUntilNextUpdate) {
+    ASSERT_EQ(NX_SUCCESS, prepare_group());
+    ASSERT_EQ(NX_SUCCESS, commit_pair(2U, 7U));
+    ASSERT_EQ(NX_SUCCESS, nx_pwm_group_start(&group));
+    EXPECT_EQ(2U, active_compare);
+    EXPECT_EQ(7U, active_compare_b);
+    EXPECT_EQ(0xAA000000U, GPIOA->CRL & 0xFF000000U);
+    overflow_during_compare = true;
+    ASSERT_EQ(NX_SUCCESS, commit_pair(0U, 10U));
+    overflow_during_compare = false;
+    EXPECT_EQ(2U, active_compare);
+    EXPECT_EQ(7U, active_compare_b);
+    EXPECT_EQ(0U, TIM3->CR1 & TIM_CR1_UDIS);
+    TIM3->CNT = TIM3->ARR;
+    tick();
+    EXPECT_EQ(0U, active_compare);
+    EXPECT_EQ(10U, active_compare_b);
+    nx_pwm_group_state_t state{};
+    ASSERT_EQ(NX_SUCCESS, nx_pwm_group_state(&group, &state));
+    EXPECT_TRUE(state.running);
+    EXPECT_EQ(2U, state.channel_count);
+    EXPECT_EQ(10U, state.period_ticks);
+    EXPECT_EQ(1000000U, state.tick_hz);
+    ASSERT_EQ(NX_SUCCESS, nx_pwm_group_stop(&group));
+    EXPECT_EQ(0U, GPIOA->ODR & ((1U << 6U) | (1U << 7U)));
+    EXPECT_EQ(0x22000000U, GPIOA->CRL & 0xFF000000U);
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_pwm_group_close(&group_owner));
+    EXPECT_EQ(original_pads, GPIOA->CRL);
+    EXPECT_EQ(original_latch, GPIOA->ODR);
+}
+
+TEST_F(F1PwmGroup, PartialWriteCannotReleaseUdisAndRequiresExplicitRecovery) {
+    ASSERT_EQ(NX_SUCCESS, prepare_group());
+    ASSERT_EQ(NX_SUCCESS, commit_pair(3U, 5U));
+    ASSERT_EQ(NX_SUCCESS, nx_pwm_group_start(&group));
+    refuse_compare_b = true;
+    refuse_ccer_disable = true;
+    EXPECT_EQ(NX_ERROR_IO, commit_pair(4U, 8U));
+    EXPECT_NE(0U, TIM3->CR1 & TIM_CR1_UDIS);
+    EXPECT_EQ(0U, TIM3->CR1 & TIM_CR1_CEN);
+    EXPECT_EQ(0x22000000U, GPIOA->CRL & 0xFF000000U);
+    EXPECT_EQ(3U, active_compare);
+    EXPECT_EQ(5U, active_compare_b);
+    nx_pwm_group_state_t status{};
+    ASSERT_EQ(NX_SUCCESS, nx_pwm_group_state(&group, &status));
+    EXPECT_TRUE(status.fault);
+    EXPECT_TRUE(status.quarantined);
+    EXPECT_FALSE(status.running);
+    EXPECT_EQ(NX_ERROR_IO, nx_pwm_group_stop(&group));
+    EXPECT_NE(0U, RCC->APB1ENR & RCC_APB1ENR_TIM3EN);
+    refuse_ccer_disable = false;
+    refuse_compare_b = false;
+    ASSERT_EQ(NX_SUCCESS, nx_pwm_group_stop(&group));
+    EXPECT_EQ(NX_ERROR_STATE, nx_pwm_group_clear_fault(&group));
+    ASSERT_EQ(NX_SUCCESS, commit_pair(4U, 8U));
+    EXPECT_EQ(NX_ERROR_STATE, nx_pwm_group_start(&group));
+    ASSERT_EQ(NX_SUCCESS, nx_pwm_group_clear_fault(&group));
+    ASSERT_EQ(NX_SUCCESS, nx_pwm_group_start(&group));
+    EXPECT_EQ(4U, active_compare);
+    EXPECT_EQ(8U, active_compare_b);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_pwm_group_close(&group_owner));
+}
+
+TEST_F(F1PwmGroup, KeepsInvalidBatchAndUnapprovedRemapSideEffectFree) {
+    group_vector_idle = false;
+    EXPECT_EQ(NX_ERROR_BUSY, prepare_group());
+    EXPECT_EQ(0U, RCC->APB1ENR);
+    EXPECT_EQ(0U, RCC->APB2ENR);
+    group_vector_idle = true;
+    AFIO->MAPR = AFIO_MAPR_TIM3_REMAP_PARTIALREMAP;
+    EXPECT_EQ(NX_ERROR_UNSUPPORTED, prepare_group());
+    EXPECT_EQ(0U, RCC->APB1ENR);
+    EXPECT_EQ(0U, RCC->APB2ENR);
+    EXPECT_EQ(original_pads, GPIOA->CRL);
+    AFIO->MAPR = 0U;
+    ASSERT_EQ(NX_SUCCESS, prepare_group());
+    const uint32_t duties[] = {3U, 6U};
+    const nx_pwm_group_frame_t wrong_trigger{duties, 2U, 1U};
+    const nx_pwm_group_frame_t wrong_count{duties, 1U, 0U};
+    EXPECT_EQ(NX_ERROR_INVALID, nx_pwm_group_commit(&group, &wrong_trigger));
+    EXPECT_EQ(NX_ERROR_INVALID, nx_pwm_group_commit(&group, &wrong_count));
+    EXPECT_EQ(NX_ERROR_INVALID, commit_pair(7U, 11U));
+    EXPECT_EQ(0U, TIM3->CCR1);
+    EXPECT_EQ(0U, TIM3->CCR2);
+    EXPECT_EQ(0U, TIM3->CR1 & TIM_CR1_UDIS);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_pwm_group_close(&group_owner));
+}
+} /* namespace */

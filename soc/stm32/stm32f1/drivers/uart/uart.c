@@ -241,6 +241,26 @@ static bool uses_uart4(const nx_stm32f1_uart_config_t* config) {
 #endif
 }
 
+/** \brief UART5 uses two GPIO banks in the exact reviewed high-density part. */
+static bool uses_uart5(const nx_stm32f1_uart_config_t* config) {
+#ifdef NEXUS_STM32F1_UART5
+    _Static_assert(UART5_IRQn == 53 && RCC_APB1ENR_UART5EN == (1U << 20U),
+                   "Reviewed F103ZE UART5 vector and APB1 gate");
+    _Static_assert(offsetof(nx_stm32f1_uart5_t, uart) == 0U,
+                   "UART5 face addresses its leading common owner");
+    return config->registers == UART5;
+#else
+    (void)config;
+    return false;
+#endif
+}
+
+/** \brief Keep both UART5 cold receipts outside all payload loans. */
+static size_t owner_size(const nx_stm32f1_uart_config_t* config) {
+    return uses_uart5(config) ? sizeof(nx_stm32f1_uart5_t)
+                              : sizeof(nx_stm32f1_uart_t);
+}
+
 /** \brief Resolve the fixed RCC enable field from the admitted instance. */
 static volatile uint32_t* uart_gate(const nx_stm32f1_uart_config_t* config,
                                     uint32_t* mask) {
@@ -258,12 +278,24 @@ static volatile uint32_t* uart_gate(const nx_stm32f1_uart_config_t* config,
         *mask = RCC_APB1ENR_UART4EN;
     }
 #endif
+#ifdef NEXUS_STM32F1_UART5
+    if (uses_uart5(config)) {
+        *mask = RCC_APB1ENR_UART5EN;
+    }
+#endif
     return &RCC->APB1ENR;
 }
 
 /** \brief Reject invalid or overlapping storage before a hardware loan. */
+#ifdef NEXUS_STM32F1_UART5
+static nx_result_t admit(const nx_stm32f1_uart_t* state,
+                         const nx_stm32f1_uart_config_t* config,
+                         bool split_banks)
+#else
 nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
-                                  const nx_stm32f1_uart_config_t* config) {
+                                  const nx_stm32f1_uart_config_t* config)
+#endif
+{
     if (state == NULL || config == NULL) {
         return NX_ERROR_INVALID;
     }
@@ -271,9 +303,16 @@ nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
     const bool first = uses_usart1(config);
     const bool third = uses_usart3(config);
     const bool fourth = uses_uart4(config);
-    GPIO_TypeDef* const bank = fourth ? GPIOC : third ? GPIOB : GPIOA;
-    const unsigned rx = third || fourth ? 11U : first ? 10U : 3U;
-    const unsigned tx = third || fourth ? 10U : first ? 9U : 2U;
+    const bool fifth = uses_uart5(config);
+#ifdef NEXUS_STM32F1_UART5
+    if (fifth != split_banks) {
+        return NX_ERROR_INVALID;
+    }
+#endif
+    GPIO_TypeDef* const bank = fourth || fifth ? GPIOC : third ? GPIOB : GPIOA;
+    GPIO_TypeDef* const rx_bank = fifth ? GPIOD : bank;
+    const unsigned rx = fifth ? 2U : third || fourth ? 11U : first ? 10U : 3U;
+    const unsigned tx = fifth ? 12U : third || fourth ? 10U : first ? 9U : 2U;
 #ifdef NEXUS_STM32F1_UART3
     if (third &&
         (config->irq != USART3_IRQn || config->clock_hz != UART_CLOCK_HZ ||
@@ -290,17 +329,25 @@ nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
         return NX_ERROR_INVALID;
     }
 #endif
+#ifdef NEXUS_STM32F1_UART5
+    if (fifth &&
+        (config->irq != UART5_IRQn || config->clock_hz != UART_CLOCK_HZ ||
+         config->wire != NX_STM32F1_UART_WIRE_NONE ||
+         config->profile == NX_UART_RX_BLOCKS)) {
+        return NX_ERROR_INVALID;
+    }
+#endif
     if ((first ? (config->irq != USART1_IRQn ||
                   config->clock_hz != UART1_CLOCK_HZ ||
                   config->wire != NX_STM32F1_UART_WIRE_NONE ||
                   config->frame != 0U || config->profile == NX_UART_RX_BLOCKS)
-               : (!third && !fourth &&
+               : (!third && !fourth && !fifth &&
                   (config->registers != USART2 || config->irq != USART2_IRQn ||
                    config->clock_hz != UART_CLOCK_HZ))) ||
         ((half_duplex(config) || smartcard(config))
              ? (config->rx_registers != NULL || config->rx_pin != 0U)
              : (!remap &&
-                (config->rx_registers != bank || config->rx_pin != rx))) ||
+                (config->rx_registers != rx_bank || config->rx_pin != rx))) ||
         (half_duplex(config) &&
          (config->profile != NX_UART_RX_BYTES || config->frame != 0U)) ||
         (smartcard(config) &&
@@ -315,7 +362,7 @@ nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
          (config->frame & NX_STM32F1_UART_PARITY) == 0U)) {
         return NX_ERROR_INVALID;
     }
-    if (UART_WIRE && !first && !third && !fourth &&
+    if (UART_WIRE && !first && !third && !fourth && !fifth &&
         ((lin(config) &&
           (config->profile != NX_UART_RX_EVENTS || config->frame != 0U ||
            config->baud > 20000U ||
@@ -366,7 +413,7 @@ nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
                                  config->rx_capacity * stride, alignment) ||
             nx_io_dispatch_overlap(config->rx_storage,
                                    config->rx_capacity * stride, state,
-                                   sizeof(*state)) ||
+                                   owner_size(config)) ||
             nx_io_dispatch_overlap(config->rx_storage,
                                    config->rx_capacity * stride, config,
                                    sizeof(*config))) {
@@ -388,6 +435,18 @@ nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
                ? NX_ERROR_BUSY
                : NX_SUCCESS;
 }
+
+#ifdef NEXUS_STM32F1_UART5
+nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
+                                  const nx_stm32f1_uart_config_t* config) {
+    return admit(state, config, false);
+}
+
+nx_result_t nx_stm32f1_uart5_admit(const nx_stm32f1_uart5_t* state,
+                                   const nx_stm32f1_uart_config_t* config) {
+    return admit(state == NULL ? NULL : &state->uart, config, true);
+}
+#endif
 
 /** \brief Omit MAPR writes and temporarily clock just its readable route bit.
  */
@@ -447,9 +506,22 @@ static nx_result_t acquire_remap(nx_stm32f1_uart_t* state) {
 #endif
 
 /** \brief Establish the selected wire framing before enabling the USART. */
+#ifdef NEXUS_STM32F1_UART5
+static nx_result_t prepare(nx_stm32f1_uart_t* state,
+                           const nx_stm32f1_uart_config_t* config,
+                           nx_stm32f1_pads_t* rx_pads)
+#else
 nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
-                                    const nx_stm32f1_uart_config_t* config) {
+                                    const nx_stm32f1_uart_config_t* config)
+#endif
+{
+#ifdef NEXUS_STM32F1_UART5
+    const bool split_banks = rx_pads != NULL;
+    nx_result_t result = admit(state, config, split_banks);
+#else
+    const bool split_banks = false;
     nx_result_t result = nx_stm32f1_uart_admit(state, config);
+#endif
     if (result != NX_SUCCESS) {
         return result;
     }
@@ -459,8 +531,8 @@ nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
     state->config = config;
     const bool remap = uses_remap(config);
     const bool fourth = uses_uart4(config);
-    /* UART4 is connected to PC10/PC11 without an AFIO remap field. */
-    if (!remap && !fourth) {
+    /* The fixed UART4 and UART5 routes have no AFIO remap field. */
+    if (!remap && !fourth && !split_banks) {
         result = check_default_route(state);
         if (result != NX_SUCCESS) {
             if (!state->afio_gate_added) {
@@ -494,17 +566,19 @@ nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
     const bool clocked = owns_clock(config);
     const bool single_line = half_duplex(config) || card;
     const bool third = uses_usart3(config);
-    const bool high_bank = uses_usart1(config) || third || fourth;
+    const bool high_bank =
+        uses_usart1(config) || third || fourth || split_banks;
     const unsigned bank_offset = high_bank ? 8U : 0U;
     const unsigned tx = config->tx_pin;
     const unsigned rx = config->rx_pin;
     const uint16_t pins =
-        (uint16_t)((single_line ? 0U : 1U << rx) | (rx_only ? 0U : 1U << tx) |
-                   (flow ? CTS_PAD | RTS_PAD : 0U) | (clocked ? CK_PAD : 0U));
-    GPIO_TypeDef* const bank = fourth  ? GPIOC
-                               : third ? GPIOB
-                               : remap ? GPIOD
-                                       : GPIOA;
+        (uint16_t)((single_line || split_banks ? 0U : 1U << rx) |
+                   (rx_only ? 0U : 1U << tx) | (flow ? CTS_PAD | RTS_PAD : 0U) |
+                   (clocked ? CK_PAD : 0U));
+    GPIO_TypeDef* const bank = fourth || split_banks ? GPIOC
+                               : third               ? GPIOB
+                               : remap               ? GPIOD
+                                                     : GPIOA;
     result = nx_stm32f1_pads_capture(&state->pads, bank, pins);
     if (result != NX_SUCCESS) {
         return result;
@@ -524,7 +598,8 @@ nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
                                                   : LL_GPIO_OUTPUT_PUSHPULL);
     const uint32_t rx_mode = sir ? GPIO_CRL_CNF0_1 : LL_GPIO_MODE_FLOATING;
     const uint32_t pin_modes =
-        (single_line ? 0U : rx_mode << (4U * (rx - bank_offset))) |
+        (single_line || split_banks ? 0U
+                                    : rx_mode << (4U * (rx - bank_offset))) |
         (rx_only ? 0U
          : sir   ? IRDA_TX_PARKED
          : card  ? CARD_TX_PARKED
@@ -547,6 +622,19 @@ nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
     if (result != NX_SUCCESS) {
         return result;
     }
+#ifdef NEXUS_STM32F1_UART5
+    if (split_banks) {
+        result = nx_stm32f1_pads_capture(rx_pads, config->rx_registers,
+                                         (uint16_t)(1U << rx));
+        if (result == NX_SUCCESS) {
+            result = nx_stm32f1_pads_apply(rx_pads, rx_mode << (4U * rx), 0U,
+                                           rx_pads->latch);
+        }
+        if (result != NX_SUCCESS) {
+            return result;
+        }
+    }
+#endif
     state->controls_owned = true;
     const uint32_t divisor =
         (config->clock_hz + (sir ? config->baud - 1U : config->baud / 2U)) /
@@ -611,10 +699,24 @@ nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
     return ready ? NX_SUCCESS : NX_ERROR_IO;
 }
 
+#ifdef NEXUS_STM32F1_UART5
+nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
+                                    const nx_stm32f1_uart_config_t* config) {
+    return prepare(state, config, NULL);
+}
+
+nx_result_t nx_stm32f1_uart5_prepare(nx_stm32f1_uart5_t* state,
+                                     const nx_stm32f1_uart_config_t* config) {
+    return state == NULL ? NX_ERROR_INVALID
+                         : prepare(&state->uart, config, &state->rx_pads);
+}
+#endif
+
 /** \brief Prove a borrow remains outside the provider's mutable storage. */
 static bool independent(const nx_stm32f1_uart_t* state, const void* address,
                         size_t bytes) {
-    return !nx_io_dispatch_overlap(address, bytes, state, sizeof(*state)) &&
+    return !nx_io_dispatch_overlap(address, bytes, state,
+                                   owner_size(state->config)) &&
            !nx_io_dispatch_overlap(address, bytes, state->config,
                                    sizeof(*state->config)) &&
            !nx_io_dispatch_overlap(address, bytes, state->config->rx_storage,
@@ -1200,7 +1302,12 @@ nx_result_t nx_stm32f1_uart_stop(nx_stm32f1_uart_t* state) {
 }
 
 /** \brief Release cold receipts in the Platform's reverse acquisition order. */
-nx_result_t nx_stm32f1_uart_close(nx_stm32f1_uart_t* state) {
+#ifdef NEXUS_STM32F1_UART5
+static nx_result_t close(nx_stm32f1_uart_t* state, nx_stm32f1_pads_t* rx_pads)
+#else
+nx_result_t nx_stm32f1_uart_close(nx_stm32f1_uart_t* state)
+#endif
+{
     nx_result_t stopped = nx_stm32f1_uart_stop(state);
     if (stopped != NX_SUCCESS || state->config == NULL) {
         return stopped;
@@ -1211,6 +1318,14 @@ nx_result_t nx_stm32f1_uart_close(nx_stm32f1_uart_t* state) {
             return NX_ERROR_IO;
         }
         state->remap_owned = false;
+    }
+#endif
+#ifdef NEXUS_STM32F1_UART5
+    if (rx_pads != NULL) {
+        const nx_result_t restored = nx_stm32f1_pads_restore(rx_pads);
+        if (restored != NX_SUCCESS) {
+            return restored;
+        }
     }
 #endif
     nx_result_t restored = nx_stm32f1_pads_restore(&state->pads);
@@ -1231,6 +1346,17 @@ nx_result_t nx_stm32f1_uart_close(nx_stm32f1_uart_t* state) {
     *state = (nx_stm32f1_uart_t){0};
     return NX_SUCCESS;
 }
+
+#ifdef NEXUS_STM32F1_UART5
+nx_result_t nx_stm32f1_uart_close(nx_stm32f1_uart_t* state) {
+    return close(state, NULL);
+}
+
+nx_result_t nx_stm32f1_uart5_close(nx_stm32f1_uart5_t* state) {
+    return state == NULL ? NX_ERROR_INVALID
+                         : close(&state->uart, &state->rx_pads);
+}
+#endif
 
 static nx_result_t uart_stop(void* context) {
     return nx_stm32f1_uart_stop(context);

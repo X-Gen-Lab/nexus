@@ -6,8 +6,8 @@
 #ifndef NEXUS_STM32F1_EXTI_INSTANCE_H
 #define NEXUS_STM32F1_EXTI_INSTANCE_H
 
+#include "drivers/exti/ring.h"
 #include "drivers/gpio/instance.h"
-#include "nexus/io/exti.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -30,10 +30,8 @@ typedef struct {
     const nx_stm32f1_exti_config_t* config;
     nx_stm32f1_pads_t pads;
     uint32_t previous_route;
-    uint16_t head;
-    uint16_t count;
+    nx_stm32f1_exti_ring_t ring;
     uint8_t previous_priority;
-    bool loss;
     bool live;
     bool mux_owned;
     bool line_owned;

@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "pwm_group",
+      "mode": "coherent-pwm",
+      "implementation": "pwm_group",
+      "controllers": [
+        "TIM3"
+      ],
+      "headers": [
+        "drivers/pwm/group.h"
+      ],
+      "io_domains": [
+        "pwm_group"
+      ],
+      "limits": {
+        "period_ticks": [
+          2,
+          65535
+        ],
+        "poll_limit": [
+          1,
+          64
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_stm32f1_pwm_group_t",
+        "ops": "nx_stm32f1_pwm_group_ops",
+        "declarations": [
+          {
+            "role": "group_config",
+            "type": "nx_stm32f1_pwm_group_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "tick_hz",
+                  {
+                    "source": "item.options.tick_hz",
+                    "as": "u32"
+                  }
+                ],
+                [
+                  "period_ticks",
+                  {
+                    "source": "item.options.period_ticks",
+                    "as": "u32"
+                  }
+                ],
+                [
+                  "poll_limit",
+                  {
+                    "source": "item.options.poll_limit",
+                    "as": "u32"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_pwm_group_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "group_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_pwm_group_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

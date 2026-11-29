@@ -1,0 +1,22 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "hsi8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 24576
+static_ram_limit_bytes = 6144
+libc_heap_bytes = 0
+
+[exti.supply]
+binding = "pvd"
+mode = "pvd-events"
+threshold_code = 5
+edge = "both"
+event_capacity = 2
+irq = { priority = 6, calls_os = false }
+
+[factory]
+capabilities = true

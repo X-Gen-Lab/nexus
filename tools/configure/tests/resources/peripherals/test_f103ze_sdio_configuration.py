@@ -12,6 +12,28 @@ ASSEMBLY = FIXTURE / 'ze-4bit.toml'
 
 
 class F103zeSdioConfigurationTests(unittest.TestCase):
+    def test_function_card_has_cmd52_control_and_no_payload_claim(self):
+        assembly = FIXTURE.parent / 'stm32f1_sdio_io' / 'ze-1bit.toml'
+        result = gate.resolve_ir(assembly)
+        capability, = selected_contracts.for_configuration(result)
+        self.assertEqual(capability.mode, 'sdio-cmd52-poll')
+        self.assertEqual(capability.features, ('POLLING',))
+        self.assertIsNone(capability.unit_bytes)
+        self.assertIsNone(capability.max_transfer_units)
+        self.assertEqual(capability.dma_engines, ())
+        self.assertFalse(capability.physical_qualified)
+
+    def test_function_card_read_projection_is_one_word_aligned_block(self):
+        assembly = FIXTURE.parent / 'stm32f1_sdio_io' / 'ze-1bit-read.toml'
+        result = gate.resolve_ir(assembly)
+        capability, = selected_contracts.for_configuration(result)
+        self.assertEqual(capability.mode, 'sdio-cmd53-read-poll')
+        self.assertEqual(capability.features, ('POLLING',))
+        self.assertEqual((capability.unit_bytes, capability.max_transfer_units,
+                          capability.buffer_alignment), (1, 512, 4))
+        self.assertEqual(capability.dma_engines, ())
+        self.assertFalse(capability.physical_qualified)
+
     def test_mmc_declares_a_distinct_finite_one_bit_route(self):
         result = gate.resolve_ir(FIXTURE / 'ze-mmc-1bit.toml')
         capability, = selected_contracts.for_configuration(result)

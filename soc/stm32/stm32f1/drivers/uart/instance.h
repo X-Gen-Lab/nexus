@@ -87,12 +87,28 @@ typedef struct {
 #endif
 } nx_stm32f1_uart_t;
 
+/** \brief UART5 alone owns an additional RX bank receipt.
+ * \note Its immutable face addresses the first member as a regular UART.
+ */
+typedef struct {
+    nx_stm32f1_uart_t uart;
+    nx_stm32f1_pads_t rx_pads;
+} nx_stm32f1_uart5_t;
+
 nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
                                   const nx_stm32f1_uart_config_t* config);
 nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
                                     const nx_stm32f1_uart_config_t* config);
 nx_result_t nx_stm32f1_uart_stop(nx_stm32f1_uart_t* state);
 nx_result_t nx_stm32f1_uart_close(nx_stm32f1_uart_t* state);
+/** \brief Admit the exact fixed UART5 route with split-bank storage. */
+nx_result_t nx_stm32f1_uart5_admit(const nx_stm32f1_uart5_t* state,
+                                   const nx_stm32f1_uart_config_t* config);
+/** \brief Configure PC12 TX and PD2 RX before publishing UART5. */
+nx_result_t nx_stm32f1_uart5_prepare(nx_stm32f1_uart5_t* state,
+                                     const nx_stm32f1_uart_config_t* config);
+/** \brief Withdraw UART5 and restore both authorized GPIO receipts. */
+nx_result_t nx_stm32f1_uart5_close(nx_stm32f1_uart5_t* state);
 nx_result_t nx_stm32f1_uart_validate(void* context,
                                      const nx_uart_tx_request_t* request);
 void nx_stm32f1_uart_irq(nx_stm32f1_uart_t* state);

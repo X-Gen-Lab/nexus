@@ -53,8 +53,7 @@ enum {
 #define DATA_FLAGS (DATA_ERRORS | SDIO_STA_DATAEND | SDIO_STA_DBCKEND)
 #define RX_CONTROL                                                             \
     (SDIO_DCTRL_DTEN | SDIO_DCTRL_DTDIR | (9U << SDIO_DCTRL_DBLOCKSIZE_Pos))
-#define TX_CONTROL     (SDIO_DCTRL_DTEN | (9U << SDIO_DCTRL_DBLOCKSIZE_Pos))
-#define CARD_R1_ERRORS UINT32_C(0xffffe008)
+#define TX_CONTROL (SDIO_DCTRL_DTEN | (9U << SDIO_DCTRL_DBLOCKSIZE_Pos))
 
 /* ES0340: six parent cycles must be shorter than one 32-bit wire word. */
 _Static_assert(6U < 32U * (IDENT_DIV + 2U), "SDIO one-bit TX underrun window");
@@ -80,6 +79,23 @@ static bool budget_step(sdio_budget_t* budget) {
  * \note At HSI8 one full microsecond exceeds seven HCLK cycles. A further
  *       tick accounts for the floor-microsecond timestamp.
  */
+nx_result_t nx_stm32f1_sdio_startup_clocks(nx_time_us_t deadline) {
+    nx_time_us_t ready;
+    if (nx_deadline_finite_after(nx_time_now_us(), 2001U, &ready) !=
+            NX_SUCCESS ||
+        ready >= deadline)
+        return NX_ERROR_TIMEOUT;
+    /* At about 364 kHz even 74 clocks fit within this bounded window. */
+    for (unsigned i = 0U; i < POLL_LIMIT; ++i) {
+        nx_time_us_t now = nx_time_now_us();
+        if (now >= deadline)
+            return NX_ERROR_TIMEOUT;
+        if (now >= ready)
+            return NX_SUCCESS;
+    }
+    return NX_ERROR_TIMEOUT;
+}
+
 static nx_result_t control_wait(sdio_budget_t* budget) {
     const nx_time_us_t start = nx_time_now_us();
     nx_time_us_t settled;
@@ -378,6 +394,87 @@ static nx_result_t finish_data(nx_stm32f1_sdio_t* host, sdio_budget_t* budget) {
     return NX_SUCCESS;
 }
 
+#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+bool nx_stm32f1_sdio_function_idle(const nx_stm32f1_sdio_t* host) {
+    return host->phase == HOST_LIVE && nx_stm32f1_system_live() &&
+           (RCC->AHBENR & RCC_AHBENR_SDIOEN) != 0U &&
+           SDIO->CLKCR == IDENT_CLOCK && SDIO->MASK == 0U &&
+           SDIO->DCTRL == 0U &&
+           (SDIO->STA & (HOST_ACTIVE | SDIO_STA_RXDAVL | SDIO_STA_TXDAVL)) ==
+               0U;
+}
+
+nx_result_t nx_stm32f1_sdio_function_begin_read(nx_stm32f1_sdio_t* host,
+                                                uint32_t argument,
+                                                uint16_t bytes,
+                                                bool* abort_pending,
+                                                nx_time_us_t deadline) {
+    if (!nx_stm32f1_sdio_function_idle(host))
+        return NX_ERROR_BUSY;
+    sdio_budget_t budget = {deadline, POLL_LIMIT};
+    const nx_result_t result = control_wait(&budget);
+    if (result != NX_SUCCESS)
+        return result;
+    if (!clear_status(DATA_FLAGS))
+        return NX_ERROR_IO;
+
+    uint32_t block_bits = 2U;
+    while ((UINT32_C(1) << block_bits) < bytes)
+        ++block_bits;
+    const uint32_t control = SDIO_DCTRL_SDIOEN | SDIO_DCTRL_DTEN |
+                             SDIO_DCTRL_DTDIR |
+                             (block_bits << SDIO_DCTRL_DBLOCKSIZE_Pos);
+    host->phase = HOST_DRAIN;
+    NX_STM32F1_WRITE(&SDIO->DTIMER, 65535U);
+    NX_STM32F1_WRITE(&SDIO->DLEN, bytes);
+    NX_STM32F1_WRITE(&SDIO->DCTRL, control);
+    nx_arch_dsb();
+    if (SDIO->DCTRL != control || SDIO->DLEN != bytes)
+        return NX_ERROR_IO;
+
+    *abort_pending = true;
+    nx_stm32f1_sdio_reply_t reply;
+    const nx_result_t command_result =
+        command(53U, argument, NX_STM32F1_SDIO_SHORT, &reply, &budget);
+    if (command_result != NX_SUCCESS)
+        return command_result;
+    return (reply.words[0] & NX_STM32F1_SDIO_R5_ERRORS) == 0U ? NX_SUCCESS
+                                                              : NX_ERROR_IO;
+}
+
+nx_result_t nx_stm32f1_sdio_function_read_step(nx_stm32f1_sdio_t* host,
+                                               uint8_t* buffer, uint16_t bytes,
+                                               uint16_t* copied,
+                                               nx_time_us_t deadline) {
+    if (host->phase != HOST_DRAIN || !nx_stm32f1_system_live() ||
+        (RCC->AHBENR & RCC_AHBENR_SDIOEN) == 0U)
+        return NX_ERROR_STATE;
+    for (unsigned step = 0U; step < 8U; ++step) {
+        const uint32_t status = SDIO->STA;
+        if ((status & DATA_ERRORS) != 0U)
+            return (status & SDIO_STA_DTIMEOUT) != 0U ? NX_ERROR_TIMEOUT
+                                                      : NX_ERROR_IO;
+        if ((status & SDIO_STA_RXDAVL) != 0U) {
+            if (*copied == bytes)
+                return NX_ERROR_IO;
+            const uint32_t word = NX_STM32F1_SDIO_FIFO_READ();
+            memcpy(buffer + *copied, &word, sizeof(word));
+            *copied = (uint16_t)(*copied + sizeof(word));
+        } else {
+            if ((status & (SDIO_STA_DATAEND | HOST_ACTIVE)) != SDIO_STA_DATAEND)
+                return NX_ERROR_BUSY;
+            if (SDIO->DCOUNT != 0U || *copied != bytes)
+                return NX_ERROR_IO;
+            if ((status & SDIO_STA_DBCKEND) == 0U)
+                return NX_ERROR_BUSY;
+            sdio_budget_t budget = {deadline, POLL_LIMIT};
+            return finish_data(host, &budget);
+        }
+    }
+    return NX_ERROR_BUSY;
+}
+#endif
+
 static nx_result_t read_data(nx_stm32f1_sdio_t* host, uint8_t index,
                              uint32_t argument, void* data, size_t word_count,
                              nx_time_us_t deadline) {
@@ -422,7 +519,7 @@ static nx_result_t read_data(nx_stm32f1_sdio_t* host, uint8_t index,
     result = command(index, argument, NX_STM32F1_SDIO_SHORT, &reply, &budget);
     if (result != NX_SUCCESS)
         return result;
-    if ((reply.words[0] & CARD_R1_ERRORS) != 0U)
+    if ((reply.words[0] & NX_STM32F1_SDIO_R1_ERRORS) != 0U)
         return NX_ERROR_IO;
 #if defined(NX_STM32F1_SDIO_RX_DMA)
     if (host->dma_mode == NX_STM32F1_SDIO_DMA_READ)
@@ -511,7 +608,7 @@ nx_result_t nx_stm32f1_sdio_write_sector(nx_stm32f1_sdio_t* host,
     result = command(24U, argument, NX_STM32F1_SDIO_SHORT, &reply, &budget);
     if (result != NX_SUCCESS)
         return result;
-    if ((reply.words[0] & CARD_R1_ERRORS) != 0U)
+    if ((reply.words[0] & NX_STM32F1_SDIO_R1_ERRORS) != 0U)
         return NX_ERROR_IO;
     result = control_wait(&budget);
     if (result != NX_SUCCESS)

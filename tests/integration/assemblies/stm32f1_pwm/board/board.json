@@ -13,6 +13,11 @@
       "route": "tim3-pa6-ch1",
       "mask": 64,
       "initial": 0
+    },
+    {
+      "id": "pwm-pair",
+      "controller": "TIM3",
+      "route": "tim3-pa6-pa7-group"
     }
   ],
   "reserved_resources": [
@@ -65,7 +70,7 @@
       ]
     },
     {
-      "scope": "NUCLEO-F103RB uses PA6 on CN10-13 and CN5-5 for this isolated TIM3 waveform fixture.",
+      "scope": "NUCLEO-F103RB exposes TIM3 CH1 on PA6 and CH2 on PA7 for these isolated waveform fixtures.",
       "url": "https://www.st.com/resource/en/user_manual/um1724-stm32-nucleo64-boards-mb1136-stmicroelectronics.pdf",
       "pages": [
         40,
@@ -78,7 +83,9 @@
       ],
       "nets": [
         "PA6/CN10-13",
-        "PA6/CN5-5"
+        "PA6/CN5-5",
+        "PA7/CN10-15",
+        "PA7/CN5-4"
       ],
       "file": "um1724-stm32-nucleo64-boards-mb1136-stmicroelectronics.pdf",
       "sha256": "576d9bee3bc32c8ee70bf0d77cf9494cec06ea7c1d9ff98eebf2738cb9314a14"

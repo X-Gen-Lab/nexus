@@ -76,7 +76,7 @@ static bool hardware_ready(const nx_stm32f1_exti_t* wake) {
      * whose COUNTFLAG is cleared by a read. RM0008 7.3.9: RTCSEL can return to
      * zero only through backup reset, so a configured RTC cannot be hidden
      * by gating its unclocked APB register view. */
-    return wake_ready(wake) && wake->count == 0U && !wake->loss &&
+    return wake_ready(wake) && wake->ring.count == 0U && !wake->ring.loss &&
            RCC->AHBENR == (RCC_AHBENR_FLITFEN | RCC_AHBENR_SRAMEN) &&
            RCC->APB1ENR == (RCC_APB1ENR_TIM2EN | RCC_APB1ENR_PWREN) &&
            RCC->APB2ENR == (RCC_APB2ENR_AFIOEN | RCC_APB2ENR_IOPCEN) &&

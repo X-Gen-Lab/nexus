@@ -1,4 +1,4 @@
-# Validate F103xB polling comparison and cold PWR ownership.
+# Validate F103xB polling and IRQ comparison and cold PWR ownership.
 # Author: Nexus Team
 set(f1_pvd_dir "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1")
 nexus_google_test(
@@ -6,7 +6,8 @@ nexus_google_test(
     SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/pvd_test.cpp"
         "${f1_pvd_dir}/drivers/pvd/pvd.c"
-    INCLUDES "${f1_pvd_dir}" "${NEXUS_SOURCE_DIR}/arch/include"
+        "${f1_pvd_dir}/drivers/pvd/events.c"
+    INCLUDES "${f1_pvd_dir}" "${NEXUS_SOURCE_DIR}/io/private" "${NEXUS_SOURCE_DIR}/arch/include"
     LIBRARIES Nexus::IOEXTI
 )
 nexus_use_cmsis_core(stm32f103_pvd_contracts)

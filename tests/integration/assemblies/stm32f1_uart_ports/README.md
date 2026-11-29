@@ -1,4 +1,4 @@
-# STM32F103RB 双 USART IRQ 软件参考
+# STM32F103 异步串口 IRQ 软件参考
 
 NUCLEO-F103RB 装配同时选择 USART1 和 USART2。USART1 使用 APB2、IRQ37、
 PA9/D8 发送与 PA10/D2 接收，外接 3.3 V 串口。USART2 使用 APB1、
@@ -30,3 +30,14 @@ AFIO 重映射位。两个端口具有独立 IRQ、GPIO 和静态接收存储。
 参考选择 HSI8、57,600 Bd、8N1 和字节 IRQ。ES0340 §2.3.8 说明 UART4_TX 与
 SDIO_D2 在一位总线模式也有冲突。配置要求 UART4 和 SDIO 独占 PC10。实板
 接线、电气与实际波特率尚未验证。
+
+## F103ZE UART5 软件接线参考
+
+`f103ze-uart5.toml` 复用同一应用装配 UART5 和 USART2。UART5 使用 APB1、
+IRQ53、PC12 TX 和 PD2 RX，固定 HSI8、57,600 Bd、8N1。UART5 只增加一个独立
+RX GPIO 保存记录，字节 IRQ、请求和工厂接口仍共用。停止先撤回中断及控制器，
+成功归还 PD2 后才释放 PC12。若归还失败，平台保留对应记录以供重试。
+
+DS5792 Rev13 §2.3.19 区分 UART5 与其余串口的 DMA 能力。PC12 和 PD2 分别与
+SDIO 时钟和命令同脚，选定 SDIO 任何总线宽度时均排斥此路线。此参考仅声明软件
+或模型范围，外接 3.3 V 串口波形和速率仍待实板确认。

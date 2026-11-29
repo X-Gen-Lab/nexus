@@ -1,6 +1,6 @@
 # STM32F1 实板交接清单
 
-物理状态为 `not_executed`。本交接覆盖四份现有软件装配和明确的扩展实验。接入台架后，
+物理状态为 `not_executed`。本交接覆盖基础软件装配和已选扩展实验。接入台架后，
 执行者按精确镜像和实物接线记录每项结果。其他芯片、板卡或模式沿用各自的验收范围。
 
 ## 固定输入和证据
@@ -11,8 +11,14 @@
 | --- | --- | --- | --- |
 | NUCLEO-F103RB MB1136 串口与 GPIO | `stm32f1_family` | `f103rb-baremetal` | `nexus_f1_family_consumer` |
 | F103RB TIM3 CH1 单脉冲 | `stm32f1_timer_pulse` | `f103rb-tim3` | `nexus_f103_timer_pulse_consumer` |
+| F103RB USART2 循环接收 | `stm32f1_uart_rx_dma` | `f103rb-rx-circular` | `nexus_stm32f1_uart_rx_dma_consumer` |
+| F103RB ADC1 周期采集 | `stm32f1_adc` | `f103rb-continuous` | `nexus_stm32f1_adc_consumer` |
 | F103ZET6 四线 SDHC | `stm32f1_sdio` | `ze-4bit` 或 `ze-4bit-write` | `nexus_f103ze_sdio_consumer` |
+| F103ZET6 四线 SDHC 写 DMA | `stm32f1_sdio` | `ze-4bit-tx-dma` | `nexus_f103ze_sdio_consumer` |
+| F103ZET6 单线 SDIO 功能卡 | `stm32f1_sdio_io` | `ze-1bit` 或 `ze-1bit-read` | `nexus_f103ze_sdio_io_consumer` |
+| F103ZET6 I²S2 主接收 | `stm32f1_i2s2` | `f103ze-i2s2-rx` | `nexus_stm32f1_i2s2_consumer` |
 | STM3210C-EVAL MB784 C.1 以太网 | `stm32f1_eth_mii` | `f107vc` 或 `f107vc-rmii` | `nexus_f1_eth_mii_consumer` |
+| F107VC ST USB Host 有限 Bulk | `stm32f1_connectivity_host` | `f107vc-st-bulk` | `nexus_f1_connectivity_host` |
 
 以下命令示例构建串口参考。每次换装配使用独立输出目录。
 
@@ -135,3 +141,17 @@ p/x $r0
   标识读取。
 
 [MII／RMII 接线、跳线和参考资料](../../tests/integration/assemblies/stm32f1_eth_mii/README.md)
+
+## 扩展模式测量
+
+链接探针只证明选定装配进入镜像。测持续接收、采样、写盘和应用类时，按首节登记
+实际负载及其 ELF，分别保存正常与故障原始记录。
+
+| 装配 | 台架输入与通过条件 |
+| --- | --- |
+| F103RB USART2 循环 RX | PA3 接独占的 3.3 V 发送器，发送连续 115200 8N1 编号字节。逐个核对 32 B 完整块，记录实际半区时间、最大 IRQ／复制时间和顺序。刻意延后释放造成耗尽后，检查只保留已完成块且记录间断，归还和停机后可显式重启。 |
+| F103RB ADC1 周期 DMA | PA0／PA1 接各自已校准的稳定模拟源。测量触发间隔，确认每块 8 次扫描、两通道顺序和原始码值。延迟消费时，验证已借出的块保持不变，并核对下一有效块携带的丢块计数。另用 DMA 错误或超限 IRQ 验证停止和资源撤回。记录参考电压与容差。 |
+| F103ZE 四线 SDHC 写 DMA | 按上节使用专用 SDHC 和指定 LBA。在真实写入负载上记录 CMD24、数据阶段、CRC 与 CMD13。比对断电前后读回内容。另录拒绝写入、拔卡或中止后的确认数量，以及停止失败时的恢复证据。 |
+| F103ZE 单线 SDIO 功能卡 | 使用已登记的纯 SD I/O 卡，核对 CCCR、FBR、CMD52 的 R5 和读写目标。CMD53 装配使用支持块模式的功能，记录选定块长、CRC、软件实际接收量及取消后的 CCCR 中止。退出时核对返回状态和资源撤回。 |
+| F103ZE I²S2 主接收 | 连接配合 Philips 16 位有效样本和 32 位线槽的数字源。捕获 PB12 WS、PB13 CK 和 PB15 SD，核对 500 kHz 名义位时钟、末位到停钟窗口和样本顺序。分别在正常与延迟 IRQ 负载下验证，迟到时只能得到失败／间断，已借存储须待撤回后归还。 |
+| F107VC ST USB Host Bulk | 接经审核的限流 VBUS 和 Bulk 对端，记录 VBUS、复位、EP0 枚举、已知载荷往返。测试短包、NAK、拔出和停止后重插。每次捕获同时记录端点和主机确认字节数。 |

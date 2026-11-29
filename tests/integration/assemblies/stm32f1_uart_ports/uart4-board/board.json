@@ -3,7 +3,7 @@
   "id": "stm32f103ze-uart4-software",
   "soc": "STM32F103ZET6",
   "soc_family": "stm32f1",
-  "source_revision": "DS5792 Rev13 Table 5 and LQFP144 pins 111/112, RM0008 Rev21 Tables 63 and 197, ES0340 Rev17 Section 2.3.8.",
+  "source_revision": "DS5792 Rev13 Table 5 and LQFP144 pins 111/112/113/116, RM0008 Rev21 Tables 63 and 197, ES0340 Rev17 Section 2.3.8.",
   "physical_pcb_revision": null,
   "clocks": {},
   "bindings": [
@@ -11,6 +11,11 @@
       "id": "uart4",
       "controller": "UART4",
       "route": "uart4-pc10-pc11"
+    },
+    {
+      "id": "uart5",
+      "controller": "UART5",
+      "route": "uart5-pc12-pd2"
     },
     {
       "id": "uart2",

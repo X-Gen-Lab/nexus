@@ -182,13 +182,17 @@ TEST_F(ConnectivityDwc, AddressCommitAndResetObserveTheEs022ReadDelay) {
     EXPECT_EQ(NX_SUCCESS, stop());
 }
 
-TEST_F(ConnectivityDwc, BulkPairOwnsSeparateLoansAndWithdrawsOnReset) {
-    const nx_usb_endpoint_config_t bulk_plan[]{
+class ConnectivityDwcDataPair : public ConnectivityDwc,
+                                public testing::WithParamInterface<uint8_t> {};
+
+TEST_P(ConnectivityDwcDataPair, OwnsSeparateLoansAndWithdrawsOnReset) {
+    const uint8_t transfer = GetParam();
+    const nx_usb_endpoint_config_t data_plan[]{
         plan[0],
         plan[1],
-        {1U, true, NX_USB_PROFILE_BULK, 64U, 80U, 16U},
-        {1U, false, NX_USB_PROFILE_BULK, 64U, 0U, 0U}};
-    config.plan = bulk_plan;
+        {1U, true, transfer, 64U, 80U, 16U},
+        {1U, false, transfer, 64U, 0U, 0U}};
+    config.plan = data_plan;
     config.endpoint_count = 4U;
     ASSERT_EQ(NX_SUCCESS, start());
     const nx_usb_activation_port_t activation{&nx_usb_fs_activation_ops,
@@ -228,3 +232,7 @@ TEST_F(ConnectivityDwc, BulkPairOwnsSeparateLoansAndWithdrawsOnReset) {
               nx_usb_activation_set(&activation, epoch, 0x81U, true));
     EXPECT_EQ(NX_SUCCESS, stop());
 }
+
+INSTANTIATE_TEST_SUITE_P(Reviewed, ConnectivityDwcDataPair,
+                         testing::Values(NX_USB_PROFILE_BULK,
+                                         NX_USB_PROFILE_INTERRUPT));

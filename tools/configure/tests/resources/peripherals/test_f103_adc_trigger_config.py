@@ -70,6 +70,24 @@ class F103AdcTriggerConfigurationTests(unittest.TestCase):
         self.assertEqual(caps.features, ("POLLING", "RX_DMA"))
         self.assertEqual(caps.max_transfer_units, 1)
 
+    def test_independent_adc2_cannot_reserve_a_dma_channel(self):
+        profile = ADC / "f103ze-adc2.toml"
+        adc, = gate.resolve_ir(profile).controllers
+        self.assertEqual((adc.controller, adc.mode, adc.dma),
+                         ("ADC2", "single-shot", ()))
+        text = profile.read_text().replace(
+            'board_package = "ze-pair-board"',
+            f'board_package = "{ADC / "ze-pair-board"}"')
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "adc2.toml"
+            for mode in ("single-trigger-dma", "scan-trigger-dma"):
+                with self.subTest(mode=mode):
+                    path.write_text(text.replace("single-shot", mode)
+                                    + 'trigger = "tim3-trgo"\n')
+                    with self.assertRaisesRegex(
+                            gate.ConfigurationError, f"Unsupported mode {mode} for analog2"):
+                        gate.resolve_ir(path)
+
     def test_timer3_pwm_shares_the_trigger_ownership_key(self):
         board = json.loads((ADC / "board/board.json").read_text())
         pwm_fixture = FIXTURES / "stm32f1_pwm"

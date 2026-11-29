@@ -1,4 +1,4 @@
-# Exercise the F103 USART1/2/3 and UART4 independent IRQ owners.
+# Exercise the F103 USART1/2/3 and UART4/5 independent IRQ owners.
 # Author: Nexus Team
 set(f1_uart_ports_dir "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1")
 nexus_google_test(
@@ -25,6 +25,7 @@ target_compile_definitions(
         NEXUS_STM32F1_UART1=1
         NEXUS_STM32F1_UART3=1
         NEXUS_STM32F1_UART4=1
+        NEXUS_STM32F1_UART5=1
         "NEXUS_STM32F1_UART_WIRE=(1U << NX_UART_WIRE_ASYNCHRONOUS)"
 )
 target_compile_options(

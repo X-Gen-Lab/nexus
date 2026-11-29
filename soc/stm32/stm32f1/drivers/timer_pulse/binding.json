@@ -65,6 +65,10 @@
         "TIM3"
       ],
       "limits": {
+        "poll_limit": [
+          1,
+          1
+        ],
         "tick_hz": [
           1000000,
           1000000
@@ -79,7 +83,8 @@
   "domains": {
     "waveform": {
       "modes": {
-        "timer_pulse": "one-pulse"
+        "timer_pulse": "one-pulse",
+        "pwm_group": "coherent-pwm"
       },
       "controllers": {
         "TIM3": {
@@ -114,6 +119,31 @@
           "internal_trigger": false,
           "period_max": 65536,
           "default_master": "none"
+        },
+        {
+          "id": "tim3-pa6-pa7-group",
+          "controller": "TIM3",
+          "kind": "pwm_group",
+          "channels": [
+            1,
+            2
+          ],
+          "pins": [
+            [
+              "PA6",
+              "ch1",
+              null
+            ],
+            [
+              "PA7",
+              "ch2",
+              null
+            ]
+          ],
+          "complementary": false,
+          "internal_trigger": false,
+          "period_max": 65535,
+          "default_master": "none"
         }
       ],
       "deadtime_ranges": [
@@ -130,7 +160,7 @@
         "none"
       ],
       "prescaler_max": 65536,
-      "poll_limit_max": 1,
+      "poll_limit_max": 64,
       "burst_base": 11,
       "burst_items": 6,
       "internal_master_modes": []

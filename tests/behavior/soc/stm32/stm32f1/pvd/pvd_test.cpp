@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 extern "C" {
+#include "drivers/pvd/events.h"
 #include "drivers/pvd/instance.h"
 #include "nexus/arch/arch.h"
 }
@@ -28,6 +29,8 @@ bool privileged;
 bool isr;
 bool masked;
 uint32_t vector_state;
+uint32_t vector_priority;
+nx_time_us_t timestamp;
 
 class Pvd : public testing::Test {
   protected:
@@ -43,6 +46,8 @@ class Pvd : public testing::Test {
         privileged = true;
         isr = masked = false;
         vector_state = 0U;
+        vector_priority = 9U;
+        timestamp = 1U;
     }
 };
 } /* namespace */
@@ -54,7 +59,13 @@ extern "C" void nx_pvd_model_write(volatile uint32_t* reg, uint32_t value) {
         ++pwr_writes;
         EXPECT_NE(0U, RCC->APB1ENR & RCC_APB1ENR_PWREN);
         EXPECT_EQ(0U, value & (PWR_CR_CSBF | PWR_CR_CWUF));
-    } else {
+    } else if (reg == &EXTI->PR) {
+        EXPECT_EQ(line, value);
+        if (reg != dropped) {
+            *reg &= ~value;
+        }
+        return;
+    } else if (reg != &EXTI->IMR && reg != &EXTI->RTSR && reg != &EXTI->FTSR) {
         ++unexpected_writes;
     }
     if (reg != dropped) {
@@ -70,6 +81,37 @@ extern "C" uint32_t nx_pvd_model_pending(void) {
 }
 extern "C" uint32_t nx_pvd_model_active(void) {
     return vector_state & 4U;
+}
+extern "C" uint32_t nx_pvd_model_priority(void) {
+    return vector_priority;
+}
+extern "C" void nx_pvd_model_set_priority(uint32_t priority) {
+    vector_priority = priority;
+}
+extern "C" void nx_pvd_model_enable(void) {
+    vector_state |= 1U;
+}
+extern "C" void nx_pvd_model_disable(void) {
+    vector_state &= ~1U;
+}
+extern "C" void nx_pvd_model_clear_pending(void) {
+    vector_state &= ~2U;
+}
+extern "C" nx_arch_irq_state_t nx_arch_irq_save(void) {
+    const nx_arch_irq_state_t saved{masked ? 1U : 0U};
+    masked = true;
+    return saved;
+}
+extern "C" void nx_arch_irq_restore(nx_arch_irq_state_t state) {
+    masked = state.value != 0U;
+}
+extern "C" bool nx_stm32f1_system_live(void) {
+    return true;
+}
+extern "C" nx_time_us_t nx_time_now_us(void) {
+    return timestamp;
+}
+extern "C" void nx_arch_isb(void) {
 }
 extern "C" bool nx_arch_is_privileged(void) {
     return privileged;
@@ -216,4 +258,65 @@ TEST_F(Pvd, ProvidesLevelOnlyAndRejectsInvalidContextOrStorage) {
     PWR->CR = PWR_CR_PVDE | PWR_CR_PLS_LEV6;
     EXPECT_EQ(NX_ERROR_IO, nx_exti_port_level(&face, &high));
     EXPECT_TRUE(high);
+}
+
+TEST_F(Pvd, RunIrqCapturesRawEdgeAndAnOrderedLossWithoutOtherLineEffects) {
+    nx_stm32f1_pvd_events_t events{};
+    nx_exti_event_t storage[2]{};
+    const nx_stm32f1_pvd_events_config_t config{storage, 2U, NX_EXTI_BOTH, 5U,
+                                                6U};
+    const nx_exti_port_t irq{&nx_stm32f1_pvd_events_ops, &events};
+    constexpr uint32_t sibling = 1U << 13U;
+    EXTI->IMR = EXTI->PR = sibling;
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_pvd_events_prepare(&events, &config));
+    EXPECT_EQ(line | sibling, EXTI->IMR);
+    EXPECT_EQ(0U, EXTI->EMR);
+    EXPECT_EQ(6U, vector_priority);
+    for (unsigned i = 0U; i < 3U; ++i) {
+        EXTI->PR |= line;
+        PWR->CSR = (i % 2U == 0U) ? PWR_CSR_PVDO : 0U;
+        timestamp = 32U + i;
+        nx_stm32f1_pvd_events_irq(&events);
+        EXPECT_EQ(sibling, EXTI->PR);
+    }
+    bool below = false;
+    EXPECT_EQ(NX_SUCCESS, nx_exti_port_level(&irq, &below));
+    EXPECT_TRUE(below);
+    nx_exti_event_t output[3]{};
+    size_t count = 0U;
+    ASSERT_EQ(NX_SUCCESS, nx_exti_port_read(&irq, output, 3U, &count));
+    ASSERT_EQ(3U, count);
+    EXPECT_EQ(32U, output[0].timestamp_us);
+    EXPECT_EQ(NX_EXTI_RISING, output[0].edge);
+    EXPECT_EQ(NX_EXTI_EVENT_COALESCED, output[0].flags);
+    EXPECT_EQ(33U, output[1].timestamp_us);
+    EXPECT_EQ(NX_EXTI_FALLING, output[1].edge);
+    EXPECT_EQ(NX_EXTI_EVENT_LOSS, output[2].flags);
+    EXPECT_EQ(NX_ERROR_EMPTY, nx_exti_port_read(&irq, output, 3U, &count));
+    ASSERT_EQ(NX_SUCCESS, nx_exti_port_stop(&irq));
+    EXPECT_EQ(0U, vector_state);
+    EXPECT_EQ(9U, vector_priority);
+    EXPECT_EQ(sibling, EXTI->IMR);
+    EXPECT_EQ(sibling, EXTI->PR);
+}
+
+TEST_F(Pvd, FailedIrqWithdrawalClosesReadsAndRetainsComparatorForRetry) {
+    nx_stm32f1_pvd_events_t events{};
+    nx_exti_event_t storage{};
+    const nx_stm32f1_pvd_events_config_t config{&storage, 1U, NX_EXTI_RISING,
+                                                5U, 6U};
+    const nx_exti_port_t irq{&nx_stm32f1_pvd_events_ops, &events};
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_pvd_events_prepare(&events, &config));
+    dropped = &EXTI->IMR;
+    EXPECT_EQ(NX_ERROR_IO, nx_exti_port_stop(&irq));
+    EXPECT_NE(0U, PWR->CR & PWR_CR_PVDE);
+    EXPECT_NE(nullptr, events.config);
+    EXPECT_NE(0U, EXTI->IMR & line);
+    bool level = false;
+    EXPECT_EQ(NX_ERROR_STATE, nx_exti_port_level(&irq, &level));
+    dropped = nullptr;
+    EXPECT_EQ(NX_SUCCESS, nx_exti_port_stop(&irq));
+    EXPECT_EQ(nullptr, events.config);
+    EXPECT_EQ(0U, EXTI->IMR & line);
+    EXPECT_EQ(0U, PWR->CR & PWR_CR_PVDE);
 }

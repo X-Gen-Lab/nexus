@@ -732,6 +732,10 @@
         {
           "number": 1,
           "transfer": "bulk"
+        },
+        {
+          "number": 1,
+          "transfer": "interrupt"
         }
       ]
     },

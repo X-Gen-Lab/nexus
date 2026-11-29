@@ -9,6 +9,7 @@
 #include "drivers/sdio/instance.h"
 
 #include "nexus/arch/arch.h"
+#include "nexus/io/sdio_io.h"
 #include "system/platform.h"
 #include <array>
 #include <gtest/gtest.h>
@@ -62,6 +63,16 @@ struct Command {
     uint32_t response3;
     uint32_t response4 = 0U;
 };
+
+Command direct_command(uint8_t function, uint32_t address, uint8_t reply,
+                       uint32_t write = 0U, uint32_t error = 0U) {
+    return {52U,
+            (static_cast<uint32_t>(function) << 28U) | (address << 9U) | write,
+            SDIO_STA_CMDREND,
+            error | reply,
+            0U,
+            0U};
+}
 std::vector<Command> program;
 size_t command_cursor;
 bool scripted;
@@ -297,6 +308,9 @@ class F1SdBlock : public F1Sdio {
     const nx_block_port_t port{&nx_stm32f1_sdio_block_ops, &block};
     const nx_block_port_t writable{&nx_stm32f1_sdio_block_write_ops, &block};
     const nx_block_port_t mmc{&nx_stm32f1_sdio_mmc_ops, &block};
+    const nx_sdio_io_port_t function{&nx_stm32f1_sdio_function_ops, &block};
+    const nx_sdio_io_port_t function_read{&nx_stm32f1_sdio_function_read_ops,
+                                          &block};
     alignas(uint32_t) uint8_t output[512]{};
 
     void prepare() {
@@ -307,6 +321,62 @@ class F1SdBlock : public F1Sdio {
         EXPECT_EQ(SDIO->CLKCR, 0U);
         EXPECT_EQ(SDIO->CMD, 0U);
         scripted = true;
+    }
+
+    void prepare_function(bool combo = false) {
+        prepare();
+        const uint32_t r4 = ready_flag | (1U << 28U) | voltage;
+        program = {{5U, voltage, SDIO_STA_CCRCFAIL,
+                    r4 | (combo ? 1U << 27U : 0U), 0U, 0U}};
+        if (combo)
+            return;
+        program.push_back(direct_command(0U, 6U, 0U, 0x80000008U));
+        program.push_back({5U, voltage, SDIO_STA_CCRCFAIL, r4, 0U, 0U});
+        program.push_back({3U, 0U, SDIO_STA_CMDREND, rca_address, 0U, 0U});
+        program.push_back({7U, rca_address, SDIO_STA_CMDREND, 0U, 0U, 0U});
+    }
+
+    void stop_function() {
+        program.push_back(direct_command(0U, 4U, 0U, 0x88000000U));
+        program.push_back(direct_command(0U, 2U, 0U, 0x88000000U));
+        program.push_back(direct_command(0U, 3U, 0U));
+        program.push_back({7U, 0U, SDIO_STA_CMDSENT, 0U, 0U, 0U});
+    }
+
+    void init_function_read(uint8_t bytes = 8U) {
+        prepare_function();
+        ASSERT_EQ(nx_sdio_io_activate(&function_read, 6000U), NX_SUCCESS);
+        program.push_back(direct_command(0U, 2U, 0U));
+        program.push_back(direct_command(0U, 2U, 2U, 0x88000002U));
+        program.push_back(direct_command(0U, 3U, 2U));
+        ASSERT_EQ(nx_sdio_io_enable(&function_read, 1U, true, 7000U),
+                  NX_SUCCESS);
+        program.push_back(direct_command(0U, 8U, 2U));
+        program.push_back(
+            direct_command(0U, 0x110U, bytes, 0x88000000U | bytes));
+        program.push_back(direct_command(0U, 0x111U, 0U, 0x88000000U));
+        ASSERT_EQ(nx_sdio_io_block_size(&function_read, 1U, bytes, 7000U),
+                  NX_SUCCESS);
+    }
+
+    void init_function_request(nx_sdio_io_request_t& request,
+                               uint16_t bytes = 8U) {
+        nx_request_initialize(&request.base);
+        ASSERT_EQ(nx_request_prepare(&request.base, 7000U), NX_SUCCESS);
+        request.data = output;
+        request.data_bytes = sizeof(output);
+        request.blocks = 1U;
+        request.address = 0x1122U;
+        request.unit_bytes = bytes;
+        request.function = 1U;
+        request.increment = true;
+        request.block_mode = true;
+    }
+
+    void cmd53_read(unsigned bytes = 8U) {
+        program.push_back({53U, 0x1c000000U | (0x1122U << 9U) | 1U,
+                           SDIO_STA_CMDREND, 0U, 0U, 0U});
+        generated_words = bytes / sizeof(uint32_t);
     }
 
     void init(uint32_t echo = 0x1AAU,
@@ -543,6 +613,200 @@ TEST_F(F1SdBlock, MmcDoesNotFallBackToByteAddressedMedia) {
     EXPECT_EQ(nx_block_port_geometry(&mmc), nullptr);
     EXPECT_EQ(nx_block_port_stop(&mmc, 8000U), NX_SUCCESS);
     EXPECT_EQ(command_cursor, program.size());
+}
+
+TEST_F(F1SdBlock, SdioFunctionControlUsesCmd52AndNoDataPath) {
+    ASSERT_NO_FATAL_FAILURE(prepare_function());
+    ASSERT_EQ(nx_sdio_io_activate(&function, 6000U), NX_SUCCESS);
+    const unsigned online = writes;
+    nx_sdio_io_limits_t limits{};
+    nx_sdio_io_request_t request{};
+    EXPECT_EQ(nx_sdio_io_limits(&function, &limits), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(nx_sdio_io_submit(&function, &request), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(nx_sdio_io_write_byte(&function, 0U, 6U, 8U, 6500U),
+              NX_ERROR_INVALID);
+    EXPECT_EQ(nx_sdio_io_write_byte(&function, 1U, 0x12345U, 7U, 6500U),
+              NX_ERROR_STATE);
+    EXPECT_EQ(writes, online);
+
+    program.push_back(direct_command(0U, 2U, 0U));
+    program.push_back(direct_command(0U, 2U, 2U, 0x88000002U));
+    program.push_back(direct_command(0U, 3U, 0U));
+    program.push_back(direct_command(0U, 3U, 2U));
+    ASSERT_EQ(nx_sdio_io_enable(&function, 1U, true, 7000U), NX_SUCCESS);
+    program.push_back(direct_command(0U, 2U, 2U));
+    program.push_back(direct_command(0U, 4U, 0U));
+    program.push_back(direct_command(0U, 9U, 0x12U));
+    program.push_back(direct_command(0U, 10U, 0x34U));
+    program.push_back(direct_command(0U, 11U, 0x01U));
+    program.push_back(direct_command(0U, 0x100U, 0x0fU));
+    program.push_back(direct_command(0U, 0x101U, 0x03U));
+    program.push_back(direct_command(0U, 0x109U, 0x56U));
+    program.push_back(direct_command(0U, 0x10aU, 0x78U));
+    program.push_back(direct_command(0U, 0x10bU, 0x01U));
+    nx_sdio_io_info_t info{};
+    ASSERT_EQ(nx_sdio_io_inspect(&function, &info, 7000U), NX_SUCCESS);
+    EXPECT_EQ(info.function_count, 1U);
+    EXPECT_EQ(info.enabled_functions, 2U);
+    EXPECT_EQ(info.common_cis_address, 0x13412U);
+    EXPECT_EQ(info.functions[0].interface_code, 3U);
+    EXPECT_EQ(info.functions[0].cis_address, 0x17856U);
+    EXPECT_EQ(info.functions[0].block_bytes, 0U);
+    program.push_back(direct_command(1U, 0x12345U, 0x23U));
+    uint8_t byte = 0U;
+    ASSERT_EQ(nx_sdio_io_read_byte(&function, 1U, 0x12345U, &byte, 7000U),
+              NX_SUCCESS);
+    EXPECT_EQ(byte, 0x23U);
+    program.push_back(direct_command(1U, 0x12345U, 0U, 0x80000023U));
+    ASSERT_EQ(nx_sdio_io_write_byte(&function, 1U, 0x12345U, byte, 7000U),
+              NX_SUCCESS);
+    program.push_back(direct_command(0U, 5U, 0xfeU));
+    ASSERT_EQ(nx_sdio_io_pending(&function, &byte, 7000U), NX_SUCCESS);
+    EXPECT_EQ(byte, 2U);
+    EXPECT_EQ(SDIO->DCTRL | SDIO->MASK | DMA2_Channel4->CCR, 0U);
+
+    stop_function();
+    EXPECT_EQ(nx_sdio_io_stop(&function, 8000U), NX_SUCCESS);
+    EXPECT_EQ(command_cursor, program.size());
+    EXPECT_EQ(SDIO->CLKCR, 0U);
+}
+
+TEST_F(F1SdBlock, SdioFunctionRejectsComboBeforeChangingItsCard) {
+    ASSERT_NO_FATAL_FAILURE(prepare_function(true));
+    EXPECT_EQ(nx_sdio_io_activate(&function, 6000U), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(nx_sdio_io_stop(&function, 7000U), NX_SUCCESS);
+    EXPECT_EQ(command_cursor, program.size());
+    EXPECT_EQ(SDIO->DCTRL | SDIO->CLKCR, 0U);
+}
+
+TEST_F(F1SdBlock, SdioFunctionR5ErrorPreservesOutputAndStopMayRetry) {
+    ASSERT_NO_FATAL_FAILURE(prepare_function());
+    ASSERT_EQ(nx_sdio_io_activate(&function, 6000U), NX_SUCCESS);
+    program.push_back(direct_command(0U, 5U, 0xaaU, 0U, 1U << 8U));
+    uint8_t byte = 0x42U;
+    EXPECT_EQ(nx_sdio_io_read_byte(&function, 0U, 5U, &byte, 7000U),
+              NX_ERROR_IO);
+    EXPECT_EQ(byte, 0x42U);
+    program.push_back(direct_command(0U, 4U, 0U, 0x88000000U, 1U << 11U));
+    EXPECT_EQ(nx_sdio_io_stop(&function, 8000U), NX_ERROR_IO);
+    EXPECT_NE(RCC->AHBENR & RCC_AHBENR_SDIOEN, 0U);
+    stop_function();
+    EXPECT_EQ(nx_stm32f1_sdio_function_close(&block), NX_SUCCESS);
+    EXPECT_EQ(command_cursor, program.size());
+    EXPECT_EQ(RCC->AHBENR & RCC_AHBENR_SDIOEN, 0U);
+    EXPECT_EQ(RCC->APB2ENR, 0U);
+}
+
+TEST_F(F1SdBlock, SdioFunctionReadKeepsBorrowUntilCrcAndControllerWithdrawal) {
+    ASSERT_NO_FATAL_FAILURE(init_function_read());
+    nx_sdio_io_request_t request{};
+    ASSERT_NO_FATAL_FAILURE(init_function_request(request));
+    nx_sdio_io_limits_t limits{};
+    ASSERT_EQ(nx_sdio_io_limits(&function_read, &limits), NX_SUCCESS);
+    EXPECT_EQ(limits.max_blocks, 1U);
+    EXPECT_EQ(limits.max_block_bytes, 512U);
+    EXPECT_EQ(limits.unit_bytes_multiple, 4U);
+    EXPECT_TRUE(limits.power_of_two_block_bytes);
+
+    const unsigned before = writes;
+    request.write = true;
+    EXPECT_EQ(nx_sdio_io_submit(&function_read, &request),
+              NX_ERROR_UNSUPPORTED);
+    request.write = false;
+    request.unit_bytes = 6U;
+    EXPECT_EQ(nx_sdio_io_submit(&function_read, &request), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_READY);
+    EXPECT_EQ(writes, before);
+
+    request.unit_bytes = 8U;
+    cmd53_read();
+    ASSERT_EQ(nx_sdio_io_submit(&function_read, &request), NX_SUCCESS);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_ACTIVE);
+    EXPECT_EQ(words_read, 0U);
+    EXPECT_EQ(nx_sdio_io_stop(&function_read, 7500U), NX_ERROR_BUSY);
+    nx_sdio_io_service(&function_read);
+    nx_result_t result;
+    size_t bytes;
+    ASSERT_EQ(nx_request_result(&request.base, &result, &bytes), NX_SUCCESS);
+    EXPECT_EQ(result, NX_SUCCESS);
+    EXPECT_EQ(bytes, 8U);
+    EXPECT_EQ(output[0], 1U);
+    EXPECT_EQ(output[4], 2U);
+    EXPECT_EQ(SDIO->DCTRL, 0U);
+    stop_function();
+    EXPECT_EQ(nx_sdio_io_stop(&function_read, 8000U), NX_SUCCESS);
+    EXPECT_EQ(command_cursor, program.size());
+}
+
+TEST_F(F1SdBlock, SdioFunctionCancelQuarantinesUntilExactAbortIsConfirmed) {
+    ASSERT_NO_FATAL_FAILURE(init_function_read());
+    nx_sdio_io_request_t request{};
+    ASSERT_NO_FATAL_FAILURE(init_function_request(request));
+    cmd53_read();
+    ASSERT_EQ(nx_sdio_io_submit(&function_read, &request), NX_SUCCESS);
+    ASSERT_EQ(nx_sdio_io_cancel(&function_read, &request), NX_SUCCESS);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_DRAINING);
+    program.push_back(direct_command(0U, 6U, 0U, 0x80000001U, 1U << 11U));
+    nx_sdio_io_service(&function_read);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    EXPECT_EQ(words_read, 2U);
+    EXPECT_EQ(output[0], 0U);
+    EXPECT_EQ(SDIO->DCTRL, 0U);
+    EXPECT_EQ(nx_sdio_io_stop(&function_read, 8000U), NX_ERROR_BUSY);
+    program.push_back(direct_command(0U, 6U, 0U, 0x80000001U));
+    program.push_back(direct_command(0U, 3U, 2U));
+    nx_sdio_io_service(&function_read);
+    nx_result_t result;
+    size_t bytes;
+    ASSERT_EQ(nx_request_result(&request.base, &result, &bytes), NX_SUCCESS);
+    EXPECT_EQ(result, NX_ERROR_CANCELLED);
+    EXPECT_EQ(bytes, 0U);
+    stop_function();
+    EXPECT_EQ(nx_sdio_io_stop(&function_read, 9000U), NX_SUCCESS);
+    EXPECT_EQ(command_cursor, program.size());
+}
+
+TEST_F(F1SdBlock, SdioFunctionDataCountWithoutBlockCrcCannotSettleSuccess) {
+    ASSERT_NO_FATAL_FAILURE(init_function_read());
+    nx_sdio_io_request_t request{};
+    ASSERT_NO_FATAL_FAILURE(init_function_request(request));
+    cmd53_read();
+    final_data_flags = 0U;
+    ASSERT_EQ(nx_sdio_io_submit(&function_read, &request), NX_SUCCESS);
+    nx_sdio_io_service(&function_read);
+    EXPECT_EQ(words_read, 2U);
+    EXPECT_EQ(SDIO->DCOUNT, 0U);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_ACTIVE);
+    now = 7000U;
+    program.push_back(direct_command(0U, 6U, 0U, 0x80000001U));
+    program.push_back(direct_command(0U, 3U, 2U));
+    nx_sdio_io_service(&function_read);
+    nx_result_t result;
+    size_t bytes;
+    ASSERT_EQ(nx_request_result(&request.base, &result, &bytes), NX_SUCCESS);
+    EXPECT_EQ(result, NX_ERROR_TIMEOUT);
+    EXPECT_EQ(bytes, 0U);
+    EXPECT_EQ(command_cursor, program.size());
+}
+
+TEST_F(F1SdBlock, SdioFunctionReadServiceConsumesOnlyEightWordsPerCall) {
+    ASSERT_NO_FATAL_FAILURE(init_function_read(64U));
+    nx_sdio_io_request_t request{};
+    ASSERT_NO_FATAL_FAILURE(init_function_request(request, 64U));
+    cmd53_read(64U);
+    ASSERT_EQ(nx_sdio_io_submit(&function_read, &request), NX_SUCCESS);
+    nx_sdio_io_service(&function_read);
+    EXPECT_EQ(words_read, 8U);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_ACTIVE);
+    nx_sdio_io_service(&function_read);
+    EXPECT_EQ(words_read, 16U);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_ACTIVE);
+    nx_sdio_io_service(&function_read);
+    nx_result_t result;
+    size_t bytes;
+    ASSERT_EQ(nx_request_result(&request.base, &result, &bytes), NX_SUCCESS);
+    EXPECT_EQ(result, NX_SUCCESS);
+    EXPECT_EQ(bytes, 64U);
 }
 
 TEST_F(F1SdBlock, SwitchesCardBeforeHostAndWithdrawsBothBeforeDeselect) {
@@ -1133,9 +1397,18 @@ extern "C" void nx_sdio_model_write(volatile uint32_t* reg, uint32_t value) {
             SDIO->STA |= pending_flags;
             SDIO->RESPCMD = command + (wrong_index ? 1U : 0U);
             SDIO->RESP1 = pending_response;
-            if (command == 17U || (mmc_script && command == 8U)) {
+            if (command == 17U || command == 53U ||
+                (mmc_script && command == 8U)) {
                 words_read = 0U;
-                SDIO->DCOUNT = 512U;
+                SDIO->DCOUNT = command == 53U ? SDIO->DLEN : 512U;
+                if (command == 53U) {
+                    EXPECT_EQ(SDIO->DCTRL & ~SDIO_DCTRL_DBLOCKSIZE,
+                              SDIO_DCTRL_SDIOEN | SDIO_DCTRL_DTDIR |
+                                  SDIO_DCTRL_DTEN);
+                    EXPECT_EQ(1U << ((SDIO->DCTRL & SDIO_DCTRL_DBLOCKSIZE) >>
+                                     SDIO_DCTRL_DBLOCKSIZE_Pos),
+                              SDIO->DLEN);
+                }
                 if ((SDIO->DCTRL & SDIO_DCTRL_DMAEN) != 0U) {
                     ASSERT_NE(dma_target, nullptr);
                     EXPECT_EQ(SDIO->CLKCR, ready_clock | SDIO_CLKCR_WIDBUS_0);

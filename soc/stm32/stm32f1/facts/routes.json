@@ -323,6 +323,36 @@
       "source": "RM0008 Rev21 Table 44, Section 9.4.2, Section 15.3.9 and DS5319 Rev20 Table 5."
     },
     {
+      "id": "tim3-pa6-pa7-group",
+      "variants": [
+        "STM32F103RBT6"
+      ],
+      "controller": "TIM3",
+      "kind": "pwm_group",
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "pins": [
+        {
+          "pin": "PA6",
+          "function": "ch1"
+        },
+        {
+          "pin": "PA7",
+          "function": "ch2"
+        }
+      ],
+      "modes": [
+        "coherent-pwm"
+      ],
+      "required_options": {
+        "break_active_high": false,
+        "idle_high": false,
+        "idle_complement_high": false
+      },
+      "source": "RM0008 Rev21 Table 44 and Sections 15.3.9, 15.4.1; DS5319 Rev20 Table 5; UM1724 Rev17 Tables 12 and 27. Default TIM3 PA6/PA7 route, update-gated compares."
+    },
+    {
       "id": "tim3-pa6-one-pulse",
       "variants": [
         "STM32F103RBT6"
@@ -515,7 +545,8 @@
       "kind": "exti",
       "pins": [],
       "modes": [
-        "pvd-level"
+        "pvd-level",
+        "pvd-events"
       ],
       "clock_profiles": [
         "hsi8"
@@ -1299,6 +1330,52 @@
         "hse25-crystal-pll72"
       ],
       "source": "RM0008 Rev21 Table 30, \u00a7\u00a728.2 and 28.26; ES022 Rev11 \u00a7\u00a72.13.4 and 2.13.5."
+    },
+    {
+      "id": "sdio-function-pc8-pc12-pd2-pc13",
+      "variants": [
+        "STM32F103ZET6"
+      ],
+      "controller": "SDIO",
+      "kind": "block",
+      "pins": [
+        {
+          "pin": "PC8",
+          "function": "SDIO_D0"
+        },
+        {
+          "pin": "PC12",
+          "function": "SDIO_CK"
+        },
+        {
+          "pin": "PD2",
+          "function": "SDIO_CMD"
+        },
+        {
+          "pin": "PC13",
+          "function": "card-detect"
+        }
+      ],
+      "modes": [
+        "sdio-cmd52-poll",
+        "sdio-cmd53-read-poll"
+      ],
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "required_options": {
+        "protocol": "sdio",
+        "bus_width": 1,
+        "max_blocks": 1,
+        "poll_budget": 65535,
+        "stop_timeout_us": 1000000,
+        "speed": "default"
+      },
+      "source": "DS5792 Rev13 Table 5 LQFP144 pads; RM0008 Rev21 Sections 22.4.3-22.4.5; ES0340 Rev17 Sections 2.3.6-2.3.8 and 2.13; PC13 is the carrier presence GPIO",
+      "resources": [
+        "pin:PC9",
+        "pin:PC10"
+      ]
     },
     {
       "id": "sdio-mmc-pc8-pc12-pd2-pc13",
@@ -2625,6 +2702,31 @@
         "hsi8"
       ],
       "source": "DS5792 Rev13 Table 5, LQFP144 pins 111/112; RM0008 Rev21 Section 7.3.7 and Tables 63/197; ES0340 Rev17 Section 2.3.8."
+    },
+    {
+      "id": "uart5-pc12-pd2",
+      "variants": [
+        "STM32F103ZET6"
+      ],
+      "controller": "UART5",
+      "kind": "uart",
+      "pins": [
+        {
+          "pin": "PC12",
+          "function": "tx"
+        },
+        {
+          "pin": "PD2",
+          "function": "rx"
+        }
+      ],
+      "modes": [
+        "irq-byte-event"
+      ],
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "source": "DS5792 Rev13 Section 2.3.19 and Table 5, LQFP144 pins 113/116; RM0008 Rev21 Section 7.3.7 and Table 63."
     },
     {
       "id": "spi3-pc10-pc11-pc12",

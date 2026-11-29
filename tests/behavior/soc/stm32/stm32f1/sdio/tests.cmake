@@ -6,6 +6,7 @@ nexus_google_test(
         "${CMAKE_CURRENT_LIST_DIR}/transport_test.cpp"
         "${f1_dir}/drivers/sdio/transport.c"
         "${f1_dir}/drivers/sdio/sd_block.c"
+        "${f1_dir}/drivers/sdio/sdio_function.c"
         "${f1_dir}/drivers/gpio/gpio.c"
     INCLUDES "${f1_dir}" "${NEXUS_SOURCE_DIR}/io/private"
     LIBRARIES Nexus::Arch Nexus::Core Nexus::IOBlock
@@ -26,6 +27,8 @@ target_compile_definitions(
         NX_STM32F1_SDIO_RX_DMA=1
         NX_STM32F1_SDIO_TX_DMA=1
         NX_STM32F1_SDIO_MMC=1
+        NX_STM32F1_SDIO_FUNCTION=1
+        NX_STM32F1_SDIO_FUNCTION_READ=1
 )
 target_compile_options(
     stm32f103_sdio_contracts

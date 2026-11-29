@@ -30,4 +30,9 @@ function(nexus_f1_pwm_models target device source)
 endfunction()
 
 nexus_f1_pwm_models(stm32f103_pwm_contracts STM32F103xB pwm_test.cpp)
+target_sources(
+    stm32f103_pwm_contracts
+    PRIVATE "${f1_pwm_dir}/drivers/pwm/group.c"
+)
+target_link_libraries(stm32f103_pwm_contracts PRIVATE Nexus::IOPWMGroup)
 nexus_f1_pwm_models(stm32f100_pwm_contracts STM32F100xB valueline_test.cpp)

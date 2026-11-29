@@ -11,6 +11,15 @@ elseif("sdio-tx-dma-poll" IN_LIST f1_sdio)
 elseif("sdio-mmc-poll" IN_LIST f1_sdio)
     set(sdio_definitions NX_STM32F1_SDIO_MMC=1)
 elseif(
+    "sdio-cmd52-poll" IN_LIST f1_sdio
+    OR "sdio-cmd53-read-poll" IN_LIST f1_sdio
+)
+    set(sdio_definitions NX_STM32F1_SDIO_FUNCTION=1)
+    if("sdio-cmd53-read-poll" IN_LIST f1_sdio)
+        list(APPEND sdio_definitions NX_STM32F1_SDIO_FUNCTION_READ=1)
+    endif()
+    target_sources(nexus_soc_stm32f1 PRIVATE sdio_function.c)
+elseif(
     "sdio-poll-4bit" IN_LIST f1_sdio
     OR "sdio-poll-4bit-write" IN_LIST f1_sdio
 )

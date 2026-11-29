@@ -9,6 +9,9 @@
 #include "drivers/gpio/instance.h"
 #include "drivers/sdio/transport.h"
 #include "nexus/io/block.h"
+#if defined(NX_STM32F1_SDIO_FUNCTION)
+#include "nexus/io/sdio_io.h"
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -24,6 +27,17 @@ typedef struct {
     uint16_t rca;
     bool removed;
     bool allow_write;
+#if defined(NX_STM32F1_SDIO_FUNCTION)
+    uint8_t functions;
+    uint8_t enabled_functions;
+#endif
+#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+    nx_sdio_io_request_t* request;
+    uint16_t function_block_bytes[7];
+    uint16_t copied;
+    nx_result_t terminal;
+    bool abort_pending;
+#endif
 #if defined(NX_STM32F1_SDIO_DMA)
     uint32_t dma_sector[128];
 #endif
@@ -37,6 +51,16 @@ typedef struct {
 nx_result_t nx_stm32f1_sdio_block_prepare(nx_stm32f1_sdio_block_t* state);
 /** \brief Withdraw the card and host before restoring socket pads. */
 nx_result_t nx_stm32f1_sdio_block_close(nx_stm32f1_sdio_block_t* state);
+
+/** \brief Check Thread ownership, socket clocks and the finite deadline. */
+nx_result_t nx_stm32f1_sdio_socket_check(const nx_stm32f1_sdio_block_t* state,
+                                         nx_time_us_t deadline);
+/** \brief Observe the carrier's debounced active-low media presence. */
+bool nx_stm32f1_sdio_socket_present(void);
+/** \brief Observe the shared host lifecycle without issuing protocol work. */
+nx_block_state_t nx_stm32f1_sdio_socket_state(const void* context);
+/** \brief Return the stopped socket's channel and pad receipts. */
+nx_result_t nx_stm32f1_sdio_socket_release(nx_stm32f1_sdio_block_t* state);
 
 /** \brief Acquire a socket explicitly allowed to request CMD24 writes. */
 nx_result_t nx_stm32f1_sdio_block_prepare_write(nx_stm32f1_sdio_block_t* state);
@@ -63,6 +87,16 @@ nx_result_t nx_stm32f1_sdio_block_prepare_four_bit_dma_write(
 
 extern const nx_block_ops_t nx_stm32f1_sdio_block_ops;
 extern const nx_block_ops_t nx_stm32f1_sdio_block_write_ops;
+
+#if defined(NX_STM32F1_SDIO_FUNCTION)
+/** \brief Withdraw SD I/O functions and host, then restore socket pins. */
+nx_result_t nx_stm32f1_sdio_function_close(nx_stm32f1_sdio_block_t* state);
+extern const nx_block_ops_t nx_stm32f1_sdio_function_block_ops;
+extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_ops;
+#endif
+#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_read_ops;
+#endif
 
 #if defined(NX_STM32F1_SDIO_MMC)
 /** \brief Read-only eMMC with its own activation sequence. */

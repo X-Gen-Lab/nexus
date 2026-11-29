@@ -20,8 +20,6 @@
 #define COMMAND_PIN       (UINT32_C(1) << 2U)
 #define DATA_CLOCK_CONFIG UINT32_C(0x004A000A)
 #define COMMAND_CONFIG    UINT32_C(0x00000A00)
-#define R1_ERRORS         UINT32_C(0xFFFFE008)
-#define OCR_3V3           UINT32_C(0x00300000)
 #if defined(NX_STM32F1_SDIO_MMC)
 #define MMC_CMD_OD_CONFIG UINT32_C(0x00000E00)
 #define MMC_RCA_ADDRESS   UINT32_C(0x00010000)
@@ -34,8 +32,6 @@
 #endif
 
 enum {
-    CARD_CLOCK_SETTLE_US = 2001U,
-    POLL_LIMIT = 65535U,
     NEGOTIATION_LIMIT = 4096U,
     STATUS_LIMIT = 2048U,
     CLOSE_LIMIT_US = 1000000U,
@@ -52,12 +48,12 @@ enum {
     SD_HCS = 1U << 30U,
 };
 
-static bool present(void) {
+bool nx_stm32f1_sdio_socket_present(void) {
     return (GPIOC->IDR & DETECT_PIN) == 0U;
 }
 
-static nx_result_t available(const nx_stm32f1_sdio_block_t* state,
-                             nx_time_us_t deadline) {
+nx_result_t nx_stm32f1_sdio_socket_check(const nx_stm32f1_sdio_block_t* state,
+                                         nx_time_us_t deadline) {
     if (state == NULL || deadline == NX_DEADLINE_NEVER)
         return NX_ERROR_INVALID;
     if (!nx_stm32f1_cold_context())
@@ -93,7 +89,7 @@ static nx_result_t card_ready(nx_stm32f1_sdio_block_t* state, uint32_t expected,
         if (result != NX_SUCCESS)
             return result;
         uint32_t stage = (status >> 9U) & 15U;
-        if ((status & R1_ERRORS) != 0U)
+        if ((status & NX_STM32F1_SDIO_R1_ERRORS) != 0U)
             return NX_ERROR_IO;
         if ((status & SD_READY) != 0U && ((1U << stage) & expected) != 0U)
             return NX_SUCCESS;
@@ -105,26 +101,9 @@ static nx_result_t card_ready(nx_stm32f1_sdio_block_t* state, uint32_t expected,
     return NX_ERROR_TIMEOUT;
 }
 
-static nx_result_t startup_clocks(nx_time_us_t deadline) {
-    nx_time_us_t ready;
-    if (nx_deadline_finite_after(nx_time_now_us(), CARD_CLOCK_SETTLE_US,
-                                 &ready) != NX_SUCCESS ||
-        ready >= deadline)
-        return NX_ERROR_TIMEOUT;
-    /* At about 364 kHz even 74 clocks fit within this bounded window. */
-    for (unsigned i = 0U; i < POLL_LIMIT; ++i) {
-        nx_time_us_t now = nx_time_now_us();
-        if (now >= deadline)
-            return NX_ERROR_TIMEOUT;
-        if (now >= ready)
-            return NX_SUCCESS;
-    }
-    return NX_ERROR_TIMEOUT;
-}
-
 static nx_result_t enter_idle(nx_stm32f1_sdio_block_t* state,
                               nx_time_us_t deadline) {
-    nx_result_t result = startup_clocks(deadline);
+    nx_result_t result = nx_stm32f1_sdio_startup_clocks(deadline);
     return result == NX_SUCCESS
                ? nx_stm32f1_sdio_command(&state->host, 0U, 0U,
                                          NX_STM32F1_SDIO_NONE, NULL, deadline)
@@ -146,16 +125,17 @@ static nx_result_t power_up_card(nx_stm32f1_sdio_block_t* state,
         result = short_response(state, 55U, 0U, &status, deadline);
         if (result != NX_SUCCESS)
             return result;
-        if ((status & (R1_ERRORS | SD_APP_CMD)) != SD_APP_CMD)
+        if ((status & (NX_STM32F1_SDIO_R1_ERRORS | SD_APP_CMD)) != SD_APP_CMD)
             return NX_ERROR_UNSUPPORTED;
         nx_stm32f1_sdio_reply_t reply;
-        result = nx_stm32f1_sdio_command(&state->host, 41U, SD_HCS | OCR_3V3,
+        result = nx_stm32f1_sdio_command(&state->host, 41U,
+                                         SD_HCS | NX_STM32F1_SDIO_OCR_3V3,
                                          NX_STM32F1_SDIO_OCR, &reply, deadline);
         if (result != NX_SUCCESS)
             return result;
         if ((reply.words[0] & UINT32_C(0x80000000)) != 0U)
             return (reply.words[0] & SD_HCS) != 0U &&
-                           (reply.words[0] & OCR_3V3) != 0U &&
+                           (reply.words[0] & NX_STM32F1_SDIO_OCR_3V3) != 0U &&
                            (reply.words[0] & UINT32_C(0x01000000)) == 0U
                        ? NX_SUCCESS
                        : NX_ERROR_UNSUPPORTED;
@@ -171,7 +151,7 @@ static nx_result_t set_width(nx_stm32f1_sdio_block_t* state, bool wide,
     nx_result_t result = short_response(state, 55U, address, &status, deadline);
     if (result != NX_SUCCESS)
         return result;
-    if ((status & (R1_ERRORS | SD_APP_CMD)) != SD_APP_CMD)
+    if ((status & (NX_STM32F1_SDIO_R1_ERRORS | SD_APP_CMD)) != SD_APP_CMD)
         return NX_ERROR_IO;
 
     /* A lost response cannot disprove a bus change on the card. */
@@ -180,7 +160,7 @@ static nx_result_t set_width(nx_stm32f1_sdio_block_t* state, bool wide,
     result = short_response(state, 6U, wide ? 2U : 0U, &status, deadline);
     if (result != NX_SUCCESS)
         return result;
-    if ((status & R1_ERRORS) != 0U)
+    if ((status & NX_STM32F1_SDIO_R1_ERRORS) != 0U)
         return NX_ERROR_IO;
 
     result = nx_stm32f1_sdio_set_width(&state->host, wide, deadline);
@@ -227,7 +207,7 @@ static nx_result_t identify_card(nx_stm32f1_sdio_block_t* state,
     result = short_response(state, 7U, address, &status, deadline);
     if (result != NX_SUCCESS)
         return result;
-    if ((status & R1_ERRORS) != 0U)
+    if ((status & NX_STM32F1_SDIO_R1_ERRORS) != 0U)
         return NX_ERROR_IO;
     result = card_ready(state, ACCEPT_TRANSFER, deadline);
 #if defined(NX_STM32F1_SDIO_4BIT)
@@ -254,15 +234,15 @@ static nx_result_t mmc_power_up(nx_stm32f1_sdio_block_t* state,
         return result;
     for (unsigned i = 0U; i < NEGOTIATION_LIMIT; ++i) {
         nx_stm32f1_sdio_reply_t reply;
-        result =
-            nx_stm32f1_sdio_command(&state->host, 1U, MMC_SECTOR_MODE | OCR_3V3,
-                                    NX_STM32F1_SDIO_OCR, &reply, deadline);
+        result = nx_stm32f1_sdio_command(
+            &state->host, 1U, MMC_SECTOR_MODE | NX_STM32F1_SDIO_OCR_3V3,
+            NX_STM32F1_SDIO_OCR, &reply, deadline);
         if (result != NX_SUCCESS)
             return result;
         const uint32_t ocr = reply.words[0];
         if ((ocr & UINT32_C(0x80000000)) != 0U)
             return (ocr & MMC_ACCESS_MASK) == MMC_SECTOR_MODE &&
-                           (ocr & OCR_3V3) != 0U
+                           (ocr & NX_STM32F1_SDIO_OCR_3V3) != 0U
                        ? NX_SUCCESS
                        : NX_ERROR_UNSUPPORTED;
     }
@@ -276,7 +256,8 @@ static nx_result_t mmc_check_r1(nx_stm32f1_sdio_block_t* state, uint8_t command,
         short_response(state, command, MMC_RCA_ADDRESS, &response, deadline);
     if (result != NX_SUCCESS)
         return result;
-    return (response & R1_ERRORS) == 0U ? NX_SUCCESS : NX_ERROR_IO;
+    return (response & NX_STM32F1_SDIO_R1_ERRORS) == 0U ? NX_SUCCESS
+                                                        : NX_ERROR_IO;
 }
 
 static nx_result_t mmc_geometry(nx_stm32f1_sdio_block_t* state,
@@ -344,12 +325,12 @@ typedef nx_result_t (*card_probe_t)(nx_stm32f1_sdio_block_t* state,
 static nx_result_t activate_media(nx_stm32f1_sdio_block_t* state,
                                   nx_time_us_t deadline, card_probe_t probe,
                                   uint32_t command_config) {
-    nx_result_t result = available(state, deadline);
+    nx_result_t result = nx_stm32f1_sdio_socket_check(state, deadline);
     if (result != NX_SUCCESS)
         return result;
     if (state->state != NX_BLOCK_STOPPED)
         return NX_ERROR_STATE;
-    if (!present())
+    if (!nx_stm32f1_sdio_socket_present())
         return NX_ERROR_STATE;
 
     state->removed = false;
@@ -361,7 +342,7 @@ static nx_result_t activate_media(nx_stm32f1_sdio_block_t* state,
         result = nx_stm32f1_sdio_open(&state->host, deadline);
     if (result == NX_SUCCESS)
         result = probe(state, deadline);
-    if (result == NX_SUCCESS && !present())
+    if (result == NX_SUCCESS && !nx_stm32f1_sdio_socket_present())
         result = NX_ERROR_IO;
     if (result != NX_SUCCESS)
         state->geometry.block_count = 0U;
@@ -406,7 +387,7 @@ static nx_block_io_result_t transfer_finished(nx_stm32f1_sdio_block_t* state,
                                               nx_time_us_t deadline) {
     if (result == NX_SUCCESS)
         result = card_ready(state, ACCEPT_TRANSFER, deadline);
-    if (result == NX_SUCCESS && !present())
+    if (result == NX_SUCCESS && !nx_stm32f1_sdio_socket_present())
         result = NX_ERROR_IO;
     const bool confirmed = result == NX_SUCCESS;
     state->state = confirmed ? NX_BLOCK_READY : NX_BLOCK_UNCERTAIN;
@@ -418,10 +399,11 @@ static nx_block_io_result_t read_sector(void* context, uint64_t first,
                                         uint32_t blocks,
                                         nx_time_us_t deadline) {
     nx_stm32f1_sdio_block_t* state = context;
-    nx_block_io_result_t outcome = {available(state, deadline), 0U};
+    nx_block_io_result_t outcome = {
+        nx_stm32f1_sdio_socket_check(state, deadline), 0U};
     if (outcome.result != NX_SUCCESS)
         return outcome;
-    if (state->state != NX_BLOCK_READY || !present())
+    if (state->state != NX_BLOCK_READY || !nx_stm32f1_sdio_socket_present())
         return (nx_block_io_result_t){NX_ERROR_STATE, 0U};
     if (blocks != 1U || first >= state->geometry.block_count ||
         !sector_buffer(state, data, bytes))
@@ -457,10 +439,10 @@ static nx_block_io_result_t write_sector(void* context, uint64_t first,
                                          uint32_t blocks,
                                          nx_time_us_t deadline) {
     nx_stm32f1_sdio_block_t* state = context;
-    const nx_result_t ready = available(state, deadline);
+    const nx_result_t ready = nx_stm32f1_sdio_socket_check(state, deadline);
     if (ready != NX_SUCCESS)
         return (nx_block_io_result_t){ready, 0U};
-    if (state->state != NX_BLOCK_READY || !present())
+    if (state->state != NX_BLOCK_READY || !nx_stm32f1_sdio_socket_present())
         return (nx_block_io_result_t){NX_ERROR_STATE, 0U};
     if (!state->geometry.writable)
         return (nx_block_io_result_t){NX_ERROR_PERMISSION, 0U};
@@ -498,17 +480,17 @@ static const nx_block_geometry_t* geometry(const void* context) {
                : NULL;
 }
 
-static nx_block_state_t session_state(const void* context) {
+nx_block_state_t nx_stm32f1_sdio_socket_state(const void* context) {
     const nx_stm32f1_sdio_block_t* state = context;
     return state->state;
 }
 
 static nx_result_t sync(void* context, nx_time_us_t deadline) {
     nx_stm32f1_sdio_block_t* state = context;
-    nx_result_t result = available(state, deadline);
+    nx_result_t result = nx_stm32f1_sdio_socket_check(state, deadline);
     if (result != NX_SUCCESS)
         return result;
-    if (geometry(state) == NULL || !present())
+    if (geometry(state) == NULL || !nx_stm32f1_sdio_socket_present())
         return NX_ERROR_STATE;
     state->state = NX_BLOCK_ACTIVE;
     result = nx_stm32f1_sdio_quiesce(&state->host, deadline);
@@ -525,7 +507,7 @@ static nx_result_t sync(void* context, nx_time_us_t deadline) {
 
 static nx_result_t stop(void* context, nx_time_us_t deadline) {
     nx_stm32f1_sdio_block_t* state = context;
-    nx_result_t result = available(state, deadline);
+    nx_result_t result = nx_stm32f1_sdio_socket_check(state, deadline);
     if (result != NX_SUCCESS || state->state == NX_BLOCK_STOPPED)
         return result;
 
@@ -574,7 +556,8 @@ static nx_result_t media_removed(void* context) {
         return NX_ERROR_BUSY;
     if (state->state == NX_BLOCK_UNAVAILABLE)
         return NX_ERROR_STATE;
-    if ((RCC->APB2ENR & RCC_APB2ENR_IOPCEN) == 0U || present())
+    if ((RCC->APB2ENR & RCC_APB2ENR_IOPCEN) == 0U ||
+        nx_stm32f1_sdio_socket_present())
         return NX_ERROR_STATE;
     state->removed = true;
     state->geometry.block_count = 0U;
@@ -583,33 +566,34 @@ static nx_result_t media_removed(void* context) {
     return NX_SUCCESS;
 }
 
-const nx_block_ops_t nx_stm32f1_sdio_block_ops = {.geometry = geometry,
-                                                  .state = session_state,
-                                                  .activate = activate,
-                                                  .read = read_sector,
-                                                  .sync = sync,
-                                                  .stop = stop,
-                                                  .media_removed =
-                                                      media_removed};
+const nx_block_ops_t nx_stm32f1_sdio_block_ops = {
+    .geometry = geometry,
+    .state = nx_stm32f1_sdio_socket_state,
+    .activate = activate,
+    .read = read_sector,
+    .sync = sync,
+    .stop = stop,
+    .media_removed = media_removed};
 
-const nx_block_ops_t nx_stm32f1_sdio_block_write_ops = {.geometry = geometry,
-                                                        .state = session_state,
-                                                        .activate = activate,
-                                                        .read = read_sector,
-                                                        .write = write_sector,
-                                                        .sync = sync,
-                                                        .stop = stop,
-                                                        .media_removed =
-                                                            media_removed};
+const nx_block_ops_t nx_stm32f1_sdio_block_write_ops = {
+    .geometry = geometry,
+    .state = nx_stm32f1_sdio_socket_state,
+    .activate = activate,
+    .read = read_sector,
+    .write = write_sector,
+    .sync = sync,
+    .stop = stop,
+    .media_removed = media_removed};
 
 #if defined(NX_STM32F1_SDIO_MMC)
-const nx_block_ops_t nx_stm32f1_sdio_mmc_ops = {.geometry = geometry,
-                                                .state = session_state,
-                                                .activate = activate_mmc,
-                                                .read = read_sector,
-                                                .sync = sync,
-                                                .stop = stop,
-                                                .media_removed = media_removed};
+const nx_block_ops_t nx_stm32f1_sdio_mmc_ops = {
+    .geometry = geometry,
+    .state = nx_stm32f1_sdio_socket_state,
+    .activate = activate_mmc,
+    .read = read_sector,
+    .sync = sync,
+    .stop = stop,
+    .media_removed = media_removed};
 #endif
 
 #if defined(NX_STM32F1_SDIO_4BIT)
@@ -726,7 +710,13 @@ nx_result_t nx_stm32f1_sdio_block_close(nx_stm32f1_sdio_block_t* state) {
         if (withdrawn != NX_SUCCESS)
             return withdrawn;
     }
+    return nx_stm32f1_sdio_socket_release(state);
+}
 
+nx_result_t nx_stm32f1_sdio_socket_release(nx_stm32f1_sdio_block_t* state) {
+    if (state->state != NX_BLOCK_UNAVAILABLE &&
+        state->state != NX_BLOCK_STOPPED)
+        return NX_ERROR_STATE;
     state->state = NX_BLOCK_UNAVAILABLE;
 #if defined(NX_STM32F1_SDIO_DMA)
     const nx_result_t released = nx_stm32f1_sdio_dma_release(&state->host);

@@ -120,7 +120,7 @@ nx_result_t nx_stm32f1_pvd_close(nx_stm32f1_pvd_t* port) {
 }
 
 /** \brief Read the raw comparator output with no event or settling contract. */
-static nx_result_t poll_level(const void* context, bool* high) {
+nx_result_t nx_stm32f1_pvd_level(const void* context, bool* high) {
     const nx_stm32f1_pvd_t* port = context;
     if (!nx_arch_is_privileged())
         return NX_ERROR_CONTEXT;
@@ -141,4 +141,4 @@ static nx_result_t poll_stop(void* context) {
 }
 
 const nx_exti_ops_t nx_stm32f1_pvd_ops = {.stop = poll_stop,
-                                          .level = poll_level};
+                                          .level = nx_stm32f1_pvd_level};

@@ -256,20 +256,23 @@ if __name__ == "__main__":
 
 
 class ConnectivityUsbDeviceTests(unittest.TestCase):
-    def test_otg_fs_bulk_pair_keeps_its_own_fifo_and_endpoint_storage(self):
+    def test_otg_fs_data_pair_keeps_its_own_fifo_and_endpoint_storage(self):
         fixture = gate.ROOT / "tests/integration/assemblies/stm32f1_connectivity_dwc"
         with tempfile.TemporaryDirectory() as directory:
-            for part in ("f105vc", "f107vc"):
-                with self.subTest(part=part):
-                    assembly = fixture / (part + "-bulk.toml")
+            profiles = ("f105vc-bulk", "f107vc-bulk", "f105vc-interrupt",
+                        "f107vc-interrupt")
+            for profile in profiles:
+                with self.subTest(profile=profile):
+                    transfer = profile.split("-")[1]
+                    assembly = fixture / (profile + ".toml")
                     ir = gate.resolve_ir(assembly)
-                    bulk = [item.options for item in ir.devices
+                    data = [item.options for item in ir.devices
                             if item.options.number == 1]
                     self.assertEqual(
                         {(item.direction, item.transfer, item.fifo_start,
-                          item.fifo_words, item.max_packet) for item in bulk},
-                        {("in", "bulk", 80, 16, 64), ("out", "bulk", 0, 0, 64)})
-                    output = Path(directory) / part
+                          item.fifo_words, item.max_packet) for item in data},
+                        {("in", transfer, 80, 16, 64), ("out", transfer, 0, 0, 64)})
+                    output = Path(directory) / profile
                     gate.configure(assembly, output)
                     source = (output / "bindings.c").read_text()
                     public = (output / "nexus_factory.h").read_text()
@@ -298,7 +301,9 @@ class ConnectivityUsbDeviceTests(unittest.TestCase):
         bulk = (fixture / "f105vc-bulk.toml").read_text(encoding="utf-8")
         cases += (
             (bulk.rsplit("[usb_endpoint.data_out]", 1)[0], "complete reviewed data endpoint pairs"),
-            (bulk.replace('transfer = "bulk"', 'transfer = "interrupt"'),
+            (bulk.replace('transfer = "bulk"', 'transfer = "interrupt"', 1),
+             "complete reviewed data endpoint pairs"),
+            (bulk.replace('transfer = "bulk"', 'transfer = "isochronous"'),
              "complete reviewed data endpoint pairs"),
             (bulk.replace('number = 1', 'number = 2'), "complete reviewed data endpoint pairs"),
         )

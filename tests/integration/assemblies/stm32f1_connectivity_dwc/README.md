@@ -18,8 +18,10 @@
 PHY、AHB gate 和已取得的 GPIO gate。ES022 的 DCFG 读延迟由共享机制处理。
 
 `f105vc-bulk.toml` 和 `f107vc-bulk.toml` 在相同 PIO Device 内增加可选的 EP1
-Bulk IN／OUT。两个方向独立持有一个包，IN 有独立的 16 字 FIFO，OUT 复用
-RX FIFO。应用从强类型 factory 取得两方向，用当前控制 epoch 显式激活，负责描述符
+Bulk IN／OUT。`f105vc-interrupt.toml` 和 `f107vc-interrupt.toml` 使用两条 Interrupt
+方向，轮询间隔由应用的描述符声明并由主机调度。两种装配都为两条方向各持有一个
+包，IN 有独立的 16 字 FIFO，OUT 复用 RX FIFO。应用从强类型 factory 取得两方向，
+用当前控制 epoch 显式激活，负责描述符
 和配置策略。Native 模型经过真实 Connectivity adapter 与共用 DWC，检查短 OUT
 包、两个方向互不提前归还以及 RESET 撤回旧请求。基础 EP0 装配保留两条方向的
 静态存储。

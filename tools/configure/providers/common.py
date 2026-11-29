@@ -534,6 +534,8 @@ _MODE_TRAITS = MappingProxyType({
     ("memory_window", "cpu-window"): ModeTraits(),
     ("memory_window", "graphics-owned"): ModeTraits(),
     ("parallel16", "8080-16"): ModeTraits(polling=True),
+    ("block", "sdio-cmd52-poll"): ModeTraits(polling=True),
+    ("block", "sdio-cmd53-read-poll"): ModeTraits(polling=True),
     ("block", "sdio-mmc-poll"): ModeTraits(polling=True),
     ("block", "sdio-poll"): ModeTraits(polling=True),
     ("block", "sdio-poll-write"): ModeTraits(polling=True),

@@ -138,26 +138,16 @@ void nx_stm32f1_exti_irq(nx_stm32f1_exti_t* state) {
     }
     NX_STM32F1_EXTI_ACK(EXTI_LINE);
     const nx_stm32f1_exti_config_t* config = state->config;
-    if (state->count == config->capacity || state->loss) {
-        state->loss = true;
+    if (!nx_stm32f1_exti_ring_can_push(&state->ring, config->capacity))
         return;
-    }
     nx_exti_edge_t edge = config->edge;
     if (edge == NX_EXTI_BOTH) {
         edge = (LL_GPIO_ReadInputPort(config->gpio) & EXTI_LINE) != 0U
                    ? NX_EXTI_RISING
                    : NX_EXTI_FALLING;
     }
-    size_t tail = (size_t)state->head + state->count;
-    if (tail >= config->capacity) {
-        tail -= config->capacity;
-    }
-    config->storage[tail] = (nx_exti_event_t){
-        .timestamp_us = nx_time_now_us(),
-        .flags = NX_EXTI_EVENT_COALESCED,
-        .edge = edge,
-    };
-    ++state->count;
+    nx_stm32f1_exti_ring_push(&state->ring, config->storage, config->capacity,
+                              edge);
 }
 
 /** \brief Outputs may never replace live provider storage or MMIO. */
@@ -195,31 +185,9 @@ static nx_result_t read_events(void* context, nx_exti_event_t* events,
                                sizeof(*count))) {
         return NX_ERROR_INVALID;
     }
-    size_t copied = 0U;
-    while (copied < capacity) {
-        const nx_arch_irq_state_t mask = nx_arch_irq_save();
-        if (state->count == 0U) {
-            const bool lost = state->loss;
-            state->loss = false;
-            nx_arch_irq_restore(mask);
-            if (lost) {
-                events[copied++] = (nx_exti_event_t){
-                    .timestamp_us = nx_time_now_us(),
-                    .flags = NX_EXTI_EVENT_LOSS,
-                };
-            }
-            break;
-        }
-        const nx_exti_event_t event = state->config->storage[state->head];
-        if (++state->head == state->config->capacity) {
-            state->head = 0U;
-        }
-        --state->count;
-        nx_arch_irq_restore(mask);
-        events[copied++] = event;
-    }
-    *count = copied;
-    return copied == 0U ? NX_ERROR_EMPTY : NX_SUCCESS;
+    return nx_stm32f1_exti_ring_read(&state->ring, state->config->storage,
+                                     state->config->capacity, events, capacity,
+                                     count);
 }
 
 /** \brief Sample the same input without touching pending state or the ring. */
