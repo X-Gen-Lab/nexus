@@ -58,6 +58,7 @@ enum {
     CLOSING = 8U,
     RESETTING = 16U,
     BUS_OFF = 32U,
+    RECOVERY_WAIT = 64U,
     MODE_POLLS = 4096U,
     DRAIN_US = 1000U,
 };
@@ -397,6 +398,45 @@ static nx_result_t read_events(void* context, nx_can_event_t* events,
 }
 
 #if CAN_EXTERNAL
+/** \brief Request RM0008 24.7.6 recovery once, then observe hardware progress.
+ */
+static nx_result_t recover(void* context) {
+    nx_stm32f1_can_t* port = context;
+    if (!nx_stm32f1_cold_context())
+        return NX_ERROR_CONTEXT;
+    if (!storage(port, sizeof(*port), _Alignof(nx_stm32f1_can_t)))
+        return NX_ERROR_INVALID;
+    if ((port->effects & (STARTED | CLOSING)) != STARTED)
+        return NX_ERROR_STATE;
+    if (port->tx != NULL || !gate_on() || !usb_idle() || !vectors_idle() ||
+        (RCC->APB1RSTR & RCC_APB1RSTR_CAN1RST) != 0U || CAN1->IER != 0U ||
+        !peers_idle() ||
+        (CAN1->TSR & (CAN_TSR_TME0 | CAN_TSR_RQCP0)) != CAN_TSR_TME0 ||
+        (CAN1->sTxMailBox[0].TIR & CAN_TI0R_TXRQ) != 0U)
+        return NX_ERROR_BUSY;
+    if ((CAN1->BTR & CAN_TIMING_FIELDS) != CAN_TIMING ||
+        (CAN1->MCR & (CAN_CONTROL & ~CAN_MCR_INRQ)) != CAN_MODE)
+        return NX_ERROR_STATE;
+    if ((port->effects & BUS_OFF) == 0U && (CAN1->ESR & CAN_ESR_BOFF) == 0U)
+        return running(port) ? NX_SUCCESS : NX_ERROR_STATE;
+    port->effects |= BUS_OFF;
+    if ((port->effects & RECOVERY_WAIT) == 0U) {
+        if (!nx_stm32f1_write_masked(&CAN1->MCR, CAN_MCR_INRQ, CAN_MCR_INRQ))
+            return NX_ERROR_IO;
+        if (!wait_mode(CAN_MSR_INAK))
+            return NX_ERROR_TIMEOUT;
+        if (!nx_stm32f1_write_masked(&CAN1->MCR, CAN_MCR_INRQ, 0U))
+            return NX_ERROR_IO;
+        port->effects |= RECOVERY_WAIT;
+    }
+    if (!wait_mode(0U))
+        return NX_ERROR_TIMEOUT;
+    if ((CAN1->ESR & CAN_ESR_BOFF) != 0U)
+        return NX_ERROR_BUSY;
+    port->effects &= (uint8_t) ~(BUS_OFF | RECOVERY_WAIT);
+    return NX_SUCCESS;
+}
+
 /** \brief Decode the last hardware protocol error without clearing ESR. */
 static nx_can_protocol_error_t protocol_error(uint32_t status) {
     static const nx_can_protocol_error_t errors[] = {
@@ -486,10 +526,11 @@ static nx_result_t stop(void* context) {
 }
 
 const nx_can_ops_t nx_stm32f1_can_ops = {
-    .submit = submit,
-    .cancel = cancel,
-    .service = service,
-    .read_events = read_events,
-    .state = state,
-    .stop = stop,
+    submit,  cancel, service, read_events, state, stop,
+#if defined(NX_STM32F1_CAN_NORMAL)
+    recover,
+#else
+    NULL,
+#endif
+    NULL,
 };

@@ -29,6 +29,7 @@ constexpr uint32_t floating = 0x44444444U;
 unsigned phy_sessions;
 unsigned can_resets;
 unsigned can_launches;
+unsigned initialization_requests;
 nx_time_us_t now;
 nx_time_us_t phy_activation;
 bool phy_active;
@@ -37,6 +38,7 @@ bool time_advances;
 bool life;
 bool no_ack;
 bool hold_mailbox;
+bool hold_normal_ack;
 
 void can_idle() {
     nx_can_model_can1 = {};
@@ -66,7 +68,9 @@ class CanNormal : public testing::Test {
         can_idle();
         now = 100U;
         phy_sessions = can_resets = can_launches = 0U;
+        initialization_requests = 0U;
         phy_active = rs_short = no_ack = hold_mailbox = false;
+        hold_normal_ack = false;
         life = time_advances = true;
         nx_request_initialize(&tx.base);
     }
@@ -125,8 +129,14 @@ extern "C" void nx_can_model_write(volatile uint32_t* reg, uint32_t value) {
         ++can_resets;
         can_idle();
     }
-    if (reg == &CAN1->MCR)
-        CAN1->MSR = (value & CAN_MCR_INRQ) != 0U ? CAN_MSR_INAK : 0U;
+    if (reg == &CAN1->MCR) {
+        if ((value & CAN_MCR_INRQ) != 0U) {
+            ++initialization_requests;
+            CAN1->MSR = CAN_MSR_INAK;
+        } else if (!hold_normal_ack) {
+            CAN1->MSR = 0U;
+        }
+    }
     if (reg == &CAN1->TSR) {
         if ((value & CAN_TSR_RQCP0) != 0U)
             CAN1->TSR = tx_empty;
@@ -225,6 +235,46 @@ TEST_F(CanNormal, StuckRsOnStopPreventsResetAndRetainsPins) {
     EXPECT_EQ(1U, can_resets);
 }
 
+TEST_F(CanNormal, BusOffRecoveryPreservesTheFilterAndWaitsWithoutReplaying) {
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_prepare(&owner));
+    submit();
+    ASSERT_EQ(NX_SUCCESS, nx_can_port_service(&port));
+    CAN1->ESR = CAN_ESR_BOFF;
+    RCC->APB1ENR |= RCC_APB1ENR_USBEN;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_can_port_recover(&port));
+    EXPECT_EQ(1U, initialization_requests);
+    RCC->APB1ENR &= ~static_cast<uint32_t>(RCC_APB1ENR_USBEN);
+
+    hold_normal_ack = true;
+    EXPECT_EQ(NX_ERROR_TIMEOUT, nx_can_port_recover(&port));
+    EXPECT_EQ(2U, initialization_requests);
+    EXPECT_EQ(0U, CAN1->MCR & (CAN_MCR_ABOM | CAN_MCR_INRQ));
+    nx_can_state_t state{};
+    ASSERT_EQ(NX_SUCCESS, nx_can_port_state(&port, &state));
+    EXPECT_TRUE(state.bus_off);
+
+    hold_normal_ack = false;
+    CAN1->MSR = 0U;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_can_port_recover(&port));
+    EXPECT_EQ(2U, initialization_requests);
+    CAN1->ESR = 0U;
+    ASSERT_EQ(NX_SUCCESS, nx_can_port_state(&port, &state));
+    EXPECT_TRUE(state.bus_off);
+    EXPECT_EQ(NX_SUCCESS, nx_can_port_recover(&port));
+    ASSERT_EQ(NX_SUCCESS, nx_can_port_state(&port, &state));
+    EXPECT_FALSE(state.bus_off);
+
+    EXPECT_EQ(2U, initialization_requests);
+    EXPECT_EQ(1U, can_launches);
+    EXPECT_EQ(0U, can_resets);
+    EXPECT_EQ(1U, CAN1->FA1R);
+    EXPECT_EQ(normal_timing, CAN1->BTR);
+    EXPECT_TRUE(phy_active);
+    submit();
+    EXPECT_EQ(2U, can_launches);
+    EXPECT_EQ(NX_SUCCESS, nx_can_port_stop(&port));
+}
+
 TEST_F(CanNormal, BusOffBlocksAdmissionAndStopProvesRequestWithdrawal) {
     ASSERT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_prepare(&owner));
     hold_mailbox = true;
@@ -236,6 +286,8 @@ TEST_F(CanNormal, BusOffBlocksAdmissionAndStopProvesRequestWithdrawal) {
     EXPECT_TRUE(state.bus_off);
     EXPECT_EQ(1U, state.pending);
     EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&tx.base));
+    EXPECT_EQ(NX_ERROR_BUSY, nx_can_port_recover(&port));
+    EXPECT_EQ(1U, initialization_requests);
     EXPECT_EQ(NX_SUCCESS, nx_can_port_stop(&port));
     EXPECT_EQ(1U, can_resets);
     EXPECT_FALSE(phy_active);

@@ -18,6 +18,11 @@ RS 由板端电阻外拉至 3.3 V 并在固件运行前保持发送禁用。固�
 77.78%、SJW 1 tq；邮箱 0 单次 TX、FIFO0 轮询。RX 事件记录软件观察时刻。
 关机、总线错误和 ACK 行为可通过真实 C 模型检查。
 
+总线关闭后，先等待发送请求归还，再调用 `nx_can_port_recover()`。控制器进出
+初始化模式后，由 bxCAN 检测 128 次连续 11 个隐性位。调用者可以在返回
+`NX_ERROR_BUSY` 或 `NX_ERROR_TIMEOUT` 后继续检查。恢复保留硬件筛选器和位时序，
+发送由调用者重新提交。
+
 参考资料为 [UM1724 Rev17 §7.9.1、表 27](https://www.st.com/resource/en/user_manual/um1724-stm32-nucleo64-boards-mb1136-stmicroelectronics.pdf)、
 [RM0008 Rev21 §§9.3.3、24.6、24.7.7](https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32-bit-mcus-stmicroelectronics.pdf)、
 [ES096 Rev15 §§2.3.1、2.11.1](https://www.st.com/resource/en/errata_sheet/es096-stm32f101x8b-stm32f102x8b-and-stm32f103x8b-mediumdensity-device-limitations-stmicroelectronics.pdf)
