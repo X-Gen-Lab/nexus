@@ -83,6 +83,21 @@ nexus_controller_modes(f1_audio audio)
 nexus_controller_modes(f1_can can)
 nexus_controller_modes(f1_mdio mdio)
 nexus_controller_modes(f1_eth eth)
+if("phy_wiring=mb784-rmii-mco" IN_LIST NEXUS_SELECTED_BOARD_HARDWARE)
+    if(
+        NOT NEXUS_EXACT_PART STREQUAL "STM32F107VCT6"
+        OR NOT NEXUS_SELECTED_CLOCK_PROFILE STREQUAL "hse25-crystal-pll72"
+        OR NOT NEXUS_BACKEND STREQUAL "baremetal"
+        OR NOT "pin:PA8=rmii-mco" IN_LIST NEXUS_BOARD_RESERVED_PINS
+        OR NOT "raw-rmii" IN_LIST f1_eth
+    )
+        message(
+            FATAL_ERROR
+            "RMII MCO requires F107 HSE25 baremetal, raw RMII and exclusive PA8"
+        )
+    endif()
+    target_compile_definitions(nexus_soc_stm32f1 PRIVATE NX_STM32F1_RMII_MCO=1)
+endif()
 nexus_controller_modes(f1_usb usb_device)
 set(f1_pma_ep1 FALSE)
 if("device-pma-bulk" IN_LIST f1_usb OR "device-pma-interrupt" IN_LIST f1_usb)

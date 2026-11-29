@@ -40,6 +40,9 @@ RCC_TypeDef f1_test_rcc;
 FLASH_TypeDef f1_test_flash;
 TIM_TypeDef f1_test_timer;
 NVIC_Type f1_test_nvic;
+#if defined(TEST_F1_RMII_MCO)
+GPIO_TypeDef f1_test_mco_gpio;
+#endif
 
 #if defined(TEST_F1_STOP) || defined(TEST_F1_STANDBY)
 AFIO_TypeDef f1_test_afio;
@@ -102,6 +105,12 @@ bool safe_pll_switch;
 bool pll2_locks;
 bool pll_locks;
 bool pll2_stops;
+#if defined(TEST_F1_RMII_MCO)
+bool pll3_locks;
+bool mco_disables;
+unsigned mco_pad_writes;
+constexpr uint32_t mco_output_mode = GPIO_CRH_CNF8_1 | GPIO_CRH_MODE8;
+#endif
 constexpr uint32_t pll2_config = RCC_CFGR2_PREDIV1_DIV5 |
                                  RCC_CFGR2_PREDIV2_DIV5 | RCC_CFGR2_PLL2MUL8 |
                                  RCC_CFGR2_PREDIV1SRC_PLL2;
@@ -139,6 +148,12 @@ class F103Timebase : public testing::Test {
 #endif
 #if defined(TEST_PLL2)
         pll2_locks = pll_locks = pll2_stops = true;
+#if defined(TEST_F1_RMII_MCO)
+        pll3_locks = mco_disables = true;
+        mco_pad_writes = 0U;
+        f1_test_mco_gpio = {};
+        f1_test_mco_gpio.CRH = 0x44444444U;
+#endif
 #endif
     }
 
@@ -149,6 +164,9 @@ class F103Timebase : public testing::Test {
 #endif
 #if defined(TEST_PLL2)
         pll2_stops = true;
+#if defined(TEST_F1_RMII_MCO)
+        mco_disables = true;
+#endif
 #endif
         EXPECT_EQ(nx_stm32f1_platform_system_release(&rb, true), NX_SUCCESS);
     }
@@ -339,7 +357,62 @@ TEST_F(F103Timebase, RetainsPll48UntilUsbGateIsReleased) {
 }
 #endif
 
-#if defined(TEST_PLL2)
+#if defined(TEST_F1_RMII_MCO)
+TEST_F(F103Timebase, SuppliesThe50MHzPhyClockOnlyAfterPll3Lock) {
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_platform_system_start(&rb).primary);
+    EXPECT_EQ(pll2_config | RCC_CFGR2_PLL3MUL10, RCC->CFGR2);
+    EXPECT_NE(0U, RCC->CR & RCC_CR_PLL3RDY);
+    EXPECT_EQ(RCC_CFGR_MCO_PLL3CLK, RCC->CFGR & RCC_CFGR_MCO);
+    EXPECT_EQ(mco_output_mode, GPIOA->CRH & (GPIO_CRH_CNF8 | GPIO_CRH_MODE8));
+    EXPECT_EQ(72000000U, SystemCoreClock);
+    EXPECT_EQ(0U, RCC->CFGR & RCC_CFGR_OTGFSPRE);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_platform_system_release(&rb, true));
+    EXPECT_EQ(0U, RCC->CFGR & RCC_CFGR_MCO);
+    EXPECT_EQ(0U, RCC->CR & (RCC_CR_PLL3ON | RCC_CR_PLL3RDY));
+    EXPECT_EQ(0U, RCC->CFGR2);
+    EXPECT_EQ(0x44444444U, GPIOA->CRH);
+    EXPECT_EQ(0U, RCC->APB2ENR);
+}
+
+TEST_F(F103Timebase, MissingPll3LockDoesNotExposePa8AndRollsBack) {
+    pll3_locks = false;
+    const auto result = nx_stm32f1_platform_system_start(&rb);
+    EXPECT_EQ(NX_ERROR_TIMEOUT, result.primary);
+    EXPECT_EQ(NX_SUCCESS, result.cleanup);
+    EXPECT_EQ(0U, result.remaining_effects);
+    EXPECT_EQ(0x44444444U, GPIOA->CRH);
+    EXPECT_EQ(0U, RCC->CFGR);
+    EXPECT_EQ(0U, RCC->CFGR2);
+}
+
+TEST_F(F103Timebase, InheritedPa8ConfigurationIsNeverWritten) {
+    constexpr uint32_t inherited = 0x44444441U;
+    GPIOA->CRH = inherited;
+    const auto result = nx_stm32f1_platform_system_start(&rb);
+    EXPECT_EQ(NX_ERROR_BUSY, result.primary);
+    EXPECT_EQ(NX_SUCCESS, result.cleanup);
+    EXPECT_EQ(0U, result.remaining_effects);
+    EXPECT_EQ(0U, mco_pad_writes);
+    EXPECT_EQ(inherited, GPIOA->CRH);
+    EXPECT_EQ(0U, RCC->APB2ENR);
+    EXPECT_EQ(0U, RCC->CFGR2);
+}
+
+TEST_F(F103Timebase, RefusedMcoDisconnectRetainsPll3AndPa8ForRetry) {
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_platform_system_start(&rb).primary);
+    mco_disables = false;
+    EXPECT_EQ(NX_ERROR_IO, nx_stm32f1_platform_system_release(&rb, true));
+    EXPECT_EQ(RCC_CFGR_MCO_PLL3CLK, RCC->CFGR & RCC_CFGR_MCO);
+    EXPECT_NE(0U, RCC->CR & RCC_CR_PLL3RDY);
+    EXPECT_EQ(mco_output_mode, GPIOA->CRH & (GPIO_CRH_CNF8 | GPIO_CRH_MODE8));
+    mco_disables = true;
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_platform_system_release(&rb, true));
+    EXPECT_EQ(0x44444444U, GPIOA->CRH);
+    EXPECT_EQ(0U, RCC->CFGR2);
+}
+#endif
+
+#if defined(TEST_PLL2) && !defined(TEST_F1_RMII_MCO)
 TEST_F(F103Timebase, LinksBothPllsWithoutOpeningOtgClock) {
     const uint32_t ahb_idle = RCC->AHBENR;
     ASSERT_EQ(NX_SUCCESS, nx_stm32f1_platform_system_start(&rb).primary);
@@ -690,7 +763,8 @@ void f1_test_write(volatile uint32_t* reg, uint32_t value) {
 #if defined(TEST_PLL2)
         ready_mask |= RCC_CR_PLL2RDY;
         if ((value & RCC_CR_PLL2ON) != 0U) {
-            EXPECT_EQ(pll2_config, RCC->CFGR2);
+            EXPECT_EQ(pll2_config,
+                      RCC->CFGR2 & ~static_cast<uint32_t>(RCC_CFGR2_PLL3MUL));
             if (main_source_ready && pll2_locks)
                 ready |= RCC_CR_PLL2RDY;
         } else if ((*reg & RCC_CR_PLL2ON) != 0U) {
@@ -702,12 +776,30 @@ void f1_test_write(volatile uint32_t* reg, uint32_t value) {
             ready |= *reg & static_cast<uint32_t>(RCC_CR_PLL2RDY);
         main_source_ready = (ready & RCC_CR_PLL2RDY) != 0U && pll_locks;
 #endif
+#if defined(TEST_F1_RMII_MCO)
+        ready_mask |= RCC_CR_PLL3RDY;
+        if ((value & RCC_CR_PLL3ON) != 0U) {
+            EXPECT_EQ(RCC_CFGR2_PLL3MUL10, RCC->CFGR2 & RCC_CFGR2_PLL3MUL);
+            if (pll3_locks && (ready & RCC_CR_HSERDY) != 0U)
+                ready |= RCC_CR_PLL3RDY;
+        } else if ((*reg & RCC_CR_PLL3ON) != 0U) {
+            EXPECT_EQ(0U, RCC->CFGR & RCC_CFGR_MCO);
+        }
+#endif
         if (main_source_ready && (value & RCC_CR_PLLON) != 0U)
             ready |= RCC_CR_PLLRDY;
         *reg = (value & ~ready_mask) | ready;
         return;
     }
     if (reg == &RCC->CFGR) {
+#if defined(TEST_F1_RMII_MCO)
+        if ((value & RCC_CFGR_MCO) != 0U) {
+            EXPECT_NE(0U, RCC->CR & RCC_CR_PLL3RDY);
+        }
+        if (!mco_disables && (*reg & RCC_CFGR_MCO) != 0U &&
+            (value & RCC_CFGR_MCO) == 0U)
+            return;
+#endif
         uint32_t source = *reg & RCC_CFGR_SWS;
         if ((value & RCC_CFGR_SW) == RCC_CFGR_SW_PLL &&
             (RCC->CR & RCC_CR_PLLRDY) != 0U) {
@@ -725,6 +817,15 @@ void f1_test_write(volatile uint32_t* reg, uint32_t value) {
         }
         *reg = (value & ~static_cast<uint32_t>(RCC_CFGR_SWS)) | source;
         return;
+    }
+#endif
+#if defined(TEST_F1_RMII_MCO)
+    if (reg == &GPIOA->CRH) {
+        ++mco_pad_writes;
+        if ((value & (GPIO_CRH_CNF8 | GPIO_CRH_MODE8)) == mco_output_mode) {
+            EXPECT_EQ(RCC_CFGR_MCO_PLL3CLK, RCC->CFGR & RCC_CFGR_MCO);
+            EXPECT_NE(0U, RCC->CR & RCC_CR_PLL3RDY);
+        }
     }
 #endif
     *reg = value;

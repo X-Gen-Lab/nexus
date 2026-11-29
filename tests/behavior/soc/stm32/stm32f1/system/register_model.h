@@ -55,6 +55,12 @@ void f1_test_clear_pending_irq(IRQn_Type irq);
 #define NX_STM32F1_WRITE(reg, value) f1_test_write((reg), (value))
 #define NX_STM32F1_FLASH_KIB()       f1_test_flash_kib()
 
+#if defined(TEST_F1_RMII_MCO)
+extern GPIO_TypeDef f1_test_mco_gpio;
+#undef GPIOA
+#define GPIOA (&f1_test_mco_gpio)
+#endif
+
 #if defined(TEST_F1_STOP) || defined(TEST_F1_STANDBY)
 extern AFIO_TypeDef f1_test_afio;
 extern EXTI_TypeDef f1_test_exti;

@@ -12,6 +12,12 @@
 #include "nexus/io/watchdog.h"
 #include "private/hardware.h"
 #include "system/clock_profile.h"
+#if defined(NX_STM32F1_RMII_MCO)
+#include "drivers/gpio/instance.h"
+#if !defined(STM32F107xC) || !defined(NX_STM32F1_CONNECTIVITY_PLL2)
+#error "The separate RMII reference uses the exact F107 HSE25 clock profile"
+#endif
+#endif
 #if defined(NX_STM32F1_STOP_OWNER)
 #include "system/stop_internal.h"
 #endif
@@ -184,6 +190,60 @@ static bool clock_wait(volatile const uint32_t* reg, uint32_t mask,
     return true;
 }
 
+#if defined(NX_STM32F1_RMII_MCO)
+static nx_stm32f1_pads_t rmii_mco_pad;
+
+_Static_assert(NX_STM32F1_PROFILE_INPUT_HZ / 5U * 10U == 50000000U,
+               "PA8 must carry PLL3CLK itself, not its VCO or divide-by-two");
+
+/** \brief DS6014 Table 63 uses the already reviewed PREDIV2 input (/5). */
+static nx_result_t start_rmii_mco(void) {
+    if (!nx_stm32f1_write_masked(&RCC->CFGR2, RCC_CFGR2_PLL3MUL,
+                                 RCC_CFGR2_PLL3MUL10) ||
+        !nx_stm32f1_write_masked(&RCC->CR, RCC_CR_PLL3ON, RCC_CR_PLL3ON))
+        return NX_ERROR_IO;
+    if (!clock_wait(&RCC->CR, RCC_CR_PLL3RDY, RCC_CR_PLL3RDY))
+        return NX_ERROR_TIMEOUT;
+
+    const nx_result_t acquired =
+        nx_stm32f1_pads_capture(&rmii_mco_pad, GPIOA, GPIO_IDR_IDR8);
+    if (acquired != NX_SUCCESS)
+        return acquired;
+    if ((rmii_mco_pad.high & (GPIO_CRH_CNF8 | GPIO_CRH_MODE8)) !=
+        GPIO_CRH_CNF8_0) {
+        /* Return only the gate. The inherited pad was never changed. */
+        rmii_mco_pad.captured = false;
+        return NX_ERROR_BUSY;
+    }
+    if (!nx_stm32f1_write_masked(&RCC->CFGR, RCC_CFGR_MCO,
+                                 RCC_CFGR_MCO_PLL3CLK))
+        return NX_ERROR_IO;
+    return nx_stm32f1_pads_apply(&rmii_mco_pad, 0U,
+                                 GPIO_CRH_CNF8_1 | GPIO_CRH_MODE8,
+                                 rmii_mco_pad.latch);
+}
+
+/** \brief Disconnect PA8 and prove it withdrawn before stopping its PLL. */
+static nx_result_t stop_rmii_mco(void) {
+    const uint32_t selector = RCC->CFGR & RCC_CFGR_MCO;
+    if ((selector != 0U && selector != RCC_CFGR_MCO_PLL3CLK) ||
+        (RCC->CFGR2 & (RCC_CFGR2_I2S2SRC | RCC_CFGR2_I2S3SRC)) != 0U)
+        return NX_ERROR_BUSY;
+    if (!nx_stm32f1_write_masked(&RCC->CFGR, RCC_CFGR_MCO, 0U))
+        return NX_ERROR_IO;
+    const nx_result_t restored = nx_stm32f1_pads_restore(&rmii_mco_pad);
+    if (restored != NX_SUCCESS)
+        return restored;
+    if (!nx_stm32f1_write_masked(&RCC->CR, RCC_CR_PLL3ON, 0U))
+        return NX_ERROR_IO;
+    if (!clock_wait(&RCC->CR, RCC_CR_PLL3RDY, 0U))
+        return NX_ERROR_TIMEOUT;
+    return nx_stm32f1_write_masked(&RCC->CFGR2, RCC_CFGR2_PLL3MUL, 0U)
+               ? NX_SUCCESS
+               : NX_ERROR_IO;
+}
+#endif
+
 /** \brief Switch sources only after the dividers and Flash wait states are
  * safe. */
 static nx_result_t clock_start(void) {
@@ -219,7 +279,11 @@ static nx_result_t clock_start(void) {
         return NX_ERROR_TIMEOUT;
     nx_arch_isb();
     SystemCoreClock = NX_STM32F1_PROFILE_CORE_HZ;
+#if defined(NX_STM32F1_RMII_MCO)
+    return start_rmii_mco();
+#else
     return NX_SUCCESS;
+#endif
 }
 
 /** \brief Restore the proven HSI clock before retiring the high-speed path. */
@@ -230,10 +294,19 @@ static nx_result_t clock_stop(void) {
         return NX_ERROR_BUSY;
 #endif
 #if defined(NX_STM32F1_CONNECTIVITY_PLL2)
+#if defined(NX_STM32F1_RMII_MCO)
+    if (RCC->AHBENR != (RCC_AHBENR_FLITFEN | RCC_AHBENR_SRAMEN) ||
+        RCC->AHBRSTR != 0U)
+        return NX_ERROR_BUSY;
+    const nx_result_t disconnected = stop_rmii_mco();
+    if (disconnected != NX_SUCCESS)
+        return disconnected;
+#else
     if (RCC->AHBENR != (RCC_AHBENR_FLITFEN | RCC_AHBENR_SRAMEN) ||
         RCC->AHBRSTR != 0U ||
         (RCC->CR & (RCC_CR_PLL3ON | RCC_CR_PLL3RDY)) != 0U)
         return NX_ERROR_BUSY;
+#endif
 #endif
     const uint32_t hsi = RCC_CR_HSION | RCC_CR_HSIRDY;
     if ((RCC->CR & hsi) != hsi)

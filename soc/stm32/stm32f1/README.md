@@ -111,7 +111,7 @@ Flash-size 签名只用于容量检查。ES096 §2.2.2 的 DBGMCU 寄存器限�
 | F107VC [MB784 C.1](../../../boards/stm3210c_eval_mb784_c01/README.md) | STM3210C-EVAL 的 DP83848CVV 管理接线、X1 与跳线条件 |
 | F107VC [MB784 USART2 重映射](../../../tests/integration/assemblies/stm32f1_uart_remap/README.md) | PD5／PD6，经板载 RS-232 收发器，关闭归还 AFIO 字段 |
 | F107VC [MII 原始以太网](../../../tests/integration/assemblies/stm32f1_eth_mii/README.md) | MB784 C.1 外部 X1，普通描述符、全双工 10/100 Mb/s，复位确认借用撤回 |
-| F107VC [RMII 原始以太网](../../../tests/integration/assemblies/stm32f1_eth_mii/README.md) | MB784 C.1 可选 U2 提供 50 MHz，复用同一普通描述符实现和复位撤回顺序 |
+| F107VC [RMII 原始以太网](../../../tests/integration/assemblies/stm32f1_eth_mii/README.md) | MB784 C.1 选择 U2 或 PA8／PLL3 提供 50 MHz，复用同一普通描述符实现和复位撤回顺序 |
 | F103RB [RTC 接管](../../../tests/integration/assemblies/stm32f1_rtc/README.md) | 只读取由外部预先配置的 LSE RTC 的备份字，与 PVD 装配互斥 |
 | F103RB [RTC 首次初始化](../../../tests/integration/assemblies/stm32f1_rtc/README.md#首次初始化) | 显式选择空备份域和 LSE32768，配置标称一秒分频并保留计数与备份字 |
 | F103RB [私有 RTC 闹钟探针](../../../tests/integration/assemblies/stm32f1_rtc/README.md#私有原始计数闹钟) | 保留 LSE，原始比较器，EXTI17，专用 IRQ 与前台排空 |

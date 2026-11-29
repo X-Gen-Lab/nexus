@@ -209,6 +209,8 @@
       "tests/integration/assemblies/stm32f1_eth_mii/board/board.json",
       "tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii.toml",
       "tests/integration/assemblies/stm32f1_eth_mii/board-rmii/board.json",
+      "tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii-mco.toml",
+      "tests/integration/assemblies/stm32f1_eth_mii/board-rmii-mco/board.json",
       "tests/integration/assemblies/rs485_assembly/CMakeLists.txt",
       "tests/integration/assemblies/rs485_assembly/README.md",
       "tests/integration/assemblies/rs485_assembly/controller_main.c",

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 45428efdae66adafa3cd76b6da2fb9ded60e6be229ea5053c3689c2c0beeb349\n"
+"X-Nexus-Source-SHA256: fd47a259065c47a7e0eb69330f9837cf6a79f4fee7d9a743d4b6ecc5f24b00f3\n"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:9
 msgid "当前派生能力矩阵"
@@ -4680,10 +4680,6 @@ msgid "`eth-rmii-mb784-remapped`"
 msgstr "`eth-rmii-mb784-remapped`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid "`tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii.toml`"
-msgstr "`tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "backup-provision"
 msgstr "backup-provision"
 
@@ -5279,3 +5275,6 @@ msgstr "sdio-cmd53-write-poll"
 
 msgid "`tests/integration/assemblies/stm32f1_sdio_io/ze-1bit-write.toml`"
 msgstr "`tests/integration/assemblies/stm32f1_sdio_io/ze-1bit-write.toml`"
+
+msgid "`tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii-mco.toml`, `tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii-mco.toml`, `tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii.toml`"

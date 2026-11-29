@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "stm32f107vc-mb784-c01-rmii-mco-software",
+  "soc": "STM32F107VCT6",
+  "soc_family": "stm32f1",
+  "source_revision": "UM0600 Rev5 Table 13 and Figure 19, MB784 C.1, PA8 MCO supplying the RMII PHY and MCU",
+  "physical_pcb_revision": "MB784 C.1",
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "mac",
+      "controller": "ETH_MAC",
+      "route": "eth-rmii-mb784-remapped",
+      "requires": {
+        "phy_wiring": "mb784-rmii-mco"
+      }
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14",
+    "PA15",
+    {
+      "key": "pin:PA8",
+      "owner": "rmii-mco"
+    },
+    "PB3",
+    "PB4",
+    "PC14",
+    "PC15"
+  ],
+  "unknowns": [
+    "Verify JP2 fitted, JP3 1–2, JP4 2–3, and U2 absent before driving the shared clock net.",
+    "No physical reference clock, frame, or teardown has been measured."
+  ],
+  "provenance": [
+    {
+      "scope": "MCU X3 25 MHz and PA8 MCO shared to DP83848CVV X1 and MCU PA1, with U2 absent. RMII jumpers and remapped data/MDIO routes.",
+      "url": "https://www.tme.eu/Document/aece8c709b198489a4f26cf104594d1a/CD00212441.pdf",
+      "file": "CD00212441.pdf",
+      "sha256": "372ddf08a69e34173eaa1a5446033e9884c61e1ea6165c19144df3554da4d82b",
+      "pages": [
+        11,
+        15,
+        17,
+        34,
+        35
+      ],
+      "nets": [
+        "PA8/MCO",
+        "DP83848CVV/X1",
+        "PA1/RMII_REF_CLK"
+      ]
+    },
+    {
+      "scope": "DP83848C X1 50 MHz oscillator input and RMII receive/transmit timing.",
+      "url": "https://www.ti.com/lit/ds/symlink/dp83848c.pdf",
+      "file": "dp83848c.pdf",
+      "sha256": "fbefe8146a513ade52a0c94d94d379c254ece69638c9ade9744fa48e92ba5b68",
+      "pages": [
+        5,
+        6,
+        18,
+        19
+      ]
+    }
+  ],
+  "backend_support": [
+    "baremetal"
+  ],
+  "hardware_options": {
+    "phy_wiring": [
+      "unknown",
+      "mb784-rmii-mco"
+    ]
+  }
+}

@@ -2624,7 +2624,7 @@
         "register:AFIO_MAPR/ETH_REMAP": 1,
         "register:AFIO_MAPR/MII_RMII_SEL": 1
       },
-      "source": "UM0600 Rev5 Section 2.13 and Figure 19 (U2, JP2 fitted, JP3 1-2, JP4 open); RM0008 Rev21 Section 9.3.7 and Table 209; SNLS266E Section 5.9."
+      "source": "UM0600 Rev5 Section 2.13, Table 13 and Figure 19 (JP2 fitted, JP3 1-2; board selects U2 or PA8 MCO); RM0008 Rev21 Section 9.3.7 and Table 209; SNLS266E Section 5.9."
     },
     {
       "id": "usart1-pa9-pa10",

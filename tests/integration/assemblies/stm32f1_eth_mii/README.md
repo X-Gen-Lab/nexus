@@ -10,6 +10,18 @@ U2 为 DP83848CVV X1 和 MCU PA1 提供公共参考，MCU 仍以独立的 X3 25 
 建立 72 MHz HCLK。PD8 接 PHY pin 39 的同步 RX_DV，PD9／PD10 接 RXD0／1。
 MCU 的 RMII_CRS_DV 在该接线下只按全双工接收数据有效信号使用。
 
+同一 MB784 C.1 板的 `f107vc-rmii-mco.toml` 使用 PA8 MCO。JP2 闭合、JP3 接
+1–2、JP4 接 2–3，U2 必须未安装。PA8 与 PHY X1、MCU PA1 共用参考线，
+板级 `phy_wiring` 只选一种时钟来源。构建前还应核对板修订、实际跳线和外部
+驱动条件。
+
+采用 DS6014 表 63 的 25 MHz 晶体方案。PLL2 与 PLL3 共用 `/5` 输入分频，
+PLL2 `×8`，主 PLL 仍输出 72 MHz，并保留 USB 的 48 MHz 计算。PLL3 `×10`
+输出 50 MHz。MCO 选择 PLL3 时钟本身，PLL3 VCO 为 100 MHz。系统在确认
+PLL3 锁定后才把 PA8 切到复用输出，回收时先确认 MAC 已释放，再断开 MCO
+并恢复 PA8，最后停止 PLL3。启动毛刺、占空比、参考时钟精度及实际 PHY 复位和
+互通仍需实板测量。
+
 应用从强类型 factory 取得同一个控制器的 Ethernet 和 MDIO 端口。以太网使用
 普通四字描述符、全双工 10/100 Mb/s 和 TX 存储转发。应用负责 PHY 地址、外部接线
 和协商结果。链路模式变化必须等当前会话关闭后重新启动。
@@ -19,6 +31,7 @@ MCU 的 RMII_CRS_DV 在该接线下只按全双工接收数据有效信号使用
 TX FIFO 与睡眠限制。软件参考只构建，板上走线、实际帧与停止时序未执行。
 
 [UM0600 Rev 5，第 17、35 页](https://www.tme.eu/Document/aece8c709b198489a4f26cf104594d1a/CD00212441.pdf) ·
+[DS6014 表 28、63](https://www.st.com/resource/en/datasheet/stm32f107vc.pdf) ·
 [RM0008](https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32-bit-mcus-stmicroelectronics.pdf) ·
 [ES022](https://www.st.com/resource/en/errata_sheet/es022-stm32f105xx-and-stm32f107xx-device-errata-stmicroelectronics.pdf) ·
 [DP83848C 数据手册，§4.4、§4.5 和 §5.9](https://www.ti.com/lit/ds/symlink/dp83848c.pdf)

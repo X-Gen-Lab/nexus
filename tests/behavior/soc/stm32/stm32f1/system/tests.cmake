@@ -70,6 +70,34 @@ nexus_f1_system_contract(
 )
 
 nexus_f1_system_contract(
+    nexus_stm32f107_rmii_mco_test
+    STM32F107xC
+    TEST_F1_RMII_MCO=1
+    NX_STM32F1_RMII_MCO=1
+    NEXUS_CLOCK_SOURCE_HSE=1
+    NEXUS_CLOCK_HSE_BYPASS=0
+    NEXUS_CLOCK_APB1_HZ=36000000U
+    NEXUS_CLOCK_APB2_HZ=72000000U
+    NEXUS_CLOCK_APB1_TIMER_HZ=72000000U
+    NEXUS_CLOCK_FLASH_WAIT_STATES=2U
+    NEXUS_CLOCK_PLL48_HZ=48000000U
+)
+target_sources(
+    nexus_stm32f107_rmii_mco_test
+    PRIVATE "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1/drivers/gpio/gpio.c"
+)
+target_include_directories(
+    nexus_stm32f107_rmii_mco_test
+    PRIVATE "${NEXUS_SOURCE_DIR}/io/private"
+)
+target_include_directories(
+    nexus_stm32f107_rmii_mco_test
+    SYSTEM
+    PRIVATE "${NEXUS_SOURCE_DIR}/vendors/st/stm32f1_hal/Inc"
+)
+target_link_libraries(nexus_stm32f107_rmii_mco_test PRIVATE Nexus::IOGPIO)
+
+nexus_f1_system_contract(
     nexus_stm32f101_hse36_test
     STM32F101xB
     NEXUS_CLOCK_SOURCE_HSE=1
