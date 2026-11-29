@@ -31,10 +31,12 @@ typedef struct {
     uint8_t functions;
     uint8_t enabled_functions;
 #endif
-#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+#if defined(NX_STM32F1_SDIO_FUNCTION_PAYLOAD)
     nx_sdio_io_request_t* request;
     uint16_t function_block_bytes[7];
+#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
     uint16_t copied;
+#endif
     nx_result_t terminal;
     bool abort_pending;
 #endif
@@ -96,6 +98,9 @@ extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_ops;
 #endif
 #if defined(NX_STM32F1_SDIO_FUNCTION_READ)
 extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_read_ops;
+#endif
+#if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
+extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_write_ops;
 #endif
 
 #if defined(NX_STM32F1_SDIO_MMC)

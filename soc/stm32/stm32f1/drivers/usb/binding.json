@@ -728,15 +728,10 @@
         "device-fs"
       ],
       "vbus_sensing": true,
-      "endpoint_pairs": [
-        {
-          "number": 1,
-          "transfer": "bulk"
-        },
-        {
-          "number": 1,
-          "transfer": "interrupt"
-        }
+      "endpoint_sets": [
+        [[1, "in", "bulk"], [1, "out", "bulk"]],
+        [[1, "in", "interrupt"], [1, "out", "interrupt"]],
+        [[1, "in", "bulk"], [1, "out", "bulk"], [2, "in", "interrupt"]]
       ]
     },
     "packet": {

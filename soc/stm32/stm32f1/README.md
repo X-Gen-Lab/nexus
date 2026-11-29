@@ -102,6 +102,8 @@ Flash-size 签名只用于容量检查。ES096 §2.2.2 的 DBGMCU 寄存器限�
 | F103RB [CAN1 静默内回环](../../../tests/integration/assemblies/stm32f1_can/README.md) | 裸机、HSI8、名义 500 kbit/s，有限发送与 FIFO0 轮询 |
 | F105VC／F107VC [双 bxCAN 内回环](../../../tests/integration/assemblies/stm32f1_can_connectivity/README.md) | HSI8 裸机，CAN1／CAN2 各自中断与 FIFO，共用由 Platform 关闭的过滤域，未选择外部总线 |
 | F105VC／F107VC [OTG FS Device](../../../tests/integration/assemblies/stm32f1_connectivity_dwc/README.md) | HSE25／PLL72，OTG 48 MHz，PA9 感知 VBUS，PIO EP0 和可选 EP1 Bulk 或 Interrupt IN／OUT |
+| F105VC／F107VC [OTG FS 通知端点](../../../tests/integration/assemblies/stm32f1_connectivity_dwc/README.md) | EP1 Bulk IN／OUT 加 EP2 Interrupt IN，通知使用独立 TX FIFO |
+| F107VC [ST CDC ACM](../../../tests/integration/assemblies/stm32f1_connectivity_dwc/README.md#f107vc-st-cdc-acm-软件参考) | 静态类实例、线编码控制、USB 回显和整包 ZLP |
 | F105VC／F107VC [USB FS Host](../../../tests/integration/assemblies/stm32f1_connectivity_host/README.md) | 独立外部保护 VBUS、48 MHz USB、单 Full-Speed EP0 控制管道，显式取消与停机 |
 | F107VC [USB FS Bulk Host](../../../tests/integration/assemblies/stm32f1_connectivity_host/README.md#stm32f107vc-的有限-bulk-软件参考) | 静态 EP0 和 Bulk OUT／IN 视图，单物理通道，一次提交一个包 |
 | F107VC [ST Host Core Bulk 类](../../../tests/integration/assemblies/stm32f1_connectivity_host/README.md#stm32f107vc-的-st-host-core-bulk-类参考) | 官方枚举和静态 vendor Bulk 回显，复用四个逻辑 pipe 与单物理通道 |
@@ -121,7 +123,7 @@ Flash-size 签名只用于容量检查。ES096 §2.2.2 的 DBGMCU 寄存器限�
 | F103RB [I2C1 Target](../../../tests/integration/assemblies/stm32f1_i2c_target/README.md) | PB6／PB7，HSI8、80 kHz，按需选择接收、发送或同地址重复 START 写后读 |
 | F100RB／F103ZE／F103ZG [DAC 直接输出](../../../tests/integration/assemblies/stm32f1_dac/README.md) | PA4 DAC1，F103ZE 另可独占 PA5 DAC2。支持 8 位及两种 12 位数字格式 |
 | F103ZE [SDIO 存储](../../../tests/integration/assemblies/stm32f1_sdio/README.md) | HSI8，单线读 SDHC／SDXC，选定单线或四线 SDHC 写入，四线可分别选择 DMA2 通道 4 读或写。一位 eMMC 5.0 软件参考提供用户区单扇区只读 |
-| F103ZE [SDIO 功能卡](../../../tests/integration/assemblies/stm32f1_sdio_io/README.md) | HSI8，一位纯 SD I/O 卡的 CMD52 控制，支持发现、功能启停、寄存器读写和挂起查询。独立装配可选 CMD53 单块有界读取，块长为 4～512 B 的二次幂 |
+| F103ZE [SDIO 功能卡](../../../tests/integration/assemblies/stm32f1_sdio_io/README.md) | HSI8，一位纯 SD I/O 卡的 CMD52 控制，支持发现、功能启停、寄存器读写和挂起查询。独立装配可选 CMD53 单块读取（4～512 B）或写入（4～32 B），块长均为二次幂 |
 | F103ZE [I2S2 主发送](../../../tests/integration/assemblies/stm32f1_i2s2/README.md) | HSI8、Philips 双声道 16 位、单块 DMA1 Channel 5，名义帧率可精确查询 |
 | F103ZE [I2S2 主接收](../../../tests/integration/assemblies/stm32f1_i2s2/README.md) | HSI8、Philips 双声道，16 位样本、32 位线槽，单块 DMA1 Channel 4，名义采样率 15,625/2 Hz |
 

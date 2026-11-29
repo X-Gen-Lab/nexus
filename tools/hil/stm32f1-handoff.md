@@ -150,8 +150,15 @@ p/x $r0
 | 装配 | 台架输入与通过条件 |
 | --- | --- |
 | F103RB USART2 循环 RX | PA3 接独占的 3.3 V 发送器，发送连续 115200 8N1 编号字节。逐个核对 32 B 完整块，记录实际半区时间、最大 IRQ／复制时间和顺序。刻意延后释放造成耗尽后，检查只保留已完成块且记录间断，归还和停机后可显式重启。 |
+| F103RB RS485 | 使用 `rs485_assembly/f103rb-dma.toml` 的 MAX3485E 接线。采集 USART2 TX、PA5 DE 和 A/B 差分波形。核对最后一个停止位结束后释放 DE、接收重新开放及取消时总线回到空闲。 |
+| F103RB I²C | 使用 `stm32f1_i2c_master_irq/f103rb-transfer.toml` 和已知地址的应答器。记录 SCL/SDA 上升时间、重复 START、末字节 NACK、STOP 以及控制器延迟时的总线状态。分别执行一字节和两字节读，注入首地址 NACK，再发合法请求验证恢复。 |
+| F103RB TIM1 互补 PWM | 使用 `stm32f1_advanced_pwm/f103rb-tim1.toml`，先断开功率负载。探测 CH1、CH1N 及 BKIN，核对装配的 8 tick 死区、Break 后输出电平、故障锁存和显式重臂。保存 Break 到输出停止的最坏观测值。 |
 | F103RB ADC1 周期 DMA | PA0／PA1 接各自已校准的稳定模拟源。测量触发间隔，确认每块 8 次扫描、两通道顺序和原始码值。延迟消费时，验证已借出的块保持不变，并核对下一有效块携带的丢块计数。另用 DMA 错误或超限 IRQ 验证停止和资源撤回。记录参考电压与容差。 |
+| F103RB Flash 与监督 | 使用 `stm32f1_flash/rb.toml` 的参考几何和专用测试页。记录页界、写擦时限、写后读回和失败后的状态。使用 `stm32f1_watchdog/rb.toml` 测正常喂狗和超时复位，采集复位后首次读到的原因位。 |
+| F103RB STOP／Standby | 分别使用 `stm32f1_stop/f103rb-stop.toml` 和 `stm32f1_standby/f103rb-pa0.toml`，使用器件允许的按键电平驱动 PC13 和 PA0。记录进入电流、唤醒时刻、STOP 恢复时钟和时间域，以及 Standby 重启的原因位。 |
+| F103RB bxCAN | 从 `stm32f1_can` 的回环装配核对 11 位和 29 位帧。外部测试使用受审收发器装配、终端及第二节点，分别记录拥塞时的 FIFO 溢出、无 ACK 时的错误计数、受控位错误触发的 bus-off，以及故障撤除后的恢复。 |
 | F103ZE 四线 SDHC 写 DMA | 按上节使用专用 SDHC 和指定 LBA。在真实写入负载上记录 CMD24、数据阶段、CRC 与 CMD13。比对断电前后读回内容。另录拒绝写入、拔卡或中止后的确认数量，以及停止失败时的恢复证据。 |
-| F103ZE 单线 SDIO 功能卡 | 使用已登记的纯 SD I/O 卡，核对 CCCR、FBR、CMD52 的 R5 和读写目标。CMD53 装配使用支持块模式的功能，记录选定块长、CRC、软件实际接收量及取消后的 CCCR 中止。退出时核对返回状态和资源撤回。 |
+| F103ZE 单线 SDIO 功能卡 | 使用已登记的纯 SD I/O 卡，核对 CCCR、FBR、CMD52 的 R5 和读写目标。CMD53 使用支持块模式的功能，记录选定块长、CRC、确认量及取消后的 CCCR 中止。写入只用有读回依据的测试区，记录 DAT0 释放后确认及逐字节读回。 |
 | F103ZE I²S2 主接收 | 连接配合 Philips 16 位有效样本和 32 位线槽的数字源。捕获 PB12 WS、PB13 CK 和 PB15 SD，核对 500 kHz 名义位时钟、末位到停钟窗口和样本顺序。分别在正常与延迟 IRQ 负载下验证，迟到时只能得到失败／间断，已借存储须待撤回后归还。 |
 | F107VC ST USB Host Bulk | 接经审核的限流 VBUS 和 Bulk 对端，记录 VBUS、复位、EP0 枚举、已知载荷往返。测试短包、NAK、拔出和停止后重插。每次捕获同时记录端点和主机确认字节数。 |
+| F107VC ST CDC ACM | 使用 `stm32f1_connectivity_dwc/f107vc-cdc-acm.toml` 参考，在专用台架分配合法试验 VID/PID。捕获配置 ACK、EP2 的 8+2 B SerialState 载荷、读写行编码，以及 64 B 回显后的 ZLP。对端复位或停止后核对 OUT 请求和缓冲归还。 |

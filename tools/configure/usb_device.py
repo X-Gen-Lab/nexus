@@ -23,7 +23,7 @@ class UsbDevicePolicy:
     modes: tuple = ("device-fs", "otg-fs")
     irq_name: str | None = None
     vbus_sensing: bool = False
-    endpoint_pairs: tuple[tuple[int, str], ...] | None = None
+    endpoint_sets: tuple[frozenset[tuple[int, str, str]], ...] | None = None
 
 
 FIELDS = {"event_capacity", "rx_fifo_words", "vbus_sensing", "poll_limit",
@@ -175,15 +175,11 @@ def complete_plan(selected, devices, claim, provider=None):
         if len(keys) != len(children) or not {(0, "in"), (0, "out")}.issubset(keys):
             fail("USB endpoint directions must be unique and include EP0 IN/OUT")
         hardware = getattr(provider, "USB_DEVICE", None)
-        if hardware is not None and hardware.endpoint_pairs is not None:
-            pairs = {}
-            for item in children:
-                if item["number"] != 0:
-                    key = (item["number"], item["transfer"])
-                    pairs.setdefault(key, set()).add(item["direction"])
-            if (not pairs.keys() <= set(hardware.endpoint_pairs) or
-                    any(len(directions) != 2 for directions in pairs.values())):
-                fail("USB Device requires complete reviewed data endpoint pairs")
+        if hardware is not None and hardware.endpoint_sets is not None:
+            selected_data = frozenset((item["number"], item["direction"], item["transfer"])
+                                      for item in children if item["number"] != 0)
+            if selected_data and selected_data not in hardware.endpoint_sets:
+                fail("USB Device requires a complete reviewed data endpoint set")
         cursor = controller["rx_fifo_words"]
         outs = [item for item in children if item["direction"] == "out"]
         packets = 2 if sum(item["transfer"] == "isochronous" for item in outs) > 1 else 1

@@ -34,10 +34,13 @@ static bool quiet(IRQn_Type irq) {
     return NVIC_GetActive(irq) == 0U && NVIC_GetPendingIRQ(irq) == 0U;
 }
 
+static bool vectors_quiet(void) {
+    return quiet(I2C1_EV_IRQn) && quiet(I2C1_ER_IRQn);
+}
+
 static bool vectors_off(void) {
     return NVIC_GetEnableIRQ(I2C1_EV_IRQn) == 0U &&
-           NVIC_GetEnableIRQ(I2C1_ER_IRQn) == 0U && quiet(I2C1_EV_IRQn) &&
-           quiet(I2C1_ER_IRQn);
+           NVIC_GetEnableIRQ(I2C1_ER_IRQn) == 0U && vectors_quiet();
 }
 
 static void acknowledge(void* context) {
@@ -56,6 +59,17 @@ static nx_result_t stop_vectors(void* context) {
     return vectors_off() ? NX_SUCCESS : NX_ERROR_BUSY;
 }
 
+bool nx_i2c_v1_f1_drain_sources(nx_i2c_v1_state_t* state) {
+    if (state->registers != &I2C1->CR1 || !gate()) {
+        return false;
+    }
+    acknowledge(state);
+    return (READ_REG(I2C1->CR2) &
+            (I2C_CR2_ITERREN | I2C_CR2_ITEVTEN | I2C_CR2_ITBUFEN |
+             I2C_CR2_DMAEN | I2C_CR2_LAST)) == 0U &&
+           vectors_quiet();
+}
+
 bool nx_i2c_v1_f1_retire_local(nx_i2c_v1_state_t* state) {
     if (state->registers != &I2C1->CR1 || !gate()) {
         return false;
@@ -68,7 +82,7 @@ bool nx_i2c_v1_f1_retire_local(nx_i2c_v1_state_t* state) {
     const bool retired = gate() && READ_REG(I2C1->CR1) == I2C_CR1_SWRST &&
                          READ_REG(I2C1->CR2) == 0U &&
                          (READ_REG(I2C1->SR2) & I2C_SR2_MSL) == 0U &&
-                         quiet(I2C1_EV_IRQn) && quiet(I2C1_ER_IRQn);
+                         vectors_quiet();
 #if defined(NX_I2C_V1_F1_IRQ_READ)
     if (retired && state->scl_held) {
         if (!nx_stm32f1_i2c_scl_release()) {

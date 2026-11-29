@@ -9,7 +9,7 @@
 #include "dispatch_checks.h"
 #include "drivers/sdio/instance.h"
 #include "private/hardware.h"
-#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+#if defined(NX_STM32F1_SDIO_FUNCTION_PAYLOAD)
 #include <string.h>
 #endif
 
@@ -299,7 +299,7 @@ static nx_result_t inspect(void* context, nx_sdio_io_info_t* info,
             cis_pointer(state, IO_CIS, &snapshot.common_cis_address, deadline);
     for (uint8_t i = 0U; result == NX_SUCCESS && i < state->functions; ++i) {
         result = inspect_function(state, i, &snapshot.functions[i], deadline);
-#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+#if defined(NX_STM32F1_SDIO_FUNCTION_PAYLOAD)
         snapshot.functions[i].block_bytes = state->function_block_bytes[i];
 #endif
     }
@@ -353,7 +353,7 @@ static nx_result_t stop(void* context, nx_time_us_t deadline) {
         state->rca = 0U;
         state->functions = 0U;
         state->enabled_functions = 0U;
-#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+#if defined(NX_STM32F1_SDIO_FUNCTION_PAYLOAD)
         memset(state->function_block_bytes, 0,
                sizeof(state->function_block_bytes));
 #endif
@@ -391,7 +391,7 @@ const nx_sdio_io_ops_t nx_stm32f1_sdio_function_ops = {.inspect = inspect,
                                                        .activate = activate,
                                                        .stop = stop};
 
-#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+#if defined(NX_STM32F1_SDIO_FUNCTION_PAYLOAD)
 enum {
     IO_FBR_BLOCK_SIZE = 16U,
     IO_CAPABILITIES = 8U,
@@ -400,18 +400,19 @@ enum {
     IO_DRAIN_PROBE_US = 1500U
 };
 
-static bool block_bytes(uint16_t bytes) {
-    return bytes >= 4U && bytes <= IO_MAX_READ_BYTES &&
-           (bytes & (bytes - 1U)) == 0U;
+static bool block_bytes(uint16_t bytes, uint16_t max) {
+    return bytes >= 4U && bytes <= max && (bytes & (bytes - 1U)) == 0U;
 }
 
-static nx_result_t block_size(void* context, uint8_t function, uint16_t bytes,
-                              nx_time_us_t deadline) {
+static nx_result_t set_block_size(void* context, uint8_t function,
+                                  uint16_t bytes, uint16_t max,
+                                  nx_time_us_t deadline) {
     nx_stm32f1_sdio_block_t* state = context;
     nx_result_t result = ready(state, deadline);
     if (result != NX_SUCCESS)
         return result;
-    if (function == 0U || function > state->functions || !block_bytes(bytes))
+    if (function == 0U || function > state->functions ||
+        !block_bytes(bytes, max))
         return NX_ERROR_INVALID;
 
     uint8_t capabilities;
@@ -436,7 +437,8 @@ static nx_result_t block_size(void* context, uint8_t function, uint16_t bytes,
     return control_result(state, result);
 }
 
-static nx_result_t limits(const void* context, nx_sdio_io_limits_t* output) {
+static nx_result_t selected_limits(const void* context,
+                                   nx_sdio_io_limits_t* output, uint16_t max) {
     const nx_stm32f1_sdio_block_t* state = context;
     if (!nx_stm32f1_cold_context())
         return NX_ERROR_CONTEXT;
@@ -448,7 +450,7 @@ static nx_result_t limits(const void* context, nx_sdio_io_limits_t* output) {
                       _Alignof(nx_sdio_io_limits_t)))
         return NX_ERROR_INVALID;
     *output = (nx_sdio_io_limits_t){.max_blocks = 1U,
-                                    .max_block_bytes = IO_MAX_READ_BYTES,
+                                    .max_block_bytes = max,
                                     .buffer_alignment = 4U,
                                     .unit_bytes_multiple = 4U,
                                     .power_of_two_block_bytes = true};
@@ -462,7 +464,8 @@ static void begin_drain(nx_stm32f1_sdio_block_t* state, nx_result_t result) {
     }
 }
 
-static nx_result_t submit(void* context, nx_sdio_io_request_t* request) {
+static nx_result_t submit_payload(void* context, nx_sdio_io_request_t* request,
+                                  bool write, uint16_t max) {
     nx_stm32f1_sdio_block_t* state = context;
     if (!valid_output(state, request, sizeof(*request),
                       _Alignof(nx_sdio_io_request_t)))
@@ -471,12 +474,12 @@ static nx_result_t submit(void* context, nx_sdio_io_request_t* request) {
     nx_result_t result = ready(state, deadline);
     if (result != NX_SUCCESS)
         return result;
-    if (request->write || !request->block_mode)
+    if (request->write != write || !request->block_mode)
         return NX_ERROR_UNSUPPORTED;
 
     const uint16_t bytes = request->unit_bytes;
     if (request->function == 0U || request->function > state->functions ||
-        request->blocks != 1U || !block_bytes(bytes) ||
+        request->blocks != 1U || !block_bytes(bytes, max) ||
         request->address > IO_ADDRESS_MAX ||
         (request->increment &&
          bytes > IO_ADDRESS_MAX + 1U - request->address) ||
@@ -489,20 +492,36 @@ static nx_result_t submit(void* context, nx_sdio_io_request_t* request) {
         return NX_ERROR_STATE;
     if (!nx_stm32f1_sdio_function_idle(&state->host))
         return NX_ERROR_BUSY;
+#if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
+    if (write && !nx_stm32f1_sdio_function_data_idle())
+        return NX_ERROR_BUSY;
+#endif
     result = nx_request_admit(&request->base, NX_REQUEST_ACTIVE);
     if (result != NX_SUCCESS)
         return result;
 
     state->request = request;
     state->state = NX_BLOCK_ACTIVE;
+#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
     state->copied = 0U;
+#endif
     state->abort_pending = false;
     const uint32_t argument = ((uint32_t)request->function << 28U) |
+                              (write ? UINT32_C(1) << 31U : 0U) |
                               (UINT32_C(1) << 27U) |
                               (request->increment ? UINT32_C(1) << 26U : 0U) |
                               (request->address << 9U) | 1U;
-    result = nx_stm32f1_sdio_function_begin_read(
-        &state->host, argument, bytes, &state->abort_pending, deadline);
+#if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
+    if (write)
+        result = nx_stm32f1_sdio_function_begin_write(
+            &state->host, argument, request->data, bytes, &state->abort_pending,
+            deadline);
+#endif
+#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+    if (!write)
+        result = nx_stm32f1_sdio_function_begin_read(
+            &state->host, argument, bytes, &state->abort_pending, deadline);
+#endif
     if (result != NX_SUCCESS)
         begin_drain(state, result);
     return NX_SUCCESS;
@@ -527,7 +546,7 @@ static void settle(nx_stm32f1_sdio_block_t* state, nx_result_t result,
     nx_request_settle(request, result, bytes);
 }
 
-static void withdraw_read(nx_stm32f1_sdio_block_t* state, bool present) {
+static void withdraw_payload(nx_stm32f1_sdio_block_t* state, bool present) {
     nx_time_us_t deadline;
     nx_result_t result = nx_deadline_finite_after(nx_time_now_us(),
                                                   IO_DRAIN_PROBE_US, &deadline);
@@ -541,11 +560,32 @@ static void withdraw_read(nx_stm32f1_sdio_block_t* state, bool present) {
     }
     if (result == NX_SUCCESS && present)
         result = wait_ready(state, state->enabled_functions, deadline);
+#if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
+    if (result == NX_SUCCESS && present && state->request->write &&
+        !nx_stm32f1_sdio_function_data_idle())
+        result = NX_ERROR_BUSY;
+#endif
     if (result == NX_SUCCESS)
         settle(state, state->terminal, 0U, present);
     else
         (void)nx_request_transition(&state->request->base,
                                     NX_REQUEST_QUARANTINED);
+}
+
+static nx_result_t advance_payload(nx_stm32f1_sdio_block_t* state,
+                                   nx_sdio_io_request_t* request) {
+#if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
+    if (request->write)
+        return nx_stm32f1_sdio_function_write_step(&state->host,
+                                                   request->base.deadline);
+#endif
+#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+    return nx_stm32f1_sdio_function_read_step(
+        &state->host, request->data, request->unit_bytes, &state->copied,
+        request->base.deadline);
+#else
+    return NX_ERROR_STATE;
+#endif
 }
 
 static void service(void* context) {
@@ -562,9 +602,7 @@ static void service(void* context) {
         else if (nx_deadline_expired(request->base.deadline, nx_time_now_us()))
             result = NX_ERROR_TIMEOUT;
         else
-            result = nx_stm32f1_sdio_function_read_step(
-                &state->host, request->data, request->unit_bytes,
-                &state->copied, request->base.deadline);
+            result = advance_payload(state, request);
         if (result == NX_ERROR_BUSY)
             return;
         if (result == NX_SUCCESS) {
@@ -573,20 +611,69 @@ static void service(void* context) {
         }
         begin_drain(state, result);
     }
-    withdraw_read(state, present);
+    withdraw_payload(state, present);
+}
+
+#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+static nx_result_t read_block_size(void* context, uint8_t function,
+                                   uint16_t bytes, nx_time_us_t deadline) {
+    return set_block_size(context, function, bytes, IO_MAX_READ_BYTES,
+                          deadline);
+}
+
+static nx_result_t read_limits(const void* context,
+                               nx_sdio_io_limits_t* output) {
+    return selected_limits(context, output, IO_MAX_READ_BYTES);
+}
+
+static nx_result_t submit_read(void* context, nx_sdio_io_request_t* request) {
+    return submit_payload(context, request, false, IO_MAX_READ_BYTES);
 }
 
 const nx_sdio_io_ops_t nx_stm32f1_sdio_function_read_ops = {
     .inspect = inspect,
     .enable = enable,
-    .block_size = block_size,
+    .block_size = read_block_size,
     .read_byte = read_byte,
     .write_byte = write_byte,
     .pending = pending,
-    .submit = submit,
+    .submit = submit_read,
     .cancel = cancel,
     .service = service,
-    .limits = limits,
+    .limits = read_limits,
     .activate = activate,
     .stop = stop};
+#endif
+
+#if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
+static nx_result_t write_block_size(void* context, uint8_t function,
+                                    uint16_t bytes, nx_time_us_t deadline) {
+    return set_block_size(context, function, bytes,
+                          NX_STM32F1_SDIO_FUNCTION_WRITE_MAX, deadline);
+}
+
+static nx_result_t write_limits(const void* context,
+                                nx_sdio_io_limits_t* output) {
+    return selected_limits(context, output, NX_STM32F1_SDIO_FUNCTION_WRITE_MAX);
+}
+
+static nx_result_t submit_write(void* context, nx_sdio_io_request_t* request) {
+    return submit_payload(context, request, true,
+                          NX_STM32F1_SDIO_FUNCTION_WRITE_MAX);
+}
+
+const nx_sdio_io_ops_t nx_stm32f1_sdio_function_write_ops = {
+    .inspect = inspect,
+    .enable = enable,
+    .block_size = write_block_size,
+    .read_byte = read_byte,
+    .write_byte = write_byte,
+    .pending = pending,
+    .submit = submit_write,
+    .cancel = cancel,
+    .service = service,
+    .limits = write_limits,
+    .activate = activate,
+    .stop = stop};
+#endif
 #endif

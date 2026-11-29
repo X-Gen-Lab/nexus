@@ -820,7 +820,8 @@ static void service(void* context) {
                 ((*state->dma->tx.control | *state->dma->rx.control) &
                  (DMA_ENABLE | DMA_IRQS)) == 0U;
 #if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ)
-            bool released = dma_idle && wire_idle(state);
+            bool released = !reset_due && dma_idle && wire_idle(state) &&
+                            nx_i2c_v1_f1_drain_sources(state);
             if (reset_due || (!released && nx_deadline_expired(
                                                state->drain_deadline, now))) {
                 if (state->terminal == NX_SUCCESS)
@@ -839,9 +840,11 @@ static void service(void* context) {
                 nx_result_t result = state->terminal;
                 size_t transferred = state->transferred;
                 state->registers[CTL0] &= ~(ACK | POS);
+#if !defined(NX_I2C_V1_F1_WRITE_ONLY) && !defined(NX_I2C_V1_F1_IRQ_READ)
                 if (state->ack_irqs != NULL) {
                     state->ack_irqs(state);
                 }
+#endif
                 state->active = NULL;
                 state->phase = NX_I2C_V1_IDLE;
                 nx_request_settle(&request->base, result, transferred);

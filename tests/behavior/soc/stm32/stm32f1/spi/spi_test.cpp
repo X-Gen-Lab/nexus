@@ -42,6 +42,7 @@ uint8_t last_width;
 bool irq_enabled;
 bool irq_pending;
 bool irq_active;
+bool irq_source_stuck_until_reset;
 uint32_t irq_priority;
 #endif
 
@@ -91,6 +92,7 @@ class F1Spi : public testing::Test {
         last_width = 0U;
 #if defined(STM32F103xB)
         irq_enabled = irq_pending = irq_active = false;
+        irq_source_stuck_until_reset = false;
         irq_priority = 9U;
 #endif
     }
@@ -377,6 +379,44 @@ TEST_F(F1Spi, IrqFailedResetRetainsSelectionAndLoanUntilRetry) {
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_close(&irq_bus));
 }
 
+TEST_F(F1Spi, IrqLatePendingAfterResetRetainsSelectionAndLoanUntilRetry) {
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_prepare(&irq_bus, &config));
+    uint8_t input = 0xCCU;
+    nx_spi_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS,
+              nx_spi_request_prepare(&request, nullptr, &input, 1U, 1000U));
+    ASSERT_EQ(NX_SUCCESS, nx_spi_endpoint_submit(&irq_bytes, &request));
+    stuck_busy = true;
+    irq_source_stuck_until_reset = true;
+    ASSERT_EQ(NX_SUCCESS, nx_spi_port_cancel(&irq_port, &request));
+    EXPECT_FALSE(irq_pending);
+    EXPECT_NE(0U, SPI2->CR2);
+
+    now = 2000U;
+    nx_spi_port_service(&irq_port);
+    EXPECT_TRUE(irq_pending);
+    EXPECT_FALSE(irq_enabled);
+    EXPECT_EQ(0U, SPI2->CR2);
+    EXPECT_EQ(NX_REQUEST_QUARANTINED, nx_request_state(&request.base));
+    EXPECT_EQ(0U, GPIOB->ODR & select_pin);
+    EXPECT_EQ(0xCCU, input);
+    nx_result_t result = NX_SUCCESS;
+    size_t count = 1U;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_request_result(&request.base, &result, &count));
+
+    irq_source_stuck_until_reset = false;
+    nx_spi_port_service(&irq_port);
+    EXPECT_FALSE(irq_pending);
+    EXPECT_NE(0U, GPIOB->ODR & select_pin);
+    ASSERT_EQ(NX_SUCCESS, nx_request_result(&request.base, &result, &count));
+    EXPECT_EQ(NX_ERROR_CANCELLED, result);
+    EXPECT_EQ(0U, count);
+    EXPECT_EQ(0xCCU, input);
+    EXPECT_EQ(NX_SUCCESS, nx_spi_port_recover(&irq_port));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_close(&irq_bus));
+}
+
 TEST_F(F1Spi, IrqRefusesPartialOverlapBeforeArming) {
     ASSERT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_prepare(&irq_bus, &config));
     uint8_t bytes_shared[3]{};
@@ -526,6 +566,18 @@ void nx_spi_model_write(volatile uint32_t* reg, uint32_t value) {
         SPI1->SR = SPI_SR_TXE;
         tail_ticks = 0U;
     }
+#if defined(STM32F103xB)
+    if (irq_source_stuck_until_reset && reg == &SPI2->CR2 && value == 0U &&
+        *reg != 0U) {
+        return;
+    }
+    /* The asserted source can latch late despite a disabled NVIC line. */
+    if (irq_source_stuck_until_reset && reg == &RCC->APB1RSTR &&
+        (*reg & RCC_APB1RSTR_SPI2RST) != 0U &&
+        (value & RCC_APB1RSTR_SPI2RST) == 0U) {
+        irq_pending = true;
+    }
+#endif
     *reg = value;
 }
 void nx_spi_model_bsrr(GPIO_TypeDef* reg, uint32_t value) {

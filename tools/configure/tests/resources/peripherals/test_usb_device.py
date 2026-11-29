@@ -256,6 +256,19 @@ if __name__ == "__main__":
 
 
 class ConnectivityUsbDeviceTests(unittest.TestCase):
+    def test_ep2_notification_adds_one_independent_in_direction(self):
+        fixture = gate.ROOT / "tests/integration/assemblies/stm32f1_connectivity_dwc"
+        for part in ("f105vc", "f107vc"):
+            with self.subTest(part=part):
+                resolved = gate.resolve_ir(fixture / (part + "-ep2.toml"))
+                self.assertEqual(len(resolved.devices), 5)
+                (notification,) = [item.options for item in resolved.devices
+                                   if item.options.number == 2]
+                self.assertEqual(
+                    (notification.direction, notification.transfer,
+                     notification.max_packet, notification.fifo_start,
+                     notification.fifo_words), ("in", "interrupt", 8, 96, 16))
+
     def test_otg_fs_data_pair_keeps_its_own_fifo_and_endpoint_storage(self):
         fixture = gate.ROOT / "tests/integration/assemblies/stm32f1_connectivity_dwc"
         with tempfile.TemporaryDirectory() as directory:
@@ -299,13 +312,17 @@ class ConnectivityUsbDeviceTests(unittest.TestCase):
              "include EP0"),
         )
         bulk = (fixture / "f105vc-bulk.toml").read_text(encoding="utf-8")
+        ep2 = (fixture / "f105vc-ep2.toml").read_text(encoding="utf-8")
         cases += (
-            (bulk.rsplit("[usb_endpoint.data_out]", 1)[0], "complete reviewed data endpoint pairs"),
+            (bulk.rsplit("[usb_endpoint.data_out]", 1)[0], "complete reviewed data endpoint set"),
             (bulk.replace('transfer = "bulk"', 'transfer = "interrupt"', 1),
-             "complete reviewed data endpoint pairs"),
+             "complete reviewed data endpoint set"),
             (bulk.replace('transfer = "bulk"', 'transfer = "isochronous"'),
-             "complete reviewed data endpoint pairs"),
-            (bulk.replace('number = 1', 'number = 2'), "complete reviewed data endpoint pairs"),
+             "complete reviewed data endpoint set"),
+            (bulk.replace('number = 1', 'number = 2'), "complete reviewed data endpoint set"),
+            (ep2.replace('number = 2\ndirection = "in"',
+                         'number = 2\ndirection = "out"').rsplit("fifo_words", 1)[0],
+             "complete reviewed data endpoint set"),
         )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

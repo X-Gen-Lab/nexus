@@ -503,11 +503,14 @@ nx_result_t nx_stm32f1_rtc_alarm_stop(nx_stm32f1_rtc_alarm_t* state) {
     if ((state->effects & ALARM_SOURCE) == 0U)
         return NX_SUCCESS;
 
+    const nx_arch_irq_state_t irq = nx_arch_irq_save();
     NVIC_DisableIRQ(RTC_Alarm_IRQn);
+    /* Invalidate delivery even if hardware cleanup needs a retry. */
+    state->effects &= (uint8_t) ~(ALARM_ARMED | ALARM_IRQ_SEEN);
+    nx_arch_irq_restore(irq);
     if (NVIC_GetEnableIRQ(RTC_Alarm_IRQn) != 0U ||
         NVIC_GetActive(RTC_Alarm_IRQn) != 0U)
         return NX_ERROR_IO;
-    state->effects &= (uint8_t) ~(ALARM_ARMED | ALARM_IRQ_SEEN);
     if (!nx_stm32f1_write_masked(&EXTI->IMR, ALARM_LINE, 0U) ||
         !nx_stm32f1_write_masked(&EXTI->RTSR, ALARM_LINE, 0U) ||
         !interfaces_live() || !retained_clock() || RTC->CRH != 0U ||
@@ -622,7 +625,7 @@ nx_result_t nx_stm32f1_rtc_alarm_take(nx_stm32f1_rtc_alarm_t* state) {
     if ((state->effects & ALARM_ARMED) == 0U)
         return NX_ERROR_STATE;
     if (!rtc_ready() || RTC->CRH != 0U)
-        return NX_ERROR_IO;
+        return alarm_unwind(state, NX_ERROR_IO);
     if ((state->effects & ALARM_IRQ_SEEN) == 0U ||
         (NX_STM32F1_RTC_READ(&RTC->CRL) & RTC_CRL_ALRF) == 0U ||
         (EXTI->PR & ALARM_LINE) == 0U)

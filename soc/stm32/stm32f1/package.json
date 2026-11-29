@@ -109,6 +109,7 @@
       "tests/integration/assemblies/stm32f1_sdio_io/main.c",
       "tests/integration/assemblies/stm32f1_sdio_io/ze-1bit.toml",
       "tests/integration/assemblies/stm32f1_sdio_io/ze-1bit-read.toml",
+      "tests/integration/assemblies/stm32f1_sdio_io/ze-1bit-write.toml",
       "tests/integration/assemblies/stm32f1_connectivity_dwc/CMakeLists.txt",
       "tests/integration/assemblies/stm32f1_connectivity_dwc/main.c",
       "tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc.toml",

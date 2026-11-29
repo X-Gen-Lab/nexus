@@ -260,6 +260,9 @@ def describe(item, endpoint=None, *, public_class=None):
             if item.mode == "sdio-cmd53-read-poll":
                 limits.update(unit="bytes", unit_bytes=1, buffer_alignment=4,
                               max_transfer_units=512)
+            elif item.mode == "sdio-cmd53-write-poll":
+                limits.update(unit="bytes", unit_bytes=1, buffer_alignment=4,
+                              max_transfer_units=32)
             elif item.mode != "sdio-cmd52-poll":
                 limits.update(unit="bytes", unit_bytes=1,
                               buffer_alignment=16 if item.mode == "sdio-dma" else 4,

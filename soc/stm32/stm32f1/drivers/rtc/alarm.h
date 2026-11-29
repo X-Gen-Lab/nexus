@@ -40,10 +40,13 @@ nx_result_t nx_stm32f1_rtc_alarm_prepare(nx_stm32f1_rtc_alarm_t* state,
 nx_result_t nx_stm32f1_rtc_alarm_arm(nx_stm32f1_rtc_alarm_t* state,
                                      uint32_t target);
 
-/** \brief Consume one event corroborated by both RTC and EXTI17. */
+/** \brief Consume one event corroborated by both RTC and EXTI17.
+ * \note Loss of RTC readiness withdraws delivery and returns an I/O error.
+ *       Close to retry any pending hardware cleanup before reusing the state.
+ */
 nx_result_t nx_stm32f1_rtc_alarm_take(nx_stm32f1_rtc_alarm_t* state);
 
-/** \brief Withdraw and drain only the owned alarm delivery path. */
+/** \brief Invalidate delivery and drain only the owned alarm path. */
 nx_result_t nx_stm32f1_rtc_alarm_stop(nx_stm32f1_rtc_alarm_t* state);
 
 /** \brief Restore the vector priority and release the backup interface. */

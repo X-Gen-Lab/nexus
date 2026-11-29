@@ -34,6 +34,16 @@ class F103zeSdioConfigurationTests(unittest.TestCase):
         self.assertEqual(capability.dma_engines, ())
         self.assertFalse(capability.physical_qualified)
 
+    def test_function_card_write_selects_one_small_polled_block(self):
+        assembly = FIXTURE.parent / 'stm32f1_sdio_io' / 'ze-1bit-write.toml'
+        result = gate.resolve_ir(assembly)
+        capability, = selected_contracts.for_configuration(result)
+        self.assertEqual(
+            (capability.mode, capability.features, capability.unit_bytes,
+             capability.max_transfer_units, capability.buffer_alignment,
+             capability.dma_engines, capability.physical_qualified),
+            ('sdio-cmd53-write-poll', ('POLLING',), 1, 32, 4, (), False))
+
     def test_mmc_declares_a_distinct_finite_one_bit_route(self):
         result = gate.resolve_ir(FIXTURE / 'ze-mmc-1bit.toml')
         capability, = selected_contracts.for_configuration(result)

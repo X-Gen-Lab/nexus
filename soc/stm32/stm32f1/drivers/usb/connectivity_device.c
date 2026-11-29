@@ -101,20 +101,26 @@ static nx_result_t take_pads(nx_stm32f1_dwc_device_owner_t* owner) {
 }
 
 static bool endpoint_count_valid(size_t count) {
-    return count == 2U || count == 4U;
+    return count == 2U || count == 4U || count == 5U;
 }
 
-/** \brief Connectivity exposes EP0 and an optional EP1 data pair. */
+/** \brief EP2 interrupt IN is available alongside the EP1 Bulk pair. */
 static bool endpoints_valid(const nx_usb_controller_t* controller) {
     if (!endpoint_count_valid(controller->endpoint_count) ||
         controller->endpoints == NULL)
         return false;
     uint8_t transfer = NX_USB_PROFILE_CONTROL;
+    bool notification = false;
     for (size_t i = 0U; i < controller->endpoint_count; ++i) {
         const nx_usb_endpoint_t* endpoint = &controller->endpoints[i];
         if (endpoint->number == 0U)
             continue;
-        if (controller->endpoint_count != 4U || endpoint->number != 1U ||
+        if (controller->endpoint_count == 5U && endpoint->number == 2U &&
+            endpoint->in && endpoint->transfer == NX_USB_PROFILE_INTERRUPT) {
+            notification = true;
+            continue;
+        }
+        if (controller->endpoint_count == 2U || endpoint->number != 1U ||
             (endpoint->transfer != NX_USB_PROFILE_BULK &&
              endpoint->transfer != NX_USB_PROFILE_INTERRUPT) ||
             (transfer != NX_USB_PROFILE_CONTROL &&
@@ -122,7 +128,8 @@ static bool endpoints_valid(const nx_usb_controller_t* controller) {
             return false;
         transfer = endpoint->transfer;
     }
-    return true;
+    return controller->endpoint_count != 5U ||
+           (notification && transfer == NX_USB_PROFILE_BULK);
 }
 
 nx_result_t

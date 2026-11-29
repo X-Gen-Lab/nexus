@@ -36,6 +36,12 @@ int main(void) {
         return 3;
     }
 #endif
+#if defined(NX_USB_ENDPOINT_REF_NOTIFICATION)
+    if (nx_factory_usb_endpoint_ref(NX_USB_ENDPOINT_REF_NOTIFICATION) == NULL) {
+        (void)nx_platform_stop();
+        return 4;
+    }
+#endif
     const nx_result_t stopped = nx_platform_stop();
     return observed && stopped == NX_SUCCESS ? 0 : 2;
 }

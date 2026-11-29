@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: d995074ba1000d11cdc68d0fe98aefe880a9bcc30610571f12d7263be23e106a\n"
+"X-Nexus-Source-SHA256: 45428efdae66adafa3cd76b6da2fb9ded60e6be229ea5053c3689c2c0beeb349\n"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:9
 msgid "当前派生能力矩阵"
@@ -5158,26 +5158,6 @@ msgstr ""
 "`tests/integration/assemblies/stm32f1_pma_device/f103rb-interrupt.toml`"
 
 #: ../../../nexus-f1-wave2-integration/docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-bulk.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-"
-"interrupt.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-bulk.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-"
-"interrupt.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc.toml`"
-msgstr ""
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-bulk.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-"
-"interrupt.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-bulk.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-"
-"interrupt.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc.toml`"
-
-#: ../../../nexus-f1-wave2-integration/docs/reference/platforms/capabilities.md:0
 msgid "`tests/integration/assemblies/stm32f1_pvd/rb-events.toml`"
 msgstr "`tests/integration/assemblies/stm32f1_pvd/rb-events.toml`"
 
@@ -5290,3 +5270,12 @@ msgstr ""
 "`tests/integration/assemblies/stm32f1_uart_ports/f103ze-uart5.toml`, "
 "`tests/integration/assemblies/stm32f1_uart_remap/mb784-c01.toml`, "
 "`tests/integration/kernels/os_threadx_runtime/f103rb-threadx.toml`"
+
+msgid "`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-bulk.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-ep2.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-interrupt.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-bulk.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-cdc-acm.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-ep2.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-interrupt.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-bulk.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-ep2.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-interrupt.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-bulk.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-cdc-acm.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-ep2.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-interrupt.toml`, `tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc.toml`"
+
+msgid "sdio-cmd53-write-poll"
+msgstr "sdio-cmd53-write-poll"
+
+msgid "`tests/integration/assemblies/stm32f1_sdio_io/ze-1bit-write.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_sdio_io/ze-1bit-write.toml`"

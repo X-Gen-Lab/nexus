@@ -776,6 +776,7 @@
           "modes": [
             "sdio-cmd52-poll",
             "sdio-cmd53-read-poll",
+            "sdio-cmd53-write-poll",
             "sdio-mmc-poll",
             "sdio-poll",
             "sdio-poll-write",

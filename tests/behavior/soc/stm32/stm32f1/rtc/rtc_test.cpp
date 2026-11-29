@@ -7,6 +7,7 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "drivers/rtc/alarm.h"
+#include "nexus/arch/arch.h"
 #include "nexus/io/rtc_aux.h"
 #include "register_model.h"
 #include <gtest/gtest.h>
@@ -34,6 +35,7 @@ unsigned reg_writes;
 nx_time_us_t ticks;
 bool normal_thread;
 bool clock_live;
+bool irq_masked;
 unsigned gate_stop_drops;
 unsigned dbp_stop_drops;
 uint32_t vector_priority;
@@ -68,6 +70,7 @@ class RetainedRtc : public testing::Test {
         rtoff_delay = 0U;
         ticks = 0U;
         normal_thread = clock_live = true;
+        irq_masked = false;
         gate_stop_drops = dbp_stop_drops = 0U;
         vector_priority = 2U;
         vector_enabled = vector_pending = vector_active = false;
@@ -222,7 +225,15 @@ extern "C" bool nx_arch_in_isr(void) {
     return false;
 }
 extern "C" bool nx_arch_irq_is_masked(void) {
-    return false;
+    return irq_masked;
+}
+extern "C" nx_arch_irq_state_t nx_arch_irq_save(void) {
+    const nx_arch_irq_state_t previous{irq_masked ? 1U : 0U};
+    irq_masked = true;
+    return previous;
+}
+extern "C" void nx_arch_irq_restore(nx_arch_irq_state_t previous) {
+    irq_masked = previous.value != 0U;
 }
 extern "C" void nx_arch_dsb(void) {
 }
@@ -286,6 +297,51 @@ TEST_F(RetainedRtc, ObservesFullWrapOrKeepsOutputOnUnstableRead) {
     RTC->CRL &= ~static_cast<uint32_t>(RTC_CRL_RSF);
     EXPECT_EQ(NX_ERROR_IO, nx_stm32f1_rtc_ticks(&state, &value));
     EXPECT_EQ(0xDEADBEEFU, value);
+}
+
+TEST_F(RetainedRtc, ActiveBackupResetDoesNotPublishStaleApbData) {
+    BKP->DR1 = 0x1234U;
+    RTC->CNTL = 99U;
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_rtc_prepare(&state));
+    RCC->BDCR = RCC_BDCR_BDRST;
+    uint32_t value = 0xabcdef01U;
+    EXPECT_EQ(NX_ERROR_IO, nx_rtc_port_backup_read(&face, 0U, &value));
+    EXPECT_EQ(0xabcdef01U, value);
+    EXPECT_EQ(NX_ERROR_IO, nx_stm32f1_rtc_ticks(&state, &value));
+    EXPECT_EQ(0xabcdef01U, value);
+    EXPECT_EQ(NX_SUCCESS, nx_rtc_port_stop(&face));
+    EXPECT_EQ(RCC_APB1ENR_TIM2EN, RCC->APB1ENR);
+}
+
+TEST_F(RetainedRtc,
+       FreshRamAdoptsRetainedDomainButNeedsExplicitBlankProvision) {
+    BKP->DR1 = 0x1234U;
+    RTC->CNTL = 99U;
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_rtc_prepare(&state));
+    RCC->APB1ENR = RCC_APB1ENR_TIM2EN;
+    RTC->CRL &= ~static_cast<uint32_t>(RTC_CRL_RSF);
+
+    nx_stm32f1_rtc_t retained{};
+    nx_rtc_port_t retained_face{&nx_stm32f1_rtc_backup_ops, &retained};
+    uint32_t value{};
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_rtc_prepare(&retained));
+    EXPECT_EQ(NX_SUCCESS, nx_rtc_port_backup_read(&retained_face, 0U, &value));
+    EXPECT_EQ(0x1234U, value);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_rtc_ticks(&retained, &value));
+    EXPECT_EQ(99U, value);
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_rtc_close(&retained));
+
+    RCC->BDCR = 0U;
+    *BKP = {};
+    *RTC = {};
+    lse_delay = 3U;
+    nx_stm32f1_rtc_t blank{};
+    const unsigned before = reg_writes;
+    EXPECT_EQ(NX_ERROR_STATE, nx_stm32f1_rtc_prepare(&blank));
+    EXPECT_EQ(before, reg_writes);
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_rtc_provision(&blank, 100U, 100U));
+    EXPECT_EQ(oscillator, RCC->BDCR);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_rtc_close(&blank));
 }
 
 TEST_F(RetainedRtc, RefusesPvdOwnerAndUnknownOscillatorWithoutWrites) {
@@ -428,6 +484,27 @@ TEST_F(RetainedAlarm, InheritedLineOrComparatorEventIsUntouched) {
     EXPECT_EQ(0U, comparator_writes);
     EXPECT_EQ(2U, vector_priority);
     EXPECT_EQ(RCC_APB1ENR_TIM2EN, RCC->APB1ENR);
+}
+
+TEST_F(RetainedAlarm, ObservedBackupResetInvalidatesAnArmedEvent) {
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_rtc_alarm_prepare(&alarm, 7U));
+    ASSERT_EQ(NX_SUCCESS, arm_after_counter_event());
+    RTC->CRL |= RTC_CRL_ALRF;
+    EXTI->PR |= alarm_line;
+    vector_pending = true;
+    drop_vector_disable = true;
+    RCC->BDCR = RCC_BDCR_BDRST;
+    EXPECT_EQ(NX_ERROR_IO, nx_stm32f1_rtc_alarm_take(&alarm));
+    EXPECT_FALSE(irq_masked);
+
+    RCC->BDCR = oscillator;
+    drop_vector_disable = false;
+    nx_stm32f1_rtc_alarm_irq(&alarm);
+    EXPECT_EQ(NX_ERROR_STATE, nx_stm32f1_rtc_alarm_take(&alarm));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_rtc_alarm_close(&alarm));
+    EXPECT_EQ(foreign_line, EXTI->PR);
+    EXPECT_FALSE(vector_enabled);
+    EXPECT_FALSE(vector_pending);
 }
 
 TEST_F(RetainedAlarm, TargetReachingComparatorDuringArmWithdrawsTheVector) {

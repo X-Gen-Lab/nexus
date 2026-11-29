@@ -74,18 +74,37 @@ class ResourceGraphTests(unittest.TestCase):
     def test_gpio_and_uart_routes_keep_distinct_pad_and_register_authority(self):
         from tools.configure import configure
 
-        fixture = (configure.ROOT / "tests/integration/assemblies/stm32f1_family"
-                   / "f103rb-baremetal.toml")
-        resolved = configure.resolve_ir(fixture, configure.ROOT)
+        fixtures = (configure.ROOT / "tests/integration/assemblies/stm32f1_family")
         key = "register:AFIO_MAPR/USART2_REMAP"
-        value = [record for record in resolved.claims if record.key == key]
-        self.assertEqual(len(value), 1)
-        self.assertEqual(value[0].policy, "compatible")
-        self.assertEqual(value[0].attributes, (("value", 0),))
-        routes = {record.key for record in resolved.claims if record.owner == value[0].owner}
-        self.assertIn("pin:PA2", routes)
-        self.assertIn("pin:PA3", routes)
-        self.assertNotIn("pin:PA5", routes)
+        for part in ("f103rb", "f100rb", "f107vc"):
+            with self.subTest(part=part):
+                resolved = configure.resolve_ir(fixtures / (part + "-baremetal.toml"))
+                values = [record for record in resolved.claims if record.key == key]
+                self.assertEqual(len(values), 1)
+                value = values[0]
+                self.assertEqual(value.policy, "compatible")
+                self.assertEqual(value.attributes, (("value", 0),))
+                routes = {record.key for record in resolved.claims
+                          if record.owner == value.owner}
+                self.assertIn("pin:PA2", routes)
+                self.assertIn("pin:PA3", routes)
+                self.assertNotIn("pin:PA5", routes)
+
+    def test_remapped_usart2_preserves_board_debug_field_and_mdio_pads(self):
+        from tools.configure import configure
+
+        fixture = (configure.ROOT / "tests/integration/assemblies/stm32f1_uart_remap"
+                   / "mb784-c01.toml")
+        claims = {record.key: record for record in configure.resolve_ir(fixture).claims}
+        remap = claims["register:AFIO_MAPR/USART2_REMAP"]
+        self.assertEqual((remap.owner, remap.policy, remap.attributes),
+                         ("console", "compatible", (("value", 1),)))
+        debug = claims["register:AFIO_MAPR/SWJ_CFG"]
+        self.assertEqual((debug.owner, debug.policy, debug.attributes),
+                         ("debug-port", "exclusive", ()))
+        self.assertEqual(claims["pin:PA2"].owner, "phy")
+        self.assertEqual(claims["pin:PD5"].owner, "console")
+        self.assertEqual(claims["pin:PD6"].owner, "console")
 
     def test_register_field_compatible_claims_never_escape_their_scope(self):
         key = "register:AFIO_MAPR/USART2_REMAP"

@@ -35,6 +35,8 @@ constexpr uint32_t master_busy = 3U;
 constexpr uint32_t wires = GPIO_IDR_IDR6 | GPIO_IDR_IDR7;
 nx_time_us_t now;
 bool retirement_blocked;
+bool refuse_source_withdrawal;
+bool late_pending_error;
 bool scl_hold_blocked;
 bool scl_release_blocked;
 unsigned retirements;
@@ -79,6 +81,8 @@ class F103MasterIrq : public testing::Test {
         now = 10U;
         retirements = 0U;
         retirement_blocked = false;
+        refuse_source_withdrawal = false;
+        late_pending_error = false;
         scl_hold_blocked = false;
         scl_release_blocked = false;
         address_count = 0U;
@@ -113,6 +117,16 @@ class F103MasterIrq : public testing::Test {
                   nx_request_result(&request.base, &code, &transferred));
         EXPECT_EQ(expected, code);
         EXPECT_EQ(bytes, transferred);
+    }
+    void finish_write() {
+        ASSERT_NO_FATAL_FAILURE(submit(1U));
+        irq(sb);
+        irq(addr);
+        irq(txe);
+        irq(btf);
+        ASSERT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+        registers[cr1] &= ~stop_bit;
+        irq(0U, 0U);
     }
 };
 } /* namespace */
@@ -195,7 +209,10 @@ void nx_test_target_disable(IRQn_Type irq) {
     vector(irq).enabled = 0U;
 }
 void nx_test_target_ack(IRQn_Type irq) {
-    vector(irq).pending = 0U;
+    if (refuse_source_withdrawal) {
+        f103_i2c.CR2 |= I2C_CR2_ITEVTEN;
+    }
+    vector(irq).pending = late_pending_error && irq == I2C1_ER_IRQn ? 1U : 0U;
 }
 void nx_test_target_set_priority(IRQn_Type irq, uint32_t priority) {
     vector(irq).priority = priority;
@@ -480,4 +497,41 @@ TEST_F(F103MasterIrq, StuckStopCannotPublishSuccessfulTransfer) {
     nx_i2c_port_service(&bus);
     ASSERT_NO_FATAL_FAILURE(result(NX_ERROR_IO, 1U));
     EXPECT_EQ(1U, retirements);
+}
+
+TEST_F(F103MasterIrq, WireIdleDoesNotRetireAnEnabledPeripheralSource) {
+    refuse_source_withdrawal = true;
+    ASSERT_NO_FATAL_FAILURE(finish_write());
+    ASSERT_NE(0U, registers[cr2] & I2C_CR2_ITEVTEN);
+    nx_i2c_port_service(&bus);
+    ASSERT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    now = 1010U;
+    nx_i2c_port_service(&bus);
+    ASSERT_EQ(NX_REQUEST_QUARANTINED, nx_request_state(&request.base));
+    refuse_source_withdrawal = false;
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_ERROR_IO, 1U));
+    EXPECT_EQ(0U, registers[cr2]);
+}
+
+TEST_F(F103MasterIrq, LatePendingErrorAfterAcknowledgeRetainsTheRequest) {
+    ASSERT_NO_FATAL_FAILURE(finish_write());
+    late_pending_error = true;
+    nx_i2c_port_service(&bus);
+    ASSERT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    EXPECT_EQ(1U, error.pending);
+    late_pending_error = false;
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_SUCCESS, 1U));
+    EXPECT_EQ(0U, error.pending);
+}
+
+TEST_F(F103MasterIrq, ActiveEventAfterWireIdleRetainsTheRequest) {
+    ASSERT_NO_FATAL_FAILURE(finish_write());
+    event.active = 1U;
+    nx_i2c_port_service(&bus);
+    ASSERT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    event.active = 0U;
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_SUCCESS, 1U));
 }

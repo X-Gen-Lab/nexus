@@ -294,6 +294,9 @@ static bool settle(nx_stm32f1_spi_irq_t* state, bool grace_expired) {
         }
         state->spi.fault = true;
         idle = nx_stm32f1_spi_reset(state->spi.config);
+        /* Reset can retire the peripheral before its pending IRQ is visible. */
+        nx_arch_dsb();
+        idle = idle && clock_live() && SPI2->CR2 == 0U && vector_idle();
     }
     if (!idle || !nx_stm32f1_spi_select_cs(&state->spi, false)) {
         if (idle && state->terminal == NX_SUCCESS) {

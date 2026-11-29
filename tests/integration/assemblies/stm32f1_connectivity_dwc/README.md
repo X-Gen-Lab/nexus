@@ -26,8 +26,24 @@ Bulk IN／OUT。`f105vc-interrupt.toml` 和 `f107vc-interrupt.toml` 使用两条
 包、两个方向互不提前归还以及 RESET 撤回旧请求。基础 EP0 装配保留两条方向的
 静态存储。
 
+`f105vc-ep2.toml` 和 `f107vc-ep2.toml` 在 EP1 Bulk IN／OUT 之外选用 EP2
+Interrupt IN。通知端点的 8 字节包使用独立的 16 字 TX FIFO，按真实 IN 完成中断
+归还请求。该装配只提供 USB 端点，类协议由上层决定。
+
 目前装配为固定 B-device PIO。其它非零端点、远程唤醒、DMA 和 OTG 角色需各自
 验收。电气连接、VBUS 门限及实板枚举尚无物理验证结果。
 
 [RM0008 Rev21 表 30 和第 28 章](https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32-bit-mcus-stmicroelectronics.pdf) ·
 [ES022 Rev11 §§2.13.4–2.13.5](https://www.st.com/resource/en/errata_sheet/es022-stm32f105xx-stm32f107xx-device-errata-stmicroelectronics.pdf)
+
+## F107VC ST CDC ACM 软件参考
+
+`f107vc-cdc-acm.toml` 在五方向装配上选编锁定的 ST Device Core 与 CDC 类。
+实例、类状态和 staging 由夹具静态持有。复用官方描述符、类配置、线编码控制和
+接收处理。首次 OUT 和 EP2 的 10 字节 SerialState 通知均在 SET_CONFIGURATION
+状态包确认后提交。初始通知报告当前没有物理载波或线路故障。
+
+发送完成使用已解析端点的包长，保留整包后的 ZLP 和排空行为。类的 HAL 专用发送
+回调由夹具替换，沿用 Nexus ST Device 桥接与 DWC 的原有所有权。夹具提供 USB 内
+回显和线编码存储。物理串口、电气测量和主机驱动互操作属于实板验收，状态
+`not_executed`。

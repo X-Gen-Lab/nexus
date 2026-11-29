@@ -34,6 +34,29 @@ foreach(selector STM32F105xC STM32F107xC)
         ${target}
         PRIVATE "-include${CMAKE_CURRENT_LIST_DIR}/connectivity_model.h"
     )
+    if(TARGET Nexus::STUSBDevice AND selector STREQUAL "STM32F107xC")
+        set(cdc_fixture
+            "${NEXUS_SOURCE_DIR}/tests/integration/assemblies/stm32f1_connectivity_dwc"
+        )
+        set(st_usb "${NEXUS_SOURCE_DIR}/vendors/st/usb_device")
+        target_sources(${target} PRIVATE "${cdc_fixture}/cdc_acm.c")
+        target_compile_definitions(${target} PRIVATE NX_TEST_F107_CDC=1)
+        target_include_directories(
+            ${target}
+            PRIVATE
+                "${cdc_fixture}"
+                "${NEXUS_SOURCE_DIR}/components/protocols/st_usb_device/private"
+        )
+        target_include_directories(
+            ${target}
+            SYSTEM
+            PRIVATE
+                "${st_usb}/Core/Inc"
+                "${st_usb}/Class/CDC/Inc"
+                "${st_usb}/Class/CDC/Src"
+        )
+        target_link_libraries(${target} PRIVATE Nexus::STUSBDevice)
+    endif()
 endforeach()
 
 set(pma_target stm32f103_pma_device_contracts)

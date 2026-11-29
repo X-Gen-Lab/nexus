@@ -194,6 +194,9 @@
       "modes": [
         "irq-byte-event"
       ],
+      "register_settings": {
+        "register:AFIO_MAPR/USART2_REMAP": 0
+      },
       "source": "DS5936 Rev7, DS5792 Rev13 and DS6558 Rev4 Table 5. RM0008 Rev21 Section 9.3.8 USART2_REMAP=0 and Section 27 USART. DS6517 Rev9, DS5318 Rev17 and DS5933 Rev7 Table 4, and DS6014 Rev10 Table 5 cover the additional packages. RM0041 Rev6 Section 7.3.5 supplies the F100 USART2 default routing. Also reviewed DS5944 Rev11 and DS5935 Rev6 Table 4, DS5791 Rev9 and DS6557 Rev5 Table 5, and DS5934 Rev6 Table 4."
     },
     {
@@ -1358,7 +1361,8 @@
       ],
       "modes": [
         "sdio-cmd52-poll",
-        "sdio-cmd53-read-poll"
+        "sdio-cmd53-read-poll",
+        "sdio-cmd53-write-poll"
       ],
       "clock_profiles": [
         "hsi8"
@@ -2279,7 +2283,7 @@
       "register_settings": {
         "register:AFIO_MAPR/USART2_REMAP": 1
       },
-      "source": "DS6014 Rev10 Table 5; RM0008 Rev21 \u00a7\u00a79.3.8 and 9.4.2 (connectivity line) and Table 53; UM0600 Rev5 Table 8, Table 20 and Figure 25."
+      "source": "DS6014 Rev10 Table 5; RM0008 Rev21 \u00a7\u00a79.3.8 and 9.4.2 (connectivity line) and Table 53; UM0600 Rev5 Table 8, Table 20 and Figure 25. SWJ_CFG is write-only; writing 111 preserves the debug configuration."
     },
     {
       "id": "tim1-cc4-adc1-finite",

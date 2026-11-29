@@ -1359,6 +1359,7 @@
           "audio:master-tx",
           "block:sdio-cmd52-poll",
           "block:sdio-cmd53-read-poll",
+          "block:sdio-cmd53-write-poll",
           "block:sdio-mmc-poll",
           "block:sdio-poll",
           "block:sdio-poll-4bit",

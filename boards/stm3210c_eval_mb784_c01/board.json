@@ -50,7 +50,11 @@
     "PD11",
     "PD12",
     "PD8",
-    "PD9"
+    "PD9",
+    {
+      "key": "register:AFIO_MAPR/SWJ_CFG",
+      "owner": "debug-port"
+    }
   ],
   "unknowns": [
     "The Board permits Clause 22 only. No Ethernet data pins are enabled.",

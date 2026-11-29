@@ -106,10 +106,36 @@ def _can(value, soc):
                                     for name, row in transports.items()}))
 
 
+def _usb_endpoint_sets(value, endpoint_numbers):
+    if not isinstance(value, (tuple, list)):
+        fail("Domain USB endpoint sets must be an ordered list")
+    plans = []
+    for plan in value:
+        if not isinstance(plan, (tuple, list)) or not plan:
+            fail("Domain USB data endpoint set must contain directions")
+        endpoints = {}
+        for row in plan:
+            if not isinstance(row, (tuple, list)) or len(row) != 3:
+                fail("Domain USB endpoint requires number, direction and transfer")
+            raw_number, direction, transfer = row
+            number = integer(raw_number, 1, endpoint_numbers - 1,
+                             "Domain USB data endpoint number")
+            if (direction not in ("in", "out") or
+                    transfer not in ("bulk", "interrupt", "isochronous") or
+                    (number, direction) in endpoints):
+                fail("Domain USB data endpoint requires a distinct reviewed direction")
+            endpoints[number, direction] = transfer
+        plans.append(frozenset((number, direction, transfer)
+                               for (number, direction), transfer in endpoints.items()))
+    if len(set(plans)) != len(plans):
+        fail("Domain USB endpoint sets must be distinct")
+    return tuple(plans)
+
+
 def _usb(value, pinmux):
     _fields(value, {"controller", "irq", "clock_hz", "fifo_words",
                     "endpoint_numbers", "pins", "resources"},
-            {"modes", "irq_name", "vbus_sensing", "endpoint_pairs"})
+            {"modes", "irq_name", "vbus_sensing", "endpoint_sets"})
     Symbol(value["controller"])
     modes = _names(value.get("modes", ["device-fs", "otg-fs"]), "USB device modes")
     if not modes or not set(modes) <= {"device-fs", "otg-fs"}:
@@ -119,23 +145,8 @@ def _usb(value, pinmux):
         Symbol(irq_name)
     endpoint_numbers = integer(value["endpoint_numbers"], 1,
                                context="Domain USB endpoint numbers")
-    pairs = None
-    if "endpoint_pairs" in value:
-        endpoint_pairs = value["endpoint_pairs"]
-        if not isinstance(endpoint_pairs, (tuple, list)):
-            fail("Domain USB endpoint pairs must be an ordered list")
-        pairs = []
-        for row in endpoint_pairs:
-            _fields(row, {"number", "transfer"})
-            number = integer(row["number"], 1, endpoint_numbers - 1,
-                             "Domain USB data endpoint number")
-            transfer = row["transfer"]
-            if transfer not in ("bulk", "interrupt", "isochronous"):
-                fail("Domain USB data endpoint requires a reviewed transfer")
-            pairs.append((number, transfer))
-        if len(set(pairs)) != len(pairs):
-            fail("Domain USB endpoint pairs must be distinct")
-        pairs = tuple(pairs)
+    endpoint_sets = (_usb_endpoint_sets(value["endpoint_sets"], endpoint_numbers)
+                     if "endpoint_sets" in value else None)
     return UsbDevicePolicy(value["controller"],
         integer(value["irq"], context="Domain USB IRQ"),
         integer(value["clock_hz"], 1, context="Domain USB clock"),
@@ -143,7 +154,7 @@ def _usb(value, pinmux):
         endpoint_numbers,
         _pins(value["pins"], 3, pinmux), _names(value["resources"], "USB resources"),
         modes, irq_name, _boolean(value.get("vbus_sensing", False), "USB VBUS sensing"),
-        pairs)
+        endpoint_sets)
 
 
 def _usb_pma(value, pinmux):

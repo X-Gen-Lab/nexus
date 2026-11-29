@@ -22,7 +22,12 @@ nexus_controller_modes(block_modes block)
 if("sdio-cmd53-read-poll" IN_LIST block_modes)
     target_compile_definitions(
         nexus_f103ze_sdio_io_consumer
-        PRIVATE FIXTURE_READ=1
+        PRIVATE FIXTURE_MAX_BLOCK_BYTES=512U
+    )
+elseif("sdio-cmd53-write-poll" IN_LIST block_modes)
+    target_compile_definitions(
+        nexus_f103ze_sdio_io_consumer
+        PRIVATE FIXTURE_MAX_BLOCK_BYTES=32U
     )
 endif()
 

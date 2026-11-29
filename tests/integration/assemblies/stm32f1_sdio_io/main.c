@@ -1,6 +1,6 @@
 /**
  * \file            main.c
- * \brief           Consume the typed F103ZE SD I/O CMD52 port.
+ * \brief           Consume the typed F103ZE SD I/O function-card port.
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-29
@@ -20,19 +20,20 @@ int main(void) {
     nx_time_us_t deadline;
     nx_sdio_io_info_t info;
     nx_sdio_io_limits_t limits;
-#if defined(FIXTURE_READ)
+#if defined(FIXTURE_MAX_BLOCK_BYTES)
     const nx_result_t limit_result = nx_sdio_io_limits(control, &limits);
     const bool reviewed =
         limit_result == NX_SUCCESS && limits.max_blocks == 1U &&
-        limits.max_block_bytes == 512U && limits.buffer_alignment == 4U &&
-        limits.unit_bytes_multiple == 4U && limits.power_of_two_block_bytes;
+        limits.max_block_bytes == FIXTURE_MAX_BLOCK_BYTES &&
+        limits.buffer_alignment == 4U && limits.unit_bytes_multiple == 4U &&
+        limits.power_of_two_block_bytes;
 #endif
     bool discovered = false;
     if (nx_deadline_finite_after(nx_time_now_us(), 1500000U, &deadline) ==
             NX_SUCCESS &&
         nx_block_port_geometry(nx_factory_block_ref(NX_BLOCK_REF_MEDIA)) ==
             NULL &&
-#if defined(FIXTURE_READ)
+#if defined(FIXTURE_MAX_BLOCK_BYTES)
         reviewed &&
 #else
         nx_sdio_io_limits(control, &limits) == NX_ERROR_UNSUPPORTED &&
