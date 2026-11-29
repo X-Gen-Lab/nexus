@@ -85,3 +85,11 @@ if(f1_pma_ep1)
         PRIVATE NX_STM32F1_USB_PMA_EP1=1
     )
 endif()
+
+if(NEXUS_FEATURE_USB_REMOTE_WAKEUP)
+    target_sources(nexus_soc_stm32f1 PRIVATE pma_remote.c)
+    target_compile_definitions(
+        nexus_soc_stm32f1
+        PRIVATE NX_STM32F1_USB_PMA_REMOTE=1
+    )
+endif()

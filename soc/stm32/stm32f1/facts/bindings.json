@@ -196,6 +196,16 @@
   ],
   "domains": {
     "schema_version": 1,
+    "headers": {
+      "schema_version": 1,
+      "features": {
+        "usb_remote_wakeup": {
+          "source": "option",
+          "owners": ["usb_device"],
+          "flag": "remote_wakeup"
+        }
+      }
+    },
     "dma": {
       "encoding": "fixed-channel",
       "lanes": {
@@ -329,6 +339,10 @@
     "dac_triggers": {
       "none": {
         "kind": "none"
+      },
+      "tim6-update": {
+        "kind": "timer",
+        "owner": "TIM6"
       }
     },
     "can": {

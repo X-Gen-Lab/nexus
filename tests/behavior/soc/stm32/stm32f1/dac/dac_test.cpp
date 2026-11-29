@@ -9,6 +9,9 @@
 #include "drivers/dac/instance.h"
 #include "system/platform.h"
 #include <gtest/gtest.h>
+#if defined(NX_STM32F1_DAC_TIMED_TEST)
+#include "drivers/dac/timed.h"
+#endif
 
 DAC_TypeDef model_dac{};
 RCC_TypeDef model_rcc{};
@@ -17,6 +20,20 @@ static nx_time_us_t now;
 static nx_time_us_t enabled_at;
 static bool hold_transfer;
 static bool refuse_disable;
+#if defined(NX_STM32F1_DAC_TIMED_TEST)
+TIM_TypeDef model_tim6{};
+static nx_time_us_t update_at;
+static nx_time_us_t latch_at;
+static uint32_t update_code;
+static unsigned timed_updates;
+static bool vector_idle;
+static bool hold_timer;
+static bool stall_timer;
+
+extern "C" uint32_t f1_dac_model_vector_idle(void) {
+    return vector_idle ? 1U : 0U;
+}
+#endif
 static constexpr bool second_channel = NX_STM32F1_DAC_CHANNEL == 2;
 static constexpr uint8_t active_channel =
     second_channel ? NX_DAC_CHANNEL_2 : NX_DAC_CHANNEL_1;
@@ -36,7 +53,28 @@ extern "C" bool nx_stm32f1_system_live(void) {
 }
 
 extern "C" nx_time_us_t nx_time_now_us(void) {
-    return ++now;
+    ++now;
+#if defined(NX_STM32F1_DAC_TIMED_TEST)
+    if (!stall_timer && update_at != 0U && now >= update_at) {
+        EXPECT_NE(0U, TIM6->CR1 & TIM_CR1_CEN);
+        EXPECT_NE(0U, TIM6->CR1 & TIM_CR1_OPM);
+        EXPECT_EQ(TIM_CR2_MMS_1, TIM6->CR2);
+        TIM6->CR1 &= ~static_cast<uint32_t>(TIM_CR1_CEN);
+        TIM6->SR |= TIM_SR_UIF;
+        update_at = 0U;
+        if ((DAC->CR & DAC_CR_TEN1) != 0U) {
+            update_code = DAC->DHR12R1;
+            latch_at = now + 1U;
+            ++timed_updates;
+        }
+    }
+    if (latch_at != 0U && now >= latch_at) {
+        if (!hold_transfer)
+            *const_cast<volatile uint32_t*>(&DAC->DOR1) = update_code;
+        latch_at = 0U;
+    }
+#endif
+    return now;
 }
 
 extern "C" void f1_dac_model_write(volatile uint32_t* reg, uint32_t value) {
@@ -48,9 +86,32 @@ extern "C" void f1_dac_model_write(volatile uint32_t* reg, uint32_t value) {
             return;
         }
     }
+#if defined(NX_STM32F1_DAC_TIMED_TEST)
+    if (reg == &TIM6->EGR && (value & TIM_EGR_UG) != 0U) {
+        EXPECT_EQ(0U, TIM6->CR1 & TIM_CR1_CEN);
+        EXPECT_EQ(0U, DAC->CR & DAC_CR_TEN1);
+        EXPECT_EQ(TIM_CR2_MMS_0, TIM6->CR2);
+    }
+    if (reg == &TIM6->CR1 &&
+        (TIM6->CR1 & TIM_CR1_CEN) != (value & TIM_CR1_CEN)) {
+        if ((value & TIM_CR1_CEN) != 0U) {
+            EXPECT_EQ(7U, TIM6->PSC);
+            update_at = now + TIM6->ARR + 1U;
+        } else {
+            if (hold_timer)
+                return;
+            update_at = 0U;
+        }
+    }
+    if (reg == &RCC->APB1RSTR && (value & RCC_APB1RSTR_TIM6RST) != 0U) {
+        *TIM6 = {};
+        TIM6->ARR = UINT16_MAX;
+        update_at = 0U;
+    }
+#endif
     *reg = value;
     if (!hold_transfer) {
-        if (reg == &DAC->DHR12R1)
+        if (reg == &DAC->DHR12R1 && (DAC->CR & DAC_CR_TEN1) == 0U)
             *const_cast<volatile uint32_t*>(&DAC->DOR1) = value;
         if (reg == &DAC->DHR12L1)
             *const_cast<volatile uint32_t*>(&DAC->DOR1) = value >> 4U;
@@ -165,3 +226,98 @@ TEST_F(Stm32f1DirectDac, FailedIdleAndDisableRetainTheOwnerUntilRetry) {
     refuse_disable = false;
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_dac_close(&instance));
 }
+
+#if defined(NX_STM32F1_DAC_TIMED_TEST)
+class Stm32f1TimedDac : public Stm32f1DirectDac {
+  protected:
+    nx_stm32f1_dac_timed_t owner{};
+    nx_dac_port_t timed{&nx_stm32f1_dac_timed_ops, &owner};
+
+    void SetUp() override {
+        Stm32f1DirectDac::SetUp();
+        *TIM6 = {};
+        TIM6->ARR = UINT16_MAX;
+        update_at = latch_at = 0U;
+        timed_updates = 0U;
+        vector_idle = true;
+        hold_timer = stall_timer = false;
+    }
+
+    nx_result_t prepare_timed() {
+        return nx_stm32f1_dac_timed_prepare(&owner, 123U, true);
+    }
+
+    void advance(unsigned us) {
+        for (unsigned i = 0U; i < us; ++i)
+            (void)nx_time_now_us();
+    }
+};
+
+TEST_F(Stm32f1TimedDac, EmitsOneUpdateAndWaitsForFreshDigitalLatchBeforeReuse) {
+    ASSERT_EQ(NX_SUCCESS, prepare_timed());
+    nx_dac_info_t info{};
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_info(&timed, &info));
+    EXPECT_TRUE(info.timer_trigger);
+    EXPECT_EQ(NX_ERROR_UNSUPPORTED, nx_dac_port_start(&timed, 333U, now + 50U));
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_start(&timed, 10000U, now + 50U));
+    EXPECT_EQ(0U, timed_updates);
+    EXPECT_EQ(123U, DAC->DOR1);
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_write(&timed, NX_DAC_CHANNEL_1, 700U));
+    EXPECT_EQ(123U, DAC->DOR1);
+    EXPECT_EQ(NX_ERROR_BUSY, nx_dac_port_write(&timed, NX_DAC_CHANNEL_1, 900U));
+    advance(104U);
+    EXPECT_EQ(700U, DAC->DOR1);
+    EXPECT_EQ(1U, timed_updates);
+    EXPECT_EQ(0U, TIM6->CR1 & TIM_CR1_CEN);
+    nx_dac_state_t state{};
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_state(&timed, &state));
+    EXPECT_EQ(700U, state.output_codes[0]);
+    EXPECT_EQ(800U, state.trigger_divisor);
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_write(&timed, NX_DAC_CHANNEL_1, 700U));
+    EXPECT_EQ(0U, TIM6->SR & TIM_SR_UIF);
+    EXPECT_EQ(NX_ERROR_BUSY, nx_dac_port_write(&timed, NX_DAC_CHANNEL_1, 900U));
+    advance(104U);
+    EXPECT_EQ(2U, timed_updates);
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_stop(&timed, now + 20U));
+    EXPECT_EQ(123U, DAC->DOR1);
+    EXPECT_EQ(0U, DAC->CR & DAC_CR_TEN1);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_dac_timed_close(&owner));
+}
+
+TEST_F(Stm32f1TimedDac, DoesNotReleaseTheAnalogOwnerWhenTimerStopIsRefused) {
+    ASSERT_EQ(NX_SUCCESS, prepare_timed());
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_start(&timed, 10000U, now + 50U));
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_write(&timed, NX_DAC_CHANNEL_1, 700U));
+    stall_timer = hold_timer = true;
+    EXPECT_EQ(NX_ERROR_IO, nx_dac_port_stop(&timed, now + 20U));
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_dac_port_write(&timed, NX_DAC_CHANNEL_1, 800U));
+    EXPECT_EQ(NX_ERROR_IO, nx_stm32f1_dac_timed_close(&owner));
+    EXPECT_NE(0U, RCC->APB1ENR & RCC_APB1ENR_DACEN);
+    EXPECT_NE(0U, RCC->APB1ENR & RCC_APB1ENR_TIM6EN);
+    hold_timer = false;
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_stop(&timed, now + 20U));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_dac_timed_close(&owner));
+    EXPECT_EQ(0U, RCC->APB1ENR);
+    EXPECT_EQ(0x44444444U, GPIOA->CRL);
+}
+
+TEST_F(Stm32f1TimedDac, RejectsInaccessibleTimerAndWrongDigitalTail) {
+    vector_idle = false;
+    EXPECT_EQ(NX_ERROR_BUSY, prepare_timed());
+    EXPECT_EQ(0U, RCC->APB1ENR);
+    vector_idle = true;
+    ASSERT_EQ(NX_SUCCESS, prepare_timed());
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_start(&timed, 10000U, now + 50U));
+    hold_transfer = true;
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_write(&timed, NX_DAC_CHANNEL_1, 700U));
+    advance(104U);
+    EXPECT_EQ(NX_ERROR_IO, nx_dac_port_write(&timed, NX_DAC_CHANNEL_1, 900U));
+    EXPECT_EQ(700U, DAC->DHR12R1);
+    EXPECT_EQ(123U, DAC->DOR1);
+    EXPECT_EQ(1U, timed_updates);
+    hold_transfer = false;
+    ASSERT_EQ(NX_SUCCESS, nx_dac_port_stop(&timed, now + 20U));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_dac_timed_close(&owner));
+}
+#endif

@@ -40,10 +40,24 @@ RESET。软件继续对外报告挂起，并拒绝新包、地址暂存和端点
 
 RESUME 表示在 WKUP 时采样到 K 状态，需要及时调用 service。ES096 §2.12.1
 说明旧 K 状态也可能触发 WKUP。此自供电配置保留连接，无 FRES 低功耗补救要求。
-无需 EXTI18／IRQ42 唤醒。物理时序、远程唤醒和 USB 总线供电低功耗均不在
-本软件参考范围。ES096 §2.12.4 要求至少 13 MHz APB1，本配置为名义 36 MHz。
+无需 EXTI18／IRQ42 唤醒。ES096 §2.12.4 要求至少 13 MHz APB1，本配置为名义
+36 MHz。远程唤醒通过下面的独立装配启用。USB 总线供电低功耗和物理时序需要实板。
 
 [ES096 Rev 15 §2.12](https://www.st.com/resource/en/errata_sheet/es096-stm32f101x8b-stm32f102x8b-and-stm32f103x8b-mediumdensity-device-limitations-stmicroelectronics.pdf)
+
+## F103RB 远程唤醒
+
+`f103rb-remote.toml` 为基础 EP0 装配增加 `remote_wakeup = true`。产品配置
+描述符需通告 Remote Wakeup，并通过控制状态 IN 确认主机的 SET_CONFIGURATION、
+SET_FEATURE 和 CLEAR_FEATURE。Platform 持续保有 HSE、USB 48 MHz 与 TIM2。
+驱动在可观察到的实际挂起满 5001 µs 后接受有限期限请求。调用方声明的总调度
+延迟上限必须大于 0 且不超过 12998 µs。显式 service 在约 2 ms 后撤回并回读
+RESUME，再归还请求；取消或正常停止仍保留脉冲最短时间。
+
+驱动等待主机的首个新 SOF，再报告 RESUME 事件并重新接纳端点请求。受 ES096
+§2.12.2 影响，输出撤回后仍屏蔽 SUSPM 3001 µs，并在重新启用前清除早到的
+SUSP。RESET 与 VBUS 撤回终止远程唤醒。F102RB 和 EP1 组合拒绝此选项。
+总线波形、主机电源策略和实际唤醒时序的实板证据为 `not_executed`。
 
 ## F102RB 自供电载板
 

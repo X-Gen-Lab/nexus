@@ -353,18 +353,22 @@ class F1SdBlock : public F1Sdio {
 
     void init_function_payload(const nx_sdio_io_port_t& selected,
                                uint8_t bytes) {
-        prepare_function();
-        ASSERT_EQ(nx_sdio_io_activate(&selected, 6000U), NX_SUCCESS);
-        program.push_back(direct_command(0U, 2U, 0U));
-        program.push_back(direct_command(0U, 2U, 2U, 0x88000002U));
-        program.push_back(direct_command(0U, 3U, 2U));
-        ASSERT_EQ(nx_sdio_io_enable(&selected, 1U, true, 7000U), NX_SUCCESS);
+        enable_function_payload(selected);
         program.push_back(direct_command(0U, 8U, 2U));
         program.push_back(
             direct_command(0U, 0x110U, bytes, 0x88000000U | bytes));
         program.push_back(direct_command(0U, 0x111U, 0U, 0x88000000U));
         ASSERT_EQ(nx_sdio_io_block_size(&selected, 1U, bytes, 7000U),
                   NX_SUCCESS);
+    }
+
+    void enable_function_payload(const nx_sdio_io_port_t& selected) {
+        prepare_function();
+        ASSERT_EQ(nx_sdio_io_activate(&selected, 6000U), NX_SUCCESS);
+        program.push_back(direct_command(0U, 2U, 0U));
+        program.push_back(direct_command(0U, 2U, 2U, 0x88000002U));
+        program.push_back(direct_command(0U, 3U, 2U));
+        ASSERT_EQ(nx_sdio_io_enable(&selected, 1U, true, 7000U), NX_SUCCESS);
     }
 
     void init_function_request(nx_sdio_io_request_t& request,
@@ -925,6 +929,72 @@ TEST_F(F1SdBlock,
     EXPECT_EQ(transferred, 0U);
     EXPECT_EQ(output_words.size(), 2U);
     EXPECT_EQ(command_cursor, program.size());
+}
+
+TEST_F(F1SdBlock, SdioFunctionByteRead512EncodesZeroCountWithoutFbrSetup) {
+    ASSERT_NO_FATAL_FAILURE(enable_function_payload(function_read));
+    nx_sdio_io_request_t request{};
+    ASSERT_NO_FATAL_FAILURE(init_function_request(request, 512U));
+    const unsigned before = writes;
+    EXPECT_EQ(nx_sdio_io_submit(&function_read, &request), NX_ERROR_STATE);
+    request.block_mode = false;
+    request.unit_bytes = 12U;
+    EXPECT_EQ(nx_sdio_io_submit(&function_read, &request), NX_ERROR_INVALID);
+    request.unit_bytes = 512U;
+    request.address = 0x1ff01U;
+    EXPECT_EQ(nx_sdio_io_submit(&function_read, &request), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_READY);
+    EXPECT_EQ(writes, before);
+
+    request.address = 0x1fe00U;
+    program.push_back(
+        {53U, 0x14000000U | (0x1fe00U << 9U), SDIO_STA_CMDREND, 0U, 0U, 0U});
+    generated_words = words_per_sector;
+    ASSERT_EQ(nx_sdio_io_submit(&function_read, &request), NX_SUCCESS);
+    EXPECT_EQ(SDIO->DLEN, sizeof(output));
+    EXPECT_EQ(SDIO->DCTRL & SDIO_DCTRL_DTMODE, 0U);
+    for (unsigned step = 0U; step < 17U; ++step)
+        nx_sdio_io_service(&function_read);
+
+    nx_result_t result;
+    size_t transferred;
+    ASSERT_EQ(nx_request_result(&request.base, &result, &transferred),
+              NX_SUCCESS);
+    EXPECT_EQ(result, NX_SUCCESS);
+    EXPECT_EQ(transferred, sizeof(output));
+    EXPECT_EQ(output[0], 1U);
+    EXPECT_EQ(output[508], words_per_sector);
+    EXPECT_EQ(command_cursor, program.size());
+    EXPECT_EQ(SDIO->DCTRL, 0U);
+}
+
+TEST_F(F1SdBlock, SdioFunctionByteWriteUsesExactCountAtFixedAddress) {
+    ASSERT_NO_FATAL_FAILURE(enable_function_payload(function_write));
+    nx_sdio_io_request_t request{};
+    ASSERT_NO_FATAL_FAILURE(init_function_request(request, 8U));
+    request.write = true;
+    request.block_mode = false;
+    request.increment = false;
+    request.address = 0x1ffffU;
+    output[0] = 0x4aU;
+    output[4] = 0x9bU;
+    program.push_back({53U, 0x90000000U | (0x1ffffU << 9U) | 8U,
+                       SDIO_STA_CMDREND, 0U, 0U, 0U});
+    ASSERT_EQ(nx_sdio_io_submit(&function_write, &request), NX_SUCCESS);
+    ASSERT_EQ(output_words.size(), 2U);
+    EXPECT_EQ(output_words.front(), 0x4aU);
+    EXPECT_EQ(output_words.back(), 0x9bU);
+    EXPECT_EQ(SDIO->DCTRL & SDIO_DCTRL_DTMODE, 0U);
+    nx_sdio_io_service(&function_write);
+
+    nx_result_t result;
+    size_t transferred;
+    ASSERT_EQ(nx_request_result(&request.base, &result, &transferred),
+              NX_SUCCESS);
+    EXPECT_EQ(result, NX_SUCCESS);
+    EXPECT_EQ(transferred, 8U);
+    EXPECT_EQ(command_cursor, program.size());
+    EXPECT_EQ(SDIO->DCTRL, 0U);
 }
 
 TEST_F(F1SdBlock, SwitchesCardBeforeHostAndWithdrawsBothBeforeDeselect) {

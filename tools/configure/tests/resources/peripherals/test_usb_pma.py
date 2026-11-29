@@ -14,6 +14,28 @@ FIXTURE = gate.ROOT / "tests/integration/assemblies/stm32f1_pma_device"
 
 
 class UsbPmaConfigurationTests(unittest.TestCase):
+    def test_f103rb_can_opt_into_the_clock_retained_remote_profile(self):
+        fixture = FIXTURE / "f103rb-remote.toml"
+        typed = gate.resolve_ir(fixture)
+        self.assertTrue(typed.controllers[0].options.remote_wakeup)
+        output = Path(self.directory) / "remote"
+        gate.configure(fixture, output)
+        self.assertIn("set(NEXUS_FEATURE_USB_REMOTE_WAKEUP ON)",
+                      (output / "selection.cmake").read_text())
+
+    def test_remote_profile_requires_the_reviewed_pma_owner(self):
+        for fixture, board in (("f102rb.toml", "f102rb-board"),
+                               ("f103rb-bulk.toml", "rb-board")):
+            with self.subTest(fixture=fixture):
+                content = (FIXTURE / fixture).read_text()
+                content = content.replace(json.dumps(board),
+                                          json.dumps(str(FIXTURE / board)))
+                content = content.replace("event_capacity = 4",
+                                          "remote_wakeup = true\nevent_capacity = 4")
+                self.assembly.write_text(content)
+                with self.assertRaisesRegex(ValueError, "reviewed control-only owner"):
+                    gate.resolve_ir(self.assembly)
+
     def setUp(self):
         shared = tempfile.TemporaryDirectory()
         self.addCleanup(shared.cleanup)

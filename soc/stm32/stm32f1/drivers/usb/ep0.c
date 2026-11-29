@@ -9,6 +9,9 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "ep0.h"
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+#include "pma_remote.h"
+#endif
 
 enum {
     CTR_BITS = USB_EP_CTR_RX | USB_EP_CTR_TX,
@@ -296,6 +299,11 @@ static nx_result_t completed(nx_stm32f1_ep0_t* state, uint16_t snapshot,
             state->config->registers->DADDR =
                 (uint16_t)(USB_DADDR_EF | state->staged_address);
         }
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+        if (result == NX_SUCCESS && in && status) {
+            nx_stm32f1_usb_remote_ack(state);
+        }
+#endif
         state->phase = NX_STM32F1_EP0_IDLE;
         state->remaining = 0U;
         state->address_pending = false;
@@ -364,6 +372,9 @@ static void reset_control(nx_stm32f1_ep0_t* state) {
     state->config = NULL;
     state->observed_full_speed = false;
     state->reset_candidate = false;
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    state->remote = (nx_stm32f1_usb_remote_t){0};
+#endif
     withdrawn(&state->in);
     withdrawn(&state->out);
 }
@@ -399,6 +410,11 @@ nx_result_t nx_stm32f1_usb_ep0_bus_reset(nx_stm32f1_ep0_t* state) {
     if ((registers->ISTR & USB_ISTR_RESET) == 0U) {
         return NX_ERROR_STATE;
     }
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    if (state->remote.request != NULL) {
+        return NX_ERROR_BUSY;
+    }
+#endif
     if ((registers->CNTR & USB_CNTR_FRES) != 0U ||
         drain_reset(state) != NX_SUCCESS) {
         return NX_ERROR_BUSY;
@@ -413,6 +429,11 @@ nx_result_t nx_stm32f1_usb_ep0_close(nx_stm32f1_ep0_t* state) {
         return NX_ERROR_STATE;
     }
     const USB_TypeDef* registers = state->config->registers;
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    if (state->remote.request != NULL) {
+        return NX_ERROR_BUSY;
+    }
+#endif
     if ((registers->CNTR & USB_CNTR_FRES) == 0U ||
         (registers->DADDR & USB_DADDR_EF) != 0U ||
         drain_reset(state) != NX_SUCCESS) {
@@ -445,6 +466,10 @@ nx_result_t nx_stm32f1_usb_ep0_snapshot(const nx_stm32f1_ep0_t* state,
     output->speed = state->observed_full_speed ? NX_USB_DEVICE_FULL_SPEED
                                                : NX_USB_DEVICE_SPEED_UNKNOWN;
     output->remote_wakeup_enabled = false;
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    output->suspended |= state->remote.waiting_host;
+    output->remote_wakeup_enabled = state->remote.authorized;
+#endif
     return NX_SUCCESS;
 }
 

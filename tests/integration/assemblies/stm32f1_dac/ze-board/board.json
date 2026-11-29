@@ -13,6 +13,11 @@
       "route": "dac-pa4-ch1"
     },
     {
+      "id": "dac1-tim6",
+      "controller": "DAC",
+      "route": "dac-pa4-tim6"
+    },
+    {
       "id": "dac2",
       "controller": "DAC",
       "route": "dac-pa5-ch2"

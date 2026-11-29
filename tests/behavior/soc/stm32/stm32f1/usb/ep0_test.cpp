@@ -825,6 +825,96 @@ TEST_F(Stm32F103UsbDevice, DispatchesLogicalEndpointAndAckedAddress) {
     EXPECT_EQ(nx_request_state(&packet.base), NX_REQUEST_SETTLED);
 }
 
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+extern "C" bool nx_stm32f1_system_live() {
+    return true;
+}
+
+TEST_F(Stm32F103UsbDevice, RemoteWakeNeedsAckedFeatureAndARealSuspend) {
+    attach_device();
+    auto ack = [&]() {
+        nx_usb_request_t packet{};
+        nx_request_initialize(&packet.base);
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_usb_in_prepare(&packet, nullptr, 0U, NX_USB_STATUS,
+                                    device.link.endpoint.setup.epoch,
+                                    model_now + 500U));
+        ASSERT_EQ(NX_SUCCESS, nx_usb_endpoint_submit(&in, &packet));
+        registers.EP0R = USB_EP_CONTROL | both_nak | USB_EP_CTR_TX;
+        registers.ISTR = USB_ISTR_CTR;
+        ASSERT_EQ(NX_SUCCESS, nx_usb_device_service(&port));
+        ASSERT_EQ(NX_REQUEST_SETTLED, nx_request_state(&packet.base));
+    };
+    publish_setup(5U, 1U);
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_address(
+                              &port, device.link.endpoint.setup.epoch, 1U));
+    ASSERT_NO_FATAL_FAILURE(ack());
+    publish_setup(9U, 1U);
+    ASSERT_NO_FATAL_FAILURE(ack());
+    publish_setup(3U, 1U);
+    nx_usb_device_state_t observed{};
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_state(&port, &observed));
+    EXPECT_FALSE(observed.remote_wakeup_enabled);
+    ASSERT_NO_FATAL_FAILURE(ack());
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_state(&port, &observed));
+    ASSERT_TRUE(observed.remote_wakeup_enabled);
+
+    publish_bus(USB_ISTR_SUSP, USB_FNR_RXDP);
+    nx_usb_remote_wakeup_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS,
+              nx_request_prepare(&request.base, model_now + 20000U));
+    request.max_service_delay_us = 1000U;
+    model_now += 5000U;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_usb_device_remote_wakeup(&port, &request));
+    ++model_now;
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_remote_wakeup(&port, &request));
+    EXPECT_NE(0U, registers.CNTR & USB_CNTR_RESUME);
+    EXPECT_EQ(0U, registers.CNTR & USB_CNTR_SUSPM);
+    model_now += 2000U;
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_service(&port));
+    EXPECT_NE(0U, registers.CNTR & USB_CNTR_RESUME);
+    ++model_now;
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_service(&port));
+    EXPECT_EQ(0U, registers.CNTR & USB_CNTR_RESUME);
+    EXPECT_EQ(NX_REQUEST_SETTLED, nx_request_state(&request.base));
+    EXPECT_EQ(NX_SUCCESS, request.base.result);
+
+    publish_bus(USB_ISTR_SUSP | USB_ISTR_WKUP, USB_FNR_RXDM);
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_state(&port, &observed));
+    EXPECT_TRUE(observed.suspended);
+    publish_bus(USB_ISTR_SOF, USB_FNR_RXDP);
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_state(&port, &observed));
+    EXPECT_FALSE(observed.suspended);
+    model_now += 3001U;
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_service(&port));
+    EXPECT_NE(0U, registers.CNTR & USB_CNTR_SUSPM);
+
+    publish_bus(USB_ISTR_SUSP, USB_FNR_RXDP);
+    model_now += 5001U;
+    ASSERT_EQ(NX_SUCCESS,
+              nx_request_prepare(&request.base, model_now + 20000U));
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_remote_wakeup(&port, &request));
+    EXPECT_EQ(NX_ERROR_BUSY, nx_usb_device_stop(&port));
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    EXPECT_NE(0U, registers.CNTR & USB_CNTR_RESUME);
+    EXPECT_TRUE(board.pullup);
+
+    registers.EP0R = 0U;
+    registers.DADDR = 0U;
+    publish_bus(USB_ISTR_RESET | USB_ISTR_WKUP, 0U);
+    EXPECT_EQ(0U, registers.CNTR & USB_CNTR_RESUME);
+    EXPECT_EQ(NX_REQUEST_SETTLED, nx_request_state(&request.base));
+    EXPECT_EQ(NX_ERROR_CANCELLED, request.base.result);
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_state(&port, &observed));
+    EXPECT_FALSE(observed.remote_wakeup_enabled);
+    EXPECT_FALSE(observed.suspended);
+    /* Model the FRES endpoint withdrawal that physical hardware performs. */
+    registers.EP0R = 0U;
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_stop(&port));
+}
+#endif
+
 TEST_F(Stm32F103UsbDevice, KeepsOlderEventsAndLatestSetupWhenReportingLoss) {
     attach_device();
     publish_setup(5U, 10U);

@@ -64,6 +64,11 @@ nx_result_t nx_stm32f1_usb_link_disconnect(nx_stm32f1_usb_link_t* link);
 /** \brief Verify the joined sources before releasing clock and EP0 loans. */
 nx_result_t nx_stm32f1_usb_link_release(nx_stm32f1_usb_link_t* link);
 
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+/** \brief Observe the selected USB clock, gate and reset before using PMA. */
+bool nx_stm32f1_usb_link_clock_live(const nx_stm32f1_usb_link_t* link);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

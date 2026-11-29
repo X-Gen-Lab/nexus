@@ -703,6 +703,37 @@
       ]
     },
     {
+      "id": "dac-pa4-tim6",
+      "variants": [
+        "STM32F103ZET6"
+      ],
+      "controller": "DAC",
+      "kind": "dac",
+      "pins": [
+        {
+          "pin": "PA4",
+          "function": "out1"
+        }
+      ],
+      "modes": [
+        "triggered"
+      ],
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "resources": [
+        "irq:TIM6"
+      ],
+      "required_options": {
+        "channels": [
+          1
+        ],
+        "format": "u12-right",
+        "trigger": "tim6-update"
+      },
+      "source": "RM0008 Rev21 Sections 12.3.4, 12.3.6, 17.4.1-2 and Table 74; DS5792 Rev13 Tables 5 and 63. Single DAC1 PA4, exclusive TIM6 one-pulse Update TRGO, no DMA."
+    },
+    {
       "id": "dac-pa4-ch1",
       "variants": [
         "STM32F100RBT6B",

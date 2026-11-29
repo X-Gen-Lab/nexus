@@ -1516,7 +1516,7 @@
       "controller_groups": [
         "gpioa-basic",
         "usart2-default-irq",
-        "dac-direct",
+        "f103-hd-dac",
         "f103-ze-i2s2",
         "f103-ze-uart4",
         "f103-ze-uart5",

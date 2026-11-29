@@ -608,6 +608,7 @@ class UsbPmaDeviceOptions:
     clock_timeout_us: int
     irq: IrqOptions
     pma_layout: PmaLayout
+    remote_wakeup: bool
 
 
 @dataclass(frozen=True)
@@ -1101,11 +1102,12 @@ def mode_options(values):
     if kind == "usb_device":
         if values["mode"] in usb_pma.EP1_TRANSFERS:
             return UsbPmaEp1DeviceOptions(values["event_capacity"],
-                values["clock_timeout_us"], irq, values["pma_layout"],
+                values["clock_timeout_us"], irq, values["pma_layout"], False,
                 values["ep1_layout"], usb_pma.EP1_TRANSFERS[values["mode"]])
         if values["mode"] == usb_pma.MODE:
             return UsbPmaDeviceOptions(values["event_capacity"],
-                values["clock_timeout_us"], irq, values["pma_layout"])
+                values["clock_timeout_us"], irq, values["pma_layout"],
+                values.get("remote_wakeup", False))
         return UsbDeviceOptions(*(values[key] for key in (
             "event_capacity", "rx_fifo_words", "vbus_sensing", "poll_limit",
             "drain_timeout_us", "clock_timeout_us")), irq,

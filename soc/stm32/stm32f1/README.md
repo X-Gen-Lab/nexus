@@ -122,8 +122,9 @@ Flash-size 签名只用于容量检查。ES096 §2.2.2 的 DBGMCU 寄存器限�
 | F103RB [SPI2 分段 DMA](../../../tests/integration/assemblies/stm32f1_spi_dma/f103rb-spi-dma-transaction.toml) | 同一硬件所有者和速率，选配强类型 8／16 位事务。DMA 和完成均以帧计数，完整事务保持一次片选，返回后可复用缓冲 |
 | F103RB [I2C1 Target](../../../tests/integration/assemblies/stm32f1_i2c_target/README.md) | PB6／PB7，HSI8、80 kHz，按需选择接收、发送或同地址重复 START 写后读 |
 | F100RB／F103ZE／F103ZG [DAC 直接输出](../../../tests/integration/assemblies/stm32f1_dac/README.md) | PA4 DAC1，F103ZE 另可独占 PA5 DAC2。支持 8 位及两种 12 位数字格式 |
+| F103ZE [DAC1 定时触发](../../../tests/integration/assemblies/stm32f1_dac/README.md#f103ze-tim6-单次触发) | PA4，12 位右对齐。TIM6 Update TRGO 触发单次数字更新，下一次写入前确认完成 |
 | F103ZE [SDIO 存储](../../../tests/integration/assemblies/stm32f1_sdio/README.md) | HSI8，单线读 SDHC／SDXC，选定单线或四线 SDHC 写入，四线可分别选择 DMA2 通道 4 读或写。一位 eMMC 5.0 软件参考提供用户区单扇区只读 |
-| F103ZE [SDIO 功能卡](../../../tests/integration/assemblies/stm32f1_sdio_io/README.md) | HSI8，一位纯 SD I/O 卡的 CMD52 控制，支持发现、功能启停、寄存器读写和挂起查询。独立装配可选 CMD53 单块读取（4～512 B）或写入（4～32 B），块长均为二次幂 |
+| F103ZE [SDIO 功能卡](../../../tests/integration/assemblies/stm32f1_sdio_io/README.md) | HSI8，一位纯 SD I/O 卡的 CMD52 控制，支持发现、功能启停、寄存器读写和挂起查询。独立装配可选 CMD53 读取（4～512 B）或写入（4～32 B），支持字节模式及单块模式，长度均为二次幂 |
 | F103ZE [I2S2 主发送](../../../tests/integration/assemblies/stm32f1_i2s2/README.md) | HSI8、Philips 双声道 16 位、单块 DMA1 Channel 5，名义帧率可精确查询 |
 | F103ZE [I2S2 主接收](../../../tests/integration/assemblies/stm32f1_i2s2/README.md) | HSI8、Philips 双声道，16 位样本、32 位线槽，单块 DMA1 Channel 4，名义采样率 15,625/2 Hz |
 

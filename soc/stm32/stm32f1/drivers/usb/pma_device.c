@@ -13,6 +13,9 @@
 #if defined(NX_STM32F1_USB_PMA_EP1)
 #include "pma_ep1.h"
 #endif
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+#include "pma_remote.h"
+#endif
 
 enum {
     LP_IRQ = NX_STM32F1_USB_LP_IRQ,
@@ -56,6 +59,13 @@ static bool independent(const nx_stm32f1_usb_pma_device_t* state,
     if (config == NULL) {
         return true;
     }
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    const nx_usb_remote_wakeup_request_t* remote =
+        state->link.endpoint.remote.request;
+    if (remote != NULL && overlap(data, size, remote, sizeof(*remote))) {
+        return false;
+    }
+#endif
 #if defined(NX_STM32F1_USB_PMA_EP1)
     if (overlaps_loan(&state->ep1[0], data, size, false) ||
         overlaps_loan(&state->ep1[1], data, size, true)) {
@@ -190,6 +200,25 @@ static nx_result_t stop(void* context) {
     if (state->config == NULL) {
         return NX_SUCCESS;
     }
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    nx_stm32f1_usb_remote_t* remote = &state->link.endpoint.remote;
+    if (remote->request != NULL) {
+        bool vbus;
+        const nx_result_t sampled =
+            nx_gpio_signal_read(state->config->link.vbus, &vbus);
+        if (sampled != NX_SUCCESS) {
+            return sampled;
+        }
+        const nx_arch_irq_state_t mask = nx_arch_irq_save();
+        nx_stm32f1_usb_remote_cancel(remote);
+        const nx_result_t drained =
+            nx_stm32f1_usb_remote_progress(&state->link, !vbus);
+        nx_arch_irq_restore(mask);
+        if (drained != NX_SUCCESS || remote->request != NULL) {
+            return drained == NX_SUCCESS ? NX_ERROR_BUSY : drained;
+        }
+    }
+#endif
     state->closing = true;
     nx_result_t result = nx_stm32f1_usb_link_disconnect(&state->link);
     if (result != NX_SUCCESS) {
@@ -263,6 +292,12 @@ static nx_result_t service(void* context) {
     nx_stm32f1_usb_ep1_expire(state, nx_time_now_us());
 #endif
     for (unsigned step = 0U; step < STEPS_PER_SERVICE; ++step) {
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+        result = nx_stm32f1_usb_remote_progress(&state->link, false);
+        if (result != NX_SUCCESS) {
+            break;
+        }
+#endif
 #if defined(NX_STM32F1_USB_PMA_EP1)
         const uint16_t observed = registers->ISTR;
         if ((observed & USB_ISTR_RESET) != 0U) {
@@ -463,12 +498,67 @@ static nx_result_t stall(void* context, bool stalled) {
     return nx_stm32f1_usb_ep0_stall(&state->link.endpoint, face->in, stalled);
 }
 
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+static nx_result_t remote_wakeup(void* context,
+                                 nx_usb_remote_wakeup_request_t* request) {
+    nx_stm32f1_usb_pma_device_t* state = context;
+    if (request == NULL) {
+        return NX_ERROR_INVALID;
+    }
+    if (!task_context()) {
+        return NX_ERROR_CONTEXT;
+    }
+    if (!state->attached || state->closing) {
+        return NX_ERROR_STATE;
+    }
+    if (state->link.endpoint.remote.request == request) {
+        return NX_ERROR_BUSY;
+    }
+    if (!independent(state, request, sizeof(*request),
+                     _Alignof(nx_usb_remote_wakeup_request_t))) {
+        return NX_ERROR_INVALID;
+    }
+    bool vbus;
+    const nx_result_t sampled =
+        nx_gpio_signal_read(state->config->link.vbus, &vbus);
+    if (sampled != NX_SUCCESS || !vbus) {
+        return sampled == NX_SUCCESS ? NX_ERROR_STATE : sampled;
+    }
+    const nx_arch_irq_state_t mask = nx_arch_irq_save();
+    const nx_result_t result =
+        nx_stm32f1_usb_remote_begin(&state->link, request);
+    nx_arch_irq_restore(mask);
+    return result;
+}
+
+static nx_result_t remote_cancel(void* context,
+                                 nx_usb_remote_wakeup_request_t* request) {
+    nx_stm32f1_usb_pma_device_t* state = context;
+    if (request == NULL) {
+        return NX_ERROR_INVALID;
+    }
+    if (!task_context()) {
+        return NX_ERROR_CONTEXT;
+    }
+    nx_stm32f1_usb_remote_t* remote = &state->link.endpoint.remote;
+    if (remote->request != request) {
+        return NX_ERROR_STATE;
+    }
+    nx_stm32f1_usb_remote_cancel(remote);
+    return NX_SUCCESS;
+}
+#endif
+
 const nx_usb_device_ops_t nx_stm32f1_usb_pma_device_ops = {
-    .service = service,
-    .read_events = read_events,
-    .state = snapshot,
-    .address = address,
-    .stop = stop,
+    service,       read_events,   snapshot,
+    address,       NULL, /* No attached wake object. The LP ISR masks device
+                            causes. */
+    stop,
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    remote_wakeup, remote_cancel,
+#else
+    NULL,    NULL,
+#endif
 };
 
 const nx_usb_endpoint_ops_t nx_stm32f1_usb_pma_endpoint_ops = {

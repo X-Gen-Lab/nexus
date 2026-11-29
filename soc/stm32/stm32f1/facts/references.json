@@ -1175,11 +1175,12 @@
             "section": "2.12.2",
             "title": "ESOF desynchronization after local resume signaling",
             "revisions": "AAAAAAAA",
-            "assessment": "excluded_mode",
+            "assessment": "workaround",
             "condition": "Locally driven resume may generate a premature suspend.",
-            "handling": "The selected PMA face has no local remote wakeup/RESUME method.",
+            "handling": "The F103RB control-only opt-in masks SUSPM during RESUME and for 3001 us after withdrawal, clears premature SUSP, and uses the first new host SOF to end the remote resume.",
             "implementation": [
-              "soc/stm32/stm32f1/drivers/usb/pma_device.c"
+              "soc/stm32/stm32f1/drivers/usb/pma_remote.c",
+              "soc/stm32/stm32f1/drivers/usb/lp.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/usb/ep0_test.cpp"
@@ -1368,6 +1369,7 @@
           "block:sdio-rx-dma-poll",
           "block:sdio-tx-dma-poll",
           "dac:direct",
+          "dac:triggered",
           "flash:poll-halfword",
           "gpio:output",
           "uart:irq-byte-event"

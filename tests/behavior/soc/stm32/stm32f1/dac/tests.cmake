@@ -30,3 +30,12 @@ endfunction()
 
 nexus_stm32f1_dac_model(nexus_stm32f100_dac_contracts STM32F100xB 1)
 nexus_stm32f1_dac_model(nexus_stm32f103_dac2_contracts STM32F103xE 2)
+nexus_stm32f1_dac_model(nexus_stm32f103_timed_dac_contracts STM32F103xE 1)
+target_sources(
+    nexus_stm32f103_timed_dac_contracts
+    PRIVATE "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1/drivers/dac/timed.c"
+)
+target_compile_definitions(
+    nexus_stm32f103_timed_dac_contracts
+    PRIVATE NX_STM32F1_DAC_TIMED_TEST=1
+)

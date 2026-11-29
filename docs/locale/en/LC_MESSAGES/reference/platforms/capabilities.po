@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: fd47a259065c47a7e0eb69330f9837cf6a79f4fee7d9a743d4b6ecc5f24b00f3\n"
+"X-Nexus-Source-SHA256: 1cfd6374dac224aad90207e5bb9a61413239544144bca0aa2ac86de1f47d0867\n"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:9
 msgid "当前派生能力矩阵"
@@ -4434,14 +4434,6 @@ msgstr ""
 "`tests/integration/assemblies/stm32f1_spi_dual/f103rb-spi-dual.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/stm32f1_pma_device/f102rb.toml`, "
-"`tests/integration/assemblies/stm32f1_pma_device/f103rb.toml`"
-msgstr ""
-"`tests/integration/assemblies/stm32f1_pma_device/f102rb.toml`, "
-"`tests/integration/assemblies/stm32f1_pma_device/f103rb.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`tests/integration/assemblies/stm32f1_spi_dual/f103rb-spi-dual.toml`"
 msgstr "`tests/integration/assemblies/stm32f1_spi_dual/f103rb-spi-dual.toml`"
 
@@ -5278,3 +5270,15 @@ msgstr "`tests/integration/assemblies/stm32f1_sdio_io/ze-1bit-write.toml`"
 
 msgid "`tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii-mco.toml`, `tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii.toml`"
 msgstr "`tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii-mco.toml`, `tests/integration/assemblies/stm32f1_eth_mii/f107vc-rmii.toml`"
+
+msgid "`dac-pa4-tim6`"
+msgstr "`dac-pa4-tim6`"
+
+msgid "`tests/integration/assemblies/stm32f1_dac/f103ze-dac-tim6.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_dac/f103ze-dac-tim6.toml`"
+
+msgid "`soc/stm32/stm32f1/drivers/dac/timed.c`"
+msgstr "`soc/stm32/stm32f1/drivers/dac/timed.c`"
+
+msgid "`tests/integration/assemblies/stm32f1_pma_device/f102rb.toml`, `tests/integration/assemblies/stm32f1_pma_device/f103rb-remote.toml`, `tests/integration/assemblies/stm32f1_pma_device/f103rb.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_pma_device/f102rb.toml`, `tests/integration/assemblies/stm32f1_pma_device/f103rb-remote.toml`, `tests/integration/assemblies/stm32f1_pma_device/f103rb.toml`"

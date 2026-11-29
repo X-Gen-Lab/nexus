@@ -438,6 +438,7 @@
         "block:sdio-rx-dma-poll",
         "block:sdio-tx-dma-poll",
         "dac:direct",
+        "dac:triggered",
         "flash:poll-halfword",
         "gpio:output",
         "uart:irq-byte-event"

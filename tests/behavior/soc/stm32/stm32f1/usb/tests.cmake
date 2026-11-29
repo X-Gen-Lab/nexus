@@ -72,7 +72,11 @@ nexus_google_test(
         "${pma}/link.c"
         "${pma}/pma_device.c"
         "${pma}/pma_ep1.c"
-    INCLUDES "${pma}" "${NEXUS_SOURCE_DIR}/io/private"
+        "${pma}/pma_remote.c"
+    INCLUDES
+        "${pma}"
+        "${NEXUS_SOURCE_DIR}/io/private"
+        "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1"
     LIBRARIES Nexus::Arch Nexus::Core Nexus::IOUSBDevice Nexus::IOGPIO
 )
 nexus_use_cmsis_core(${pma_target})
@@ -83,7 +87,11 @@ target_include_directories(
 )
 target_compile_definitions(
     ${pma_target}
-    PRIVATE STM32F103xB NEXUS_CMSIS_HOST_MODEL=1 NX_STM32F1_USB_PMA_EP1=1
+    PRIVATE
+        STM32F103xB
+        NEXUS_CMSIS_HOST_MODEL=1
+        NX_STM32F1_USB_PMA_EP1=1
+        NX_STM32F1_USB_PMA_REMOTE=1
 )
 
 set(host_targets

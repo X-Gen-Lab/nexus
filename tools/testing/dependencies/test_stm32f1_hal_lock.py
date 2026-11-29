@@ -47,6 +47,21 @@ class Stm32F1PairTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "both paired commits"):
             self.verify_pair("0" * 40)
 
+    def test_cdc_pcd_type_headers_are_verified_without_pcd_sources(self):
+        evidence = self.verify_pair()
+        for name in ("stm32f1xx_hal_pcd", "stm32f1xx_hal_pcd_ex"):
+            with self.subTest(name=name):
+                header = self.hal / f"Inc/{name}.h"
+                self.assertIn(str(header), evidence["configure_inputs"])
+                self.assertFalse((self.hal / f"Src/{name}.c").exists())
+                original = header.read_bytes()
+                header.write_bytes(original + b"\n")
+                try:
+                    with self.assertRaisesRegex(ValueError, "source identity differs"):
+                        self.verify_pair()
+                finally:
+                    header.write_bytes(original)
+
     def test_family_device_lock_rejects_partial_header_startup_pair(self):
         path = self.root / driver_lock.CMSIS_LOCK_NAME
         original = json.loads(path.read_bytes())

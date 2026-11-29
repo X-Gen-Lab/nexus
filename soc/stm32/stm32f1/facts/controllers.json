@@ -411,6 +411,27 @@
         }
       }
     },
+    "f103-hd-dac": {
+      "controllers": {
+        "DAC": {
+          "kind": "dac",
+          "irq": [],
+          "pins": [
+            "PA4",
+            "PA5"
+          ],
+          "clock_domain": "apb1"
+        }
+      },
+      "modes": {
+        "DAC": {
+          "modes": [
+            "direct",
+            "triggered"
+          ]
+        }
+      }
+    },
     "f103-xl-fsmc": {
       "controllers": {
         "FSMC": {

@@ -36,14 +36,18 @@ class HeaderProjection:
 
     @classmethod
     def from_validated(cls, value):
-        _fields(value, {"schema_version", "timebase_prefix", "pin_tables", "dma_memory"},
+        features_only = isinstance(value, Mapping) and set(value) == {
+            "schema_version", "features"}
+        _fields(value, {"schema_version", "features"} if features_only else
+                {"schema_version", "timebase_prefix", "pin_tables", "dma_memory"},
                 {"clock", "physical_capabilities", "features"})
         if type(value["schema_version"]) is not int or value["schema_version"] != 1:
             fail("Unsupported header projection schema")
-        Symbol(value["timebase_prefix"])
-        _fields(value["pin_tables"], {"capture", "advanced", "adc"})
-        for name in value["pin_tables"].values():
-            Symbol(name)
+        if "timebase_prefix" in value:
+            Symbol(value["timebase_prefix"])
+            _fields(value["pin_tables"], {"capture", "advanced", "adc"})
+            for name in value["pin_tables"].values():
+                Symbol(name)
         features = value.get("features", {})
         if not isinstance(features, Mapping):
             fail("Build features require named selections")
@@ -87,10 +91,11 @@ class HeaderProjection:
                 integer(limit, 0, 0xffffffff, "physical capability limit")
             if len(set(allowed)) != len(allowed):
                 fail("Physical capability projection requires distinct allowed limits")
-        dma = value["dma_memory"]
-        _fields(dma, {"region", "origin_macro", "size_macro", "block_mode", "lane_macro"})
-        for name in ("region", "origin_macro", "size_macro", "lane_macro"):
-            Symbol(dma[name])
+        if "dma_memory" in value:
+            dma = value["dma_memory"]
+            _fields(dma, {"region", "origin_macro", "size_macro", "block_mode", "lane_macro"})
+            for name in ("region", "origin_macro", "size_macro", "lane_macro"):
+                Symbol(dma[name])
         clock = value.get("clock")
         if clock is not None:
             _fields(clock, {"domain_macros", "parameter_macros", "profile_flag",
@@ -152,6 +157,8 @@ class HeaderProjection:
         if self.data.get("clock") is not None:
             lines.extend(self._clock(result))
         policy = result.provider_context.binding_policy
+        if "timebase_prefix" not in self.data:
+            return lines
         if policy is not None:
             lines.extend(policy.header_lines(self.data["timebase_prefix"]))
         lines.extend(self._timer_pins(result, provider))

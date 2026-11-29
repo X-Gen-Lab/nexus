@@ -400,7 +400,7 @@ enum {
     IO_DRAIN_PROBE_US = 1500U
 };
 
-static bool block_bytes(uint16_t bytes, uint16_t max) {
+static bool valid_packet_size(uint16_t bytes, uint16_t max) {
     return bytes >= 4U && bytes <= max && (bytes & (bytes - 1U)) == 0U;
 }
 
@@ -412,7 +412,7 @@ static nx_result_t set_block_size(void* context, uint8_t function,
     if (result != NX_SUCCESS)
         return result;
     if (function == 0U || function > state->functions ||
-        !block_bytes(bytes, max))
+        !valid_packet_size(bytes, max))
         return NX_ERROR_INVALID;
 
     uint8_t capabilities;
@@ -474,12 +474,12 @@ static nx_result_t submit_payload(void* context, nx_sdio_io_request_t* request,
     nx_result_t result = ready(state, deadline);
     if (result != NX_SUCCESS)
         return result;
-    if (request->write != write || !request->block_mode)
+    if (request->write != write)
         return NX_ERROR_UNSUPPORTED;
 
     const uint16_t bytes = request->unit_bytes;
     if (request->function == 0U || request->function > state->functions ||
-        request->blocks != 1U || !block_bytes(bytes, max) ||
+        request->blocks != 1U || !valid_packet_size(bytes, max) ||
         request->address > IO_ADDRESS_MAX ||
         (request->increment &&
          bytes > IO_ADDRESS_MAX + 1U - request->address) ||
@@ -488,7 +488,8 @@ static nx_result_t submit_payload(void* context, nx_sdio_io_request_t* request,
         nx_io_dispatch_overlap(request->data, bytes, request, sizeof(*request)))
         return NX_ERROR_INVALID;
     if ((state->enabled_functions & (1U << request->function)) == 0U ||
-        state->function_block_bytes[request->function - 1U] != bytes)
+        (request->block_mode &&
+         state->function_block_bytes[request->function - 1U] != bytes))
         return NX_ERROR_STATE;
     if (!nx_stm32f1_sdio_function_idle(&state->host))
         return NX_ERROR_BUSY;
@@ -506,11 +507,16 @@ static nx_result_t submit_payload(void* context, nx_sdio_io_request_t* request,
     state->copied = 0U;
 #endif
     state->abort_pending = false;
+    /* SDIO 3.00 §5.3.1: byte mode uses one CRC-bearing packet like
+     * CMD17/CMD24. F103ZE still uses one exact-sized DPSM block, never
+     * its CRC-less stream mode. A byte count of zero encodes 512 bytes. */
+    const uint32_t transfer = request->block_mode
+                                  ? (UINT32_C(1) << 27U) | 1U
+                                  : (uint32_t)bytes & UINT32_C(0x1ff);
     const uint32_t argument = ((uint32_t)request->function << 28U) |
                               (write ? UINT32_C(1) << 31U : 0U) |
-                              (UINT32_C(1) << 27U) |
                               (request->increment ? UINT32_C(1) << 26U : 0U) |
-                              (request->address << 9U) | 1U;
+                              (request->address << 9U) | transfer;
 #if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
     if (write)
         result = nx_stm32f1_sdio_function_begin_write(

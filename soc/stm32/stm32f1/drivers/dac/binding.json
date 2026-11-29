@@ -51,6 +51,48 @@
       "headers": [
         "drivers/dac/instance.h"
       ]
+    },
+    {
+      "kind": "dac",
+      "mode": "triggered",
+      "implementation": "dac_timed",
+      "headers": [
+        "drivers/dac/timed.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_dac_timed_t",
+        "ops": "nx_stm32f1_dac_timed_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_dac_timed_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.idle_codes.0"
+              },
+              {
+                "source": "item.options.output_buffer"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_dac_timed_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
     }
   ]
 }

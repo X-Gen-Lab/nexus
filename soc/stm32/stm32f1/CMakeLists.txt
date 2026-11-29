@@ -316,6 +316,12 @@ if(f1_pma_ep1)
         INTERFACE NX_STM32F1_USB_PMA_EP1=1
     )
 endif()
+if(NEXUS_FEATURE_USB_REMOTE_WAKEUP)
+    target_compile_definitions(
+        nexus_stm32f1_startup_usage
+        INTERFACE NX_STM32F1_USB_PMA_REMOTE=1
+    )
+endif()
 if(f1_usb_host_core)
     target_compile_definitions(
         nexus_stm32f1_startup_usage

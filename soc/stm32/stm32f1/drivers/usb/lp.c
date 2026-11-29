@@ -14,7 +14,13 @@ enum {
     LINK_TRANSITIONS = USB_ISTR_RESET | USB_ISTR_SUSP | USB_ISTR_WKUP,
     LP_SOURCES = LINK_TRANSITIONS | USB_ISTR_CTR,
     LINE_BITS = USB_FNR_RXDP | USB_FNR_RXDM,
-    LP_MASK = USB_CNTR_RESETM | USB_CNTR_CTRM | USB_CNTR_SUSPM | USB_CNTR_WKUPM,
+    LINK_MASK =
+        USB_CNTR_RESETM | USB_CNTR_CTRM | USB_CNTR_SUSPM | USB_CNTR_WKUPM,
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    LP_MASK = LINK_MASK | USB_CNTR_SOFM,
+#else
+    LP_MASK = LINK_MASK,
+#endif
     INTERRUPT_MASK = USB_CNTR_ESOFM | USB_CNTR_SOFM | USB_CNTR_RESETM |
                      USB_CNTR_SUSPM | USB_CNTR_WKUPM | USB_CNTR_ERRM |
                      USB_CNTR_PMAOVRM | USB_CNTR_CTRM,
@@ -40,6 +46,11 @@ bool nx_stm32f1_usb_lp_ready(const nx_stm32f1_ep0_t* endpoint) {
     if (endpoint->config == NULL) {
         return false;
     }
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    if (endpoint->remote.waiting_host) {
+        return false;
+    }
+#endif
     const USB_TypeDef* registers = endpoint->config->registers;
     return !endpoint->reset_candidate &&
            (registers->CNTR & USB_CNTR_FSUSP) == 0U &&
@@ -56,8 +67,21 @@ nx_result_t nx_stm32f1_usb_lp_rearm(const nx_stm32f1_ep0_t* endpoint) {
          (USB_CNTR_FRES | USB_CNTR_PDWN | (INTERRUPT_MASK & ~LP_MASK))) != 0U) {
         return NX_ERROR_BUSY;
     }
-    registers->CNTR = (uint16_t)(control | LP_MASK);
-    return (registers->CNTR & LP_MASK) == LP_MASK ? NX_SUCCESS : NX_ERROR_IO;
+    uint16_t mask = LINK_MASK;
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    if (endpoint->remote.request != NULL ||
+        endpoint->remote.guard_until_us != 0U) {
+        mask &= (uint16_t)~USB_CNTR_SUSPM;
+    }
+    if (endpoint->remote.waiting_host) {
+        mask &= (uint16_t)~USB_CNTR_WKUPM;
+        if (endpoint->remote.request == NULL) {
+            mask |= USB_CNTR_SOFM;
+        }
+    }
+#endif
+    registers->CNTR = (uint16_t)((control & ~LP_MASK) | mask);
+    return (registers->CNTR & LP_MASK) == mask ? NX_SUCCESS : NX_ERROR_IO;
 }
 
 nx_result_t nx_stm32f1_usb_lp_enable(const nx_stm32f1_ep0_t* endpoint) {
@@ -90,6 +114,37 @@ typedef enum {
     LP_SUSPEND,
     LP_RESUME
 } lp_observation_t;
+
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+/** \brief Report resume only after the host returns to generating frames. */
+static bool remote_event(nx_stm32f1_ep0_t* endpoint, nx_time_us_t now,
+                         uint16_t* status) {
+    nx_stm32f1_usb_remote_t* remote = &endpoint->remote;
+    USB_TypeDef* registers = endpoint->config->registers;
+    uint16_t discard = 0U;
+    if (remote->request != NULL || remote->guard_until_us != 0U ||
+        remote->waiting_host) {
+        discard |= *status & USB_ISTR_SUSP;
+        if (remote->request == NULL && now >= remote->guard_until_us) {
+            remote->guard_until_us = 0U;
+        }
+    }
+    bool resumed = false;
+    if (remote->waiting_host) {
+        discard |= *status & (USB_ISTR_WKUP | USB_ISTR_SOF);
+        resumed = remote->request == NULL && (*status & USB_ISTR_SOF) != 0U;
+        if (resumed) {
+            remote->waiting_host = false;
+            remote->suspend_us = 0U;
+        }
+    }
+    if (discard != 0U) {
+        clear_flags(registers, discard);
+        *status &= (uint16_t)~discard;
+    }
+    return resumed;
+}
+#endif
 
 /** \brief Keep System clocks live and acknowledge actual bus states only. */
 static lp_observation_t link_event(nx_stm32f1_ep0_t* endpoint, uint16_t status,
@@ -134,7 +189,7 @@ static nx_result_t lp_step(nx_stm32f1_ep0_t* endpoint, nx_time_us_t now,
     if ((registers->CNTR & INTERRUPT_MASK) != 0U) {
         return NX_ERROR_BUSY;
     }
-    const uint16_t status = registers->ISTR;
+    uint16_t status = registers->ISTR;
     if ((status & USB_ISTR_RESET) != 0U) {
         const nx_result_t result = nx_stm32f1_usb_ep0_bus_reset(endpoint);
         if (result != NX_SUCCESS) {
@@ -147,11 +202,24 @@ static nx_result_t lp_step(nx_stm32f1_ep0_t* endpoint, nx_time_us_t now,
         *observation = LP_RESET;
         return NX_SUCCESS;
     }
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    if (remote_event(endpoint, now, &status)) {
+        *observation = LP_RESUME;
+        return NX_SUCCESS;
+    }
+#endif
     if ((status & USB_ISTR_CTR) == 0U &&
         ((status & LINK_TRANSITIONS) != 0U || endpoint->reset_candidate)) {
         const uint16_t line = registers->FNR & LINE_BITS;
         if ((status & LINK_TRANSITIONS) != 0U || line != 0U) {
             *observation = link_event(endpoint, status, line);
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+            if (*observation == LP_SUSPEND) {
+                endpoint->remote.suspend_us = now;
+            } else if (*observation == LP_RESUME) {
+                endpoint->remote.suspend_us = 0U;
+            }
+#endif
             return NX_SUCCESS;
         }
     }

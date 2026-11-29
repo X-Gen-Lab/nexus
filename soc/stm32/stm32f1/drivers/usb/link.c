@@ -47,6 +47,14 @@ static bool clock_valid(const RCC_TypeDef* rcc) {
            (rcc->CFGR & selection) == required;
 }
 
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+bool nx_stm32f1_usb_link_clock_live(const nx_stm32f1_usb_link_t* link) {
+    const RCC_TypeDef* rcc = link->config->rcc;
+    return clock_valid(rcc) && (rcc->APB1ENR & RCC_APB1ENR_USBEN) != 0U &&
+           (rcc->APB1RSTR & RCC_APB1RSTR_USBRST) == 0U;
+}
+#endif
+
 /** \brief Verify the Board's digital pull-up control signal. */
 static nx_result_t drive(const nx_gpio_signal_t* pullup, bool connected) {
     nx_result_t result = nx_gpio_signal_write(pullup, connected);

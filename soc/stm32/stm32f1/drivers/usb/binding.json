@@ -889,6 +889,7 @@
           "clock:USBFS48",
           "memory:usb-can-pma"
         ],
+        "remote_wakeup": true,
         "layout": {
           "bytes": 512,
           "table_bytes": 64,

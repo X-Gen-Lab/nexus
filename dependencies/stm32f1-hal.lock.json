@@ -21,6 +21,14 @@
       "bytes": 12257,
       "sha256": "61050636eee90df55f8b4accfd8aae5f85dca72a41482fe01826f82eed61a0fc"
     },
+    "Inc/stm32f1xx_hal_pcd.h": {
+      "bytes": 37543,
+      "sha256": "05247e7326f40f5c61c5e8a71a6f09511c08fb302f3e8e8deb31641d4d26e85f"
+    },
+    "Inc/stm32f1xx_hal_pcd_ex.h": {
+      "bytes": 2483,
+      "sha256": "5d1c4892ffd05dff9ec40eb36dc528b9e4f6967c5abd8679348b9a930a30b0b0"
+    },
     "Inc/stm32f1xx_ll_adc.h": {
       "bytes": 228411,
       "sha256": "fe109e162ec888be59a63f8a0e424c53d98f18ea0066ab55cb6851b7005fa9ee"

@@ -17,7 +17,7 @@ host 持有。`pending` 从 CCCR 读取当前挂起位。
 
 ## 有限 CMD53 只读
 
-`ze-1bit-read.toml` 在同一载板和控制合同上增加单块 CMD53 只读。卡片须声明
+`ze-1bit-read.toml` 在同一载板和控制合同上提供 CMD53 只读。使用块模式时，卡片须声明
 CCCR 的 SMB 能力。先启用功能，再通过 `block_size` 明确写入并回读 FBR 的 4～512
 字节二次幂块大小。请求中的单位和块大小须相同，使用 4 字节对齐的 SRAM。
 
@@ -26,12 +26,12 @@ CCCR 的 SMB 能力。先启用功能，再通过 `block_size` 明确写入并�
 以内，并计入自身的执行与中断阻塞预算。传输完成同时要求
 R5 通过、块 CRC、数据计数归零和主机撤回。失败后的缓冲可能含未确认数据，返回的
 已确认字节为零。取消或失败会撤回主机并等待 CMD52 功能中止和 IORx 证据，撤回
-失败继续保留借用。字节模式、写入、多个块、DMA 和 IRQ 保持未开放。
+失败继续保留借用。读取装配保留只读所有权。
 
 ## 有限 CMD53 写入
 
-`ze-1bit-write.toml` 在同一载板和 CMD52 控制面上提供单块 CMD53 写入。装配保留
-4 字节对齐和 FBR 回读要求，选择 4、8、16 或 32 字节，不支持 CMD53 读取。
+`ze-1bit-write.toml` 在同一载板和 CMD52 控制面上提供 CMD53 写入。传输缓冲需
+4 字节对齐，写入可选 4、8、16 或 32 字节。块模式要求 FBR 尺寸写入并回读确认。
 应用按卡功能描述决定地址和数据。启动前确认 DAT0 释放，校验 CMD53 的 R5 后开启
 发送数据路径。主机确认 FIFO 至少有八个空字，仅在整块入队的八次以内写入期间
 短暂屏蔽 IRQ。提交返回后，应用通过 `service` 观察计数归零、CRC 通过、
@@ -43,4 +43,17 @@ FIFO 清空及 DAT0 的 busy 释放，再确认全部字节。
 DMA、IRQ 订阅、后台任务或多块能力。依据为 RM0008 Rev21 §22.4.4、§22.9.11
 及 ES0340 Rev17 §2.13.6。实板未执行。
 
-[SDIO Simplified Specification 3.00](https://www.sdcard.org/downloads/pls/)
+## CMD53 字节模式
+
+两种装配接受 `block_mode = false`、`blocks = 1`。启用功能后，`unit_bytes` 指定
+精确字节数，直接编码进 CMD53，读取 512 字节时编码为零。字节模式无需配置 FBR 块
+大小或确认 SMB。功能驱动以卡 CIS 中的 `TPLFE_MAX_BLK_SIZE` 确定卡侧单次上限，
+同时满足已选主机装配的地址、对齐和长度限制。
+
+SD I/O 规范 §5.3.1 定义字节模式为一帧有 CRC 的数据，F103ZE 以单个等长 DPSM
+块完成。RM0008 Rev21 §22.9.9 将该芯片的 DTMODE=1 定义为 stream，因此保留
+DTMODE=0，仅接纳 4 字节对齐且块长字段可精确表达的二次幂长度。读取为 4～512
+字节，写入为 4～32 字节。地址可固定或递增，递增范围不可跨过 0x1FFFF。完成、
+失败和取消沿用各自装配的块模式合同。软件验证不包含实板行为。
+
+[SDIO Simplified Specification 3.00 §5.3、§5.3.1、§16.7.4](https://www.sdcard.org/cms/wp-content/themes/sdcard-org/dl.php?f=PartE1_SDIO_Simplified_Specification_Ver3.00.pdf)

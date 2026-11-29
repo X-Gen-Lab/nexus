@@ -152,6 +152,7 @@
       "tests/integration/assemblies/stm32f1_dac/f100rb-dac.toml",
       "tests/integration/assemblies/stm32f1_dac/board/board.json",
       "tests/integration/assemblies/stm32f1_dac/f103ze-dac.toml",
+      "tests/integration/assemblies/stm32f1_dac/f103ze-dac-tim6.toml",
       "tests/integration/assemblies/stm32f1_dac/f103ze-dac2.toml",
       "tests/integration/assemblies/stm32f1_dac/ze-board/board.json",
       "tests/integration/assemblies/stm32f1_dac/f103zg-dac.toml",

@@ -158,8 +158,8 @@ def _usb(value, pinmux):
 
 
 def _usb_pma(value, pinmux):
-    _fields(value, set(PmaPolicy.__dataclass_fields__) - {"ep1_layout"},
-            {"ep1_layout"})
+    optional = {"ep1_layout", "remote_wakeup"}
+    _fields(value, set(PmaPolicy.__dataclass_fields__) - optional, optional)
     Symbol(value["controller"])
     Symbol(value["irq_name"])
     raw = value["layout"]
@@ -192,7 +192,8 @@ def _usb_pma(value, pinmux):
         *(integer(value[member], 1, context="USB PMA " + member)
           for member in ("usb_hz", "core_hz", "apb1_hz")),
         _pins(value["pins"], 2, pinmux),
-        _names(value["resources"], "USB PMA resources", empty=False), layout, extension)
+        _names(value["resources"], "USB PMA resources", empty=False), layout, extension,
+        _boolean(value.get("remote_wakeup", False), "USB PMA remote wakeup"))
 
 
 def _ethernet(value, pinmux):

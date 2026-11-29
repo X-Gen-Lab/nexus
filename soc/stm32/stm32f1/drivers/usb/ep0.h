@@ -35,6 +35,19 @@ typedef struct {
     nx_result_t terminating;
 } nx_stm32f1_ep0_loan_t;
 
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+typedef struct {
+    nx_usb_remote_wakeup_request_t* request;
+    nx_time_us_t suspend_us;
+    nx_time_us_t before_us;
+    nx_time_us_t asserted_us;
+    nx_time_us_t guard_until_us;
+    bool configured;
+    bool authorized;
+    bool waiting_host;
+} nx_stm32f1_usb_remote_t;
+#endif
+
 typedef struct {
     const nx_stm32f1_ep0_config_t* config;
     nx_stm32f1_ep0_loan_t in;
@@ -46,6 +59,9 @@ typedef struct {
     bool address_pending;
     bool observed_full_speed;
     bool reset_candidate;
+#if defined(NX_STM32F1_USB_PMA_REMOTE)
+    nx_stm32f1_usb_remote_t remote;
+#endif
 } nx_stm32f1_ep0_t;
 
 /**

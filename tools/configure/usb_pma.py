@@ -39,6 +39,7 @@ class PmaPolicy:
     resources: tuple
     layout: PmaLayout
     ep1_layout: PmaEp1Layout | None = None
+    remote_wakeup: bool = False
 
 
 def selected(provider, controller):
@@ -78,7 +79,11 @@ def validate_selection(selection, route, provider, ram_size):
     if (transfer is not None and (policy.ep1_layout is None or
                                   transfer not in policy.ep1_layout.transfers)):
         fail("USB PMA has no reviewed EP1 transfer type for this controller")
-    supplied = set(selection) - {"id", "mode", "binding"}
+    remote = selection.get("remote_wakeup", False)
+    if not isinstance(remote, bool) or (remote and (
+            not policy.remote_wakeup or selection["mode"] != MODE)):
+        fail("USB PMA remote_wakeup requires the reviewed control-only owner")
+    supplied = set(selection) - {"id", "mode", "binding", "remote_wakeup"}
     if (supplied - FIELDS or not FIELDS - {"calls_os"} <= supplied or
             selection.get("calls_os", False) is not False):
         fail("USB PMA requires a ring, bounded startup and task-only IRQ")

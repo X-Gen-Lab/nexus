@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: be5a550899a8d685f597576d9b4bb3dfcd3dd1c02cce42904003cb1d339ddf3b\n"
+"X-Nexus-Source-SHA256: f55b5c97d021142bde3b5274fb7289d71d2bf63f195ed1edda6d5c80dd8bc8ce\n"
 
 #: ../../../../../nexus/docs/development/sdk-publishing.md:8
 msgid "导出与验收 Source SDK"
@@ -26,18 +26,6 @@ msgstr ""
 #: ../../../../../nexus/docs/development/sdk-publishing.md:13
 msgid "选择交付范围"
 msgstr "Select the delivery scope"
-
-#: ../../../../../nexus/docs/development/sdk-publishing.md:15
-msgid ""
-"默认导出是精简 F4 裸机源码包；Native 模型和中间件须明确选入。包内容来源于 package 导出声明、选中依赖和许可记录，CMake "
-"继续拥有源码／链接图。 完整维护消费者计划还需要 FreeRTOS、Native 和所用组件的供应方。从干净、已提交的 完整检出根目录执行："
-msgstr ""
-"The default export is a small F4 baremetal source package; Native models and"
-" middleware require explicit selection. Package contents come from package "
-"export declarations, selected dependencies and license records. CMake "
-"continues to own the source and link graph. The complete maintainer consumer"
-" plan also needs FreeRTOS, Native and the suppliers used by its components. "
-"Run from the root of a clean, committed, complete checkout:"
 
 #: ../../../../../nexus/docs/development/sdk-publishing.md:25
 msgid ""
@@ -154,3 +142,6 @@ msgstr ""
 " tools](../reference/documentation-tools.md) for validation tools and public"
 " APIs, and [use a Source SDK](../guides/use-source-sdk.md) for application "
 "consumption."
+
+msgid "默认导出是精简 F4 裸机源码包；Native 模型和中间件须明确选入。包内容来源于 package 导出声明、选中依赖和许可记录，CMake 继续拥有源码／链接图。 完整维护消费者计划覆盖 STM32F1 和 STM32F4，并准备 FreeRTOS、Native 和所用组件的 供应方。在干净、已提交的完整检出根目录运行下列命令。"
+msgstr "The default export is a small F4 baremetal source package. Select Native models and middleware explicitly. Package contents come from package export declarations, selected dependencies and license records. CMake continues to own the source and link graph. The complete maintainer consumer plan covers STM32F1 and STM32F4 and prepares FreeRTOS, Native and the suppliers used by the selected components. Run the following command from the root of a clean, committed, complete checkout."
