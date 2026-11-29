@@ -18,6 +18,11 @@
       "route": "adc1-pa0-tim1-cc1"
     },
     {
+      "id": "adc1-injected",
+      "controller": "ADC1",
+      "route": "adc1-pa0-pa1-injected"
+    },
+    {
       "id": "adc1-pa0-pa1",
       "controller": "ADC1",
       "route": "adc1-pa0-pa1-tim3"

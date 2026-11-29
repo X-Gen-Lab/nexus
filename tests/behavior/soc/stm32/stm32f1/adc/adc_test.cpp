@@ -10,6 +10,13 @@
 #include "drivers/adc/internal.h"
 #include "drivers/adc/trigger_dma.h"
 #include "nexus/arch/arch.h"
+#if defined(NX_STM32F1_ADC_INJECTED_MODEL)
+#include "drivers/adc/injected.h"
+#endif
+#if defined(NX_STM32F1_ADC_CONTINUOUS)
+#include "drivers/adc/continuous.h"
+#include <cstring>
+#endif
 #include <gtest/gtest.h>
 
 ADC_TypeDef f103_adc_model_adc{};
@@ -55,6 +62,18 @@ static struct {
     bool skip_compare_flag;
     bool adc_completes_first;
     nx_time_us_t timer_done_at;
+#if defined(NX_STM32F1_ADC_INJECTED_MODEL)
+    nx_time_us_t injected_until;
+    unsigned injected_starts;
+    bool hold_jeoc;
+#endif
+#if defined(NX_STM32F1_ADC_CONTINUOUS)
+    bool dma_irq_enabled;
+    bool dma_irq_pending;
+    bool overrun_during_copy;
+    unsigned copy_barriers;
+    uint32_t dma_irq_priority;
+#endif
 } bus;
 
 static void transfer_frame() {
@@ -130,15 +149,34 @@ extern "C" void f103_adc_model_write(volatile uint32_t* reg, uint32_t value) {
             }
             ++bus.starts;
             bus.conversion_until = bus.now + 10U;
+#if defined(NX_STM32F1_ADC_INJECTED_MODEL)
+        } else if ((value & ADC_CR2_JSWSTART) != 0U &&
+                   (old & ADC_CR2_JSWSTART) == 0U) {
+            EXPECT_EQ(0U,
+                      value & (ADC_CR2_CONT | ADC_CR2_EXTTRIG | ADC_CR2_DMA));
+            EXPECT_EQ(0U, ADC1->SR & ADC_SR_JEOC);
+            EXPECT_EQ(ADC_JSQR_JL_0 | ADC_JSQR_JSQ4_0, ADC1->JSQR);
+            EXPECT_EQ(ADC_CR2_JEXTSEL | ADC_CR2_JEXTTRIG,
+                      value & (ADC_CR2_JEXTSEL | ADC_CR2_JEXTTRIG));
+            ++bus.injected_starts;
+            bus.injected_until = bus.now + 12U;
+#endif
         } else if (value == old && (value & ADC_CR2_ADON) != 0U) {
             ADD_FAILURE()
                 << "Writing ADON alone can trigger an implicit conversion";
         }
         if ((value & ADC_CR2_ADON) == 0U) {
             bus.conversion_until = 0U;
+#if defined(NX_STM32F1_ADC_INJECTED_MODEL)
+            bus.injected_until = 0U;
+#endif
         }
     } else if (reg == &ADC1->SR) {
-        const uint32_t preserve = bus.hold_eoc ? ADC_SR_EOC : 0U;
+        uint32_t preserve = bus.hold_eoc ? ADC_SR_EOC : 0U;
+#if defined(NX_STM32F1_ADC_INJECTED_MODEL)
+        if (bus.hold_jeoc)
+            preserve |= ADC_SR_JEOC;
+#endif
         *reg &= value | preserve;
         return;
     } else if (reg == &RCC->APB2RSTR && (value & RCC_APB2RSTR_ADC1RST) != 0U) {
@@ -150,6 +188,9 @@ extern "C" void f103_adc_model_write(volatile uint32_t* reg, uint32_t value) {
         ADC1->SQR1 = 0U;
         ADC1->SQR2 = 0U;
         ADC1->SQR3 = 0U;
+#if defined(NX_STM32F1_ADC_INJECTED_MODEL)
+        ADC1->JSQR = 0U;
+#endif
     } else if (reg == &DMA1->IFCR) {
         EXPECT_EQ(0U, value & DMA_IFCR_CGIF1);
         DMA1->ISR &= ~value;
@@ -165,6 +206,17 @@ extern "C" void f103_adc_model_write(volatile uint32_t* reg, uint32_t value) {
         TIM_TypeDef* timer = reg == &TIM1->CR1 ? TIM1 : TIM3;
         const bool tim1 = timer == TIM1;
         bus.trigger_timer = timer;
+#if defined(NX_STM32F1_ADC_CONTINUOUS)
+        if ((DMA1_Channel1->CCR & DMA_CCR_CIRC) != 0U) {
+            EXPECT_EQ(0U, value & TIM_CR1_OPM);
+            EXPECT_EQ(TIM_CR2_MMS_1, timer->CR2 & TIM_CR2_MMS);
+            EXPECT_TRUE(bus.dma_irq_enabled);
+            EXPECT_EQ(2U * NX_STM32F1_ADC_HALF, DMA1_Channel1->CNDTR);
+            EXPECT_EQ(0U, ADC1->CR2 & ADC_CR2_CONT);
+            *reg = value;
+            return;
+        }
+#endif
         EXPECT_EQ(TIM_CR1_OPM, value & TIM_CR1_OPM);
         EXPECT_EQ(tim1 ? 0U : TIM_CR2_MMS_1, timer->CR2 & TIM_CR2_MMS);
         EXPECT_EQ(0U, timer->DIER);
@@ -211,6 +263,19 @@ extern "C" void f103_adc_model_write(volatile uint32_t* reg, uint32_t value) {
 
 extern "C" nx_time_us_t nx_time_now_us(void) {
     ++bus.now;
+#if defined(NX_STM32F1_ADC_INJECTED_MODEL)
+    if ((ADC1->CR2 & ADC_CR2_JSWSTART) != 0U) {
+        ADC1->CR2 &= ~static_cast<uint32_t>(ADC_CR2_JSWSTART);
+        ADC1->SR |= ADC_SR_JSTRT;
+    }
+    if (!bus.hold_conversion && bus.injected_until != 0U &&
+        bus.now >= bus.injected_until) {
+        ADC1->JDR1 = 0x410U + bus.injected_starts;
+        ADC1->JDR2 = 0x610U + bus.injected_starts;
+        ADC1->SR |= ADC_SR_JEOC;
+        bus.injected_until = 0U;
+    }
+#endif
     if (bus.reset_until != 0U && bus.now >= bus.reset_until) {
         ADC1->CR2 &= ~(uint32_t)ADC_CR2_RSTCAL;
         bus.reset_until = 0U;
@@ -276,6 +341,45 @@ extern "C" bool nx_arch_irq_is_masked(void) {
 }
 extern "C" void nx_arch_dsb(void) {
 }
+
+#if defined(NX_STM32F1_ADC_CONTINUOUS)
+extern "C" nx_arch_irq_state_t nx_arch_irq_save(void) {
+    return {0U};
+}
+extern "C" void nx_arch_irq_restore(nx_arch_irq_state_t) {
+}
+extern "C" void nx_arch_dmb(void) {
+    if (bus.overrun_during_copy && ++bus.copy_barriers == 2U) {
+        bus.overrun_during_copy = false;
+        DMA1_Channel1->CNDTR = 2U * NX_STM32F1_ADC_HALF;
+        DMA1->ISR |= DMA_ISR_TCIF1;
+    }
+}
+extern "C" bool f103_adc_model_GetEnableIRQ(IRQn_Type irq) {
+    return irq == DMA1_Channel1_IRQn && bus.dma_irq_enabled;
+}
+extern "C" bool f103_adc_model_GetPendingIRQ(IRQn_Type irq) {
+    return irq == DMA1_Channel1_IRQn && bus.dma_irq_pending;
+}
+extern "C" bool f103_adc_model_GetActive(IRQn_Type) {
+    return false;
+}
+extern "C" uint32_t f103_adc_model_GetPriority(IRQn_Type) {
+    return bus.dma_irq_priority;
+}
+extern "C" void f103_adc_model_SetPriority(IRQn_Type, uint32_t priority) {
+    bus.dma_irq_priority = priority;
+}
+extern "C" void f103_adc_model_EnableIRQ(IRQn_Type) {
+    bus.dma_irq_enabled = true;
+}
+extern "C" void f103_adc_model_DisableIRQ(IRQn_Type) {
+    bus.dma_irq_enabled = false;
+}
+extern "C" void f103_adc_model_ClearPendingIRQ(IRQn_Type) {
+    bus.dma_irq_pending = false;
+}
+#endif
 
 class F103Adc : public testing::Test {
   protected:
@@ -806,3 +910,231 @@ TEST_F(F103InternalAdc, FailedSensorStopRetainsADC1AndSuppressesBothSamples) {
     EXPECT_EQ(0U, RCC->APB2ENR);
 }
 } /* namespace */
+
+#if defined(NX_STM32F1_ADC_CONTINUOUS)
+namespace {
+class F103AdcContinuous : public testing::Test {
+  protected:
+    nx_stm32f1_adc_continuous_t owner{};
+    const nx_adc_port_t port{&nx_stm32f1_adc_continuous_ops, &owner};
+    nx_dma_memory_region_t memory{reinterpret_cast<uintptr_t>(&owner.stage),
+                                  sizeof(owner.stage), NX_DMA_MEMORY_WRITE};
+    alignas(uint16_t) uint8_t blocks[2][sizeof(owner.stage) / 2U]{};
+    nx_stream_slot_t slots[2]{};
+    nx_stream_t stream{};
+
+    void SetUp() override {
+        bus = {};
+        bus.live = bus.irq_idle = true;
+        bus.dma_irq_priority = 11U;
+        *RCC = {};
+        *ADC1 = {};
+        *GPIOA = {};
+        GPIOA->CRL = 0x44444444U;
+        *TIM3 = {};
+        TIM3->ARR = UINT16_MAX;
+        *DMA1 = {};
+        *DMA1_Channel1 = {};
+        for (size_t i = 0U; i < 2U; ++i) {
+            slots[i].data = blocks[i];
+            slots[i].capacity = sizeof(blocks[i]);
+        }
+        ASSERT_EQ(NX_SUCCESS, nx_stream_initialize(&stream, slots, 2U));
+    }
+
+    nx_result_t prepare() {
+        return nx_stm32f1_adc_continuous_prepare(&owner, 8000000U, 3300U, 5U,
+                                                 3U, &memory, 1U, 5U);
+    }
+
+    void irq(bool second, uint16_t seed) {
+        constexpr uint32_t half = NX_STM32F1_ADC_HALF;
+        for (size_t i = 0U; i < half; ++i)
+            owner.stage[(second ? half : 0U) + i] =
+                static_cast<uint16_t>(seed + i);
+        DMA1_Channel1->CNDTR = second ? 2U * half : half;
+        DMA1->ISR |= second ? DMA_ISR_TCIF1 : DMA_ISR_HTIF1;
+        nx_stm32f1_adc_continuous_irq(&owner);
+    }
+
+    uint16_t first(const nx_stream_block_t& block) {
+        uint16_t value = 0U;
+        std::memcpy(&value, block.data, sizeof(value));
+        return value;
+    }
+};
+
+TEST_F(F103AdcContinuous, PublishesImmutableCompletePairsAndCountsLostHalf) {
+    ASSERT_EQ(NX_SUCCESS, prepare());
+    ASSERT_EQ(NX_SUCCESS, nx_adc_port_stream_start(&port, &stream, 5000U));
+    EXPECT_EQ(199U, TIM3->ARR);
+    EXPECT_EQ(7U, TIM3->PSC);
+    EXPECT_EQ(5U, bus.dma_irq_priority);
+    EXPECT_EQ(1U, (ADC1->SQR1 & ADC_SQR1_L) >> ADC_SQR1_L_Pos);
+    irq(false, 100U);
+    nx_stream_block_t first_block{};
+    ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &first_block));
+    EXPECT_EQ(sizeof(blocks[0]), first_block.length);
+    EXPECT_EQ(100U, first(first_block));
+    irq(true, 200U);
+    irq(false, 300U);
+    EXPECT_EQ(100U, first(first_block));
+    EXPECT_NE(0U, TIM3->CR1 & TIM_CR1_CEN);
+    ASSERT_EQ(NX_SUCCESS, nx_stream_release(&stream, &first_block));
+    irq(true, 400U);
+    nx_stream_block_t second_block{};
+    nx_stream_block_t after_loss{};
+    ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &second_block));
+    ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &after_loss));
+    EXPECT_EQ(200U, first(second_block));
+    EXPECT_EQ(400U, first(after_loss));
+    EXPECT_EQ(1U, after_loss.lost_blocks);
+    EXPECT_NE(0U, after_loss.flags & NX_STREAM_BOUNDARY_LOSS);
+    bus.hold_dma_disable = true;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_adc_port_stream_stop(&port));
+    irq(false, 500U);
+    EXPECT_EQ(2U, stream.outstanding);
+    EXPECT_EQ(0U, stream.losses);
+    bus.hold_dma_disable = false;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_adc_port_stream_stop(&port));
+    EXPECT_EQ(0U, DMA1_Channel1->CMAR);
+    EXPECT_EQ(0U, TIM3->CR1 & TIM_CR1_CEN);
+    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_adc_continuous_close(&owner));
+    ASSERT_EQ(NX_SUCCESS, nx_stream_release(&stream, &second_block));
+    ASSERT_EQ(NX_SUCCESS, nx_stream_release(&stream, &after_loss));
+    ASSERT_EQ(NX_SUCCESS, nx_adc_port_stream_stop(&port));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_adc_continuous_close(&owner));
+    EXPECT_EQ(11U, bus.dma_irq_priority);
+}
+
+TEST_F(F103AdcContinuous, RejectsLateCopyAndRetainsFailedDetachForRetry) {
+    ASSERT_EQ(NX_SUCCESS, prepare());
+    ASSERT_EQ(NX_SUCCESS, nx_adc_port_stream_start(&port, &stream, 1000U));
+    bus.overrun_during_copy = true;
+    bus.hold_dma_disable = true;
+    irq(false, 100U);
+    EXPECT_FALSE(bus.overrun_during_copy);
+    nx_stream_block_t block{};
+    EXPECT_EQ(NX_ERROR_EMPTY, nx_stream_acquire(&stream, &block));
+    EXPECT_EQ(NX_ERROR_IO, nx_adc_port_stream_service(&port));
+    EXPECT_EQ(NX_ERROR_BUSY, nx_adc_port_stream_stop(&port));
+    EXPECT_NE(0U, DMA1_Channel1->CMAR);
+    bus.hold_dma_disable = false;
+    ASSERT_EQ(NX_SUCCESS, nx_adc_port_stream_stop(&port));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_adc_continuous_close(&owner));
+}
+
+TEST_F(F103AdcContinuous, RejectsAliasedStorageAndUnrepresentableRate) {
+    ASSERT_EQ(NX_SUCCESS, prepare());
+    const unsigned writes = bus.writes;
+    EXPECT_EQ(NX_ERROR_UNSUPPORTED,
+              nx_adc_port_stream_start(&port, &stream, 333U));
+    slots[0].data = reinterpret_cast<uint8_t*>(&owner);
+    EXPECT_EQ(NX_ERROR_INVALID,
+              nx_adc_port_stream_start(&port, &stream, 1000U));
+    EXPECT_EQ(writes, bus.writes);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_adc_continuous_close(&owner));
+}
+
+TEST_F(F103AdcContinuous, RejectsOverlappingDmaFlagsAndRestartsCleanly) {
+    ASSERT_EQ(NX_SUCCESS, prepare());
+    ASSERT_EQ(NX_SUCCESS, nx_adc_port_stream_start(&port, &stream, 1000U));
+    ASSERT_EQ(1U, bus.calibrations);
+    DMA1->ISR = DMA_ISR_HTIF1 | DMA_ISR_TCIF1;
+    nx_stm32f1_adc_continuous_irq(&owner);
+    EXPECT_EQ(NX_ERROR_IO, nx_adc_port_stream_service(&port));
+    EXPECT_EQ(1U, stream.losses);
+    EXPECT_EQ(0U, stream.outstanding);
+    ASSERT_EQ(NX_SUCCESS, nx_adc_port_stream_stop(&port));
+    ASSERT_EQ(NX_SUCCESS, nx_stream_initialize(&stream, slots, 2U));
+    ASSERT_EQ(NX_SUCCESS, nx_adc_port_stream_start(&port, &stream, 2000U));
+    EXPECT_EQ(2U, bus.calibrations);
+    EXPECT_EQ(499U, TIM3->ARR);
+    EXPECT_EQ(NX_SUCCESS, nx_adc_port_stream_service(&port));
+    EXPECT_EQ(NX_SUCCESS, nx_adc_port_stream_stop(&port));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_adc_continuous_close(&owner));
+}
+} /* namespace */
+#endif
+
+#if defined(NX_STM32F1_ADC_INJECTED_MODEL)
+namespace {
+class F103AdcInjected : public testing::Test {
+  protected:
+    nx_stm32f1_adc_injected_t state{};
+    const nx_adc_port_t port{&nx_stm32f1_adc_injected_ops, &state};
+
+    void SetUp() override {
+        bus = {};
+        bus.live = bus.irq_idle = true;
+        *RCC = {};
+        *ADC1 = {};
+        *GPIOA = {};
+        GPIOA->CRL = 0x44444444U;
+    }
+
+    nx_result_t prepare() {
+        return nx_stm32f1_adc_injected_prepare(&state, 8000000U, 3300U, 5U, 3U);
+    }
+};
+
+TEST_F(F103AdcInjected, SoftwareTriggerReturnsTwoOrderedFreshRanks) {
+    ASSERT_EQ(NX_SUCCESS, prepare());
+    nx_adc_sequence_info_t timing{};
+    ASSERT_EQ(NX_SUCCESS, nx_adc_port_sequence_info(&port, &timing));
+    EXPECT_EQ(2U, timing.channel_count);
+    EXPECT_EQ(109U, timing.scan_ticks);
+    EXPECT_EQ(4000000U, timing.ticks_per_second);
+    for (uint16_t i = 1U; i <= 2U; ++i) {
+        uint16_t values[2]{};
+        size_t count = 0U;
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_adc_port_sample(&port, values, 2U, bus.now + 60U, &count));
+        EXPECT_EQ(2U, count);
+        EXPECT_EQ(0x410U + i, values[0]);
+        EXPECT_EQ(0x610U + i, values[1]);
+        EXPECT_EQ(0U, ADC1->SR);
+        EXPECT_EQ(0U, ADC1->CR2 & (ADC_CR2_JEXTTRIG | ADC_CR2_EXTTRIG));
+    }
+    EXPECT_EQ(2U, bus.injected_starts);
+    EXPECT_EQ(0U, bus.starts);
+    EXPECT_EQ(1U, bus.calibrations);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_adc_injected_close(&state));
+}
+
+TEST_F(F103AdcInjected, StaleJeocCannotPublishEitherRank) {
+    ASSERT_EQ(NX_SUCCESS, prepare());
+    ADC1->SR |= ADC_SR_JEOC;
+    bus.hold_jeoc = true;
+    uint16_t values[] = {18U, 33U};
+    size_t count = 8U;
+    EXPECT_EQ(NX_ERROR_IO,
+              nx_adc_port_sample(&port, values, 2U, bus.now + 60U, &count));
+    EXPECT_EQ(0U, count);
+    EXPECT_EQ(18U, values[0]);
+    EXPECT_EQ(33U, values[1]);
+    EXPECT_EQ(0U, bus.injected_starts);
+    EXPECT_EQ(0U, ADC1->CR2 & ADC_CR2_ADON);
+    bus.hold_jeoc = false;
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_adc_injected_close(&state));
+}
+
+TEST_F(F103AdcInjected, FailedTimeoutPowerDownRetainsOwnershipForRetry) {
+    ASSERT_EQ(NX_SUCCESS, prepare());
+    bus.hold_conversion = true;
+    bus.hold_power_down = true;
+    uint16_t values[] = {14U, 25U};
+    size_t count = 2U;
+    EXPECT_EQ(NX_ERROR_IO,
+              nx_adc_port_sample(&port, values, 2U, bus.now + 20U, &count));
+    EXPECT_EQ(0U, count);
+    EXPECT_EQ(14U, values[0]);
+    EXPECT_EQ(25U, values[1]);
+    EXPECT_EQ(NX_ERROR_IO, nx_stm32f1_adc_injected_close(&state));
+    EXPECT_NE(0U, RCC->APB2ENR & RCC_APB2ENR_ADC1EN);
+    bus.hold_power_down = false;
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_adc_injected_close(&state));
+    EXPECT_EQ(0U, RCC->APB2ENR);
+}
+} /* namespace */
+#endif

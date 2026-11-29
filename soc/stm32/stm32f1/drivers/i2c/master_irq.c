@@ -1,6 +1,6 @@
 /**
  * \file            master_irq.c
- * \brief           F103RB clock, pad and vector ownership for the IRQ writer.
+ * \brief           F103RB clock, pad and vector ownership for I2C master IRQ
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-28
@@ -9,8 +9,9 @@
 #include "drivers/i2c/master_irq.h"
 #include "private/hardware.h"
 
-#if !defined(STM32F103xB) || !defined(NX_I2C_V1_F1_WRITE_ONLY)
-#error "The IRQ writer requires the exact reviewed F103RB I2C1 policy"
+#if !defined(STM32F103xB) ||                                                   \
+    (!defined(NX_I2C_V1_F1_WRITE_ONLY) && !defined(NX_I2C_V1_F1_IRQ_READ))
+#error "I2C master IRQ requires the exact reviewed F103RB I2C1 policy"
 #endif
 
 _Static_assert(I2C1_EV_IRQn == 31 && I2C1_ER_IRQn == 32 &&
@@ -64,10 +65,19 @@ bool nx_i2c_v1_f1_retire_local(nx_i2c_v1_state_t* state) {
     WRITE_REG(I2C1->CR1, I2C_CR1_SWRST);
     nx_arch_dsb();
     acknowledge(state);
-    return gate() && READ_REG(I2C1->CR1) == I2C_CR1_SWRST &&
-           READ_REG(I2C1->CR2) == 0U &&
-           (READ_REG(I2C1->SR2) & I2C_SR2_MSL) == 0U && quiet(I2C1_EV_IRQn) &&
-           quiet(I2C1_ER_IRQn);
+    const bool retired = gate() && READ_REG(I2C1->CR1) == I2C_CR1_SWRST &&
+                         READ_REG(I2C1->CR2) == 0U &&
+                         (READ_REG(I2C1->SR2) & I2C_SR2_MSL) == 0U &&
+                         quiet(I2C1_EV_IRQn) && quiet(I2C1_ER_IRQn);
+#if defined(NX_I2C_V1_F1_IRQ_READ)
+    if (retired && state->scl_held) {
+        if (!nx_stm32f1_i2c_scl_release()) {
+            return false;
+        }
+        state->scl_held = false;
+    }
+#endif
+    return retired;
 }
 
 nx_result_t nx_stm32f1_i2c_irq_open(nx_i2c_v1_state_t* port,

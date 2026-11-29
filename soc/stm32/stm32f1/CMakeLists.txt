@@ -28,96 +28,8 @@ if(
         "STM32F1 device, header and startup must use the same density"
     )
 endif()
-if(NOT NEXUS_VENDOR_DEVICE_DEFINE STREQUAL "STM32F103xB")
-    foreach(selection IN LISTS NEXUS_SELECTED_CONTROLLERS)
-        if(
-            NEXUS_VENDOR_DEVICE_DEFINE STREQUAL "STM32F107xC"
-            AND selection MATCHES "^(mdio/ETH/clause22|eth/ETH_MAC/raw-(mii|rmii))$"
-        )
-            continue()
-        endif()
-        if(
-            NEXUS_EXACT_PART STREQUAL "STM32F107VCT6"
-            AND selection
-                MATCHES
-                "^(spi/SPI3/short-poll|usb_host/OTG_FS/host-fs-bulk)$"
-        )
-            continue()
-        endif()
-        if(
-            NEXUS_VENDOR_DEVICE_DEFINE MATCHES "^STM32F10[57]xC$"
-            AND selection
-                MATCHES
-                "^(can/CAN[12]/classic-irq|usb_device/OTG_FS/device-fs|usb_host/OTG_FS/host-fs)$"
-        )
-            continue()
-        endif()
-        if(
-            NEXUS_EXACT_PART MATCHES "^STM32F10[57]VCT6$"
-            AND selection STREQUAL "flash/FLASH/read-only"
-        )
-            continue()
-        endif()
-        if(
-            NEXUS_VENDOR_DEVICE_DEFINE STREQUAL "STM32F102xB"
-            AND selection STREQUAL "usb_device/USB/device-pma"
-        )
-            continue()
-        endif()
-        # The exact route and geometry are resolved from family facts.
-        if(selection STREQUAL "flash/FLASH/poll-halfword")
-            continue()
-        endif()
-        if(
-            NEXUS_VENDOR_DEVICE_DEFINE MATCHES "^(STM32F100xB|STM32F103x[EG])$"
-            AND selection STREQUAL "dac/DAC/direct"
-        )
-            continue()
-        endif()
-        if(
-            NEXUS_EXACT_PART STREQUAL "STM32F103ZET6"
-            AND selection
-                MATCHES
-                "^(block/SDIO/sdio-(poll(-write|-4bit(-write)?)?|rx-dma-poll)|adc/(ADC1/simultaneous-scan-dma|ADC[23]/single-shot))$"
-        )
-            continue()
-        endif()
-        if(
-            NEXUS_VENDOR_DEVICE_DEFINE STREQUAL "STM32F103xG"
-            AND selection STREQUAL "external_bus/FSMC/async16"
-        )
-            continue()
-        endif()
-        if(
-            NEXUS_VENDOR_DEVICE_DEFINE STREQUAL "STM32F103xE"
-            AND selection STREQUAL "audio/I2S2/master-tx"
-        )
-            continue()
-        endif()
-        if(
-            NEXUS_EXACT_PART STREQUAL "STM32F103ZET6"
-            AND selection STREQUAL "advanced_pwm/TIM8/complementary-pwm"
-        )
-            continue()
-        endif()
-        if(
-            NEXUS_EXACT_PART STREQUAL "STM32F100RBT6B"
-            AND selection MATCHES "^pwm/TIM1[567]/fixed-pwm$"
-        )
-            continue()
-        endif()
-        if(
-            NOT selection
-                MATCHES
-                "^(gpio/[^/]+/(input|output)|uart/USART2/irq-byte-event)$"
-        )
-            message(
-                FATAL_ERROR
-                "${selection} is unavailable for ${NEXUS_VENDOR_DEVICE_DEFINE}"
-            )
-        endif()
-    endforeach()
-endif()
+# The resolved assembly already validates controller modes and routes against
+# the exact device. The target below maps selected modes to source files.
 set(f1_device "${NEXUS_SOURCE_DIR}/vendors/st/cmsis_device_f1")
 set(f1_hal "${NEXUS_SOURCE_DIR}/vendors/st/stm32f1_hal")
 include("${CMAKE_CURRENT_LIST_DIR}/sdk/Official.cmake")
@@ -237,6 +149,10 @@ nexus_controller_modes(f1_usart3 uart USART3)
 if("irq-byte-event" IN_LIST f1_usart3)
     target_compile_definitions(nexus_soc_stm32f1 PRIVATE NEXUS_STM32F1_UART3=1)
 endif()
+nexus_controller_modes(f1_uart4 uart UART4)
+if("irq-byte-event" IN_LIST f1_uart4)
+    target_compile_definitions(nexus_soc_stm32f1 PRIVATE NEXUS_STM32F1_UART4=1)
+endif()
 if("irq-wire" IN_LIST f1_uart)
     # The resolver owns routing. Select only wire code present in this image.
     file(READ "${NEXUS_CONFIG_DIR}/resolved.json" f1_resolved)
@@ -271,9 +187,19 @@ if("dma-tx" IN_LIST f1_uart OR "dma-duplex" IN_LIST f1_uart)
     target_sources(nexus_soc_stm32f1 PRIVATE drivers/uart/uart_dma.c)
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IODMA)
 endif()
-if("rx-dma-idle" IN_LIST f1_uart OR "dma-duplex" IN_LIST f1_uart)
+if(
+    "rx-dma-idle" IN_LIST f1_uart
+    OR "dma-duplex" IN_LIST f1_uart
+    OR "rx-dma-circular" IN_LIST f1_uart
+)
     target_sources(nexus_soc_stm32f1 PRIVATE drivers/uart/uart_rx_dma.c)
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOStream)
+endif()
+if("rx-dma-circular" IN_LIST f1_uart)
+    target_compile_definitions(
+        nexus_soc_stm32f1
+        PRIVATE NEXUS_STM32F1_UART_CIRCULAR_RX=1
+    )
 endif()
 if("dma-duplex" IN_LIST f1_uart)
     target_sources(nexus_soc_stm32f1 PRIVATE drivers/uart/uart_duplex.c)
@@ -348,18 +274,16 @@ add_subdirectory(drivers/usb)
 
 # Only the image's startup and generated bindings consume these requirements.
 add_library(nexus_stm32f1_startup_usage INTERFACE)
-if("sdio-rx-dma-poll" IN_LIST f1_sdio)
+if("rx-dma-circular" IN_LIST f1_uart)
     target_compile_definitions(
         nexus_stm32f1_startup_usage
-        INTERFACE NX_STM32F1_SDIO_4BIT=1 NX_STM32F1_SDIO_RX_DMA=1
+        INTERFACE NEXUS_STM32F1_UART_CIRCULAR_RX=1
     )
-elseif(
-    "sdio-poll-4bit" IN_LIST f1_sdio
-    OR "sdio-poll-4bit-write" IN_LIST f1_sdio
-)
+endif()
+if(f1_sdio_definitions)
     target_compile_definitions(
         nexus_stm32f1_startup_usage
-        INTERFACE NX_STM32F1_SDIO_4BIT=1
+        INTERFACE ${f1_sdio_definitions}
     )
 endif()
 if(f1_pma_ep1)
@@ -412,7 +336,7 @@ if(f1_eth)
         INTERFACE "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwmac"
     )
 endif()
-if("irq-write-messages" IN_LIST f1_i2c)
+if("irq-messages" IN_LIST f1_i2c OR "irq-write-messages" IN_LIST f1_i2c)
     target_include_directories(
         nexus_stm32f1_startup_usage
         INTERFACE "${CMAKE_CURRENT_LIST_DIR}/../common/i2c_v1_async"

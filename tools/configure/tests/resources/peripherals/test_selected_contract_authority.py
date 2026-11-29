@@ -65,8 +65,10 @@ class SelectedContractAuthorityTests(unittest.TestCase):
         self.assertEqual(f1_buses, {
             ("STM32F103RBT6", "SPI1", "spi", "short-poll"): ("spi1-pa5-pa6-pa7",),
             ("STM32F103RBT6", "SPI2", "spi", "short-poll"): ("spi2-pb13-pb14-pb15",),
+            ("STM32F103RBT6", "SPI2", "spi", "irq-transfer"): ("spi2-pb13-pb14-pb15",),
             ("STM32F103RBT6", "SPI2", "spi", "dma"): ("spi2-pb13-pb14-pb15-dma",),
             ("STM32F103RBT6", "I2C1", "i2c", "poll-messages"): ("i2c1-pb6-pb7",),
+            ("STM32F103RBT6", "I2C1", "i2c", "irq-messages"): ("i2c1-pb6-pb7",),
             ("STM32F103RBT6", "I2C1", "i2c", "irq-write-messages"): ("i2c1-pb6-pb7",),
             ("STM32F107VCT6", "SPI3", "spi", "short-poll"): ("spi3-pc10-pc11-pc12",),
         })
@@ -85,6 +87,16 @@ class SelectedContractAuthorityTests(unittest.TestCase):
         self.assertTrue(all(not row.physical_qualified for row in rows))
         self.assertTrue(all(row.review_sources for row in rows))
 
+    def test_f103_spi_irq_uses_the_controller_vector_without_dma(self):
+        fixture = "tests/integration/assemblies/stm32f1_buses/f103rb-spi-irq.toml"
+        result, records = self.selected(fixture)
+        self.assertEqual({record.public_class for record in records}, {"spi", "spi_device"})
+        source = bindings.emit(result)[1]
+        self.assertIn("SPI2_IRQHandler(void)", source)
+        self.assertIn("nx_stm32f1_spi_irq(&s_nx_port_spi2)", source)
+        self.assertNotIn("DMA1_Channel4_IRQHandler", source)
+        self.assertNotIn("DMA1_Channel5_IRQHandler", source)
+
     def test_f103_irq_writer_qualifies_only_write_and_no_smbus_binding(self):
         fixture = configure.ROOT / (
             "tests/integration/assemblies/stm32f1_i2c_master_irq/f103rb-write.toml")
@@ -97,6 +109,20 @@ class SelectedContractAuthorityTests(unittest.TestCase):
         _, smbus = factory.emit_smbus(
             replace(result, components=(*result.components, "smbus")))
         self.assertNotIn("s_nx_smbus_binding_writer", smbus)
+
+    def test_f103_irq_transfer_publishes_only_seven_bit_smbus_binding(self):
+        fixture = ("tests/integration/assemblies/stm32f1_i2c_master_irq/"
+                   "f103rb-transfer.toml")
+        result, records = self.selected(fixture)
+        self.assertEqual({record.fields["address_bits"] for record in records},
+                         {0, 7, 10})
+        self.assertTrue(all("write_only" not in record.fields for record in records))
+        source = bindings.emit(result)[1]
+        self.assertEqual(source.count("nx_i2c_v1_irq(&s_nx_port_i2c1)"), 2)
+        self.assertIn("nx_stm32f1_i2c_irq_open(&s_nx_port_i2c1", source)
+        _, smbus = factory.emit_smbus(result)
+        self.assertIn("s_nx_smbus_binding_sensor", smbus)
+        self.assertNotIn("s_nx_smbus_binding_extended", smbus)
 
 
     def test_f103_tim1_adc_trigger_and_complementary_pwm_conflict(self):

@@ -1,6 +1,6 @@
 /**
  * \file            sd_block.c
- * \brief           SD v2 memory sessions on the F103ZE SDIO host.
+ * \brief           SD and eMMC memory sessions on the F103ZE SDIO host.
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-28
@@ -10,7 +10,7 @@
 #include "drivers/sdio/instance.h"
 #include "private/hardware.h"
 #include "system/platform.h"
-#if defined(NX_STM32F1_SDIO_RX_DMA)
+#if defined(NX_STM32F1_SDIO_DMA)
 #include <string.h>
 #endif
 
@@ -22,6 +22,12 @@
 #define COMMAND_CONFIG    UINT32_C(0x00000A00)
 #define R1_ERRORS         UINT32_C(0xFFFFE008)
 #define OCR_3V3           UINT32_C(0x00300000)
+#if defined(NX_STM32F1_SDIO_MMC)
+#define MMC_CMD_OD_CONFIG UINT32_C(0x00000E00)
+#define MMC_RCA_ADDRESS   UINT32_C(0x00010000)
+#define MMC_ACCESS_MASK   UINT32_C(0x60000000)
+#define MMC_SECTOR_MODE   UINT32_C(0x40000000)
+#endif
 #if defined(NX_STM32F1_SDIO_4BIT)
 #define WIDE_DATA_PINS   (UINT32_C(7) << 9U)
 #define WIDE_DATA_CONFIG UINT32_C(0x0000AAA0)
@@ -116,12 +122,18 @@ static nx_result_t startup_clocks(nx_time_us_t deadline) {
     return NX_ERROR_TIMEOUT;
 }
 
+static nx_result_t enter_idle(nx_stm32f1_sdio_block_t* state,
+                              nx_time_us_t deadline) {
+    nx_result_t result = startup_clocks(deadline);
+    return result == NX_SUCCESS
+               ? nx_stm32f1_sdio_command(&state->host, 0U, 0U,
+                                         NX_STM32F1_SDIO_NONE, NULL, deadline)
+               : result;
+}
+
 static nx_result_t power_up_card(nx_stm32f1_sdio_block_t* state,
                                  nx_time_us_t deadline) {
-    nx_result_t result = startup_clocks(deadline);
-    if (result == NX_SUCCESS)
-        result = nx_stm32f1_sdio_command(&state->host, 0U, 0U,
-                                         NX_STM32F1_SDIO_NONE, NULL, deadline);
+    nx_result_t result = enter_idle(state, deadline);
     uint32_t status;
     if (result == NX_SUCCESS)
         result = short_response(state, 8U, 0x1AAU, &status, deadline);
@@ -234,8 +246,104 @@ static nx_result_t identify_card(nx_stm32f1_sdio_block_t* state,
     return result;
 }
 
-static nx_result_t activate(void* context, nx_time_us_t deadline) {
-    nx_stm32f1_sdio_block_t* state = context;
+#if defined(NX_STM32F1_SDIO_MMC)
+static nx_result_t mmc_power_up(nx_stm32f1_sdio_block_t* state,
+                                nx_time_us_t deadline) {
+    nx_result_t result = enter_idle(state, deadline);
+    if (result != NX_SUCCESS)
+        return result;
+    for (unsigned i = 0U; i < NEGOTIATION_LIMIT; ++i) {
+        nx_stm32f1_sdio_reply_t reply;
+        result =
+            nx_stm32f1_sdio_command(&state->host, 1U, MMC_SECTOR_MODE | OCR_3V3,
+                                    NX_STM32F1_SDIO_OCR, &reply, deadline);
+        if (result != NX_SUCCESS)
+            return result;
+        const uint32_t ocr = reply.words[0];
+        if ((ocr & UINT32_C(0x80000000)) != 0U)
+            return (ocr & MMC_ACCESS_MASK) == MMC_SECTOR_MODE &&
+                           (ocr & OCR_3V3) != 0U
+                       ? NX_SUCCESS
+                       : NX_ERROR_UNSUPPORTED;
+    }
+    return NX_ERROR_TIMEOUT;
+}
+
+static nx_result_t mmc_check_r1(nx_stm32f1_sdio_block_t* state, uint8_t command,
+                                nx_time_us_t deadline) {
+    uint32_t response;
+    const nx_result_t result =
+        short_response(state, command, MMC_RCA_ADDRESS, &response, deadline);
+    if (result != NX_SUCCESS)
+        return result;
+    return (response & R1_ERRORS) == 0U ? NX_SUCCESS : NX_ERROR_IO;
+}
+
+static nx_result_t mmc_geometry(nx_stm32f1_sdio_block_t* state,
+                                nx_time_us_t deadline) {
+    uint32_t extended[SECTOR_BYTES / sizeof(uint32_t)];
+    nx_result_t result =
+        nx_stm32f1_sdio_read_ext_csd(&state->host, extended, deadline);
+    if (result != NX_SUCCESS)
+        return result;
+    const uint8_t* bytes = (const uint8_t*)extended;
+    const uint32_t sectors =
+        (uint32_t)bytes[212] | ((uint32_t)bytes[213] << 8U) |
+        ((uint32_t)bytes[214] << 16U) | ((uint32_t)bytes[215] << 24U);
+    /* eMMC 5.0, 512-byte data sectors and the unmodified user area. */
+    if (bytes[192] != 7U || bytes[61] != 0U || (bytes[179] & 7U) != 0U ||
+        sectors == 0U)
+        return NX_ERROR_UNSUPPORTED;
+    result = card_ready(state, ACCEPT_TRANSFER, deadline);
+    if (result == NX_SUCCESS)
+        state->geometry =
+            (nx_block_geometry_t){.block_count = sectors,
+                                  .block_bytes = SECTOR_BYTES,
+                                  .buffer_alignment = _Alignof(uint32_t),
+                                  .writable = false};
+    return result;
+}
+
+static nx_result_t identify_mmc(nx_stm32f1_sdio_block_t* state,
+                                nx_time_us_t deadline) {
+    nx_result_t result = mmc_power_up(state, deadline);
+    nx_stm32f1_sdio_reply_t reply;
+    if (result == NX_SUCCESS)
+        result = nx_stm32f1_sdio_command(
+            &state->host, 2U, 0U, NX_STM32F1_SDIO_LONG, &reply, deadline);
+    if (result == NX_SUCCESS)
+        result = mmc_check_r1(state, 3U, deadline);
+    if (result != NX_SUCCESS)
+        return result;
+
+    /* RM0008 §22.4.4 changes CMD drive only once the card has its RCA. */
+    state->rca = 1U;
+    result = nx_stm32f1_pads_apply(&state->port_d, COMMAND_CONFIG, 0U,
+                                   state->port_d.latch);
+    if (result == NX_SUCCESS)
+        result =
+            nx_stm32f1_sdio_command(&state->host, 9U, MMC_RCA_ADDRESS,
+                                    NX_STM32F1_SDIO_LONG, &reply, deadline);
+    if (result != NX_SUCCESS)
+        return result;
+    const uint32_t csd_structure = reply.words[0] >> 30U;
+    const uint32_t spec_vers = (reply.words[0] >> 26U) & 15U;
+    if (csd_structure != 3U || spec_vers != 4U ||
+        ((reply.words[1] >> 16U) & 15U) != 9U)
+        return NX_ERROR_UNSUPPORTED;
+    result = mmc_check_r1(state, 7U, deadline);
+    if (result == NX_SUCCESS)
+        result = card_ready(state, ACCEPT_TRANSFER, deadline);
+    return result == NX_SUCCESS ? mmc_geometry(state, deadline) : result;
+}
+#endif
+
+typedef nx_result_t (*card_probe_t)(nx_stm32f1_sdio_block_t* state,
+                                    nx_time_us_t deadline);
+
+static nx_result_t activate_media(nx_stm32f1_sdio_block_t* state,
+                                  nx_time_us_t deadline, card_probe_t probe,
+                                  uint32_t command_config) {
     nx_result_t result = available(state, deadline);
     if (result != NX_SUCCESS)
         return result;
@@ -246,11 +354,13 @@ static nx_result_t activate(void* context, nx_time_us_t deadline) {
 
     state->removed = false;
     state->state = NX_BLOCK_ACTIVE;
-    result = nx_stm32f1_sdio_open(&state->host, deadline);
+    if (command_config != 0U)
+        result = nx_stm32f1_pads_apply(&state->port_d, command_config, 0U,
+                                       state->port_d.latch);
     if (result == NX_SUCCESS)
-        result = power_up_card(state, deadline);
+        result = nx_stm32f1_sdio_open(&state->host, deadline);
     if (result == NX_SUCCESS)
-        result = identify_card(state, deadline);
+        result = probe(state, deadline);
     if (result == NX_SUCCESS && !present())
         result = NX_ERROR_IO;
     if (result != NX_SUCCESS)
@@ -258,6 +368,22 @@ static nx_result_t activate(void* context, nx_time_us_t deadline) {
     state->state = result == NX_SUCCESS ? NX_BLOCK_READY : NX_BLOCK_UNCERTAIN;
     return result;
 }
+
+static nx_result_t probe_sd(nx_stm32f1_sdio_block_t* state,
+                            nx_time_us_t deadline) {
+    const nx_result_t result = power_up_card(state, deadline);
+    return result == NX_SUCCESS ? identify_card(state, deadline) : result;
+}
+
+static nx_result_t activate(void* context, nx_time_us_t deadline) {
+    return activate_media(context, deadline, probe_sd, 0U);
+}
+
+#if defined(NX_STM32F1_SDIO_MMC)
+static nx_result_t activate_mmc(void* context, nx_time_us_t deadline) {
+    return activate_media(context, deadline, identify_mmc, MMC_CMD_OD_CONFIG);
+}
+#endif
 
 static bool sector_buffer(const nx_stm32f1_sdio_block_t* state,
                           const void* data, size_t bytes) {
@@ -309,7 +435,7 @@ static nx_block_io_result_t read_sector(void* context, uint64_t first,
     }
 #endif
 #if defined(NX_STM32F1_SDIO_RX_DMA)
-    if (state->host.dma_ready) {
+    if (state->host.dma_mode == NX_STM32F1_SDIO_DMA_READ) {
         const nx_result_t received = nx_stm32f1_sdio_read_sector(
             &state->host, (uint32_t)first, state->dma_sector,
             SECTOR_BYTES / sizeof(uint32_t), deadline);
@@ -347,6 +473,13 @@ static nx_block_io_result_t write_sector(void* context, uint64_t first,
     if (state->wide_requested != nx_stm32f1_sdio_four_bit_ready()) {
         state->state = NX_BLOCK_UNCERTAIN;
         return (nx_block_io_result_t){NX_ERROR_IO, 0U};
+    }
+#endif
+#if defined(NX_STM32F1_SDIO_TX_DMA)
+    if (state->host.dma_mode == NX_STM32F1_SDIO_DMA_WRITE) {
+        /* Failed withdrawal may retain these words, never the public span. */
+        memcpy(state->dma_sector, data, SECTOR_BYTES);
+        data = state->dma_sector;
     }
 #endif
     return transfer_finished(
@@ -469,6 +602,16 @@ const nx_block_ops_t nx_stm32f1_sdio_block_write_ops = {.geometry = geometry,
                                                         .media_removed =
                                                             media_removed};
 
+#if defined(NX_STM32F1_SDIO_MMC)
+const nx_block_ops_t nx_stm32f1_sdio_mmc_ops = {.geometry = geometry,
+                                                .state = session_state,
+                                                .activate = activate_mmc,
+                                                .read = read_sector,
+                                                .sync = sync,
+                                                .stop = stop,
+                                                .media_removed = media_removed};
+#endif
+
 #if defined(NX_STM32F1_SDIO_4BIT)
 static nx_result_t prepare_block(nx_stm32f1_sdio_block_t* state, bool wide)
 #else
@@ -552,7 +695,18 @@ nx_stm32f1_sdio_block_prepare_write(nx_stm32f1_sdio_block_t* state) {
 nx_result_t
 nx_stm32f1_sdio_block_prepare_four_bit_dma(nx_stm32f1_sdio_block_t* state) {
     nx_result_t result = nx_stm32f1_sdio_block_prepare_four_bit(state);
-    return result == NX_SUCCESS ? nx_stm32f1_sdio_dma_prepare(&state->host)
+    return result == NX_SUCCESS ? nx_stm32f1_sdio_dma_prepare(
+                                      &state->host, NX_STM32F1_SDIO_DMA_READ)
+                                : result;
+}
+#endif
+
+#if defined(NX_STM32F1_SDIO_TX_DMA)
+nx_result_t nx_stm32f1_sdio_block_prepare_four_bit_dma_write(
+    nx_stm32f1_sdio_block_t* state) {
+    nx_result_t result = nx_stm32f1_sdio_block_prepare_four_bit_write(state);
+    return result == NX_SUCCESS ? nx_stm32f1_sdio_dma_prepare(
+                                      &state->host, NX_STM32F1_SDIO_DMA_WRITE)
                                 : result;
 }
 #endif
@@ -574,7 +728,7 @@ nx_result_t nx_stm32f1_sdio_block_close(nx_stm32f1_sdio_block_t* state) {
     }
 
     state->state = NX_BLOCK_UNAVAILABLE;
-#if defined(NX_STM32F1_SDIO_RX_DMA)
+#if defined(NX_STM32F1_SDIO_DMA)
     const nx_result_t released = nx_stm32f1_sdio_dma_release(&state->host);
     if (released != NX_SUCCESS)
         return released;

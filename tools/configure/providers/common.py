@@ -483,6 +483,7 @@ class ModeTraits:
     bus_master: bool = False
     dma_irq: bool = True
     write_only: bool = False
+    staged_block_units: int = 0
 
     @property
     def dma(self):
@@ -533,11 +534,13 @@ _MODE_TRAITS = MappingProxyType({
     ("memory_window", "cpu-window"): ModeTraits(),
     ("memory_window", "graphics-owned"): ModeTraits(),
     ("parallel16", "8080-16"): ModeTraits(polling=True),
+    ("block", "sdio-mmc-poll"): ModeTraits(polling=True),
     ("block", "sdio-poll"): ModeTraits(polling=True),
     ("block", "sdio-poll-write"): ModeTraits(polling=True),
     ("block", "sdio-poll-4bit"): ModeTraits(polling=True),
     ("block", "sdio-poll-4bit-write"): ModeTraits(polling=True),
     ("block", "sdio-rx-dma-poll"): ModeTraits(polling=True, rx_dma=True, dma_irq=False),
+    ("block", "sdio-tx-dma-poll"): ModeTraits(polling=True, tx_dma=True, dma_irq=False),
     ("block", "sdio-irq"): ModeTraits(irq=True),
     ("block", "sdio-dma"): ModeTraits(irq=True, tx_dma=True, rx_dma=True),
     ("rtc", "calendar-alarm"): ModeTraits(),
@@ -608,10 +611,14 @@ _MODE_TRAITS = MappingProxyType({
         irq=True, block_stream=True, tx_dma=True, rx_dma=True),
     ("uart", "rx-dma-continuous"): ModeTraits(
         irq=True, block_stream=True, rx_dma=True, continuous=True),
+    ("uart", "rx-dma-circular"): ModeTraits(
+        irq=True, block_stream=True, rx_dma=True, continuous=True,
+        staged_block_units=32),
     ("uart", "dma-duplex-continuous"): ModeTraits(
         irq=True, block_stream=True, tx_dma=True, rx_dma=True, continuous=True),
     ("entropy", "rng-words"): ModeTraits(polling=True),
     ("spi", "short-poll"): ModeTraits(polling=True),
+    ("spi", "irq-transfer"): ModeTraits(irq=True),
     ("spi", "irq-frames"): ModeTraits(irq=True),
     ("spi", "async-model"): ModeTraits(irq=True),
     ("spi", "dma"): ModeTraits(irq=True, tx_dma=True, rx_dma=True),
@@ -651,6 +658,9 @@ _MODE_TRAITS = MappingProxyType({
         irq=True, block_stream=True, rx_dma=True),
     ("adc", "trigger-dma-continuous"): ModeTraits(
         irq=True, block_stream=True, rx_dma=True, continuous=True),
+    ("adc", "circular-trigger-dma"): ModeTraits(
+        irq=True, block_stream=True, rx_dma=True, continuous=True,
+        staged_block_units=16),
 })
 
 

@@ -1,6 +1,6 @@
 /**
  * \file            connectivity_device.h
- * \brief           STM32F105/F107 EP0 Device cold ownership.
+ * \brief           STM32F105/F107 OTG FS Device cold ownership.
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-28

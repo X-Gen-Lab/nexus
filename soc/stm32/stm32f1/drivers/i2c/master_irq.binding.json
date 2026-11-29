@@ -3,11 +3,14 @@
   "bindings": [
     {
       "kind": "i2c",
-      "mode": "irq-write-messages",
+      "modes": [
+        "irq-messages",
+        "irq-write-messages"
+      ],
       "controllers": [
         "I2C1"
       ],
-      "implementation": "i2c_irq_writer",
+      "implementation": "i2c_irq_master",
       "headers": [
         "drivers/i2c/master_irq.h"
       ],

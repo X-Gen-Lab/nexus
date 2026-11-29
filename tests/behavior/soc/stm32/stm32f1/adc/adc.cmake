@@ -35,7 +35,17 @@ nexus_f1_adc_poll_model(nexus_stm32f1_adc_test)
 nexus_f1_adc_poll_model(nexus_stm32f1_adc_scan_test)
 target_compile_definitions(
     nexus_stm32f1_adc_scan_test
-    PRIVATE NX_STM32F1_ADC_SCAN_DMA=1
+    PRIVATE
+        NX_STM32F1_ADC_SCAN_DMA=1
+        NX_STM32F1_ADC_CONTINUOUS=1
+        NX_STM32F1_ADC_INJECTED_MODEL=1
+)
+target_link_libraries(nexus_stm32f1_adc_scan_test PRIVATE Nexus::IOStream)
+target_sources(
+    nexus_stm32f1_adc_scan_test
+    PRIVATE
+        "${f1_package}/drivers/adc/continuous.c"
+        "${f1_package}/drivers/adc/injected.c"
 )
 
 nexus_google_test(

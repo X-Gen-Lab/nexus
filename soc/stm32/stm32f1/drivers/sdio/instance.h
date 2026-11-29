@@ -24,7 +24,7 @@ typedef struct {
     uint16_t rca;
     bool removed;
     bool allow_write;
-#if defined(NX_STM32F1_SDIO_RX_DMA)
+#if defined(NX_STM32F1_SDIO_DMA)
     uint32_t dma_sector[128];
 #endif
 #if defined(NX_STM32F1_SDIO_4BIT)
@@ -55,8 +55,19 @@ nx_result_t
 nx_stm32f1_sdio_block_prepare_four_bit_dma(nx_stm32f1_sdio_block_t* state);
 #endif
 
+#if defined(NX_STM32F1_SDIO_TX_DMA)
+/** \brief Acquire a four-line socket with finite CMD24 DMA admission. */
+nx_result_t nx_stm32f1_sdio_block_prepare_four_bit_dma_write(
+    nx_stm32f1_sdio_block_t* state);
+#endif
+
 extern const nx_block_ops_t nx_stm32f1_sdio_block_ops;
 extern const nx_block_ops_t nx_stm32f1_sdio_block_write_ops;
+
+#if defined(NX_STM32F1_SDIO_MMC)
+/** \brief Read-only eMMC with its own activation sequence. */
+extern const nx_block_ops_t nx_stm32f1_sdio_mmc_ops;
+#endif
 
 #ifdef __cplusplus
 }

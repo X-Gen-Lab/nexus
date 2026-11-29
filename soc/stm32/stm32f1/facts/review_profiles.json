@@ -244,6 +244,8 @@
         8195
       ],
       "mode_scope": [
+        "adc:circular-trigger-dma",
+        "adc:injected-shot",
         "adc:internal-scan",
         "adc:sequential-scan-dma",
         "adc:single-shot",
@@ -259,6 +261,7 @@
         "flash:poll-halfword",
         "gpio:input",
         "gpio:output",
+        "i2c:irq-messages",
         "i2c:irq-write-messages",
         "i2c:poll-messages",
         "i2c_target:target-rx-irq",
@@ -269,6 +272,7 @@
         "rtc:backup-adopt",
         "rtc:backup-provision",
         "spi:dma",
+        "spi:irq-transfer",
         "spi:short-poll",
         "timer_capture:edge-capture",
         "timer_pulse:one-pulse",
@@ -277,6 +281,7 @@
         "uart:irq-byte-event",
         "uart:irq-wire",
         "uart:irq-words",
+        "uart:rx-dma-circular",
         "uart:rx-dma-idle",
         "usb_device:device-pma",
         "usb_device:device-pma-bulk",
@@ -418,12 +423,15 @@
         "adc:simultaneous-scan-dma",
         "adc:single-shot",
         "advanced_pwm:complementary-pwm",
+        "audio:master-rx",
         "audio:master-tx",
+        "block:sdio-mmc-poll",
         "block:sdio-poll",
         "block:sdio-poll-4bit",
         "block:sdio-poll-4bit-write",
         "block:sdio-poll-write",
         "block:sdio-rx-dma-poll",
+        "block:sdio-tx-dma-poll",
         "dac:direct",
         "flash:poll-halfword",
         "gpio:output",
@@ -643,7 +651,9 @@
         "flash:poll-halfword",
         "gpio:output",
         "uart:irq-byte-event",
-        "usb_device:device-pma"
+        "usb_device:device-pma",
+        "usb_device:device-pma-bulk",
+        "usb_device:device-pma-interrupt"
       ],
       "backends": [
         "baremetal"

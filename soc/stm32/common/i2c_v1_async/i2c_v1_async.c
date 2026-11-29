@@ -178,11 +178,15 @@ static void begin_drain(nx_i2c_v1_state_t* state, nx_result_t result) {
         return;
     }
     bool reset_start = false;
-#if defined(NX_I2C_V1_F1_WRITE_ONLY)
+#if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ)
     /* ES096 2.8.4. A failed START cannot be repaired by an ordinary STOP. */
-    reset_start = result != NX_SUCCESS && result != NX_ERROR_ARBITRATION &&
-                  (state->phase == NX_I2C_V1_START ||
-                   (state->registers[CTL0] & START) != 0U);
+    bool awaiting_start = state->phase == NX_I2C_V1_START;
+#if defined(NX_I2C_V1_F1_IRQ_READ)
+    awaiting_start |= state->phase == NX_I2C_V1_TEN_READ_START;
+    reset_start = state->scl_held;
+#endif
+    reset_start |= result != NX_SUCCESS && result != NX_ERROR_ARBITRATION &&
+                   (awaiting_start || (state->registers[CTL0] & START) != 0U);
 #endif
     state->terminal = result;
     /* Any abort can leave receive pipeline/status residue. A later request
@@ -251,6 +255,81 @@ static void next_message(nx_i2c_v1_state_t* state) {
     prepare_message(state);
 }
 
+#if defined(NX_I2C_V1_F1_IRQ_READ)
+/** \brief Publish pad ownership before attempting the electrical SCL hold. */
+static bool f1_hold_scl(nx_i2c_v1_state_t* state) {
+    state->scl_held = true;
+    if (nx_stm32f1_i2c_scl_hold()) {
+        return true;
+    }
+    begin_drain(state, NX_ERROR_IO);
+    return false;
+}
+
+/** \brief A failed pad transition remains a local-reset responsibility. */
+static bool f1_release_scl(nx_i2c_v1_state_t* state) {
+    if (!nx_stm32f1_i2c_scl_release()) {
+        begin_drain(state, NX_ERROR_IO);
+        return false;
+    }
+    state->scl_held = false;
+    return true;
+}
+
+/** \brief ES096 2.8.1 holds SCL between ADDR and the following command. */
+static void f1_receive_address(nx_i2c_v1_state_t* state, size_t length) {
+    if (length > 2U) {
+        clear_address(state);
+        state->phase = NX_I2C_V1_READ;
+        return;
+    }
+    if (!f1_hold_scl(state)) {
+        return;
+    }
+    clear_address(state);
+    /* A final one-byte message needs STOP. Two bytes clear ACK while POS
+     * still selects the second byte, after ADDR and before releasing SCL. */
+    state->registers[CTL0] = ENABLE | (length == 1U ? STOP : POS);
+    if (f1_release_scl(state)) {
+        state->phase = length == 1U ? NX_I2C_V1_READ_ONE : NX_I2C_V1_READ_TWO;
+        if (length == 1U) {
+            state->registers[CTL1] |= BUFFER_IRQ;
+        }
+    }
+}
+
+/** \brief Count each DATA access while the accepted buffer remains borrowed. */
+static void f1_read_data(nx_i2c_v1_state_t* state, uint8_t* buffer) {
+    buffer[state->index++] = NX_I2C_V1_READ_DATA(state);
+    ++state->transferred;
+}
+
+/** \brief ES096 2.8.2 protects the final DATA/STOP ordering. */
+static void f1_receive_btf(nx_i2c_v1_state_t* state, uint8_t* buffer,
+                           size_t remaining) {
+    if (remaining > 3U) {
+        /* BTF stretches SCL even if the IRQ cannot service RXNE in time. */
+        f1_read_data(state, buffer);
+        return;
+    }
+    if (remaining == 3U) {
+        state->registers[CTL0] = ENABLE;
+    }
+    if (!f1_hold_scl(state)) {
+        return;
+    }
+    if (remaining == 3U) {
+        f1_read_data(state, buffer);
+    }
+    state->registers[CTL0] = ENABLE | STOP | (remaining == 2U ? POS : 0U);
+    f1_read_data(state, buffer);
+    if (f1_release_scl(state)) {
+        state->phase = NX_I2C_V1_READ_ONE;
+        state->registers[CTL1] |= BUFFER_IRQ;
+    }
+}
+#endif
+
 /** \brief Admission checks all messages and domains before MMIO or reference.
  */
 static nx_result_t start(void* context, nx_i2c_request_t* request,
@@ -276,6 +355,18 @@ static nx_result_t start(void* context, nx_i2c_request_t* request,
     for (size_t index = 0U; index < request->count; ++index) {
         if (request->messages[index].read)
             return NX_ERROR_UNSUPPORTED;
+    }
+#elif defined(NX_I2C_V1_F1_IRQ_READ)
+    /* The reviewed F1 receive workaround ends in STOP. Ten-bit standalone
+     * messages have a checked header sequence; multi-message 10-bit does not.
+     */
+    if (endpoint->address_bits == 10U && request->count != 1U) {
+        return NX_ERROR_UNSUPPORTED;
+    }
+    for (size_t index = 0U; index + 1U < request->count; ++index) {
+        if (request->messages[index].read) {
+            return NX_ERROR_UNSUPPORTED;
+        }
     }
 #endif
     if (!state->initialized || state->stopping || state->faulted) {
@@ -409,7 +500,7 @@ nx_result_t nx_i2c_v1_initialize(nx_i2c_v1_state_t* state) {
         nx_arch_irq_is_masked()) {
         return NX_ERROR_CONTEXT;
     }
-#if defined(NX_I2C_V1_F1_WRITE_ONLY)
+#if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ)
     if (state->dma != NULL)
         return NX_ERROR_UNSUPPORTED;
 #endif
@@ -488,8 +579,12 @@ void nx_i2c_v1_irq(nx_i2c_v1_state_t* state) {
                 }
                 if (!ten_prefix && state->dma == NULL && message->read &&
                     message->length == 2U) {
+#if defined(NX_I2C_V1_F1_IRQ_READ)
+                    state->registers[CTL0] |= POS;
+#else
                     state->registers[CTL0] =
                         (state->registers[CTL0] | POS) & ~ACK;
+#endif
                 }
                 uint32_t address =
                     state->address_bits == 10U
@@ -510,6 +605,11 @@ void nx_i2c_v1_irq(nx_i2c_v1_state_t* state) {
                 clear_address(state);
                 state->registers[CTL0] |= START;
                 state->phase = NX_I2C_V1_TEN_READ_START;
+#if defined(NX_I2C_V1_F1_IRQ_READ)
+            } else if (state->phase == NX_I2C_V1_ADDRESS && message->read &&
+                       (flags & ADDRESS) != 0U) {
+                f1_receive_address(state, message->length);
+#endif
             } else if ((state->phase == NX_I2C_V1_ADDRESS ||
                         state->phase == NX_I2C_V1_TEN_ADDRESS) &&
                        (flags & ADDRESS) != 0U) {
@@ -559,6 +659,12 @@ void nx_i2c_v1_irq(nx_i2c_v1_state_t* state) {
                 message->buffer.rx[state->index++] = NX_I2C_V1_READ_DATA(state);
                 ++state->transferred;
                 next_message(state);
+#if defined(NX_I2C_V1_F1_IRQ_READ)
+            } else if ((state->phase == NX_I2C_V1_READ_TWO ||
+                        state->phase == NX_I2C_V1_READ) &&
+                       (flags & BTF) != 0U) {
+                f1_receive_btf(state, message->buffer.rx, remaining);
+#else
             } else if ((state->phase == NX_I2C_V1_READ_TWO ||
                         (state->phase == NX_I2C_V1_READ && remaining == 2U)) &&
                        (flags & BTF) != 0U) {
@@ -580,6 +686,7 @@ void nx_i2c_v1_irq(nx_i2c_v1_state_t* state) {
                 if (remaining == 4U) {
                     state->registers[CTL1] &= ~BUFFER_IRQ;
                 }
+#endif
             } else if (state->phase == NX_I2C_V1_DMA_WRITE_ACK &&
                        (flags & BTF) != 0U) {
                 state->transferred =
@@ -696,7 +803,7 @@ static void service(void* context) {
         if (state->phase == NX_I2C_V1_DRAIN) {
             (void)error(state, state->registers[STAT0]);
             bool reset_due = false;
-#if defined(NX_I2C_V1_F1_WRITE_ONLY)
+#if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ)
             reset_due = state->faulted && state->drain_deadline == 0U;
 #endif
             /* A START pending at cancellation may acquire master after the
@@ -712,7 +819,7 @@ static void service(void* context) {
                 state->dma == NULL ||
                 ((*state->dma->tx.control | *state->dma->rx.control) &
                  (DMA_ENABLE | DMA_IRQS)) == 0U;
-#if defined(NX_I2C_V1_F1_WRITE_ONLY)
+#if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ)
             bool released = dma_idle && wire_idle(state);
             if (reset_due || (!released && nx_deadline_expired(
                                                state->drain_deadline, now))) {

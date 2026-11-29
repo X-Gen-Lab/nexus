@@ -1,6 +1,6 @@
 /**
  * \file            uart_rx_dma.h
- * \brief           Private F103 finite USART2 RX DMA owner
+ * \brief           Private F103 USART2 RX DMA owner
  * \author          Nexus Team
  */
 #ifndef NEXUS_STM32F1_UART_RX_DMA_H
@@ -11,6 +11,10 @@
 
 #ifdef __cplusplus
 extern "C" {
+#endif
+
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+#define NX_STM32F1_UART_DMA_HALF_BYTES 32U
 #endif
 
 typedef struct {
@@ -24,7 +28,11 @@ typedef struct {
 
 /** \brief One RX lane receipt without an extra USART owner. */
 typedef struct {
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+    uint8_t staging[2U * NX_STM32F1_UART_DMA_HALF_BYTES];
+#else
     nx_stream_fill_t fill;
+#endif
     nx_stream_t* stream;
     uint32_t boundary;
     uint8_t previous_priority;

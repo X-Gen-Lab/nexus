@@ -12,9 +12,51 @@ from tools.configure import selected_contracts
 FIXTURES = gate.ROOT / "tests/integration/assemblies"
 ADC = FIXTURES / "stm32f1_adc"
 PROFILE = ADC / "f103rb-trigger-dma.toml"
+CIRCULAR = ADC / "f103rb-continuous.toml"
+INJECTED = ADC / "f103rb-injected.toml"
 
 
 class F103AdcTriggerConfigurationTests(unittest.TestCase):
+    def test_software_injected_pair_owns_both_pads_without_timer_or_dma(self):
+        configuration = gate.resolve_ir(INJECTED)
+        face, = configuration.controllers
+        self.assertEqual((face.mode, face.dma, face.options.channels),
+                         ("injected-shot", (), (0, 1)))
+        self.assertEqual({claim.key for claim in configuration.claims
+                          if claim.owner == "injected"},
+                         {"pin:PA0", "pin:PA1", "controller:ADC1", "irq:ADC1_2"})
+        self.assertFalse(configuration.trigger_plan.edges)
+        caps, = selected_contracts.for_configuration(configuration)
+        self.assertEqual((caps.features, caps.max_transfer_units),
+                         (("POLLING",), 2))
+
+    def test_circular_capture_selects_software_staging_and_exact_hardware(self):
+        result = gate.resolve_ir(CIRCULAR)
+        face, = result.controllers
+        self.assertEqual((face.mode, face.dma, face.options.channels),
+                         ("circular-trigger-dma", ("DMA1:channel1",), (0, 1)))
+        dma, = face.integration.dma_bindings
+        self.assertEqual(dma.handler, "DMA1_Channel1_IRQHandler")
+        self.assertIn("controller:TIM3:update:ADC1",
+                      {edge.route for edge in result.trigger_plan.edges})
+        caps, = selected_contracts.for_configuration(result)
+        self.assertEqual(caps.continuity, "circular_staging")
+        self.assertEqual(caps.max_transfer_units, 16)
+
+    def test_circular_rejects_wrong_trigger_order_and_missing_irq(self):
+        text = CIRCULAR.read_text().replace(
+            'board_package = "board"', f'board_package = "{ADC / "board"}"')
+        cases = ((text.replace("tim3-trgo", "tim1-ch1"), "reviewed independently"),
+                 (text.replace("[0, 1]", "[1, 0]"), "in order"),
+                 (text.replace("irq = { priority = 5 }", ""), "IRQ priority"))
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "circular.toml"
+            for contents, reason in cases:
+                with self.subTest(reason=reason), self.assertRaisesRegex(
+                        gate.ConfigurationError, reason):
+                    path.write_text(contents)
+                    gate.resolve_ir(path)
+
     def test_exact_single_frame_claims_dma_channel_and_trigger(self):
         result = gate.resolve_ir(PROFILE)
         adc, = result.controllers

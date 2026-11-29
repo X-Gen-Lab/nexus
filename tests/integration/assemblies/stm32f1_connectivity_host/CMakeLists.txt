@@ -18,7 +18,7 @@ find_package(Nexus CONFIG REQUIRED)
 nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
 get_target_property(fixture_source Nexus::Config NEXUS_SOURCE_DIR)
 if(TARGET Nexus::STUSBHost)
-    nexus_add_firmware(nexus_f1_connectivity_host SOURCES st_main.c)
+    nexus_add_firmware(nexus_f1_connectivity_host SOURCES st_main.c st_echo.c)
     target_include_directories(
         nexus_f1_connectivity_host
         PRIVATE "${fixture_source}/components/protocols/st_usb/private"

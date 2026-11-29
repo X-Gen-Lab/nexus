@@ -103,16 +103,17 @@ class StUsbHostStack : public testing::Test {
                 return NX_SUCCESS;
             }));
     }
-    void Start() {
+    void Start(USBH_ClassTypeDef* selected = nullptr,
+               void (*observer)(USBH_HandleTypeDef*, uint8_t) = nullptr) {
         EXPECT_CALL(transport, State(_)).WillOnce(Invoke([](auto* out) {
             *out = nx_usb_host_state_t{};
             out->started = true;
             return NX_SUCCESS;
         }));
         EXPECT_CALL(transport, Vbus(true)).WillOnce(Return(NX_SUCCESS));
-        ASSERT_EQ(
-            nx_st_usb_host_stack_initialize(&stack, &config, nullptr, nullptr),
-            NX_SUCCESS);
+        ASSERT_EQ(nx_st_usb_host_stack_initialize(&stack, &config, selected,
+                                                  observer),
+                  NX_SUCCESS);
     }
     void Step() {
         EXPECT_CALL(transport, Service()).WillOnce(Return(NX_SUCCESS));
@@ -517,6 +518,35 @@ TEST_F(StUsbHostStack, MissingRequiredClassCallbackRejectsBeforeAnyEffect) {
         if (stack.config != nullptr)
             return;
     }
+}
+
+TEST_F(StUsbHostStack, OfficialCoreActivatesClassWithoutEventObserver) {
+    USBH_ClassTypeDef record{};
+    record.Name = "test class";
+    record.ClassCode = 0xFFU;
+    record.Init = record.DeInit = record.Requests =
+        record.BgndProcess = [](USBH_HandleTypeDef*) { return USBH_OK; };
+    Start(&record);
+    stack.middleware.device.CfgDesc.Itf_Desc[0].bInterfaceClass = 0xFFU;
+    stack.middleware.gState = HOST_CHECK_CLASS;
+    Step();
+    EXPECT_EQ(stack.middleware.gState, HOST_CLASS_REQUEST);
+    EXPECT_EQ(stack.middleware.pActiveClass, &stack.selected_class);
+    Step();
+    EXPECT_EQ(stack.middleware.gState, HOST_CLASS);
+}
+
+TEST_F(StUsbHostStack, OfficialCoreAdvancesClassTimerWithoutSofObserver) {
+    USBH_ClassTypeDef record{};
+    record.ClassCode = 0xFFU;
+    record.Init = record.DeInit = record.Requests =
+        record.BgndProcess = [](USBH_HandleTypeDef*) { return USBH_OK; };
+    Start(&record, [](USBH_HandleTypeDef*, uint8_t) {});
+    stack.middleware.pActiveClass = &stack.selected_class;
+    stack.middleware.gState = HOST_CLASS;
+    ASSERT_EQ(nx_native_clock_advance(1000U), NX_SUCCESS);
+    Step();
+    EXPECT_EQ(stack.middleware.Timer, 1U);
 }
 
 TEST_F(StUsbHostStack, IsochronousPacketsAlwaysUseDataZero) {

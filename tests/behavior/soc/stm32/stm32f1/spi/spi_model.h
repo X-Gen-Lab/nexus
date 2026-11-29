@@ -15,6 +15,16 @@ void nx_spi_model_bsrr(GPIO_TypeDef* reg, uint32_t value);
 uint32_t nx_spi_model_status(SPI_TypeDef* reg);
 void nx_spi_model_send(SPI_TypeDef* reg, uint16_t value, uint8_t bits);
 uint16_t nx_spi_model_receive(SPI_TypeDef* reg, uint8_t bits);
+#if defined(STM32F103xB)
+bool nx_spi_model_irq_enabled(IRQn_Type irq);
+bool nx_spi_model_irq_pending(IRQn_Type irq);
+bool nx_spi_model_irq_active(IRQn_Type irq);
+uint32_t nx_spi_model_irq_priority(IRQn_Type irq);
+void nx_spi_model_irq_priority_set(IRQn_Type irq, uint32_t priority);
+void nx_spi_model_irq_enable(IRQn_Type irq);
+void nx_spi_model_irq_disable(IRQn_Type irq);
+void nx_spi_model_irq_clear(IRQn_Type irq);
+#endif
 #ifdef __cplusplus
 }
 #endif
@@ -26,4 +36,14 @@ uint16_t nx_spi_model_receive(SPI_TypeDef* reg, uint8_t bits);
 #define NX_STM32F1_SPI_SEND(reg, value, bits)                                  \
     nx_spi_model_send((reg), (value), (bits))
 #define NX_STM32F1_SPI_RECEIVE(reg, bits) nx_spi_model_receive((reg), (bits))
+#if defined(STM32F103xB)
+#define NX_STM32F1_IRQ_ENABLED      nx_spi_model_irq_enabled
+#define NX_STM32F1_IRQ_PENDING      nx_spi_model_irq_pending
+#define NX_STM32F1_IRQ_ACTIVE       nx_spi_model_irq_active
+#define NX_STM32F1_IRQ_PRIORITY     nx_spi_model_irq_priority
+#define NX_STM32F1_IRQ_SET_PRIORITY nx_spi_model_irq_priority_set
+#define NX_STM32F1_IRQ_ENABLE       nx_spi_model_irq_enable
+#define NX_STM32F1_IRQ_DISABLE      nx_spi_model_irq_disable
+#define NX_STM32F1_IRQ_CLEAR        nx_spi_model_irq_clear
+#endif
 #endif

@@ -22,52 +22,7 @@
             "type": "nx_stm32f1_spi_config_t",
             "const": true,
             "value": {
-              "record": [
-                [
-                  "registers",
-                  {
-                    "source": "item.controller",
-                    "as": "symbol"
-                  }
-                ],
-                [
-                  "gpio",
-                  {
-                    "source": "selected.constants.spi.endpoints.0.cs.registers",
-                    "as": "symbol"
-                  }
-                ],
-                [
-                  "clock_hz",
-                  {
-                    "source": "selected.clock_hz"
-                  }
-                ],
-                [
-                  "sck",
-                  {
-                    "source": "selected.named_pads.sck.number"
-                  }
-                ],
-                [
-                  "miso",
-                  {
-                    "source": "selected.named_pads.miso.number"
-                  }
-                ],
-                [
-                  "mosi",
-                  {
-                    "source": "selected.named_pads.mosi.number"
-                  }
-                ],
-                [
-                  "cs",
-                  {
-                    "source": "selected.constants.spi.endpoints.0.cs.number"
-                  }
-                ]
-              ]
+              "use": "f1-spi-pin-config"
             }
           }
         ],
@@ -127,46 +82,7 @@
                   "type": "nx_stm32f1_spi_endpoint_t",
                   "const": false,
                   "value": {
-                    "record": [
-                      [
-                        "port",
-                        {
-                          "ref": "controller",
-                          "as": "address"
-                        }
-                      ],
-                      [
-                        "cs_gpio",
-                        {
-                          "source": "item.binding.cs.registers",
-                          "as": "symbol"
-                        }
-                      ],
-                      [
-                        "max_hz",
-                        {
-                          "source": "item.child.options.max_hz"
-                        }
-                      ],
-                      [
-                        "cs_pin",
-                        {
-                          "source": "item.binding.cs.number"
-                        }
-                      ],
-                      [
-                        "mode",
-                        {
-                          "source": "item.child.options.mode"
-                        }
-                      ],
-                      [
-                        "lsb_first",
-                        {
-                          "source": "item.child.options.lsb_first"
-                        }
-                      ]
-                    ]
+                    "use": "f1-spi-child-wiring"
                   }
                 }
               ],
@@ -624,6 +540,142 @@
           "drivers/spi/spi_dma_sequence_backend.h"
         ]
       }
+    },
+    {
+      "kind": "spi",
+      "mode": "irq-transfer",
+      "implementation": "spi_irq",
+      "controllers": [
+        "SPI2"
+      ],
+      "headers": [
+        "drivers/spi/spi_irq.h"
+      ],
+      "limits": {
+        "max_hz": [
+          31250,
+          1000000
+        ],
+        "irq_priority": [
+          5,
+          5
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_stm32f1_spi_irq_t",
+        "ops": "nx_stm32f1_spi_irq_ops",
+        "declarations": [
+          {
+            "role": "spi_config",
+            "type": "nx_stm32f1_spi_config_t",
+            "const": true,
+            "value": {
+              "use": "f1-spi-pin-config"
+            }
+          }
+        ],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_stm32f1_spi_irq_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "spi_config",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_stm32f1_spi_irq_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "spi_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_spi_irq_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "child_groups": {
+          "limit": 1,
+          "bindings": "selected.constants.spi.endpoint_bindings",
+          "cases": {
+            "spi-endpoint": {
+              "parents": {
+                "controller": "port"
+              },
+              "declarations": [
+                {
+                  "role": "endpoint",
+                  "type": "nx_stm32f1_spi_irq_endpoint_t",
+                  "const": false,
+                  "value": {
+                    "use": "f1-spi-child-wiring"
+                  }
+                }
+              ],
+              "calls": {
+                "prepare": [],
+                "close": []
+              },
+              "face": {
+                "type": "nx_spi_endpoint_t",
+                "ops": "nx_stm32f1_spi_irq_endpoint_ops",
+                "context": {
+                  "ref": "endpoint",
+                  "as": "address"
+                }
+              }
+            }
+          }
+        },
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 1,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_stm32f1_spi_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ]
+      }
     }
   ],
   "static_fragments": {
@@ -818,6 +870,98 @@
           }
         }
       ]
+    },
+    "values": {
+      "f1-spi-pin-config": {
+        "record": [
+          [
+            "registers",
+            {
+              "source": "item.controller",
+              "as": "symbol"
+            }
+          ],
+          [
+            "gpio",
+            {
+              "source": "selected.constants.spi.endpoints.0.cs.registers",
+              "as": "symbol"
+            }
+          ],
+          [
+            "clock_hz",
+            {
+              "source": "selected.clock_hz"
+            }
+          ],
+          [
+            "sck",
+            {
+              "source": "selected.named_pads.sck.number"
+            }
+          ],
+          [
+            "miso",
+            {
+              "source": "selected.named_pads.miso.number"
+            }
+          ],
+          [
+            "mosi",
+            {
+              "source": "selected.named_pads.mosi.number"
+            }
+          ],
+          [
+            "cs",
+            {
+              "source": "selected.constants.spi.endpoints.0.cs.number"
+            }
+          ]
+        ]
+      },
+      "f1-spi-child-wiring": {
+        "record": [
+          [
+            "port",
+            {
+              "ref": "controller",
+              "as": "address"
+            }
+          ],
+          [
+            "cs_gpio",
+            {
+              "source": "item.binding.cs.registers",
+              "as": "symbol"
+            }
+          ],
+          [
+            "max_hz",
+            {
+              "source": "item.child.options.max_hz"
+            }
+          ],
+          [
+            "cs_pin",
+            {
+              "source": "item.binding.cs.number"
+            }
+          ],
+          [
+            "mode",
+            {
+              "source": "item.child.options.mode"
+            }
+          ],
+          [
+            "lsb_first",
+            {
+              "source": "item.child.options.lsb_first"
+            }
+          ]
+        ]
+      }
     }
   }
 }

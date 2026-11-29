@@ -1,6 +1,6 @@
 /**
  * \file            uart_rx_dma.c
- * \brief           F103 USART2 finite byte blocks on DMA1 Channel 6
+ * \brief           F103 USART2 byte blocks on DMA1 Channel 6
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-28
@@ -184,6 +184,77 @@ static bool retire_sources(bool shared_vector) {
            clear_lane_addresses(DMA1_Channel6);
 }
 
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+/** \brief A sticky opposite flag detects a wrap even if CNDTR repeats. */
+static bool readable_half(uint32_t event) {
+    const size_t remaining = DMA1_Channel6->CNDTR;
+    const bool phase =
+        event == DMA_ISR_HTIF6
+            ? remaining != 0U && remaining <= NX_STM32F1_UART_DMA_HALF_BYTES
+            : remaining > NX_STM32F1_UART_DMA_HALF_BYTES &&
+                  remaining <= 2U * NX_STM32F1_UART_DMA_HALF_BYTES;
+    return phase && (NX_STM32F1_UART_STATUS(USART2) & UART_ERRORS) == 0U &&
+           (DMA1->ISR & DMA_EVENTS) == event;
+}
+
+/** \brief Preserve every consumer loan when the circular phase is lost. */
+static void stop_on_gap(nx_stm32f1_uart_rx_engine_t* state,
+                        bool shared_vector) {
+    if (!state->fault)
+        nx_stream_note_loss(state->stream, 1U);
+    state->fault = true;
+    state->pending = true;
+    (void)nx_stream_stop(state->stream);
+    if (source_clocks())
+        (void)detach(state, shared_vector);
+}
+
+static bool publish_half(nx_stm32f1_uart_rx_engine_t* state, uint32_t event) {
+    nx_stream_fill_t fill;
+    if (!readable_half(event) || !nx_stream_can_reserve(state->stream) ||
+        nx_stream_reserve(state->stream, &fill) != NX_SUCCESS)
+        return false;
+
+    /* DMA writes only the staging buffer. Copy before exposing the CPU block.
+     */
+    const volatile uint8_t* source =
+        state->staging +
+        (event == DMA_ISR_HTIF6 ? 0U : NX_STM32F1_UART_DMA_HALF_BYTES);
+    nx_arch_dmb();
+    for (size_t i = 0U; i < NX_STM32F1_UART_DMA_HALF_BYTES; ++i)
+        fill.data[i] = source[i];
+    nx_arch_dmb();
+    if (readable_half(event)) {
+        /* ISR and IFCR lane flags share bit positions, excluding GIF. */
+        NX_STM32F1_WRITE(&DMA1->IFCR, event);
+        nx_arch_dsb();
+        if ((DMA1->ISR & event) == 0U &&
+            nx_stream_publish(state->stream, &fill,
+                              NX_STM32F1_UART_DMA_HALF_BYTES,
+                              0U) == NX_SUCCESS) {
+            state->boundary =
+                event == DMA_ISR_HTIF6 ? DMA_ISR_TCIF6 : DMA_ISR_HTIF6;
+            return true;
+        }
+    }
+    (void)nx_stream_abort(state->stream, &fill, true);
+    return false;
+}
+
+static void observe_boundary(nx_stm32f1_uart_rx_engine_t* state,
+                             bool shared_vector) {
+    if (state->pending || state->stream == NULL || state->stream->stopping ||
+        !source_clocks())
+        return;
+    const uint32_t status = NX_STM32F1_UART_STATUS(USART2);
+    const uint32_t events = DMA1->ISR & DMA_EVENTS;
+    if ((status & UART_ERRORS) == 0U && events == 0U)
+        return;
+    if ((status & UART_ERRORS) != 0U || events != state->boundary ||
+        !publish_half(state, events))
+        stop_on_gap(state, shared_vector);
+}
+#else
 static void observe_boundary(nx_stm32f1_uart_rx_engine_t* state,
                              bool shared_vector) {
     if (state->pending || state->fill.data == NULL || !source_clocks())
@@ -200,8 +271,9 @@ static void observe_boundary(nx_stm32f1_uart_rx_engine_t* state,
     state->pending = true;
     (void)detach(state, shared_vector);
 }
+#endif
 
-/** \brief IRQ only retires hardware and records facts, task publishes. */
+/** \brief Record a finite boundary or publish a copied circular half. */
 RX_ENGINE void nx_stm32f1_uart_rx_engine_irq(nx_stm32f1_uart_rx_engine_t* state,
                                              bool shared_vector) {
     if (state == NULL || !state->live)
@@ -221,21 +293,29 @@ static nx_result_t finish(nx_stm32f1_uart_rx_engine_t* state,
         NX_STM32F1_IRQ_ACTIVE(USART2_IRQn))
         return NX_ERROR_BUSY;
 
+#if !defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
     const uint32_t dma = DMA1->ISR;
     const size_t remaining = DMA1_Channel6->CNDTR;
+#endif
     USART_TypeDef* uart = USART2;
     const uint32_t status = NX_STM32F1_UART_STATUS(uart);
     if ((status & UART_FACTS) != 0U)
         (void)NX_STM32F1_UART_RECEIVE(uart);
+#if !defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
     state->fault = state->fault ||
                    (status & (UART_ERRORS | USART_SR_RXNE)) != 0U ||
                    (dma & DMA_ISR_TEIF6) != 0U ||
                    ((dma & DMA_ISR_TCIF6) != 0U && remaining != 0U) ||
                    remaining > state->fill.capacity;
+#endif
     if ((NX_STM32F1_UART_STATUS(uart) & UART_FACTS) != 0U ||
         !retire_sources(shared_vector))
         return NX_ERROR_BUSY;
 
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+    state->pending = false;
+    return NX_SUCCESS;
+#else
     nx_result_t result;
     if (state->fault || remaining == state->fill.capacity) {
         result = nx_stream_abort(state->stream, &state->fill, true);
@@ -253,9 +333,10 @@ static nx_result_t finish(nx_stm32f1_uart_rx_engine_t* state,
         state->boundary = 0U;
     }
     return result;
+#endif
 }
 
-/** \brief Reversible arm prepares one NORMAL byte DMA target. */
+/** \brief Reversibly arm the selected DMA target before enabling USART RX. */
 static bool arm(const nx_stm32f1_uart_rx_engine_t* state, bool shared_vector) {
     DMA_Channel_TypeDef* lane = DMA1_Channel6;
     USART_TypeDef* uart = USART2;
@@ -268,12 +349,21 @@ static bool arm(const nx_stm32f1_uart_rx_engine_t* state, bool shared_vector) {
         return false;
 
     const uint32_t peripheral = (uint32_t)(uintptr_t)&uart->DR;
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+    const uint32_t memory = (uint32_t)(uintptr_t)state->staging;
+    const uint32_t count = (uint32_t)sizeof(state->staging);
+    const uint32_t mode = DMA_MODE | DMA_CCR_CIRC | DMA_CCR_HTIE;
+    const uint32_t receive = USART_CR1_RE;
+#else
     const uint32_t memory = (uint32_t)(uintptr_t)state->fill.data;
     const uint32_t count = (uint32_t)state->fill.capacity;
+    const uint32_t mode = DMA_MODE;
+    const uint32_t receive = UART_IRQ_CONTROL;
+#endif
     if (!nx_stm32f1_write_masked(&lane->CPAR, UINT32_MAX, peripheral) ||
         !nx_stm32f1_write_masked(&lane->CMAR, UINT32_MAX, memory) ||
         !nx_stm32f1_write_masked(&lane->CNDTR, UINT16_MAX, count) ||
-        !nx_stm32f1_write_masked(&lane->CCR, UINT16_MAX, DMA_MODE | DMA_CCR_EN))
+        !nx_stm32f1_write_masked(&lane->CCR, UINT16_MAX, mode | DMA_CCR_EN))
         return false;
     NX_STM32F1_IRQ_ENABLE(DMA1_Channel6_IRQn);
     if (!shared_vector)
@@ -283,10 +373,10 @@ static bool arm(const nx_stm32f1_uart_rx_engine_t* state, bool shared_vector) {
            NX_STM32F1_IRQ_ENABLED(USART2_IRQn) &&
            nx_stm32f1_write_masked(&uart->CR3, UART_DMA_CONTROL,
                                    UART_DMA_CONTROL) &&
-           nx_stm32f1_write_masked(&uart->CR1, UART_IRQ_CONTROL,
-                                   UART_IRQ_CONTROL);
+           nx_stm32f1_write_masked(&uart->CR1, UART_IRQ_CONTROL, receive);
 }
 
+#if !defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
 static nx_result_t reserve(nx_stm32f1_uart_rx_engine_t* state,
                            bool shared_vector) {
     nx_result_t result = nx_stream_reserve(state->stream, &state->fill);
@@ -301,6 +391,7 @@ static nx_result_t reserve(nx_stm32f1_uart_rx_engine_t* state,
     }
     return NX_SUCCESS;
 }
+#endif
 
 #if defined(NEXUS_STM32F1_UART_DUPLEX)
 /** \brief A whole receive pool remains reserved, including consumer loans. */
@@ -349,6 +440,10 @@ static nx_result_t validate_stream(const nx_stm32f1_uart_rx_storage_t* storage,
         return NX_ERROR_BUSY;
     for (size_t i = 0U; i < stream->count; ++i) {
         const nx_stream_slot_t* slot = &stream->slots[i];
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+        if (slot->capacity < NX_STM32F1_UART_DMA_HALF_BYTES)
+            return NX_ERROR_INVALID;
+#endif
         if (slot->capacity > UINT16_MAX ||
             !independent(storage, slot->data, slot->capacity))
             return NX_ERROR_INVALID;
@@ -381,6 +476,13 @@ RX_ENGINE nx_result_t nx_stm32f1_uart_rx_engine_start(
     const nx_result_t valid = validate_stream(storage, stream);
     if (valid != NX_SUCCESS)
         return valid;
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+    const nx_result_t region = nx_dma_buffer_validate(
+        storage->regions, storage->region_count, state->staging,
+        sizeof(state->staging), 1U, NX_DMA_FROM_DEVICE);
+    if (region != NX_SUCCESS)
+        return region;
+#endif
     const nx_arch_irq_state_t guard = nx_arch_irq_save();
 #if defined(NEXUS_STM32F1_UART_DUPLEX)
     /* Recheck shared shutdown facts after the unmasked span walk. */
@@ -391,9 +493,17 @@ RX_ENGINE nx_result_t nx_stm32f1_uart_rx_engine_start(
     }
 #endif
     state->stream = stream;
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+    state->boundary = DMA_ISR_HTIF6;
+    state->fault = false;
+    if (!arm(state, shared_vector))
+        stop_on_gap(state, shared_vector);
+    const nx_result_t admitted = NX_SUCCESS;
+#else
     const nx_result_t admitted = reserve(state, shared_vector);
     if (admitted != NX_SUCCESS)
         state->stream = NULL;
+#endif
     nx_arch_irq_restore(guard);
     return admitted;
 }
@@ -413,10 +523,14 @@ nx_stm32f1_uart_rx_engine_service(nx_stm32f1_uart_rx_engine_t* state,
     (void)peer_closing;
 #endif
     observe_boundary(state, shared_vector);
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+    (void)finish(state, shared_vector);
+#else
     if (finish(state, shared_vector) == NX_SUCCESS &&
         state->fill.data == NULL && !state->closing &&
         nx_stream_can_reserve(state->stream))
         (void)reserve(state, shared_vector);
+#endif
     nx_arch_irq_restore(guard);
 }
 
@@ -428,10 +542,15 @@ RX_ENGINE nx_result_t nx_stm32f1_uart_rx_engine_stop(
         return NX_SUCCESS;
     const nx_arch_irq_state_t guard = nx_arch_irq_save();
     (void)nx_stream_stop(state->stream);
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+    /* The public block mode publishes complete halves only. */
+    state->pending = true;
+#else
     if (state->fill.data != NULL) {
         observe_boundary(state, shared_vector);
         state->pending = true;
     }
+#endif
     nx_result_t result = finish(state, shared_vector);
     if (result == NX_SUCCESS) {
         result = nx_stream_stop(state->stream);

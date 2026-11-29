@@ -121,14 +121,31 @@ class UsbPmaConfigurationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     gate.resolve_ir(self.assembly)
 
-    def test_ep1_bulk_is_not_admitted_by_f102_pma(self):
-        content = (FIXTURE / "f102rb.toml").read_text().replace(
-            'board_package = "f102rb-board"',
-            'board_package = ' + json.dumps(str(FIXTURE / "f102rb-board")))
-        self.assembly.write_text(
-            content.replace('mode = "device-pma"', 'mode = "device-pma-bulk"'))
-        with self.assertRaisesRegex(ValueError, "mode"):
-            gate.resolve_ir(self.assembly)
+    def test_f102_pma_data_pair_keeps_its_independent_lp_source(self):
+        variants = (("bulk", "BULK"), ("interrupt", "INTERRUPT"),
+                    ("st-device", "BULK"))
+        for name, transfer in variants:
+            with self.subTest(variant=name):
+                fixture = FIXTURE / ("f102rb-" + name + ".toml")
+                ir = gate.resolve_ir(fixture)
+                options = ir.controllers[0].options
+                self.assertIsInstance(options, UsbPmaEp1DeviceOptions)
+                self.assertEqual((options.ep1_layout.tx_offset,
+                                  options.ep1_layout.rx_offset), (192, 256))
+                claims = {claim.key for claim in ir.claims}
+                self.assertTrue({"memory:usb-pma", "irq:USB_LP"} <= claims)
+                self.assertNotIn("memory:usb-can-pma", claims)
+                self.assertEqual({(item.options.direction, item.options.transfer)
+                                  for item in ir.devices if item.options.number == 1},
+                                 {("in", transfer.lower()), ("out", transfer.lower())})
+                out = self.directory / name
+                gate.configure(fixture, out)
+                source = (out / "bindings.c").read_text()
+                self.assertIn("USB_LP_IRQHandler", source)
+                self.assertNotIn("USB_LP_CAN1_RX0_IRQHandler", source)
+                self.assertIn(".ep1_type = USB_EP_" + transfer, source)
+                self.assertEqual("NX_USB_PROFILE_PACKET_MEMORY" in source,
+                                 name == "st-device")
 
     def test_interrupt_pair_projects_the_exact_hardware_type_without_fifo(self):
         fixture = FIXTURE / "f103rb-interrupt.toml"

@@ -412,8 +412,9 @@ TEST_F(ConnectivityHostTest, BulkNakWaitsForHaltAndReusesTheApplicationPid) {
 
 } /* namespace */
 
-#if defined(NX_STM32F1_USB_HOST_CORE)
+#if defined(NX_STM32F1_USB_HOST_CORE) || defined(NX_TEST_F1_ST_HOST_BULK)
 extern "C" {
+#include "st_echo.h"
 #include "usb_host_stack.h"
 #include "usbh_ioreq.h"
 #include "usbh_pipes.h"
@@ -430,8 +431,9 @@ nx_result_t fixed_vbus(void* context, bool enabled_now) {
 
 struct EnumerationStack {
     nx_st_usb_host_stack_t state{};
-    std::array<nx_st_usb_host_slot_t, 2U> slots{};
-    alignas(4) std::array<std::array<uint8_t, 64U>, 2U> staging{};
+    std::array<nx_st_usb_host_slot_t, NX_STM32F1_USB_HOST_VIEWS> slots{};
+    alignas(4) std::array<std::array<uint8_t, 64U>,
+                          NX_STM32F1_USB_HOST_VIEWS> staging{};
     unsigned removed = 0U;
     unsigned restarts = 0U;
     nx_stm32_usb_host_t* host;
@@ -449,8 +451,8 @@ struct EnumerationStack {
         }
     }
 
-    nx_result_t begin() {
-        return nx_st_usb_host_stack_initialize(&state, &config, nullptr,
+    nx_result_t begin(USBH_ClassTypeDef* selected_class = nullptr) {
+        return nx_st_usb_host_stack_initialize(&state, &config, selected_class,
                                                nullptr);
     }
 
@@ -483,6 +485,69 @@ TEST_F(ConnectivityHostTest, StCoreAttachKeepsBothControlDirectionsOpen) {
     EXPECT_TRUE(selected.slots[out].configured);
     EXPECT_EQ(nx_st_usb_host_stack_close(&stack), NX_SUCCESS);
 }
+
+#if defined(NX_TEST_F1_ST_HOST_BULK)
+TEST_F(ConnectivityHostTest, StCoreRunsStaticBulkClassOnOneWireChannel) {
+    start();
+    EnumerationStack selected(face, 100000U);
+    nx_test_st_host_echo_t echo{};
+    USBH_ClassTypeDef echo_class = nx_test_st_host_echo(&echo);
+    ASSERT_EQ(selected.begin(&echo_class), NX_SUCCESS);
+    auto& stack = selected.state;
+    auto& middleware = stack.middleware;
+    ASSERT_EQ(USBH_AllocPipe(&middleware, 0x00U), 0U);
+    ASSERT_EQ(USBH_AllocPipe(&middleware, 0x80U), 1U);
+    middleware.gState = HOST_CHECK_CLASS;
+    middleware.device.address = USBH_DEVICE_ADDRESS;
+    middleware.device.speed = USBH_SPEED_FULL;
+    middleware.device.CfgDesc.bNumInterfaces = 1U;
+    auto& interface = middleware.device.CfgDesc.Itf_Desc[0];
+    interface.bInterfaceClass = 0xFFU;
+    interface.bNumEndpoints = 2U;
+    auto& in = interface.Ep_Desc[0];
+    in.bEndpointAddress = 0x81U;
+    in.bmAttributes = USBH_EP_BULK;
+    in.wMaxPacketSize = 64U;
+    auto& out = interface.Ep_Desc[1];
+    out = in;
+    out.bEndpointAddress = 0x01U;
+
+    ASSERT_EQ(nx_st_usb_host_stack_step(&stack), NX_SUCCESS);
+    ASSERT_EQ(middleware.gState, HOST_CLASS_REQUEST);
+    EXPECT_EQ(echo.pipes[0], 2U);
+    EXPECT_EQ(echo.pipes[1], 3U);
+    ASSERT_EQ(nx_st_usb_host_stack_step(&stack), NX_SUCCESS);
+    ASSERT_EQ(middleware.gState, HOST_CLASS);
+    ASSERT_EQ(nx_st_usb_host_stack_step(&stack), NX_SUCCESS);
+    ASSERT_EQ(channel.request, &selected.slots[2].request);
+    ASSERT_EQ(host.hal.Init.Host_channels, 1U);
+    auto& physical = host.hal.hc[0];
+    EXPECT_EQ(physical.ep_is_in, 0U);
+    EXPECT_EQ(physical.data_pid, HC_PID_DATA0);
+    ASSERT_NE(physical.xfer_buff, nullptr);
+    EXPECT_EQ(physical.xfer_buff[0], 0x5AU);
+    physical.xfer_count = 1U;
+    channel_regs().HCINT = USB_OTG_HCINT_XFRC;
+    nx_stm32_usb_host_irq(&host);
+
+    ASSERT_EQ(nx_st_usb_host_stack_step(&stack), NX_SUCCESS);
+    ASSERT_EQ(nx_st_usb_host_stack_step(&stack), NX_SUCCESS);
+    ASSERT_EQ(channel.request, &selected.slots[3].request);
+    EXPECT_EQ(physical.ep_is_in, 1U);
+    EXPECT_EQ(physical.data_pid, HC_PID_DATA0);
+    ASSERT_NE(physical.xfer_buff, nullptr);
+    physical.xfer_buff[0] = 0x5AU;
+    physical.xfer_count = 1U;
+    channel_regs().HCINT = USB_OTG_HCINT_XFRC;
+    nx_stm32_usb_host_irq(&host);
+
+    ASSERT_EQ(nx_st_usb_host_stack_step(&stack), NX_SUCCESS);
+    EXPECT_EQ(echo.result, NX_SUCCESS);
+    EXPECT_EQ(nx_st_usb_host_stack_close(&stack), NX_SUCCESS);
+    EXPECT_EQ(echo.opened, 0U);
+    EXPECT_EQ(selected.removed, 1U);
+}
+#endif
 
 #if defined(NX_STM32F1_USB_HOST_CORE)
 TEST_F(ConnectivityHostTest, StCoreEnumeratesWithOnePhysicalChannel) {

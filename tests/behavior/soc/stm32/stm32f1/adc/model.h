@@ -26,6 +26,17 @@ extern DMA_Channel_TypeDef f103_adc_model_lane;
 uint32_t f103_adc_model_read(const volatile uint32_t* reg);
 void f103_adc_model_write(volatile uint32_t* reg, uint32_t value);
 bool f103_adc_model_irq_idle(void);
+#if defined(NX_STM32F1_ADC_CONTINUOUS)
+bool f103_adc_model_GetEnableIRQ(IRQn_Type irq);
+bool f103_adc_model_GetPendingIRQ(IRQn_Type irq);
+bool f103_adc_model_GetActive(IRQn_Type irq);
+uint32_t f103_adc_model_GetPriority(IRQn_Type irq);
+void f103_adc_model_SetPriority(IRQn_Type irq, uint32_t priority);
+void f103_adc_model_EnableIRQ(IRQn_Type irq);
+void f103_adc_model_DisableIRQ(IRQn_Type irq);
+void f103_adc_model_ClearPendingIRQ(IRQn_Type irq);
+#define NX_STM32F1_ADC_NVIC(name) f103_adc_model_##name
+#endif
 #if defined(STM32F103xE)
 bool f103_adc_model_poll_irq_idle(IRQn_Type irq);
 #endif

@@ -20,3 +20,13 @@ GPIOA、IRQ38 和 APB1 门控。软件用例选择 HSI8 和 8N1。
 选定的是异步字节 IRQ 模式。ES096 §2.3.5 中的 USART3 同步 CK 涉及 PB12 与
 SPI2 NSS，本装配不配置该引脚和线路模式。外部串口电气连接、波特率误差及
 实际接收仍待硬件验证。
+
+## F103ZE UART4 软件接线参考
+
+`f103ze-uart4.toml` 复用同一应用装配 UART4 和 USART2。UART4 固定由 APB1
+驱动，IRQ52，PC10 为 TX、PC11 为 RX，接外部 3.3 V 串口。固定路由没有
+AFIO 重映射位。两个端口具有独立 IRQ、GPIO 和静态接收存储。
+
+参考选择 HSI8、57,600 Bd、8N1 和字节 IRQ。ES0340 §2.3.8 说明 UART4_TX 与
+SDIO_D2 在一位总线模式也有冲突。配置要求 UART4 和 SDIO 独占 PC10。实板
+接线、电气与实际波特率尚未验证。

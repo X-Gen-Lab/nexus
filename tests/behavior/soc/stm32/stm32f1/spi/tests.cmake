@@ -5,8 +5,10 @@ foreach(family IN ITEMS stm32f103 stm32f107)
     set(target "${family}_spi_contracts")
     if(family STREQUAL "stm32f107")
         set(selector STM32F107xC)
+        set(irq_source)
     else()
         set(selector STM32F103xB)
+        set(irq_source "${f1_spi_dir}/drivers/spi/spi_irq.c")
     endif()
     nexus_google_test(
         ${target}
@@ -14,6 +16,7 @@ foreach(family IN ITEMS stm32f103 stm32f107)
             "${CMAKE_CURRENT_LIST_DIR}/spi_test.cpp"
             "${f1_spi_dir}/drivers/gpio/gpio.c"
             "${f1_spi_dir}/drivers/spi/spi.c"
+            ${irq_source}
         INCLUDES "${f1_spi_dir}" "${NEXUS_SOURCE_DIR}/io/private"
         LIBRARIES Nexus::Arch Nexus::Core Nexus::IOSPI
     )

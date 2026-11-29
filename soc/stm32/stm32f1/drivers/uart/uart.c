@@ -231,6 +231,16 @@ static bool uses_usart3(const nx_stm32f1_uart_config_t* config) {
 #endif
 }
 
+/** \brief Compile the fixed PC10/PC11 route only when selected. */
+static bool uses_uart4(const nx_stm32f1_uart_config_t* config) {
+#ifdef NEXUS_STM32F1_UART4
+    return config->registers == UART4;
+#else
+    (void)config;
+    return false;
+#endif
+}
+
 /** \brief Resolve the fixed RCC enable field from the admitted instance. */
 static volatile uint32_t* uart_gate(const nx_stm32f1_uart_config_t* config,
                                     uint32_t* mask) {
@@ -242,6 +252,11 @@ static volatile uint32_t* uart_gate(const nx_stm32f1_uart_config_t* config,
     *mask = uses_usart3(config) ? RCC_APB1ENR_USART3EN : RCC_APB1ENR_USART2EN;
 #else
     *mask = RCC_APB1ENR_USART2EN;
+#endif
+#ifdef NEXUS_STM32F1_UART4
+    if (uses_uart4(config)) {
+        *mask = RCC_APB1ENR_UART4EN;
+    }
 #endif
     return &RCC->APB1ENR;
 }
@@ -255,12 +270,21 @@ nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
     const bool remap = uses_remap(config);
     const bool first = uses_usart1(config);
     const bool third = uses_usart3(config);
-    GPIO_TypeDef* const bank = third ? GPIOB : GPIOA;
-    const unsigned rx = third ? 11U : first ? 10U : 3U;
-    const unsigned tx = third ? 10U : first ? 9U : 2U;
+    const bool fourth = uses_uart4(config);
+    GPIO_TypeDef* const bank = fourth ? GPIOC : third ? GPIOB : GPIOA;
+    const unsigned rx = third || fourth ? 11U : first ? 10U : 3U;
+    const unsigned tx = third || fourth ? 10U : first ? 9U : 2U;
 #ifdef NEXUS_STM32F1_UART3
     if (third &&
         (config->irq != USART3_IRQn || config->clock_hz != UART_CLOCK_HZ ||
+         config->wire != NX_STM32F1_UART_WIRE_NONE ||
+         config->profile == NX_UART_RX_BLOCKS)) {
+        return NX_ERROR_INVALID;
+    }
+#endif
+#ifdef NEXUS_STM32F1_UART4
+    if (fourth &&
+        (config->irq != UART4_IRQn || config->clock_hz != UART_CLOCK_HZ ||
          config->wire != NX_STM32F1_UART_WIRE_NONE ||
          config->profile == NX_UART_RX_BLOCKS)) {
         return NX_ERROR_INVALID;
@@ -270,7 +294,7 @@ nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
                   config->clock_hz != UART1_CLOCK_HZ ||
                   config->wire != NX_STM32F1_UART_WIRE_NONE ||
                   config->frame != 0U || config->profile == NX_UART_RX_BLOCKS)
-               : (!third &&
+               : (!third && !fourth &&
                   (config->registers != USART2 || config->irq != USART2_IRQn ||
                    config->clock_hz != UART_CLOCK_HZ))) ||
         ((half_duplex(config) || smartcard(config))
@@ -291,7 +315,7 @@ nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
          (config->frame & NX_STM32F1_UART_PARITY) == 0U)) {
         return NX_ERROR_INVALID;
     }
-    if (UART_WIRE && !first && !third &&
+    if (UART_WIRE && !first && !third && !fourth &&
         ((lin(config) &&
           (config->profile != NX_UART_RX_EVENTS || config->frame != 0U ||
            config->baud > 20000U ||
@@ -434,7 +458,9 @@ nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
     }
     state->config = config;
     const bool remap = uses_remap(config);
-    if (!remap) {
+    const bool fourth = uses_uart4(config);
+    /* UART4 is connected to PC10/PC11 without an AFIO remap field. */
+    if (!remap && !fourth) {
         result = check_default_route(state);
         if (result != NX_SUCCESS) {
             if (!state->afio_gate_added) {
@@ -468,14 +494,17 @@ nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
     const bool clocked = owns_clock(config);
     const bool single_line = half_duplex(config) || card;
     const bool third = uses_usart3(config);
-    const bool high_bank = uses_usart1(config) || third;
+    const bool high_bank = uses_usart1(config) || third || fourth;
     const unsigned bank_offset = high_bank ? 8U : 0U;
     const unsigned tx = config->tx_pin;
     const unsigned rx = config->rx_pin;
     const uint16_t pins =
         (uint16_t)((single_line ? 0U : 1U << rx) | (rx_only ? 0U : 1U << tx) |
                    (flow ? CTS_PAD | RTS_PAD : 0U) | (clocked ? CK_PAD : 0U));
-    GPIO_TypeDef* const bank = third ? GPIOB : remap ? GPIOD : GPIOA;
+    GPIO_TypeDef* const bank = fourth  ? GPIOC
+                               : third ? GPIOB
+                               : remap ? GPIOD
+                                       : GPIOA;
     result = nx_stm32f1_pads_capture(&state->pads, bank, pins);
     if (result != NX_SUCCESS) {
         return result;

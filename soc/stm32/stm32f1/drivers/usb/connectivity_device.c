@@ -100,14 +100,32 @@ static nx_result_t take_pads(nx_stm32f1_dwc_device_owner_t* owner) {
     return (owner->pads.high & fields) == floating ? NX_SUCCESS : NX_ERROR_BUSY;
 }
 
+static bool endpoint_count_valid(size_t count) {
+    return count == 2U || count == 4U;
+}
+
+/** \brief Connectivity exposes EP0 and an optional EP1 Bulk pair. */
+static bool endpoints_valid(const nx_usb_controller_t* controller) {
+    if (!endpoint_count_valid(controller->endpoint_count) ||
+        controller->endpoints == NULL)
+        return false;
+    for (size_t i = 0U; i < controller->endpoint_count; ++i) {
+        const nx_usb_endpoint_t* endpoint = &controller->endpoints[i];
+        if (endpoint->number != 0U &&
+            (controller->endpoint_count != 4U || endpoint->number != 1U ||
+             endpoint->transfer != NX_USB_PROFILE_BULK))
+            return false;
+    }
+    return true;
+}
+
 nx_result_t
 nx_stm32f1_dwc_device_prepare(nx_usb_controller_t* controller,
                               nx_stm32f1_dwc_device_owner_t* owner) {
     if (!nx_stm32f1_cold_context())
         return NX_ERROR_CONTEXT;
-    if (controller == NULL || owner == NULL ||
-        controller->endpoint_count != 2U || controller->dma ||
-        controller->remote != NULL ||
+    if (controller == NULL || owner == NULL || !endpoints_valid(controller) ||
+        controller->dma || controller->remote != NULL ||
         controller->irq_policy.priority_bits != __NVIC_PRIO_BITS ||
         controller->irq_policy.external_irq_count != (uint16_t)OTG_FS_IRQn + 1U)
         return NX_ERROR_INVALID;
@@ -155,9 +173,9 @@ nx_stm32f1_dwc_device_configure(nx_usb_controller_t* controller,
     if (!nx_stm32f1_cold_context())
         return NX_ERROR_CONTEXT;
     if (controller == NULL || config == NULL || owner == NULL ||
-        config->endpoint_count != 2U || config->endpoints == NULL ||
-        config->plan == NULL || config->events == NULL ||
-        config->clock_timeout_us == 0U)
+        !endpoint_count_valid(config->endpoint_count) ||
+        config->endpoints == NULL || config->plan == NULL ||
+        config->events == NULL || config->clock_timeout_us == 0U)
         return NX_ERROR_INVALID;
     if (owner->gate_owned || owner->phy_owned || owner->retained ||
         owner->pads.registers != NULL || controller->snapshot.started)

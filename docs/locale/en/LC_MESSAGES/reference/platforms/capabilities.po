@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 1b0af0d0a01785e5e88c9f7c10a88edc496a8155d0b9cda39dd2671233660656\n"
+"X-Nexus-Source-SHA256: 1b3fadbb1a73d3ab26573bdb21ec1e8e676a38f6adce155727d53cf4439aa590\n"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:9
 msgid "当前派生能力矩阵"
@@ -4358,14 +4358,6 @@ msgid "`soc/stm32/stm32f1/drivers/timer_capture/tim4.c`"
 msgstr "`soc/stm32/stm32f1/drivers/timer_capture/tim4.c`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc.toml`"
-msgstr ""
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc.toml`, "
-"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`tests/integration/assemblies/stm32f1_i2s2/f103ze-i2s2.toml`"
 msgstr "`tests/integration/assemblies/stm32f1_i2s2/f103ze-i2s2.toml`"
 
@@ -4558,10 +4550,6 @@ msgid "`tests/integration/assemblies/stm32f1_vldiscovery/mb913-c02.toml`"
 msgstr "`tests/integration/assemblies/stm32f1_vldiscovery/mb913-c02.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid "`usb-pma-pa0-pa1-pa11-pa12`"
-msgstr "`usb-pma-pa0-pa1-pa11-pa12`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "device-pma-bulk"
 msgstr "device-pma-bulk"
 
@@ -4596,12 +4584,6 @@ msgstr ""
 "`tests/integration/assemblies/stm32f1_uart_remap/mb784-c01.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/stm32f1_pma_device/f103rb-interrupt.toml`"
-msgstr ""
-"`tests/integration/assemblies/stm32f1_pma_device/f103rb-interrupt.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "device-pma-interrupt"
 msgstr "device-pma-interrupt"
 
@@ -4620,14 +4602,6 @@ msgstr "`soc/stm32/stm32f1/drivers/adc/internal.c`"
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`tests/integration/assemblies/stm32f1_adc/f103rb-internal.toml`"
 msgstr "`tests/integration/assemblies/stm32f1_adc/f103rb-internal.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/stm32f1_pma_device/f103rb-bulk.toml`, "
-"`tests/integration/assemblies/stm32f1_pma_device/f103rb-st-device.toml`"
-msgstr ""
-"`tests/integration/assemblies/stm32f1_pma_device/f103rb-bulk.toml`, "
-"`tests/integration/assemblies/stm32f1_pma_device/f103rb-st-device.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid ""
@@ -5014,74 +4988,6 @@ msgid "host-fs-bulk"
 msgstr "host-fs-bulk"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/stm32f1_connectivity_host/f107vc-bulk.toml`"
-msgstr ""
-"`tests/integration/assemblies/stm32f1_connectivity_host/f107vc-bulk.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/stm32f1_family/f100rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f100ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101rb-hse8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101zg-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102rb-hse8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-7e2-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-crystal-baremetal.toml`,"
-" `tests/integration/assemblies/stm32f1_family/f103rb-freertos.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-mco-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-mco-freertos.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-offset-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103zg-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f105vc-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f105vc-hse25-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f107vc-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f107vc-hse25-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_uart_ports/f103rb-ports.toml`, "
-"`tests/integration/assemblies/stm32f1_uart_ports/f103rb-usart3.toml`, "
-"`tests/integration/assemblies/stm32f1_uart_remap/mb784-c01.toml`, "
-"`tests/integration/kernels/os_threadx_runtime/f103rb-threadx.toml`"
-msgstr ""
-"`tests/integration/assemblies/stm32f1_family/f100rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f100ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101rb-hse8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101zg-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102rb-hse8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-7e2-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-crystal-baremetal.toml`,"
-" `tests/integration/assemblies/stm32f1_family/f103rb-freertos.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-mco-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-mco-freertos.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-offset-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103zg-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f105vc-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f105vc-hse25-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f107vc-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f107vc-hse25-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_uart_ports/f103rb-ports.toml`, "
-"`tests/integration/assemblies/stm32f1_uart_ports/f103rb-usart3.toml`, "
-"`tests/integration/assemblies/stm32f1_uart_remap/mb784-c01.toml`, "
-"`tests/integration/kernels/os_threadx_runtime/f103rb-threadx.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "target-write-read-irq"
 msgstr "target-write-read-irq"
 
@@ -5134,3 +5040,195 @@ msgstr "`tests/integration/assemblies/stm32f1_uart_rx_dma/f103rb-duplex.toml`"
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`soc/stm32/stm32f1/drivers/uart/uart_duplex.c`"
 msgstr "`soc/stm32/stm32f1/drivers/uart/uart_duplex.c`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "circular-trigger-dma"
+msgstr "circular-trigger-dma"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_adc/f103rb-continuous.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_adc/f103rb-continuous.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`soc/stm32/stm32f1/drivers/adc/continuous.c`"
+msgstr "`soc/stm32/stm32f1/drivers/adc/continuous.c`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`adc1-pa0-pa1-injected`"
+msgstr "`adc1-pa0-pa1-injected`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_adc/f103rb-injected.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_adc/f103rb-injected.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`soc/stm32/stm32f1/drivers/adc/injected.c`"
+msgstr "`soc/stm32/stm32f1/drivers/adc/injected.c`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid ""
+"`tests/integration/assemblies/stm32f1_i2c_master_irq/f103rb-transfer.toml`"
+msgstr ""
+"`tests/integration/assemblies/stm32f1_i2c_master_irq/f103rb-transfer.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_i2s2/f103ze-i2s2-rx.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_i2s2/f103ze-i2s2-rx.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`soc/stm32/stm32f1/drivers/audio/i2s2_rx.c`"
+msgstr "`soc/stm32/stm32f1/drivers/audio/i2s2_rx.c`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid ""
+"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-bulk.toml`, "
+"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc.toml`, "
+"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-bulk.toml`, "
+"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc.toml`"
+msgstr ""
+"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc-bulk.toml`, "
+"`tests/integration/assemblies/stm32f1_connectivity_dwc/f105vc.toml`, "
+"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc-bulk.toml`, "
+"`tests/integration/assemblies/stm32f1_connectivity_dwc/f107vc.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid ""
+"`tests/integration/assemblies/stm32f1_connectivity_host/f107vc-bulk.toml`, "
+"`tests/integration/assemblies/stm32f1_connectivity_host/f107vc-st-bulk.toml`"
+msgstr ""
+"`tests/integration/assemblies/stm32f1_connectivity_host/f107vc-bulk.toml`, "
+"`tests/integration/assemblies/stm32f1_connectivity_host/f107vc-st-bulk.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "sdio-mmc-poll"
+msgstr "sdio-mmc-poll"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`sdio-mmc-pc8-pc12-pd2-pc13`"
+msgstr "`sdio-mmc-pc8-pc12-pd2-pc13`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_sdio/ze-mmc-1bit.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_sdio/ze-mmc-1bit.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "sdio-tx-dma-poll"
+msgstr "sdio-tx-dma-poll"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_sdio/ze-4bit-tx-dma.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_sdio/ze-4bit-tx-dma.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "irq-transfer"
+msgstr "irq-transfer"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_buses/f103rb-spi-irq.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_buses/f103rb-spi-irq.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`soc/stm32/stm32f1/drivers/spi/spi_irq.c`"
+msgstr "`soc/stm32/stm32f1/drivers/spi/spi_irq.c`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`uart4-pc10-pc11`"
+msgstr "`uart4-pc10-pc11`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_uart_ports/f103ze-uart4.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_uart_ports/f103ze-uart4.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid ""
+"`tests/integration/assemblies/stm32f1_family/f100rb-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f100ze-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f101c6-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f101rb-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f101rb-hse8-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f101ze-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f101zg-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f102c6-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f102rb-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f102rb-hse8-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103c6-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-7e2-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-crystal-baremetal.toml`,"
+" `tests/integration/assemblies/stm32f1_family/f103rb-freertos.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-mco-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-mco-freertos.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-offset-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103ze-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103zg-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f105vc-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f105vc-hse25-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f107vc-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f107vc-hse25-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_uart_ports/f103rb-ports.toml`, "
+"`tests/integration/assemblies/stm32f1_uart_ports/f103rb-usart3.toml`, "
+"`tests/integration/assemblies/stm32f1_uart_ports/f103ze-uart4.toml`, "
+"`tests/integration/assemblies/stm32f1_uart_remap/mb784-c01.toml`, "
+"`tests/integration/kernels/os_threadx_runtime/f103rb-threadx.toml`"
+msgstr ""
+"`tests/integration/assemblies/stm32f1_family/f100rb-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f100ze-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f101c6-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f101rb-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f101rb-hse8-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f101ze-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f101zg-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f102c6-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f102rb-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f102rb-hse8-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103c6-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-7e2-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-crystal-baremetal.toml`,"
+" `tests/integration/assemblies/stm32f1_family/f103rb-freertos.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-mco-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-mco-freertos.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103rb-offset-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103ze-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f103zg-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f105vc-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f105vc-hse25-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f107vc-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_family/f107vc-hse25-baremetal.toml`, "
+"`tests/integration/assemblies/stm32f1_uart_ports/f103rb-ports.toml`, "
+"`tests/integration/assemblies/stm32f1_uart_ports/f103rb-usart3.toml`, "
+"`tests/integration/assemblies/stm32f1_uart_ports/f103ze-uart4.toml`, "
+"`tests/integration/assemblies/stm32f1_uart_remap/mb784-c01.toml`, "
+"`tests/integration/kernels/os_threadx_runtime/f103rb-threadx.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "rx-dma-circular"
+msgstr "rx-dma-circular"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid ""
+"`tests/integration/assemblies/stm32f1_uart_rx_dma/f103rb-rx-circular.toml`"
+msgstr ""
+"`tests/integration/assemblies/stm32f1_uart_rx_dma/f103rb-rx-circular.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid ""
+"`tests/integration/assemblies/stm32f1_pma_device/f102rb-bulk.toml`, "
+"`tests/integration/assemblies/stm32f1_pma_device/f102rb-st-device.toml`, "
+"`tests/integration/assemblies/stm32f1_pma_device/f103rb-bulk.toml`, "
+"`tests/integration/assemblies/stm32f1_pma_device/f103rb-st-device.toml`"
+msgstr ""
+"`tests/integration/assemblies/stm32f1_pma_device/f102rb-bulk.toml`, "
+"`tests/integration/assemblies/stm32f1_pma_device/f102rb-st-device.toml`, "
+"`tests/integration/assemblies/stm32f1_pma_device/f103rb-bulk.toml`, "
+"`tests/integration/assemblies/stm32f1_pma_device/f103rb-st-device.toml`"
+
+#: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid ""
+"`tests/integration/assemblies/stm32f1_pma_device/f102rb-interrupt.toml`, "
+"`tests/integration/assemblies/stm32f1_pma_device/f103rb-interrupt.toml`"
+msgstr ""
+"`tests/integration/assemblies/stm32f1_pma_device/f102rb-interrupt.toml`, "
+"`tests/integration/assemblies/stm32f1_pma_device/f103rb-interrupt.toml`"

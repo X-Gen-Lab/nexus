@@ -109,7 +109,7 @@ def _can(value, soc):
 def _usb(value, pinmux):
     _fields(value, {"controller", "irq", "clock_hz", "fifo_words",
                     "endpoint_numbers", "pins", "resources"},
-            {"modes", "irq_name", "vbus_sensing", "control_only"})
+            {"modes", "irq_name", "vbus_sensing", "endpoint_pairs"})
     Symbol(value["controller"])
     modes = _names(value.get("modes", ["device-fs", "otg-fs"]), "USB device modes")
     if not modes or not set(modes) <= {"device-fs", "otg-fs"}:
@@ -117,14 +117,33 @@ def _usb(value, pinmux):
     irq_name = value.get("irq_name")
     if irq_name is not None:
         Symbol(irq_name)
+    endpoint_numbers = integer(value["endpoint_numbers"], 1,
+                               context="Domain USB endpoint numbers")
+    pairs = None
+    if "endpoint_pairs" in value:
+        endpoint_pairs = value["endpoint_pairs"]
+        if not isinstance(endpoint_pairs, (tuple, list)):
+            fail("Domain USB endpoint pairs must be an ordered list")
+        pairs = []
+        for row in endpoint_pairs:
+            _fields(row, {"number", "transfer"})
+            number = integer(row["number"], 1, endpoint_numbers - 1,
+                             "Domain USB data endpoint number")
+            transfer = row["transfer"]
+            if transfer not in ("bulk", "interrupt", "isochronous"):
+                fail("Domain USB data endpoint requires a reviewed transfer")
+            pairs.append((number, transfer))
+        if len(set(pairs)) != len(pairs):
+            fail("Domain USB endpoint pairs must be distinct")
+        pairs = tuple(pairs)
     return UsbDevicePolicy(value["controller"],
         integer(value["irq"], context="Domain USB IRQ"),
         integer(value["clock_hz"], 1, context="Domain USB clock"),
         integer(value["fifo_words"], 1, context="Domain USB FIFO words"),
-        integer(value["endpoint_numbers"], 1, context="Domain USB endpoint numbers"),
+        endpoint_numbers,
         _pins(value["pins"], 3, pinmux), _names(value["resources"], "USB resources"),
         modes, irq_name, _boolean(value.get("vbus_sensing", False), "USB VBUS sensing"),
-        _boolean(value.get("control_only", False), "USB control only"))
+        pairs)
 
 
 def _usb_pma(value, pinmux):

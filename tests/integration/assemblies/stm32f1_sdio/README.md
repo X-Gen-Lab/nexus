@@ -45,5 +45,27 @@ SDIO 固定到 DMA2 通道 4。本装配轮询 DMA 和 SDIO 状态，通道的�
 
 DMA 写入 512 字节驱动私有缓冲。全扇区计数、DMA 完成、SDIO 块 CRC、通道撤回及
 卡片就绪均确认后，CPU 才复制给调用者。超时或错误时调用者可立即复用缓冲区；
-若通道无法撤回，驱动保留私有缓冲和硬件所有权，`stop` 可重试。写入仍使用独立
-PIO 装配。接线、电气和 DMA 时序待实板验证。
+若通道无法撤回，驱动保留私有缓冲和硬件所有权，`stop` 可重试。
+
+`ze-4bit-tx-dma.toml` 单独选择四线 SDHC 的单扇区 DMA 写入，读取使用 PIO。
+调用者的数据先复制到 512 字节驱动私有缓冲，`CMD24` 响应确认后才使能
+DMA2 通道 4 和写 DPSM。驱动保留上述 SDHC 写入准入、时钟和勘误约束。
+确认一个已写扇区需要 DMA 完成及计数归零、SDIO 数据计数归零、`DBCKEND`、
+发送空闲、完整撤回和 `CMD13` 确认卡片回到传输就绪。发生错误，当前扇区可能
+已改变，调用者可立即复用输入。若通道无法撤回，私有缓冲跟随所有权保留到
+`stop` 重试。正常写入和错误由 Native 模型验证，接线、电气和实卡 DMA 时序待测。
+
+## 一位 eMMC 只读
+
+`ze-mmc-1bit.toml` 选择 eMMC 5.0 软件参考。接线为 PC8 DAT0、PC12 CLK、
+PD2 CMD 和 PC13 低有效载板在位。载板负责 3.3 V VCC／VCCQ、CMD／DAT0 外部
+上拉，以及激活前的有效上电复位。参考料号为 Kingston EMMC04G-M627-M06U。
+
+识别阶段以开漏驱动 CMD，通过 `CMD1` 协商扇区寻址，`CMD3` 确认 RCA 后切换到
+推挽。确认 CSD 版本和块大小，再用带数据 CRC 验证的 `CMD8` 读取 EXT_CSD。
+仅接受 eMMC 5.0、活动数据扇区 512 字节、用户区已选及有效的 `SEC_COUNT`。
+调用者通过已有块端口一次轮询读取一个扇区。软件保持默认 legacy 一位总线和约
+364 kHz 时钟，写入、分区切换和配置改写均不开放。实板状态为 `not_executed`。
+
+依据为 RM0008 Rev21 §22.4.4／§22.4.5 与 Kingston 数据手册的 CSD 和 EXT_CSD 表。
+[Kingston EMMC04G-M627-M06U](https://www1.futureelectronics.com/doc/Kingston/EMMC04G-M627-M06U.pdf)

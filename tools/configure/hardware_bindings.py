@@ -1,4 +1,4 @@
-"""Frozen APB/numeric-stream binding facts from explicit package authors.
+"""Frozen hardware binding facts from explicit package authors.
 
 Pin/channel facts and private route choices live in bindings.json.hardware.
 Existing SoC, route and official catalog records supply their own values;
@@ -62,6 +62,19 @@ def _names(value, purpose):
             len(set(value)) != len(value)):
         fail("Hardware " + purpose + " requires distinct explicit names")
     return tuple(value)
+
+
+def _adc_triggers(value, controllers):
+    if not isinstance(value, Mapping):
+        fail("Hardware ADC triggers require a named mapping")
+    result = {}
+    for name, timer in value.items():
+        if (not isinstance(name, str) or not re.fullmatch(r"[a-z0-9]+-(trgo|ch[1-4])", name)
+                or not isinstance(timer, str) or timer not in controllers):
+            fail("Hardware ADC trigger requires a named controller source")
+        Symbol(timer)
+        result[name] = timer
+    return MappingProxyType(result)
 
 
 def _pairs(values):
@@ -221,7 +234,25 @@ def load_hardware(package, *, read=None, pinmux=None):
         empty = MappingProxyType({})
         return HardwareFacts(empty, empty, empty, empty, empty, empty, empty,
                              (), (), empty, MappingProxyType(identities))
-    data = _fields(bindings_document["hardware"], {
+    from tools.configure.packages import read_soc
+    hardware = bindings_document["hardware"]
+    if isinstance(hardware, Mapping) and "protocol" not in hardware:
+        facts = _fields(hardware, {"adc_triggers"})
+        for name in ("soc", "controllers", "clocks"):
+            if name in package.facts:
+                document(name)
+        paths = {package.fact(name): name for name in documents}
+        soc = read_soc(package, read=lambda path: documents[paths[path]])
+        controllers = set(soc.get("controllers", ()))
+        for group in soc.get("controller_groups", {}).values():
+            controllers.update(group["controllers"])
+        triggers = _adc_triggers(facts["adc_triggers"], controllers)
+        if any(path.read_bytes() != raw for path, raw in original.items()):
+            fail("Hardware facts changed during loading")
+        empty = MappingProxyType({})
+        return HardwareFacts(empty, empty, empty, empty, empty, triggers, empty,
+                             (), (), empty, MappingProxyType(identities))
+    data = _fields(hardware, {
         "protocol", "channel_bounds", "controller_group", "irq_device",
         "adc_channels", "adc_internal_channels", "dac_channels", "pwm_timers",
         "adc_triggers", "dac_dma_routes", "controllers", "secondary_controllers",
@@ -239,7 +270,6 @@ def load_hardware(package, *, read=None, pinmux=None):
         if name not in package.facts:
             continue
         document(name)
-    from tools.configure.packages import read_soc
     names = {package.fact(name): name for name in documents}
     soc = read_soc(package, read=lambda path: documents[names[path]])
     if any(not isinstance(data[name], str) for name in ("controller_group", "irq_device")):
@@ -284,12 +314,7 @@ def load_hardware(package, *, read=None, pinmux=None):
                                for channel in channels)
         if len(set(internal[name])) != len(internal[name]):
             fail("Hardware internal ADC channels must be unique")
-    triggers = {}
-    for name, timer in data["adc_triggers"].items():
-        if not isinstance(name, str) or not isinstance(timer, str) or timer not in controllers:
-            fail("Hardware ADC trigger requires a named controller source")
-        Symbol(timer)
-        triggers[name] = timer
+    triggers = _adc_triggers(data["adc_triggers"], controllers)
     dac_dma = {}
     for mask, paths in data["dac_dma_routes"].items():
         value = integer(int(mask), *bounds["dac_masks"], "DAC channel mask")
@@ -312,7 +337,7 @@ def load_hardware(package, *, read=None, pinmux=None):
     if any(path.read_bytes() != raw for path, raw in original.items()):
         fail("Hardware facts changed during loading")
     return HardwareFacts(adc, MappingProxyType(internal), dac, pwm_timers,
-        pwm_channels, MappingProxyType(triggers), MappingProxyType(dac_dma),
+        pwm_channels, triggers, MappingProxyType(dac_dma),
         bindings, tuple((engine, tuple(lanes[index] for index in range(len(lanes))))
                         for engine, lanes in sorted(dma_vectors.items())),
         MappingProxyType(secondary), MappingProxyType(identities))

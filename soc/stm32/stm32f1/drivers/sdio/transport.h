@@ -23,10 +23,19 @@ typedef struct {
     uint32_t words[4];
 } nx_stm32f1_sdio_reply_t;
 
+#if defined(NX_STM32F1_SDIO_RX_DMA) || defined(NX_STM32F1_SDIO_TX_DMA)
+#define NX_STM32F1_SDIO_DMA 1
+typedef enum {
+    NX_STM32F1_SDIO_DMA_OFF,
+    NX_STM32F1_SDIO_DMA_READ,
+    NX_STM32F1_SDIO_DMA_WRITE
+} nx_stm32f1_sdio_dma_mode_t;
+#endif
+
 typedef struct {
     uint8_t phase;
-#if defined(NX_STM32F1_SDIO_RX_DMA)
-    bool dma_ready;
+#if defined(NX_STM32F1_SDIO_DMA)
+    uint8_t dma_mode;
     bool dma_gate_owned;
     bool dma_armed;
 #endif
@@ -60,10 +69,17 @@ nx_result_t nx_stm32f1_sdio_read_sector(nx_stm32f1_sdio_t* host,
                                         size_t word_count,
                                         nx_time_us_t deadline);
 
+#if defined(NX_STM32F1_SDIO_MMC)
+/** \brief Read the selected eMMC's fixed 512-byte EXT_CSD with CMD8. */
+nx_result_t nx_stm32f1_sdio_read_ext_csd(nx_stm32f1_sdio_t* host, void* data,
+                                         nx_time_us_t deadline);
+#endif
+
 /** \brief Send one 512-byte CMD24 transfer with a positive card CRC token.
  * \note The caller owns write admission and subsequent card ready polling.
- *       The input buffer is unretained. A failed started operation retains
- *       the host for withdrawal, and the sector may already have changed.
+ *       In DMA mode the input must be owned provider storage and stay live
+ *       until withdrawal. In PIO mode the input is unretained. A failed
+ *       started operation retains the host, and the sector may have changed.
  */
 nx_result_t nx_stm32f1_sdio_write_sector(nx_stm32f1_sdio_t* host,
                                          uint32_t argument, const void* data,
@@ -81,9 +97,10 @@ nx_result_t nx_stm32f1_sdio_quiesce(nx_stm32f1_sdio_t* host,
 nx_result_t nx_stm32f1_sdio_close(nx_stm32f1_sdio_t* host,
                                   nx_time_us_t deadline);
 
-#if defined(NX_STM32F1_SDIO_RX_DMA)
+#if defined(NX_STM32F1_SDIO_DMA)
 /** \brief Own and retire only the dedicated normal-transfer channel. */
-nx_result_t nx_stm32f1_sdio_dma_prepare(nx_stm32f1_sdio_t* host);
+nx_result_t nx_stm32f1_sdio_dma_prepare(nx_stm32f1_sdio_t* host,
+                                        nx_stm32f1_sdio_dma_mode_t mode);
 nx_result_t nx_stm32f1_sdio_dma_release(nx_stm32f1_sdio_t* host);
 #endif
 

@@ -57,6 +57,12 @@ nx_result_t nx_stm32f1_spi_prepare(nx_stm32f1_spi_t* state,
                                    const nx_stm32f1_spi_config_t* config);
 nx_result_t nx_stm32f1_spi_close(nx_stm32f1_spi_t* state);
 bool nx_stm32f1_spi_select_cs(nx_stm32f1_spi_t* state, bool active);
+/** \brief Reset the selected controller after its producers are withdrawn. */
+bool nx_stm32f1_spi_reset(const nx_stm32f1_spi_config_t* config);
+/** \brief Encode one reviewed clock divider and wire tuple without MMIO. */
+nx_result_t
+nx_stm32f1_spi_control_word(const nx_stm32f1_spi_endpoint_t* endpoint,
+                            uint8_t bits, uint32_t* controls, uint32_t* actual);
 extern const nx_spi_ops_t nx_stm32f1_spi_ops;
 extern const nx_spi_endpoint_ops_t nx_stm32f1_spi_endpoint_ops;
 extern const nx_spi_transaction_ops_t nx_stm32f1_spi_transaction_ops;

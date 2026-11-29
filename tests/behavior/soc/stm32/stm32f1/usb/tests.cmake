@@ -71,6 +71,9 @@ if(TARGET Nexus::STUSBHost)
     list(APPEND host_targets stm32f1_connectivity_st_host_contracts)
 endif()
 set(host_shared "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_host")
+set(st_host_fixture
+    "${NEXUS_SOURCE_DIR}/tests/integration/assemblies/stm32f1_connectivity_host"
+)
 foreach(host_target IN LISTS host_targets)
     nexus_google_test(
         ${host_target}
@@ -107,23 +110,40 @@ foreach(host_target IN LISTS host_targets)
             ${host_target}
             PRIVATE STM32F107xC NX_STM32F1_USB_HOST_CORE=1
         )
+    elseif(host_target STREQUAL "stm32f1_connectivity_bulk_host_contracts")
+        target_compile_definitions(
+            ${host_target}
+            PRIVATE STM32F107xC NX_STM32F1_USB_HOST_BULK=1
+        )
+        if(TARGET Nexus::STUSBHost)
+            target_compile_definitions(
+                ${host_target}
+                PRIVATE NX_TEST_F1_ST_HOST_BULK=1
+            )
+            target_sources(
+                ${host_target}
+                PRIVATE "${st_host_fixture}/st_echo.c"
+            )
+        endif()
+    else()
+        target_compile_definitions(${host_target} PRIVATE STM32F105xC)
+    endif()
+    if(
+        TARGET Nexus::STUSBHost
+        AND NOT host_target STREQUAL "stm32f1_connectivity_host_contracts"
+    )
         target_link_libraries(${host_target} PRIVATE Nexus::STUSBHost)
         target_include_directories(
             ${host_target}
-            PRIVATE "${NEXUS_SOURCE_DIR}/components/protocols/st_usb/private"
+            PRIVATE
+                "${NEXUS_SOURCE_DIR}/components/protocols/st_usb/private"
+                "${st_host_fixture}"
         )
         target_include_directories(
             ${host_target}
             SYSTEM
             PRIVATE "${NEXUS_SOURCE_DIR}/vendors/st/usb_host/Core/Inc"
         )
-    elseif(host_target STREQUAL "stm32f1_connectivity_bulk_host_contracts")
-        target_compile_definitions(
-            ${host_target}
-            PRIVATE STM32F107xC NX_STM32F1_USB_HOST_BULK=1
-        )
-    else()
-        target_compile_definitions(${host_target} PRIVATE STM32F105xC)
     endif()
 endforeach()
 

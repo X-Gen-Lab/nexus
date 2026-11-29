@@ -1,8 +1,21 @@
 # Compile the selected SPI owner only when the application selects it.
 # Author: Nexus Team
-if("short-poll" IN_LIST f1_spi OR "dma" IN_LIST f1_spi)
+if(
+    "short-poll" IN_LIST f1_spi
+    OR "dma" IN_LIST f1_spi
+    OR "irq-transfer" IN_LIST f1_spi
+)
     target_sources(nexus_soc_stm32f1 PRIVATE "${CMAKE_CURRENT_LIST_DIR}/spi.c")
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOSPI Nexus::IOGPIO)
+endif()
+if("irq-transfer" IN_LIST f1_spi)
+    if(NOT NEXUS_EXACT_PART STREQUAL "STM32F103RBT6")
+        message(FATAL_ERROR "SPI2 interrupt transfer requires exact F103RB")
+    endif()
+    target_sources(
+        nexus_soc_stm32f1
+        PRIVATE "${CMAKE_CURRENT_LIST_DIR}/spi_irq.c"
+    )
 endif()
 if("dma" IN_LIST f1_spi)
     target_sources(

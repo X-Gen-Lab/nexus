@@ -20,7 +20,12 @@ target_include_directories(
 )
 target_compile_definitions(
     stm32f103_sdio_contracts
-    PRIVATE STM32F103xE NX_STM32F1_SDIO_4BIT=1 NX_STM32F1_SDIO_RX_DMA=1
+    PRIVATE
+        STM32F103xE
+        NX_STM32F1_SDIO_4BIT=1
+        NX_STM32F1_SDIO_RX_DMA=1
+        NX_STM32F1_SDIO_TX_DMA=1
+        NX_STM32F1_SDIO_MMC=1
 )
 target_compile_options(
     stm32f103_sdio_contracts

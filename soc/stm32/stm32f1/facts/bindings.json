@@ -4,6 +4,11 @@
   "pinmux_policy": {
     "encoding": "route-fixed"
   },
+  "hardware": {
+    "adc_triggers": {
+      "tim3-trgo": "TIM3"
+    }
+  },
   "system": {
     "oscillator_resources": {
       "hse": [
@@ -244,9 +249,11 @@
           "rx": "DMA1:channel1"
         },
         "I2S2": {
-          "tx": "DMA1:channel5"
+          "tx": "DMA1:channel5",
+          "rx": "DMA1:channel4"
         },
         "SDIO": {
+          "tx": "DMA2:channel4",
           "rx": "DMA2:channel4"
         }
       }
@@ -460,6 +467,15 @@
         "sample_bits": 16,
         "slot_bits": 16,
         "cpol_high": false
+      },
+      "receiver": {
+        "prescaler": 16,
+        "format": {
+          "standard": "philips",
+          "sample_bits": 16,
+          "slot_bits": 32,
+          "cpol_high": false
+        }
       }
     },
     "uart_formats": {

@@ -73,6 +73,8 @@ typedef struct {
  * \param[in] config: Immutable actual packet, staging and finite timing plan.
  * \param[in] selected_class: Optional caller-owned ST class record, copied.
  * \param[in] user: Optional explicit middleware event callback.
+ * \note The bridge supplies empty callbacks for an unobserved class event or
+ *       an omitted class SOF handler required by the official Core.
  * \return SUCCESS or failure retaining exact effects for close.
  */
 nx_result_t

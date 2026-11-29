@@ -8,6 +8,7 @@ hardware, creates workers or converts event edges into software callbacks.
 from dataclasses import asdict, dataclass
 
 from tools.configure.generation.calls import Symbol
+from tools.configure.providers.common import mode_traits
 from tools.configure.resource_graph import fail, identifier, json_value, record
 
 
@@ -323,8 +324,10 @@ controller name never implies a converter identity.
                 startup.append((dma, adc))
             startup.append((adc, trigger))
             continue
-        if item["kind"] != "adc" or item["mode"] not in {
-                "trigger-dma", "trigger-dma-continuous"}:
+        if item["kind"] != "adc":
+            continue
+        shape = mode_traits("adc", item["mode"])
+        if not (shape.block_stream and shape.dma):
             continue
         source = item.get("trigger")
         if (adc_triggers is None or source not in adc_triggers or

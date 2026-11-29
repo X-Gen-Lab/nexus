@@ -67,6 +67,6 @@ Platform 再停止所选基础设施；它不替应用终止调度器或提前�
 
 ## 当前实现位置
 
-生产系列入口为 `soc/stm32/stm32f4/`：`facts/` 提供事实，`system/` 提供系统机制，`drivers/<domain>/` 保持 binding、实例布局与 C 实现相邻，`drivers/ip/` 复用已核验算法，`sdk/` 保持官方依赖和配置私有。Native 模型位于 `tests/support/native/`，需要显式 test support。
+生产系列入口为 `soc/stm32/stm32f1/` 和 `soc/stm32/stm32f4/`。`facts/` 维护器件事实，`system/` 实现系统机制，`drivers/<domain>/` 保持 binding、实例布局与 C 实现相邻，`sdk/` 保持官方依赖和配置私有。经核验的跨 STM32 系列实现位于 `soc/stm32/common/`。Native 模型位于 `tests/support/native/`，需要显式 test support。
 
 当前精确支持见[平台参考](../reference/platforms/support.md)，维护入口见[源码地图](../development/source-map.md)。文件或厂商库存在，不建立另一个型号、模式或实板验证结论。

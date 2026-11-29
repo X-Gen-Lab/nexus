@@ -10,6 +10,7 @@
 
 #include "nexus/arch/arch.h"
 #include "system/platform.h"
+#include <array>
 #include <gtest/gtest.h>
 #include <vector>
 
@@ -37,6 +38,7 @@ bool blocked_dma_disable;
 bool dma_transfer_error;
 bool dma_card_crc;
 uint32_t* dma_target;
+const uint32_t* dma_source;
 uint32_t generated_words;
 uint32_t words_read;
 std::vector<uint32_t> output_words;
@@ -64,6 +66,8 @@ std::vector<Command> program;
 size_t command_cursor;
 bool scripted;
 bool lose_detect_after_status;
+bool mmc_script;
+std::array<uint32_t, words_per_sector> extended;
 nx_time_us_t detect_clock_start;
 nx_time_us_t reset_command_at;
 
@@ -79,6 +83,7 @@ class F1Sdio : public testing::Test {
         blocked_dma_disable = dma_transfer_error = false;
         dma_card_crc = true;
         dma_target = nullptr;
+        dma_source = nullptr;
         nx_sdio_gpio_c = {};
         nx_sdio_gpio_d = {};
         GPIOC->CRH = 0x44444444U;
@@ -86,6 +91,8 @@ class F1Sdio : public testing::Test {
         program.clear();
         command_cursor = 0U;
         scripted = lose_detect_after_status = false;
+        mmc_script = false;
+        extended = {};
         detect_clock_start = reset_command_at = 0U;
         RCC->AHBENR = RCC_AHBENR_DMA2EN;
         blocked_width = false;
@@ -289,6 +296,7 @@ class F1SdBlock : public F1Sdio {
     nx_stm32f1_sdio_block_t block{};
     const nx_block_port_t port{&nx_stm32f1_sdio_block_ops, &block};
     const nx_block_port_t writable{&nx_stm32f1_sdio_block_write_ops, &block};
+    const nx_block_port_t mmc{&nx_stm32f1_sdio_mmc_ops, &block};
     alignas(uint32_t) uint8_t output[512]{};
 
     void prepare() {
@@ -322,6 +330,35 @@ class F1SdBlock : public F1Sdio {
         program.push_back({17U, lba, SDIO_STA_CMDREND, transfer_ready, 0U, 0U});
         program.push_back({13U, rca_address, SDIO_STA_CMDREND, status, 0U, 0U});
         generated_words = words_per_sector;
+    }
+
+    void prepare_mmc() {
+        ASSERT_EQ(nx_stm32f1_sdio_block_prepare(&block), NX_SUCCESS);
+        scripted = mmc_script = true;
+        generated_words = words_per_sector;
+        program = {{0U, 0U, SDIO_STA_CMDSENT, 0U, 0U, 0U},
+                   {1U, capacity_flag | voltage, SDIO_STA_CCRCFAIL,
+                    capacity_flag | voltage, 0U, 0U},
+                   {1U, capacity_flag | voltage, SDIO_STA_CCRCFAIL,
+                    ready_flag | capacity_flag | voltage, 0U, 0U},
+                   {2U, 0U, SDIO_STA_CMDREND, 0U, 0U, 0U},
+                   {3U, 1U << 16U, SDIO_STA_CMDREND, 0U, 0U, 0U},
+                   {9U, 1U << 16U, SDIO_STA_CMDREND, (3U << 30U) | (4U << 26U),
+                    9U << 16U, 0U},
+                   {7U, 1U << 16U, SDIO_STA_CMDREND, 0U, 0U, 0U},
+                   {13U, 1U << 16U, SDIO_STA_CMDREND, transfer_ready, 0U, 0U},
+                   {8U, 0U, SDIO_STA_CMDREND, transfer_ready, 0U, 0U},
+                   {13U, 1U << 16U, SDIO_STA_CMDREND, transfer_ready, 0U, 0U}};
+        extended[192U / 4U] = 7U;
+        extended[212U / 4U] = 7405568U;
+    }
+
+    void stop_mmc_commands() {
+        program.push_back(
+            {13U, 1U << 16U, SDIO_STA_CMDREND, transfer_ready, 0U, 0U});
+        program.push_back({7U, 0U, SDIO_STA_CMDSENT, 0U, 0U, 0U});
+        program.push_back({13U, 1U << 16U, SDIO_STA_CMDREND,
+                           (3U << 9U) | (1U << 8U), 0U, 0U});
     }
 
     void init_wide() {
@@ -364,6 +401,19 @@ class F1SdBlock : public F1Sdio {
         ASSERT_EQ(wide ? nx_stm32f1_sdio_block_prepare_four_bit_write(&block)
                        : nx_stm32f1_sdio_block_prepare_write(&block),
                   NX_SUCCESS);
+        activate_write(wp, wide);
+    }
+
+    void init_dma_write() {
+        RCC->AHBENR = 0U;
+        ASSERT_EQ(nx_stm32f1_sdio_block_prepare_four_bit_dma_write(&block),
+                  NX_SUCCESS);
+        ASSERT_NE(RCC->AHBENR & RCC_AHBENR_DMA2EN, 0U);
+        dma_source = block.dma_sector;
+        activate_write(0U, true);
+    }
+
+    void activate_write(uint32_t wp, bool wide) {
         scripted = true;
         init();
         /* SDHC C_SIZE=0x1fff, CCC class 4 and WRITE_BL_LEN=9. */
@@ -441,6 +491,58 @@ TEST_F(F1SdBlock, NegotiatesV2AndReturnsOneConfirmedReadOnlySector) {
     EXPECT_EQ(GPIOD->CRL, 0x44444444U);
     EXPECT_EQ(GPIOC->CRH, 0x44444444U);
     EXPECT_EQ(RCC->APB2ENR, 0U);
+}
+
+TEST_F(F1SdBlock, MmcUsesOwnIdentificationAndExposesOnlyUserSectorReads) {
+    ASSERT_NO_FATAL_FAILURE(prepare_mmc());
+    ASSERT_EQ(nx_block_port_activate(&mmc, 6000U), NX_SUCCESS);
+    const auto* info = nx_block_port_geometry(&mmc);
+    ASSERT_NE(info, nullptr);
+    EXPECT_EQ(info->block_count, 7405568U);
+    EXPECT_EQ(info->block_bytes, sizeof(output));
+    EXPECT_FALSE(info->writable);
+
+    const uint32_t before = writes;
+    const auto denied =
+        nx_block_port_write(&mmc, 53U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(denied.result, NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(denied.completed_blocks, 0U);
+    EXPECT_EQ(writes, before);
+    program.push_back({17U, 53U, SDIO_STA_CMDREND, 0U, 0U, 0U});
+    program.push_back(
+        {13U, 1U << 16U, SDIO_STA_CMDREND, transfer_ready, 0U, 0U});
+    const auto result =
+        nx_block_port_read(&mmc, 53U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(result.result, NX_SUCCESS);
+    EXPECT_EQ(result.completed_blocks, 1U);
+    ASSERT_EQ(words_read, words_per_sector);
+    stop_mmc_commands();
+    EXPECT_EQ(nx_block_port_stop(&mmc, 8000U), NX_SUCCESS);
+    EXPECT_EQ(nx_stm32f1_sdio_block_close(&block), NX_SUCCESS);
+    EXPECT_EQ(GPIOD->CRL, 0x44444444U);
+    EXPECT_EQ(command_cursor, program.size());
+}
+
+TEST_F(F1SdBlock, MmcRejectsNonUserAreaAndKeepsCardReceiptForStop) {
+    ASSERT_NO_FATAL_FAILURE(prepare_mmc());
+    extended[179U / 4U] = 1U << 24U;
+    program.pop_back();
+    EXPECT_EQ(nx_block_port_activate(&mmc, 6000U), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(nx_block_port_geometry(&mmc), nullptr);
+    EXPECT_EQ(nx_block_port_state(&mmc), NX_BLOCK_UNCERTAIN);
+    stop_mmc_commands();
+    EXPECT_EQ(nx_block_port_stop(&mmc, 8000U), NX_SUCCESS);
+    EXPECT_EQ(command_cursor, program.size());
+}
+
+TEST_F(F1SdBlock, MmcDoesNotFallBackToByteAddressedMedia) {
+    ASSERT_NO_FATAL_FAILURE(prepare_mmc());
+    program.resize(3U);
+    program.back().response = ready_flag | voltage;
+    EXPECT_EQ(nx_block_port_activate(&mmc, 6000U), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(nx_block_port_geometry(&mmc), nullptr);
+    EXPECT_EQ(nx_block_port_stop(&mmc, 8000U), NX_SUCCESS);
+    EXPECT_EQ(command_cursor, program.size());
 }
 
 TEST_F(F1SdBlock, SwitchesCardBeforeHostAndWithdrawsBothBeforeDeselect) {
@@ -680,6 +782,94 @@ TEST_F(F1SdBlock, FourLineCmd24ConfirmsWholeBlockThenReturnsToSingleLine) {
     EXPECT_EQ(SDIO->CLKCR, 0U);
 }
 
+TEST_F(F1SdBlock, FourLineTxDmaRequiresCardReadyAndUsesPrivateWords) {
+    ASSERT_NO_FATAL_FAILURE(init_dma_write());
+    EXPECT_EQ(SDIO->CLKCR, ready_clock | SDIO_CLKCR_WIDBUS_0);
+    DMA2->ISR = DMA_ISR_TCIF5;
+    write_command(42U);
+    ready_command(7U << 9U);
+    ready_command(transfer_ready);
+    output[0] = 0x11U;
+    output[508] = 0x5aU;
+    const auto done =
+        nx_block_port_write(&writable, 42U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(done.result, NX_SUCCESS);
+    EXPECT_EQ(done.completed_blocks, 1U);
+    ASSERT_EQ(output_words.size(), words_per_sector);
+    EXPECT_EQ(output_words.front(), 0x11U);
+    EXPECT_EQ(output_words.back(), 0x5aU);
+    EXPECT_EQ(DMA2_Channel4->CCR | DMA2_Channel4->CMAR | SDIO->DCTRL, 0U);
+    EXPECT_EQ(DMA2->ISR, DMA_ISR_TCIF5);
+
+    read_commands(43U);
+    EXPECT_EQ(
+        nx_block_port_read(&writable, 43U, output, sizeof(output), 1U, 8000U)
+            .completed_blocks,
+        1U);
+    EXPECT_EQ(words_read, words_per_sector);
+    EXPECT_EQ(DMA2_Channel4->CCR, 0U);
+    stop_dma_commands();
+    EXPECT_EQ(nx_block_port_stop(&writable, 9000U), NX_SUCCESS);
+    EXPECT_EQ(command_cursor, program.size());
+    EXPECT_EQ(nx_stm32f1_sdio_block_close(&block), NX_SUCCESS);
+    EXPECT_EQ(RCC->AHBENR, 0U);
+}
+
+TEST_F(F1SdBlock, FourLineTxDmaCounterAndTcCannotPublishWithoutCardCrc) {
+    ASSERT_NO_FATAL_FAILURE(init_dma_write());
+    write_command(7U);
+    dma_card_crc = false;
+    const auto failed =
+        nx_block_port_write(&writable, 7U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(failed.result, NX_ERROR_TIMEOUT);
+    EXPECT_EQ(failed.completed_blocks, 0U);
+    EXPECT_EQ(command_cursor, program.size());
+    EXPECT_EQ(DMA2->ISR & DMA_ISR_TCIF4, DMA_ISR_TCIF4);
+    EXPECT_EQ(nx_block_port_state(&writable), NX_BLOCK_UNCERTAIN);
+    stop_dma_commands();
+    EXPECT_EQ(nx_block_port_stop(&writable, 8000U), NX_SUCCESS);
+}
+
+TEST_F(F1SdBlock, FourLineTxDmaStopRetainsPrivateWordsUntilChannelWithdrawn) {
+    ASSERT_NO_FATAL_FAILURE(init_dma_write());
+    write_command(7U);
+    output[0] = 0x5aU;
+    dma_transfer_error = blocked_dma_disable = true;
+    const auto failed =
+        nx_block_port_write(&writable, 7U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(failed.result, NX_ERROR_IO);
+    EXPECT_EQ(failed.completed_blocks, 0U);
+    EXPECT_EQ(nx_block_port_state(&writable), NX_BLOCK_UNCERTAIN);
+    EXPECT_EQ(nx_block_port_stop(&writable, 8000U), NX_ERROR_IO);
+    EXPECT_EQ(command_cursor, program.size());
+    EXPECT_EQ(SDIO->DCTRL, 0U);
+    EXPECT_NE(DMA2_Channel4->CCR & DMA_CCR_EN, 0U);
+    EXPECT_EQ(DMA2_Channel4->CMAR,
+              static_cast<uint32_t>(reinterpret_cast<uintptr_t>(dma_source)));
+    output[0] = 0xffU;
+    EXPECT_EQ(dma_source[0], 0x5aU);
+
+    blocked_dma_disable = false;
+    stop_dma_commands();
+    EXPECT_EQ(nx_block_port_stop(&writable, 9000U), NX_SUCCESS);
+    EXPECT_EQ(command_cursor, program.size());
+    EXPECT_EQ(nx_stm32f1_sdio_block_close(&block), NX_SUCCESS);
+}
+
+TEST_F(F1SdBlock, FourLineTxDmaArmsOnlyAfterPositiveCmd24Response) {
+    ASSERT_NO_FATAL_FAILURE(init_dma_write());
+    write_command(7U, 1U << 26U);
+    const auto failed =
+        nx_block_port_write(&writable, 7U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(failed.result, NX_ERROR_IO);
+    EXPECT_EQ(failed.completed_blocks, 0U);
+    EXPECT_EQ(DMA2_Channel4->CMAR | DMA2_Channel4->CCR | SDIO->DCTRL, 0U);
+    EXPECT_TRUE(output_words.empty());
+    EXPECT_EQ(command_cursor, program.size());
+    stop_dma_commands();
+    EXPECT_EQ(nx_block_port_stop(&writable, 8000U), NX_SUCCESS);
+}
+
 TEST_F(F1SdBlock, FourLineUnderrunRetainsNoProgressThroughStopRetry) {
     ASSERT_NO_FATAL_FAILURE(init_write(0U, true));
     write_command(2U);
@@ -911,6 +1101,11 @@ extern "C" void nx_sdio_model_write(volatile uint32_t* reg, uint32_t value) {
                 const auto& next = program[command_cursor++];
                 EXPECT_EQ(command, next.index);
                 EXPECT_EQ(SDIO->ARG, next.arg);
+                if (mmc_script) {
+                    const bool od = command == 0U || command == 1U ||
+                                    command == 2U || command == 3U;
+                    EXPECT_EQ((GPIOD->CRL >> 8U) & 0xfU, od ? 0xeU : 0xaU);
+                }
                 if (command == 0U)
                     reset_command_at = now;
                 if (command == 7U && next.arg == 0U) {
@@ -924,15 +1119,21 @@ extern "C" void nx_sdio_model_write(volatile uint32_t* reg, uint32_t value) {
                 SDIO->RESP3 = next.response3;
                 SDIO->RESP4 = next.response4;
             }
+            if (command == 13U && dma_source != nullptr &&
+                writer_last_command == 24U) {
+                EXPECT_EQ(
+                    DMA2_Channel4->CCR | DMA2_Channel4->CMAR | SDIO->DCTRL, 0U);
+            }
             writer_last_command = command;
             if (command == 24U) {
                 EXPECT_EQ(SDIO->DCTRL, 0U);
                 EXPECT_EQ(SDIO->DLEN, 512U);
+                EXPECT_EQ(DMA2_Channel4->CCR, 0U);
             }
             SDIO->STA |= pending_flags;
             SDIO->RESPCMD = command + (wrong_index ? 1U : 0U);
             SDIO->RESP1 = pending_response;
-            if (command == 17U) {
+            if (command == 17U || (mmc_script && command == 8U)) {
                 words_read = 0U;
                 SDIO->DCOUNT = 512U;
                 if ((SDIO->DCTRL & SDIO_DCTRL_DMAEN) != 0U) {
@@ -975,9 +1176,36 @@ extern "C" void nx_sdio_model_write(volatile uint32_t* reg, uint32_t value) {
     if (reg == &SDIO->DCTRL && (value & SDIO_DCTRL_DTEN) != 0U &&
         (value & SDIO_DCTRL_DTDIR) == 0U) {
         EXPECT_EQ(writer_last_command, 24U);
-        EXPECT_EQ(value & SDIO_DCTRL_DMAEN, 0U);
         SDIO->DCOUNT = 512U;
         SDIO->STA |= SDIO_STA_TXFIFOHE | SDIO_STA_TXACT;
+        if (dma_source != nullptr) {
+            EXPECT_NE(value & SDIO_DCTRL_DMAEN, 0U);
+            EXPECT_EQ(DMA2_Channel4->CCR, DMA_CCR_EN | DMA_CCR_MINC |
+                                              DMA_CCR_PSIZE_1 |
+                                              DMA_CCR_MSIZE_1 | DMA_CCR_DIR);
+            EXPECT_EQ(DMA2_Channel4->CNDTR, words_per_sector);
+            EXPECT_EQ(
+                DMA2_Channel4->CMAR,
+                static_cast<uint32_t>(reinterpret_cast<uintptr_t>(dma_source)));
+            EXPECT_EQ(DMA2_Channel4->CPAR,
+                      static_cast<uint32_t>(
+                          reinterpret_cast<uintptr_t>(&SDIO->FIFO)));
+            if (dma_transfer_error) {
+                DMA2->ISR |= DMA_ISR_TEIF4;
+            } else {
+                output_words.assign(dma_source, dma_source + words_per_sector);
+                DMA2_Channel4->CNDTR = 0U;
+                DMA2->ISR |= DMA_ISR_TCIF4;
+                SDIO->DCOUNT = 0U;
+                SDIO->STA &=
+                    ~static_cast<uint32_t>(SDIO_STA_TXACT | SDIO_STA_TXFIFOHE);
+                SDIO->STA |= SDIO_STA_DATAEND;
+                if (dma_card_crc)
+                    SDIO->STA |= SDIO_STA_DBCKEND;
+            }
+        } else {
+            EXPECT_EQ(value & SDIO_DCTRL_DMAEN, 0U);
+        }
     }
     if (reg == &SDIO->FIFO) {
         EXPECT_EQ(writer_last_command, 24U);
@@ -1012,7 +1240,8 @@ extern "C" uint32_t nx_sdio_model_fifo(void) {
         SDIO->STA &= ~static_cast<uint32_t>(SDIO_STA_RXDAVL | SDIO_STA_RXACT);
         SDIO->STA |= SDIO_STA_DATAEND | final_data_flags;
     }
-    return words_read;
+    return mmc_script && writer_last_command == 8U ? extended[words_read - 1U]
+                                                   : words_read;
 }
 
 extern "C" void nx_sdio_model_bsrr(GPIO_TypeDef* gpio, uint32_t value) {

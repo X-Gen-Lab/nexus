@@ -256,6 +256,27 @@ if __name__ == "__main__":
 
 
 class ConnectivityUsbDeviceTests(unittest.TestCase):
+    def test_otg_fs_bulk_pair_keeps_its_own_fifo_and_endpoint_storage(self):
+        fixture = gate.ROOT / "tests/integration/assemblies/stm32f1_connectivity_dwc"
+        with tempfile.TemporaryDirectory() as directory:
+            for part in ("f105vc", "f107vc"):
+                with self.subTest(part=part):
+                    assembly = fixture / (part + "-bulk.toml")
+                    ir = gate.resolve_ir(assembly)
+                    bulk = [item.options for item in ir.devices
+                            if item.options.number == 1]
+                    self.assertEqual(
+                        {(item.direction, item.transfer, item.fifo_start,
+                          item.fifo_words, item.max_packet) for item in bulk},
+                        {("in", "bulk", 80, 16, 64), ("out", "bulk", 0, 0, 64)})
+                    output = Path(directory) / part
+                    gate.configure(assembly, output)
+                    source = (output / "bindings.c").read_text()
+                    public = (output / "nexus_factory.h").read_text()
+                    self.assertIn("OTG_FS_IRQHandler", source)
+                    self.assertIn("nx_usb_fs_activation_ops", source)
+                    self.assertIn("NX_USB_ENDPOINT_ID_DATA_IN", public)
+
     def test_exact_sensed_ep0_bindings_reject_out_of_scope_options(self):
         import shutil
 
@@ -272,7 +293,14 @@ class ConnectivityUsbDeviceTests(unittest.TestCase):
             (source.replace('hse25-crystal-pll72', 'hsi8'), "requires clock profile"),
             (source.replace('vbus_sensing = true', 'vbus_sensing = false'), "VBUS sensing"),
             (source.replace('number = 0', 'number = 1').replace('transfer = "control"', 'transfer = "bulk"'),
-             "only EP0"),
+             "include EP0"),
+        )
+        bulk = (fixture / "f105vc-bulk.toml").read_text(encoding="utf-8")
+        cases += (
+            (bulk.rsplit("[usb_endpoint.data_out]", 1)[0], "complete reviewed data endpoint pairs"),
+            (bulk.replace('transfer = "bulk"', 'transfer = "interrupt"'),
+             "complete reviewed data endpoint pairs"),
+            (bulk.replace('number = 1', 'number = 2'), "complete reviewed data endpoint pairs"),
         )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -81,6 +81,7 @@
             "dma-tx",
             "irq-byte-event",
             "rx-dma-idle",
+            "rx-dma-circular",
             "irq-words",
             "irq-wire"
           ]
@@ -217,6 +218,7 @@
         },
         "I2C1": {
           "modes": [
+            "irq-messages",
             "irq-write-messages",
             "poll-messages"
           ],
@@ -231,6 +233,7 @@
         "SPI2": {
           "modes": [
             "short-poll",
+            "irq-transfer",
             "dma"
           ]
         },
@@ -348,7 +351,9 @@
           "modes": [
             "single-shot",
             "single-trigger-dma",
+            "circular-trigger-dma",
             "sequential-scan-dma",
+            "injected-shot",
             "internal-scan"
           ]
         },
@@ -669,6 +674,31 @@
         }
       }
     },
+    "f103-ze-uart4": {
+      "controllers": {
+        "UART4": {
+          "kind": "uart",
+          "irq": [
+            "UART4_IRQn"
+          ],
+          "irq_numbers": {
+            "UART4_IRQn": 52
+          },
+          "pins": [
+            "PC10",
+            "PC11"
+          ],
+          "clock_domain": "apb1"
+        }
+      },
+      "modes": {
+        "UART4": {
+          "modes": [
+            "irq-byte-event"
+          ]
+        }
+      }
+    },
     "f103-ze-i2s2": {
       "controllers": {
         "I2S2": {
@@ -690,7 +720,8 @@
       "modes": {
         "I2S2": {
           "modes": [
-            "master-tx"
+            "master-tx",
+            "master-rx"
           ]
         }
       }
@@ -714,11 +745,13 @@
       "modes": {
         "SDIO": {
           "modes": [
+            "sdio-mmc-poll",
             "sdio-poll",
             "sdio-poll-write",
             "sdio-poll-4bit",
             "sdio-poll-4bit-write",
-            "sdio-rx-dma-poll"
+            "sdio-rx-dma-poll",
+            "sdio-tx-dma-poll"
           ]
         }
       }
@@ -784,7 +817,9 @@
       "modes": {
         "USB": {
           "modes": [
-            "device-pma"
+            "device-pma",
+            "device-pma-bulk",
+            "device-pma-interrupt"
           ]
         }
       }

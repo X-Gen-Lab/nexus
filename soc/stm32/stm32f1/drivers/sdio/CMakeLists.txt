@@ -5,13 +5,18 @@ if(f1_sdio)
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOBlock)
 endif()
 if("sdio-rx-dma-poll" IN_LIST f1_sdio)
-    target_compile_definitions(
-        nexus_soc_stm32f1
-        PRIVATE NX_STM32F1_SDIO_4BIT=1 NX_STM32F1_SDIO_RX_DMA=1
-    )
+    set(sdio_definitions NX_STM32F1_SDIO_4BIT=1 NX_STM32F1_SDIO_RX_DMA=1)
+elseif("sdio-tx-dma-poll" IN_LIST f1_sdio)
+    set(sdio_definitions NX_STM32F1_SDIO_4BIT=1 NX_STM32F1_SDIO_TX_DMA=1)
+elseif("sdio-mmc-poll" IN_LIST f1_sdio)
+    set(sdio_definitions NX_STM32F1_SDIO_MMC=1)
 elseif(
     "sdio-poll-4bit" IN_LIST f1_sdio
     OR "sdio-poll-4bit-write" IN_LIST f1_sdio
 )
-    target_compile_definitions(nexus_soc_stm32f1 PRIVATE NX_STM32F1_SDIO_4BIT=1)
+    set(sdio_definitions NX_STM32F1_SDIO_4BIT=1)
+endif()
+if(sdio_definitions)
+    target_compile_definitions(nexus_soc_stm32f1 PRIVATE ${sdio_definitions})
+    set(f1_sdio_definitions "${sdio_definitions}" PARENT_SCOPE)
 endif()

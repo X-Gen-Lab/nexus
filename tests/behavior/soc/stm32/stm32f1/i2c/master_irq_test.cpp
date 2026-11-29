@@ -19,10 +19,14 @@ constexpr unsigned sr2 = 6U;
 constexpr unsigned ccr = 7U;
 constexpr uint32_t start_bit = 1U << 8U;
 constexpr uint32_t stop_bit = 1U << 9U;
+constexpr uint32_t ack_bit = 1U << 10U;
+constexpr uint32_t pos_bit = 1U << 11U;
 constexpr uint32_t swrst_bit = 1U << 15U;
 constexpr uint32_t sb = 1U;
 constexpr uint32_t addr = 1U << 1U;
 constexpr uint32_t btf = 1U << 2U;
+constexpr uint32_t add10 = 1U << 3U;
+constexpr uint32_t rxne = 1U << 6U;
 constexpr uint32_t txe = 1U << 7U;
 constexpr uint32_t berr = 1U << 8U;
 constexpr uint32_t arlo = 1U << 9U;
@@ -31,7 +35,22 @@ constexpr uint32_t master_busy = 3U;
 constexpr uint32_t wires = GPIO_IDR_IDR6 | GPIO_IDR_IDR7;
 nx_time_us_t now;
 bool retirement_blocked;
+bool scl_hold_blocked;
+bool scl_release_blocked;
 unsigned retirements;
+struct Window {
+    uint32_t control;
+    bool held;
+};
+Window addresses[2];
+Window reads[4];
+unsigned address_count;
+unsigned read_count;
+
+bool scl_is_held() {
+    return ((f103_i2c_gpio.CRL >> 24U) & 15U) == 6U &&
+           (f103_i2c_gpio.ODR & GPIO_IDR_IDR6) == 0U;
+}
 struct Vector {
     uint32_t enabled, pending, active, priority;
 };
@@ -52,7 +71,7 @@ class F103MasterIrq : public testing::Test {
     const nx_i2c_endpoint_t endpoint{&nx_i2c_v1_async_endpoint_ops, &target};
     nx_i2c_request_t request{};
     const uint8_t payload[2]{11U, 29U};
-    uint8_t input[1]{0xccU};
+    uint8_t input[4]{0xccU, 0xccU, 0xccU, 0xccU};
     nx_i2c_message_t messages[2]{nx_i2c_message_write(payload, 1U),
                                  nx_i2c_message_write(payload + 1U, 1U)};
 
@@ -60,6 +79,10 @@ class F103MasterIrq : public testing::Test {
         now = 10U;
         retirements = 0U;
         retirement_blocked = false;
+        scl_hold_blocked = false;
+        scl_release_blocked = false;
+        address_count = 0U;
+        read_count = 0U;
         f103_i2c = {};
         f103_i2c_afio = {};
         f103_i2c_rcc = {};
@@ -109,10 +132,20 @@ bool nx_stm32f1_system_live(void) {
 }
 
 uint32_t f103_i2c_read(const volatile uint32_t* field) {
+    if (field == &f103_i2c_gpio.IDR && scl_is_held()) {
+        return *field & ~static_cast<uint32_t>(GPIO_IDR_IDR6);
+    }
     return *field;
 }
 
 void f103_i2c_write(volatile uint32_t* field, uint32_t value) {
+    if (field == &f103_i2c_gpio.CRL) {
+        const uint32_t scl_mode = (value >> 24U) & 15U;
+        if ((scl_hold_blocked && scl_mode == 6U) ||
+            (scl_release_blocked && scl_mode == 14U && scl_is_held())) {
+            return;
+        }
+    }
     if (field == &f103_i2c.CR1 && value == I2C_CR1_SWRST) {
         ++retirements;
         if (retirement_blocked) {
@@ -127,6 +160,20 @@ void f103_i2c_write(volatile uint32_t* field, uint32_t value) {
             (f103_i2c_gpio.ODR & ~(value >> 16U)) | (value & 0xFFFFU);
     }
     *field = value;
+}
+
+void nx_test_f103_i2c_address_cleared(void) {
+    if (address_count < 2U) {
+        addresses[address_count++] = {f103_i2c.CR1, scl_is_held()};
+    }
+}
+
+uint8_t nx_test_f103_i2c_read_data(void) {
+    EXPECT_LT(read_count, 4U);
+    if (read_count < 4U) {
+        reads[read_count++] = {f103_i2c.CR1, scl_is_held()};
+    }
+    return static_cast<uint8_t>(0x30U + read_count);
 }
 
 uint32_t nx_test_target_enabled(IRQn_Type irq) {
@@ -209,7 +256,7 @@ TEST_F(F103MasterIrq, FailedResetRetainsLoanAndLateIrqCannotReadBuffer) {
 }
 
 TEST_F(F103MasterIrq, ReceiveRejectedBeforeAccessToControllerOrDescriptor) {
-    messages[1] = nx_i2c_message_read(input, sizeof(input));
+    messages[0] = nx_i2c_message_read(input, sizeof(input));
     ASSERT_EQ(NX_SUCCESS, nx_i2c_request_prepare(&request, messages, 2U, 100U));
     EXPECT_EQ(NX_ERROR_UNSUPPORTED,
               nx_i2c_endpoint_submit(&endpoint, &request));
@@ -217,6 +264,159 @@ TEST_F(F103MasterIrq, ReceiveRejectedBeforeAccessToControllerOrDescriptor) {
     EXPECT_EQ(1U, registers[cr1]);
     EXPECT_EQ(8U, registers[cr2]);
     EXPECT_EQ(0xccU, input[0]);
+}
+
+TEST_F(F103MasterIrq, OneByteUsesElectricalAddressHoldAndDrainsStop) {
+    messages[0] = nx_i2c_message_read(input, 1U);
+    ASSERT_NO_FATAL_FAILURE(submit(1U));
+    irq(sb);
+    EXPECT_EQ(0xa5U, registers[data]);
+    irq(addr);
+    ASSERT_EQ(1U, address_count);
+    EXPECT_TRUE(addresses[0].held);
+    EXPECT_EQ(0U, addresses[0].control & ack_bit);
+    EXPECT_FALSE(scl_is_held());
+    EXPECT_NE(0U, registers[cr1] & stop_bit);
+    irq(rxne);
+    EXPECT_EQ(0x31U, input[0]);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    nx_i2c_port_service(&bus);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    registers[cr1] &= ~stop_bit;
+    irq(0U, 0U);
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_SUCCESS, 1U));
+}
+
+TEST_F(F103MasterIrq, TwoBytesClearAckAfterAddressAndReleaseBeforeLastRead) {
+    messages[0] = nx_i2c_message_read(input, 2U);
+    ASSERT_NO_FATAL_FAILURE(submit(1U));
+    irq(sb);
+    irq(addr);
+    ASSERT_EQ(1U, address_count);
+    EXPECT_TRUE(addresses[0].held);
+    EXPECT_EQ(ack_bit | pos_bit, addresses[0].control & (ack_bit | pos_bit));
+    EXPECT_EQ(pos_bit, registers[cr1] & (ack_bit | pos_bit));
+    irq(btf);
+    ASSERT_EQ(1U, read_count);
+    EXPECT_TRUE(reads[0].held);
+    EXPECT_NE(0U, reads[0].control & stop_bit);
+    EXPECT_FALSE(scl_is_held());
+    irq(rxne);
+    ASSERT_EQ(2U, read_count);
+    EXPECT_FALSE(reads[1].held);
+    EXPECT_EQ(0x31U, input[0]);
+    EXPECT_EQ(0x32U, input[1]);
+    registers[cr1] &= ~stop_bit;
+    irq(0U, 0U);
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_SUCCESS, 2U));
+}
+
+TEST_F(F103MasterIrq, WriteThenReadKeepsRepeatedStartAndHoldsThreeByteTail) {
+    messages[1] = nx_i2c_message_read(input, sizeof(input));
+    ASSERT_NO_FATAL_FAILURE(submit(2U));
+    irq(sb);
+    irq(addr);
+    irq(txe);
+    irq(btf);
+    EXPECT_NE(0U, registers[cr1] & start_bit);
+    EXPECT_EQ(0U, registers[cr1] & stop_bit);
+    irq(sb);
+    EXPECT_EQ(0xa5U, registers[data]);
+    irq(addr);
+    irq(rxne);
+    EXPECT_EQ(0U, read_count);
+    irq(btf);
+    ASSERT_EQ(1U, read_count);
+    EXPECT_FALSE(reads[0].held);
+    irq(btf);
+    ASSERT_EQ(3U, read_count);
+    EXPECT_TRUE(reads[1].held);
+    EXPECT_EQ(0U, reads[1].control & (ack_bit | stop_bit));
+    EXPECT_TRUE(reads[2].held);
+    EXPECT_NE(0U, reads[2].control & stop_bit);
+    irq(rxne);
+    ASSERT_EQ(4U, read_count);
+    EXPECT_FALSE(reads[3].held);
+    EXPECT_EQ(0x34U, input[3]);
+    registers[cr1] &= ~stop_bit;
+    irq(0U, 0U);
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_SUCCESS, 5U));
+}
+
+TEST_F(F103MasterIrq, FailedSclHoldDoesNotClearAddressOrConsumeData) {
+    messages[0] = nx_i2c_message_read(input, 1U);
+    ASSERT_NO_FATAL_FAILURE(submit(1U));
+    irq(sb);
+    scl_hold_blocked = true;
+    irq(addr);
+    EXPECT_EQ(0U, address_count);
+    EXPECT_EQ(0U, read_count);
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_ERROR_IO, 0U));
+    EXPECT_EQ(1U, retirements);
+    EXPECT_FALSE(scl_is_held());
+}
+
+TEST_F(F103MasterIrq, FailedSclReleaseQuarantinesUntilReadback) {
+    messages[0] = nx_i2c_message_read(input, 2U);
+    ASSERT_NO_FATAL_FAILURE(submit(1U));
+    irq(sb);
+    scl_release_blocked = true;
+    irq(addr);
+    EXPECT_TRUE(scl_is_held());
+    nx_i2c_port_service(&bus);
+    ASSERT_EQ(NX_REQUEST_QUARANTINED, nx_request_state(&request.base));
+    irq(btf | rxne);
+    EXPECT_EQ(0U, read_count);
+    scl_release_blocked = false;
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_ERROR_IO, 0U));
+    EXPECT_FALSE(scl_is_held());
+}
+
+TEST_F(F103MasterIrq, TenBitReadsSendWritePrefixBeforeRepeatedReadHeader) {
+    target.address = 0x2a5U;
+    target.address_bits = 10U;
+    messages[0] = nx_i2c_message_read(input, 1U);
+    ASSERT_NO_FATAL_FAILURE(submit(1U));
+    irq(sb);
+    EXPECT_EQ(0xf4U, registers[data]);
+    irq(add10);
+    EXPECT_EQ(0xa5U, registers[data]);
+    irq(addr);
+    EXPECT_NE(0U, registers[cr1] & start_bit);
+    EXPECT_EQ(0U, registers[cr1] & stop_bit);
+    irq(sb);
+    EXPECT_EQ(0xf5U, registers[data]);
+    irq(addr);
+    ASSERT_EQ(2U, address_count);
+    EXPECT_FALSE(addresses[0].held);
+    EXPECT_TRUE(addresses[1].held);
+    irq(rxne);
+    registers[cr1] &= ~stop_bit;
+    irq(0U, 0U);
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_SUCCESS, 1U));
+}
+
+TEST_F(F103MasterIrq, TenBitReceiveRestartTimeoutRetiresWithoutStop) {
+    target.address = 0x2a5U;
+    target.address_bits = 10U;
+    messages[0] = nx_i2c_message_read(input, 1U);
+    ASSERT_NO_FATAL_FAILURE(submit(1U));
+    irq(sb);
+    irq(add10);
+    irq(addr);
+    /* A late bus transition has cleared START before the handler sees SB. */
+    registers[cr1] &= ~start_bit;
+    now = 100U;
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_ERROR_TIMEOUT, 0U));
+    EXPECT_EQ(swrst_bit, registers[cr1]);
+    EXPECT_EQ(1U, retirements);
 }
 
 TEST_F(F103MasterIrq, RepeatedStartCountsAcknowledgedPrefixAndDrainsStop) {

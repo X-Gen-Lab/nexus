@@ -72,3 +72,30 @@ class FixedSystemClockI2sAssemblyTests(unittest.TestCase):
                 board_path.write_text(json.dumps(board), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "Resource conflict " + resource):
                     resolve_ir(copy / "f103ze-i2s2.toml", root)
+
+    def test_master_receive_uses_the_fixed_padded_format_and_dma4(self):
+        from pathlib import Path
+        import shutil
+        import tempfile
+
+        from tools.configure.configure import resolve_ir
+
+        root = Path(__file__).resolve().parents[5]
+        fixture = root / "tests/integration/assemblies/stm32f1_i2s2"
+        receive = fixture / "f103ze-i2s2-rx.toml"
+        ir = resolve_ir(receive, root)
+        audio = next(item for item in ir.controllers if item.kind == "audio")
+        self.assertEqual(audio.mode, "master-rx")
+        self.assertEqual((audio.options.rate_numerator,
+                          audio.options.rate_denominator,
+                          audio.options.divider, audio.options.odd),
+                         (15625, 2, 8, False))
+        self.assertEqual(audio.dma, ("DMA1:channel4",))
+        with tempfile.TemporaryDirectory() as temporary:
+            copy = Path(temporary) / fixture.name
+            shutil.copytree(fixture, copy)
+            path = copy / receive.name
+            path.write_text(receive.read_text().replace("slot_bits = 32", "slot_bits = 16"),
+                            encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "reviewed slot_bits"):
+                resolve_ir(path, root)

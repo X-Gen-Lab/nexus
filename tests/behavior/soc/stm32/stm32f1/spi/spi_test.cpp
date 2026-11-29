@@ -7,6 +7,9 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "drivers/spi/instance.h"
+#if defined(STM32F103xB)
+#include "drivers/spi/spi_irq.h"
+#endif
 #include "system/platform.h"
 #include <gtest/gtest.h>
 #include <sys/mman.h>
@@ -35,6 +38,12 @@ nx_time_us_t now;
 uint16_t last_word;
 uint32_t last_controls;
 uint8_t last_width;
+#if defined(STM32F103xB)
+bool irq_enabled;
+bool irq_pending;
+bool irq_active;
+uint32_t irq_priority;
+#endif
 
 class F1Spi : public testing::Test {
   protected:
@@ -47,6 +56,14 @@ class F1Spi : public testing::Test {
     const nx_spi_endpoint_t bytes{&nx_stm32f1_spi_endpoint_ops, &selected};
     const nx_spi_transaction_endpoint_t transaction{
         &nx_stm32f1_spi_transaction_ops, &selected};
+#if defined(STM32F103xB)
+    nx_stm32f1_spi_irq_t irq_bus{};
+    nx_stm32f1_spi_irq_endpoint_t irq_selected{&irq_bus, GPIOB, 1000000U,
+                                               12U,      0U,    false};
+    const nx_spi_port_t irq_port{&nx_stm32f1_spi_irq_ops, &irq_bus};
+    const nx_spi_endpoint_t irq_bytes{&nx_stm32f1_spi_irq_endpoint_ops,
+                                      &irq_selected};
+#endif
 
     void SetUp() override {
         mapping =
@@ -72,6 +89,10 @@ class F1Spi : public testing::Test {
         last_word = 0U;
         last_controls = 0U;
         last_width = 0U;
+#if defined(STM32F103xB)
+        irq_enabled = irq_pending = irq_active = false;
+        irq_priority = 9U;
+#endif
     }
 
     void TearDown() override {
@@ -264,6 +285,114 @@ TEST_F(F1Spi, StuckWireAndResetHoldSelectionUntilExplicitRecovery) {
     EXPECT_NE(GPIOB->ODR & select_pin, 0U);
     EXPECT_EQ(frames, transmitted);
 }
+#if defined(STM32F103xB)
+TEST_F(F1Spi, IrqReceivesOneFrameAtATimeAndWaitsForWireIdle) {
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_prepare(&irq_bus, &config));
+    EXPECT_TRUE(nx_spi_endpoint_on_port(&irq_bytes, &irq_port));
+    uint8_t packet[] = {0x12U, 0x98U};
+    nx_spi_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS,
+              nx_spi_request_prepare(&request, packet, packet, 2U, 1000U));
+    ASSERT_EQ(NX_SUCCESS, nx_spi_endpoint_submit(&irq_bytes, &request));
+    EXPECT_EQ(1U, frames);
+    EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&request.base));
+    EXPECT_EQ(0x12U, packet[0]);
+    nx_stm32f1_spi_irq(&irq_bus);
+    EXPECT_EQ(2U, frames);
+    EXPECT_EQ(0x98U, last_word);
+    EXPECT_EQ(0xB7U, packet[0]);
+    EXPECT_EQ(0x98U, packet[1]);
+    nx_stm32f1_spi_irq(&irq_bus);
+    EXPECT_EQ(0x3DU, packet[1]);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    stuck_busy = true;
+    nx_spi_port_service(&irq_port);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    EXPECT_EQ(0U, GPIOB->ODR & select_pin);
+    stuck_busy = false;
+    tail_ticks = 1U;
+    nx_spi_port_service(&irq_port);
+    EXPECT_EQ(NX_REQUEST_SETTLED, nx_request_state(&request.base));
+    EXPECT_EQ(NX_SUCCESS, request.base.result);
+    EXPECT_EQ(2U, request.base.transferred);
+    EXPECT_EQ(1U, selects);
+    EXPECT_NE(0U, GPIOB->ODR & select_pin);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_close(&irq_bus));
+    EXPECT_EQ(9U, irq_priority);
+}
+
+TEST_F(F1Spi, IrqCancellationWithdrawsHardwareBeforeReleasingBuffers) {
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_prepare(&irq_bus, &config));
+    uint8_t output[] = {0x12U, 0x98U};
+    uint8_t input[2] = {0xCCU, 0xCCU};
+    nx_spi_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS,
+              nx_spi_request_prepare(&request, output, input, 2U, 1000U));
+    ASSERT_EQ(NX_SUCCESS, nx_spi_endpoint_submit(&irq_bytes, &request));
+    EXPECT_EQ(NX_SUCCESS, nx_spi_port_cancel(&irq_port, &request));
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    EXPECT_FALSE(irq_enabled);
+    EXPECT_EQ(0U, SPI2->CR2);
+    nx_stm32f1_spi_irq(&irq_bus);
+    EXPECT_EQ(1U, frames);
+    EXPECT_EQ(0xCCU, input[0]);
+    irq_active = true;
+    nx_spi_port_service(&irq_port);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    irq_active = false;
+    tail_ticks = 1U;
+    nx_spi_port_service(&irq_port);
+    EXPECT_EQ(NX_REQUEST_SETTLED, nx_request_state(&request.base));
+    EXPECT_EQ(NX_ERROR_CANCELLED, request.base.result);
+    EXPECT_EQ(0U, request.base.transferred);
+    EXPECT_EQ(0xCCU, input[0]);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_close(&irq_bus));
+}
+
+TEST_F(F1Spi, IrqFailedResetRetainsSelectionAndLoanUntilRetry) {
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_prepare(&irq_bus, &config));
+    uint8_t input = 0xCCU;
+    nx_spi_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS,
+              nx_spi_request_prepare(&request, nullptr, &input, 1U, 1000U));
+    ASSERT_EQ(NX_SUCCESS, nx_spi_endpoint_submit(&irq_bytes, &request));
+    EXPECT_EQ(0xFFU, last_word);
+    stuck_busy = blocked_reset = true;
+    SPI2->SR |= SPI_SR_MODF;
+    nx_stm32f1_spi_irq(&irq_bus);
+    now = 2000U;
+    nx_spi_port_service(&irq_port);
+    EXPECT_EQ(NX_REQUEST_QUARANTINED, nx_request_state(&request.base));
+    EXPECT_EQ(0U, GPIOB->ODR & select_pin);
+    EXPECT_EQ(0xCCU, input);
+    blocked_reset = false;
+    nx_spi_port_service(&irq_port);
+    EXPECT_EQ(NX_REQUEST_SETTLED, nx_request_state(&request.base));
+    EXPECT_EQ(NX_ERROR_IO, request.base.result);
+    EXPECT_EQ(0xCCU, input);
+    EXPECT_EQ(NX_SUCCESS, nx_spi_port_recover(&irq_port));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_close(&irq_bus));
+}
+
+TEST_F(F1Spi, IrqRefusesPartialOverlapBeforeArming) {
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_prepare(&irq_bus, &config));
+    uint8_t bytes_shared[3]{};
+    nx_spi_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS, nx_spi_request_prepare(&request, bytes_shared,
+                                                 bytes_shared + 1U, 2U, 1000U));
+    EXPECT_EQ(NX_ERROR_INVALID, nx_spi_endpoint_submit(&irq_bytes, &request));
+    EXPECT_EQ(NX_REQUEST_READY, nx_request_state(&request.base));
+    EXPECT_FALSE(irq_enabled);
+    EXPECT_EQ(0U, SPI2->CR2);
+    EXPECT_NE(0U, GPIOB->ODR & select_pin);
+    EXPECT_EQ(0U, frames);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_irq_close(&irq_bus));
+}
+#endif
 #if defined(STM32F107xC)
 TEST_F(F1Spi, Spi3RemapPreservesDebugAndSharesBothTransactionWidths) {
     const nx_stm32f1_spi_config_t route{SPI3, GPIOC, 36000000U, 10U,
@@ -464,4 +593,38 @@ uint16_t nx_spi_model_receive(SPI_TypeDef* reg, uint8_t bits) {
     reg->SR &= ~static_cast<uint32_t>(SPI_SR_RXNE);
     return static_cast<uint16_t>(reg->DR);
 }
+#if defined(STM32F103xB)
+bool nx_spi_model_irq_enabled(IRQn_Type irq) {
+    EXPECT_EQ(SPI2_IRQn, irq);
+    return irq_enabled;
+}
+bool nx_spi_model_irq_pending(IRQn_Type irq) {
+    EXPECT_EQ(SPI2_IRQn, irq);
+    return irq_pending;
+}
+bool nx_spi_model_irq_active(IRQn_Type irq) {
+    EXPECT_EQ(SPI2_IRQn, irq);
+    return irq_active;
+}
+uint32_t nx_spi_model_irq_priority(IRQn_Type irq) {
+    EXPECT_EQ(SPI2_IRQn, irq);
+    return irq_priority;
+}
+void nx_spi_model_irq_priority_set(IRQn_Type irq, uint32_t priority) {
+    EXPECT_EQ(SPI2_IRQn, irq);
+    irq_priority = priority;
+}
+void nx_spi_model_irq_enable(IRQn_Type irq) {
+    EXPECT_EQ(SPI2_IRQn, irq);
+    irq_enabled = true;
+}
+void nx_spi_model_irq_disable(IRQn_Type irq) {
+    EXPECT_EQ(SPI2_IRQn, irq);
+    irq_enabled = false;
+}
+void nx_spi_model_irq_clear(IRQn_Type irq) {
+    EXPECT_EQ(SPI2_IRQn, irq);
+    irq_pending = false;
+}
+#endif
 }

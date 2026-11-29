@@ -238,7 +238,7 @@ bool nx_stm32f1_spi_select_cs(nx_stm32f1_spi_t* state, bool active) {
 }
 
 /** \brief Reset the selected controller and prove its transmitter idle. */
-static bool reset_spi(const nx_stm32f1_spi_config_t* config) {
+bool nx_stm32f1_spi_reset(const nx_stm32f1_spi_config_t* config) {
     SPI_TypeDef* registers = config->registers;
     const spi_gate_t gate = clock_gate(registers);
     const spi_gate_t reset = reset_gate(registers);
@@ -265,7 +265,8 @@ static nx_result_t recover(void* context) {
     if (!state->live) {
         return NX_ERROR_STATE;
     }
-    if (!reset_spi(state->config) || !nx_stm32f1_spi_select_cs(state, false)) {
+    if (!nx_stm32f1_spi_reset(state->config) ||
+        !nx_stm32f1_spi_select_cs(state, false)) {
         state->fault = true;
         return NX_ERROR_IO;
     }
@@ -289,7 +290,7 @@ nx_result_t nx_stm32f1_spi_close(nx_stm32f1_spi_t* state) {
         return NX_ERROR_BUSY;
     }
     if (state->peripheral_owned) {
-        if (!reset_spi(state->config) ||
+        if (!nx_stm32f1_spi_reset(state->config) ||
             ((state->live || state->selected) &&
              !nx_stm32f1_spi_select_cs(state, false))) {
             state->fault = true;
@@ -356,7 +357,7 @@ static nx_result_t finish(nx_stm32f1_spi_t* state, uint32_t hz, uint8_t bits,
             wait_for(registers, idle_mask, SPI_SR_TXE, remaining) == NX_SUCCESS;
     }
     if (!idle || !nx_stm32f1_write_masked(&registers->CR1, SPI_CR1_SPE, 0U)) {
-        idle = reset_spi(state->config);
+        idle = nx_stm32f1_spi_reset(state->config);
     } else if ((NX_STM32F1_SPI_STATUS(registers) & SPI_SR_RXNE) != 0U) {
         (void)NX_STM32F1_SPI_RECEIVE(registers, bits);
     }
@@ -385,9 +386,10 @@ static bool independent(const nx_stm32f1_spi_endpoint_t* endpoint,
 }
 
 /** \brief Select a representable divisor without exceeding endpoint max_hz. */
-static nx_result_t control_word(const nx_stm32f1_spi_endpoint_t* endpoint,
-                                uint8_t bits, uint32_t* controls,
-                                uint32_t* actual) {
+nx_result_t
+nx_stm32f1_spi_control_word(const nx_stm32f1_spi_endpoint_t* endpoint,
+                            uint8_t bits, uint32_t* controls,
+                            uint32_t* actual) {
     uint32_t div = 2U;
     uint32_t br = 0U;
     const uint32_t clock = endpoint->port->config->clock_hz;
@@ -416,7 +418,8 @@ static nx_result_t exchange(const nx_stm32f1_spi_endpoint_t* endpoint,
     nx_stm32f1_spi_t* state = endpoint->port;
     uint32_t controls;
     uint32_t actual;
-    nx_result_t result = control_word(endpoint, bits, &controls, &actual);
+    nx_result_t result =
+        nx_stm32f1_spi_control_word(endpoint, bits, &controls, &actual);
     if (result != NX_SUCCESS) {
         return result;
     }

@@ -728,7 +728,12 @@
         "device-fs"
       ],
       "vbus_sensing": true,
-      "control_only": true
+      "endpoint_pairs": [
+        {
+          "number": 1,
+          "transfer": "bulk"
+        }
+      ]
     },
     "packet": {
       "schema_version": 1,
@@ -938,6 +943,16 @@
           "tx_offset": 64,
           "rx_offset": 128,
           "max_packet": 64
+        },
+        "ep1_layout": {
+          "tx_offset": 192,
+          "rx_offset": 256,
+          "max_packet": 64,
+          "activation_ops": "nx_stm32f1_usb_pma_ep1_activation_ops",
+          "transfers": [
+            "bulk",
+            "interrupt"
+          ]
         }
       }
     ]

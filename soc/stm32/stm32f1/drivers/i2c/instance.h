@@ -28,6 +28,12 @@ typedef struct {
 extern const nx_i2c_ops_t nx_stm32f1_i2c_ops;
 extern const nx_i2c_endpoint_ops_t nx_stm32f1_i2c_endpoint_ops;
 
+/** \brief Verify the owned PB6 pad drives SCL low during a receive window. */
+bool nx_stm32f1_i2c_scl_hold(void);
+
+/** \brief Verify the owned PB6 pad has returned to its alternate function. */
+bool nx_stm32f1_i2c_scl_release(void);
+
 /** \brief Acquire reset controller and default-route pads under HSI8.
  * \note Privileged unmasked Thread. A partially acquired owner must close.
  */

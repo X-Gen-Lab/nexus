@@ -1518,6 +1518,7 @@
         "usart2-default-irq",
         "dac-direct",
         "f103-ze-i2s2",
+        "f103-ze-uart4",
         "f103-hd-sdio",
         "f103-hd-tim8",
         "f103-hd-adc-pair",

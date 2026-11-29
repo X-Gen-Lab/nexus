@@ -197,9 +197,8 @@ static void clear_address(void) {
     (void)READ_REG(I2C1->SR2);
 }
 
-static bool hold_scl(nx_stm32f1_i2c_t* state) {
+bool nx_stm32f1_i2c_scl_hold(void) {
     /* The F1 errata's byte-critical windows need an actual electrical hold. */
-    state->effects |= SCL_HELD;
     WRITE_REG(GPIOB->BSRR, SCL_PIN << 16U);
     nx_arch_dsb();
     return (READ_REG(GPIOB->ODR) & SCL_PIN) == 0U &&
@@ -207,16 +206,25 @@ static bool hold_scl(nx_stm32f1_i2c_t* state) {
            (READ_REG(GPIOB->IDR) & SCL_PIN) == 0U;
 }
 
-static bool release_scl(nx_stm32f1_i2c_t* state) {
-    if ((state->effects & SCL_HELD) == 0U) {
-        return true;
-    }
+bool nx_stm32f1_i2c_scl_release(void) {
     if (!nx_stm32f1_write_masked(&GPIOB->CRL, SCL_FIELD, SCL_AF_OD)) {
         return false;
     }
     WRITE_REG(GPIOB->BSRR, SCL_PIN);
     nx_arch_dsb();
-    if ((READ_REG(GPIOB->ODR) & SCL_PIN) == 0U) {
+    return (READ_REG(GPIOB->ODR) & SCL_PIN) != 0U;
+}
+
+static bool hold_scl(nx_stm32f1_i2c_t* state) {
+    state->effects |= SCL_HELD;
+    return nx_stm32f1_i2c_scl_hold();
+}
+
+static bool release_scl(nx_stm32f1_i2c_t* state) {
+    if ((state->effects & SCL_HELD) == 0U) {
+        return true;
+    }
+    if (!nx_stm32f1_i2c_scl_release()) {
         return false;
     }
     state->effects &= (uint8_t)~SCL_HELD;

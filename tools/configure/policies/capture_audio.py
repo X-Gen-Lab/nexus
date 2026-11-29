@@ -69,11 +69,15 @@ class SystemClockI2sPolicy:
     sample_rates: tuple[int, int]
     prescaler: tuple[int, int]
     format: Mapping
+    receiver: Mapping | None
 
     @classmethod
     def from_validated(cls, value):
-        _fields(value, {"mechanism", "controllers", "source", "nominal_hz",
-                        "sample_rate_hz", "prescaler", "format"})
+        fields = {"mechanism", "controllers", "source", "nominal_hz",
+                  "sample_rate_hz", "prescaler", "format"}
+        if "receiver" in value:
+            fields.add("receiver")
+        _fields(value, fields)
         controllers = value["controllers"]
         if (not isinstance(controllers, (tuple, list)) or not controllers
                 or any(type(controller) is not str for controller in controllers)
@@ -89,7 +93,16 @@ class SystemClockI2sPolicy:
         prescaler = _bounds(value["prescaler"], "I2S prescaler")
         if prescaler[0] < 4 or prescaler[1] > 511:
             fail("System-clock I2S divider must use 2×I2SDIV + ODD in [4,511]")
-        wire = value["format"]
+        receiver = value.get("receiver")
+        if "receiver" in value:
+            _fields(receiver, {"prescaler", "format"})
+            integer(receiver["prescaler"], *prescaler, "I2S receive prescaler")
+            cls._wire_format(receiver["format"])
+        return cls(tuple(controllers), source, nominal, sample_rates, prescaler,
+                   cls._wire_format(value["format"]), freeze(receiver))
+
+    @staticmethod
+    def _wire_format(wire):
         _fields(wire, {"standard", "sample_bits", "slot_bits", "cpol_high"})
         if (wire["standard"] not in ("philips", "msb", "lsb")
                 or type(wire["sample_bits"]) is not int
@@ -99,14 +112,16 @@ class SystemClockI2sPolicy:
                 or wire["sample_bits"] > wire["slot_bits"]):
             fail("System-clock I2S requires a reviewed stereo word format")
         boolean(wire["cpol_high"], "I2S clock polarity")
-        return cls(tuple(controllers), source, nominal, sample_rates, prescaler,
-                   freeze(wire))
+        return freeze(wire)
 
     def validate(self, selection, route):
+        mode = selection["mode"]
         if (route["kind"] != "audio" or route["controller"] not in self.controllers
-                or selection["mode"] != "master-tx"):
-            fail("System-clock I2S requires a reviewed finite master-tx route")
-        for field, value in self.format.items():
+                or (mode != "master-tx" and
+                    (mode != "master-rx" or self.receiver is None))):
+            fail("System-clock I2S requires a reviewed finite master route")
+        wire = self.receiver["format"] if mode == "master-rx" else self.format
+        for field, value in wire.items():
             chosen = selection.get(field)
             if type(chosen) is not type(value) or chosen != value:
                 fail("System-clock I2S requires the reviewed " + field)
@@ -131,11 +146,15 @@ class SystemClockI2sPolicy:
                 or clock["core_hz"] != self.nominal_hz):
             fail("I2S requires the reviewed direct SYSCLK profile")
         target = selection["sample_rate_hz"]
-        base = Fraction(self.nominal_hz, 2 * self.format["slot_bits"])
-        low, high = self.prescaler
-        floor = base // target
-        neighbours = {max(low, min(high, item)) for item in (floor, floor + 1)}
-        divider = min(neighbours, key=lambda item: (abs(base / item - target), item))
+        if selection["mode"] == "master-rx":
+            base = Fraction(self.nominal_hz, 2 * self.receiver["format"]["slot_bits"])
+            divider = self.receiver["prescaler"]
+        else:
+            base = Fraction(self.nominal_hz, 2 * self.format["slot_bits"])
+            low, high = self.prescaler
+            floor = base // target
+            neighbours = {max(low, min(high, item)) for item in (floor, floor + 1)}
+            divider = min(neighbours, key=lambda item: (abs(base / item - target), item))
         actual = base / divider
         if actual > self.sample_rates[1]:
             fail("I2S actual sample rate exceeds the electrical limit")
@@ -148,7 +167,7 @@ class SystemClockI2sPolicy:
     def dma_paths(self, route, mode):
         paths = tuple(route_dma(route, mode))
         if len(paths) != 1:
-            fail("System-clock I2S requires one wired TX DMA lane")
+            fail("System-clock I2S requires one wired DMA lane")
         return paths
 
 

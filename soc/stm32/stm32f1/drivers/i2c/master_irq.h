@@ -1,6 +1,6 @@
 /**
  * \file            master_irq.h
- * \brief           Cold receipt for the shared F103RB I2C1 IRQ writer.
+ * \brief           Cold receipt for the shared F103RB I2C1 master IRQ
  * \author          Nexus Team
  */
 #ifndef NEXUS_STM32F1_I2C_MASTER_IRQ_H

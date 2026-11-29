@@ -17,8 +17,15 @@
 收回已取得的资源。有效时启动控制端点。停止先收回端点、IRQ 和 FIFO，再关闭
 PHY、AHB gate 和已取得的 GPIO gate。ES022 的 DCFG 读延迟由共享机制处理。
 
-本批范围为 PIO Device 与 EP0。非零端点、远程唤醒、DMA、Host 和 OTG 角色
-需要各自验收。电气连接、VBUS 门限及实板枚举尚无物理验证结果。
+`f105vc-bulk.toml` 和 `f107vc-bulk.toml` 在相同 PIO Device 内增加可选的 EP1
+Bulk IN／OUT。两个方向独立持有一个包，IN 有独立的 16 字 FIFO，OUT 复用
+RX FIFO。应用从强类型 factory 取得两方向，用当前控制 epoch 显式激活，负责描述符
+和配置策略。Native 模型经过真实 Connectivity adapter 与共用 DWC，检查短 OUT
+包、两个方向互不提前归还以及 RESET 撤回旧请求。基础 EP0 装配保留两条方向的
+静态存储。
+
+目前装配为固定 B-device PIO。其它非零端点、远程唤醒、DMA 和 OTG 角色需各自
+验收。电气连接、VBUS 门限及实板枚举尚无物理验证结果。
 
 [RM0008 Rev21 表 30 和第 28 章](https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32-bit-mcus-stmicroelectronics.pdf) ·
 [ES022 Rev11 §§2.13.4–2.13.5](https://www.st.com/resource/en/errata_sheet/es022-stm32f105xx-stm32f107xx-device-errata-stmicroelectronics.pdf)

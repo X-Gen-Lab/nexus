@@ -1,6 +1,6 @@
 /**
  * \file            ports_test.cpp
- * \brief           Independent F103 USART1, USART2 and USART3 byte IRQ
+ * \brief           Independent F103 USART1, USART2, USART3 and UART4 byte IRQ
  * ownership. \author          Nexus Team \version         1.0.0 \date
  * 2026-11-28 \copyright       Copyright (c) 2026 Nexus Team
  */
@@ -13,14 +13,16 @@
 namespace {
 constexpr uintptr_t mmio = 0x40000000U;
 constexpr size_t length = 0x24000U;
-bool irq_enabled[3];
-bool irq_pending[3];
-bool irq_active[3];
-uint32_t irq_priority[3];
+bool irq_enabled[4];
+bool irq_pending[4];
+bool irq_active[4];
+uint32_t irq_priority[4];
 USART_TypeDef* status_observed;
 nx_time_us_t now;
 
 size_t irq_slot(IRQn_Type irq) {
+    if (irq == UART4_IRQn)
+        return 3U;
     EXPECT_GE(irq, USART1_IRQn);
     EXPECT_LE(irq, USART3_IRQn);
     return static_cast<size_t>(irq - USART1_IRQn);
@@ -46,10 +48,11 @@ class F103UartPorts : public testing::Test {
         region = mmap(address, length, PROT_READ | PROT_WRITE,
                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
         ASSERT_EQ(address, region);
-        for (size_t i = 0U; i < 3U; ++i) {
+        for (size_t i = 0U; i < 4U; ++i) {
             irq_enabled[i] = irq_pending[i] = irq_active[i] = false;
             irq_priority[i] = static_cast<uint32_t>(13U + i);
         }
+        irq_priority[3] = 9U;
         now = 10U;
         GPIOA->CRL = 0x44444444U;
         GPIOA->CRH = 0xBBBBBBBBU;
@@ -225,6 +228,68 @@ TEST_F(F103UartPorts, Usart3OwnsOnlyItsDefaultGatesPadsAndVector) {
     ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_close(&second));
     ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_close(&first));
     EXPECT_EQ(0U, RCC->APB1ENR | RCC->APB2ENR);
+}
+TEST_F(F103UartPorts, Uart4OwnsPc10Pc11WithoutAfioOrUsart2Interference) {
+    nx_stm32f1_uart_t fourth{};
+    uint8_t receive[2]{};
+    auto config4 = config3;
+    config4.registers = UART4;
+    config4.tx_registers = config4.rx_registers = GPIOC;
+    config4.irq = UART4_IRQn;
+    config4.rx_storage = receive;
+    config4.baud = 57600U;
+    const nx_uart_port_t link4{&nx_stm32f1_uart_ops, &fourth};
+    const uint32_t pads = 0x44444444U;
+    GPIOC->CRL = GPIOC->CRH = pads;
+    UART4->SR = USART_SR_TXE | USART_SR_TC;
+    const uint32_t map = AFIO_MAPR_USART3_REMAP_0;
+    AFIO->MAPR = map;
+
+    config4.rx_pin = 12U;
+    EXPECT_EQ(NX_ERROR_INVALID, nx_stm32f1_uart_admit(&fourth, &config4));
+    config4.rx_pin = 11U;
+    irq_pending[3] = true;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_uart_prepare(&fourth, &config4));
+    irq_pending[3] = false;
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_prepare(&second, &config2));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_prepare(&fourth, &config4));
+    EXPECT_EQ(0U, RCC->APB2ENR & RCC_APB2ENR_AFIOEN);
+    EXPECT_EQ(map, AFIO->MAPR);
+    EXPECT_EQ(pads, GPIOC->CRL);
+    EXPECT_EQ(0x44444a44U, GPIOC->CRH);
+    EXPECT_TRUE(irq_enabled[3]);
+    EXPECT_EQ(config4.priority, irq_priority[3]);
+    EXPECT_EQ(139U, UART4->BRR);
+    EXPECT_EQ(RCC_APB1ENR_UART4EN | RCC_APB1ENR_USART2EN, RCC->APB1ENR);
+
+    Irq(fourth, UART4, USART_SR_RXNE | USART_SR_TC, 0x57U);
+    size_t received = 0U;
+    uint8_t value = 0U;
+    ASSERT_EQ(NX_SUCCESS,
+              nx_uart_port_read_bytes(&link4, &value, 1U, &received));
+    EXPECT_EQ(1U, received);
+    EXPECT_EQ(0x57U, value);
+
+    const uint8_t tx = 0x84U;
+    nx_uart_tx_request_t send{};
+    nx_request_initialize(&send.base);
+    ASSERT_EQ(NX_SUCCESS, nx_uart_tx_prepare(&send, &tx, 1U, 10000U));
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_submit(&link4, &send));
+    Irq(fourth, UART4, USART_SR_TXE | USART_SR_TC);
+    EXPECT_EQ(tx, UART4->DR);
+    EXPECT_EQ(0U, USART2->DR);
+    Irq(fourth, UART4, USART_SR_TC);
+    nx_uart_port_service(&link4);
+    EXPECT_EQ(NX_REQUEST_SETTLED, nx_request_state(&send.base));
+
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_close(&fourth));
+    EXPECT_EQ(pads, GPIOC->CRH);
+    EXPECT_EQ(map, AFIO->MAPR);
+    EXPECT_TRUE(irq_enabled[1]);
+    EXPECT_FALSE(irq_enabled[3]);
+    EXPECT_EQ(9U, irq_priority[3]);
+    EXPECT_EQ(RCC_APB1ENR_USART2EN, RCC->APB1ENR);
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_close(&second));
 }
 } /* namespace */
 extern "C" {

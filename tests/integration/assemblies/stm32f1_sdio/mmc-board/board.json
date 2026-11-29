@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "stm32f103ze-emmc-1bit-software",
+  "soc": "STM32F103ZET6",
+  "soc_family": "stm32f1",
+  "source_revision": "F103ZET6 one-bit eMMC user-area read software reference",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "mmc0",
+      "controller": "SDIO",
+      "route": "sdio-mmc-pc8-pc12-pd2-pc13"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14",
+    "PA15",
+    "PB3",
+    "PB4"
+  ],
+  "unknowns": [
+    "This software reference assumes a single eMMC such as Kingston EMMC04G-M627-M06U, stable 3.3 V VCC and VCCQ, external CMD and DAT0 pull-ups, and a carrier-provided active-low presence input on PC13.",
+    "The consumer owns the card power-cycle before activation. PCB wiring, initialization timing and signal integrity have not been observed."
+  ],
+  "provenance": [
+    "https://www.st.com/resource/en/datasheet/stm32f103ze.pdf",
+    "https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32-bit-mcus-stmicroelectronics.pdf",
+    "https://www.st.com/resource/en/errata_sheet/es0340-stm32f101xcde-stm32f103xcde-highdensity-device-errata-stmicroelectronics.pdf",
+    "https://www1.futureelectronics.com/doc/Kingston/EMMC04G-M627-M06U.pdf"
+  ],
+  "backend_support": [
+    "baremetal"
+  ]
+}

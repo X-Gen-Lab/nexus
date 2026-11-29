@@ -1,6 +1,6 @@
 /**
  * \file            main.c
- * \brief           Generated EP0 factory and owned Device withdrawal witness.
+ * \brief           Generated Device endpoint factory and withdrawal witness.
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-28
@@ -29,6 +29,13 @@ int main(void) {
                           nx_usb_profile_validate(profile) == NX_SUCCESS &&
                           nx_usb_device_state(device, &state) == NX_SUCCESS &&
                           state.started;
+#if defined(NX_USB_ENDPOINT_REF_DATA_IN)
+    if (nx_factory_usb_endpoint_ref(NX_USB_ENDPOINT_REF_DATA_IN) == NULL ||
+        nx_factory_usb_endpoint_ref(NX_USB_ENDPOINT_REF_DATA_OUT) == NULL) {
+        (void)nx_platform_stop();
+        return 3;
+    }
+#endif
     const nx_result_t stopped = nx_platform_stop();
     return observed && stopped == NX_SUCCESS ? 0 : 2;
 }

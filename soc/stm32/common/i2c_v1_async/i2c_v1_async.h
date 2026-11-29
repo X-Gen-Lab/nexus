@@ -1,6 +1,6 @@
 /**
  * \file            i2c_v1_async.h
- * \brief           Private reviewed STM32F4 I2C V1 register algorithm
+ * \brief           Private STM32 I2C V1 register algorithm and state
  * \author          Nexus Team
  */
 #ifndef NEXUS_I2C_V1_ASYNC_H
@@ -204,6 +204,7 @@ typedef struct {
     bool initialized;
     bool stopping;
     bool faulted;
+    bool scl_held; /**< F1 errata window; cleared only after pad readback. */
 } nx_i2c_v1_state_t;
 
 /** \brief Immutable addressed child with exact controller identity. */
@@ -224,9 +225,15 @@ nx_result_t nx_i2c_v1_initialize(nx_i2c_v1_state_t* state);
 void nx_i2c_v1_irq(nx_i2c_v1_state_t* state);
 /** \brief DMA terminal is separate from protocol completion and STOP drain. */
 void nx_i2c_v1_dma_irq(nx_i2c_v1_state_t* state, bool receive);
-#if defined(NX_I2C_V1_F1_WRITE_ONLY)
+#if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ)
 /** \brief Prove local source/reset withdrawal while call loans remain held. */
 bool nx_i2c_v1_f1_retire_local(nx_i2c_v1_state_t* state);
+#endif
+#if defined(NX_I2C_V1_F1_IRQ_READ)
+/** \brief Verify the F103 SCL pad is driving low for a receive window. */
+bool nx_stm32f1_i2c_scl_hold(void);
+/** \brief Verify the F103 SCL pad is back in its alternate function. */
+bool nx_stm32f1_i2c_scl_release(void);
 #endif
 #ifdef __cplusplus
 }

@@ -257,7 +257,7 @@ static nx_result_t receive_words(uint8_t* data, sdio_budget_t* budget) {
     } while (true);
 }
 
-#if defined(NX_STM32F1_SDIO_RX_DMA)
+#if defined(NX_STM32F1_SDIO_DMA)
 #define DMA_FLAGS ((uint32_t)(DMA_ISR_TCIF4 | DMA_ISR_HTIF4 | DMA_ISR_TEIF4))
 #define DMA_ACK                                                                \
     ((uint32_t)(DMA_IFCR_CTCIF4 | DMA_IFCR_CHTIF4 | DMA_IFCR_CTEIF4))
@@ -273,7 +273,8 @@ static bool dma_lane_idle(void) {
            (DMA2->ISR & DMA_FLAGS) == 0U;
 }
 
-nx_result_t nx_stm32f1_sdio_dma_prepare(nx_stm32f1_sdio_t* host) {
+nx_result_t nx_stm32f1_sdio_dma_prepare(nx_stm32f1_sdio_t* host,
+                                        nx_stm32f1_sdio_dma_mode_t mode) {
     if (!dma_clocked()) {
         host->dma_gate_owned = true;
         if (!nx_stm32f1_write_masked(&RCC->AHBENR, RCC_AHBENR_DMA2EN,
@@ -282,23 +283,24 @@ nx_result_t nx_stm32f1_sdio_dma_prepare(nx_stm32f1_sdio_t* host) {
     }
     if (!dma_lane_idle())
         return NX_ERROR_BUSY;
-    host->dma_ready = true;
+    host->dma_mode = (uint8_t)mode;
     return NX_SUCCESS;
 }
 
 nx_result_t nx_stm32f1_sdio_dma_release(nx_stm32f1_sdio_t* host) {
-    if (host->dma_armed ||
-        (host->dma_ready && (!dma_clocked() || !dma_lane_idle())))
+    if (host->dma_armed || (host->dma_mode != NX_STM32F1_SDIO_DMA_OFF &&
+                            (!dma_clocked() || !dma_lane_idle())))
         return NX_ERROR_IO;
     if (host->dma_gate_owned &&
         !nx_stm32f1_write_masked(&RCC->AHBENR, RCC_AHBENR_DMA2EN, 0U))
         return NX_ERROR_IO;
-    host->dma_ready = false;
+    host->dma_mode = NX_STM32F1_SDIO_DMA_OFF;
     host->dma_gate_owned = false;
     return NX_SUCCESS;
 }
 
-static bool dma_arm(nx_stm32f1_sdio_t* host, void* data) {
+static bool dma_arm(nx_stm32f1_sdio_t* host, const void* data,
+                    uint32_t direction) {
     const uintptr_t address = (uintptr_t)data;
 #if !defined(NEXUS_CMSIS_HOST_MODEL)
     /* F103ZE's one SRAM bank is reachable by DMA2. */
@@ -309,20 +311,20 @@ static bool dma_arm(nx_stm32f1_sdio_t* host, void* data) {
     if (!dma_clocked() || !dma_lane_idle() || host->dma_armed)
         return false;
     host->dma_armed = true;
-    const uint32_t source = (uint32_t)(uintptr_t)&SDIO->FIFO;
-    const uint32_t target = (uint32_t)address;
-    NX_STM32F1_WRITE(&DMA2_Channel4->CPAR, source);
-    NX_STM32F1_WRITE(&DMA2_Channel4->CMAR, target);
+    const uint32_t peripheral = (uint32_t)(uintptr_t)&SDIO->FIFO;
+    const uint32_t memory = (uint32_t)address;
+    const uint32_t mode = DMA_MODE | direction;
+    NX_STM32F1_WRITE(&DMA2_Channel4->CPAR, peripheral);
+    NX_STM32F1_WRITE(&DMA2_Channel4->CMAR, memory);
     NX_STM32F1_WRITE(&DMA2_Channel4->CNDTR, SECTOR_WORDS);
-    NX_STM32F1_WRITE(&DMA2_Channel4->CCR, DMA_MODE);
+    NX_STM32F1_WRITE(&DMA2_Channel4->CCR, mode);
     nx_arch_dsb();
-    return DMA2_Channel4->CPAR == source && DMA2_Channel4->CMAR == target &&
-           DMA2_Channel4->CNDTR == SECTOR_WORDS &&
-           DMA2_Channel4->CCR == DMA_MODE &&
+    return DMA2_Channel4->CPAR == peripheral && DMA2_Channel4->CMAR == memory &&
+           DMA2_Channel4->CNDTR == SECTOR_WORDS && DMA2_Channel4->CCR == mode &&
            nx_stm32f1_write_masked(&DMA2_Channel4->CCR, DMA_CCR_EN, DMA_CCR_EN);
 }
 
-static nx_result_t dma_receive(sdio_budget_t* budget) {
+static nx_result_t dma_complete(sdio_budget_t* budget, uint32_t active) {
     while (budget_step(budget)) {
         const uint32_t status = SDIO->STA;
         const uint32_t dma = DMA2->ISR;
@@ -330,10 +332,9 @@ static nx_result_t dma_receive(sdio_budget_t* budget) {
             return NX_ERROR_TIMEOUT;
         if ((status & DATA_ERRORS) != 0U || (dma & DMA_ISR_TEIF4) != 0U)
             return NX_ERROR_IO;
-        const uint32_t rx = SDIO_STA_DATAEND | SDIO_STA_DBCKEND;
-        if ((status & (rx | SDIO_STA_RXACT | SDIO_STA_RXDAVL)) == rx &&
-            SDIO->DCOUNT == 0U && (dma & DMA_ISR_TCIF4) != 0U &&
-            DMA2_Channel4->CNDTR == 0U)
+        const uint32_t complete = SDIO_STA_DATAEND | SDIO_STA_DBCKEND;
+        if ((status & (complete | active)) == complete && SDIO->DCOUNT == 0U &&
+            (dma & DMA_ISR_TCIF4) != 0U && DMA2_Channel4->CNDTR == 0U)
             return NX_SUCCESS;
     }
     return NX_ERROR_TIMEOUT;
@@ -369,7 +370,7 @@ static nx_result_t finish_data(nx_stm32f1_sdio_t* host, sdio_budget_t* budget) {
     nx_arch_dsb();
     if (SDIO->DCTRL != 0U || !host_idle() || !clear_status(DATA_FLAGS))
         return NX_ERROR_IO;
-#if defined(NX_STM32F1_SDIO_RX_DMA)
+#if defined(NX_STM32F1_SDIO_DMA)
     if (!dma_disarm(host, true))
         return NX_ERROR_IO;
 #endif
@@ -377,10 +378,9 @@ static nx_result_t finish_data(nx_stm32f1_sdio_t* host, sdio_budget_t* budget) {
     return NX_SUCCESS;
 }
 
-nx_result_t nx_stm32f1_sdio_read_sector(nx_stm32f1_sdio_t* host,
-                                        uint32_t argument, void* data,
-                                        size_t word_count,
-                                        nx_time_us_t deadline) {
+static nx_result_t read_data(nx_stm32f1_sdio_t* host, uint8_t index,
+                             uint32_t argument, void* data, size_t word_count,
+                             nx_time_us_t deadline) {
     nx_result_t result = valid_call(host, deadline);
     if (result != NX_SUCCESS)
         return result;
@@ -407,8 +407,8 @@ nx_result_t nx_stm32f1_sdio_read_sector(nx_stm32f1_sdio_t* host,
     NX_STM32F1_WRITE(&SDIO->DLEN, SECTOR_BYTES);
     uint32_t control = RX_CONTROL;
 #if defined(NX_STM32F1_SDIO_RX_DMA)
-    if (host->dma_ready) {
-        if (!nx_stm32f1_sdio_four_bit_ready() || !dma_arm(host, data))
+    if (host->dma_mode == NX_STM32F1_SDIO_DMA_READ) {
+        if (!nx_stm32f1_sdio_four_bit_ready() || !dma_arm(host, data, 0U))
             return NX_ERROR_IO;
         control |= SDIO_DCTRL_DMAEN;
     }
@@ -419,19 +419,33 @@ nx_result_t nx_stm32f1_sdio_read_sector(nx_stm32f1_sdio_t* host,
         return NX_ERROR_IO;
 
     nx_stm32f1_sdio_reply_t reply;
-    result = command(17U, argument, NX_STM32F1_SDIO_SHORT, &reply, &budget);
+    result = command(index, argument, NX_STM32F1_SDIO_SHORT, &reply, &budget);
     if (result != NX_SUCCESS)
         return result;
     if ((reply.words[0] & CARD_R1_ERRORS) != 0U)
         return NX_ERROR_IO;
 #if defined(NX_STM32F1_SDIO_RX_DMA)
-    if (host->dma_ready)
-        result = dma_receive(&budget);
+    if (host->dma_mode == NX_STM32F1_SDIO_DMA_READ)
+        result = dma_complete(&budget, SDIO_STA_RXACT | SDIO_STA_RXDAVL);
     else
 #endif
         result = receive_words(data, &budget);
     return result == NX_SUCCESS ? finish_data(host, &budget) : result;
 }
+
+nx_result_t nx_stm32f1_sdio_read_sector(nx_stm32f1_sdio_t* host,
+                                        uint32_t argument, void* data,
+                                        size_t word_count,
+                                        nx_time_us_t deadline) {
+    return read_data(host, 17U, argument, data, word_count, deadline);
+}
+
+#if defined(NX_STM32F1_SDIO_MMC)
+nx_result_t nx_stm32f1_sdio_read_ext_csd(nx_stm32f1_sdio_t* host, void* data,
+                                         nx_time_us_t deadline) {
+    return read_data(host, 8U, 0U, data, SECTOR_WORDS, deadline);
+}
+#endif
 
 static nx_result_t transmit_words(const uint8_t* data, sdio_budget_t* budget) {
     size_t count = 0U;
@@ -502,17 +516,32 @@ nx_result_t nx_stm32f1_sdio_write_sector(nx_stm32f1_sdio_t* host,
     result = control_wait(&budget);
     if (result != NX_SUCCESS)
         return result;
-    /* RM0008: arm the write DPSM only after CMD24 is accepted. */
-    NX_STM32F1_WRITE(&SDIO->DCTRL, TX_CONTROL);
+    uint32_t control = TX_CONTROL;
+#if defined(NX_STM32F1_SDIO_TX_DMA)
+    const bool dma = host->dma_mode == NX_STM32F1_SDIO_DMA_WRITE;
+    if (dma) {
+        if (!nx_stm32f1_sdio_four_bit_ready() ||
+            !dma_arm(host, data, DMA_CCR_DIR))
+            return NX_ERROR_IO;
+        control |= SDIO_DCTRL_DMAEN;
+    }
+#endif
+    /* The accepted CMD24 and an armed channel precede the DMA requests. */
+    NX_STM32F1_WRITE(&SDIO->DCTRL, control);
     nx_arch_dsb();
-    if (SDIO->DCTRL != TX_CONTROL)
+    if (SDIO->DCTRL != control)
         return NX_ERROR_IO;
-    result = transmit_words(data, &budget);
+#if defined(NX_STM32F1_SDIO_TX_DMA)
+    if (dma)
+        result = dma_complete(&budget, SDIO_STA_TXACT | SDIO_STA_TXDAVL);
+    else
+#endif
+        result = transmit_words(data, &budget);
     return result == NX_SUCCESS ? finish_data(host, &budget) : result;
 }
 
 static nx_result_t withdraw(nx_stm32f1_sdio_t* host, sdio_budget_t* budget) {
-#if !defined(NX_STM32F1_SDIO_RX_DMA)
+#if !defined(NX_STM32F1_SDIO_DMA)
     (void)host;
 #endif
     nx_result_t result = control_wait(budget);
@@ -521,7 +550,7 @@ static nx_result_t withdraw(nx_stm32f1_sdio_t* host, sdio_budget_t* budget) {
     NX_STM32F1_WRITE(&SDIO->DCTRL, 0U);
     NX_STM32F1_WRITE(&SDIO->CMD, 0U);
     nx_arch_dsb();
-#if defined(NX_STM32F1_SDIO_RX_DMA)
+#if defined(NX_STM32F1_SDIO_DMA)
     if (!dma_disarm(host, false))
         return NX_ERROR_IO;
 #endif

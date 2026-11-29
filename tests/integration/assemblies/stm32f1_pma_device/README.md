@@ -65,7 +65,11 @@ USB_LP_IRQHandler。该芯片无 bxCAN，配置独占 USB PMA，外部电路与�
 分别位于 PMA 偏移 192 与 256 字节，两条方向各持有至多一个调用者请求。
 EP0 装配只选编原有控制端点。
 
-两种装配使用同一个单缓冲驱动，配置明确选择硬件 EP_TYPE。两条 EP1 方向
+F102RB 载板另有 `f102rb-bulk.toml` 和 `f102rb-interrupt.toml`，复用同一
+单缓冲实现和 PMA 偏移。装配保留晶体 PLL48、24 MHz APB1、独立 `USB_LP`
+中断和专用 PMA。基础 `f102rb.toml` 构建只保留 EP0。
+
+Bulk 和 Interrupt 使用同一个单缓冲驱动，配置明确选择硬件 EP_TYPE。两条 EP1 方向
 共享该字段，必须选择相同的传输类型。Interrupt 的轮询周期由产品描述符的
 `bInterval` 通告，由 USB 主机调度。代码按同样的 LP20 和硬件 CTR 推进。
 [RM0008 Rev 21 §23.3.4、§23.5.2 与表 174／175](https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32-bit-mcus-stmicroelectronics.pdf)
@@ -80,7 +84,8 @@ USB 描述符、SET_CONFIGURATION 和 Class 归产品负责。发送以
 
 ## 可选 ST Device Core
 
-`f103rb-st-device.toml` 选择锁定版本的三个官方 ST Device Core 源文件。
+`f103rb-st-device.toml` 和 `f102rb-st-device.toml` 选择锁定版本的三个官方
+ST Device Core 源文件，复用同一个外部 Bulk 回显消费者。
 ST Core 通过原有 Nexus USB 接口使用 PMA。生成的 profile 明确选择
 Packet Memory，FIFO 字段均为零。纯 PMA 装配无需该 profile 和 ST 源码。
 自供电夹具明确设置 Core 的 GET_STATUS 电源位。

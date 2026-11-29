@@ -1,0 +1,25 @@
+# SPI2 on the F103RB Morpho connector with one active-low GPIO CS.
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "hsi8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 16384
+static_ram_limit_bytes = 4096
+libc_heap_bytes = 0
+
+[spi.spi2]
+binding = "spi2"
+mode = "irq-transfer"
+max_hz = 1000000
+irq = {priority = 5, calls_os = false}
+
+[spi_device.fixture_spi]
+driver = "spi-endpoint"
+controller = "spi2"
+cs_binding = "spi2-cs"
+mode = 0
+max_hz = 1000000

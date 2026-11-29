@@ -235,6 +235,18 @@ static bool retire_slots(nx_st_usb_host_stack_t* state) {
     return true;
 }
 
+/** \brief The pinned Core calls the class-selected observer unconditionally. */
+static void ignore_event(USBH_HandleTypeDef* host, uint8_t event) {
+    (void)host;
+    (void)event;
+}
+
+/** \brief A class without a periodic callback still receives Core ticks. */
+static USBH_StatusTypeDef ignore_sof(USBH_HandleTypeDef* host) {
+    (void)host;
+    return USBH_OK;
+}
+
 nx_result_t
 nx_st_usb_host_stack_initialize(nx_st_usb_host_stack_t* state,
                                 const nx_st_usb_host_stack_config_t* config,
@@ -297,9 +309,13 @@ nx_st_usb_host_stack_initialize(nx_st_usb_host_stack_t* state,
         config->slots[i].capacity = capacity;
         nx_request_initialize(&config->slots[i].request.base);
     }
-    (void)USBH_Init(&state->middleware, user, 0U);
+    (void)USBH_Init(
+        &state->middleware,
+        selected_class != NULL && user == NULL ? ignore_event : user, 0U);
     if (selected_class != NULL) {
         state->selected_class = *selected_class;
+        if (state->selected_class.SOFProcess == NULL)
+            state->selected_class.SOFProcess = ignore_sof;
         if (USBH_RegisterClass(&state->middleware, &state->selected_class) !=
             USBH_OK)
             state->failure = NX_ERROR_INVALID;

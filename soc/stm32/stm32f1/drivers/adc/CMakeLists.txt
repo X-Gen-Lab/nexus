@@ -8,14 +8,36 @@ if(
     "single-shot" IN_LIST adc_modes
     OR "single-trigger-dma" IN_LIST adc_modes
     OR "sequential-scan-dma" IN_LIST adc_modes
+    OR "circular-trigger-dma" IN_LIST adc_modes
+    OR "injected-shot" IN_LIST adc_modes
 )
     target_sources(nexus_soc_stm32f1 PRIVATE "${CMAKE_CURRENT_LIST_DIR}/adc.c")
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOADC)
 endif()
-if("sequential-scan-dma" IN_LIST adc_modes)
+if(
+    "sequential-scan-dma" IN_LIST adc_modes
+    OR "circular-trigger-dma" IN_LIST adc_modes
+    OR "injected-shot" IN_LIST adc_modes
+)
     target_compile_definitions(
         nexus_soc_stm32f1
         PRIVATE NX_STM32F1_ADC_SCAN_DMA=1
+    )
+endif()
+if("injected-shot" IN_LIST adc_modes)
+    target_sources(
+        nexus_soc_stm32f1
+        PRIVATE "${CMAKE_CURRENT_LIST_DIR}/injected.c"
+    )
+endif()
+if("circular-trigger-dma" IN_LIST adc_modes)
+    target_sources(
+        nexus_soc_stm32f1
+        PRIVATE "${CMAKE_CURRENT_LIST_DIR}/continuous.c"
+    )
+    target_link_libraries(
+        nexus_soc_stm32f1
+        PRIVATE Nexus::IOStream Nexus::IODMA
     )
 endif()
 if(

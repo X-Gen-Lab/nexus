@@ -25,7 +25,7 @@ class ConnectivityDwc : public testing::Test {
   protected:
     nx_native_usb_device_t& model = nx_f1_dwc_model;
     nx_stm32f1_dwc_device_owner_t owner{};
-    nx_usb_endpoint_t endpoints[2]{};
+    nx_usb_endpoint_t endpoints[4]{};
     nx_usb_event_t events[8]{};
     const nx_usb_endpoint_config_t plan[2]{
         {0U, true, NX_USB_PROFILE_CONTROL, 64U, 64U, 16U},
@@ -179,5 +179,52 @@ TEST_F(ConnectivityDwc, AddressCommitAndResetObserveTheEs022ReadDelay) {
     ASSERT_EQ(NX_SUCCESS, nx_usb_device_state(&port, &state));
     EXPECT_EQ(0U, state.address);
     EXPECT_FALSE(model.hardware.early_config_read);
+    EXPECT_EQ(NX_SUCCESS, stop());
+}
+
+TEST_F(ConnectivityDwc, BulkPairOwnsSeparateLoansAndWithdrawsOnReset) {
+    const nx_usb_endpoint_config_t bulk_plan[]{
+        plan[0],
+        plan[1],
+        {1U, true, NX_USB_PROFILE_BULK, 64U, 80U, 16U},
+        {1U, false, NX_USB_PROFILE_BULK, 64U, 0U, 0U}};
+    config.plan = bulk_plan;
+    config.endpoint_count = 4U;
+    ASSERT_EQ(NX_SUCCESS, start());
+    const nx_usb_activation_port_t activation{&nx_usb_fs_activation_ops,
+                                              &model.controller};
+    const uint64_t epoch = model.controller.snapshot.epoch;
+    ASSERT_EQ(NX_SUCCESS,
+              nx_usb_activation_set(&activation, epoch, 0x81U, true));
+    ASSERT_EQ(NX_SUCCESS,
+              nx_usb_activation_set(&activation, epoch, 0x01U, true));
+    const nx_usb_endpoint_port_t in{&nx_usb_fs_endpoint_ops, &endpoints[2]};
+    const nx_usb_endpoint_port_t out{&nx_usb_fs_endpoint_ops, &endpoints[3]};
+    const uint8_t payload[]{51U, 79U, 23U};
+    uint8_t buffer[64]{};
+    nx_usb_request_t tx{};
+    nx_usb_request_t rx{};
+    nx_request_initialize(&tx.base);
+    nx_request_initialize(&rx.base);
+    ASSERT_EQ(NX_SUCCESS, nx_usb_in_prepare(&tx, payload, sizeof(payload),
+                                            NX_USB_DATA, 0U, 200U));
+    ASSERT_EQ(NX_SUCCESS, nx_usb_out_prepare(&rx, buffer, sizeof(buffer),
+                                             NX_USB_DATA, 0U, 200U));
+    ASSERT_EQ(NX_SUCCESS, nx_usb_endpoint_submit(&in, &tx));
+    ASSERT_EQ(NX_SUCCESS, nx_usb_endpoint_submit(&out, &rx));
+    ASSERT_EQ(NX_SUCCESS, nx_native_usb_receive(&model, 1U, payload,
+                                                sizeof(payload), false));
+    ASSERT_EQ(NX_SUCCESS, nx_native_usb_complete(&model, 1U, false));
+    nx_usb_controller_irq(&model.controller);
+    EXPECT_EQ(NX_SUCCESS, rx.base.result);
+    EXPECT_EQ(NX_REQUEST_SETTLED, nx_request_state(&rx.base));
+    EXPECT_EQ(payload[2], buffer[2]);
+    EXPECT_NE(NX_REQUEST_SETTLED, nx_request_state(&tx.base));
+    nx_native_usb_reset(&model);
+    nx_usb_controller_irq(&model.controller);
+    EXPECT_EQ(NX_REQUEST_SETTLED, nx_request_state(&tx.base));
+    EXPECT_EQ(NX_ERROR_CANCELLED, tx.base.result);
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_usb_activation_set(&activation, epoch, 0x81U, true));
     EXPECT_EQ(NX_SUCCESS, stop());
 }

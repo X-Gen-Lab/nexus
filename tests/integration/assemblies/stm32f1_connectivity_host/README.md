@@ -48,3 +48,15 @@ Platform 原所有者关闭 VBUS。源码使用 2×64 B staging、2 KiB 主栈�
 NAK 在通道撤回后通知应用，由应用决定何时重试。取消或掉电后，包缓冲保留到
 接收 FIFO、通道和 IRQ 退出。未配置任何 ST Host 类、Hub 或自动角色切换。
 Native 模型覆盖收发、短包、NAK、取消和逻辑切换。实板状态仍为 `not_executed`。
+
+## STM32F107VC 的 ST Host Core Bulk 类参考
+
+`f107vc-st-bulk.toml` 在已有四逻辑 pipe 装配中选用 ST Host Core。Core 负责枚举
+和类匹配，私有夹具选择单接口、双 64 B Bulk 端点，向配套 PMA Device 软件参考
+发送一个字节并校验回显。类状态、四份 staging 和两个方向的 pipe 均由应用静态
+持有，复用同一个物理通道。关闭仍等待 transport 停机及撤回，再释放类引用。
+
+ST MSC 3.5.3 类的初始化依赖分配器，其扇区读写会在类函数内阻塞等待 URB 和
+`Timer`。当前 bridge 的包结算和 Timer 都在调用者显式 `step` 中推进。MSC 需要
+独立的非阻塞类接入和验证，本参考的验收范围是 vendor Bulk 回显。物理状态为
+`not_executed`。

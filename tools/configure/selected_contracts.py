@@ -204,6 +204,8 @@ def _format(item, provider, shape):
             fields["clock_domain"] = options.clock_domain
         abort = "controller_pending"
         source = "hardware_event" if enhanced else "acquire_observation"
+    if shape.staged_block_units and not provider.MODEL:
+        continuity = "circular_staging"
     dma = not provider.MODEL and (shape.dma or shape.bus_master)
     line = provider.CPU_FEATURES["dcache_line_bytes"] if dma else 0
     policy = "none"
@@ -358,6 +360,8 @@ def describe(item, endpoint=None, *, public_class=None):
             fail("Flash provider requires exact power-of-two units/alignment")
         limits.update(unit="program_units", unit_bytes=unit,
                       buffer_alignment=alignment)
+    if shape.staged_block_units:
+        limits["max_transfer_units"] = shape.staged_block_units
     selected_limits = getattr(provider, "selected_limits", None)
     if selected_limits is not None:
         limits.update(selected_limits(item, shape))

@@ -87,7 +87,7 @@ def validate_selection(selection, route, provider):
     if (selection["mode"] in {"single-shot", "single-trigger-dma", "low-rate-scan"} and
             (selection["mode"] != "low-rate-scan") != (len(channels) == 1)):
         fail("ADC mode contradicts its reviewed channel count")
-    if selection["mode"] == "sequential-scan-dma" and (
+    if selection["mode"] in {"sequential-scan-dma", "circular-trigger-dma"} and (
             len(channels) < 2 or tuple(channels) != tuple(mapping.values())):
         fail("Sequential ADC requires all route channels once and in order")
     if selection["mode"] == "simultaneous-scan-dma" and (

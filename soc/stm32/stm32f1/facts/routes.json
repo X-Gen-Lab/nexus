@@ -236,6 +236,7 @@
       ],
       "modes": [
         "poll-messages",
+        "irq-messages",
         "irq-write-messages"
       ],
       "source": "RM0008 Rev21 Section 9.3.9 Table 55; DS5319 Rev20 Table 5; UM1724 Rev17 Table 27.",
@@ -292,7 +293,8 @@
         }
       ],
       "modes": [
-        "short-poll"
+        "short-poll",
+        "irq-transfer"
       ],
       "source": "DS5319 Rev20 Table 5, LQFP64; RM0008 Rev21 Section 28; UM1724 Rev17 Table 27.",
       "clock_profiles": [
@@ -380,6 +382,40 @@
       }
     },
     {
+      "id": "adc1-pa0-pa1-injected",
+      "variants": [
+        "STM32F103RBT6"
+      ],
+      "controller": "ADC1",
+      "kind": "adc",
+      "pins": [
+        {
+          "pin": "PA0",
+          "function": "in0"
+        },
+        {
+          "pin": "PA1",
+          "function": "in1"
+        }
+      ],
+      "modes": [
+        "injected-shot"
+      ],
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "required_options": {
+        "channels": [
+          0,
+          1
+        ]
+      },
+      "resources": [
+        "irq:ADC1_2"
+      ],
+      "source": "RM0008 Rev21 Sections 11.3.9, 11.7 and 11.12.12-13, Table 68; DS5319 Rev20 Table 5; UM1724 Rev17 Table 12; ES096 Rev15 Section 2.5.1. Exclusive single ADC injection owns PA0 and PA1."
+    },
+    {
       "id": "adc1-pa0-pa1-tim3",
       "variants": [
         "STM32F103RBT6"
@@ -397,13 +433,17 @@
         }
       ],
       "modes": [
-        "sequential-scan-dma"
+        "sequential-scan-dma",
+        "circular-trigger-dma"
       ],
       "clock_profiles": [
         "hsi8"
       ],
       "mode_dma": {
         "sequential-scan-dma": [
+          "DMA1:channel1"
+        ],
+        "circular-trigger-dma": [
           "DMA1:channel1"
         ]
       },
@@ -412,7 +452,7 @@
           "controller:TIM3"
         ]
       },
-      "source": "RM0008 Rev21 Sections 11.3.8 and 11.8, Table 67 and Figure 50; DS5319 Rev20 Table 5 and Tables 47\u201348; UM1724 Rev17 Table 12. ES096 Rev15 Sections 2.4.1, 2.5.1 and 2.6.2."
+      "source": "RM0008 Rev21 Sections 11.3.8, 11.8 and 13.3.5, Table 67 and Figure 50; DS5319 Rev20 Table 5 and Tables 47\u201348; UM1724 Rev17 Table 12. ES096 Rev15 Sections 2.4.1, 2.5.1 and 2.6.2."
     },
     {
       "id": "adc1-pa0-tim1-cc1",
@@ -575,10 +615,14 @@
         }
       ],
       "modes": [
-        "rx-dma-idle"
+        "rx-dma-idle",
+        "rx-dma-circular"
       ],
       "mode_dma": {
         "rx-dma-idle": [
+          "DMA1:channel6"
+        ],
+        "rx-dma-circular": [
           "DMA1:channel6"
         ]
       },
@@ -1210,11 +1254,15 @@
         }
       ],
       "modes": [
-        "master-tx"
+        "master-tx",
+        "master-rx"
       ],
       "mode_dma": {
         "master-tx": [
           "DMA1:channel5"
+        ],
+        "master-rx": [
+          "DMA1:channel4"
         ]
       },
       "clock_profiles": [
@@ -1251,6 +1299,51 @@
         "hse25-crystal-pll72"
       ],
       "source": "RM0008 Rev21 Table 30, \u00a7\u00a728.2 and 28.26; ES022 Rev11 \u00a7\u00a72.13.4 and 2.13.5."
+    },
+    {
+      "id": "sdio-mmc-pc8-pc12-pd2-pc13",
+      "variants": [
+        "STM32F103ZET6"
+      ],
+      "controller": "SDIO",
+      "kind": "block",
+      "pins": [
+        {
+          "pin": "PC8",
+          "function": "SDIO_D0"
+        },
+        {
+          "pin": "PC12",
+          "function": "SDIO_CK"
+        },
+        {
+          "pin": "PD2",
+          "function": "SDIO_CMD"
+        },
+        {
+          "pin": "PC13",
+          "function": "card-detect"
+        }
+      ],
+      "modes": [
+        "sdio-mmc-poll"
+      ],
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "required_options": {
+        "protocol": "mmc",
+        "bus_width": 1,
+        "max_blocks": 1,
+        "poll_budget": 65535,
+        "stop_timeout_us": 1000000,
+        "speed": "default"
+      },
+      "source": "DS5792 Rev13 Table 5 LQFP144 pads; RM0008 Rev21 Sections 22.4.4 and 22.4.5; ES0340 Rev17 Sections 2.3.6-2.3.8 and 2.13; PC13 is the carrier presence GPIO",
+      "resources": [
+        "pin:PC9",
+        "pin:PC10"
+      ]
     },
     {
       "id": "sdio-pc8-pc12-pd2-pc13",
@@ -1338,7 +1431,8 @@
       "modes": [
         "sdio-poll-4bit",
         "sdio-poll-4bit-write",
-        "sdio-rx-dma-poll"
+        "sdio-rx-dma-poll",
+        "sdio-tx-dma-poll"
       ],
       "clock_profiles": [
         "hsi8"
@@ -1355,10 +1449,16 @@
       "mode_dma": {
         "sdio-rx-dma-poll": [
           "DMA2:channel4"
+        ],
+        "sdio-tx-dma-poll": [
+          "DMA2:channel4"
         ]
       },
       "mode_resources": {
         "sdio-rx-dma-poll": [
+          "clock:DMA2"
+        ],
+        "sdio-tx-dma-poll": [
           "clock:DMA2"
         ]
       }
@@ -1554,7 +1654,9 @@
         }
       ],
       "modes": [
-        "device-pma"
+        "device-pma",
+        "device-pma-bulk",
+        "device-pma-interrupt"
       ],
       "clock_profiles": [
         "hse8-crystal-pll48"
@@ -2498,6 +2600,31 @@
         "register:AFIO_MAPR/USART3_REMAP": 0
       },
       "source": "DS5319 Rev20 Table 5 LQFP64; RM0008 Rev21 Tables 52 and 63, Sections 7.3.8 and 27; ES096 Rev15 Section 2.3.5."
+    },
+    {
+      "id": "uart4-pc10-pc11",
+      "variants": [
+        "STM32F103ZET6"
+      ],
+      "controller": "UART4",
+      "kind": "uart",
+      "pins": [
+        {
+          "pin": "PC10",
+          "function": "tx"
+        },
+        {
+          "pin": "PC11",
+          "function": "rx"
+        }
+      ],
+      "modes": [
+        "irq-byte-event"
+      ],
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "source": "DS5792 Rev13 Table 5, LQFP144 pins 111/112; RM0008 Rev21 Section 7.3.7 and Tables 63/197; ES0340 Rev17 Section 2.3.8."
     },
     {
       "id": "spi3-pc10-pc11-pc12",

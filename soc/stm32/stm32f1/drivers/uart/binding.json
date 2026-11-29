@@ -174,6 +174,9 @@
                       "USART2": 0,
                       "USART3": {
                         "symbol": "NX_STM32F1_UART_WIRE_NONE"
+                      },
+                      "UART4": {
+                        "symbol": "NX_STM32F1_UART_WIRE_NONE"
                       }
                     }
                   }
@@ -581,7 +584,10 @@
     },
     {
       "kind": "uart",
-      "mode": "rx-dma-idle",
+      "modes": [
+        "rx-dma-idle",
+        "rx-dma-circular"
+      ],
       "implementation": "uart",
       "headers": [
         "drivers/uart/uart_rx_dma.h"
