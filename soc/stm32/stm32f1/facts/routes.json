@@ -396,13 +396,81 @@
       "modes": [
         "one-pulse"
       ],
-      "source": "DS5319 Rev20 Table 5 LQFP64; RM0008 Rev21 Sections 9.4.2 and 15.3.10; ES096 Rev15 Sections 2.6.3 and 2.6.4.",
+      "source": "DS5319 Rev20 Table 5 LQFP64; RM0008 Rev21 Sections 9.4.2 and 15.3.10, Table 86 TIM1 to ITR0; ES096 Rev15 Sections 2.6.2, 2.6.3 and 2.6.4.",
       "required_options": {
         "deadtime_ticks": 0,
         "break_active_high": false,
         "idle_high": false,
         "idle_complement_high": false
       }
+    },
+    {
+      "id": "tim1-pa8-one-pulse",
+      "variants": [
+        "STM32F103RBT6"
+      ],
+      "controller": "TIM1",
+      "kind": "timer_pulse",
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "pins": [
+        {
+          "pin": "PA8",
+          "function": "ch1"
+        }
+      ],
+      "modes": [
+        "one-pulse"
+      ],
+      "resources": [
+        "irq:TIM1_UP"
+      ],
+      "register_settings": {
+        "register:AFIO_MAPR/TIM1_REMAP": 0
+      },
+      "source": "DS5319 Rev20 Table 5 LQFP64; RM0008 Rev21 Sections 14.4.1 and 14.4.2, Table 86 TIM1 update TRGO to TIM3 ITR0; ES096 Rev15 Sections 2.6.1 and 2.6.2.",
+      "required_options": {
+        "deadtime_ticks": 0,
+        "break_active_high": false,
+        "idle_high": false,
+        "idle_complement_high": false
+      }
+    },
+    {
+      "id": "tim1-pa8-sequence",
+      "variants": [
+        "STM32F103RBT6"
+      ],
+      "controller": "TIM1",
+      "kind": "timer_sequence",
+      "pins": [
+        {
+          "pin": "PA8",
+          "function": "ch1"
+        }
+      ],
+      "modes": [
+        "dma-burst"
+      ],
+      "mode_dma": {
+        "dma-burst": [
+          "DMA1:channel5"
+        ]
+      },
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "required_options": {
+        "deadtime_ticks": 0,
+        "break_active_high": false,
+        "idle_high": false,
+        "idle_complement_high": false
+      },
+      "register_settings": {
+        "register:AFIO_MAPR/TIM1_REMAP": 0
+      },
+      "source": "RM0008 Rev21 Tables 46, 78 and sections 14.4.19-20; DS5319 Rev20 Table 5; ES096 Rev15 sections 2.4.1-2.4.2 and 2.6.1-2.6.3."
     },
     {
       "id": "adc1-pa0-in0",
@@ -1377,13 +1445,17 @@
       ],
       "modes": [
         "master-tx",
-        "master-rx"
+        "master-rx",
+        "master-rx-blocks"
       ],
       "mode_dma": {
         "master-tx": [
           "DMA1:channel5"
         ],
         "master-rx": [
+          "DMA1:channel4"
+        ],
+        "master-rx-blocks": [
           "DMA1:channel4"
         ]
       },

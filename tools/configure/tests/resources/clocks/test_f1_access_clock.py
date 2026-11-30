@@ -28,7 +28,7 @@ class AccessClockTests(unittest.TestCase):
                 uart = next(item for item in result.controllers if item.kind == "uart")
                 self.assertEqual(uart.integration.clock_hz, apb1 * 1_000_000)
                 resources = {claim.key for claim in result.resource_plan.claims}
-                self.assertTrue({"pin:PD0", "pin:PD1"} <= resources)
+                self.assertLessEqual({"pin:PD0", "pin:PD1"}, resources)
 
     def test_f102_profile_rejects_the_f101_and_wrong_board_oscillator(self):
         assembly = (FAMILY / "f102rb-hse8-baremetal.toml").read_text()
@@ -65,7 +65,7 @@ class AccessClockTests(unittest.TestCase):
         uart = next(item for item in result.controllers if item.kind == "uart")
         self.assertEqual(uart.integration.clock_hz, 36_000_000)
         resources = {claim.key for claim in result.resource_plan.claims}
-        self.assertTrue({"pin:PD0", "pin:PD1"} <= resources)
+        self.assertLessEqual({"pin:PD0", "pin:PD1"}, resources)
 
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory)

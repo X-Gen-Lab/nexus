@@ -104,10 +104,14 @@ def selected_hardware(route, hardware, provider):
     """Select IRQ ownership from the existing exact personality policy."""
     waveform = getattr(provider, "WAVEFORM", None)
     is_waveform = waveform is not None and route["kind"] in waveform.KINDS
-    if is_waveform and waveform.controllers[route["controller"]].get("controller_irq", False):
-        if len(hardware["irq"]) != 1:
-            fail("Timer waveform requires one dedicated controller IRQ")
-        return hardware
+    if is_waveform:
+        irq = waveform.controllers[route["controller"]].get("controller_irq")
+        if irq is False:
+            return {**hardware, "irq": [], "irq_numbers": []}
+        if irq is True:
+            if len(hardware["irq"]) != 1:
+                fail("Timer waveform requires one dedicated controller IRQ")
+            return hardware
     policy = getattr(provider, 'TIMER_ADVANCED', None)
     if policy is None:
         return hardware

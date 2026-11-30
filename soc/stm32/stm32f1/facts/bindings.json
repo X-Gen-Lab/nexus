@@ -285,6 +285,9 @@
         "DAC": {
           "tx": "DMA2:channel3"
         },
+        "TIM1": {
+          "tx": "DMA1:channel5"
+        },
         "SDIO": {
           "tx": "DMA2:channel4",
           "rx": "DMA2:channel4"
@@ -522,6 +525,7 @@
       },
       "receiver": {
         "prescaler": 16,
+        "staged_block_frames": 16,
         "format": {
           "standard": "philips",
           "sample_bits": 16,

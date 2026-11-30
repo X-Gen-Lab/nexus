@@ -22,8 +22,10 @@ class ConnectivityHostConfigTests(unittest.TestCase):
                 self.assertEqual(host.options.channel_count, 1)
                 self.assertFalse(ir.physical_qualified)
                 claims = {claim.key for claim in ir.claims}
-                self.assertTrue({"clock:USBFS48", "irq:OTG_FS", "pin:PA9",
-                                 "pin:PB0", "pin:PB1", "pin:PB10"} <= claims)
+                self.assertLessEqual({
+                    "clock:USBFS48", "irq:OTG_FS", "pin:PA9",
+                    "pin:PB0", "pin:PB1", "pin:PB10",
+                }, claims)
 
     def test_rejects_additional_channels_or_absent_power(self):
         source = (FIXTURE / "f105vc.toml").read_text().replace(

@@ -18,6 +18,7 @@ class F103PvdEventsTests(unittest.TestCase):
         self.assertEqual((interrupt.mode, irq.irq, irq.handler, irq.number),
                          ("pvd-events", "PVD_IRQn", "PVD_IRQHandler", 1))
         resources = {claim.key for claim in interrupt.integration.resources}
-        self.assertTrue({"exti:line:16", "pwr:control", "irq:PVD"} <= resources)
+        self.assertLessEqual({"exti:line:16", "pwr:control", "irq:PVD"},
+                             resources)
         self.assertEqual(interrupt.options.event_capacity, 2)
         self.assertFalse(interrupt.options.irq.calls_os)

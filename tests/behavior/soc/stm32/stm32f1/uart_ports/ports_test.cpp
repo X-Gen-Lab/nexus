@@ -374,6 +374,164 @@ TEST_F(F103UartPorts, Uart5OwnsTwoBanksAndItsOwnIrq) {
     EXPECT_EQ(10U, irq_priority[4]);
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_uart_close(&second));
 }
+class F103Uart4Parity : public F103UartPorts {
+  protected:
+    nx_stm32f1_uart_t uart4{};
+    nx_stm32f1_uart_config_t config4{};
+    nx_uart_rx_event_t storage[2]{};
+    const nx_uart_port_t port{&nx_stm32f1_uart_ops, &uart4};
+
+    void SetUp() override {
+        ASSERT_NO_FATAL_FAILURE(F103UartPorts::SetUp());
+        config4 = config3;
+        config4.registers = UART4;
+        config4.tx_registers = config4.rx_registers = GPIOC;
+        config4.irq = UART4_IRQn;
+        config4.baud = 57600U;
+        config4.rx_storage = storage;
+        config4.profile = NX_UART_RX_EVENTS;
+        config4.frame = NX_STM32F1_UART_FRAME(7U, NX_STM32F1_UART_PARITY, 2U);
+        GPIOC->CRH = 0x44444444U;
+        UART4->SR = USART_SR_TXE | USART_SR_TC;
+        ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_prepare(&uart4, &config4));
+    }
+
+    void ServiceIrq() {
+        status_observed = nullptr;
+        irq_active[3] = true;
+        nx_stm32f1_uart_parity_irq(&uart4);
+        irq_active[3] = false;
+    }
+
+    void Rx(uint32_t flags, uint8_t value) {
+        UART4->DR = value;
+        UART4->SR = USART_SR_RXNE | flags;
+        ServiceIrq();
+    }
+};
+
+TEST_F(F103Uart4Parity, ReportsSevenBitPayloadAndPreservesOverrunOrder) {
+    EXPECT_EQ(USART_CR1_PCE,
+              UART4->CR1 & (USART_CR1_M | USART_CR1_PCE | USART_CR1_PS));
+    EXPECT_EQ(USART_CR2_STOP_1, UART4->CR2 & USART_CR2_STOP);
+    EXPECT_EQ(139U, UART4->BRR);
+    EXPECT_TRUE(irq_enabled[3]);
+    Rx(0U, 0xd1U);
+    Rx(USART_SR_PE | USART_SR_ORE, 0xb6U);
+    Rx(0U, 0x42U);
+    nx_uart_rx_event_t events[3]{};
+    size_t count = 0U;
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_read_events(&port, events, 3U, &count));
+    ASSERT_EQ(3U, count);
+    EXPECT_EQ(0x51U, events[0].byte);
+    EXPECT_EQ(0U, events[0].flags);
+    EXPECT_EQ(0x36U, events[1].byte);
+    EXPECT_EQ(NX_UART_EVENT_PARITY | NX_UART_EVENT_OVERRUN, events[1].flags);
+    EXPECT_EQ(NX_UART_EVENT_LOSS | NX_UART_EVENT_NO_BYTE, events[2].flags);
+    EXPECT_EQ(0U, UART4->SR & (USART_SR_RXNE | USART_SR_PE | USART_SR_ORE));
+}
+
+TEST_F(F103Uart4Parity, RetainsTheTxLoanAndPadsThroughWithdrawal) {
+    const uint8_t byte = 0x55U;
+    nx_uart_tx_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS, nx_uart_tx_prepare(&request, &byte, 1U, 10000U));
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_submit(&port, &request));
+    UART4->SR = USART_SR_TXE | USART_SR_TC;
+    ServiceIrq();
+    EXPECT_EQ(byte, UART4->DR);
+    EXPECT_EQ(NX_ERROR_BUSY, nx_uart_port_stop(&port));
+    nx_uart_port_service(&port);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    EXPECT_EQ(RCC_APB1ENR_UART4EN, RCC->APB1ENR);
+
+    UART4->SR = USART_SR_TC;
+    ServiceIrq();
+    nx_uart_port_service(&port);
+    nx_result_t result{};
+    size_t transferred = 0U;
+    ASSERT_EQ(NX_SUCCESS,
+              nx_request_result(&request.base, &result, &transferred));
+    EXPECT_EQ(NX_ERROR_CANCELLED, result);
+    EXPECT_EQ(1U, transferred);
+
+    irq_active[3] = irq_pending[3] = true;
+    EXPECT_EQ(NX_ERROR_IO, nx_stm32f1_uart_close(&uart4));
+    EXPECT_NE(0x44444444U, GPIOC->CRH);
+    EXPECT_EQ(RCC_APB1ENR_UART4EN, RCC->APB1ENR);
+    irq_active[3] = false;
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_uart_close(&uart4));
+    EXPECT_EQ(0x44444444U, GPIOC->CRH);
+    EXPECT_EQ(0U, RCC->APB1ENR & RCC_APB1ENR_UART4EN);
+    EXPECT_EQ(0U, UART4->CR1 | UART4->CR2 | UART4->CR3 | UART4->BRR);
+    EXPECT_EQ(9U, irq_priority[3]);
+    EXPECT_FALSE(irq_pending[3]);
+}
+
+TEST_F(F103Uart4Parity, DefersEarlyParityUntilACompletedReceive) {
+    /* ES0340 2.10.1 sets PE before RXNE. No receive data exist yet. */
+    UART4->SR = USART_SR_PE;
+    ServiceIrq();
+    EXPECT_NE(0U, UART4->SR & USART_SR_PE);
+    EXPECT_EQ(0U, UART4->CR1 & USART_CR1_PEIE);
+    EXPECT_NE(0U, UART4->CR1 & USART_CR1_RXNEIE);
+    nx_uart_rx_event_t event{};
+    size_t count = 0U;
+    EXPECT_EQ(NX_ERROR_EMPTY,
+              nx_uart_port_read_events(&port, &event, 1U, &count));
+    EXPECT_EQ(0U, count);
+
+    UART4->DR = 0xb6U;
+    UART4->SR |= USART_SR_RXNE;
+    ServiceIrq();
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_read_events(&port, &event, 1U, &count));
+    EXPECT_EQ(1U, count);
+    EXPECT_EQ(0x36U, event.byte);
+    EXPECT_EQ(NX_UART_EVENT_PARITY, event.flags);
+    EXPECT_EQ(0U, UART4->SR & (USART_SR_RXNE | USART_SR_PE));
+    EXPECT_EQ(NX_ERROR_EMPTY,
+              nx_uart_port_read_events(&port, &event, 1U, &count));
+}
+
+TEST_F(F103Uart4Parity, EarlyParityWithdrawsAQueuedTransmitBeforeItsFirstByte) {
+    EXPECT_EQ(USART_CR1_RXNEIE,
+              UART4->CR1 & (USART_CR1_RXNEIE | USART_CR1_PEIE));
+    const uint8_t outgoing = 0x55U;
+    nx_uart_tx_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS, nx_uart_tx_prepare(&request, &outgoing, 1U, 10000U));
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_submit(&port, &request));
+    ASSERT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&request.base));
+    ASSERT_NE(0U, UART4->CR1 & USART_CR1_TXEIE);
+
+    UART4->DR = 0x6bU;
+    UART4->SR = USART_SR_PE | USART_SR_TXE | USART_SR_TC;
+    ServiceIrq();
+    EXPECT_EQ(0x6bU, UART4->DR);
+    EXPECT_NE(0U, UART4->SR & USART_SR_PE);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    EXPECT_EQ(0U, UART4->CR1 & (USART_CR1_TXEIE | USART_CR1_TCIE));
+    nx_result_t result{};
+    size_t transferred = 0U;
+    EXPECT_EQ(NX_ERROR_BUSY,
+              nx_request_result(&request.base, &result, &transferred));
+
+    UART4->DR = 0xb6U;
+    UART4->SR |= USART_SR_RXNE;
+    ServiceIrq();
+    nx_uart_rx_event_t event{};
+    size_t count = 0U;
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_read_events(&port, &event, 1U, &count));
+    EXPECT_EQ(1U, count);
+    EXPECT_EQ(0x36U, event.byte);
+    EXPECT_EQ(NX_UART_EVENT_PARITY, event.flags);
+
+    nx_uart_port_service(&port);
+    ASSERT_EQ(NX_SUCCESS,
+              nx_request_result(&request.base, &result, &transferred));
+    EXPECT_EQ(NX_ERROR_BUSY, result);
+    EXPECT_EQ(0U, transferred);
+}
 } /* namespace */
 extern "C" {
 bool nx_stm32f1_system_live(void) {

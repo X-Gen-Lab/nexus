@@ -6,13 +6,73 @@ import tempfile
 import unittest
 
 from tools.configure import configure as gate
+from tools.configure.generation import factory
 
 
 FIXTURE = gate.ROOT / "tests/integration/assemblies/stm32f1_timer_pulse"
 ASSEMBLY = FIXTURE / "f103rb-tim3.toml"
+SYNC = FIXTURE / "f103rb-tim1-tim3-itr0.toml"
 
 
 class F1TimerPulseConfigurationTests(unittest.TestCase):
+    def test_tim1_update_arms_tim3_itr0_and_keeps_the_system_timebase(self):
+        result = gate.resolve_ir(SYNC)
+        controllers = {item.id: item for item in result.controllers}
+        lead, follow = controllers["lead"], controllers["follow"]
+        self.assertEqual((lead.controller, lead.options.master_trigger),
+                         ("TIM1", "update"))
+        self.assertEqual((follow.controller, follow.options.sync_source,
+                          follow.options.itr, follow.options.sync_mode),
+                         ("TIM3", "lead", 0, "trigger"))
+        self.assertEqual((lead.dma, follow.dma), ((), ()))
+        lead_irq, = lead.integration.vector_bindings
+        follow_irq, = follow.integration.vector_bindings
+        self.assertEqual((lead_irq.handler, lead_irq.number),
+                         ("TIM1_UP_IRQHandler", 25))
+        self.assertEqual((follow_irq.handler, follow_irq.number),
+                         ("TIM3_IRQHandler", 29))
+        claims = {claim.key: claim.owner for claim in result.resource_plan.claims}
+        for resource, owner in (("controller:TIM1", "lead"), ("pin:PA8", "lead"),
+                                ("controller:TIM3", "follow"), ("pin:PA6", "follow"),
+                                ("controller:TIM2", "soc-timebase"),
+                                ("irq:TIM2", "soc-timebase")):
+            self.assertEqual(claims[resource], owner)
+        header = factory.emit_strong(result)
+        self.assertIn("NX_TIMER_PULSE_REF_LEAD", header)
+        self.assertIn("NX_TIMER_PULSE_REF_FOLLOW", header)
+
+        with tempfile.TemporaryDirectory() as root:
+            profile = Path(root) / SYNC.name
+            board = SYNC.parent / "tim1-tim3-board"
+            authored = SYNC.read_text().replace('board_package = "tim1-tim3-board"',
+                                                f'board_package = "{board}"')
+            profile.write_text(authored.replace('source = "lead"',
+                                                'source = "soc-timebase"'))
+            with self.assertRaisesRegex(gate.ConfigurationError, "source"):
+                gate.resolve_ir(profile)
+
+    def test_other_waveforms_keep_their_existing_trigger_limits(self):
+        cases = (
+            ("timer_waveform_assembly/f103rb-sequence.toml",
+             "f103rb-sequence", 'master_trigger = "update"', "master trigger"),
+            ("stm32f1_pwm/f103rb-group.toml",
+             "board", 'synchronization = { source = "lead", mode = "trigger" }',
+             "synchronization"),
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            assembly = Path(temporary) / "adjacent.toml"
+            for fixture, board, attempted, cause in cases:
+                with self.subTest(fixture=fixture):
+                    original = FIXTURE.parent / fixture
+                    gate.resolve_ir(original)
+                    text = original.read_text().replace(
+                        f'board_package = "{board}"',
+                        f'board_package = "{original.parent / board}"')
+                    assembly.write_text(text.replace("[factory]",
+                                                     attempted + "\n\n[factory]"))
+                    with self.assertRaisesRegex(gate.ConfigurationError, cause):
+                        gate.resolve_ir(assembly)
+
     def test_selected_hardware_owns_one_irq_and_no_dma(self):
         result = gate.resolve_ir(ASSEMBLY)
         selected, = result.controllers

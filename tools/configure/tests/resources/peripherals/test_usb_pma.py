@@ -59,9 +59,10 @@ class UsbPmaConfigurationTests(unittest.TestCase):
                             and not hasattr(item.options, "fifo_words")
                             for item in ir.devices))
         claims = {claim.key for claim in ir.claims}
-        self.assertTrue({"pin:PA0", "pin:PA1", "pin:PA11", "pin:PA12",
-                         "clock:USBFS48", "memory:usb-can-pma",
-                         "irq:USB_LP_CAN1_RX0"} <= claims)
+        self.assertLessEqual({
+            "pin:PA0", "pin:PA1", "pin:PA11", "pin:PA12",
+            "clock:USBFS48", "memory:usb-can-pma", "irq:USB_LP_CAN1_RX0",
+        }, claims)
 
         out = self.directory / "out"
         gate.configure(FIXTURE / "f103rb.toml", out)
@@ -193,7 +194,7 @@ class UsbPmaConfigurationTests(unittest.TestCase):
                 self.assertEqual((options.ep1_layout.tx_offset,
                                   options.ep1_layout.rx_offset), (192, 256))
                 claims = {claim.key for claim in ir.claims}
-                self.assertTrue({"memory:usb-pma", "irq:USB_LP"} <= claims)
+                self.assertLessEqual({"memory:usb-pma", "irq:USB_LP"}, claims)
                 self.assertNotIn("memory:usb-can-pma", claims)
                 self.assertEqual({(item.options.direction, item.options.transfer)
                                   for item in ir.devices if item.options.number == 1},

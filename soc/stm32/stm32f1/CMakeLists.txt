@@ -88,6 +88,7 @@ nexus_controller_modes(f1_pwm_group pwm_group)
 nexus_controller_modes(f1_encoder encoder)
 nexus_controller_modes(f1_timer_capture timer_capture)
 nexus_controller_modes(f1_timer_pulse timer_pulse)
+nexus_controller_modes(f1_timer_sequence timer_sequence)
 nexus_controller_modes(f1_advanced_pwm advanced_pwm)
 nexus_controller_modes(f1_pwm_adc pwm_adc)
 nexus_controller_modes(f1_dac dac)
@@ -163,6 +164,7 @@ if(
     OR f1_encoder
     OR f1_timer_capture
     OR f1_timer_pulse
+    OR f1_timer_sequence
     OR f1_advanced_pwm
     OR f1_pwm_adc
     OR f1_dac
@@ -328,6 +330,7 @@ add_subdirectory(drivers/pwm)
 add_subdirectory(drivers/encoder)
 add_subdirectory(drivers/timer_capture)
 add_subdirectory(drivers/timer_pulse)
+add_subdirectory(drivers/timer_sequence)
 add_subdirectory(drivers/advanced_pwm)
 add_subdirectory(drivers/pwm_adc)
 add_subdirectory(drivers/pvd)

@@ -43,8 +43,8 @@ class F103RtcConfigurationTests(unittest.TestCase):
         self.assertEqual(rtc.features, ("POLLING",))
         self.assertFalse(rtc.physical_qualified)
         resources = {claim.key for claim in result.resource_plan.claims}
-        self.assertTrue({"pwr:control", "domain:backup", "clock:LSE",
-                         "clock:RTC", "pin:PC14", "pin:PC15"} <= resources)
+        self.assertLessEqual({"pwr:control", "domain:backup", "clock:LSE",
+                              "clock:RTC", "pin:PC14", "pin:PC15"}, resources)
         self.assertNotIn("alarm:RTC_A", resources)
 
     def test_shared_pwr_control_rejects_pvd_and_backup_adoption(self):
@@ -80,8 +80,9 @@ class F103RtcProvisioningConfigurationTests(unittest.TestCase):
         self.assertEqual((rtc.unit, rtc.word_bits, rtc.features),
                          ("words", (16,), ("POLLING",)))
         resources = {claim.key for claim in result.resource_plan.claims}
-        self.assertTrue({"domain:backup", "clock:LSE", "clock:RTC", "irq:RTC",
-                         "irq:RTC_Alarm", "exti:line:17"} <= resources)
+        self.assertLessEqual({"domain:backup", "clock:LSE", "clock:RTC",
+                              "irq:RTC", "irq:RTC_Alarm", "exti:line:17"},
+                             resources)
 
     def test_declared_budgets_seed_and_lse_crystal_constraints(self):
         fixture = FIXTURE / "provision.toml"

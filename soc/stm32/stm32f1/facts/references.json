@@ -45,7 +45,8 @@
         "afio_usart2_remap": "Section 9.3.8/Table 53 and section 9.4.2 connectivity line. USART2_REMAP bit 3, SWJ_CFG write-only; 111 has no effect.",
         "wwdg_early_warning": "Sections 6.4.1, 7.1.1, 7.1.3 and 20.6.2-20.6.3: system reset retention, backup data and reset-only EWI.",
         "spi3_connectivity_remap": "Table 57 and sections 9.3.11, 9.4.2 and 25: dedicated SPI3_REMAP and SWJ ownership.",
-        "adc3_polling": "Sections 7.3.4 and 7.3.7, APB2 reset and clock bit 15; section 11.7 Table 69 SWSTART and independent regular conversion."
+        "adc3_polling": "Sections 7.3.4 and 7.3.7, APB2 reset and clock bit 15; section 11.7 Table 69 SWSTART and independent regular conversion.",
+        "tim1_sequence": "Tables 46 and 78 fix PA8 and TIM1 update DMA1 channel 5. Sections 14.4.19-20 describe six halfwords from ARR through CCR4 via DMAR."
       }
     },
     "es096": {
@@ -532,6 +533,7 @@
           "spi:short-poll",
           "timer_capture:edge-capture",
           "timer_pulse:one-pulse",
+          "timer_sequence:dma-burst",
           "uart:dma-duplex",
           "uart:dma-tx",
           "uart:irq-byte-event",
@@ -782,18 +784,20 @@
             "revisions": "AAAAAAAA",
             "assessment": "workaround",
             "condition": "A simultaneous transfer error and whole-channel flag clear may leave the channel enabled and hide TEIF.",
-            "handling": "Withdraw the USART DMA request, disable and verify the channel, inspect late TEIF, then clear individual TCIF, HTIF and TEIF flags with an aligned 32-bit IFCR write. Section 2.4.2 requires aligned 32-bit DMA register accesses.",
+            "handling": "Withdraw the peripheral DMA request, disable and verify the channel, and inspect late TEIF before joining. Clear only individual TCIF, HTIF and TEIF flags with an aligned 32-bit IFCR write. Section 2.4.2 requires aligned 32-bit DMA register accesses.",
             "implementation": [
               "soc/stm32/stm32f1/drivers/uart/uart_dma.c",
               "soc/stm32/stm32f1/drivers/uart/uart_rx_dma.c",
               "soc/stm32/stm32f1/drivers/spi/spi_dma.c",
-              "soc/stm32/stm32f1/drivers/adc/trigger_dma.c"
+              "soc/stm32/stm32f1/drivers/adc/trigger_dma.c",
+              "soc/stm32/stm32f1/drivers/timer_sequence/tim1.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/uart_dma_test.cpp",
               "tests/behavior/soc/stm32/stm32f1/uart_rx_dma/uart_rx_dma_test.cpp",
               "tests/behavior/soc/stm32/stm32f1/spi_dma/spi_dma_test.cpp",
-              "tests/behavior/soc/stm32/stm32f1/adc/adc_test.cpp"
+              "tests/behavior/soc/stm32/stm32f1/adc/adc_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/timer_sequence/sequence_test.cpp"
             ]
           },
           {
@@ -837,7 +841,7 @@
             "implementation": [
               "soc/stm32/stm32f1/drivers/advanced_pwm/advanced_pwm.c",
               "soc/stm32/stm32f1/drivers/pwm_adc/cycle.c",
-              "soc/stm32/stm32f1/drivers/timer_pulse/tim3.c"
+              "soc/stm32/stm32f1/drivers/timer_pulse/pulse.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/advanced_pwm/advanced_pwm_test.cpp"
@@ -1366,6 +1370,7 @@
           "adc:single-shot",
           "advanced_pwm:complementary-pwm",
           "audio:master-rx",
+          "audio:master-rx-blocks",
           "audio:master-tx",
           "block:sdio-cmd52-poll",
           "block:sdio-cmd53-read-poll",
@@ -1493,9 +1498,12 @@
             "condition": "A previously used I2S2 can still drive PB12 in alternate-function output after its clock is gated.",
             "handling": "Synchronous USART3 is outside this assembly. Master reception gates and resets SPI2 before releasing PB12. Any future transition from another I2S2 mode requires the same sequence.",
             "implementation": [
-              "soc/stm32/stm32f1/facts/controllers.json"
+              "soc/stm32/stm32f1/facts/controllers.json",
+              "soc/stm32/stm32f1/drivers/audio/i2s2_rx.c"
             ],
-            "regressions": []
+            "regressions": [
+              "tests/behavior/soc/stm32/stm32f1/i2s2_rx/i2s2_rx_test.cpp"
+            ]
           },
           {
             "title": "USART TX pin remains owned during receive-only use",
@@ -1520,6 +1528,7 @@
             "handling": "Only the channel's individual HTIF, TCIF and TEIF W1C bits are written. DMA register accesses are aligned 32-bit words.",
             "implementation": [
               "soc/stm32/stm32f1/drivers/audio/i2s2.c",
+              "soc/stm32/stm32f1/drivers/audio/i2s2_rx.c",
               "soc/stm32/stm32f1/drivers/adc/dual_dma.c",
               "soc/stm32/stm32f1/drivers/dac/dma.c",
               "soc/stm32/stm32f1/drivers/sdio/transport.c",
@@ -1528,6 +1537,7 @@
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/i2s2/i2s2_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/i2s2_rx/i2s2_rx_test.cpp",
               "tests/behavior/soc/stm32/stm32f1/adc/dual_dma_test.cpp",
               "tests/behavior/soc/stm32/stm32f1/dac/dma_test.cpp",
               "tests/behavior/soc/stm32/stm32f1/sdio/transport_test.cpp",
@@ -1652,7 +1662,7 @@
             "revisions": "AAAAAA",
             "assessment": "external_constraint",
             "condition": "In slave mode starting at the wrong WS level can prevent proper synchronisation.",
-            "handling": "SPI2 is owned exclusively by the selected finite I2S master mode.",
+            "handling": "SPI2 is owned exclusively by the selected I2S master mode.",
             "implementation": [
               "soc/stm32/stm32f1/drivers/audio/i2s2.c"
             ],

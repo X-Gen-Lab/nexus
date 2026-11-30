@@ -3,7 +3,7 @@ from tools.configure.tests.f4_fixture import f4_pinmux
 from types import MappingProxyType, SimpleNamespace
 import unittest
 
-from tools.configure import usb_otg, usb_profiles
+from tools.configure import usb_profiles
 from tools.configure.ir import (EndpointIR, IrqOptions, UsbDeviceOptions,
     UsbFifoEndpointOptions, UsbHostOptions, UsbOtgPowerOptions)
 from tools.configure.policies.packet import PacketPolicy
@@ -51,7 +51,7 @@ class UsbFactoryBindingTests(unittest.TestCase):
     def test_managed_role_factory_reuses_the_same_callback_facts(self):
         result = self.fixture(managed=True)
         source = "\n".join(usb_profiles.emit(result)[1] +
-            usb_profiles.emit_activation(result)[1] + usb_otg.emit_factory(result)[1])
+            usb_profiles.emit_activation(result)[1] + usb_profiles.emit_otg(result)[1])
         for symbol in ("sample_managed_setup", "sample_managed_activate", "sample_otg"):
             self.assertIn("&" + symbol, source)
         self.assertNotIn("nx_stm32", source)

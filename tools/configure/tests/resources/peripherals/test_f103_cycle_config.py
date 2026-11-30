@@ -63,9 +63,9 @@ class F103ThreeLegConfigurationTests(unittest.TestCase):
                          ("finite-injected", (1,), ()))
         owned = {claim.key for claim in result.resource_plan.claims
                  if claim.owner == "three"}
-        self.assertTrue({
+        self.assertLessEqual({
             "pin:PA8", "pin:PA9", "pin:PA10",
             "pin:PB12", "pin:PB13", "pin:PB14", "pin:PB15", "pin:PA1",
             "controller:TIM1", "controller:ADC1",
             "register:AFIO_MAPR/TIM1_REMAP",
-        } <= owned)
+        }, owned)

@@ -4,19 +4,30 @@
     {
       "kind": "timer_pulse",
       "mode": "one-pulse",
-      "implementation": "tim3_pulse",
+      "implementation": "timer_pulse",
       "static_recipe": {
-        "state_type": "nx_stm32f1_tim3_pulse_t",
-        "ops": "nx_stm32f1_tim3_pulse_ops",
+        "state_type": "nx_stm32f1_timer_pulse_t",
+        "ops": "nx_stm32f1_timer_pulse_ops",
         "declarations": [],
         "calls": {
           "admit": [],
           "prepare": {
-            "function": "nx_stm32f1_tim3_pulse_prepare",
+            "function": "nx_stm32f1_timer_pulse_prepare",
             "args": [
               {
                 "ref": "port",
                 "as": "address"
+              },
+              {
+                "source": "item.controller",
+                "as": "symbol"
+              },
+              {
+                "source": "item.options.sync_mode",
+                "values": {
+                  "none": false,
+                  "trigger": true
+                }
               },
               {
                 "source": "item.options.tick_hz"
@@ -31,7 +42,7 @@
           },
           "close": [
             {
-              "function": "nx_stm32f1_tim3_pulse_close",
+              "function": "nx_stm32f1_timer_pulse_close",
               "args": [
                 {
                   "ref": "port",
@@ -50,8 +61,13 @@
             },
             "calls": [
               {
-                "function": "nx_stm32f1_tim3_pulse_irq",
-                "args": []
+                "function": "nx_stm32f1_timer_pulse_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
               }
             ],
             "barrier": "nx_arch_dsb"
@@ -62,6 +78,7 @@
         "drivers/timer_pulse/instance.h"
       ],
       "controllers": [
+        "TIM1",
         "TIM3"
       ],
       "limits": {
@@ -84,7 +101,8 @@
     "waveform": {
       "modes": {
         "timer_pulse": "one-pulse",
-        "pwm_group": "coherent-pwm"
+        "pwm_group": "coherent-pwm",
+        "timer_sequence": "dma-burst"
       },
       "controllers": {
         "TIM3": {
@@ -95,12 +113,50 @@
           "clock_domain": "apb1_hz",
           "divided_clock_multiplier": 2,
           "dma": [],
-          "itr_sources": [],
+          "itr_sources": [
+            "TIM1"
+          ],
           "channel_count": 4,
           "controller_irq": true
+        },
+        "TIM1": {
+          "counter_bits": 16,
+          "native_bits": 16,
+          "advanced": true,
+          "master": true,
+          "clock_domain": "apb2_hz",
+          "divided_clock_multiplier": 2,
+          "dma": [
+            "DMA1:channel5"
+          ],
+          "itr_sources": [],
+          "channel_count": 4,
+          "controller_irq": false
         }
       },
       "routes": [
+        {
+          "id": "tim1-pa8-one-pulse",
+          "controller": "TIM1",
+          "kind": "timer_pulse",
+          "channels": [
+            1
+          ],
+          "pins": [
+            [
+              "PA8",
+              "ch1",
+              null
+            ]
+          ],
+          "complementary": false,
+          "internal_trigger": false,
+          "period_max": 65536,
+          "default_master": "update",
+          "master_modes": [
+            "update"
+          ]
+        },
         {
           "id": "tim3-pa6-one-pulse",
           "controller": "TIM3",
@@ -119,6 +175,28 @@
           "internal_trigger": false,
           "period_max": 65536,
           "default_master": "none"
+        },
+        {
+          "id": "tim1-pa8-sequence",
+          "controller": "TIM1",
+          "kind": "timer_sequence",
+          "channels": [
+            1
+          ],
+          "pins": [
+            [
+              "PA8",
+              "ch1",
+              null
+            ]
+          ],
+          "complementary": false,
+          "internal_trigger": false,
+          "period_max": 65536,
+          "default_master": "none",
+          "master_modes": [
+            "none"
+          ]
         },
         {
           "id": "tim3-pa6-pa7-group",
@@ -143,7 +221,10 @@
           "complementary": false,
           "internal_trigger": false,
           "period_max": 65535,
-          "default_master": "none"
+          "default_master": "none",
+          "sync_modes": [
+            "none"
+          ]
         }
       ],
       "deadtime_ranges": [
@@ -154,10 +235,12 @@
         ]
       ],
       "master_modes": [
-        "none"
+        "none",
+        "update"
       ],
       "sync_modes": [
-        "none"
+        "none",
+        "trigger"
       ],
       "prescaler_max": 65536,
       "poll_limit_max": 64,

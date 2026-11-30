@@ -64,7 +64,8 @@ def validate_soc(soc, provider):
 
 def validate_selection(selection, route, provider, ram_size):
     if selection["mode"] in usb_pma.MODES:
-        return usb_pma.validate_selection(selection, route, provider, ram_size)
+        usb_pma.validate_selection(selection, route, provider, ram_size)
+        return
     if not (FIELDS - {"calls_os"}).issubset(selection):
         fail("USB requires an explicit ring, FIFO, VBUS policy, finite budgets and IRQ")
     integer(selection["event_capacity"], 1, min(4096, ram_size // 64),

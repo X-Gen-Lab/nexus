@@ -61,7 +61,7 @@ def boolean(value, name):
 
 @dataclass(frozen=True)
 class SystemClockI2sPolicy:
-    """Finite stereo I2S over a reviewed direct system clock and pad route."""
+    """Stereo I2S over a reviewed direct system clock and pad route."""
 
     controllers: tuple[str, ...]
     source: str
@@ -95,11 +95,21 @@ class SystemClockI2sPolicy:
             fail("System-clock I2S divider must use 2×I2SDIV + ODD in [4,511]")
         receiver = value.get("receiver")
         if "receiver" in value:
-            _fields(receiver, {"prescaler", "format"})
+            fields = {"prescaler", "format"}
+            if isinstance(receiver, Mapping) and "staged_block_frames" in receiver:
+                fields.add("staged_block_frames")
+            _fields(receiver, fields)
             integer(receiver["prescaler"], *prescaler, "I2S receive prescaler")
             cls._wire_format(receiver["format"])
+            if "staged_block_frames" in receiver:
+                integer(receiver["staged_block_frames"], 1, 32767,
+                        "I2S staged block frames")
         return cls(tuple(controllers), source, nominal, sample_rates, prescaler,
                    cls._wire_format(value["format"]), freeze(receiver))
+
+    @property
+    def staged_block_frames(self):
+        return 0 if self.receiver is None else self.receiver.get("staged_block_frames", 0)
 
     @staticmethod
     def _wire_format(wire):
@@ -116,20 +126,28 @@ class SystemClockI2sPolicy:
 
     def validate(self, selection, route):
         mode = selection["mode"]
+        receive = mode in {"master-rx", "master-rx-blocks"}
+        staged = mode == "master-rx-blocks"
         if (route["kind"] != "audio" or route["controller"] not in self.controllers
-                or (mode != "master-tx" and
-                    (mode != "master-rx" or self.receiver is None))):
-            fail("System-clock I2S requires a reviewed finite master route")
-        wire = self.receiver["format"] if mode == "master-rx" else self.format
+                or (mode != "master-tx" and (not receive or self.receiver is None))
+                or (staged and not self.staged_block_frames)):
+            fail("System-clock I2S requires a reviewed master route")
+        wire = self.receiver["format"] if receive else self.format
         for field, value in wire.items():
             chosen = selection.get(field)
             if type(chosen) is not type(value) or chosen != value:
                 fail("System-clock I2S requires the reviewed " + field)
         if selection.get("mclk") is not False or selection.get("calls_os", False):
             fail("System-clock I2S uses no MCLK or OS interrupt calls")
-        if ({"pll_n", "pll_r", "max_sample_rate_hz", "max_service_gap_us"}
-                & selection.keys()):
-            fail("System-clock I2S has no auxiliary PLL or continuous session")
+        if {"pll_n", "pll_r"} & selection.keys():
+            fail("System-clock I2S has no auxiliary PLL")
+        if staged:
+            integer(selection.get("max_sample_rate_hz"), 1, self.sample_rates[1],
+                    "I2S maximum sample rate")
+            integer(selection.get("max_service_gap_us"), 1, 1000000,
+                    "I2S maximum service gap")
+        elif {"max_sample_rate_hz", "max_service_gap_us"} & selection.keys():
+            fail("System-clock I2S service and sample rate bounds require staged blocks")
         budget = selection.get("poll_limit", 1)
         if type(budget) is not int or budget != 1:
             fail("System-clock I2S performs one bounded drain observation per service")
@@ -146,7 +164,8 @@ class SystemClockI2sPolicy:
                 or clock["core_hz"] != self.nominal_hz):
             fail("I2S requires the reviewed direct SYSCLK profile")
         target = selection["sample_rate_hz"]
-        if selection["mode"] == "master-rx":
+        mode = selection["mode"]
+        if mode in {"master-rx", "master-rx-blocks"}:
             base = Fraction(self.nominal_hz, 2 * self.receiver["format"]["slot_bits"])
             divider = self.receiver["prescaler"]
         else:
@@ -160,9 +179,21 @@ class SystemClockI2sPolicy:
             fail("I2S actual sample rate exceeds the electrical limit")
         if abs(actual - target) * 1000000 > target * selection["max_error_ppm"]:
             fail("I2S actual sample rate exceeds the explicit ppm bound")
-        return dict(pll_n=0, pll_r=0, pll_input_hz=0, pll_m=0, pll_hse=False,
-                    divider=divider // 2, odd=bool(divider & 1), poll_limit=1,
-                    rate_numerator=actual.numerator, rate_denominator=actual.denominator)
+        fields = dict(pll_n=0, pll_r=0, pll_input_hz=0, pll_m=0, pll_hse=False,
+                      divider=divider // 2, odd=bool(divider & 1), poll_limit=1,
+                      rate_numerator=actual.numerator, rate_denominator=actual.denominator)
+        if mode == "master-rx-blocks":
+            max_rate = selection["max_sample_rate_hz"]
+            gap = selection["max_service_gap_us"]
+            if actual > max_rate:
+                fail("I2S actual sample rate exceeds the staged bound")
+            # Leave one gap for observation, one for the verified copy and
+            # two timer ticks for the resolution of the two measurements.
+            if (2 * gap + 2) * max_rate >= self.staged_block_frames * 1000000:
+                fail("I2S maximum service gap is too long for the staged block at the bounded sample rate")
+            fields.update(continuous=True, max_sample_rate_hz=max_rate,
+                          max_service_gap_us=gap)
+        return fields
 
     def dma_paths(self, route, mode):
         paths = tuple(route_dma(route, mode))

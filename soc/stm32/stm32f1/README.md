@@ -52,6 +52,7 @@ Flash-size 签名只用于容量检查。ES096 §2.2.2 的 DBGMCU 寄存器限�
 | F103RB [USART2 Smartcard](../../../tests/integration/assemblies/stm32f1_uart_smartcard/README.md) | PA2 双向开漏和 PA4 连续时钟，每请求一个字符，卡的电源、复位和重试由产品管理 |
 | F103RB [USART2 字接口](../../../tests/integration/assemblies/stm32f1_uart9n1/README.md) | HSI8、PA2／PA3、独立 9N1 IRQ 和 16 位字容器 |
 | F103ZE [UART4 字节 IRQ](../../../tests/integration/assemblies/stm32f1_uart_ports/README.md#f103ze-uart4-软件接线参考) | HSI8、PC10／PC11、IRQ52，固定路由，可与 USART2 独立使用，受 ES0340 PC10／SDIO 排他约束 |
+| F103ZE [UART4 7E2 事件 IRQ](../../../tests/integration/assemblies/stm32f1_uart_ports/f103ze-uart4-7e2.toml) | 同一路线，校验等待 RXNE，按 ES0340 §2.10.3 由对端协议安排分时收发。 |
 | F103ZE [UART4 有限 DMA](../../../tests/integration/assemblies/stm32f1_uart_ports/README.md#uart4-有限-dma) | HSI8、8N1，DMA2 通道 5 发送及通道 3 接收均可独立选择或组成双工，与 SDIO 排他 |
 | F103ZE [UART5 字节 IRQ](../../../tests/integration/assemblies/stm32f1_uart_ports/README.md#f103ze-uart5-软件接线参考) | HSI8、PC12／PD2、IRQ53。独立取得两组 GPIO，PC12 和 PD2 与 SDIO 排他 |
 | C6／ZE／ZG 裸机软件参考 | HSI8、GPIO 输出与 USART2 IRQ。ZE 和 ZG 的独立 Flash 装配另列 |
@@ -81,6 +82,7 @@ Flash-size 签名只用于容量检查。ES096 §2.2.2 的 DBGMCU 寄存器限�
 | F103RB [TIM3](../../../tests/integration/assemblies/stm32f1_pwm/README.md) | PA6、CH1、8 MHz 定时器，边沿对齐 PWM 和明确的停止电平 |
 | F103RB [TIM3 双通道同步更新](../../../tests/integration/assemblies/stm32f1_pwm/README.md#tim3-双通道同步更新) | PA6／PA7、CH1／CH2 共享周期和更新事件。成组更新保障影子寄存器一致性，停止时两引脚回到低电平。 |
 | F103RB [TIM3 单脉冲](../../../tests/integration/assemblies/stm32f1_timer_pulse/README.md) | PA6／CH1，1 MHz，OPM 硬件回卷与低电平撤回 |
+| F103RB [TIM1 有限 DMA 序列](../../../tests/integration/assemblies/timer_waveform_assembly/f103rb-sequence.toml) | PA8／CH1，1 MHz，DMA1 通道 5 写入六个半字组成的原生行。DMA 撤回后观察两次更新，再把 PA8 切换为低电平并释放借用。实际负载下的 DMA 时限待实板测量。 |
 | F100RB [TIM15／16／17](../../../tests/integration/assemblies/stm32f1_pwm/README.md) | PA2／PB8／PB9，三路独立固定 PWM，显式停止电平 |
 | F100RB [HDMI-CEC](../../../tests/integration/assemblies/stm32f1_cec/README.md) | HSI8、PB8 开漏、IRQ 42，静态工厂提供标准原始帧接口，由 Platform 启停 |
 | F100RB [STM32VLDISCOVERY MB913 C.02](../../../boards/stm32vldiscovery_mb913_c02/README.md) | HSI8、PA0 用户按键、PC8 和 PC9 LED |
@@ -133,6 +135,7 @@ Flash-size 签名只用于容量检查。ES096 §2.2.2 的 DBGMCU 寄存器限�
 | F103ZE [SDIO 功能卡](../../../tests/integration/assemblies/stm32f1_sdio_io/README.md) | HSI8，一位纯 SD I/O 卡的 CMD52 控制。CMD53 可选字节或有限块模式。读取每块 4～512 B，写入每块 4～32 B 且总长至多 32 B。装配以 `max_blocks` 限定同一条命令的块数 |
 | F103ZE [I2S2 主发送](../../../tests/integration/assemblies/stm32f1_i2s2/README.md) | HSI8、Philips 双声道 16 位、单块 DMA1 Channel 5，名义帧率可精确查询 |
 | F103ZE [I2S2 主接收](../../../tests/integration/assemblies/stm32f1_i2s2/README.md) | HSI8、Philips 双声道，16 位样本、32 位线槽，单块 DMA1 Channel 4，名义采样率 15,625/2 Hz |
+| F103ZE [I2S2 连续主接收](../../../tests/integration/assemblies/stm32f1_i2s2/README.md#staged-master-rx-blocks) | 同一线格式和 DMA1 通道 4，循环采样到两个 64 字节私有半区，经 DMA 相位验证后复制到调用者缓冲 |
 
 x6／xB 的 IRQ 槽数为 43，xE／xG 为 60。链接验证单独校验官方向量保留项与 BootRAM 尾部。
 具体模式以装配和能力矩阵为准。

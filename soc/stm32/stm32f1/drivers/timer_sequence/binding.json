@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "timer_sequence",
+      "mode": "dma-burst",
+      "implementation": "tim1_sequence",
+      "headers": ["drivers/timer_sequence/instance.h"],
+      "controllers": ["TIM1"],
+      "limits": {
+        "tick_hz": [1000000, 1000000],
+        "period_ticks": [2, 65536],
+        "poll_limit": [16, 16]
+      },
+      "static_recipe": {
+        "state_type": "nx_stm32f1_tim1_sequence_t",
+        "ops": "nx_stm32f1_tim1_sequence_ops",
+        "declarations": [
+          {
+            "role": "dma_regions",
+            "type": "nx_dma_memory_region_t",
+            "const": true,
+            "count": {"length": "selected.readable_regions", "limit": 16},
+            "value": {
+              "map": {
+                "source": "selected.readable_regions",
+                "limit": 16,
+                "value": {
+                  "record": [
+                    ["begin", {"source": "entry.begin"}],
+                    ["size", {"source": "entry.size"}],
+                    ["permissions", {"source": "entry.permissions", "as": "static"}]
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "calls": {
+          "admit": [],
+          "prepare": {
+            "function": "nx_stm32f1_tim1_sequence_prepare",
+            "args": [
+              {"ref": "port", "as": "address"},
+              {"ref": "dma_regions", "as": "symbol"},
+              {"length": "selected.readable_regions", "limit": 16},
+              {"source": "item.options.period_ticks"},
+              {"source": "item.options.burst_budget_hclk_cycles"},
+              {"source": "item.options.irq.priority"}
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_tim1_sequence_close",
+              "args": [{"ref": "port", "as": "address"}]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "irq": [
+          {
+            "name": {"source": "selected.dma_bindings.0.handler", "as": "symbol"},
+            "calls": [
+              {
+                "function": "nx_stm32f1_tim1_sequence_dma_irq",
+                "args": [{"ref": "port", "as": "address"}]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ]
+      }
+    }
+  ]
+}

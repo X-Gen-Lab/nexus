@@ -7,7 +7,7 @@ These compiler records add no firmware objects unless an existing consumer emits
 its explicitly selected readonly metadata.
 """
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
 from tools.configure.providers import for_selection
@@ -229,6 +229,10 @@ def describe(item, endpoint=None, *, public_class=None):
     provider = for_selection(item)
     provider.mode_implementation(item.kind, item.mode, item.controller)
     shape = mode_traits(item.kind, item.mode)
+    if (item.kind == "audio" and item.mode == "master-rx-blocks"
+            and getattr(getattr(provider, "CAPTURE_AUDIO", None),
+                        "staged_block_frames", 0)):
+        shape = replace(shape, block_stream=True)
     selected = (endpoint_class(endpoint) if endpoint is not None else
                 controller_class(item))
     if public_class is not None and public_class != selected:

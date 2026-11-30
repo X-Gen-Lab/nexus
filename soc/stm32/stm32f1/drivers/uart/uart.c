@@ -638,17 +638,18 @@ nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
     const uint32_t divisor =
         (config->clock_hz + (sir ? config->baud - 1U : config->baud / 2U)) /
         config->baud;
-    /* ES096 2.9.1: Smartcard consumes PE together with RXNE. */
-    const uint32_t controls =
-        rx_blocks ? USART_CR1_UE | (rx_only ? 0U : USART_CR1_TE)
-        : directional(config)
-            ? USART_CR1_UE | RX_DIRECTION
-            : UART_CONTROLS | (card ? USART_CR1_RXNEIE : RX_CONTROLS);
     const uint32_t frame =
         (card ? USART_CR1_M | USART_CR1_PCE : 0U) |
         ((config->frame & NX_STM32F1_UART_WORD9) ? USART_CR1_M : 0U) |
         ((config->frame & NX_STM32F1_UART_PARITY) ? USART_CR1_PCE : 0U) |
         ((config->frame & NX_STM32F1_UART_ODD) ? USART_CR1_PS : 0U);
+    /* ES096 2.9.1 / ES0340 2.10.1: consume PE once RXNE is asserted. */
+    const uint32_t rx_interrupts =
+        (frame & USART_CR1_PCE) != 0U ? USART_CR1_RXNEIE : RX_CONTROLS;
+    const uint32_t controls =
+        rx_blocks             ? USART_CR1_UE | (rx_only ? 0U : USART_CR1_TE)
+        : directional(config) ? USART_CR1_UE | RX_DIRECTION
+                              : UART_CONTROLS | rx_interrupts;
     uint32_t cr2 = (config->frame & NX_STM32F1_UART_STOP2) != 0U
                        ? LL_USART_STOPBITS_2
                        : 0U;
@@ -1010,11 +1011,12 @@ static void uart_irq(nx_stm32f1_uart_t* state, uint8_t payload) {
     const uint32_t cr1 = registers->CR1;
     const uint32_t received = sr & receive_status(state->config);
     const bool pending_parity =
-        smartcard(state->config) &&
+        (cr1 & USART_CR1_PCE) != 0U &&
         (sr & (USART_SR_PE | USART_SR_RXNE)) == USART_SR_PE;
-    /* ES096 2.9.1/2.9.3: preserve PE until RXNE, including a queued TX. */
-    if (pending_parity && state->active != NULL && state->sent == 0U &&
-        !state->wire_done && state->terminal == NX_SUCCESS) {
+    /* A DR write after reading SR can clear an incomplete RX parity fact. */
+    if (pending_parity && (cr1 & USART_CR1_TXEIE) != 0U &&
+        state->active != NULL && !state->wire_done &&
+        state->terminal == NX_SUCCESS) {
         drain(state, NX_ERROR_BUSY, nx_time_now_us());
     }
     const bool rx = !pending_parity && !card_nack(state, sr) &&

@@ -586,7 +586,15 @@
         "TIM1": {
           "modes": [
             "complementary-pwm"
-          ]
+          ],
+          "interfaces": {
+            "timer_pulse": [
+              "one-pulse"
+            ],
+            "timer_sequence": [
+              "dma-burst"
+            ]
+          }
         },
         "PWM_ADC1": {
           "modes": [
@@ -802,7 +810,8 @@
         "I2S2": {
           "modes": [
             "master-tx",
-            "master-rx"
+            "master-rx",
+            "master-rx-blocks"
           ]
         }
       }

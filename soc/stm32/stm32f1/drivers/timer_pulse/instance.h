@@ -1,10 +1,10 @@
 /**
  * \file            instance.h
- * \brief           Fixed F103 TIM3 CH1 one-pulse binding.
+ * \brief           Exact F103 TIM1 and TIM3 CH1 one-pulse bindings.
  * \author          Nexus Team
  */
-#ifndef NEXUS_STM32F1_TIM3_PULSE_INSTANCE_H
-#define NEXUS_STM32F1_TIM3_PULSE_INSTANCE_H
+#ifndef NEXUS_STM32F1_TIMER_PULSE_INSTANCE_H
+#define NEXUS_STM32F1_TIMER_PULSE_INSTANCE_H
 
 #include "drivers/gpio/instance.h"
 #include "nexus/io/timer_pulse.h"
@@ -13,8 +13,11 @@
 extern "C" {
 #endif
 
-/** \brief The selected TIM3, IRQ and PA6 lease with one request borrow. */
+struct nx_stm32f1_pulse_hardware;
+
+/** \brief One cold timer, pad and vector with a complete request borrow. */
 typedef struct {
+    const struct nx_stm32f1_pulse_hardware* hardware;
     nx_stm32f1_pads_t pads;
     nx_timer_pulse_request_t* active;
     nx_time_us_t observed_at;
@@ -22,15 +25,18 @@ typedef struct {
     nx_result_t result;
     uint8_t saved_priority;
     uint8_t effects;
-} nx_stm32f1_tim3_pulse_t;
+    bool triggered;
+} nx_stm32f1_timer_pulse_t;
 
-nx_result_t nx_stm32f1_tim3_pulse_prepare(nx_stm32f1_tim3_pulse_t* state,
-                                          uint32_t tick_hz, uint32_t period,
-                                          uint32_t priority);
-nx_result_t nx_stm32f1_tim3_pulse_close(nx_stm32f1_tim3_pulse_t* state);
-void nx_stm32f1_tim3_pulse_irq(void);
+/** \brief TIM1 publishes the final update. Selected TIM3 may consume ITR0. */
+nx_result_t nx_stm32f1_timer_pulse_prepare(nx_stm32f1_timer_pulse_t* state,
+                                           TIM_TypeDef* timer, bool triggered,
+                                           uint32_t tick_hz, uint32_t period,
+                                           uint32_t priority);
+nx_result_t nx_stm32f1_timer_pulse_close(nx_stm32f1_timer_pulse_t* state);
+void nx_stm32f1_timer_pulse_irq(nx_stm32f1_timer_pulse_t* state);
 
-extern const nx_timer_pulse_ops_t nx_stm32f1_tim3_pulse_ops;
+extern const nx_timer_pulse_ops_t nx_stm32f1_timer_pulse_ops;
 
 #ifdef __cplusplus
 }

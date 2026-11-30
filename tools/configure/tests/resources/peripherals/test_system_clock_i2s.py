@@ -52,6 +52,48 @@ class FixedSystemClockI2sTests(unittest.TestCase):
 
 
 class FixedSystemClockI2sAssemblyTests(unittest.TestCase):
+    def test_staged_master_receive_selects_one_exact_lane_and_service_bound(self):
+        from pathlib import Path
+        import tempfile
+
+        from tools.configure import configure, selected_contracts
+
+        fixture = configure.ROOT / "tests/integration/assemblies/stm32f1_i2s2"
+        source = (fixture / "f103ze-i2s2-rx.toml").read_text().replace(
+            'board_package = "board"', f'board_package = "{fixture / "board"}"')
+        source = source.replace('mode = "master-rx"', 'mode = "master-rx-blocks"')
+        source = source.replace("[factory]",
+            "max_sample_rate_hz = 8500\nmax_service_gap_us = 750\n\n[factory]")
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory) / "blocks.toml"
+            profile.write_text(source)
+            ir = configure.resolve_ir(profile)
+            audio, = ir.controllers
+            self.assertEqual(audio.mode, "master-rx-blocks")
+            self.assertEqual(audio.dma, ("DMA1:channel4",))
+            self.assertEqual((audio.options.rate_numerator,
+                              audio.options.rate_denominator,
+                              audio.options.max_sample_rate_hz,
+                              audio.options.max_service_gap_us),
+                             (15625, 2, 8500, 750))
+            claims = {claim.key for claim in ir.claims if claim.owner == "sound"}
+            self.assertTrue({"controller:SPI2", "dma:DMA1:channel4", "pin:PB15"}
+                            .issubset(claims))
+            cap, = selected_contracts.for_configuration(ir)
+            self.assertIn("BLOCK_STREAM", cap.features)
+            self.assertIn("RX_DMA", cap.features)
+            self.assertFalse(cap.physical_qualified)
+            for before, after in (
+                    ("max_service_gap_us = 750", "max_service_gap_us = 2000"),
+                    ("max_sample_rate_hz = 8500", "max_sample_rate_hz = 7812"),
+                    ("max_service_gap_us = 750\n", ""),
+                    ("max_sample_rate_hz = 8500\n", "")):
+                with self.subTest(after=after):
+                    profile.write_text(source.replace(before, after))
+                    with self.assertRaisesRegex(configure.ConfigurationError,
+                                                "service|sample rate"):
+                        configure.resolve_ir(profile)
+
     def test_exact_controller_and_dma_lanes_are_exclusive(self):
         from pathlib import Path
         import json

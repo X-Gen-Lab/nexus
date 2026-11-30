@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 4deac4bc133c72b2044719eee92e3e43985c52a8f71c8009dd673bfdd02b3e4b\n"
+"X-Nexus-Source-SHA256: 671c37d97da14e89c30c7c6f787c6e91138d9ada3465fc1ad26531d4e7f5890d\n"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:9
 msgid "当前派生能力矩阵"

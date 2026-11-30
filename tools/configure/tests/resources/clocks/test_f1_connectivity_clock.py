@@ -27,7 +27,7 @@ class ConnectivityClockTests(unittest.TestCase):
                 uart = next(item for item in result.controllers if item.kind == "uart")
                 self.assertEqual(uart.integration.clock_hz, 36000000)
                 resources = {claim.key for claim in result.resource_plan.claims}
-                self.assertTrue({"pin:OSC_IN", "pin:OSC_OUT"} <= resources)
+                self.assertLessEqual({"pin:OSC_IN", "pin:OSC_OUT"}, resources)
                 self.assertTrue({"pin:PD0", "pin:PD1"}.isdisjoint(resources))
 
     def test_rejects_crystal_mismatch_bypass_and_unreviewed_part(self):
@@ -60,4 +60,4 @@ class ConnectivityClockTests(unittest.TestCase):
         mco = gate.resolve_ir(FAMILY / "f103rb-mco-baremetal.toml")
         self.assertEqual(48000000, mco.clock_plan.domains["pll48"].nominal_hz)
         resources = {claim.key for claim in mco.resource_plan.claims}
-        self.assertTrue({"pin:PD0", "pin:PD1"} <= resources)
+        self.assertLessEqual({"pin:PD0", "pin:PD1"}, resources)

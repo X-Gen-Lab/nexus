@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "stm32f103rb-tim1-update-dma-reference",
+  "soc": "STM32F103RBT6",
+  "soc_family": "stm32f1",
+  "source_revision": "UM1724 Rev17 MB1136 NUCLEO-F103RB PA8 software fixture",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "drive",
+      "controller": "TIM1",
+      "route": "tim1-pa8-sequence"
+    }
+  ],
+  "reserved_resources": ["PA13", "PA14", "PA15", "PB3", "PB4", "PD0", "PD1", "PC14", "PC15"],
+  "backend_support": ["baremetal"],
+  "provenance": [
+    {
+      "url": "https://www.st.com/resource/en/user_manual/um1724-stm32-nucleo64-boards-mb1136-stmicroelectronics.pdf",
+      "scope": "NUCLEO-F103RB PA8 connector route for one primary output",
+      "file": "um1724-stm32-nucleo64-boards-mb1136-stmicroelectronics.pdf",
+      "sha256": "576d9bee3bc32c8ee70bf0d77cf9494cec06ea7c1d9ff98eebf2738cb9314a14",
+      "pages": [40],
+      "nets": ["PA8"]
+    }
+  ],
+  "unknowns": [
+    "PCB revision and waveform timing under DMA bus load have not been measured.",
+    "Software fixture for a logic load."
+  ]
+}

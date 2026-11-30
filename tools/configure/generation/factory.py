@@ -356,7 +356,7 @@ def emit(result):
         usb_header, usb_source = usb_profiles.emit(result)
         header.extend(usb_header)
         source.extend(usb_source)
-    otg_header, otg_source = usb_otg.emit_factory(result)
+    otg_header, otg_source = usb_profiles.emit_otg(result)
     header.extend(otg_header)
     source.extend(otg_source)
     activation_header, activation_source = usb_profiles.emit_activation(result)
