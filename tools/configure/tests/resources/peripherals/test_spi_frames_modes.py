@@ -113,6 +113,42 @@ class SpiFramesModes(unittest.TestCase):
             self.resolve(child='[spi_device.sensor]\ncontroller="serial"\n'
                          'driver="spi-endpoint"\nmode=0\nmax_hz=500000\n')
 
+    def test_f103_target_resolves_only_its_reviewed_slave_profile(self):
+        fixtures = configure.ROOT / "tests/integration/assemblies/stm32f1_spi_frames"
+        for width in (8, 16):
+            with self.subTest(width=width):
+                result = configure.resolve_ir(fixtures / f"f103rb-spi2-target-{width}.toml")
+                controller, = result.controllers
+                self.assertEqual(controller.options.frames.word_bits, width)
+                self.assertEqual(controller.options.frames.role, "slave")
+                self.assertEqual(controller.options.max_hz, 100000)
+                claims = {claim.key for claim in result.resource_plan.claims
+                          if claim.owner == "spi2"}
+                self.assertEqual(claims, {"controller:SPI2", "irq:SPI2", "pin:PB12",
+                                          "pin:PB13", "pin:PB14", "pin:PB15"})
+                source = bindings.emit(result)[1]
+                self.assertEqual(source.count("nx_stm32f1_spi_frames_irq("), 1)
+                self.assertIn("SPI2_IRQHandler(void)", source)
+                self.assertNotIn("DMA1_Channel", source)
+
+        source = (fixtures / "f103rb-spi2-target-8.toml").read_text().replace(
+            'board_package = "board"', f'board_package = "{fixtures / "board"}"')
+        rejects = (
+            ('role = "slave"', 'role = "master"', "role=slave"),
+            ('lines = "two-line"', 'lines = "one-wire"', "lines=two-line"),
+            ('format = "motorola"', 'format = "ti"', "format=motorola"),
+            ('word_bits = 8', 'word_bits = 8\ncrc_polynomial = 7', "hardware CRC"),
+            ('max_hz = 100000', 'max_hz = 120000', "Binding max_hz"),
+            ('max_hz = 100000\n', '', "Binding max_hz"),
+        )
+        assembly = self.root / "f103-target.toml"
+        for original, changed, diagnostic in rejects:
+            with self.subTest(diagnostic=diagnostic, changed=changed):
+                assembly.write_text(source.replace(original, changed).replace(
+                    "irq_latency_us = 25", "irq_latency_us = 1"))
+                with self.assertRaisesRegex(ValueError, diagnostic):
+                    configure.resolve_ir(assembly)
+
 
 if __name__ == "__main__":
     unittest.main()

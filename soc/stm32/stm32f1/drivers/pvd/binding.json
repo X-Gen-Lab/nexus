@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "exti",
+      "mode": "pvd-level",
+      "implementation": "pvd",
+      "static_recipe": {
+        "state_type": "nx_stm32f1_pvd_t",
+        "declarations": [],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_stm32f1_pvd_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "source": "item.options.threshold_code"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_stm32f1_pvd_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.threshold_code"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_pvd_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "ops": "nx_stm32f1_pvd_ops"
+      },
+      "headers": [
+        "drivers/pvd/instance.h"
+      ]
+    },
+    {
+      "kind": "exti",
+      "mode": "pvd-events",
+      "implementation": "pvd_events",
+      "static_recipe": {
+        "state_type": "nx_stm32f1_pvd_events_t",
+        "declarations": [
+          {
+            "role": "events",
+            "type": "nx_exti_event_t",
+            "const": false,
+            "count": {
+              "source": "item.options.event_capacity"
+            }
+          },
+          {
+            "role": "pvd_config",
+            "type": "nx_stm32f1_pvd_events_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "storage",
+                  {
+                    "ref": "events",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "capacity",
+                  {
+                    "source": "item.options.event_capacity"
+                  }
+                ],
+                [
+                  "edge",
+                  {
+                    "source": "item.options.edge",
+                    "as": "symbol",
+                    "values": {
+                      "rising": "NX_EXTI_RISING",
+                      "falling": "NX_EXTI_FALLING",
+                      "both": "NX_EXTI_BOTH"
+                    }
+                  }
+                ],
+                [
+                  "threshold_code",
+                  {
+                    "source": "item.options.threshold_code"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_stm32f1_pvd_events_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "pvd_config",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_stm32f1_pvd_events_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "pvd_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_pvd_events_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "name": {
+              "source": "selected.vector_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_stm32f1_pvd_events_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ],
+        "retain_on_failed_init": true,
+        "ops": "nx_stm32f1_pvd_events_ops"
+      },
+      "headers": [
+        "drivers/pvd/events.h"
+      ]
+    }
+  ]
+}

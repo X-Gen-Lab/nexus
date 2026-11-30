@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.31)
+project(nexus_stm32f100rb_cec_fixture LANGUAGES C ASM)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(NEXUS_SOURCE_ROOT)
+    set(Nexus_DIR "${NEXUS_SOURCE_ROOT}/cmake")
+endif()
+find_package(Nexus CONFIG REQUIRED)
+nexus_add_platform(ASSEMBLY "${CMAKE_CURRENT_LIST_DIR}/f100rb-cec.toml")
+nexus_add_firmware(nexus_stm32f100rb_cec SOURCES main.c)
+nexus_target_warnings(nexus_stm32f100rb_cec STRICT)

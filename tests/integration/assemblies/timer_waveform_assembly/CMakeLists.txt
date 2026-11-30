@@ -1,28 +1,29 @@
 cmake_minimum_required(VERSION 3.31)
 project(timer_waveform_provider_contract LANGUAGES C ASM)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-if(NOT NEXUS_SOURCE_ROOT OR NOT NEXUS_ASSEMBLY_FILE)
-    message(
-        FATAL_ERROR
-        "Timer fixture needs a source root and explicit assembly"
-    )
+if(NOT NEXUS_ASSEMBLY_FILE)
+    message(FATAL_ERROR "Timer fixture needs an explicit assembly")
 endif()
-find_package(
-    Nexus
-    CONFIG
-    REQUIRED
-    PATHS "${NEXUS_SOURCE_ROOT}/cmake"
-    NO_DEFAULT_PATH
-)
+if(NEXUS_SOURCE_ROOT)
+    set(Nexus_DIR "${NEXUS_SOURCE_ROOT}/cmake")
+endif()
+find_package(Nexus CONFIG REQUIRED)
 nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+get_target_property(fixture_source Nexus::Config NEXUS_SOURCE_DIR)
 get_target_property(fixture_config Nexus::Platform NEXUS_CONFIG_DIR)
 file(READ "${fixture_config}/resolved.json" fixture_plan)
 string(JSON fixture_kind GET "${fixture_plan}" controllers 0 kind)
 string(JSON fixture_count LENGTH "${fixture_plan}" controllers)
+string(JSON fixture_family GET "${fixture_plan}" soc_family)
 set(fixture_main main.c)
 if(fixture_count GREATER 1)
     set(fixture_main peer_main.c)
+elseif(
+    fixture_family STREQUAL "stm32f1"
+    AND fixture_kind STREQUAL "timer_sequence"
+)
+    set(fixture_main f103_sequence.c)
 endif()
 nexus_add_firmware(timer_waveform_contract SOURCES "${fixture_main}")
 nexus_target_warnings(timer_waveform_contract STRICT)
@@ -42,9 +43,10 @@ add_custom_command(
     POST_BUILD
     COMMAND
         "${Python3_EXECUTABLE}" -B
-        "${NEXUS_SOURCE_ROOT}/tools/measurement/retention.py" --elf
+        "${fixture_source}/tools/measurement/retention.py" --elf
         "$<TARGET_FILE:timer_waveform_contract>" --bindings
-        "${fixture_config}/bindings.c" --output
+        "${fixture_config}/bindings.c" --resolved
+        "${fixture_config}/resolved.json" --output
         "${CMAKE_CURRENT_BINARY_DIR}/bin/provider-retention.json"
     VERBATIM
 )

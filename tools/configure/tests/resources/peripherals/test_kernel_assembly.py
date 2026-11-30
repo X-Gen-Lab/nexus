@@ -108,6 +108,38 @@ class KernelAssemblyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "host model"):
             self.resolve(path)
 
+    def test_f103_timebase_selects_the_real_cortex_m3_tickless_owner(self):
+        fixture = self.root / "rb-mco-board"
+        fixture.mkdir()
+        source = (gate.ROOT / "tests/integration/assemblies/stm32f1_family" /
+                  "rb-mco-board/board.json")
+        (fixture / "board.json").write_text(source.read_text())
+        path = self.root / "f103-tickless.toml"
+        path.write_text('schema=2\nboard_package="rb-mco-board"\n'
+                        'backend="freertos"\nclock="hse8-mco-pll72"\n'
+                        '[memory]\nmain_stack_bytes=2048\n'
+                        '[os]\nprofile="lowpower"\nlowpower_port="timebase"\n')
+        result = self.resolve(path)
+        self.assertEqual(result.cpu_profile.arch, "cortex-m3")
+        self.assertEqual(result.kernel.lowpower_port, "timebase")
+        self.assertEqual(result.kernel.definitions["NEXUS_OS_TIMEBASE_LOWPOWER"], 1)
+        claims = {claim.key for claim in result.claims}
+        self.assertIn("irq:SysTick", claims)
+        self.assertIn("controller:TIM2", claims)
+        self.assertIn("irq:TIM2", claims)
+        path.write_text(path.read_text() + "tick_hz=250000\n")
+        with self.assertRaisesRegex(ValueError, "Timebase lowpower requires.*1000"):
+            self.resolve(path)
+
+    def test_f103_timebase_rejects_a_clock_below_its_phase_sampling_profile(self):
+        path = self.root / "f103-hsi8-tickless.toml"
+        path.write_text('schema=2\nboard="stm32f103rb_nucleo"\n'
+                        'backend="freertos"\nclock="hsi8"\n'
+                        '[memory]\nmain_stack_bytes=2048\n'
+                        '[os]\nprofile="lowpower"\nlowpower_port="timebase"\n')
+        with self.assertRaisesRegex(ValueError, "Timebase lowpower requires.*72000000"):
+            self.resolve(path)
+
     def test_editor_schema_keeps_backend_specific_os_fields(self):
         schema = authored.editor_schema()
         self.assertIn("threadx", schema["properties"]["backend"]["enum"])

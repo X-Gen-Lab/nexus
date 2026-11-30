@@ -67,7 +67,9 @@ typedef enum {
     NX_IO_CONTINUITY_IRQ_BUFFERED,
     NX_IO_CONTINUITY_REARM_GAP,
     NX_IO_CONTINUITY_DOUBLE_BUFFER,
-    NX_IO_CONTINUITY_MODEL
+    NX_IO_CONTINUITY_MODEL,
+    /** Private circular DMA halves are copied into immutable consumer slots. */
+    NX_IO_CONTINUITY_CIRCULAR_STAGING
 } nx_io_continuity_t;
 
 /** \brief Provider owns actual DMA admission and cache maintenance. */

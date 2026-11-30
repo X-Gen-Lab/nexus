@@ -137,6 +137,8 @@ CONTROLLER_CONTRACTS = MappingProxyType({
             'address', 'calls_os', 'drain_timeout_us', 'init_timeout_us',
             'irq_priority', 'rx_count', 'rx_storage_bytes', 'tx_count',
         )), 'ethernet'),
+    'mdio': ControllerContract(frozenset(('binding', 'mode')), frozenset(),
+                               'mdio'),
     'timer_capture': ControllerContract(
         frozenset((
             'binding', 'edge', 'exclusive', 'filter', 'irq', 'mode',
@@ -285,6 +287,9 @@ CONTROLLER_CONTRACTS = MappingProxyType({
                    'active_slots')), 'audio'),
     'external_bus': ControllerContract(
         frozenset(('binding', 'mode')), frozenset(), 'external_bus'),
+    'cec': ControllerContract(
+        frozenset(('binding', 'mode', 'logical_address', 'irq')),
+        frozenset(('logical_address', 'irq_priority', 'calls_os')), 'cec'),
 })
 
 CONTROLLER_KINDS = tuple(CONTROLLER_CONTRACTS)

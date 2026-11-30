@@ -5,14 +5,18 @@ from tools.configure.providers.common import fail, integer
 DEFAULTS = MappingProxyType(dict(format="motorola", mode=0, lsb_first=False,
                                  crc_polynomial=0))
 REQUIRED = frozenset(("role", "lines", "word_bits", "irq_latency_us"))
+FRAME_FIELDS = MappingProxyType({"role": ("master", "slave"),
+    "lines": ("two-line", "receive-only", "one-wire"),
+    "format": ("motorola", "ti")})
 
 
 def validate_policy(value):
     """Admit finite frame capabilities without owning physical pin routes."""
     from collections.abc import Mapping
     from tools.configure.generation.calls import Symbol
-    if (not isinstance(value, Mapping) or set(value) != {
-            "controllers", "word_bits", "crc_odd_required", "crc_one_wire"}):
+    required = {"controllers", "word_bits", "crc_odd_required", "crc_one_wire"}
+    if (not isinstance(value, Mapping) or required - value.keys() or
+            value.keys() - required - {"fixed", "crc_supported"}):
         fail("SPI frame policy requires exact controller and format facts")
     controllers = value["controllers"]
     if (not isinstance(controllers, (tuple, list)) or not controllers or
@@ -26,14 +30,21 @@ def validate_policy(value):
             any(type(item) is not int or item not in (8, 16) for item in words) or
             len(set(words)) != len(words)):
         fail("SPI frame word formats require reviewed 8/16-bit values")
-    for field in ("crc_odd_required", "crc_one_wire"):
-        if type(value[field]) is not bool:
+    for field in ("crc_odd_required", "crc_one_wire", "crc_supported"):
+        if field in value and type(value[field]) is not bool:
             fail("SPI frame CRC capability requires boolean facts")
+    fixed = value.get("fixed", {})
+    if (not isinstance(fixed, Mapping) or fixed.keys() - FRAME_FIELDS.keys() or
+            any(choice not in FRAME_FIELDS[field]
+                for field, choice in fixed.items())):
+        fail("SPI frame policy restricts only reviewed role, lines and format")
 
 
 def _policy(provider, controller):
     selected = getattr(provider, "SELECTION", None)
-    facts = selected.data.get("serial_modes", {}).get("spi_frames") if selected else None
+    facts = getattr(provider, "SPI_FRAMES", None)
+    if facts is None and selected is not None:
+        facts = selected.data.get("serial_modes", {}).get("spi_frames")
     if facts is None or controller not in facts["controllers"]:
         fail("SPI frame controller has no reviewed format policy")
     return facts
@@ -51,12 +62,15 @@ def validate(selection, route, provider):
             options.keys() - REQUIRED - DEFAULTS.keys() - {"dummy"}):
         fail("SPI irq-frames requires its complete reviewed format tuple")
     options = {**DEFAULTS, **options}
-    if options["role"] not in ("master", "slave"):
+    if options["role"] not in FRAME_FIELDS["role"]:
         fail("SPI frames role must be master or slave")
-    if options["lines"] not in ("two-line", "receive-only", "one-wire"):
+    if options["lines"] not in FRAME_FIELDS["lines"]:
         fail("SPI frames lines must be two-line/receive-only/one-wire")
-    if options["format"] not in ("motorola", "ti"):
+    if options["format"] not in FRAME_FIELDS["format"]:
         fail("SPI frames format must be motorola or ti")
+    for field, choice in policy.get("fixed", {}).items():
+        if options[field] != choice:
+            fail("Selected SPI frames requires " + field + "=" + choice)
     if options["word_bits"] not in policy["word_bits"] or type(options["word_bits"]) is not int:
         fail("SPI frames word_bits must be 8 or 16")
     limit = (1 << options["word_bits"]) - 1
@@ -65,6 +79,8 @@ def validate(selection, route, provider):
     integer(options["mode"], 0, 3, "SPI clock mode")
     integer(options["irq_latency_us"], 1, 1000000, "SPI IRQ latency budget")
     integer(options["crc_polynomial"], 0, limit, "SPI CRC polynomial")
+    if not policy.get("crc_supported", True) and options["crc_polynomial"]:
+        fail("Selected SPI frames has no hardware CRC contract")
     if (policy["crc_odd_required"] and options["crc_polynomial"] and
             options["crc_polynomial"] % 2 == 0):
         fail("Selected SPI CRC policy requires an odd polynomial")
@@ -90,6 +106,7 @@ def validate(selection, route, provider):
     if (tuple(pin["function"] for pin in pins) != tuple(roles) or
             len({pin["pin"] for pin in pins}) != len(pins)):
         fail("SPI frames requires its exact ordered SCK/data/NSS roles")
+    selection.setdefault("max_hz", 1000000)
     selection["frames"] = options
 
 
@@ -100,7 +117,7 @@ def validate_clock(selection, route, clock, provider):
     options = selection["frames"]
     from tools.configure.clocks import controller_frequency
     frequency = controller_frequency(clock, route["controller"], provider)
-    maximum = selection.get("max_hz", 1000000)
+    maximum = selection["max_hz"]
     if maximum > frequency // 2:
         fail("SPI maximum clock exceeds the actual APB divide-by-two range")
     divider = 2

@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "cec",
+      "mode": "irq-frames",
+      "implementation": "cec",
+      "headers": [
+        "drivers/cec/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_cec_t",
+        "ops": "nx_stm32f1_cec_ops",
+        "declarations": [],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_stm32f1_cec_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "source": "item.options.logical_address"
+                },
+                {
+                  "source": "item.options.irq.priority"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_stm32f1_cec_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.logical_address"
+              },
+              {
+                "source": "item.options.irq.priority"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_cec_stop",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "name": {
+              "source": "selected.vector_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_stm32f1_cec_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": null
+          }
+        ],
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

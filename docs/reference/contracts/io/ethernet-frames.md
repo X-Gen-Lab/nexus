@@ -8,14 +8,13 @@ source_language: en
 (reference.contracts.io.ethernet-frames)=
 # Ethernet frame loans and the MAC hardware clock
 
-The optional `eth_frames` face adds complete scatter-gather frames, one in-band
-VLAN C-tag and MAC hardware-event timestamps. It selects independent provider
-state, eight-word descriptors and caller-owned storage. The existing `eth` face
-keeps its contiguous untagged-frame contract, four-word descriptors and existing
-operations table. Selecting one does not expand the other.
+The optional `eth_frames` face borrows complete Ethernet II frames and accepts
+one in-band VLAN C-tag. Each selected mode declares its fragment limit and
+timestamp source. The `eth` face carries contiguous untagged frames with
+four-word descriptors.
 
-The production implementation is owned by `soc/stm32/stm32f4/` and currently
-selects exact STM32F407VET6/ZGT6 MII and STM32F407ZGT6 RMII facts.
+The STM32F407VET6/ZGT6 MII and STM32F407ZGT6 RMII modes use eight-word
+descriptors for scatter-gather and hardware-event timestamps.
 The selected static ClockPlan supplies HCLK from 25 through 168 MHz. The seventeen-pad MII A/B/C route includes both PHY clock inputs,
 CRS, COL and RX_ER; it does not inherit any PCB wiring. It does not imply full
 STM32F4 family coverage or authorize the VE package's missing PG pins. Native is
@@ -27,9 +26,31 @@ RMII, PHY behavior, bus timing, timestamp accuracy and station HIL remain
 
 ![FIG-16: build-time assembly selects one immutable face and one private physical owner; normal frame calls dispatch directly to that owner](../../../assets/diagrams/io-evolution.svg)
 
-## Assembly and hardware ownership
+## STM32F107 MB784 MII VLAN
 
-The maintained normal assembly contract uses an authored
+The MB784 C.1 MII fixture selects `mii-vlan` on STM32F107VCT6 with the
+external X1 PHY clock and the 72 MHz HCLK profile. The frame face and paired
+Clause 22 MDIO face share the normal four-word descriptor owner. The
+application supplies PHY link observations for full-duplex 10 or 100 Mb/s.
+[Fixture](../../../../tests/integration/assemblies/stm32f1_eth_mii/f107vc-vlan.toml)
+
+Each frame uses one contiguous DMA fragment. Each word-aligned RX row is
+at least 1524 bytes so it can hold a tagged 1522-byte wire frame including
+FCS. The view preserves the in-band C-tag and host-order TCI and excludes
+the four-byte FCS. The MAC pads TX frames and appends FCS. VLAN membership
+and protocol checksums are application responsibilities.
+
+The mode sets `acquired_us` from the core monotonic clock when the task
+acquires the loan. The clock operation, TX hardware capture and checksum
+insertion requests return `NX_ERROR_UNSUPPORTED`. During stop, held RX
+loans return `BUSY` and keep their descriptor. The owner settles incomplete
+TX only after the reset acknowledges and both DMA table bases read zero,
+then returns the MAC and DMA2 clock leases. Physical operation remains
+`not_executed`.
+
+## STM32F407 assembly and hardware ownership
+
+The STM32F407 assembly contract uses an authored
 `eth_frames.mac` controller to select `rmii-vlan-sg-ptp` or `mii-vlan-sg-ptp`,
 a reviewed matching route, MAC address, exact TX/RX ring sizes, RX-buffer size,
 IRQ policy and

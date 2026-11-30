@@ -1,0 +1,556 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "block",
+      "mode": "sdio-cmd52-poll",
+      "limits": {
+        "max_blocks": [
+          1,
+          1
+        ]
+      },
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_function_block_ops",
+        "declarations": [
+          {
+            "role": "sdio_io",
+            "type": "nx_sdio_io_port_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "ops",
+                  {
+                    "address": "nx_stm32f1_sdio_function_ops"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_block_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_function_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-cmd53-read-dma-poll",
+      "limits": {
+        "max_blocks": [
+          1,
+          1
+        ]
+      },
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_function_block_ops",
+        "declarations": [
+          {
+            "role": "sdio_io",
+            "type": "nx_sdio_io_port_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "ops",
+                  {
+                    "address": "nx_stm32f1_sdio_function_read_ops"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_function_read_dma_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_function_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-cmd53-read-poll",
+      "limits": {
+        "max_blocks": [
+          1,
+          511
+        ]
+      },
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_function_block_ops",
+        "declarations": [
+          {
+            "role": "sdio_io",
+            "type": "nx_sdio_io_port_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "ops",
+                  {
+                    "address": "nx_stm32f1_sdio_function_read_ops"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_function_payload_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.max_blocks"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_function_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-cmd53-write-poll",
+      "limits": {
+        "max_blocks": [
+          1,
+          8
+        ]
+      },
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_function_block_ops",
+        "declarations": [
+          {
+            "role": "sdio_io",
+            "type": "nx_sdio_io_port_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "ops",
+                  {
+                    "address": "nx_stm32f1_sdio_function_write_ops"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_function_payload_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.max_blocks"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_function_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-mmc-poll",
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_mmc_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_block_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_block_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-poll",
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_block_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_block_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_block_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-poll-write",
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_block_write_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_block_prepare_write",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_block_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-poll-4bit",
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_block_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_block_prepare_four_bit",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_block_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-poll-4bit-write",
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_block_write_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_block_prepare_four_bit_write",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_block_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-rx-dma-poll",
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_block_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_block_prepare_four_bit_dma",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_block_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-tx-dma-poll",
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_block_write_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_block_prepare_four_bit_dma_write",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_block_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

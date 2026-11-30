@@ -14,8 +14,8 @@ source_language: zh_CN
 
 默认导出是精简 F4 裸机源码包；Native 模型和中间件须明确选入。包内容来源于
 package 导出声明、选中依赖和许可记录，CMake 继续拥有源码／链接图。
-完整维护消费者计划还需要 FreeRTOS、Native 和所用组件的供应方。从干净、已提交的
-完整检出根目录执行：
+完整维护消费者计划覆盖 STM32F1 和 STM32F4，并准备 FreeRTOS、Native 和所用组件的
+供应方。在干净、已提交的完整检出根目录运行下列命令。
 
 ```sh
 NEXUS_BUILD_JOBS=2 python scripts/ci/sdk_consumers.py --all --allow-network \

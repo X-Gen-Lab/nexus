@@ -9,7 +9,7 @@ from typing import ClassVar
 from types import MappingProxyType
 
 from tools.configure.generation.calls import Symbol
-from tools.configure.providers.common import fail, integer, sequence
+from tools.configure.providers.common import CAN_FIXED_POLL_MODES, fail, integer, sequence
 from tools.configure.resource_graph import identifier
 
 FILTER_FIELDS = {"controller", "bank", "id", "mask", "format", "fifo",
@@ -46,13 +46,15 @@ class BxCanTransport:
 class BxCanPolicy:
     """One explicitly selected IP; reasons bind to physical vectors in facts."""
     fifo_order_supported: bool = True
+    operations: tuple[str, ...] = ("normal", "loopback", "silent-loopback")
     transports: Mapping = field(default_factory=lambda: MappingProxyType({}))
     irq_roles: ClassVar[tuple[str, ...]] = ("tx", "rx0", "rx1", "error")
 
     def validate_soc(self, soc, owners):
         names, _ = domain_topology(soc)
         actual = {name for name, item in soc["controllers"].items()
-                  if item["kind"] == "can"}
+                  if item["kind"] == "can" and
+                  not set(item["modes"]) <= CAN_FIXED_POLL_MODES}
         if actual != set(names) or names != owners:
             fail("CAN domain differs from the selected SoC topology")
         for name in names:
@@ -109,7 +111,10 @@ def domain_topology(soc):
 
 
 def resolve_domain(authored, selected, soc, provider, claim, claims):
-    ports = {item["id"]: item for item in selected if item["kind"] == "can"}
+    fixed_polling = authored is not None and soc.get("can_domain") is not None
+    ports = {item["id"]: item for item in selected
+             if item["kind"] == "can" and (item["mode"] == "classic-irq" or
+                 (fixed_polling and item["mode"] in CAN_FIXED_POLL_MODES))}
     if not ports:
         if authored is not None:
             fail("CAN domain requires a selected CAN controller")
@@ -162,7 +167,8 @@ def resolve_domain(authored, selected, soc, provider, claim, claims):
         claim("can:filter-bank:" + str(bank), port["id"], "filter", soc["id"])
         result.append({**definition, "controller_index": index, "tag": tag})
     by_bank = {item["bank"]: item for item in result}
-    # RM0090 Fig343 numbers each FIFO independently, including inactive banks.
+    # RM0008 Fig231 and RM0090 Fig343 number each FIFO independently,
+    # including inactive banks.
     # This provider programs selected banks as 32-bit mask filters and all
     # remaining banks as inactive 16-bit mask/FIFO0 filters (two positions).
     for begin, end in ((0, split), (split, bank_count)):

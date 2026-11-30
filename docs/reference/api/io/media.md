@@ -27,6 +27,12 @@ itself a complete frame, wire transfer or safe display-buffer release.
 :project: nexus
 ```
 
+### cec.h
+
+```{doxygenfile} io/include/nexus/io/cec.h
+:project: nexus
+```
+
 ### display.h
 
 ```{doxygenfile} io/include/nexus/io/display.h

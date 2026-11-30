@@ -34,6 +34,54 @@ static bool lowpower_port_valid(const nx_freertos_lowpower_port_t* port) {
            port->arm_deadline != NULL && port->disarm != NULL &&
            port->resume_tick != NULL;
 }
+
+/** \brief Reconcile elapsed ticks before committing a live SysTick phase. */
+static void reconcile_wake(const nx_freertos_lowpower_port_t* port,
+                           nx_freertos_tick_snapshot_t snapshot,
+                           uint32_t expected, uint32_t period_us) {
+    /* Keep a bounded gap between the final sample and the reload writes.
+     * An unrelated wake can arrive arbitrarily close to a tick boundary. */
+    const uint32_t guard_us = period_us / 4U < 16U ? period_us / 4U : 16U;
+    uint64_t accounted = 0U;
+    uint64_t previous = snapshot.time_us;
+    for (unsigned poll = 0U; poll < 128U; ++poll) {
+        const uint64_t now = port->now_us(port->context);
+        configASSERT(now >= previous);
+        previous = now;
+        const uint64_t elapsed = now - snapshot.time_us;
+        configASSERT(elapsed <= UINT64_MAX - snapshot.phase_us);
+        const uint64_t phase = elapsed + snapshot.phase_us;
+        const uint64_t due = phase / period_us;
+        const uint32_t remaining = period_us - (uint32_t)(phase % period_us);
+        configASSERT(due <= (uint64_t)expected + NX_FREERTOS_LATE_TICK_BUDGET);
+        configASSERT(now <= UINT64_MAX - remaining);
+
+        if (due == accounted) {
+            if (remaining > guard_us) {
+                port->resume_tick(port->context, now + remaining);
+                return;
+            }
+            continue;
+        }
+
+        /* Step only before the earliest possible unblock. Every tick at or
+         * after that boundary stays pending in the real suspended kernel. */
+        const uint64_t step_to = due < expected ? due : expected - 1U;
+        if (step_to > accounted) {
+            vTaskStepTick((TickType_t)(step_to - accounted));
+            accounted = step_to;
+        }
+        while (accounted < due) {
+            (void)xTaskIncrementTick();
+            ++accounted;
+        }
+        /* Accounting itself can cross the next tick. Observe again before
+         * programming SysTick, without double-stepping or inventing time. */
+    }
+    configASSERT(false);
+    for (;;) {
+    }
+}
 #endif
 
 void nx_freertos_suppress_ticks_and_sleep(uint32_t expected_idle_ticks) {
@@ -73,30 +121,7 @@ void nx_freertos_suppress_ticks_and_sleep(uint32_t expected_idle_ticks) {
         (void)nx_arch_wait_for_interrupt();
         port->disarm(port->context);
     }
-    uint64_t now_us = port->now_us(port->context);
-    configASSERT(now_us >= snapshot.time_us);
-    uint64_t elapsed_us = now_us - snapshot.time_us;
-    configASSERT(elapsed_us <= UINT64_MAX - snapshot.phase_us);
-    uint64_t whole_ticks = (elapsed_us + snapshot.phase_us) / period_us;
-    configASSERT(whole_ticks <=
-                 (uint64_t)expected_idle_ticks + NX_FREERTOS_LATE_TICK_BUDGET);
-    uint64_t next_us = (whole_ticks + 1u) * period_us - snapshot.phase_us;
-    configASSERT(snapshot.time_us <= UINT64_MAX - next_us);
-    /* Stepping stops before the first potentially unblocked task. The final
-     * due tick and up to eight late ticks are pended through the real kernel
-     * primitive while the scheduler remains suspended, preserving unblock
-     * behavior without an unbounded catch-up loop. */
-    uint32_t step_ticks = whole_ticks < expected_idle_ticks
-                              ? (uint32_t)whole_ticks
-                              : expected_idle_ticks - 1u;
-    if (step_ticks != 0) {
-        vTaskStepTick((TickType_t)step_ticks);
-    }
-    uint32_t pending_ticks = (uint32_t)(whole_ticks - step_ticks);
-    for (uint32_t index = 0; index < pending_ticks; ++index) {
-        (void)xTaskIncrementTick();
-    }
-    port->resume_tick(port->context, snapshot.time_us + next_us);
+    reconcile_wake(port, snapshot, expected_idle_ticks, period_us);
     nx_arch_irq_restore(saved);
 #else
     (void)expected_idle_ticks;

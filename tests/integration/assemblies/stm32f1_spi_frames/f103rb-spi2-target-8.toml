@@ -1,0 +1,28 @@
+# Software reference for a two-line SPI2 target with hardware NSS input.
+schema = 2
+board_package = "board"
+clock = "hsi8"
+backend = "baremetal"
+optimization = "Os"
+
+[factory]
+capabilities = true
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 16384
+static_ram_limit_bytes = 4096
+libc_heap_bytes = 0
+
+[spi.spi2]
+binding = "spi2-target"
+mode = "irq-frames"
+max_hz = 100000
+irq = {priority = 5, calls_os = false}
+
+[spi.spi2.frames]
+role = "slave"
+lines = "two-line"
+format = "motorola"
+word_bits = 8
+irq_latency_us = 25

@@ -17,13 +17,25 @@ class EthernetPolicy:
     clock_hz: int
     pins: tuple
     resources: tuple
-    alternate: int
+    alternate: int | None
     memory_region: str
     mii_pins: tuple = ()
+    modes: tuple[str, ...] = ("raw-rmii", "raw-mii")
+    interrupt: str | None = None
 
+
+NORMAL_VLAN_MODE = "mii-vlan"
 
 FIELDS = {"tx_count", "rx_count", "rx_storage_bytes", "address",
           "init_timeout_us", "drain_timeout_us", "irq_priority", "calls_os"}
+
+
+def mii_selected(mode):
+    return mode in {"raw-mii", NORMAL_VLAN_MODE, "mii-vlan-sg-ptp"}
+
+
+def enhanced_frames(kind, mode):
+    return kind == "eth_frames" and mode != NORMAL_VLAN_MODE
 
 
 def validate_soc(soc, provider):
@@ -34,31 +46,38 @@ def validate_soc(soc, provider):
     hardware = getattr(provider, "ETHERNET", None)
     expected = hardware.controller if hardware is not None else None
     if actual != {expected}:
-        fail("Ethernet controller differs from the reviewed RMII implementation")
+        fail("Ethernet controller differs from its reviewed implementation")
     item = soc["controllers"][expected]
+    vector = hardware.interrupt or expected
+    numbers = item.get("irq_numbers")
+    if isinstance(numbers, dict):
+        numbers = [numbers.get(vector)] if set(numbers) == {vector} else None
     pins = list(dict.fromkeys(pin for pin, _ in
                              hardware.pins + hardware.mii_pins))
-    if (item["modes"] != ["raw-rmii", "raw-mii"] or item["irq"] != [expected] or
-            item.get("irq_numbers") != [hardware.irq] or
+    if (item["modes"] != list(hardware.modes) or item["irq"] != [vector] or
+            numbers != [hardware.irq] or
             type(item.get("clock_hz")) is not int or item["clock_hz"] != hardware.clock_hz or
             item["pins"] != pins or
             item.get("resources") != list(hardware.resources)):
-        fail("Ethernet RMII IRQ, HCLK, pins or lease facts differ from the SDK")
+        fail("Ethernet IRQ, HCLK, pins or lease facts differ from the SDK")
 
 
 def validate_selection(selection, route, provider, ram_size):
     if not (FIELDS - {"calls_os"}).issubset(selection):
         fail("Ethernet requires exact storage, address, finite deadlines and IRQ")
-    enhanced = route["kind"] == "eth_frames"
-    if enhanced and 'checksum_offload' in selection and type(
-            selection['checksum_offload']) is not bool:
-        fail('Ethernet checksum_offload must be boolean')
+    mode = selection["mode"]
+    enhanced = enhanced_frames(route["kind"], mode)
+    checksum = selection.get("checksum_offload", False)
+    if type(checksum) is not bool:
+        fail("Ethernet checksum_offload must be boolean")
+    if checksum and not enhanced:
+        fail("Ethernet checksum_offload requires an offload-capable mode")
     for key in ("tx_count", "rx_count"):
-        # Descriptor width follows the selected public mechanism. Linked
-        # budgets additionally check slots, buffers and actual state.
+        # Linked budgets also account for slots, buffers and provider state.
         integer(selection[key], 1, ram_size // (32 if enhanced else 16),
                 "Ethernet " + key)
-    size = integer(selection["rx_storage_bytes"], 64 if enhanced else 1518, 8191,
+    minimum = 64 if enhanced else 1522 if mode == NORMAL_VLAN_MODE else 1518
+    size = integer(selection["rx_storage_bytes"], minimum, 8191,
                    "Ethernet RX storage bytes")
     if size % 4 or selection["rx_count"] * size > ram_size:
         fail("Ethernet RX storage requires aligned rows within reviewed SRAM")
@@ -74,14 +93,13 @@ def validate_selection(selection, route, provider, ram_size):
     if address[0] & 1 or not any(address):
         fail("Ethernet address requires nonzero unicast product policy")
     hardware = getattr(provider, "ETHERNET", None)
-    mii = selection['mode'] in {'raw-mii', 'mii-vlan-sg-ptp'}
-    pins = hardware.mii_pins if hardware is not None and mii else (
+    pins = hardware.mii_pins if hardware is not None and mii_selected(mode) else (
         hardware.pins if hardware is not None else ())
     if (hardware is None or route["controller"] != hardware.controller or
             [(pin["pin"], pin["function"]) for pin in route["pins"]]
             != list(pins) or
-            any(pin["af"] != hardware.alternate for pin in route["pins"])):
-        fail("Ethernet requires its exact reviewed AF11 MII or RMII pad route")
+            any(pin.get("af") != hardware.alternate for pin in route["pins"])):
+        fail("Ethernet requires its exact reviewed MII or RMII pad route")
 
 
 def resolve_counter_domains(controllers):
@@ -91,12 +109,12 @@ def resolve_counter_domains(controllers):
     A future hardware timestamp mechanism must join this same namespace rather
     than deriving a potentially colliding domain from its public-kind ID.
     """
-    counters = sorted({("mac-ptp", item["controller"])
-                       for item in controllers if item["kind"] == "eth_frames"})
+    counters = sorted({("mac-ptp", item["controller"]) for item in controllers
+                       if enhanced_frames(item["kind"], item["mode"])})
     domains = {counter: index + 1 for index, counter in enumerate(counters)}
     for item in controllers:
         if item["kind"] == "eth_frames":
-            item["clock_domain"] = domains[("mac-ptp", item["controller"])]
+            item["clock_domain"] = domains.get(("mac-ptp", item["controller"]), 0)
 
 
 def controller_editor_schema(schema):

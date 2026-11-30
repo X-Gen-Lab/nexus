@@ -110,6 +110,7 @@ nexus_io_domain(adc_stream ALIAS IOADCStream
     DEPENDS nexus_io_adc nexus_io_stream_profile_storage
 )
 nexus_io_domain(can ALIAS IOCAN SOURCES src/api/can.c DEPENDS nexus_io_wake)
+nexus_io_domain(cec ALIAS IOCEC SOURCES src/api/cec.c)
 nexus_io_domain(usb_device ALIAS IOUSBDevice
     SOURCES src/api/usb_device.c src/mechanisms/usb_profile.c
     DEPENDS nexus_io_dma nexus_io_wake
@@ -209,6 +210,7 @@ if(
         display
         image
         can
+        cec
         usb_device
         usb_host
         eth

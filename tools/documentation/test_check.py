@@ -324,6 +324,7 @@ class SourceSDKInstructionTests(unittest.TestCase):
         from unittest.mock import patch
 
         from scripts.ci import sdk_consumers
+        from tools.maintenance.consumer_profiles import FULL_CONSUMER_PACKAGES
         from tools.maintenance.source_catalogue import (ALL_SOURCE_DEPENDENCIES,
                                                         dependency)
 
@@ -381,7 +382,8 @@ class SourceSDKInstructionTests(unittest.TestCase):
         self.assertTrue(selection.host_support,
                         "The complete plan starts with a Native consumer")
         self.assertEqual(selection.backend, "freertos")
-        self.assertEqual({package.id for package in selection.packages}, {"stm32f4"})
+        self.assertEqual({package.id for package in selection.packages},
+                         set(FULL_CONSUMER_PACKAGES))
         self.assertEqual(selection.components, sdk_consumers.full_components(root))
         required = {item.path for item in ALL_SOURCE_DEPENDENCIES
                     if set(item.component_profiles).intersection(selection.components)}

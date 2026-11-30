@@ -1,6 +1,6 @@
-"""Selected USB-specific ROM profiles, separate from generic packet limits."""
+"""Selected USB ROM profiles and static controller views."""
 
-from tools.configure import usb_otg
+from tools.configure import usb_otg, usb_pma
 from tools.configure.providers.common import fail
 
 
@@ -37,6 +37,14 @@ def _profile(item, result, *, fallback=False):
         lines.append(f'    {{ &s_nx_device_{endpoint}, {maximum}U, '
                      f'{options.number}U, {str(options.direction == "in").lower()}, '
                      f'{transfer} }},')
+    if item.mode in usb_pma.MODES:
+        lines += ['};', f'static const nx_usb_device_profile_t {identity} = {{',
+                  f'    &s_nx_face_{name}, {array}, {len(children)}U,',
+                  f'    48000000U, 0U, 0U, {item.options.pma_layout.table_bytes // 8}U,',
+                  '    NX_USB_PROFILE_DEVICE, NX_USB_PROFILE_FULL_SPEED,',
+                  '    NX_USB_PROFILE_INTERNAL_FS, NX_USB_PROFILE_PACKET_MEMORY,',
+                  '    { NULL, NULL }', '};']
+        return lines
     ulpi = usb_otg.device_mode(item.mode) == "device-hs-ulpi"
     selected = selected_usb_factory(item)
     frequency = str(selected.clock_hz) + "U"
@@ -58,7 +66,9 @@ def _profile(item, result, *, fallback=False):
 
 def emit(result):
     """Bind validated endpoints and their two explicit ULPI speed profiles."""
-    controllers = [item for item in result.controllers if item.kind == "usb_device"]
+    needs_pma_profile = "st-usb-device" in result.components
+    controllers = [item for item in result.controllers if item.kind == "usb_device"
+                   and (item.mode not in usb_pma.MODES or needs_pma_profile)]
     if not result.factory.capabilities or not controllers:
         return [], []
     header = ['#include "nexus/io/usb_profile.h"',
@@ -104,7 +114,7 @@ def emit(result):
 def emit_activation(result):
     """Expose selected controller operations independently of ROM metadata."""
     controllers = [item for item in result.controllers
-                   if item.kind == "usb_device"]
+                   if item.kind == "usb_device" and item.mode != usb_pma.MODE]
     if not controllers:
         return [], []
     header = ['#include "nexus/io/usb_activation.h"']
@@ -116,7 +126,9 @@ def emit_activation(result):
     source = []
     for item in controllers:
         name = item.id.replace("-", "_")
-        activation_ops = selected_usb_factory(item).activation_ops
+        activation_ops = (item.options.ep1_layout.activation_ops
+                          if item.mode in usb_pma.EP1_TRANSFERS else
+                          selected_usb_factory(item).activation_ops)
         source += ['static const nx_usb_activation_port_t '
                    f's_nx_usb_activation_{name} = {{',
                    f'    &{activation_ops}, &s_nx_port_{name}', '};']
@@ -127,5 +139,33 @@ def emit_activation(result):
         name = item.id.replace("-", "_")
         source += [f'        case NX_USB_DEVICE_ID_{name.upper()}:',
                    f'            return &s_nx_usb_activation_{name};']
+    source += ['        default:', '            return NULL;', '    }', '}']
+    return header, source
+
+
+def emit_otg(result):
+    """Reuse USB Device IDs for optional static composite faces."""
+    selected = [item for item in result.controllers
+                if item.kind == "usb_device" and usb_otg.is_managed(item.mode)]
+    if not selected:
+        return [], []
+    header = ['#include "nexus/io/usb_otg.h"',
+              r'/** \brief Pure same-controller lookup; NULL for ordinary modes/IDs. */',
+              'const nx_usb_otg_port_t* nx_factory_usb_otg(nx_usb_device_id_t id);']
+    source = []
+    for item in selected:
+        operations = selected_usb_factory(item).otg_ops
+        if operations is None:
+            fail("Managed USB factory requires its reviewed role operations")
+        name = item.id.replace("-", "_")
+        source += [f'static const nx_usb_otg_port_t s_nx_usb_otg_face_{name} = {{',
+                   f'    &{operations}, &s_nx_port_{name}', '};']
+    source += [r'/** \brief Static lookup with no initialization or role change. */',
+               'const nx_usb_otg_port_t* nx_factory_usb_otg(nx_usb_device_id_t id) {',
+               '    switch (id) {']
+    for item in selected:
+        name = item.id.replace("-", "_")
+        source += [f'        case NX_USB_DEVICE_ID_{name.upper()}:',
+                   f'            return &s_nx_usb_otg_face_{name};']
     source += ['        default:', '            return NULL;', '    }', '}']
     return header, source

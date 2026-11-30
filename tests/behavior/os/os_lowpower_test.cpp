@@ -122,9 +122,58 @@ TEST_F(Lowpower, EarlyIrqPreservesPhaseAndStepsWholeTicks) {
     EXPECT_CALL(model, Disarm());
     EXPECT_CALL(model, Now()).WillOnce(Return(12500));
     EXPECT_CALL(model, Step(2));
+    EXPECT_CALL(model, Now()).WillOnce(Return(12500));
     EXPECT_CALL(model, Resume(12750));
     EXPECT_CALL(model, Restore(0));
     nx_freertos_suppress_ticks_and_sleep(10);
+}
+TEST_F(Lowpower, EarlyWakeAccountsForATickThatBecomesDueDuringKernelStep) {
+    uint64_t now = 10000U;
+    bool masked = false;
+    TickType_t stepped = 0U;
+    unsigned pended = 0U;
+    EXPECT_CALL(model, Now()).Times(::testing::AtLeast(1)).WillRepeatedly([&] {
+        EXPECT_TRUE(masked);
+        return now;
+    });
+
+    InSequence order;
+    EXPECT_CALL(model, Privileged()).WillOnce(Return(true));
+    EXPECT_CALL(model, Exception()).WillOnce(Return(0));
+    EXPECT_CALL(model, Masks()).WillOnce(Return(nx_arch_irq_masks_t{0, 0, 0}));
+    EXPECT_CALL(model, Save()).WillOnce([&] {
+        masked = true;
+        return nx_arch_irq_state_t{0};
+    });
+    EXPECT_CALL(model, Confirm()).WillOnce(Return(eStandardSleep));
+    PauseAt();
+    EXPECT_CALL(model, Arm(19750U)).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(model, Sleep()).WillOnce([&] {
+        EXPECT_TRUE(masked);
+        now = 19749U;
+        return NX_ARCH_OK;
+    });
+    EXPECT_CALL(model, Disarm());
+    EXPECT_CALL(model, Step(9U)).WillOnce([&](TickType_t count) {
+        stepped += count;
+        now += 2U;
+    });
+    EXPECT_CALL(model, Increment()).Times(::testing::AtMost(1)).WillOnce([&] {
+        ++pended;
+        ++now;
+        return pdFALSE;
+    });
+    EXPECT_CALL(model, Resume(::testing::_)).WillOnce([&](uint64_t deadline) {
+        EXPECT_TRUE(masked);
+        EXPECT_EQ(stepped, 9U);
+        EXPECT_EQ(pended, 1U);
+        EXPECT_EQ(now, 19752U);
+        EXPECT_EQ(deadline, 20750U);
+        EXPECT_GT(deadline, now);
+    });
+    EXPECT_CALL(model, Restore(0U)).WillOnce([&](uint32_t) { masked = false; });
+    EXPECT_NO_THROW(nx_freertos_suppress_ticks_and_sleep(10U));
+    EXPECT_FALSE(masked);
 }
 TEST_F(Lowpower, DeadlineWakePendsFinalTickToUnblockTasks) {
     InSequence order;
@@ -136,6 +185,7 @@ TEST_F(Lowpower, DeadlineWakePendsFinalTickToUnblockTasks) {
     EXPECT_CALL(model, Now()).WillOnce(Return(19750));
     EXPECT_CALL(model, Step(9));
     EXPECT_CALL(model, Increment()).WillOnce(Return(pdFALSE));
+    EXPECT_CALL(model, Now()).WillOnce(Return(19750));
     EXPECT_CALL(model, Resume(20750));
     EXPECT_CALL(model, Restore(0));
     nx_freertos_suppress_ticks_and_sleep(10);
@@ -150,6 +200,7 @@ TEST_F(Lowpower, LateWakeIsCaughtUpWithBoundedPendedTicks) {
     EXPECT_CALL(model, Now()).WillOnce(Return(21750));
     EXPECT_CALL(model, Step(9));
     EXPECT_CALL(model, Increment()).Times(3).WillRepeatedly(Return(pdFALSE));
+    EXPECT_CALL(model, Now()).WillOnce(Return(21750));
     EXPECT_CALL(model, Resume(22750));
     EXPECT_CALL(model, Restore(0));
     nx_freertos_suppress_ticks_and_sleep(10);

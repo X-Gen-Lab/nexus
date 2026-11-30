@@ -1,0 +1,60 @@
+# STM32F103ZE I2S2 software reference
+
+This bare-metal fixture selects Philips I2S master TX on PB12 (WS), PB13
+(CK), and PB15 (SD). It uses SPI2 and DMA1 channel 5 exclusively, with
+stereo 16-bit halfwords and a single finite request. The typed factory
+consumer checks the negotiated storage layout and nominal clock rate.
+
+With HSI at its nominal 8 MHz, the divider is 8 and ODD is 0. The frame
+rate is exactly 15,625 Hz in the configuration arithmetic. The 16,000 Hz
+request therefore requires at least 23,438 ppm of nominal tolerance.
+Oscillator error, electrical timing, and codec interoperability require
+physical measurement.
+
+The register model verifies DMA completion, the serializer tail,
+timeouts and cancellation while retaining the caller's frame loan until
+DMA, the interrupt, and the wire are idle.
+
+## Finite master RX
+
+`f103ze-i2s2-rx.toml` selects Philips master RX with 16 stored bits in each
+32-bit wire slot. PB12 and PB13 drive WS and CK. PB15 is a floating input.
+DMA1 channel 4 receives every halfword except the final right-channel sample,
+which the DMA completion IRQ reads only after observing the required clock
+interval and verifying that I2SE has cleared. Consume the reported 16-bit
+storage container through the public frame stream API.
+
+The fixed effective divider is 15, giving a nominal 25,000/3 frames/s. The
+8,000 Hz request uses a 41,667 ppm nominal tolerance. DS5792 specifies an
+8–48 kHz audio range and factory HSI accuracy of −2% to +2.5% at 3.3 V. The
+selected divider gives 8,166.7–8,541.7 frames/s over that source range.
+A late IRQ or a clock, DMA, or serializer fault aborts the whole frame. The
+owner retains the caller’s block until the serializer, DMA, interrupt and
+addresses are retired. [DS5792 Rev 13, §2.3.21 and Table 25](https://www.st.com/resource/en/datasheet/stm32f103ze.pdf)
+Verify the RXNE and clock-stop relationship, successful IRQ response budget,
+board wiring and codec compatibility on physical hardware. This software
+reference has no physical test result.
+
+## Staged master RX blocks
+
+`f103ze-i2s2-rx-blocks.toml` uses the same pins, clock and Philips wire
+format as finite RX. DMA1 channel 4 captures continuously into two private
+64-byte halves. Each completed half contains 16 stereo frames. The driver
+copies it to one of three caller-supplied slots in writable SRAM and
+checks the DMA phase before and after the copy. Each slot must hold at
+least 64 bytes. Completed blocks can remain borrowed across later DMA
+cycles and session stop.
+
+This assembly selects a maximum sample rate of 8,600 Hz and a maximum
+service gap of 750 µs. Call `nx_audio_port_service` often enough to meet
+that gap under worst-case clock and interrupt conditions. Service and the
+DMA interrupt can each observe a boundary and copy the completed block.
+A missed boundary, a full application pool or a transfer error records
+loss and ends the session. The reported byte count preserves the prefix
+published before the error.
+
+Stopping resets the serializer and discards the in-progress frame. The
+request remains borrowed until the DMA request, channel, interrupt and
+addresses are withdrawn. The ARM consumer exercises the typed start,
+acquire, release and stop calls. Physical capture timing and codec behavior
+remain unmeasured.

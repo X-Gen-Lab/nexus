@@ -3,9 +3,9 @@ from tools.configure.tests.f4_fixture import f4_pinmux
 from types import MappingProxyType, SimpleNamespace
 import unittest
 
-from tools.configure import usb_otg, usb_profiles
+from tools.configure import usb_profiles
 from tools.configure.ir import (EndpointIR, IrqOptions, UsbDeviceOptions,
-    UsbEndpointOptions, UsbHostOptions, UsbOtgPowerOptions)
+    UsbFifoEndpointOptions, UsbHostOptions, UsbOtgPowerOptions)
 from tools.configure.policies.packet import PacketPolicy
 
 
@@ -29,11 +29,11 @@ class UsbFactoryBindingTests(unittest.TestCase):
         owners = tuple(SimpleNamespace(id=name, kind="gpio", mask=1 << index)
                        for index, name in enumerate(("supply", "present", "fault"))) if managed else ()
         endpoints = (EndpointIR("control-out", "usb", "usb-fs-endpoint", "usb_device",
-                         UsbEndpointOptions(0, 0, "out", "control", 64, 0, 0), ()),
+                         UsbFifoEndpointOptions(0, 0, "out", "control", 64, 0, 0), ()),
                      EndpointIR("control-in", "usb", "usb-fs-endpoint", "usb_device",
-                         UsbEndpointOptions(1, 0, "in", "control", 64, 96, 32), ()))
+                         UsbFifoEndpointOptions(1, 0, "in", "control", 64, 96, 32), ()))
         result = SimpleNamespace(controllers=(item, *owners), devices=endpoints,
-            factory=SimpleNamespace(capabilities=True),
+            components=(), factory=SimpleNamespace(capabilities=True),
             provider_context=SimpleNamespace(provider=SimpleNamespace(soc={"controllers": {
                 "USB_CORE": {"clock_hz": 48000000, "fifo_words": 768, "endpoint_numbers": 5}}})))
         item.integration = SimpleNamespace(constants=MappingProxyType(policy.binding_values(item, configuration=result)))
@@ -51,7 +51,7 @@ class UsbFactoryBindingTests(unittest.TestCase):
     def test_managed_role_factory_reuses_the_same_callback_facts(self):
         result = self.fixture(managed=True)
         source = "\n".join(usb_profiles.emit(result)[1] +
-            usb_profiles.emit_activation(result)[1] + usb_otg.emit_factory(result)[1])
+            usb_profiles.emit_activation(result)[1] + usb_profiles.emit_otg(result)[1])
         for symbol in ("sample_managed_setup", "sample_managed_activate", "sample_otg"):
             self.assertIn("&" + symbol, source)
         self.assertNotIn("nx_stm32", source)

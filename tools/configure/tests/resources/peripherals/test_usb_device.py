@@ -183,7 +183,7 @@ class UsbConfigurationTests(unittest.TestCase):
         self.assertIn(".resources_release = nx_platform_resources_release,",
                       source)
         self.assertIn("static const nx_stm32_usb_cold_config_t", source)
-        self.assertIn("static const nx_stm32_usb_endpoint_config_t", source)
+        self.assertIn("static const nx_usb_endpoint_config_t", source)
         self.assertNotIn("nx_stm32_usb_clock_start(", source)
         self.assertNotIn("nx_stm32_pin_restore(", source)
 
@@ -253,3 +253,83 @@ class UsbConfigurationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConnectivityUsbDeviceTests(unittest.TestCase):
+    def test_ep2_notification_adds_one_independent_in_direction(self):
+        fixture = gate.ROOT / "tests/integration/assemblies/stm32f1_connectivity_dwc"
+        for part in ("f105vc", "f107vc"):
+            with self.subTest(part=part):
+                resolved = gate.resolve_ir(fixture / (part + "-ep2.toml"))
+                self.assertEqual(len(resolved.devices), 5)
+                (notification,) = [item.options for item in resolved.devices
+                                   if item.options.number == 2]
+                self.assertEqual(
+                    (notification.direction, notification.transfer,
+                     notification.max_packet, notification.fifo_start,
+                     notification.fifo_words), ("in", "interrupt", 8, 96, 16))
+
+    def test_otg_fs_data_pair_keeps_its_own_fifo_and_endpoint_storage(self):
+        fixture = gate.ROOT / "tests/integration/assemblies/stm32f1_connectivity_dwc"
+        with tempfile.TemporaryDirectory() as directory:
+            profiles = ("f105vc-bulk", "f107vc-bulk", "f105vc-interrupt",
+                        "f107vc-interrupt")
+            for profile in profiles:
+                with self.subTest(profile=profile):
+                    transfer = profile.split("-")[1]
+                    assembly = fixture / (profile + ".toml")
+                    ir = gate.resolve_ir(assembly)
+                    data = [item.options for item in ir.devices
+                            if item.options.number == 1]
+                    self.assertEqual(
+                        {(item.direction, item.transfer, item.fifo_start,
+                          item.fifo_words, item.max_packet) for item in data},
+                        {("in", transfer, 80, 16, 64), ("out", transfer, 0, 0, 64)})
+                    output = Path(directory) / profile
+                    gate.configure(assembly, output)
+                    source = (output / "bindings.c").read_text()
+                    public = (output / "nexus_factory.h").read_text()
+                    self.assertIn("OTG_FS_IRQHandler", source)
+                    self.assertIn("nx_usb_fs_activation_ops", source)
+                    self.assertIn("NX_USB_ENDPOINT_ID_DATA_IN", public)
+
+    def test_exact_sensed_ep0_bindings_reject_out_of_scope_options(self):
+        import shutil
+
+        fixture = gate.ROOT / "tests/integration/assemblies/stm32f1_connectivity_dwc"
+        source = (fixture / "f105vc.toml").read_text(encoding="utf-8")
+        for part in ("f105vc", "f107vc"):
+            result = gate.resolve_ir(fixture / (part + ".toml")).to_dict()
+            claims = {claim["key"] for claim in result["resource_plan"]["claims"]}
+            self.assertLessEqual({"pin:PA9", "pin:PA11", "pin:PA12", "clock:USBFS48"}, claims)
+            self.assertNotIn("memory:usb-can-pma", claims)
+
+        cases = (
+            (source.replace('pa9-vbus-pa11-pa12', 'absent'), "Board hardware requirement"),
+            (source.replace('hse25-crystal-pll72', 'hsi8'), "requires clock profile"),
+            (source.replace('vbus_sensing = true', 'vbus_sensing = false'), "VBUS sensing"),
+            (source.replace('number = 0', 'number = 1').replace('transfer = "control"', 'transfer = "bulk"'),
+             "include EP0"),
+        )
+        bulk = (fixture / "f105vc-bulk.toml").read_text(encoding="utf-8")
+        ep2 = (fixture / "f105vc-ep2.toml").read_text(encoding="utf-8")
+        cases += (
+            (bulk.rsplit("[usb_endpoint.data_out]", 1)[0], "complete reviewed data endpoint set"),
+            (bulk.replace('transfer = "bulk"', 'transfer = "interrupt"', 1),
+             "complete reviewed data endpoint set"),
+            (bulk.replace('transfer = "bulk"', 'transfer = "isochronous"'),
+             "complete reviewed data endpoint set"),
+            (bulk.replace('number = 1', 'number = 2'), "complete reviewed data endpoint set"),
+            (ep2.replace('number = 2\ndirection = "in"',
+                         'number = 2\ndirection = "out"').rsplit("fifo_words", 1)[0],
+             "complete reviewed data endpoint set"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(fixture / "f105vc-board", root / "f105vc-board")
+            assembly = root / "case.toml"
+            for contents, cause in cases:
+                with self.subTest(cause=cause):
+                    assembly.write_text(contents, encoding="utf-8")
+                    with self.assertRaisesRegex(gate.ConfigurationError, cause):
+                        gate.resolve_ir(assembly)

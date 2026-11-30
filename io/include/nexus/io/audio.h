@@ -43,10 +43,13 @@ typedef struct {
 
 /** \brief Continuous fixed-size blocks with a caller-owned session lifetime.
  * \note TX is a stream of READY immutable blocks; RX starts with FREE blocks.
- *       Each selected direction supplies a distinct stream. DMA borrows two
- *       blocks per direction; the next replacement must be available before
- *       the hardware returns to the old bank. Published RX and returned TX
- *       blocks are detached from every DMA address before consumer access.
+ *       Each selected direction supplies a distinct stream. Direct DMA
+ *       borrows two application blocks per direction and requires a free
+ *       replacement before hardware returns to the old bank. A staged RX
+ *       backend captures into private DMA halves and publishes a copied
+ *       application block after verifying the source phase through the copy.
+ *       Published RX and returned TX blocks are free of DMA references.
+ *       Both backends report observed gaps when storage or timing fails.
  *       Unselected directions are NULL. block_bytes is a positive whole audio
  *       frame count, identical for both directions. No silence, sample repeat,
  *       conversion, allocation or hidden replenishment is provided.
@@ -55,9 +58,9 @@ typedef struct {
  *       completed RX blocks remain valid after session stop and must be joined
  *       separately before reclaiming the stream or buffers. Stop discards the
  *       uncompleted hardware blocks but preserves previously published RX.
- *       transferred counts detached RX bytes when RX is selected, otherwise
- *       detached TX bytes; it describes a prefix even on error/cancel, never
- *       the number of physical wire frames. NX_DEADLINE_NEVER is permitted.
+ *       transferred counts published RX bytes when RX is selected and
+ *       detached TX bytes in TX-only mode. The prefix remains valid on error
+ *       or cancellation. NX_DEADLINE_NEVER is permitted.
  */
 typedef struct {
     nx_request_t base;

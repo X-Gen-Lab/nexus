@@ -192,8 +192,7 @@ def editor_schema():
         if "speed" in fields:
             properties["speed"]["enum"] = ["low", "medium", "high", "very-high"]
         block_bounds = {"bus_width": {"type": "integer", "enum": [1, 4, 8]},
-                        "max_blocks": {"type": "integer", "minimum": 1,
-                                       "maximum": 32},
+                        "max_blocks": {"type": "integer", "minimum": 1},
                         "poll_budget": {"type": "integer", "minimum": 1,
                                         "maximum": 1000000},
                         "stop_timeout_us": {"type": "integer", "minimum": 1,
@@ -375,9 +374,19 @@ def editor_schema():
     properties["clock_parameters"] = clock_parameters_schema(record)
     for kind, fields in INSTANCE_FIELDS.items():
         properties[kind] = {"type": "object", "additionalProperties": record(fields, {"binding", "mode"})}
+        if kind == "cec":
+            instance = properties[kind]["additionalProperties"]
+            instance["required"] += ["irq", "logical_address"]
+            instance["properties"]["logical_address"] = {
+                "type": "integer", "minimum": 0, "maximum": 14}
         if kind == "block":
-            properties[kind]["additionalProperties"]["properties"]["speed"] = {
-                "enum": ["default", "high-speed"]}
+            selected = properties[kind]["additionalProperties"]
+            selected["properties"]["speed"] = {"enum": ["default", "high-speed"]}
+            selected["allOf"] = [{
+                "if": {"properties": {"mode": {"const": "sdio-cmd53-read-poll"}}},
+                "then": {"properties": {"max_blocks": {"maximum": 511}}},
+                "else": {"properties": {"max_blocks": {"maximum": 32}}},
+            }]
         if kind in {"pwm_group", "timer_pulse", "timer_sequence"}:
             shape = properties[kind]["additionalProperties"]["properties"]
             shape["master_trigger"] = {"enum": ["none", "enable", "update", "oc4ref"]}

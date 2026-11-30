@@ -75,13 +75,15 @@ class TimerWaveformPolicy:
         controllers = {}
         for name, row in value["controllers"].items():
             Symbol(name)
-            _fields(row, {"counter_bits", "native_bits", "channel_count", "advanced", "master",
-                          "clock_domain", "divided_clock_multiplier", "dma", "itr_sources"})
+            fields = {"counter_bits", "native_bits", "channel_count", "advanced", "master",
+                      "clock_domain", "divided_clock_multiplier", "dma", "itr_sources"}
+            _fields(row, fields | ({"controller_irq"} & row.keys()))
             for key in ("counter_bits", "native_bits"):
                 integer(row[key], 1, 32, "Timer waveform " + key)
             integer(row["channel_count"], 1, 32, "Timer waveform channel count")
             for key in ("advanced", "master"):
                 _boolean(row[key])
+            _boolean(row.get("controller_irq", False))
             Symbol(row["clock_domain"])
             integer(row["divided_clock_multiplier"], 1, context="Timer clock multiplier")
             for key in ("dma", "itr_sources"):
@@ -93,7 +95,8 @@ class TimerWaveformPolicy:
         routes = {}
         for row in _sequence(value["routes"]):
             _fields(row, {"id", "controller", "kind", "channels", "pins", "complementary",
-                          "internal_trigger", "period_max", "default_master"})
+                          "internal_trigger", "period_max", "default_master"} |
+                    ({"master_modes", "sync_modes"} & row.keys()))
             identity = row["id"]
             if (not isinstance(identity, str) or not identity or identity in routes or
                     not isinstance(row["controller"], str) or not isinstance(row["kind"], str) or
@@ -118,7 +121,13 @@ class TimerWaveformPolicy:
             _boolean(row["complementary"])
             _boolean(row["internal_trigger"])
             integer(row["period_max"], 1, context="Timer waveform period maximum")
-            if row["default_master"] not in masters:
+            for key, supported in (("master_modes", masters), ("sync_modes", syncs)):
+                allowed = _sequence(row.get(key, supported))
+                if (not allowed or any(not isinstance(name, str) or name not in supported
+                                       for name in allowed) or
+                        len(set(allowed)) != len(allowed)):
+                    fail("Timer waveform route requires distinct supported trigger modes")
+            if row["default_master"] not in row.get("master_modes", masters):
                 fail("Timer waveform route has an unknown master mode")
             routes[identity] = freeze({**row, "channels": tuple(channels), "pins": tuple(pins)})
         if not routes:
@@ -144,7 +153,7 @@ class TimerWaveformPolicy:
 
     def _route(self, route):
         facts = self.routes.get(route["id"])
-        actual = tuple((pin["pin"], pin["function"], pin["af"]) for pin in route["pins"])
+        actual = tuple((pin["pin"], pin["function"], pin.get("af")) for pin in route["pins"])
         if (facts is None or route["kind"] != facts["kind"] or
                 route["controller"] != facts["controller"] or actual != facts["pins"]):
             fail("Timer waveform requires its exact reviewed channel/pad route")
@@ -172,7 +181,8 @@ class TimerWaveformPolicy:
         if not selection["exclusive"] or selection.get("calls_os", False):
             fail("Timer waveform requires one exclusive owner and non-OS IRQs")
         master = selection.get("master_trigger", facts["default_master"])
-        if (not isinstance(master, str) or master not in self.master_modes or
+        if (not isinstance(master, str) or
+                master not in facts.get("master_modes", self.master_modes) or
                 (master != "none" and not controller["master"]) or
                 (master in self.internal_master_modes and not facts["internal_trigger"])):
             fail("Timer master trigger is unavailable for its selected channels")
@@ -180,7 +190,8 @@ class TimerWaveformPolicy:
         if sync is not None and (
                 not isinstance(sync, dict) or set(sync) != {"source", "mode"} or
                 not isinstance(sync["source"], str) or not sync["source"] or
-                sync["mode"] not in self.sync_modes or sync["mode"] == "none" or
+                sync["mode"] not in facts.get("sync_modes", self.sync_modes) or
+                sync["mode"] == "none" or
                 not controller["itr_sources"]):
             fail("Timer synchronization requires an explicit source and real ITR input")
         if facts["internal_trigger"] and selection["period_ticks"] < 2:

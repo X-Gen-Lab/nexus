@@ -31,9 +31,11 @@ def resolve(selection, kind, provider, *, controller=None):
     if value is None:
         return None
     geometry = getattr(provider, "STREAM_GEOMETRY", None)
-    if (geometry is None or kind not in {"uart", "adc"} or
-            not mode_traits(kind, selection["mode"]).continuous):
+    if geometry is None or kind not in {"uart", "adc"}:
         fail("Stream profile requires a reviewed continuous provider mode")
+    shape = mode_traits(kind, selection["mode"])
+    if not shape.continuous or shape.staged_block_units:
+        fail("Stream profile requires a reviewed double-buffer provider mode")
     provider.mode_implementation(kind, selection["mode"], controller)
     if not isinstance(value, dict) or set(value) != FIELDS:
         fail("Stream profile requires exact rate/block/delay/policy/source "

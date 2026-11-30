@@ -43,7 +43,8 @@ staging 和借用边界。官方 Core 忽略的 LL 错误由桥接锁存，不�
 供电撤回返回 BUSY 后，重试只推进该撤回，不再次访问已经停止的 HCD。class 的
 DeInit 在真实 drain 后执行一次；已停止后的 ClosePipe 只清理软件 slot。提供 class
 记录时，Init、DeInit、Requests 与 BgndProcess 必须齐全，初始化先检查这些 Core
-必需回调，再接触 transport 或 VBUS。
+必需回调，再接触 transport 或 VBUS。可选的应用事件和 class SOF 回调缺省时，桥接
+在私有 Core 调用边界提供空处理。
 
 `tests/integration/assemblies/st_usb_host_assembly` 编译真实 Core、私有接线和实际 F407 HCD。
 它的 VBUS 回调拒绝开启未知开关；这份软件链接参考不虚构 PCB、电源、PHY reset、

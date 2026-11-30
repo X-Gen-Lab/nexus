@@ -1,0 +1,263 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "dac",
+      "mode": "direct",
+      "implementation": "dac",
+      "static_recipe": {
+        "state_type": "nx_stm32f1_dac_t",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_dac_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.format",
+                "as": "symbol",
+                "values": {
+                  "u8": "NX_DAC_FORMAT_U8",
+                  "u12-right": "NX_DAC_FORMAT_U12_RIGHT",
+                  "u12-left": "NX_DAC_FORMAT_U12_LEFT"
+                }
+              },
+              {
+                "source": "item.options.idle_codes.0"
+              },
+              {
+                "source": "item.options.output_buffer"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_dac_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "ops": "nx_stm32f1_dac_ops"
+      },
+      "headers": [
+        "drivers/dac/instance.h"
+      ]
+    },
+    {
+      "kind": "dac",
+      "mode": "triggered",
+      "implementation": "dac_timed",
+      "headers": [
+        "drivers/dac/timed.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_dac_timed_t",
+        "ops": "nx_stm32f1_dac_timed_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_dac_timed_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.idle_codes.0"
+              },
+              {
+                "source": "item.options.output_buffer"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_dac_timed_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "dac",
+      "mode": "trigger-dma",
+      "implementation": "dac_dma",
+      "headers": [
+        "drivers/dac/dma.h"
+      ],
+      "io_domains": [
+        "dac_tx"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_dac_dma_t",
+        "ops": "nx_stm32f1_dac_dma_ops",
+        "declarations": [
+          {
+            "role": "dma_regions",
+            "type": "nx_dma_memory_region_t",
+            "const": true,
+            "count": {
+              "length": "selected.readable_regions",
+              "limit": 16
+            },
+            "value": {
+              "map": {
+                "source": "selected.readable_regions",
+                "limit": 16,
+                "value": {
+                  "record": [
+                    [
+                      "begin",
+                      {
+                        "source": "entry.begin"
+                      }
+                    ],
+                    [
+                      "size",
+                      {
+                        "source": "entry.size"
+                      }
+                    ],
+                    [
+                      "permissions",
+                      {
+                        "source": "entry.permissions",
+                        "as": "static"
+                      }
+                    ]
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "role": "dac_config",
+            "type": "nx_stm32f1_dac_dma_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "regions",
+                  {
+                    "ref": "dma_regions",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "region_count",
+                  {
+                    "length": "selected.readable_regions",
+                    "limit": 16
+                  }
+                ],
+                [
+                  "idle",
+                  {
+                    "source": "item.options.idle_codes.0"
+                  }
+                ],
+                [
+                  "buffered",
+                  {
+                    "source": "item.options.output_buffer"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "role": "dac_tx",
+            "type": "nx_dac_tx_port_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "ops",
+                  {
+                    "address": "nx_stm32f1_dac_dma_tx_ops"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_dac_dma_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "dac_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_dac_dma_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "irq": [
+          {
+            "name": {
+              "source": "selected.dma_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_stm32f1_dac_dma_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ]
+      }
+    }
+  ]
+}
