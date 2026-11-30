@@ -11,11 +11,32 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+extern NVIC_Type g_nx_f1_encoder_nvic;
 void nx_encoder_model_write(volatile uint32_t* reg, uint32_t value);
 void nx_encoder_model_bsrr(GPIO_TypeDef* reg, uint32_t value);
 #ifdef __cplusplus
 }
 #endif
+
+/* CMSIS inlines retain the target address unless their read entry points
+ * are replaced too. Back the same register layout with host memory.
+ */
+#undef NVIC
+#define NVIC (&g_nx_f1_encoder_nvic)
+
+static inline uint32_t nx_encoder_model_irq_bit(const volatile uint32_t* bank,
+                                                IRQn_Type irq) {
+    return (int32_t)irq < 0
+               ? 0U
+               : (bank[(uint32_t)irq / 32U] >> ((uint32_t)irq % 32U)) & 1U;
+}
+
+#undef NVIC_GetEnableIRQ
+#undef NVIC_GetPendingIRQ
+#undef NVIC_GetActive
+#define NVIC_GetEnableIRQ(irq)  nx_encoder_model_irq_bit(NVIC->ISER, (irq))
+#define NVIC_GetPendingIRQ(irq) nx_encoder_model_irq_bit(NVIC->ISPR, (irq))
+#define NVIC_GetActive(irq)     nx_encoder_model_irq_bit(NVIC->IABR, (irq))
 
 #undef WRITE_REG
 #undef SET_BIT

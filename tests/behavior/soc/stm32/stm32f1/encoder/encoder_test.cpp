@@ -12,11 +12,13 @@
 #include <gtest/gtest.h>
 #include <sys/mman.h>
 
+extern "C" {
+NVIC_Type g_nx_f1_encoder_nvic;
+}
+
 namespace {
 constexpr uintptr_t peripheral_base = 0x40000000U;
 constexpr size_t peripheral_bytes = 0x24000U;
-constexpr uintptr_t system_base = 0xE000E000U;
-constexpr size_t system_bytes = 0x1000U;
 constexpr uint32_t original_pads = 0x82114444U;
 constexpr uint32_t original_latch = 0xE0U;
 constexpr uint32_t original_mapr = 0x02000000U;
@@ -33,7 +35,6 @@ class F103Encoder : public testing::Test {
     const nx_stm32f1_encoder_config_t config{3U, 14U, false, true};
     const nx_encoder_t port{&nx_stm32f1_encoder_ops, &owner};
     void* peripheral = MAP_FAILED;
-    void* core = MAP_FAILED;
 
     void SetUp() override {
         const int flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE;
@@ -41,9 +42,7 @@ class F103Encoder : public testing::Test {
             mmap(reinterpret_cast<void*>(peripheral_base), peripheral_bytes,
                  PROT_READ | PROT_WRITE, flags, -1, 0);
         ASSERT_NE(peripheral, MAP_FAILED);
-        core = mmap(reinterpret_cast<void*>(system_base), system_bytes,
-                    PROT_READ | PROT_WRITE, flags, -1, 0);
-        ASSERT_NE(core, MAP_FAILED);
+        std::memset(NVIC, 0, sizeof(*NVIC));
         GPIOA->CRL = original_pads;
         GPIOA->ODR = original_latch;
         AFIO->MAPR = original_mapr;
@@ -54,9 +53,6 @@ class F103Encoder : public testing::Test {
     }
 
     void TearDown() override {
-        if (core != MAP_FAILED) {
-            EXPECT_EQ(munmap(core, system_bytes), 0);
-        }
         if (peripheral != MAP_FAILED) {
             EXPECT_EQ(munmap(peripheral, peripheral_bytes), 0);
         }
