@@ -84,6 +84,19 @@ nx_stm32f1_usb_pma_prepare_ep1(volatile uint16_t* pma,
                                const nx_stm32f1_usb_pma_endpoint_t* ep1);
 #endif
 
+#if defined(NX_STM32F1_USB_PMA_EP2)
+/** \brief Admit the additional disjoint, eight-byte transmit area. */
+bool nx_stm32f1_usb_pma_ep2_layout_valid(
+    const nx_stm32f1_usb_pma_endpoint_t* ep0,
+    const nx_stm32f1_usb_pma_endpoint_t* ep1,
+    const nx_stm32f1_usb_pma_endpoint_t* ep2);
+
+/** \brief Populate only the already validated, disabled EP2 IN row. */
+nx_result_t
+nx_stm32f1_usb_pma_prepare_ep2(volatile uint16_t* pma,
+                               const nx_stm32f1_usb_pma_endpoint_t* ep2);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

@@ -34,7 +34,15 @@ nx_stm32f1_platform_system_release(const nx_stm32f1_platform_config_t* config,
 /** \brief Observe the selected Core deadline epoch in privileged context. */
 bool nx_stm32f1_system_live(void);
 
-/** \brief Dedicated update IRQ, independent from the selected OS tick. */
+#if defined(NX_STM32F1_TIMEBASE_LOWPOWER)
+/** \brief Report any retained pause or compare alarm before clock withdrawal.
+ */
+bool nx_stm32f1_lowpower_busy(void);
+/** \brief Dispatch the owned wake compare after processing the timer update. */
+void nx_stm32f1_lowpower_alarm_irq(void);
+#endif
+
+/** \brief Serve timer updates and the explicitly selected wake compare. */
 void TIM2_IRQHandler(void);
 
 #ifdef __cplusplus

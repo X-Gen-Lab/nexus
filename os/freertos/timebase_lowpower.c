@@ -39,6 +39,7 @@ static bool valid(const nx_timebase_lowpower_t* state) {
            r->tick_value != NULL && r->pending != NULL &&
            r->timer_status != NULL && r->timer_interrupts != NULL &&
            r->timer_compare != NULL && r->now_us != NULL &&
+           (r->counter_mask == UINT16_MAX || r->counter_mask == UINT32_MAX) &&
            r->cycles_per_us != 0u && r->full_reload < UINT32_C(0x1000000) &&
            r->full_reload + 1u >= r->cycles_per_us &&
            (r->full_reload + 1u) % r->cycles_per_us == 0u &&
@@ -225,18 +226,18 @@ nx_result_t nx_timebase_arm_deadline(void* context, uint64_t deadline_us) {
     if (deadline_us <= before) {
         return NX_ERROR_TIMEOUT;
     }
-    if (deadline_us - before > UINT32_MAX) {
+    if (deadline_us - before > r->counter_mask) {
         return NX_ERROR_INVALID;
     }
+    const uint32_t compare = (uint32_t)deadline_us & r->counter_mask;
     state->armed = true;
     NX_TIMEBASE_WRITE(r->timer_status, ~r->compare_flag);
-    NX_TIMEBASE_WRITE(r->timer_compare, (uint32_t)deadline_us);
+    NX_TIMEBASE_WRITE(r->timer_compare, compare);
     NX_TIMEBASE_WRITE(r->timer_interrupts, interrupts | r->compare_interrupt);
     nx_arch_dsb();
     uint64_t after = r->now_us(r->clock_context);
     nx_result_t result = NX_SUCCESS;
-    if (after < before ||
-        NX_TIMEBASE_READ(r->timer_compare) != (uint32_t)deadline_us ||
+    if (after < before || NX_TIMEBASE_READ(r->timer_compare) != compare ||
         (NX_TIMEBASE_READ(r->timer_interrupts) & r->compare_interrupt) == 0u) {
         result = NX_ERROR_IO;
     } else if (after >= deadline_us ||

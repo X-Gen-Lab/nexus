@@ -1,6 +1,6 @@
 /**
  * \file            uart_rx_dma.h
- * \brief           Private F103 USART2 RX DMA owner
+ * \brief           Private F103 UART RX DMA owner.
  * \author          Nexus Team
  */
 #ifndef NEXUS_STM32F1_UART_RX_DMA_H

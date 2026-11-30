@@ -23,7 +23,7 @@ int main(void) {
 #if defined(FIXTURE_MAX_BLOCK_BYTES)
     const nx_result_t limit_result = nx_sdio_io_limits(control, &limits);
     const bool reviewed =
-        limit_result == NX_SUCCESS && limits.max_blocks == 1U &&
+        limit_result == NX_SUCCESS && limits.max_blocks == FIXTURE_MAX_BLOCKS &&
         limits.max_block_bytes == FIXTURE_MAX_BLOCK_BYTES &&
         limits.buffer_alignment == 4U && limits.unit_bytes_multiple == 4U &&
         limits.power_of_two_block_bytes;

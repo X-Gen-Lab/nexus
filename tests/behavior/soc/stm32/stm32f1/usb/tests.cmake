@@ -91,6 +91,7 @@ target_compile_definitions(
         STM32F103xB
         NEXUS_CMSIS_HOST_MODEL=1
         NX_STM32F1_USB_PMA_EP1=1
+        NX_STM32F1_USB_PMA_EP2=1
         NX_STM32F1_USB_PMA_REMOTE=1
 )
 
@@ -183,18 +184,26 @@ if(TARGET Nexus::STUSBDevice)
     set(st_fixture
         "${NEXUS_SOURCE_DIR}/tests/integration/assemblies/stm32f1_pma_device"
     )
-    target_sources(${pma_target} PRIVATE "${st_fixture}/st_bulk.c")
+    target_sources(
+        ${pma_target}
+        PRIVATE "${st_fixture}/st_bulk.c" "${cdc_fixture}/cdc_acm.c"
+    )
     target_compile_definitions(${pma_target} PRIVATE NX_TEST_PMA_ST_DEVICE=1)
     target_link_libraries(${pma_target} PRIVATE Nexus::STUSBDevice)
     target_include_directories(
         ${pma_target}
         PRIVATE
             "${st_fixture}"
+            "${cdc_fixture}"
             "${NEXUS_SOURCE_DIR}/components/protocols/st_usb_device/private"
     )
     target_include_directories(
         ${pma_target}
         SYSTEM
-        PRIVATE "${NEXUS_SOURCE_DIR}/vendors/st/usb_device/Core/Inc"
+        PRIVATE
+            "${st_usb}/Core/Inc"
+            "${st_usb}/Class/CDC/Inc"
+            "${st_usb}/Class/CDC/Src"
+            "${NEXUS_SOURCE_DIR}/vendors/st/stm32f1_hal/Inc"
     )
 endif()

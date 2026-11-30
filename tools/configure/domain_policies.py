@@ -18,7 +18,7 @@ from tools.configure.stream_profiles import StreamGeometry
 from tools.configure.timer_advanced import TimerBinding, TimerPolicy, TimerRoute
 from tools.configure.uart_formats import UartFormatPolicy
 from tools.configure.usb_device import UsbDevicePolicy
-from tools.configure.usb_pma import EP1_TRANSFERS, PmaEp1Layout, PmaLayout, PmaPolicy
+from tools.configure.usb_pma import EP1_TRANSFERS, PmaEp1Layout, PmaEp2Layout, PmaLayout, PmaPolicy
 
 
 def _fields(value, required, optional=()):
@@ -158,7 +158,7 @@ def _usb(value, pinmux):
 
 
 def _usb_pma(value, pinmux):
-    optional = {"ep1_layout", "remote_wakeup"}
+    optional = {"ep1_layout", "ep2_layout", "remote_wakeup"}
     _fields(value, set(PmaPolicy.__dataclass_fields__) - optional, optional)
     Symbol(value["controller"])
     Symbol(value["irq_name"])
@@ -187,13 +187,26 @@ def _usb_pma(value, pinmux):
         if not set(transfers) <= set(EP1_TRANSFERS.values()):
             fail("USB PMA EP1 transfers must use reviewed single-buffer types")
         extension = PmaEp1Layout(tx, rx, size, ep1["activation_ops"], transfers)
+    ep2 = value.get("ep2_layout")
+    notification = None
+    if ep2 is not None:
+        _fields(ep2, PmaEp2Layout.__dataclass_fields__)
+        tx = integer(ep2["tx_offset"], 1, layout.bytes, "USB PMA EP2 TX offset")
+        size = integer(ep2["max_packet"], 8, 8, "USB PMA EP2 packet bytes")
+        if (extension is None or "bulk" not in extension.transfers or
+                layout.table_bytes < 24 or tx % 2 or
+                tx < extension.rx_offset + extension.max_packet or
+                tx + size > layout.bytes):
+            fail("USB PMA EP2 notification requires a disjoint IN area after the Bulk pair")
+        notification = PmaEp2Layout(tx, size)
     return PmaPolicy(value["controller"], value["irq_name"],
         integer(value["irq"], context="USB PMA IRQ"),
         *(integer(value[member], 1, context="USB PMA " + member)
           for member in ("usb_hz", "core_hz", "apb1_hz")),
         _pins(value["pins"], 2, pinmux),
         _names(value["resources"], "USB PMA resources", empty=False), layout, extension,
-        _boolean(value.get("remote_wakeup", False), "USB PMA remote wakeup"))
+        _boolean(value.get("remote_wakeup", False), "USB PMA remote wakeup"),
+        notification)
 
 
 def _ethernet(value, pinmux):
@@ -282,7 +295,9 @@ def _capabilities(value, soc):
                 "spi_requires_endpoint": "SPI_REQUIRES_ENDPOINT"}
     positive = {"flash_program_unit": "FLASH_PROGRAM_UNIT",
                 "flash_input_alignment": "FLASH_INPUT_ALIGNMENT",
-                "offset_image_alignment": "OFFSET_IMAGE_ALIGNMENT"}
+                "offset_image_alignment": "OFFSET_IMAGE_ALIGNMENT",
+                "timebase_min_core_hz": "TIMEBASE_MIN_CORE_HZ",
+                "timebase_max_tick_hz": "TIMEBASE_MAX_TICK_HZ"}
     _fields(value, (), {*booleans, *positive, "offset_image_vector_symbol",
                         "offset_image_parts", "public_formats", "classic_can_mailboxes"})
     result = {booleans[name]: _boolean(item, name) if name in booleans else item
@@ -290,6 +305,9 @@ def _capabilities(value, soc):
     for name, target in positive.items():
         if name in value:
             result[target] = integer(value[name], 1, context="Domain " + name)
+    if ({"timebase_min_core_hz", "timebase_max_tick_hz"} & value.keys() and
+            value.get("timebase_alarm") is not True):
+        fail("Domain timebase clock limits require a maintained alarm")
     if "offset_image_vector_symbol" in value:
         Symbol(value["offset_image_vector_symbol"])
         result["OFFSET_IMAGE_VECTOR_SYMBOL"] = value["offset_image_vector_symbol"]
@@ -328,6 +346,7 @@ class DomainPolicies:
 
     PINMUX_POLICY: PinMuxPolicy | None = None
     UART_WIRE: Mapping | None = None
+    SPI_FRAMES: Mapping | None = None
     UART_FORMATS: UartFormatPolicy = field(default_factory=UartFormatPolicy)
     STREAM_GEOMETRY: StreamGeometry | None = None
     CAN_INTEGRATION: BxCanPolicy | None = None
@@ -357,6 +376,8 @@ class DomainPolicies:
     LIMITS: Mapping = field(default_factory=lambda: MappingProxyType({}))
     PIN_ELECTRICAL: bool = False
     TIMEBASE_ALARM: bool = False
+    TIMEBASE_MIN_CORE_HZ: int = 0
+    TIMEBASE_MAX_TICK_HZ: int = 1_000_000
     SPI_REQUIRES_ENDPOINT: bool = True
     FLASH_PROGRAM_UNIT: int = 1
     FLASH_INPUT_ALIGNMENT: int = 1
@@ -378,7 +399,7 @@ class DomainPolicies:
         value = bindings_document.get("domains")
         if value is None:
             return cls(PINMUX_POLICY=pinmux)
-        _fields(value, {"schema_version"}, {"uart_formats", "uart_wire", "stream_geometry",
+        _fields(value, {"schema_version"}, {"uart_formats", "uart_wire", "spi_frames", "stream_geometry",
             "can", "usb_device", "usb_pma", "ethernet", "timers", "endpoints", "limits",
             "capabilities", "dma", "shared_irqs", "clock", "adc_group",
             "capture_audio", "external_bus", "gpio_phase", "sai", "waveform",
@@ -393,6 +414,10 @@ class DomainPolicies:
             from tools.configure import uart_wires
             uart_wires.validate_policy(value["uart_wire"])
             result["UART_WIRE"] = freeze(value["uart_wire"])
+        if "spi_frames" in value:
+            from tools.configure import spi_frames
+            spi_frames.validate_policy(value["spi_frames"])
+            result["SPI_FRAMES"] = freeze(value["spi_frames"])
         if "stream_geometry" in value:
             geometry = value["stream_geometry"]
             _fields(geometry, StreamGeometry.__dataclass_fields__)
@@ -503,6 +528,8 @@ class DomainPolicies:
         values = {}
         if item.kind == "can" and item.controller in self.CAN_CONTROLLERS:
             values["controller_index"] = self.CAN_CONTROLLERS.index(item.controller)
+            if configuration is not None and configuration.can_domain is not None:
+                values["has_filter_domain"] = True
         if item.kind in {"timer_capture", "advanced_pwm"}:
             binding = (self.TIMER_ADVANCED.binding(item.kind, item.controller)
                        if self.TIMER_ADVANCED is not None else None)

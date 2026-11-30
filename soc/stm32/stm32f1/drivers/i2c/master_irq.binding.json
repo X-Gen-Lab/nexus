@@ -5,7 +5,8 @@
       "kind": "i2c",
       "modes": [
         "irq-messages",
-        "irq-write-messages"
+        "irq-write-messages",
+        "dma-write-messages"
       ],
       "controllers": [
         "I2C1"
@@ -32,6 +33,177 @@
             "role": "cold",
             "type": "nx_stm32f1_i2c_irq_cold_t",
             "const": false
+          },
+          {
+            "role": "dma_regions",
+            "type": "nx_dma_memory_region_t",
+            "const": true,
+            "enabled": {
+              "optional": "selected.dma_bindings.0",
+              "value": true,
+              "default": false
+            },
+            "count": {
+              "length": "selected.readable_regions",
+              "limit": 16
+            },
+            "value": {
+              "map": {
+                "source": "selected.readable_regions",
+                "limit": 16,
+                "value": {
+                  "record": [
+                    [
+                      "begin",
+                      {
+                        "source": "entry.begin",
+                        "as": "u32"
+                      }
+                    ],
+                    [
+                      "size",
+                      {
+                        "source": "entry.size",
+                        "as": "u32"
+                      }
+                    ],
+                    [
+                      "permissions",
+                      {
+                        "source": "entry.permissions",
+                        "as": "static"
+                      }
+                    ]
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "role": "dma",
+            "type": "nx_i2c_v1_dma_t",
+            "const": true,
+            "enabled": {
+              "optional": "selected.dma_bindings.0",
+              "value": true,
+              "default": false
+            },
+            "value": {
+              "record": [
+                [
+                  "tx",
+                  {
+                    "record": [
+                      [
+                        "control",
+                        {
+                          "pointer_member": {
+                            "base": {
+                              "source": "selected.dma_bindings.0.channel",
+                              "as": "symbol"
+                            },
+                            "member": "CCR"
+                          }
+                        }
+                      ],
+                      [
+                        "count",
+                        {
+                          "pointer_member": {
+                            "base": {
+                              "source": "selected.dma_bindings.0.channel",
+                              "as": "symbol"
+                            },
+                            "member": "CNDTR"
+                          }
+                        }
+                      ],
+                      [
+                        "peripheral",
+                        {
+                          "pointer_member": {
+                            "base": {
+                              "source": "selected.dma_bindings.0.channel",
+                              "as": "symbol"
+                            },
+                            "member": "CPAR"
+                          }
+                        }
+                      ],
+                      [
+                        "memory",
+                        {
+                          "pointer_member": {
+                            "base": {
+                              "source": "selected.dma_bindings.0.channel",
+                              "as": "symbol"
+                            },
+                            "member": "CMAR"
+                          }
+                        }
+                      ],
+                      [
+                        "flags",
+                        {
+                          "pointer_member": {
+                            "base": {
+                              "source": "selected.dma_bindings.0.registers",
+                              "as": "symbol"
+                            },
+                            "member": "ISR"
+                          }
+                        }
+                      ],
+                      [
+                        "clear",
+                        {
+                          "pointer_member": {
+                            "base": {
+                              "source": "selected.dma_bindings.0.registers",
+                              "as": "symbol"
+                            },
+                            "member": "IFCR"
+                          }
+                        }
+                      ],
+                      [
+                        "configuration",
+                        {
+                          "symbol": "NX_STM32F1_I2C_DMA_TX_CONFIG"
+                        }
+                      ],
+                      [
+                        "flag_shift",
+                        {
+                          "symbol": "DMA_ISR_GIF6_Pos"
+                        }
+                      ],
+                      [
+                        "publisher",
+                        {
+                          "source": "selected.dma_bindings.0.irq",
+                          "as": "symbol"
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                [
+                  "regions",
+                  {
+                    "ref": "dma_regions",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "region_count",
+                  {
+                    "length": "selected.readable_regions",
+                    "limit": 16
+                  }
+                ]
+              ]
+            }
           }
         ],
         "calls": {
@@ -45,6 +217,14 @@
               {
                 "ref": "cold",
                 "as": "address"
+              },
+              {
+                "optional": "selected.dma_bindings.0",
+                "value": {
+                  "ref": "dma",
+                  "as": "address"
+                },
+                "default": null
               }
             ]
           },
@@ -143,6 +323,30 @@
                 "barrier": "nx_arch_dsb"
               }
             }
+          },
+          {
+            "name": {
+              "source": "selected.dma_bindings.0.handler",
+              "as": "symbol"
+            },
+            "enabled": {
+              "optional": "selected.dma_bindings.0",
+              "value": true,
+              "default": false
+            },
+            "calls": [
+              {
+                "function": "nx_i2c_v1_dma_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  },
+                  false
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
           }
         ]
       }

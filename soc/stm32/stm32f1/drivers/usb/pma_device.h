@@ -1,6 +1,6 @@
 /**
  * \file            pma_device.h
- * \brief           F1 PMA USB Device with EP0 and an optional EP1 pair.
+ * \brief           F1 PMA USB Device and selected single-buffer endpoints.
  * \author          Nexus Team
  */
 #ifndef NEXUS_STM32F1_USB_PMA_DEVICE_H
@@ -25,6 +25,9 @@ typedef struct {
     uint16_t ep1_type;
     nx_stm32f1_usb_pma_endpoint_t ep1_layout;
 #endif
+#if defined(NX_STM32F1_USB_PMA_EP2)
+    nx_stm32f1_usb_pma_endpoint_t ep2_layout;
+#endif
 } nx_stm32f1_usb_pma_device_config_t;
 
 typedef struct {
@@ -41,6 +44,9 @@ typedef struct {
     bool closing;
 #if defined(NX_STM32F1_USB_PMA_EP1)
     nx_stm32f1_ep0_loan_t ep1[2];
+#endif
+#if defined(NX_STM32F1_USB_PMA_EP2)
+    nx_stm32f1_ep0_loan_t ep2_in;
 #endif
 } nx_stm32f1_usb_pma_device_t;
 

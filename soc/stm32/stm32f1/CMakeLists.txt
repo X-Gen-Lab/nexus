@@ -61,6 +61,18 @@ target_link_libraries(
     PRIVATE Nexus::Arch Nexus::Core nexus_build_options nexus_owned_warnings
 )
 nexus_use_cmsis_core(nexus_soc_stm32f1)
+if(NEXUS_OS_TIMEBASE_LOWPOWER)
+    target_sources(nexus_soc_stm32f1 PRIVATE system/timebase_lowpower.c)
+    target_include_directories(
+        nexus_soc_stm32f1
+        PRIVATE "${NEXUS_SOURCE_DIR}/os/freertos/private"
+    )
+    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::OSFreeRTOS)
+    target_compile_definitions(
+        nexus_soc_stm32f1
+        PRIVATE NX_STM32F1_TIMEBASE_LOWPOWER=1
+    )
+endif()
 
 nexus_controller_modes(f1_gpio gpio)
 nexus_controller_modes(f1_uart uart)
@@ -81,6 +93,14 @@ nexus_controller_modes(f1_pwm_adc pwm_adc)
 nexus_controller_modes(f1_dac dac)
 nexus_controller_modes(f1_audio audio)
 nexus_controller_modes(f1_can can)
+set(f1_can_filters FALSE)
+if("classic-poll" IN_LIST f1_can OR "classic-poll-normal" IN_LIST f1_can)
+    file(READ "${NEXUS_CONFIG_DIR}/resolved.json" f1_can_selection)
+    string(JSON f1_can_domain TYPE "${f1_can_selection}" can_domain)
+    if(f1_can_domain STREQUAL "OBJECT")
+        set(f1_can_filters TRUE)
+    endif()
+endif()
 nexus_controller_modes(f1_mdio mdio)
 nexus_controller_modes(f1_eth eth)
 if("phy_wiring=mb784-rmii-mco" IN_LIST NEXUS_SELECTED_BOARD_HARDWARE)
@@ -99,8 +119,19 @@ if("phy_wiring=mb784-rmii-mco" IN_LIST NEXUS_SELECTED_BOARD_HARDWARE)
     target_compile_definitions(nexus_soc_stm32f1 PRIVATE NX_STM32F1_RMII_MCO=1)
 endif()
 nexus_controller_modes(f1_usb usb_device)
+set(f1_pma_ep2 FALSE)
+if("device-pma-bulk-notify" IN_LIST f1_usb)
+    if(NOT NEXUS_EXACT_PART STREQUAL "STM32F103RBT6")
+        message(FATAL_ERROR "PMA CDC notification requires exact F103RB")
+    endif()
+    set(f1_pma_ep2 TRUE)
+endif()
 set(f1_pma_ep1 FALSE)
-if("device-pma-bulk" IN_LIST f1_usb OR "device-pma-interrupt" IN_LIST f1_usb)
+if(
+    f1_pma_ep2
+    OR "device-pma-bulk" IN_LIST f1_usb
+    OR "device-pma-interrupt" IN_LIST f1_usb
+)
     set(f1_pma_ep1 TRUE)
 endif()
 nexus_controller_modes(f1_usb_host usb_host)
@@ -118,6 +149,7 @@ endif()
 
 nexus_controller_modes(f1_fsmc external_bus)
 nexus_controller_modes(f1_sdio block)
+nexus_controller_modes(f1_cec cec)
 if(
     f1_gpio
     OR f1_uart
@@ -139,6 +171,7 @@ if(
     OR f1_eth
     OR f1_fsmc
     OR f1_sdio
+    OR f1_cec
     OR "classic-poll-normal" IN_LIST f1_can
     OR f1_usb_host
     OR "device-fs" IN_LIST f1_usb
@@ -147,6 +180,10 @@ if(
 )
     target_sources(nexus_soc_stm32f1 PRIVATE drivers/gpio/gpio.c)
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOGPIO)
+endif()
+if("irq-frames" IN_LIST f1_cec)
+    target_sources(nexus_soc_stm32f1 PRIVATE drivers/cec/cec.c)
+    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOCEC)
 endif()
 if("irq-words" IN_LIST f1_uart)
     target_sources(nexus_soc_stm32f1 PRIVATE drivers/uart/uart_word.c)
@@ -167,7 +204,10 @@ if("irq-byte-event" IN_LIST f1_usart3)
     target_compile_definitions(nexus_soc_stm32f1 PRIVATE NEXUS_STM32F1_UART3=1)
 endif()
 nexus_controller_modes(f1_uart4 uart UART4)
-if("irq-byte-event" IN_LIST f1_uart4)
+if(f1_uart4)
+    if(NOT NEXUS_EXACT_PART STREQUAL "STM32F103ZET6")
+        message(FATAL_ERROR "UART4 fixed route requires exact F103ZE")
+    endif()
     target_compile_definitions(nexus_soc_stm32f1 PRIVATE NEXUS_STM32F1_UART4=1)
 endif()
 nexus_controller_modes(f1_uart5 uart UART5)
@@ -316,6 +356,12 @@ if(f1_pma_ep1)
         INTERFACE NX_STM32F1_USB_PMA_EP1=1
     )
 endif()
+if(f1_pma_ep2)
+    target_compile_definitions(
+        nexus_stm32f1_startup_usage
+        INTERFACE NX_STM32F1_USB_PMA_EP2=1
+    )
+endif()
 if(NEXUS_FEATURE_USB_REMOTE_WAKEUP)
     target_compile_definitions(
         nexus_stm32f1_startup_usage
@@ -366,18 +412,34 @@ if(f1_eth)
         INTERFACE "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwmac"
     )
 endif()
-if("irq-messages" IN_LIST f1_i2c OR "irq-write-messages" IN_LIST f1_i2c)
+if(
+    "irq-messages" IN_LIST f1_i2c
+    OR "irq-write-messages" IN_LIST f1_i2c
+    OR "dma-write-messages" IN_LIST f1_i2c
+)
     target_include_directories(
         nexus_stm32f1_startup_usage
         INTERFACE "${CMAKE_CURRENT_LIST_DIR}/../common/i2c_v1_async"
     )
 endif()
-if("classic-irq" IN_LIST f1_can)
+if("dma-write-messages" IN_LIST f1_i2c)
+    target_compile_definitions(
+        nexus_stm32f1_startup_usage
+        INTERFACE NX_STM32F1_I2C_DMA_WRITE=1
+    )
+endif()
+if("classic-irq" IN_LIST f1_can OR f1_can_filters)
     target_include_directories(
         nexus_stm32f1_startup_usage
         INTERFACE
             "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan"
             "${NEXUS_SOURCE_DIR}/io/private"
+    )
+endif()
+if(f1_can_filters)
+    target_compile_definitions(
+        nexus_stm32f1_startup_usage
+        INTERFACE NX_STM32F1_CAN_FILTERS=1
     )
 endif()
 if("device-fs" IN_LIST f1_usb)

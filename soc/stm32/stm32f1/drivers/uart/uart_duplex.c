@@ -1,6 +1,6 @@
 /**
  * \file            uart_duplex.c
- * \brief           F103 USART2 shares one NVIC and pad owner across two lanes.
+ * \brief           One F103 UART interrupt and pad owner across two DMA lanes.
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-28
@@ -9,20 +9,15 @@
 #include "uart_duplex.h"
 #include "dispatch_checks.h"
 #include "private/hardware.h"
-
-#if !defined(STM32F103xB)
-#error                                                                         \
-    "Finite USART2 duplex DMA is reviewed for the STM32F103xB startup profile"
-#endif
+#include "uart_dma_route.h"
 
 nx_result_t
 nx_stm32f1_uart_duplex_admit(const nx_stm32f1_uart_duplex_t* state,
                              const nx_stm32f1_uart_duplex_config_t* config) {
     if (state == NULL || config == NULL ||
-        config->rx_channel != DMA1_Channel6 ||
-        config->rx_irq != DMA1_Channel6_IRQn ||
-        config->tx.uart.registers != USART2 ||
-        config->tx.uart.tx_registers != GPIOA || config->tx.uart.tx_pin != 2U ||
+        config->rx_channel != UART_DMA_RX_CHANNEL ||
+        config->rx_irq != UART_DMA_RX_IRQ ||
+        config->tx.uart.tx_registers == NULL ||
         config->tx.uart.profile != NX_UART_RX_BLOCKS ||
         config->tx.uart.clock_hz != 8000000U ||
         config->tx.uart.wire != NX_STM32F1_UART_WIRE_NONE ||
@@ -160,8 +155,8 @@ nx_result_t nx_stm32f1_uart_duplex_close(nx_stm32f1_uart_duplex_t* state) {
 /** \brief Consume only status IRQ facts; RX DR is drained in task context. */
 void nx_stm32f1_uart_duplex_usart_irq(nx_stm32f1_uart_duplex_t* state) {
     nx_stm32f1_uart_rx_engine_irq(&state->rx, true);
-    if (state->tx.uart.live && (RCC->APB1ENR & RCC_APB1ENR_USART2EN) != 0U &&
-        (USART2->CR1 & USART_CR1_TCIE) != 0U)
+    if (state->tx.uart.live && (RCC->APB1ENR & UART_DMA_PORT_GATE) != 0U &&
+        (UART_DMA_PORT->CR1 & USART_CR1_TCIE) != 0U)
         nx_stm32f1_uart_dma_irq(&state->tx);
 }
 

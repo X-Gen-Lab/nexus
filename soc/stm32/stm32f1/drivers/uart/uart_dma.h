@@ -1,6 +1,6 @@
 /**
  * \file            uart_dma.h
- * \brief           Private F103 USART2 finite TX DMA and independent IRQ RX.
+ * \brief           Private F103 finite UART TX DMA and independent IRQ RX.
  * \author          Nexus Team
  */
 #ifndef NEXUS_STM32F1_UART_DMA_H

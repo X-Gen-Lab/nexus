@@ -293,6 +293,7 @@
       "kind": "usb_device",
       "modes": [
         "device-pma-bulk",
+        "device-pma-bulk-notify",
         "device-pma-interrupt"
       ],
       "implementation": "usb_device",
@@ -311,78 +312,124 @@
             "type": "nx_stm32f1_usb_pma_device_config_t",
             "const": true,
             "value": {
-              "record": [
-                [
-                  "link",
-                  {
-                    "use": "pma-device-link"
-                  }
-                ],
-                [
-                  "events",
-                  {
-                    "ref": "usb_events",
-                    "as": "symbol"
-                  }
-                ],
-                [
-                  "capacity",
-                  {
-                    "source": "item.options.event_capacity"
-                  }
-                ],
-                [
-                  "priority",
-                  {
-                    "source": "item.options.irq.priority"
-                  }
-                ],
-                [
-                  "ep1_type",
-                  {
-                    "source": "item.options.ep1_transfer",
-                    "values": {
-                      "bulk": {
-                        "symbol": "USB_EP_BULK"
-                      },
-                      "interrupt": {
-                        "symbol": "USB_EP_INTERRUPT"
+              "optional": "item.options.ep2_layout",
+              "value": {
+                "record": [
+                  [
+                    "link",
+                    {
+                      "use": "pma-device-link"
+                    }
+                  ],
+                  [
+                    "events",
+                    {
+                      "ref": "usb_events",
+                      "as": "symbol"
+                    }
+                  ],
+                  [
+                    "capacity",
+                    {
+                      "source": "item.options.event_capacity"
+                    }
+                  ],
+                  [
+                    "priority",
+                    {
+                      "source": "item.options.irq.priority"
+                    }
+                  ],
+                  [
+                    "ep1_type",
+                    {
+                      "source": "item.options.ep1_transfer",
+                      "values": {
+                        "bulk": {
+                          "symbol": "USB_EP_BULK"
+                        },
+                        "interrupt": {
+                          "symbol": "USB_EP_INTERRUPT"
+                        }
                       }
                     }
-                  }
-                ],
-                [
-                  "ep1_layout",
-                  {
-                    "record": [
-                      [
-                        "tx_address",
-                        {
-                          "source": "item.options.ep1_layout.tx_offset"
-                        }
-                      ],
-                      [
-                        "tx_capacity",
-                        {
-                          "source": "item.options.ep1_layout.max_packet"
-                        }
-                      ],
-                      [
-                        "rx_address",
-                        {
-                          "source": "item.options.ep1_layout.rx_offset"
-                        }
-                      ],
-                      [
-                        "rx_capacity",
-                        {
-                          "source": "item.options.ep1_layout.max_packet"
-                        }
+                  ],
+                  [
+                    "ep1_layout",
+                    {
+                      "use": "pma-ep1-layout"
+                    }
+                  ],
+                  [
+                    "ep2_layout",
+                    {
+                      "record": [
+                        [
+                          "tx_address",
+                          {
+                            "source": "item.options.ep2_layout.tx_offset"
+                          }
+                        ],
+                        [
+                          "tx_capacity",
+                          {
+                            "source": "item.options.ep2_layout.max_packet"
+                          }
+                        ]
                       ]
-                    ]
-                  }
+                    }
+                  ]
                 ]
-              ]
+              },
+              "default": {
+                "record": [
+                  [
+                    "link",
+                    {
+                      "use": "pma-device-link"
+                    }
+                  ],
+                  [
+                    "events",
+                    {
+                      "ref": "usb_events",
+                      "as": "symbol"
+                    }
+                  ],
+                  [
+                    "capacity",
+                    {
+                      "source": "item.options.event_capacity"
+                    }
+                  ],
+                  [
+                    "priority",
+                    {
+                      "source": "item.options.irq.priority"
+                    }
+                  ],
+                  [
+                    "ep1_type",
+                    {
+                      "source": "item.options.ep1_transfer",
+                      "values": {
+                        "bulk": {
+                          "symbol": "USB_EP_BULK"
+                        },
+                        "interrupt": {
+                          "symbol": "USB_EP_INTERRUPT"
+                        }
+                      }
+                    }
+                  ],
+                  [
+                    "ep1_layout",
+                    {
+                      "use": "pma-ep1-layout"
+                    }
+                  ]
+                ]
+              }
             }
           }
         ],
@@ -450,7 +497,7 @@
           }
         ],
         "child_groups": {
-          "limit": 4,
+          "limit": 5,
           "bindings": "selected.constants.packet.endpoints",
           "cases": {
             "usb-fs-endpoint": {
@@ -906,6 +953,10 @@
             "bulk",
             "interrupt"
           ]
+        },
+        "ep2_layout": {
+          "tx_offset": 320,
+          "max_packet": 8
         }
       },
       {
@@ -1253,6 +1304,34 @@
             "pullup",
             {
               "address": "nx_stm32f1_usb_pma_pullup"
+            }
+          ]
+        ]
+      },
+      "pma-ep1-layout": {
+        "record": [
+          [
+            "tx_address",
+            {
+              "source": "item.options.ep1_layout.tx_offset"
+            }
+          ],
+          [
+            "tx_capacity",
+            {
+              "source": "item.options.ep1_layout.max_packet"
+            }
+          ],
+          [
+            "rx_address",
+            {
+              "source": "item.options.ep1_layout.rx_offset"
+            }
+          ],
+          [
+            "rx_capacity",
+            {
+              "source": "item.options.ep1_layout.max_packet"
             }
           ]
         ]

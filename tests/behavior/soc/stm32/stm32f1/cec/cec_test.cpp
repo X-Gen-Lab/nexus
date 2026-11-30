@@ -9,6 +9,7 @@
 #include "drivers/cec/instance.h"
 
 #include "nexus/arch/arch.h"
+#include "nexus/io/cec.h"
 #include "system/platform.h"
 #include <gtest/gtest.h>
 
@@ -33,6 +34,7 @@ nx_time_us_t now;
 class F1Cec : public testing::Test {
   protected:
     nx_stm32f1_cec_t state{};
+    const nx_cec_port_t port{&nx_stm32f1_cec_ops, &state};
 
     void SetUp() override {
         nx_cec_registers = {};
@@ -97,7 +99,7 @@ TEST_F(F1Cec, RejectsInheritedRemapAndForeignVectorBeforePinChange) {
 TEST_F(F1Cec, BuffersPayloadUntilFinalBlockAndReportsNackWithoutReplay) {
     ASSERT_EQ(nx_stm32f1_cec_prepare(&state, 4U, 5U), NX_SUCCESS);
     uint8_t payload[] = {0x8fU, 0x01U};
-    ASSERT_EQ(nx_stm32f1_cec_send(&state, 0U, payload, sizeof(payload)),
+    ASSERT_EQ(nx_cec_port_send(&port, 0U, payload, sizeof(payload)),
               NX_SUCCESS);
     payload[0] = 0U;
     EXPECT_EQ(written[0], 0x40U);
@@ -108,14 +110,14 @@ TEST_F(F1Cec, BuffersPayloadUntilFinalBlockAndReportsNackWithoutReplay) {
     transmit_event(CEC_CSR_TBTRF);
     EXPECT_EQ(written[2], 0x01U);
     EXPECT_EQ(CEC->CSR, CEC_CSR_TEOM);
-    EXPECT_EQ(nx_stm32f1_cec_transmit_status(&state), NX_ERROR_BUSY);
+    EXPECT_EQ(nx_cec_port_transmit_status(&port), NX_ERROR_BUSY);
     transmit_event(CEC_CSR_TBTRF);
-    EXPECT_EQ(nx_stm32f1_cec_transmit_status(&state), NX_SUCCESS);
-    ASSERT_EQ(nx_stm32f1_cec_send(&state, 0U, nullptr, 0U), NX_SUCCESS);
+    EXPECT_EQ(nx_cec_port_transmit_status(&port), NX_SUCCESS);
+    ASSERT_EQ(nx_cec_port_send(&port, 0U, nullptr, 0U), NX_SUCCESS);
     EXPECT_EQ(CEC->CSR, CEC_CSR_TSOM | CEC_CSR_TEOM);
     CEC->ESR = CEC_ESR_ACKE;
     transmit_event(CEC_CSR_TERR | CEC_CSR_TBTRF);
-    EXPECT_EQ(nx_stm32f1_cec_transmit_status(&state), NX_ERROR_NACK);
+    EXPECT_EQ(nx_cec_port_transmit_status(&port), NX_ERROR_NACK);
     EXPECT_EQ(written_size, 4U);
     EXPECT_EQ(CEC->CSR, 0U);
 }
@@ -127,38 +129,61 @@ TEST_F(F1Cec, RetainsTheFirstCompleteFrameUntilRead) {
     receive_byte(CEC_CSR_RSOM | CEC_CSR_REOM, 0x24U);
     uint8_t frame[16]{};
     size_t bytes = 0U;
-    EXPECT_EQ(nx_stm32f1_cec_receive(&state, frame, 1U, &bytes),
-              NX_ERROR_OVERFLOW);
-    ASSERT_EQ(nx_stm32f1_cec_receive(&state, frame, sizeof(frame), &bytes),
+    EXPECT_EQ(nx_cec_port_receive(&port, frame, 1U, &bytes), NX_ERROR_OVERFLOW);
+    ASSERT_EQ(nx_cec_port_receive(&port, frame, sizeof(frame), &bytes),
               NX_SUCCESS);
     ASSERT_EQ(bytes, 2U);
     EXPECT_EQ(frame[0], 0x04U);
     EXPECT_EQ(frame[1], 0x90U);
-    EXPECT_EQ(nx_stm32f1_cec_receive(&state, frame, sizeof(frame), &bytes),
+    EXPECT_EQ(nx_cec_port_receive(&port, frame, sizeof(frame), &bytes),
               NX_ERROR_EMPTY);
     receive_byte(CEC_CSR_RSOM, 0x04U);
     CEC->ESR = CEC_ESR_BTE;
     CEC->CSR |= CEC_CSR_RERR;
     nx_stm32f1_cec_irq(&state);
-    EXPECT_EQ(nx_stm32f1_cec_receive(&state, frame, sizeof(frame), &bytes),
+    EXPECT_EQ(nx_cec_port_receive(&port, frame, sizeof(frame), &bytes),
               NX_ERROR_IO);
     EXPECT_EQ(bytes, 0U);
 }
 
 TEST_F(F1Cec, TimeoutKeepsWireOwnershipUntilHardwareConfirmsDrain) {
     ASSERT_EQ(nx_stm32f1_cec_prepare(&state, 4U, 5U), NX_SUCCESS);
-    ASSERT_EQ(nx_stm32f1_cec_send(&state, 0U, nullptr, 0U), NX_SUCCESS);
+    ASSERT_EQ(nx_cec_port_send(&port, 0U, nullptr, 0U), NX_SUCCESS);
     defer_disable = true;
     EXPECT_EQ(nx_stm32f1_cec_close(&state, 10U), NX_ERROR_TIMEOUT);
     EXPECT_TRUE(nx_cec_irq_enable);
     EXPECT_NE(CEC->CFGR & CEC_CFGR_PE, 0U);
     EXPECT_NE(RCC->APB1ENR & RCC_APB1ENR_CECEN, 0U);
-    EXPECT_EQ(nx_stm32f1_cec_send(&state, 0U, nullptr, 0U), NX_ERROR_STATE);
+    EXPECT_EQ(nx_cec_port_send(&port, 0U, nullptr, 0U), NX_ERROR_STATE);
     defer_disable = false;
     EXPECT_EQ(nx_stm32f1_cec_close(&state, 30U), NX_SUCCESS);
-    EXPECT_EQ(nx_stm32f1_cec_transmit_status(&state), NX_ERROR_CANCELLED);
+    EXPECT_EQ(nx_cec_port_transmit_status(&port), NX_ERROR_CANCELLED);
     EXPECT_FALSE(nx_cec_irq_enable);
     EXPECT_EQ(RCC->APB1ENR, 0U);
+}
+
+TEST_F(F1Cec, TypedPortRejectsInactiveOwnerAndRetainsCallerStorage) {
+    uint8_t frame[NX_CEC_FRAME_BYTES]{};
+    size_t bytes = 99U;
+    EXPECT_EQ(nx_stm32f1_cec_stop(&state), NX_SUCCESS);
+    EXPECT_EQ(nx_cec_port_transmit_status(&port), NX_ERROR_EMPTY);
+    EXPECT_EQ(nx_cec_port_send(&port, 0U, nullptr, 0U), NX_ERROR_STATE);
+    EXPECT_EQ(nx_cec_port_receive(&port, frame, sizeof(frame), &bytes),
+              NX_ERROR_STATE);
+    EXPECT_EQ(bytes, 99U);
+    EXPECT_EQ(register_writes, 0U);
+
+    EXPECT_EQ(nx_stm32f1_cec_admit(&state, 4U, 5U), NX_SUCCESS);
+    EXPECT_EQ(register_writes, 0U);
+    ASSERT_EQ(nx_stm32f1_cec_prepare(&state, 4U, 5U), NX_SUCCESS);
+    const uint32_t opened_writes = register_writes;
+    EXPECT_EQ(nx_cec_port_send(&port, 15U, nullptr, 0U), NX_ERROR_INVALID);
+    EXPECT_EQ(register_writes, opened_writes);
+    EXPECT_EQ(nx_cec_port_transmit_status(&port), NX_ERROR_EMPTY);
+    ASSERT_EQ(nx_stm32f1_cec_stop(&state), NX_SUCCESS);
+    const uint32_t closed_writes = register_writes;
+    EXPECT_EQ(nx_cec_port_send(&port, 0U, nullptr, 0U), NX_ERROR_STATE);
+    EXPECT_EQ(register_writes, closed_writes);
 }
 } /* namespace */
 

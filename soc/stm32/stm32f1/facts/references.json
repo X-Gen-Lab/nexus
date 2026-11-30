@@ -40,7 +40,7 @@
         "pvd": "Sections 5.2, 5.4 and 10.2.5 for raw PVD PLS, PVDO and EXTI16 IRQ",
         "wwdg": "Sections 20.3 and 20.6, Table 98: PCLK1 prescale, one-way activation and feed window",
         "can_packet_sram_and_loopback": "Sections 23.2, 24.2, 24.5.3 and 24.8; dedicated SRAM, silent internal loopback and exact bit timing.",
-        "dac": "Sections 12.3 and 12.5, direct DAC output; reviewed without trigger, DMA or waveform generation.",
+        "dac": "Sections 12.3 and 12.5, direct output, TIM6 triggers, DMA acknowledgement and word-sized DAC MMIO. Table 79 wires the high-density DAC1 request to DMA2 channel 3.",
         "usb_pma": "Sections 23.3\u201323.5, EP0 reset CTR, LP IRQ20, PMA/USB-CAN exclusivity and FSUSP",
         "afio_usart2_remap": "Section 9.3.8/Table 53 and section 9.4.2 connectivity line. USART2_REMAP bit 3, SWJ_CFG write-only; 111 has no effect.",
         "wwdg_early_warning": "Sections 6.4.1, 7.1.1, 7.1.3 and 20.6.2-20.6.3: system reset retention, backup data and reset-only EWI.",
@@ -514,6 +514,7 @@
           "flash:poll-halfword",
           "gpio:input",
           "gpio:output",
+          "i2c:dma-write-messages",
           "i2c:irq-messages",
           "i2c:irq-write-messages",
           "i2c:poll-messages",
@@ -526,6 +527,7 @@
           "rtc:backup-adopt",
           "rtc:backup-provision",
           "spi:dma",
+          "spi:irq-frames",
           "spi:irq-transfer",
           "spi:short-poll",
           "timer_capture:edge-capture",
@@ -539,6 +541,7 @@
           "uart:rx-dma-idle",
           "usb_device:device-pma",
           "usb_device:device-pma-bulk",
+          "usb_device:device-pma-bulk-notify",
           "usb_device:device-pma-interrupt",
           "watchdog:independent",
           "watchdog:window"
@@ -562,10 +565,11 @@
             "revisions": "AAAAAAAA",
             "assessment": "external_constraint",
             "condition": "Sleep may disrupt reads when using two wait states and prefetch with the Flash interface clock gated.",
-            "handling": "HSI8 uses zero wait states. PLL72 retains the Flash interface gate. The dedicated HSI8 STOP mode keeps that gate open and issues WFI only.",
+            "handling": "HSI8 uses zero wait states. PLL72 retains the Flash interface gate, including the selected FreeRTOS TIM2 compare wake. HSI8 STOP also retains that gate and only issues WFI.",
             "implementation": [
               "soc/stm32/stm32f1/facts/clocks.json",
-              "soc/stm32/stm32f1/system/stop.c"
+              "soc/stm32/stm32f1/system/stop.c",
+              "soc/stm32/stm32f1/system/timebase_lowpower.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/system/timebase_test.cpp"
@@ -1121,12 +1125,15 @@
             "revisions": "AAAAAAAA",
             "assessment": "silicon_limit",
             "condition": "The SPI slave CRC can observe the shared clock while the slave is unselected.",
-            "handling": "The polling, finite interrupt, and DMA profiles select master operation without hardware CRC.",
+            "handling": "The SPI2 target IRQ keeps CRCEN clear and uses hardware NSS. The polling, finite master interrupt, and DMA profiles also keep CRCEN clear.",
             "implementation": [
               "soc/stm32/stm32f1/drivers/spi/spi.c",
-              "soc/stm32/stm32f1/drivers/spi/spi_irq.c"
+              "soc/stm32/stm32f1/drivers/spi/spi_irq.c",
+              "soc/stm32/stm32f1/drivers/spi/spi_frames.c"
             ],
-            "regressions": []
+            "regressions": [
+              "tests/behavior/soc/stm32/stm32f1/spi/spi_frames_test.cpp"
+            ]
           },
           {
             "section": "2.10.2",
@@ -1134,13 +1141,15 @@
             "revisions": "AAAAAAAA",
             "assessment": "silicon_limit",
             "condition": "Simultaneous DMA traffic on a shared request channel can corrupt SPI CRC.",
-            "handling": "SPI polling and finite SPI2 IRQ select no DMA requests or hardware CRC. SPI2 finite DMA has CRCEN disabled and exclusively leases both wired channels.",
+            "handling": "SPI polling and both SPI2 IRQ profiles keep DMA requests and hardware CRC disabled. SPI2 finite DMA has CRCEN disabled and exclusively leases both wired channels.",
             "implementation": [
               "soc/stm32/stm32f1/facts/routes.json",
-              "soc/stm32/stm32f1/drivers/spi/spi_dma.c"
+              "soc/stm32/stm32f1/drivers/spi/spi_dma.c",
+              "soc/stm32/stm32f1/drivers/spi/spi_frames.c"
             ],
             "regressions": [
-              "tests/behavior/soc/stm32/stm32f1/spi_dma/spi_dma_test.cpp"
+              "tests/behavior/soc/stm32/stm32f1/spi_dma/spi_dma_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/spi/spi_frames_test.cpp"
             ]
           },
           {
@@ -1369,10 +1378,14 @@
           "block:sdio-rx-dma-poll",
           "block:sdio-tx-dma-poll",
           "dac:direct",
+          "dac:trigger-dma",
           "dac:triggered",
           "flash:poll-halfword",
           "gpio:output",
-          "uart:irq-byte-event"
+          "uart:dma-duplex",
+          "uart:dma-tx",
+          "uart:irq-byte-event",
+          "uart:rx-dma-idle"
         ],
         "items": [
           {
@@ -1488,11 +1501,13 @@
             "title": "USART TX pin remains owned during receive-only use",
             "assessment": "external_constraint",
             "condition": "When the USART is enabled, clearing TE can still hold the alternate-function TX line high.",
-            "handling": "The reviewed USART2 mode owns both TX and RX for the whole activation; an alternate driver cannot take PA2 from it.",
+            "handling": "The UART4 DMA route keeps PC10 and PC11 under one lease, including receive-only operation. The receive-only owner leaves TX disabled and does not configure PC10.",
             "implementation": [
               "soc/stm32/stm32f1/facts/routes.json"
             ],
-            "regressions": [],
+            "regressions": [
+              "tests/behavior/soc/stm32/stm32f1/uart_rx_dma/uart_rx_dma_test.cpp"
+            ],
             "section": "2.3.13",
             "revisions": "AAAAAA"
           },
@@ -1506,12 +1521,18 @@
             "implementation": [
               "soc/stm32/stm32f1/drivers/audio/i2s2.c",
               "soc/stm32/stm32f1/drivers/adc/dual_dma.c",
-              "soc/stm32/stm32f1/drivers/sdio/transport.c"
+              "soc/stm32/stm32f1/drivers/dac/dma.c",
+              "soc/stm32/stm32f1/drivers/sdio/transport.c",
+              "soc/stm32/stm32f1/drivers/uart/uart_dma.c",
+              "soc/stm32/stm32f1/drivers/uart/uart_rx_dma.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/i2s2/i2s2_test.cpp",
               "tests/behavior/soc/stm32/stm32f1/adc/dual_dma_test.cpp",
-              "tests/behavior/soc/stm32/stm32f1/sdio/transport_test.cpp"
+              "tests/behavior/soc/stm32/stm32f1/dac/dma_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/sdio/transport_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/uart_dma_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/uart_rx_dma/uart_rx_dma_test.cpp"
             ]
           },
           {
@@ -1576,11 +1597,13 @@
             "revisions": "NNNNNN",
             "assessment": "silicon_limit",
             "condition": "Clock mismatch can prevent detection of IDLE.",
-            "handling": "The initial USART2 mode owns a byte IRQ ring; it does not depend on IDLE or promise gap timing.",
+            "handling": "UART4 finite DMA reports observed IDLE, full blocks, or explicit stop. Full blocks and stop do not depend on IDLE.",
             "implementation": [
-              "soc/stm32/stm32f1/facts/routes.json"
+              "soc/stm32/stm32f1/drivers/uart/uart_rx_dma.c"
             ],
-            "regressions": []
+            "regressions": [
+              "tests/behavior/soc/stm32/stm32f1/uart_rx_dma/uart_rx_dma_test.cpp"
+            ]
           },
           {
             "section": "2.10.3",
@@ -1656,10 +1679,10 @@
             "title": "Limited multibyte I/O support",
             "revisions": "AAAAAA",
             "assessment": "silicon_limit",
-            "condition": "SDIO I/O function transfer can fail.",
-            "handling": "The selected mode uses SD memory CMD17 exclusively.",
+            "condition": "CMD53 byte-mode data length must be a power of two.",
+            "handling": "The function provider accepts power-of-two byte lengths within the declared limits. Finite block mode requires the card's SMB capability and its programmed FBR block size; it does not use arbitrary byte lengths.",
             "implementation": [
-              "soc/stm32/stm32f1/drivers/sdio/transport.c"
+              "soc/stm32/stm32f1/drivers/sdio/sdio_function.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/sdio/transport_test.cpp"
@@ -1902,6 +1925,7 @@
           "Z"
         ],
         "maintained_modes": [
+          "cec:irq-frames",
           "dac:direct",
           "flash:poll-halfword",
           "gpio:input",

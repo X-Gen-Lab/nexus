@@ -26,7 +26,7 @@ if("direct" IN_LIST f1_dac)
     target_sources(nexus_soc_stm32f1 PRIVATE "${dac_source}")
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IODAC)
 endif()
-if("triggered" IN_LIST f1_dac)
+if("triggered" IN_LIST f1_dac OR "trigger-dma" IN_LIST f1_dac)
     target_sources(
         nexus_soc_stm32f1
         PRIVATE
@@ -34,4 +34,8 @@ if("triggered" IN_LIST f1_dac)
             "${CMAKE_CURRENT_LIST_DIR}/timed.c"
     )
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IODAC)
+endif()
+if("trigger-dma" IN_LIST f1_dac)
+    target_sources(nexus_soc_stm32f1 PRIVATE "${CMAKE_CURRENT_LIST_DIR}/dma.c")
+    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IODACTx Nexus::IODMA)
 endif()

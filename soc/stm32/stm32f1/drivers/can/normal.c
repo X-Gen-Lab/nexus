@@ -114,7 +114,9 @@ static nx_result_t prepare_pads(nx_stm32f1_can_normal_t* owner) {
                                  CAN_PAD_TX);
 }
 
-nx_result_t nx_stm32f1_can_normal_admit(const nx_stm32f1_can_normal_t* owner) {
+nx_result_t
+nx_stm32f1_can_normal_admit(const nx_stm32f1_can_normal_t* owner,
+                            const struct nx_can_filter_domain* domain) {
     if ((uintptr_t)owner % _Alignof(nx_stm32f1_can_normal_t) != 0U ||
         owner == NULL)
         return NX_ERROR_INVALID;
@@ -124,11 +126,12 @@ nx_result_t nx_stm32f1_can_normal_admit(const nx_stm32f1_can_normal_t* owner) {
         owner->afio_gate_added || owner->rs_configured ||
         (RCC->APB2ENR & RCC_APB2ENR_USART1EN) != 0U)
         return NX_ERROR_BUSY;
-    return nx_stm32f1_can_admit(&owner->port);
+    return nx_stm32f1_can_admit(&owner->port, domain);
 }
 
-nx_result_t nx_stm32f1_can_normal_prepare(nx_stm32f1_can_normal_t* owner) {
-    nx_result_t result = nx_stm32f1_can_normal_admit(owner);
+nx_result_t nx_stm32f1_can_normal_prepare(nx_stm32f1_can_normal_t* owner,
+                                          struct nx_can_filter_domain* domain) {
+    nx_result_t result = nx_stm32f1_can_normal_admit(owner, domain);
     if (result != NX_SUCCESS)
         return result;
     if (!nx_stm32f1_system_live() ||
@@ -141,7 +144,7 @@ nx_result_t nx_stm32f1_can_normal_prepare(nx_stm32f1_can_normal_t* owner) {
     result = prepare_pads(owner);
     if (result != NX_SUCCESS)
         return result;
-    result = nx_stm32f1_can_prepare(&owner->port);
+    result = nx_stm32f1_can_prepare(&owner->port, domain);
     if (result != NX_SUCCESS)
         return result;
     if (!standby(false) || !phy_ready()) {

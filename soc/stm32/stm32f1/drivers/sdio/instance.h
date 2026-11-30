@@ -34,8 +34,9 @@ typedef struct {
 #if defined(NX_STM32F1_SDIO_FUNCTION_PAYLOAD)
     nx_sdio_io_request_t* request;
     uint16_t function_block_bytes[7];
+    uint16_t max_function_blocks;
 #if defined(NX_STM32F1_SDIO_FUNCTION_READ)
-    uint16_t copied;
+    uint32_t copied;
 #endif
     nx_result_t terminal;
     bool abort_pending;
@@ -101,6 +102,12 @@ extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_read_ops;
 #endif
 #if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
 extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_write_ops;
+#endif
+#if defined(NX_STM32F1_SDIO_FUNCTION_PAYLOAD)
+/** \brief Take the function socket under its selected CMD53 block bound. */
+nx_result_t
+nx_stm32f1_sdio_function_payload_prepare(nx_stm32f1_sdio_block_t* state,
+                                         uint16_t max_blocks);
 #endif
 
 #if defined(NX_STM32F1_SDIO_MMC)

@@ -66,10 +66,13 @@ class SelectedContractAuthorityTests(unittest.TestCase):
             ("STM32F103RBT6", "SPI1", "spi", "short-poll"): ("spi1-pa5-pa6-pa7",),
             ("STM32F103RBT6", "SPI2", "spi", "short-poll"): ("spi2-pb13-pb14-pb15",),
             ("STM32F103RBT6", "SPI2", "spi", "irq-transfer"): ("spi2-pb13-pb14-pb15",),
+            ("STM32F103RBT6", "SPI2", "spi", "irq-frames"): (
+                "spi2-frames-two-line-pb13-pb14-pb15-pb12",),
             ("STM32F103RBT6", "SPI2", "spi", "dma"): ("spi2-pb13-pb14-pb15-dma",),
             ("STM32F103RBT6", "I2C1", "i2c", "poll-messages"): ("i2c1-pb6-pb7",),
             ("STM32F103RBT6", "I2C1", "i2c", "irq-messages"): ("i2c1-pb6-pb7",),
             ("STM32F103RBT6", "I2C1", "i2c", "irq-write-messages"): ("i2c1-pb6-pb7",),
+            ("STM32F103RBT6", "I2C1", "i2c", "dma-write-messages"): ("i2c1-pb6-pb7",),
             ("STM32F107VCT6", "SPI3", "spi", "short-poll"): ("spi3-pc10-pc11-pc12",),
         })
         f1_controls = {(row.part, row.controller, row.mode): row.reviewed_routes
@@ -123,6 +126,43 @@ class SelectedContractAuthorityTests(unittest.TestCase):
         _, smbus = factory.emit_smbus(result)
         self.assertIn("s_nx_smbus_binding_sensor", smbus)
         self.assertNotIn("s_nx_smbus_binding_extended", smbus)
+
+    def test_f103_i2c_dma_write_owns_only_channel_six(self):
+        fixture = ("tests/integration/assemblies/stm32f1_i2c_master_irq/"
+                   "f103rb-dma-write.toml")
+        result, records = self.selected(fixture)
+        self.assertEqual({row.fields["write_only"] for row in records}, {1})
+        self.assertEqual({row.fields["address_bits"] for row in records}, {7})
+        self.assertEqual({row.max_messages for row in records}, {1})
+        i2c, = result.controllers
+        lane, = i2c.integration.dma_bindings
+        self.assertEqual((lane.channel, lane.irq, lane.handler),
+                         ("DMA1_Channel6", "DMA1_Channel6_IRQn",
+                          "DMA1_Channel6_IRQHandler"))
+        source = bindings.emit(result)[1]
+        self.assertIn("nx_i2c_v1_dma_irq(&s_nx_port_i2c1, false)", source)
+        self.assertNotIn("DMA1_Channel7_IRQHandler", source)
+
+    def test_f103_i2c_dma_write_conflicts_with_usart2_rx(self):
+        assemblies = configure.ROOT / "tests/integration/assemblies"
+        i2c = assemblies / "stm32f1_i2c_master_irq/f103rb-dma-write.toml"
+        uart = assemblies / "stm32f1_uart_rx_dma"
+        board = configure.load(assemblies / "stm32f1_buses/board/board.json")
+        board["bindings"].extend(
+            configure.load(uart / "software-board/board.json")["bindings"])
+        uart_header = "[uart.receive]"
+        uart_section = ((uart / "f103rb-rx-dma.toml").read_text()
+                        .split(uart_header, 1)[1].split("[factory]", 1)[0])
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "board").mkdir()
+            (root / "board/board.json").write_text(json.dumps(board))
+            assembly = root / "i2c-usart2.toml"
+            selected = i2c.read_text().replace("../stm32f1_buses/board", "board")
+            assembly.write_text(selected + "\n" + uart_header + uart_section)
+            with self.assertRaisesRegex(
+                    ValueError, r"Resource conflict dma:DMA1:channel6"):
+                configure.resolve_ir(assembly)
 
 
     def test_f103_tim1_adc_trigger_and_complementary_pwm_conflict(self):

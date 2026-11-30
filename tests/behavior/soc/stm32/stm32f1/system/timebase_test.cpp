@@ -27,6 +27,13 @@
 #include "system/stop_internal.h"
 #endif
 
+#if defined(TEST_F1_TICKLESS)
+#include "nexus/arch/arch.h"
+#include "nexus/os/lowpower.h"
+#include <stdexcept>
+extern "C" void SysTick_Handler(void);
+#endif
+
 #include <cstring>
 
 #if defined(NEXUS_CLOCK_HSE_BYPASS)
@@ -49,6 +56,9 @@ AFIO_TypeDef f1_test_afio;
 EXTI_TypeDef f1_test_exti;
 PWR_TypeDef f1_test_power;
 RTC_TypeDef f1_test_rtc;
+#endif
+#if defined(TEST_F1_STOP) || defined(TEST_F1_STANDBY) ||                       \
+    defined(TEST_F1_TICKLESS)
 SCB_Type f1_test_scb{};
 SysTick_Type f1_test_systick{};
 #endif
@@ -71,6 +81,9 @@ constexpr nx_stm32f1_platform_config_t c8{64U * 1024U};
 uint16_t flash_kib;
 bool init_update;
 bool disable_irq;
+#if defined(TEST_F1_TICKLESS)
+unsigned ticks;
+#endif
 #if defined(NEXUS_ARCH_SLEEP_MODEL)
 uint32_t sleep_control;
 unsigned wfi_count;
@@ -276,6 +289,59 @@ TEST_F(F103Timebase, CountsPendingWrapBeforeAndAfterInterruptOnce) {
     EXPECT_EQ(nx_time_now_us(), 65543U);
     EXPECT_EQ(f1_test_timer.SR, 0U);
 }
+
+#if defined(TEST_F1_TICKLESS)
+TEST_F(F103Timebase, TicklessBindingPreservesTheClockAndTheKernelPhase) {
+    EXPECT_EQ(nx_freertos_lowpower_port(), nullptr);
+    ASSERT_EQ(nx_stm32f1_platform_system_start(&rb).primary, NX_SUCCESS);
+    TIM2->DIER |= TIM_DIER_CC1IE;
+    EXPECT_EQ(nx_freertos_lowpower_port(), nullptr);
+    TIM2->DIER = TIM_DIER_UIE;
+    const nx_freertos_lowpower_port_t* port = nx_freertos_lowpower_port();
+    ASSERT_NE(port, nullptr);
+    SCB->ICSR = 0U;
+    SysTick->CTRL = 7U;
+    SysTick->LOAD = 71999U;
+    SysTick->VAL = 36000U;
+    TIM2->CNT = 65530U;
+    nx_freertos_tick_snapshot_t snapshot{};
+
+    nx_arch_irq_state_t masks = nx_arch_irq_save();
+    const nx_result_t paused = port->pause_tick(port->context, &snapshot);
+    nx_arch_irq_restore(masks);
+    ASSERT_EQ(paused, NX_SUCCESS);
+    EXPECT_EQ(snapshot.time_us, 65530U);
+    EXPECT_EQ(snapshot.phase_us, 499U);
+    EXPECT_EQ(nx_stm32f1_platform_system_release(&rb, true), NX_ERROR_BUSY);
+
+    masks = nx_arch_irq_save();
+    const nx_result_t long_alarm =
+        port->arm_deadline(port->context, snapshot.time_us + 300000U);
+    EXPECT_EQ(long_alarm, NX_SUCCESS);
+    EXPECT_EQ(TIM2->CCR1, 65529U);
+    port->disarm(port->context);
+    const nx_result_t wrapped_alarm = port->arm_deadline(port->context, 65536U);
+    nx_arch_irq_restore(masks);
+    ASSERT_EQ(wrapped_alarm, NX_SUCCESS);
+    EXPECT_EQ(TIM2->CCR1, 0U);
+    TIM2->CNT = 0U;
+    TIM2->SR = TIM_SR_UIF | TIM_SR_CC1IF;
+    TIM2_IRQHandler();
+    EXPECT_EQ(TIM2->DIER, TIM_DIER_UIE);
+    EXPECT_EQ(TIM2->SR, 0U);
+    EXPECT_EQ(nx_time_now_us(), 65536U);
+
+    masks = nx_arch_irq_save();
+    port->resume_tick(port->context, 66036U);
+    nx_arch_irq_restore(masks);
+    EXPECT_EQ(SysTick->LOAD, 71999U);
+    EXPECT_EQ(nx_stm32f1_platform_system_release(&rb, true), NX_ERROR_BUSY);
+    ticks = 0U;
+    SysTick_Handler();
+    EXPECT_EQ(ticks, 1U);
+    EXPECT_EQ(nx_stm32f1_platform_system_release(&rb, true), NX_SUCCESS);
+}
+#endif
 
 TEST_F(F103Timebase, MissingUpdateWithdrawsTimerGate) {
     init_update = false;
@@ -689,6 +755,16 @@ TEST_F(F103Stop, FailedHsiRestoreRetainsWakeEvidenceAndClosedDomain) {
 #endif
 } /* namespace */
 
+#if defined(TEST_F1_TICKLESS)
+extern "C" void nx_freertos_kernel_tick_handler(void) {
+    ++ticks;
+}
+
+extern "C" void nx_freertos_assert_failed(const char*, unsigned) {
+    throw std::runtime_error("FreeRTOS phase owner failed");
+}
+#endif
+
 #if defined(NEXUS_ARCH_SLEEP_MODEL)
 uint32_t nx_arch_sleep_model_control(void) {
     return sleep_control;
@@ -729,6 +805,14 @@ uint16_t f1_test_flash_kib() {
 }
 
 void f1_test_write(volatile uint32_t* reg, uint32_t value) {
+#if defined(TEST_F1_TICKLESS)
+    if (reg == &SysTick->CTRL) {
+        *reg = value;
+        if ((value & SysTick_CTRL_ENABLE_Msk) != 0U && SysTick->VAL == 0U)
+            SysTick->VAL = SysTick->LOAD;
+        return;
+    }
+#endif
 #if defined(TEST_F1_STANDBY)
     if (f1_test_standby_write(reg, value)) {
         return;

@@ -87,7 +87,7 @@ def controller_profiles(soc):
         if (not isinstance(profile, dict) or
                 not {"controller_groups", "clock_policy"}.issubset(profile) or
                 set(profile) - {"controller_groups", "clock_policy", "part_prefix",
-                                "cpu_features"}):
+                                "cpu_features", "can_domain"}):
             fail("Device profile requires explicit controller groups and clock policy")
         if "part_prefix" in profile and (
                 not isinstance(profile["part_prefix"], str) or

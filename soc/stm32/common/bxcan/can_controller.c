@@ -74,22 +74,25 @@ static bool timing_valid(const nx_can_controller_t* controller) {
     return frequency == controller->clock_hz;
 }
 /** \brief Reject malformed/overlapping filter banks before hardware access. */
-static bool filters_valid(const nx_can_filter_domain_t* domain) {
-    if (domain == NULL || domain->primary == 0U || domain->split > 28U ||
+bool nx_can_filter_domain_valid(const nx_can_filter_domain_t* domain) {
+    if (domain == NULL || domain->primary == 0U ||
         domain->clock_enable == NULL || domain->primary_clock_mask == 0U ||
-        domain->secondary_clock_mask == 0U ||
         (domain->primary_clock_mask & domain->secondary_clock_mask) != 0U ||
-        domain->filter_count > 28U ||
         (domain->filter_count != 0U && domain->filters == NULL)) {
         return false;
     }
+    const bool shared = domain->secondary_clock_mask != 0U;
+    const unsigned banks = shared ? NX_CAN_SHARED_BANKS : NX_CAN_SINGLE_BANKS;
+    if (domain->split > banks || (!shared && domain->split != banks) ||
+        domain->filter_count > banks)
+        return false;
     uint32_t claimed = 0U;
     uint32_t fifo1 = 0U;
     for (size_t i = 0; i < domain->filter_count; ++i) {
         const nx_can_filter_t* filter = &domain->filters[i];
         uint32_t limit =
             filter->format == NX_CAN_STANDARD ? 0x7FFU : 0x1FFFFFFFU;
-        if (filter->bank >= 28U || filter->controller > 1U ||
+        if (filter->bank >= banks || filter->controller > (shared ? 1U : 0U) ||
             filter->tag == 0U || filter->fifo > 1U ||
             (filter->format != NX_CAN_STANDARD &&
              filter->format != NX_CAN_EXTENDED) ||
@@ -112,7 +115,7 @@ static bool filters_valid(const nx_can_filter_domain_t* domain) {
         const nx_can_filter_t* filter = &domain->filters[i];
         unsigned expected = 0U;
         unsigned first = filter->controller == 0U ? 0U : domain->split;
-        /* RM0090 Fig343: independent FIFO numbering counts inactive banks.
+        /* RM0008 Fig231 / RM0090 Fig343: inactive banks count in each FIFO.
          * Selected banks use 32-bit mask/one entry; other banks retain the
          * programmed 16-bit mask/FIFO0 reset plan and consume two entries. */
         for (unsigned bank = first; bank < filter->bank; ++bank) {
@@ -130,7 +133,7 @@ nx_result_t nx_can_filter_domain_initialize(nx_can_filter_domain_t* domain) {
     if (!task_context()) {
         return NX_ERROR_CONTEXT;
     }
-    if (!filters_valid(domain)) {
+    if (!nx_can_filter_domain_valid(domain)) {
         return NX_ERROR_INVALID;
     }
     if (domain->active_mask != 0U || domain->retained) {
@@ -139,14 +142,18 @@ nx_result_t nx_can_filter_domain_initialize(nx_can_filter_domain_t* domain) {
     if (domain->configured) {
         return NX_SUCCESS;
     }
-    *domain->clock_enable |= domain->primary_clock_mask;
+    if ((*domain->clock_enable & domain->primary_clock_mask) == 0U)
+        *domain->clock_enable |= domain->primary_clock_mask;
     nx_arch_dsb();
     if ((*domain->clock_enable & domain->primary_clock_mask) == 0U) {
         domain->retained = true;
         return NX_ERROR_IO;
     }
     uintptr_t base = domain->primary;
-    uint32_t control = (uint32_t)domain->split << 8U;
+    /* In a single-owner block, FINIT is the only field we control. */
+    const uint32_t control = domain->secondary_clock_mask != 0U
+                                 ? (uint32_t)domain->split << 8U
+                                 : NX_CAN_READ(base, CAN_FILTER_CONTROL) & ~1U;
     NX_CAN_WRITE(base, CAN_FILTER_CONTROL, control | 1U);
     NX_CAN_WRITE(base, CAN_FILTER_ENABLE, 0U);
     NX_CAN_WRITE(base, CAN_FILTER_MODE, 0U);
@@ -201,7 +208,7 @@ nx_result_t nx_can_filter_domain_stop(nx_can_filter_domain_t* domain) {
     if (!task_context()) {
         return NX_ERROR_CONTEXT;
     }
-    if (!filters_valid(domain)) {
+    if (!nx_can_filter_domain_valid(domain)) {
         return NX_ERROR_INVALID;
     }
     if (domain->active_mask != 0U) {
@@ -284,7 +291,10 @@ nx_result_t nx_can_controller_initialize(nx_can_controller_t* controller) {
         controller->events == NULL || controller->capacity == 0U ||
         controller->capacity > SIZE_MAX / sizeof(nx_can_event_t) ||
         controller->drain_timeout_us == 0U || controller->poll_limit == 0U ||
-        !timing_valid(controller) || !filters_valid(controller->domain)) {
+        !timing_valid(controller) ||
+        !nx_can_filter_domain_valid(controller->domain) ||
+        (controller->index != 0U &&
+         controller->domain->secondary_clock_mask == 0U)) {
         return NX_ERROR_INVALID;
     }
     /* Event storage cannot overlap its controller or shared filter policy. */
@@ -513,11 +523,14 @@ static void mailboxes(nx_can_controller_t* controller, nx_time_us_t now) {
     }
 }
 /** \brief Map one reviewed hardware match to its immutable logical rule. */
-static uint16_t filter_tag(const nx_can_controller_t* controller, unsigned fifo,
+uint16_t nx_can_filter_tag(const nx_can_filter_domain_t* domain,
+                           unsigned controller, unsigned fifo,
                            uint8_t match_index) {
-    for (size_t i = 0U; i < controller->domain->filter_count; ++i) {
-        const nx_can_filter_t* filter = &controller->domain->filters[i];
-        if (filter->controller == controller->index && filter->fifo == fifo &&
+    if (domain == NULL)
+        return 0U;
+    for (size_t i = 0U; i < domain->filter_count; ++i) {
+        const nx_can_filter_t* filter = &domain->filters[i];
+        if (filter->controller == controller && filter->fifo == fifo &&
             filter->match_index == match_index)
             return filter->tag;
     }
@@ -540,12 +553,12 @@ static void receive(nx_can_controller_t* controller) {
             uint32_t property = NX_CAN_READ(base, address + 4U);
             uint32_t lower = NX_CAN_READ(base, address + 8U);
             uint32_t upper = NX_CAN_READ(base, address + 12U);
-            nx_can_event_t event = {
-                .timestamp_us = nx_time_now_us(),
-                .kind = NX_CAN_EVENT_FRAME,
-                .filter_tag =
-                    filter_tag(controller, fifo, (uint8_t)(property >> 8U)),
-                .raw_dlc = (uint8_t)(property & 15U)};
+            nx_can_event_t event = {.timestamp_us = nx_time_now_us(),
+                                    .kind = NX_CAN_EVENT_FRAME,
+                                    .filter_tag = nx_can_filter_tag(
+                                        controller->domain, controller->index,
+                                        fifo, (uint8_t)(property >> 8U)),
+                                    .raw_dlc = (uint8_t)(property & 15U)};
             if (event.filter_tag == 0U)
                 event.flags |= NX_CAN_FILTER_UNKNOWN;
             event.frame.format =

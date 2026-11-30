@@ -30,6 +30,7 @@ typedef struct {
     volatile uint32_t* timer_compare;
     uint32_t compare_flag;
     uint32_t compare_interrupt;
+    uint32_t counter_mask;
     uint32_t cycles_per_us;
     uint32_t full_reload;
     uint64_t (*now_us)(void* context);
@@ -73,7 +74,7 @@ bool nx_timebase_stop_released(const nx_timebase_lowpower_t* context);
  *       Invalid receipts or failed restoration fail stop with ownership held.
  */
 void nx_timebase_stop_resume(void* context, uint64_t next_tick_us);
-/** \brief Arm exclusive CC1/CH0 within one future 32-bit timer revolution. */
+/** \brief Arm exclusive CC1/CH0 within one future timer revolution. */
 nx_result_t nx_timebase_arm_deadline(void* context, uint64_t deadline_us);
 /** \brief Remove only this alarm, preserving the monotonic overflow source. */
 void nx_timebase_disarm(void* context);

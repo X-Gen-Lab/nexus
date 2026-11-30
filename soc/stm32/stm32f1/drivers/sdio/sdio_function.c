@@ -144,6 +144,13 @@ static nx_result_t control_result(nx_stm32f1_sdio_block_t* state,
     return result;
 }
 
+/** \brief Retire the original card on observation of removal. */
+static bool original_card_present(nx_stm32f1_sdio_block_t* state) {
+    if (!nx_stm32f1_sdio_socket_present())
+        state->removed = true;
+    return !state->removed;
+}
+
 static nx_result_t activate(void* context, nx_time_us_t deadline) {
     nx_stm32f1_sdio_block_t* state = context;
     nx_result_t result = nx_stm32f1_sdio_socket_check(state, deadline);
@@ -151,13 +158,14 @@ static nx_result_t activate(void* context, nx_time_us_t deadline) {
         return result;
     if (state->state != NX_BLOCK_STOPPED || !nx_stm32f1_sdio_socket_present())
         return NX_ERROR_STATE;
+    state->removed = false;
     state->state = NX_BLOCK_ACTIVE;
     result = nx_stm32f1_sdio_open(&state->host, deadline);
     if (result == NX_SUCCESS)
         result = nx_stm32f1_sdio_startup_clocks(deadline);
     if (result == NX_SUCCESS)
         result = identify(state, deadline);
-    if (result == NX_SUCCESS && !nx_stm32f1_sdio_socket_present())
+    if (result == NX_SUCCESS && !original_card_present(state))
         result = NX_ERROR_IO;
     if (result == NX_SUCCESS)
         state->state = NX_BLOCK_READY;
@@ -169,21 +177,25 @@ static nx_result_t ready(nx_stm32f1_sdio_block_t* state,
     const nx_result_t result = nx_stm32f1_sdio_socket_check(state, deadline);
     if (result != NX_SUCCESS)
         return result;
-    return state->state == NX_BLOCK_READY && nx_stm32f1_sdio_socket_present()
+    return state->state == NX_BLOCK_READY && original_card_present(state)
                ? NX_SUCCESS
                : NX_ERROR_STATE;
 }
 
 static bool valid_output(const nx_stm32f1_sdio_block_t* state, const void* data,
                          size_t bytes, size_t alignment) {
-    if (!nx_io_dispatch_span(data, bytes, alignment) ||
+    const uint32_t sram_bytes = UINT32_C(65536);
+    if (bytes > sram_bytes || !nx_io_dispatch_span(data, bytes, alignment) ||
         nx_io_dispatch_overlap(data, bytes, state, sizeof(*state)))
         return false;
 #if !defined(NEXUS_CMSIS_HOST_MODEL)
-    return (uintptr_t)data >= UINT32_C(0x20000000) &&
-           (uintptr_t)data <= UINT32_C(0x20010000) - bytes;
+    return (uintptr_t)data >= SRAM_BASE &&
+           (uintptr_t)data <= SRAM_BASE + sram_bytes - bytes;
 #else
-    return true;
+    return !nx_io_dispatch_overlap(data, bytes, (const void*)PERIPH_BASE,
+                                   UINT32_C(0x20000000)) &&
+           !nx_io_dispatch_overlap(data, bytes, (const void*)SCS_BASE,
+                                   UINT32_C(0x100000));
 #endif
 }
 
@@ -333,10 +345,11 @@ static nx_result_t stop(void* context, nx_time_us_t deadline) {
         return result;
 
     state->state = NX_BLOCK_ACTIVE;
-    if (state->rca != 0U && nx_stm32f1_sdio_socket_present()) {
+    if (state->rca != 0U && original_card_present(state))
         result = nx_stm32f1_sdio_quiesce(&state->host, deadline);
-        if (result == NX_SUCCESS)
-            result = write_control(state, IO_IRQ_ENABLE, 0U, deadline);
+    if (result == NX_SUCCESS && state->rca != 0U &&
+        original_card_present(state)) {
+        result = write_control(state, IO_IRQ_ENABLE, 0U, deadline);
         if (result == NX_SUCCESS)
             result = write_control(state, IO_ENABLE, 0U, deadline);
         if (result == NX_SUCCESS)
@@ -396,9 +409,27 @@ enum {
     IO_FBR_BLOCK_SIZE = 16U,
     IO_CAPABILITIES = 8U,
     IO_MULTIBLOCK_SUPPORT = 2U,
+    IO_CMD53_MAX_BLOCKS = 511U,
     IO_MAX_READ_BYTES = 512U,
     IO_DRAIN_PROBE_US = 1500U
 };
+
+nx_result_t
+nx_stm32f1_sdio_function_payload_prepare(nx_stm32f1_sdio_block_t* state,
+                                         uint16_t max_blocks) {
+#if defined(NX_STM32F1_SDIO_FUNCTION_READ)
+    const uint16_t maximum = IO_CMD53_MAX_BLOCKS;
+#else
+    const uint16_t maximum =
+        NX_STM32F1_SDIO_FUNCTION_WRITE_MAX / sizeof(uint32_t);
+#endif
+    if (max_blocks == 0U || max_blocks > maximum)
+        return NX_ERROR_INVALID;
+    const nx_result_t result = nx_stm32f1_sdio_block_prepare(state);
+    if (result == NX_SUCCESS)
+        state->max_function_blocks = max_blocks;
+    return result;
+}
 
 static bool valid_packet_size(uint16_t bytes, uint16_t max) {
     return bytes >= 4U && bytes <= max && (bytes & (bytes - 1U)) == 0U;
@@ -442,14 +473,15 @@ static nx_result_t selected_limits(const void* context,
     const nx_stm32f1_sdio_block_t* state = context;
     if (!nx_stm32f1_cold_context())
         return NX_ERROR_CONTEXT;
-    if (state->state == NX_BLOCK_UNAVAILABLE)
+    if (state->state == NX_BLOCK_UNAVAILABLE ||
+        state->max_function_blocks == 0U)
         return NX_ERROR_STATE;
     if (state->request != NULL)
         return NX_ERROR_BUSY;
     if (!valid_output(state, output, sizeof(*output),
                       _Alignof(nx_sdio_io_limits_t)))
         return NX_ERROR_INVALID;
-    *output = (nx_sdio_io_limits_t){.max_blocks = 1U,
+    *output = (nx_sdio_io_limits_t){.max_blocks = state->max_function_blocks,
                                     .max_block_bytes = max,
                                     .buffer_alignment = 4U,
                                     .unit_bytes_multiple = 4U,
@@ -462,6 +494,10 @@ static void begin_drain(nx_stm32f1_sdio_block_t* state, nx_result_t result) {
         state->terminal = result;
         (void)nx_request_transition(&state->request->base, NX_REQUEST_DRAINING);
     }
+}
+
+static uint32_t payload_bytes(const nx_sdio_io_request_t* request) {
+    return request->blocks * request->unit_bytes;
 }
 
 static nx_result_t submit_payload(void* context, nx_sdio_io_request_t* request,
@@ -477,10 +513,15 @@ static nx_result_t submit_payload(void* context, nx_sdio_io_request_t* request,
     if (request->write != write)
         return NX_ERROR_UNSUPPORTED;
 
-    const uint16_t bytes = request->unit_bytes;
+    const uint16_t unit_bytes = request->unit_bytes;
     if (request->function == 0U || request->function > state->functions ||
-        request->blocks != 1U || !valid_packet_size(bytes, max) ||
-        request->address > IO_ADDRESS_MAX ||
+        request->blocks == 0U || request->blocks > state->max_function_blocks ||
+        (!request->block_mode && request->blocks != 1U) ||
+        !valid_packet_size(unit_bytes, max) ||
+        request->address > IO_ADDRESS_MAX)
+        return NX_ERROR_INVALID;
+    const uint32_t bytes = payload_bytes(request);
+    if ((write && bytes > max) ||
         (request->increment &&
          bytes > IO_ADDRESS_MAX + 1U - request->address) ||
         request->data_bytes < bytes ||
@@ -489,7 +530,7 @@ static nx_result_t submit_payload(void* context, nx_sdio_io_request_t* request,
         return NX_ERROR_INVALID;
     if ((state->enabled_functions & (1U << request->function)) == 0U ||
         (request->block_mode &&
-         state->function_block_bytes[request->function - 1U] != bytes))
+         state->function_block_bytes[request->function - 1U] != unit_bytes))
         return NX_ERROR_STATE;
     if (!nx_stm32f1_sdio_function_idle(&state->host))
         return NX_ERROR_BUSY;
@@ -507,12 +548,11 @@ static nx_result_t submit_payload(void* context, nx_sdio_io_request_t* request,
     state->copied = 0U;
 #endif
     state->abort_pending = false;
-    /* SDIO 3.00 §5.3.1: byte mode uses one CRC-bearing packet like
-     * CMD17/CMD24. F103ZE still uses one exact-sized DPSM block, never
-     * its CRC-less stream mode. A byte count of zero encodes 512 bytes. */
+    /* SDIO 3.00 §5.3.1: zero means 512 in byte mode and indefinite
+     * transfer in block mode. The block count here is always finite. */
     const uint32_t transfer = request->block_mode
-                                  ? (UINT32_C(1) << 27U) | 1U
-                                  : (uint32_t)bytes & UINT32_C(0x1ff);
+                                  ? (UINT32_C(1) << 27U) | request->blocks
+                                  : bytes & UINT32_C(0x1ff);
     const uint32_t argument = ((uint32_t)request->function << 28U) |
                               (write ? UINT32_C(1) << 31U : 0U) |
                               (request->increment ? UINT32_C(1) << 26U : 0U) |
@@ -520,13 +560,14 @@ static nx_result_t submit_payload(void* context, nx_sdio_io_request_t* request,
 #if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
     if (write)
         result = nx_stm32f1_sdio_function_begin_write(
-            &state->host, argument, request->data, bytes, &state->abort_pending,
-            deadline);
+            &state->host, argument, request->data, unit_bytes, bytes,
+            &state->abort_pending, deadline);
 #endif
 #if defined(NX_STM32F1_SDIO_FUNCTION_READ)
     if (!write)
         result = nx_stm32f1_sdio_function_begin_read(
-            &state->host, argument, bytes, &state->abort_pending, deadline);
+            &state->host, argument, unit_bytes, bytes, &state->abort_pending,
+            deadline);
 #endif
     if (result != NX_SUCCESS)
         begin_drain(state, result);
@@ -552,27 +593,38 @@ static void settle(nx_stm32f1_sdio_block_t* state, nx_result_t result,
     nx_request_settle(request, result, bytes);
 }
 
-static void withdraw_payload(nx_stm32f1_sdio_block_t* state, bool present) {
+static void withdraw_payload(nx_stm32f1_sdio_block_t* state) {
+#if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
+    /* SDIO 3.00 §4.9.2 requires the active write block to finish before abort.
+     * The initial FIFO batch holds the entire payload of a started write. */
+    if (state->request->write && original_card_present(state) &&
+        !nx_stm32f1_sdio_function_write_withdrawable()) {
+        (void)nx_request_transition(&state->request->base,
+                                    NX_REQUEST_QUARANTINED);
+        return;
+    }
+#endif
     nx_time_us_t deadline;
     nx_result_t result = nx_deadline_finite_after(nx_time_now_us(),
                                                   IO_DRAIN_PROBE_US, &deadline);
     if (result == NX_SUCCESS)
         result = nx_stm32f1_sdio_quiesce(&state->host, deadline);
-    if (result == NX_SUCCESS && present && state->abort_pending) {
+    if (result == NX_SUCCESS && original_card_present(state) &&
+        state->abort_pending) {
         uint8_t abort = state->request->function;
         result = direct(state, 0U, IO_ABORT, IO_WRITE, &abort, deadline);
         if (result == NX_SUCCESS)
             state->abort_pending = false;
     }
-    if (result == NX_SUCCESS && present)
+    if (result == NX_SUCCESS && original_card_present(state))
         result = wait_ready(state, state->enabled_functions, deadline);
 #if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
-    if (result == NX_SUCCESS && present && state->request->write &&
-        !nx_stm32f1_sdio_function_data_idle())
+    if (result == NX_SUCCESS && original_card_present(state) &&
+        state->request->write && !nx_stm32f1_sdio_function_data_idle())
         result = NX_ERROR_BUSY;
 #endif
     if (result == NX_SUCCESS)
-        settle(state, state->terminal, 0U, present);
+        settle(state, state->terminal, 0U, original_card_present(state));
     else
         (void)nx_request_transition(&state->request->base,
                                     NX_REQUEST_QUARANTINED);
@@ -587,7 +639,7 @@ static nx_result_t advance_payload(nx_stm32f1_sdio_block_t* state,
 #endif
 #if defined(NX_STM32F1_SDIO_FUNCTION_READ)
     return nx_stm32f1_sdio_function_read_step(
-        &state->host, request->data, request->unit_bytes, &state->copied,
+        &state->host, request->data, payload_bytes(request), &state->copied,
         request->base.deadline);
 #else
     return NX_ERROR_STATE;
@@ -600,7 +652,7 @@ static void service(void* context) {
     if (!nx_stm32f1_cold_context() || request == NULL)
         return;
 
-    const bool present = nx_stm32f1_sdio_socket_present();
+    const bool present = original_card_present(state);
     if (nx_request_state(&request->base) == NX_REQUEST_ACTIVE) {
         nx_result_t result;
         if (!present)
@@ -612,12 +664,16 @@ static void service(void* context) {
         if (result == NX_ERROR_BUSY)
             return;
         if (result == NX_SUCCESS) {
-            settle(state, NX_SUCCESS, request->unit_bytes, true);
+            if (!original_card_present(state)) {
+                settle(state, NX_ERROR_IO, 0U, false);
+                return;
+            }
+            settle(state, NX_SUCCESS, payload_bytes(request), true);
             return;
         }
         begin_drain(state, result);
     }
-    withdraw_payload(state, present);
+    withdraw_payload(state);
 }
 
 #if defined(NX_STM32F1_SDIO_FUNCTION_READ)

@@ -1,6 +1,6 @@
 /**
  * \file            uart_dma.c
- * \brief           F103 DMA1 Channel 7 with finite wire and memory drain.
+ * \brief           F103 finite UART TX DMA with wire and memory drain.
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-28
@@ -11,6 +11,7 @@
 #include "private/hardware.h"
 #include "stm32f1xx_ll_usart.h"
 #include "system/platform.h"
+#include "uart_dma_route.h"
 
 #ifndef NX_STM32F1_DMA_CLEAR_TC
 #define NX_STM32F1_DMA_CLEAR_TC(reg) LL_USART_ClearFlag_TC(reg)
@@ -31,18 +32,30 @@
     ((uint32_t)(DMA_CCR_DIR | DMA_CCR_MINC | DMA_CCR_TCIE | DMA_CCR_TEIE))
 #define TX_DMA_ENABLE                                                          \
     ((uint32_t)(DMA_CCR_EN | DMA_CCR_TCIE | DMA_CCR_HTIE | DMA_CCR_TEIE))
-#define TX_DMA_FLAGS ((uint32_t)(DMA_ISR_TCIF7 | DMA_ISR_HTIF7 | DMA_ISR_TEIF7))
-#define TX_DMA_CLEAR                                                           \
-    ((uint32_t)(DMA_IFCR_CTCIF7 | DMA_IFCR_CHTIF7 | DMA_IFCR_CTEIF7))
+#define TX_DMA_FLAGS                                                           \
+    ((uint32_t)(UART_DMA_TX_TC | UART_DMA_TX_HT | UART_DMA_TX_TE))
+
+/** \brief Reserve the whole vector while a sibling could publish to it. */
+static bool foreign_dma_irq(void) {
+#if defined(UART_DMA_TX_IRQ_PEER)
+    return (RCC->AHBENR & UART_DMA_ENGINE_GATE) != 0U &&
+           (UART_DMA_TX_IRQ_PEER->CCR &
+            (DMA_CCR_TCIE | DMA_CCR_HTIE | DMA_CCR_TEIE)) != 0U;
+#else
+    return false;
+#endif
+}
 
 /** \brief Validate the exact fixed request mapping, with no register writes. */
 nx_result_t
 nx_stm32f1_uart_dma_admit(const nx_stm32f1_uart_dma_t* state,
                           const nx_stm32f1_uart_dma_config_t* config) {
-    if (state == NULL || config == NULL || config->dma != DMA1 ||
-        config->channel != DMA1_Channel7 || config->irq != DMA1_Channel7_IRQn ||
-        config->regions == NULL || config->region_count == 0U ||
-        config->region_count > 16U) {
+    if (state == NULL || config == NULL ||
+        config->uart.registers != UART_DMA_PORT ||
+        config->dma != UART_DMA_ENGINE ||
+        config->channel != UART_DMA_TX_CHANNEL ||
+        config->irq != UART_DMA_TX_IRQ || config->regions == NULL ||
+        config->region_count == 0U || config->region_count > 16U) {
         return NX_ERROR_INVALID;
     }
     if (state->config != NULL) {
@@ -52,7 +65,7 @@ nx_stm32f1_uart_dma_admit(const nx_stm32f1_uart_dma_t* state,
     if (accepted != NX_SUCCESS) {
         return accepted;
     }
-    return NX_STM32F1_IRQ_ENABLED(config->irq) ||
+    return foreign_dma_irq() || NX_STM32F1_IRQ_ENABLED(config->irq) ||
                    NX_STM32F1_IRQ_PENDING(config->irq) ||
                    NX_STM32F1_IRQ_ACTIVE(config->irq)
                ? NX_ERROR_BUSY
@@ -71,7 +84,7 @@ nx_stm32f1_uart_dma_prepare(nx_stm32f1_uart_dma_t* state,
         return NX_ERROR_STATE;
     }
     state->config = config;
-    const uint32_t gate = RCC_AHBENR_DMA1EN;
+    const uint32_t gate = UART_DMA_ENGINE_GATE;
     state->gate_added = (RCC->AHBENR & gate) == 0U;
     if (state->gate_added &&
         !nx_stm32f1_write_masked(&RCC->AHBENR, gate, gate)) {
@@ -79,7 +92,8 @@ nx_stm32f1_uart_dma_prepare(nx_stm32f1_uart_dma_t* state,
     }
     const DMA_Channel_TypeDef* lane = config->channel;
     if (lane->CCR != 0U || lane->CNDTR != 0U || lane->CPAR != 0U ||
-        lane->CMAR != 0U || (config->dma->ISR & TX_DMA_FLAGS) != 0U) {
+        lane->CMAR != 0U || (config->dma->ISR & TX_DMA_FLAGS) != 0U ||
+        foreign_dma_irq()) {
         return NX_ERROR_BUSY;
     }
     state->lane_owned = true;
@@ -133,7 +147,7 @@ nx_result_t nx_stm32f1_uart_dma_validate(void* context,
         !independent(state, request->data, request->length)) {
         return NX_ERROR_INVALID;
     }
-    if ((RCC->AHBENR & RCC_AHBENR_DMA1EN) == 0U) {
+    if ((RCC->AHBENR & UART_DMA_ENGINE_GATE) == 0U) {
         return NX_ERROR_IO;
     }
     if (state->active != NULL ||
@@ -146,9 +160,9 @@ nx_result_t nx_stm32f1_uart_dma_validate(void* context,
                                   request->length, 1U, NX_DMA_TO_DEVICE);
 }
 
-/** \brief ES096 §2.4.1 requires specific events, never the CGIF group bit. */
+/** \brief Use event-specific IFCR bits per ES096 and ES0340 §2.4.1. */
 static bool clear_lane(const nx_stm32f1_uart_dma_config_t* config) {
-    NX_STM32F1_WRITE(&config->dma->IFCR, TX_DMA_CLEAR);
+    NX_STM32F1_WRITE(&config->dma->IFCR, TX_DMA_FLAGS);
     NX_STM32F1_IRQ_CLEAR(config->irq);
     nx_arch_dsb();
     return (config->dma->ISR & TX_DMA_FLAGS) == 0U &&
@@ -206,7 +220,7 @@ static void advance(nx_stm32f1_uart_dma_t* state, nx_time_us_t now) {
     DMA_Channel_TypeDef* lane = config->channel;
     USART_TypeDef* uart = config->uart.registers;
     nx_uart_tx_request_t* active = state->active;
-    if ((RCC->AHBENR & RCC_AHBENR_DMA1EN) == 0U) {
+    if ((RCC->AHBENR & UART_DMA_ENGINE_GATE) == 0U) {
         if (state->phase == NX_STM32F1_DMA_MOVING) {
             begin_drain(state, NX_ERROR_IO, now);
         }
@@ -216,10 +230,10 @@ static void advance(nx_stm32f1_uart_dma_t* state, nx_time_us_t now) {
     }
     if (state->phase == NX_STM32F1_DMA_MOVING) {
         const uint32_t flags = config->dma->ISR;
-        if ((flags & DMA_ISR_TEIF7) != 0U ||
-            ((flags & DMA_ISR_TCIF7) != 0U && lane->CNDTR != 0U)) {
+        if ((flags & UART_DMA_TX_TE) != 0U ||
+            ((flags & UART_DMA_TX_TC) != 0U && lane->CNDTR != 0U)) {
             begin_drain(state, NX_ERROR_IO, now);
-        } else if ((flags & DMA_ISR_TCIF7) != 0U) {
+        } else if ((flags & UART_DMA_TX_TC) != 0U) {
             begin_drain(state, NX_SUCCESS, now);
         } else if (nx_deadline_expired(active->base.deadline, now)) {
             begin_drain(state, NX_ERROR_TIMEOUT, now);
@@ -229,7 +243,7 @@ static void advance(nx_stm32f1_uart_dma_t* state, nx_time_us_t now) {
     }
     if (state->phase == NX_STM32F1_DMA_WITHDRAW && stop_lane(state)) {
         /* The disabled lane cannot create another error after this snapshot. */
-        if (((config->dma->ISR & DMA_ISR_TEIF7) != 0U ||
+        if (((config->dma->ISR & UART_DMA_TX_TE) != 0U ||
              lane->CNDTR > active->length) &&
             state->terminal == NX_SUCCESS) {
             state->terminal = NX_ERROR_IO;
@@ -310,7 +324,7 @@ TX_ENGINE nx_result_t nx_stm32f1_uart_tx_engine_commit(
 #if defined(NEXUS_STM32F1_UART_DUPLEX)
     /* RX can quarantine the shared vector after the task checks the pool. */
     if (peer_closing != NULL && (state->closing || *peer_closing ||
-                                 !NX_STM32F1_IRQ_ENABLED(USART2_IRQn))) {
+                                 !NX_STM32F1_IRQ_ENABLED(UART_DMA_PORT_IRQ))) {
         nx_arch_irq_restore(guard);
         return NX_ERROR_STATE;
     }
@@ -386,7 +400,7 @@ nx_stm32f1_uart_tx_engine_cancel(void* context, nx_uart_tx_request_t* request) {
  */
 static bool publication_ready(nx_stm32f1_uart_dma_t* state) {
     const nx_stm32f1_uart_dma_config_t* config = state->config;
-    if ((RCC->AHBENR & RCC_AHBENR_DMA1EN) == 0U ||
+    if ((RCC->AHBENR & UART_DMA_ENGINE_GATE) == 0U ||
         (config->uart.registers->CR1 & USART_CR1_TCIE) != 0U ||
         (config->uart.registers->CR3 & USART_CR3_DMAT) != 0U ||
         (config->channel->CCR & TX_DMA_ENABLE) != 0U ||
@@ -394,11 +408,13 @@ static bool publication_ready(nx_stm32f1_uart_dma_t* state) {
         return false;
     }
     const uint32_t flags = config->dma->ISR & TX_DMA_FLAGS;
-    if ((flags & DMA_ISR_TEIF7) != 0U && state->terminal == NX_SUCCESS) {
+    if ((flags & UART_DMA_TX_TE) != 0U && state->terminal == NX_SUCCESS) {
         state->terminal = NX_ERROR_IO;
     }
-    return (flags == 0U && !NX_STM32F1_IRQ_PENDING(config->irq)) ||
-           clear_lane(config);
+    if ((flags != 0U || NX_STM32F1_IRQ_PENDING(config->irq)) &&
+        !clear_lane(config))
+        return false;
+    return nx_stm32f1_uart_dma_clear_addresses(config->channel);
 }
 
 /** \brief Check original sources once, then release-publish the request. */
@@ -515,7 +531,7 @@ TX_ENGINE nx_result_t nx_stm32f1_uart_tx_engine_stop(void* context) {
     }
     const nx_stm32f1_uart_dma_config_t* config = state->config;
     if (state->lane_owned &&
-        ((RCC->AHBENR & RCC_AHBENR_DMA1EN) == 0U ||
+        ((RCC->AHBENR & UART_DMA_ENGINE_GATE) == 0U ||
          !detach(config, state->uart.controls_owned) || !clear_lane(config))) {
         return NX_ERROR_IO;
     }
@@ -547,11 +563,8 @@ nx_result_t nx_stm32f1_uart_dma_close(nx_stm32f1_uart_dma_t* state) {
         DMA_Channel_TypeDef* lane = state->config->channel;
         NX_STM32F1_WRITE(&lane->CCR, 0U);
         NX_STM32F1_WRITE(&lane->CNDTR, 0U);
-        NX_STM32F1_WRITE(&lane->CPAR, 0U);
-        NX_STM32F1_WRITE(&lane->CMAR, 0U);
-        nx_arch_dsb();
-        if (lane->CCR != 0U || lane->CNDTR != 0U || lane->CPAR != 0U ||
-            lane->CMAR != 0U) {
+        if (!nx_stm32f1_uart_dma_clear_addresses(lane) || lane->CCR != 0U ||
+            lane->CNDTR != 0U) {
             return NX_ERROR_IO;
         }
         state->lane_owned = false;
@@ -561,7 +574,7 @@ nx_result_t nx_stm32f1_uart_dma_close(nx_stm32f1_uart_dma_t* state) {
         return closed;
     }
     if (state->gate_added &&
-        !nx_stm32f1_write_masked(&RCC->AHBENR, RCC_AHBENR_DMA1EN, 0U)) {
+        !nx_stm32f1_write_masked(&RCC->AHBENR, UART_DMA_ENGINE_GATE, 0U)) {
         return NX_ERROR_IO;
     }
     *state = (nx_stm32f1_uart_dma_t){0};

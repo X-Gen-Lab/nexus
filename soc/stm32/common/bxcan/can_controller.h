@@ -35,16 +35,18 @@ typedef struct {
     bool remote;
     bool match_remote;
 } nx_can_filter_t;
+enum { NX_CAN_SINGLE_BANKS = 14U, NX_CAN_SHARED_BANKS = 28U };
 /**
  * \brief One statically assembled primary-clock/filter owner, never a registry.
  * \note Primary clock remains acquired while either active bit is set.
  *       Split/filter storage are immutable and outlive both controllers.
  *       Platform assembly owns clock/pin release only after successful stops.
  */
-typedef struct {
+typedef struct nx_can_filter_domain {
     uintptr_t primary;
     volatile uint32_t* clock_enable;
     uint32_t primary_clock_mask;
+    /** \brief Zero for the single CAN1 register block. */
     uint32_t secondary_clock_mask;
     const nx_can_filter_t* filters;
     size_t filter_count;
@@ -87,6 +89,12 @@ typedef struct {
     bool max_extended_id_mailbox0;
 } nx_can_controller_t;
 extern const nx_can_ops_t nx_classic_can_ops;
+/** \brief Validate all banks before acquiring the CAN clock. */
+bool nx_can_filter_domain_valid(const nx_can_filter_domain_t* domain);
+/** \brief Find the selected tag for one controller, FIFO and hardware FMI. */
+uint16_t nx_can_filter_tag(const nx_can_filter_domain_t* domain,
+                           unsigned controller, unsigned fifo,
+                           uint8_t match_index);
 /** \brief Cold task-only filter programming; peer controllers must be stopped.
  */
 nx_result_t nx_can_filter_domain_initialize(nx_can_filter_domain_t* domain);

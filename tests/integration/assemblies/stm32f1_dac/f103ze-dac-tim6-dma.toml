@@ -1,0 +1,24 @@
+schema = 2
+board_package = "ze-board"
+backend = "baremetal"
+clock = "hsi8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 12288
+static_ram_limit_bytes = 4096
+
+[dac.dma]
+binding = "dac1-tim6"
+mode = "trigger-dma"
+channels = [1]
+format = "u12-right"
+idle_codes = [123]
+output_buffer = true
+trigger = "tim6-update"
+irq = { priority = 5, calls_os = false }
+
+[factory]
+capabilities = true

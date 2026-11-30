@@ -384,7 +384,11 @@ static nx_result_t finish_data(nx_stm32f1_sdio_t* host, sdio_budget_t* budget) {
         return result;
     NX_STM32F1_WRITE(&SDIO->DCTRL, 0U);
     nx_arch_dsb();
-    if (SDIO->DCTRL != 0U || !host_idle() || !clear_status(DATA_FLAGS))
+    const uint32_t status = SDIO->STA;
+    if ((status & SDIO_STA_DTIMEOUT) != 0U)
+        return NX_ERROR_TIMEOUT;
+    if (SDIO->DCTRL != 0U || (status & (HOST_ACTIVE | DATA_ERRORS)) != 0U ||
+        !clear_status(DATA_FLAGS))
         return NX_ERROR_IO;
 #if defined(NX_STM32F1_SDIO_DMA)
     if (!dma_disarm(host, true))
@@ -404,9 +408,9 @@ bool nx_stm32f1_sdio_function_idle(const nx_stm32f1_sdio_t* host) {
                0U;
 }
 
-static uint32_t function_data_control(uint16_t bytes) {
+static uint32_t function_data_control(uint16_t unit_bytes) {
     uint32_t block_bits = 2U;
-    while ((UINT32_C(1) << block_bits) < bytes)
+    while ((UINT32_C(1) << block_bits) < unit_bytes)
         ++block_bits;
     return SDIO_DCTRL_SDIOEN | SDIO_DCTRL_DTEN |
            (block_bits << SDIO_DCTRL_DBLOCKSIZE_Pos);
@@ -426,11 +430,9 @@ static nx_result_t function_command(uint32_t argument, bool* abort_pending,
 #endif
 
 #if defined(NX_STM32F1_SDIO_FUNCTION_READ)
-nx_result_t nx_stm32f1_sdio_function_begin_read(nx_stm32f1_sdio_t* host,
-                                                uint32_t argument,
-                                                uint16_t bytes,
-                                                bool* abort_pending,
-                                                nx_time_us_t deadline) {
+nx_result_t nx_stm32f1_sdio_function_begin_read(
+    nx_stm32f1_sdio_t* host, uint32_t argument, uint16_t unit_bytes,
+    uint32_t bytes, bool* abort_pending, nx_time_us_t deadline) {
     if (!nx_stm32f1_sdio_function_idle(host))
         return NX_ERROR_BUSY;
     sdio_budget_t budget = {deadline, POLL_LIMIT};
@@ -440,7 +442,8 @@ nx_result_t nx_stm32f1_sdio_function_begin_read(nx_stm32f1_sdio_t* host,
     if (!clear_status(DATA_FLAGS))
         return NX_ERROR_IO;
 
-    const uint32_t control = function_data_control(bytes) | SDIO_DCTRL_DTDIR;
+    const uint32_t control =
+        function_data_control(unit_bytes) | SDIO_DCTRL_DTDIR;
     host->phase = HOST_DRAIN;
     NX_STM32F1_WRITE(&SDIO->DTIMER, 65535U);
     NX_STM32F1_WRITE(&SDIO->DLEN, bytes);
@@ -453,8 +456,8 @@ nx_result_t nx_stm32f1_sdio_function_begin_read(nx_stm32f1_sdio_t* host,
 }
 
 nx_result_t nx_stm32f1_sdio_function_read_step(nx_stm32f1_sdio_t* host,
-                                               uint8_t* buffer, uint16_t bytes,
-                                               uint16_t* copied,
+                                               uint8_t* buffer, uint32_t bytes,
+                                               uint32_t* copied,
                                                nx_time_us_t deadline) {
     if (host->phase != HOST_DRAIN || !nx_stm32f1_system_live() ||
         (RCC->AHBENR & RCC_AHBENR_SDIOEN) == 0U)
@@ -469,8 +472,10 @@ nx_result_t nx_stm32f1_sdio_function_read_step(nx_stm32f1_sdio_t* host,
                 return NX_ERROR_IO;
             const uint32_t word = NX_STM32F1_SDIO_FIFO_READ();
             memcpy(buffer + *copied, &word, sizeof(word));
-            *copied = (uint16_t)(*copied + sizeof(word));
+            *copied += (uint32_t)sizeof(word);
         } else {
+            /* DATAEND may precede the last CRC. DBCKEND is sticky, so
+             * also require that the DPSM has left its final receive phase. */
             if ((status & (SDIO_STA_DATAEND | HOST_ACTIVE)) != SDIO_STA_DATAEND)
                 return NX_ERROR_BUSY;
             if (SDIO->DCOUNT != 0U || *copied != bytes)
@@ -493,9 +498,28 @@ bool nx_stm32f1_sdio_function_data_idle(void) {
     return (GPIOC->IDR & (UINT32_C(1) << 8U)) != 0U;
 }
 
-nx_result_t nx_stm32f1_sdio_function_begin_write(
-    nx_stm32f1_sdio_t* host, uint32_t argument, const uint8_t* data,
-    uint16_t bytes, bool* abort_pending, nx_time_us_t deadline) {
+bool nx_stm32f1_sdio_function_write_withdrawable(void) {
+    if ((RCC->AHBENR & RCC_AHBENR_SDIOEN) == 0U)
+        return false;
+    if ((SDIO->DCTRL & SDIO_DCTRL_DTEN) == 0U)
+        return true;
+    const uint32_t status = SDIO->STA;
+    if ((status & (SDIO_STA_TXACT | SDIO_STA_TXDAVL)) != 0U ||
+        !nx_stm32f1_sdio_function_data_idle())
+        return false;
+    /* A gap between blocks is also idle on DAT0. Observe the end of the
+     * finite group or a CRC rejection that stopped the write DPSM. */
+    return (status & SDIO_STA_DCRCFAIL) != 0U ||
+           ((status & SDIO_STA_DATAEND) != 0U && SDIO->DCOUNT == 0U);
+}
+
+nx_result_t
+nx_stm32f1_sdio_function_begin_write(nx_stm32f1_sdio_t* host, uint32_t argument,
+                                     const uint8_t* data, uint16_t unit_bytes,
+                                     uint32_t bytes, bool* abort_pending,
+                                     nx_time_us_t deadline) {
+    if (bytes > NX_STM32F1_SDIO_FUNCTION_WRITE_MAX)
+        return NX_ERROR_INVALID;
     if (!nx_stm32f1_sdio_function_idle(host) ||
         !nx_stm32f1_sdio_function_data_idle())
         return NX_ERROR_BUSY;
@@ -523,7 +547,7 @@ nx_result_t nx_stm32f1_sdio_function_begin_write(
     if (result != NX_SUCCESS)
         return result;
 
-    const uint32_t control = function_data_control(bytes);
+    const uint32_t control = function_data_control(unit_bytes);
     NX_STM32F1_WRITE(&SDIO->DCTRL, control);
     nx_arch_dsb();
     if (SDIO->DCTRL != control)
@@ -539,9 +563,8 @@ nx_result_t nx_stm32f1_sdio_function_begin_write(
                                                       : NX_ERROR_IO;
     } while ((status & SDIO_STA_TXFIFOHE) == 0U);
 
-    /* RM0008 TXFIFOHE certifies eight free words. Once the first word is
-     * visible, the DPSM may clock it out. Bound the entire burst to eight
-     * stores with IRQs masked, then allow asynchronous card completion. */
+    /* TXFIFOHE certifies space for the entire request. The DPSM may send
+     * as soon as the first word is visible, so mask IRQs across this burst. */
     const nx_arch_irq_state_t irq = nx_arch_irq_save();
     for (size_t offset = 0U; offset < bytes; offset += sizeof(uint32_t)) {
         uint32_t word;

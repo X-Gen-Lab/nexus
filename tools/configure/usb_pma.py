@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from tools.configure.providers.common import fail, integer
 
 MODE = "device-pma"
-EP1_TRANSFERS = {"device-pma-bulk": "bulk", "device-pma-interrupt": "interrupt"}
+NOTIFY = "device-pma-bulk-notify"
+EP1_TRANSFERS = {"device-pma-bulk": "bulk", NOTIFY: "bulk",
+                 "device-pma-interrupt": "interrupt"}
 MODES = frozenset((MODE, *EP1_TRANSFERS))
 FIELDS = {"event_capacity", "clock_timeout_us", "irq_priority", "calls_os"}
 
@@ -28,6 +30,12 @@ class PmaEp1Layout:
 
 
 @dataclass(frozen=True)
+class PmaEp2Layout:
+    tx_offset: int
+    max_packet: int
+
+
+@dataclass(frozen=True)
 class PmaPolicy:
     controller: str
     irq_name: str
@@ -40,6 +48,7 @@ class PmaPolicy:
     layout: PmaLayout
     ep1_layout: PmaEp1Layout | None = None
     remote_wakeup: bool = False
+    ep2_layout: PmaEp2Layout | None = None
 
 
 def selected(provider, controller):
@@ -59,7 +68,8 @@ def validate_controller(item, policy):
     modes = [MODE]
     if policy.ep1_layout is not None:
         modes.extend(mode for mode, transfer in EP1_TRANSFERS.items()
-                     if transfer in policy.ep1_layout.transfers)
+                     if transfer in policy.ep1_layout.transfers
+                     and (mode != NOTIFY or policy.ep2_layout is not None))
     expected = {
         "modes": modes, "irq": [policy.irq_name], "irq_numbers": [policy.irq],
         "pins": [pin for pin, _ in policy.pins],
@@ -79,6 +89,8 @@ def validate_selection(selection, route, provider, ram_size):
     if (transfer is not None and (policy.ep1_layout is None or
                                   transfer not in policy.ep1_layout.transfers)):
         fail("USB PMA has no reviewed EP1 transfer type for this controller")
+    if selection["mode"] == NOTIFY and policy.ep2_layout is None:
+        fail("USB PMA has no reviewed EP2 notification for this controller")
     remote = selection.get("remote_wakeup", False)
     if not isinstance(remote, bool) or (remote and (
             not policy.remote_wakeup or selection["mode"] != MODE)):
@@ -99,16 +111,22 @@ def resolve_clock(provider, controller, clock):
         fail("USB PMA requires its reviewed USB, APB1 and Core clock combination")
 
 
-def endpoint(request, mode):
+def endpoint(request, controller):
     """Expose selected logical directions without FIFO fields."""
-    if ("fifo_words" in request or type(request["number"]) is not int or
-            request["direction"] not in ("in", "out") or
-            type(request["max_packet"]) is not int or request["max_packet"] != 64):
-        fail("USB PMA supports selected 64-byte directions without FIFO options")
-    allowed = {0: "control", 1: EP1_TRANSFERS.get(mode)}
-    transfer = allowed.get(request["number"])
+    number, direction = request["number"], request["direction"]
+    if ("fifo_words" in request or type(number) is not int or
+            direction not in ("in", "out") or type(request["max_packet"]) is not int):
+        fail("USB PMA requires a selected direction and packet size without FIFO options")
+    mode = controller["mode"]
+    if mode == NOTIFY and number == 2 and direction == "in":
+        transfer, size = "interrupt", controller["ep2_layout"].max_packet
+    else:
+        transfer = {0: "control", 1: EP1_TRANSFERS.get(mode)}.get(number)
+        size = controller["pma_layout"].max_packet
     if transfer is None or request["transfer"] != transfer:
         fail("USB PMA requires its reviewed endpoint number and transfer")
+    if request["max_packet"] != size:
+        fail(f"USB PMA requires its reviewed {size}-byte endpoint packet size")
     return {**request}
 
 
@@ -117,7 +135,11 @@ def complete_plan(controller, children, claim):
     expected = {(0, "in"), (0, "out")}
     if controller["mode"] in EP1_TRANSFERS:
         expected |= {(1, "in"), (1, "out")}
+    if controller["mode"] == NOTIFY:
+        expected.add((2, "in"))
     if len(children) != len(expected) or keys != expected:
+        if controller["mode"] == NOTIFY:
+            fail("USB PMA CDC requires EP0, the selected EP1 pair and notification IN")
         fail("USB PMA requires one EP0 IN and one EP0 OUT plus the selected EP1 pair")
     for index, item in enumerate(children):
         item["endpoint_index"] = index

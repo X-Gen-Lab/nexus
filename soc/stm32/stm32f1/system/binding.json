@@ -167,6 +167,41 @@
               "value": {
                 "record": [
                   [
+                    "primary",
+                    {
+                      "optional": "selected.polling_can_present",
+                      "value": {
+                        "symbol": "CAN1_BASE"
+                      },
+                      "default": 0
+                    }
+                  ],
+                  [
+                    "clock_enable",
+                    {
+                      "optional": "selected.polling_can_present",
+                      "value": {
+                        "pointer_member": {
+                          "base": {
+                            "symbol": "RCC"
+                          },
+                          "member": "APB1ENR"
+                        }
+                      },
+                      "default": null
+                    }
+                  ],
+                  [
+                    "primary_clock_mask",
+                    {
+                      "optional": "selected.polling_can_present",
+                      "value": {
+                        "symbol": "RCC_APB1ENR_CAN1EN"
+                      },
+                      "default": 0
+                    }
+                  ],
+                  [
                     "filters",
                     {
                       "optional": "selected.filters_present",

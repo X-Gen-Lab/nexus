@@ -240,12 +240,18 @@
       "modes": [
         "poll-messages",
         "irq-messages",
-        "irq-write-messages"
+        "irq-write-messages",
+        "dma-write-messages"
       ],
-      "source": "RM0008 Rev21 Section 9.3.9 Table 55; DS5319 Rev20 Table 5; UM1724 Rev17 Table 27.",
+      "source": "RM0008 Rev21 Section 9.3.9 Table 55, Table 78 I2C1_TX on DMA1 channel 6, and Section 26.3.7; ES096 Rev15 Sections 2.4.1 and 2.4.2; DS5319 Rev20 Table 5; UM1724 Rev17 Table 27.",
       "clock_profiles": [
         "hsi8"
-      ]
+      ],
+      "mode_dma": {
+        "dma-write-messages": [
+          "DMA1:channel6"
+        ]
+      }
     },
     {
       "id": "i2c1-target-pb6-pb7",
@@ -303,6 +309,22 @@
       "clock_profiles": [
         "hsi8"
       ]
+    },
+    {
+      "id": "spi2-frames-two-line-pb13-pb14-pb15-pb12",
+      "variants": ["STM32F103RBT6"],
+      "controller": "SPI2",
+      "kind": "spi",
+      "pins": [
+        {"pin": "PB13", "function": "sck"},
+        {"pin": "PB14", "function": "miso"},
+        {"pin": "PB15", "function": "mosi"},
+        {"pin": "PB12", "function": "nss"}
+      ],
+      "modes": ["irq-frames"],
+      "mode_resources": {"irq-frames": ["irq:SPI2_IRQn"]},
+      "source": "DS5319 Rev20 Table 5, LQFP64; RM0008 Rev21 Sections 25.3.2, 25.3.7 and 25.3.8; ES096 Rev15 Sections 2.10.1 and 2.10.2; UM1724 Rev17 Table 27.",
+      "clock_profiles": ["hsi8"]
     },
     {
       "id": "tim3-pa6-ch1",
@@ -573,6 +595,30 @@
       ]
     },
     {
+      "id": "cec-pb8",
+      "variants": [
+        "STM32F100RBT6B"
+      ],
+      "controller": "CEC",
+      "kind": "cec",
+      "pins": [
+        {
+          "pin": "PB8",
+          "function": "cec"
+        }
+      ],
+      "modes": [
+        "irq-frames"
+      ],
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "register_settings": {
+        "register:AFIO_MAPR2/CEC_REMAP": 0
+      },
+      "source": "DS6517 Rev9 Table 4, LQFP64 pin 61; RM0041 Rev6 Table 47 and Sections 24.3.1, 24.7.2 and 24.9.5. PB8 alternate-function open-drain with external 27 kOhm pull-up to 3.3 V."
+    },
+    {
       "id": "can1-silent-loopback",
       "variants": [
         "STM32F103RBT6"
@@ -716,8 +762,19 @@
         }
       ],
       "modes": [
-        "triggered"
+        "triggered",
+        "trigger-dma"
       ],
+      "mode_dma": {
+        "trigger-dma": [
+          "DMA2:channel3"
+        ]
+      },
+      "mode_resources": {
+        "trigger-dma": [
+          "clock:DMA2"
+        ]
+      },
       "clock_profiles": [
         "hsi8"
       ],
@@ -731,7 +788,7 @@
         "format": "u12-right",
         "trigger": "tim6-update"
       },
-      "source": "RM0008 Rev21 Sections 12.3.4, 12.3.6, 17.4.1-2 and Table 74; DS5792 Rev13 Tables 5 and 63. Single DAC1 PA4, exclusive TIM6 one-pulse Update TRGO, no DMA."
+      "source": "RM0008 Rev21 Sections 12.3.4, 12.3.6-7, 12.5 and 17.4.1-2, Table 76 and Figure 51; ES0340 Rev17 Section 2.4.1; DS5792 Rev13 Tables 5 and 63. Single DAC1 PA4 with exclusive TIM6 Update TRGO and optional finite DMA2 channel 3."
     },
     {
       "id": "dac-pa4-ch1",
@@ -1401,12 +1458,11 @@
       "required_options": {
         "protocol": "sdio",
         "bus_width": 1,
-        "max_blocks": 1,
         "poll_budget": 65535,
         "stop_timeout_us": 1000000,
         "speed": "default"
       },
-      "source": "DS5792 Rev13 Table 5 LQFP144 pads; RM0008 Rev21 Sections 22.4.3-22.4.5; ES0340 Rev17 Sections 2.3.6-2.3.8 and 2.13; PC13 is the carrier presence GPIO",
+      "source": "DS5792 Rev13 Table 5 LQFP144 pads; RM0008 Rev21 Sections 22.3.1, 22.4.3-22.4.5 and 22.9.8-22.9.11; SDIO Simplified Specification 3.00 Section 5.3.1; ES0340 Rev17 Sections 2.3.6-2.3.8 and 2.13; PC13 is the carrier presence GPIO",
       "resources": [
         "pin:PC9",
         "pin:PC10"
@@ -1656,6 +1712,7 @@
       "modes": [
         "device-pma",
         "device-pma-bulk",
+        "device-pma-bulk-notify",
         "device-pma-interrupt"
       ],
       "clock_profiles": [
@@ -2731,12 +2788,27 @@
         }
       ],
       "modes": [
-        "irq-byte-event"
+        "irq-byte-event",
+        "dma-tx",
+        "rx-dma-idle",
+        "dma-duplex"
       ],
+      "mode_dma": {
+        "dma-tx": [
+          "DMA2:channel5"
+        ],
+        "rx-dma-idle": [
+          "DMA2:channel3"
+        ],
+        "dma-duplex": [
+          "DMA2:channel5",
+          "DMA2:channel3"
+        ]
+      },
       "clock_profiles": [
         "hsi8"
       ],
-      "source": "DS5792 Rev13 Table 5, LQFP144 pins 111/112; RM0008 Rev21 Section 7.3.7 and Tables 63/197; ES0340 Rev17 Section 2.3.8."
+      "source": "DS5792 Rev13 Table 5, LQFP144 pins 111/112; RM0008 Rev21 Section 7.3.7, Figure 51 and Tables 63/79/197; ES0340 Rev17 Sections 2.3.8, 2.3.13 and 2.4.1."
     },
     {
       "id": "uart5-pc12-pd2",

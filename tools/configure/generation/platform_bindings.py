@@ -58,6 +58,7 @@ class PlatformBindingIR:
     has_syscfg: bool
     has_audio: bool
     has_can: bool
+    has_irq_can: bool
     has_filters: bool
     has_ethernet: bool
     ethernet_frames: bool
@@ -67,6 +68,7 @@ class PlatformBindingIR:
     dma_present: bool | None
     syscfg_present: bool | None
     can_present: bool | None
+    polling_can_present: bool | None
     filters_present: bool | None
     ethernet_present: bool | None
     pins_present: bool | None
@@ -152,6 +154,9 @@ class PlatformBindings:
         pins = gpio_phase.applies(result)
         domain = result.can_domain
         filters = domain.filters if domain is not None else ()
+        irq_can = domain is not None and any(
+            item.kind == "can" and item.mode == "classic-irq"
+            for item in result.controllers)
         owners = {region.endpoint.controller for region in result.external_memory}
         if len(owners) > 1:
             fail("Platform startup memory requires one permanent controller owner")
@@ -159,9 +164,11 @@ class PlatformBindings:
                      if owners else None)
         present = lambda selected: True if selected else None
         return PlatformBindingIR(result.flash["size"], dma, syscfg,
-            self._role("audio", result), domain is not None, bool(filters), ethernet,
+            self._role("audio", result), domain is not None, irq_can,
+            bool(filters), ethernet,
             self._role("ethernet_frames", result), pins, dma or syscfg, bool(owners),
             present(dma), present(syscfg), present(domain is not None),
+            present(domain is not None and not irq_can),
             present(filters), present(ethernet), present(pins), present(dma or syscfg),
             present(owners), Flags(masks) if masks else 0, filters, len(filters),
             domain.split if domain is not None else 0, permanent)
@@ -176,7 +183,7 @@ class PlatformBindings:
         selected = self.selection(result)
         closing = []
         for enabled, name in ((selected.has_boot, "permanent_close"),
-                              (selected.has_can, "can_close")):
+                              (selected.has_irq_can, "can_close")):
             if enabled:
                 if name not in self.objects:
                     fail("Selected platform owner requires " + name)
@@ -204,7 +211,7 @@ class PlatformBindings:
 
     def platform_resources_release(self, result):
         with_can = self.calls.get("resources_release_can")
-        if result.can_domain is not None and with_can is not None:
+        if with_can is not None and self.selection(result).has_irq_can:
             return DirectCall(with_can)
         return self._call("resources_release")
 

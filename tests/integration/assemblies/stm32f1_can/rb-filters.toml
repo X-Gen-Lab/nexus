@@ -1,0 +1,25 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "hsi8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 24576
+static_ram_limit_bytes = 6144
+libc_heap_bytes = 0
+
+[can.loop]
+binding = "can-loopback"
+mode = "classic-poll"
+
+[can_domain]
+split = 14
+filters = [
+    { controller = "loop", bank = 0, id = 0x7ff, mask = 0x7ff, format = "standard", fifo = 0, remote = false, match_remote = true, tag = 901 },
+    { controller = "loop", bank = 13, id = 0x1fffffff, mask = 0x1fffffff, format = "extended", fifo = 1, remote = false, match_remote = true, tag = 902 },
+]
+
+[factory]
+capabilities = true

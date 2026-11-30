@@ -11,7 +11,7 @@ from tools.configure.resource_graph import resource_claims
 
 
 class CanPollContracts(unittest.TestCase):
-    def test_fixed_polling_uses_no_irq_or_authored_filter_domain(self):
+    def test_fixed_polling_without_domain_facts_cannot_author_filters(self):
         traits = mode_traits("can", "classic-poll")
         self.assertFalse(traits.irq)
         self.assertFalse(traits.dma)
@@ -67,6 +67,74 @@ class CanPollContracts(unittest.TestCase):
                 self.assertEqual(details["resource"], resource)
                 self.assertEqual([row["owner"] for row in details["claims"]],
                                  [owner[0] for owner in owners])
+
+
+class CanSingleAssembly(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.work = Path(temporary.name)
+        fixture = gate.ROOT / "tests/integration/assemblies/stm32f1_can"
+        shutil.copytree(fixture / "board", self.work / "board")
+        self.default = (fixture / "rb.toml").read_text(encoding="utf-8")
+        self.assembly = self.work / "rb.toml"
+        self.output = self.work / "generated"
+        self.filters = (
+            '\n[can_domain]\nsplit=14\nfilters=[\n'
+            '{controller="loop",bank=0,id=291,mask=2047,format="standard",'
+            'fifo=0,remote=false,match_remote=true,tag=901},\n'
+            '{controller="loop",bank=7,id=292,mask=2047,format="standard",'
+            'fifo=0,remote=false,match_remote=false,tag=903},\n'
+            '{controller="loop",bank=13,id=536870911,mask=536870656,'
+            'format="extended",fifo=1,remote=true,match_remote=true,tag=902},\n]\n'
+        )
+
+    def test_f103_can1_emits_single_owner_banks_and_both_fifo_routes(self):
+        self.assembly.write_text(self.default + self.filters, encoding="utf-8")
+        result = gate.resolve_ir(self.assembly)
+        self.assertEqual(result.can_controllers, ("CAN1",))
+        self.assertEqual(result.can_domain.split, 14)
+        self.assertEqual(
+            [(row.bank, row.controller_index, row.fifo, row.match_index, row.tag)
+             for row in result.can_domain.filters],
+            [(0, 0, 0, 0, 901), (7, 0, 0, 13, 903), (13, 0, 1, 0, 902)],
+        )
+        claims = {row.key for row in result.claims}
+        self.assertLessEqual({"memory:usb-can-pma", "can:filter-domain",
+                              "can:filter-bank:0", "can:filter-bank:7",
+                              "can:filter-bank:13"}, claims)
+        self.assertFalse(any(row.key.startswith("irq:") and row.owner == "loop"
+                             for row in result.claims))
+
+        gate.configure(self.assembly, self.output)
+        binding = (self.output / "bindings.c").read_text(encoding="utf-8")
+        self.assertIn(".bank = 13", binding)
+        self.assertIn(".format = NX_CAN_EXTENDED", binding)
+        self.assertIn(".tag = 902u", binding)
+        self.assertIn(".fifo = 1", binding)
+        self.assertIn("&nx_stm32f1_can_ops, &s_nx_port_loop", binding)
+        self.assertIn("nx_stm32f1_can_prepare(&s_nx_port_loop, &s_nx_can_domain)",
+                      binding)
+
+    def test_bad_f103_filter_plan_withdraws_previous_bundle(self):
+        self.assembly.write_text(self.default, encoding="utf-8")
+        self.assertIsNone(gate.resolve_ir(self.assembly).can_domain)
+        gate.configure(self.assembly, self.output)
+        self.assertNotIn("s_nx_can_domain", (self.output / "bindings.c").read_text())
+        for before, after, error in (
+                ("bank=13", "bank=14", "CAN filter bank"),
+                ("bank=13", "bank=7", "CAN filter bank"),
+                ("split=14", "split=13", "CAN single-owner filter split"),
+                ("fifo=1", "fifo=2", "CAN filter FIFO"),
+                ("tag=902", "tag=901", "CAN filter tag"),
+                ('controller="loop",bank=13', 'controller="can2",bank=13',
+                 "CAN filter references an unselected controller")):
+            with self.subTest(invalid=after):
+                self.assembly.write_text(self.default + self.filters.replace(before, after),
+                                         encoding="utf-8")
+                with self.assertRaisesRegex(gate.ConfigurationError, error):
+                    gate.configure(self.assembly, self.output)
+                self.assertFalse(self.output.exists())
 
 
 class CanExternalAssembly(unittest.TestCase):

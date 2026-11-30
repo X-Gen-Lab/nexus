@@ -1,6 +1,30 @@
 {
   "schema_version": 1,
   "controller_groups": {
+    "rm0041-f100xb-cec": {
+      "controllers": {
+        "CEC": {
+          "kind": "cec",
+          "irq": [
+            "CEC_IRQn"
+          ],
+          "irq_numbers": {
+            "CEC_IRQn": 42
+          },
+          "pins": [
+            "PB8"
+          ],
+          "clock_domain": "apb1"
+        }
+      },
+      "modes": {
+        "CEC": {
+          "modes": [
+            "irq-frames"
+          ]
+        }
+      }
+    },
     "rm0008-f103-md": {
       "controllers": {
         "USART2": {
@@ -189,6 +213,7 @@
             "SPI2_IRQn"
           ],
           "pins": [
+            "PB12",
             "PB13",
             "PB14",
             "PB15"
@@ -220,6 +245,7 @@
           "modes": [
             "irq-messages",
             "irq-write-messages",
+            "dma-write-messages",
             "poll-messages"
           ],
           "interfaces": {
@@ -234,6 +260,7 @@
           "modes": [
             "short-poll",
             "irq-transfer",
+            "irq-frames",
             "dma"
           ]
         },
@@ -427,7 +454,8 @@
         "DAC": {
           "modes": [
             "direct",
-            "triggered"
+            "triggered",
+            "trigger-dma"
           ]
         }
       }
@@ -719,7 +747,10 @@
       "modes": {
         "UART4": {
           "modes": [
-            "irq-byte-event"
+            "irq-byte-event",
+            "dma-tx",
+            "rx-dma-idle",
+            "dma-duplex"
           ]
         }
       }
@@ -838,6 +869,7 @@
           "modes": [
             "device-pma",
             "device-pma-bulk",
+            "device-pma-bulk-notify",
             "device-pma-interrupt"
           ]
         }

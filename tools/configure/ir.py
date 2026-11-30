@@ -9,7 +9,7 @@ from types import MappingProxyType
 from typing import ClassVar, TYPE_CHECKING
 
 from tools.configure import usb_pma
-from tools.configure.usb_pma import PmaEp1Layout, PmaLayout
+from tools.configure.usb_pma import PmaEp1Layout, PmaEp2Layout, PmaLayout
 from tools.configure.resource_graph import ResourceClaimIR, ResourcePlanIR
 from tools.configure.trigger_graph import TriggerPlanIR
 from tools.configure.dma_topology import DmaLaneIR, DmaTopologyIR
@@ -618,6 +618,11 @@ class UsbPmaEp1DeviceOptions(UsbPmaDeviceOptions):
 
 
 @dataclass(frozen=True)
+class UsbPmaNotifyDeviceOptions(UsbPmaEp1DeviceOptions):
+    ep2_layout: PmaEp2Layout
+
+
+@dataclass(frozen=True)
 class UsbOtgPowerOptions:
     source: str
     present: str
@@ -977,13 +982,19 @@ class ImageOptions:
     memory_window: str | None = None
 
 
+@dataclass(frozen=True)
+class CecOptions:
+    logical_address: int
+    irq: IrqOptions
+
+
 ControllerOptions = (DisplayOptions | ImageOptions | CaptureOptions | AudioOptions | SaiOptions | GpioOptions | BlockOptions | FlashOptions | PinStateOptions | UartOptions | SpiOptions | I2cOptions | I2cTargetOptions |
                      ExtiOptions | ExtiHardwareOptions | PvdOptions | PvdEventsOptions | PwmOptions | PwmGroupOptions | TimerWaveformOptions | EncoderOptions | AdcOptions | DacOptions | CanOptions |
                      UsbDeviceOptions | UsbPmaDeviceOptions | UsbPmaEp1DeviceOptions | UsbHostOptions | EthernetOptions | EthernetFramesOptions |
                      TimerCaptureOptions |
                      AdvancedPwmOptions | PwmAdcOptions | PwmAdcLoopOptions | PowerStageOptions | CanFdOptions |
                      AdcGroupOptions | LptimOptions | RtcOptions | ExternalBusOptions |
-                     WindowWatchdogOptions | CryptoOptions | NoOptions)
+                     WindowWatchdogOptions | CryptoOptions | CecOptions | NoOptions)
 
 
 def mode_options(values):
@@ -1004,6 +1015,10 @@ def mode_options(values):
     irq = (IrqOptions(values["irq_priority"], values.get("calls_os", False),
                       values.get("irq_probe", False))
            if "irq_priority" in values else None)
+    if kind == "cec":
+        if irq is None:
+            raise ValueError("CEC requires an explicit IRQ policy")
+        return CecOptions(values["logical_address"], irq)
     if kind in {"cipher", "hash"}:
         if irq is None:
             raise ValueError("Crypto transport requires an explicit IRQ policy")
@@ -1101,9 +1116,12 @@ def mode_options(values):
                           values["fifo_order"])
     if kind == "usb_device":
         if values["mode"] in usb_pma.EP1_TRANSFERS:
-            return UsbPmaEp1DeviceOptions(values["event_capacity"],
+            options = (values["event_capacity"],
                 values["clock_timeout_us"], irq, values["pma_layout"], False,
                 values["ep1_layout"], usb_pma.EP1_TRANSFERS[values["mode"]])
+            if values["mode"] == usb_pma.NOTIFY:
+                return UsbPmaNotifyDeviceOptions(*options, values["ep2_layout"])
+            return UsbPmaEp1DeviceOptions(*options)
         if values["mode"] == usb_pma.MODE:
             return UsbPmaDeviceOptions(values["event_capacity"],
                 values["clock_timeout_us"], irq, values["pma_layout"],

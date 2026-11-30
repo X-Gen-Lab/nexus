@@ -37,6 +37,7 @@ static const nx_timebase_registers_t s_registers = {
     .timer_compare = NX_TIMER_COMPARE,
     .compare_flag = NX_COMPARE_FLAG,
     .compare_interrupt = NX_COMPARE_INTERRUPT,
+    .counter_mask = UINT32_MAX,
     .cycles_per_us = configCPU_CLOCK_HZ / 1000000u,
     .full_reload = configCPU_CLOCK_HZ / configTICK_RATE_HZ - 1u,
     .now_us = clock_now,

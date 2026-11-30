@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 from tools.configure import configure as gate, selected_contracts
+from tools.configure.generation import bindings
 
 
 FIXTURE = gate.ROOT / 'tests/integration/assemblies/stm32f1_sdio'
@@ -43,6 +44,43 @@ class F103zeSdioConfigurationTests(unittest.TestCase):
              capability.max_transfer_units, capability.buffer_alignment,
              capability.dma_engines, capability.physical_qualified),
             ('sdio-cmd53-write-poll', ('POLLING',), 1, 32, 4, (), False))
+
+    def test_function_block_cap_reaches_the_typed_provider(self):
+        fixtures = FIXTURE.parent / 'stm32f1_sdio_io'
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory) / 'function.toml'
+            for name, blocks, max_bytes in (
+                    ('read', 1, 512), ('read', 3, 1536),
+                    ('read', 511, 65536), ('write', 8, 32)):
+                with self.subTest(name=name, blocks=blocks):
+                    authored = (fixtures / f'ze-1bit-{name}.toml').read_text()
+                    profile.write_text(authored.replace(
+                        'board_package = "board"',
+                        f'board_package = "{fixtures / "board"}"').replace(
+                        'max_blocks = 1', f'max_blocks = {blocks}'))
+                    result = gate.resolve_ir(profile)
+                    controller, = result.controllers
+                    self.assertEqual(controller.options.max_blocks, blocks)
+                    capability, = selected_contracts.for_configuration(result)
+                    self.assertEqual(capability.max_transfer_units, max_bytes)
+                    self.assertIn(
+                        'nx_stm32f1_sdio_function_payload_prepare'
+                        f'(&s_nx_port_media, {blocks}u)', bindings.emit(result)[1])
+
+    def test_function_block_cap_refuses_control_and_direction_overflow(self):
+        fixtures = FIXTURE.parent / 'stm32f1_sdio_io'
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory) / 'function.toml'
+            for suffix, blocks in (('', 2), ('-read', 0), ('-read', 512),
+                                   ('-write', 9)):
+                with self.subTest(suffix=suffix, blocks=blocks):
+                    authored = (fixtures / f'ze-1bit{suffix}.toml').read_text()
+                    profile.write_text(authored.replace(
+                        'board_package = "board"',
+                        f'board_package = "{fixtures / "board"}"').replace(
+                        'max_blocks = 1', f'max_blocks = {blocks}'))
+                    with self.assertRaisesRegex(gate.ConfigurationError, 'max_blocks'):
+                        gate.resolve_ir(profile)
 
     def test_mmc_declares_a_distinct_finite_one_bit_route(self):
         result = gate.resolve_ir(FIXTURE / 'ze-mmc-1bit.toml')

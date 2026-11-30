@@ -583,6 +583,7 @@ _MODE_TRAITS = MappingProxyType({
     ("usb_device", "device-fs"): ModeTraits(irq=True),
     ("usb_device", "device-pma"): ModeTraits(irq=True),
     ("usb_device", "device-pma-bulk"): ModeTraits(irq=True),
+    ("usb_device", "device-pma-bulk-notify"): ModeTraits(irq=True),
     ("usb_device", "device-pma-interrupt"): ModeTraits(irq=True),
     ("usb_device", "otg-fs"): ModeTraits(irq=True),
     ("usb_device", "otg-hs-fs"): ModeTraits(irq=True),
@@ -596,6 +597,7 @@ _MODE_TRAITS = MappingProxyType({
     ("can", "classic-irq"): ModeTraits(irq=True),
     ("can", "classic-poll"): ModeTraits(),
     ("can", "classic-poll-normal"): ModeTraits(),
+    ("cec", "irq-frames"): ModeTraits(irq=True),
     ("gpio", "input"): ModeTraits(),
     ("gpio", "output"): ModeTraits(),
     ("gpio", "named-states"): ModeTraits(),
@@ -635,6 +637,8 @@ _MODE_TRAITS = MappingProxyType({
     ("i2c", "poll-messages"): ModeTraits(polling=True),
     ("i2c", "irq-messages"): ModeTraits(irq=True),
     ("i2c", "irq-write-messages"): ModeTraits(irq=True, write_only=True),
+    ("i2c", "dma-write-messages"): ModeTraits(
+        irq=True, tx_dma=True, write_only=True),
     ("i2c", "dma-messages"): ModeTraits(
         irq=True, tx_dma=True, rx_dma=True),
     ("flash", "poll-byte"): ModeTraits(polling=True),

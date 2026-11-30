@@ -125,6 +125,44 @@ class UsbPmaConfigurationTests(unittest.TestCase):
         self.assertNotIn("nx_factory_usb_profile", public)
         self.assertNotIn("fifo_words", code)
 
+    def test_cdc_profile_adds_only_one_interrupt_in_to_the_bulk_pair(self):
+        fixture = FIXTURE / "f103rb-cdc-acm.toml"
+        ir = gate.resolve_ir(fixture)
+        self.assertEqual({(item.options.number, item.options.direction,
+                           item.options.transfer, item.options.max_packet)
+                          for item in ir.devices},
+                         {(0, "in", "control", 64), (0, "out", "control", 64),
+                          (1, "in", "bulk", 64), (1, "out", "bulk", 64),
+                          (2, "in", "interrupt", 8)})
+        self.assertIn("memory:usb-can-pma", {claim.key for claim in ir.claims})
+        self.assertFalse(ir.physical_qualified)
+        out = self.directory / "cdc"
+        gate.configure(fixture, out)
+        public = (out / "nexus_factory.h").read_text()
+        code = (out / "bindings.c").read_text()
+        self.assertIn("nx_factory_usb_activation", public)
+        self.assertIn("nx_factory_usb_profile", public)
+        self.assertIn("NX_USB_ENDPOINT_ID_NOTIFICATION", public)
+        self.assertIn("NX_USB_PROFILE_PACKET_MEMORY", code)
+        self.assertIn("NX_USB_PROFILE_INTERRUPT", code)
+        self.assertIn(".ep2_layout = { .tx_address = 320u, .tx_capacity = 8u }", code)
+
+    def test_cdc_notification_requires_the_exact_selected_profile(self):
+        content = (FIXTURE / "f103rb-cdc-acm.toml").read_text().replace(
+            'board_package = "rb-board"',
+            'board_package = ' + json.dumps(str(FIXTURE / "rb-board")))
+        prefix, notification = content.split("[usb_endpoint.notification]", 1)
+        for edited in (prefix,
+                       content.replace("device-pma-bulk-notify", "device-pma-bulk"),
+                       prefix + "[usb_endpoint.notification]" +
+                       notification.replace('direction = "in"', 'direction = "out"'),
+                       content.replace('components = ["st-usb-device"]', 'components = []'),
+                       content.replace("max_packet = 8", "max_packet = 16")):
+            with self.subTest(assembly=edited):
+                self.assembly.write_text(edited)
+                with self.assertRaises(ValueError):
+                    gate.resolve_ir(self.assembly)
+
     def test_rejects_partial_wrong_width_and_wrong_type_bulk_selection(self):
         content = (FIXTURE / "f103rb-bulk.toml").read_text().replace(
             'board_package = "rb-board"',

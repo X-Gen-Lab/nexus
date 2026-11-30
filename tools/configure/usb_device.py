@@ -125,7 +125,7 @@ def endpoint(device, controller=None):
     if device["driver"] != "usb-fs-endpoint":
         fail("USB endpoint has no maintained FS packet provider")
     if controller is not None and controller["mode"] in usb_pma.MODES:
-        return usb_pma.endpoint(device, controller["mode"])
+        return usb_pma.endpoint(device, controller)
     mode = usb_otg.device_mode(controller["mode"]) if controller is not None else "device-fs"
     hs = mode in {"device-hs-fs", "device-hs-ulpi"}
     ulpi = mode == "device-hs-ulpi"

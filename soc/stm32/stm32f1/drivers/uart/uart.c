@@ -324,8 +324,7 @@ nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
 #ifdef NEXUS_STM32F1_UART4
     if (fourth &&
         (config->irq != UART4_IRQn || config->clock_hz != UART_CLOCK_HZ ||
-         config->wire != NX_STM32F1_UART_WIRE_NONE ||
-         config->profile == NX_UART_RX_BLOCKS)) {
+         config->wire != NX_STM32F1_UART_WIRE_NONE)) {
         return NX_ERROR_INVALID;
     }
 #endif
@@ -387,9 +386,9 @@ nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
 #if defined(NEXUS_STM32F1_UART_DUPLEX)
         const bool tx_valid = config->tx_registers == NULL
                                   ? config->tx_pin == 0U
-                                  : config->registers == USART2 &&
-                                        config->tx_registers == GPIOA &&
-                                        config->tx_pin == 2U;
+                                  : !first && !third && !fifth &&
+                                        config->tx_registers == bank &&
+                                        config->tx_pin == tx;
 #else
         const bool tx_valid =
             config->tx_registers == NULL && config->tx_pin == 0U;

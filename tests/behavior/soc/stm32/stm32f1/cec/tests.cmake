@@ -7,7 +7,7 @@ nexus_google_test(
         "${f1_dir}/drivers/cec/cec.c"
         "${f1_dir}/drivers/gpio/gpio.c"
     INCLUDES "${f1_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOGPIO
+    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOCEC Nexus::IOGPIO
 )
 nexus_use_cmsis_core(stm32f100_cec_contracts)
 target_include_directories(

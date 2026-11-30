@@ -31,6 +31,21 @@ AFIO 重映射位。两个端口具有独立 IRQ、GPIO 和静态接收存储。
 SDIO_D2 在一位总线模式也有冲突。配置要求 UART4 和 SDIO 独占 PC10。实板
 接线、电气与实际波特率尚未验证。
 
+### UART4 有限 DMA
+
+同一路线支持 HSI8、8N1 的有限发送、接收和同时收发。`dma-tx` 保留 IRQ
+接收并经 DMA2 通道 5 发送，结算等待 UART4 的 TC。`rx-dma-idle` 或 `dma-duplex`
+由 DMA2 通道 3 接收至调用者的流块，观察到 IDLE、满块或显式停止后撤回硬件借用。
+ES0340 §2.10.2 的时钟偏差可能造成漏报 IDLE。
+
+- 发送参考 [f103ze-uart4-dma-tx.toml](f103ze-uart4-dma-tx.toml)
+- 接收参考 [f103ze-uart4-rx-dma.toml](../stm32f1_uart_rx_dma/f103ze-uart4-rx-dma.toml)
+- 双工参考 [f103ze-uart4-duplex.toml](../stm32f1_uart_rx_dma/f103ze-uart4-duplex.toml)
+
+发送独占 DMA2 通道 4／5 共用 IRQ59，并且只清除通道 5 的事件。接收占用 IRQ58。
+只接收时仍保留 PC10 的租约，UART4 关闭发送并保持该引脚的 GPIO 配置。
+三种 DMA 装配均排斥 SDIO。模型和 ARM 链接覆盖软件行为，实板时序待验证。
+
 ## F103ZE UART5 软件接线参考
 
 `f103ze-uart5.toml` 复用同一应用装配 UART5 和 USART2。UART5 使用 APB1、

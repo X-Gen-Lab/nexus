@@ -1,6 +1,6 @@
 /**
  * \file            uart_duplex.h
- * \brief           Private F103 USART2 concurrent finite DMA composition.
+ * \brief           Private F103 UART concurrent finite DMA composition.
  * \author          Nexus Team
  */
 #ifndef NEXUS_STM32F1_UART_DUPLEX_H

@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "spi",
+      "mode": "irq-frames",
+      "controllers": [
+        "SPI2"
+      ],
+      "implementation": "spi_frames",
+      "headers": [
+        "drivers/spi/spi_frames.h"
+      ],
+      "limits": {
+        "max_hz": [
+          100000,
+          100000
+        ],
+        "irq_priority": [
+          5,
+          5
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_stm32f1_spi_frames_t",
+        "ops": "nx_stm32f1_spi_frames_ops",
+        "declarations": [
+          {
+            "role": "config",
+            "type": "nx_stm32f1_spi_frames_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "registers",
+                  {
+                    "source": "item.controller",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "gpio",
+                  {
+                    "source": "selected.named_pads.nss.registers",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "clock_hz",
+                  {
+                    "source": "selected.clock_hz",
+                    "as": "u32"
+                  }
+                ],
+                [
+                  "maximum_hz",
+                  {
+                    "source": "item.options.max_hz",
+                    "as": "u32"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "selected.irq.priority",
+                    "as": "u32"
+                  }
+                ],
+                [
+                  "wire",
+                  {
+                    "record": [
+                      [
+                        "role",
+                        {
+                          "symbol": "NX_SPI_FRAMES_SLAVE"
+                        }
+                      ],
+                      [
+                        "lines",
+                        {
+                          "symbol": "NX_SPI_FRAMES_TWO_LINE"
+                        }
+                      ],
+                      [
+                        "format",
+                        {
+                          "symbol": "NX_SPI_FRAMES_MOTOROLA"
+                        }
+                      ],
+                      [
+                        "irq_latency_us",
+                        {
+                          "source": "item.options.frames.irq_latency_us",
+                          "as": "u32"
+                        }
+                      ],
+                      [
+                        "word_bits",
+                        {
+                          "source": "item.options.frames.word_bits",
+                          "as": "u32"
+                        }
+                      ],
+                      [
+                        "mode",
+                        {
+                          "source": "item.options.frames.mode",
+                          "as": "u32"
+                        }
+                      ],
+                      [
+                        "lsb_first",
+                        {
+                          "source": "item.options.frames.lsb_first",
+                          "as": "bool"
+                        }
+                      ],
+                      [
+                        "dummy",
+                        {
+                          "source": "item.options.frames.dummy",
+                          "as": "u32"
+                        }
+                      ]
+                    ]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_stm32f1_spi_frames_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "config",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_stm32f1_spi_frames_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_spi_frames_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 1,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_stm32f1_spi_frames_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

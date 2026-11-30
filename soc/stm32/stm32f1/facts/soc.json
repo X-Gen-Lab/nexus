@@ -1492,6 +1492,11 @@
   "device_profiles": {
     "stm32f103-md": {
       "part_prefix": "STM32F103",
+      "can_domain": {
+        "primary": "CAN1",
+        "controllers": ["CAN1"],
+        "filter_banks": 14
+      },
       "controller_groups": [
         "gpioa-basic",
         "rm0008-f103-md",
@@ -1549,6 +1554,7 @@
         "usart2-default-irq",
         "dac-direct",
         "rm0041-f100xb-pwm",
+        "rm0041-f100xb-cec",
         "fpec-main-flash",
         "rm0041-f100xb-gpioc-user-leds"
       ],

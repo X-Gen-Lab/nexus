@@ -36,6 +36,39 @@ target_compile_definitions(
     PRIVATE NEXUS_ARCH_SLEEP_MODEL=1
 )
 nexus_f1_system_contract(
+    nexus_stm32f103_tickless_test
+    STM32F103xB
+    TEST_F1_TICKLESS=1
+    NX_STM32F1_TIMEBASE_LOWPOWER=1
+    NX_TEST_OS_CORE_HZ=72000000U
+    NEXUS_CLOCK_SOURCE_HSE=1
+    NEXUS_CLOCK_HSE_BYPASS=1
+    NEXUS_CLOCK_APB1_HZ=36000000U
+    NEXUS_CLOCK_APB2_HZ=72000000U
+    NEXUS_CLOCK_APB1_TIMER_HZ=72000000U
+    NEXUS_CLOCK_FLASH_WAIT_STATES=2U
+)
+target_sources(
+    nexus_stm32f103_tickless_test
+    PRIVATE
+        "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1/system/timebase_lowpower.c"
+        "${NEXUS_SOURCE_DIR}/os/freertos/timebase_lowpower.c"
+)
+target_include_directories(
+    nexus_stm32f103_tickless_test
+    PRIVATE
+        "${nexus_google_root}/os/timebase_soc_profile"
+        "${NEXUS_SOURCE_DIR}/os/freertos/include"
+        "${NEXUS_SOURCE_DIR}/os/freertos/private"
+)
+target_include_directories(
+    nexus_stm32f103_tickless_test
+    SYSTEM
+    PRIVATE
+        "${NEXUS_SOURCE_DIR}/ext/freertos/include"
+        "${NEXUS_SOURCE_DIR}/ext/freertos/portable/ThirdParty/GCC/Posix"
+)
+nexus_f1_system_contract(
     nexus_stm32f1_hse72_test
     STM32F103xB
     NEXUS_CLOCK_SOURCE_HSE=1

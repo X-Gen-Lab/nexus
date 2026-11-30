@@ -17,6 +17,16 @@ if("irq-transfer" IN_LIST f1_spi)
         PRIVATE "${CMAKE_CURRENT_LIST_DIR}/spi_irq.c"
     )
 endif()
+if("irq-frames" IN_LIST f1_spi)
+    if(NOT NEXUS_EXACT_PART STREQUAL "STM32F103RBT6")
+        message(FATAL_ERROR "SPI2 target frames require exact F103RB")
+    endif()
+    target_sources(
+        nexus_soc_stm32f1
+        PRIVATE "${CMAKE_CURRENT_LIST_DIR}/spi_frames.c"
+    )
+    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOSPI)
+endif()
 if("dma" IN_LIST f1_spi)
     target_sources(
         nexus_soc_stm32f1

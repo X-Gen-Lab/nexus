@@ -107,5 +107,16 @@ Packet Memory，FIFO 字段均为零。纯 PMA 装配无需该 profile 和 ST �
 私有 vendor class 仅实现单包 Bulk 回显。描述符声明 EP1 IN／OUT，class
 在 SET_CONFIGURATION 的 STATUS IN 确认后才开始接收。Native 模型让实际
 Core 和实际 F103 PMA 驱动一起完成地址提交、配置描述符、短包回显和复位排空。
-VID/PID 留空供软件验证。CDC ACM 需要额外 EP2 IN 和专用 class 存储，实物
-枚举、吞吐和主机驱动兼容性仍需验证。
+VID/PID 留空供软件验证。实物枚举、吞吐和主机驱动兼容性仍需验证。
+
+### F103RB CDC ACM
+
+`device-pma-bulk-notify` 保留 EP1 的 64 字节 Bulk IN／OUT，并提供 8 字节
+EP2 Interrupt IN（`0x82`）。EP2 使用 BTABLE 第 2 行和 PMA 320–327 字节。
+端点在 SET_CONFIGURATION 的 STATUS IN 前可进入 NAK，确认后才接受数据。
+EP1 与 EP2 按各自的 CTR 结算，复位和停止等待两行都撤回。
+
+软件参考复用锁定的 ST CDC ACM 类和静态存储。Native 模型验证 SerialState 的
+8 字节加 2 字节分包以及 Bulk 回显。装配要求 F103RB、自供电外接载板和
+ST Device Core。实物枚举与主机互通状态为 `not_executed`。
+[f103rb-cdc-acm.toml](f103rb-cdc-acm.toml)

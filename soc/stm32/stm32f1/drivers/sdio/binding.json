@@ -4,6 +4,12 @@
     {
       "kind": "block",
       "mode": "sdio-cmd52-poll",
+      "limits": {
+        "max_blocks": [
+          1,
+          1
+        ]
+      },
       "controllers": [
         "SDIO"
       ],
@@ -66,6 +72,12 @@
     {
       "kind": "block",
       "mode": "sdio-cmd53-read-poll",
+      "limits": {
+        "max_blocks": [
+          1,
+          511
+        ]
+      },
       "controllers": [
         "SDIO"
       ],
@@ -102,11 +114,14 @@
         ],
         "calls": {
           "prepare": {
-            "function": "nx_stm32f1_sdio_block_prepare",
+            "function": "nx_stm32f1_sdio_function_payload_prepare",
             "args": [
               {
                 "ref": "port",
                 "as": "address"
+              },
+              {
+                "source": "item.options.max_blocks"
               }
             ]
           },
@@ -128,6 +143,12 @@
     {
       "kind": "block",
       "mode": "sdio-cmd53-write-poll",
+      "limits": {
+        "max_blocks": [
+          1,
+          8
+        ]
+      },
       "controllers": [
         "SDIO"
       ],
@@ -164,11 +185,14 @@
         ],
         "calls": {
           "prepare": {
-            "function": "nx_stm32f1_sdio_block_prepare",
+            "function": "nx_stm32f1_sdio_function_payload_prepare",
             "args": [
               {
                 "ref": "port",
                 "as": "address"
+              },
+              {
+                "source": "item.options.max_blocks"
               }
             ]
           },

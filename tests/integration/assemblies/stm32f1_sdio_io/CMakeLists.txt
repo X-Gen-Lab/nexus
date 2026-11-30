@@ -19,21 +19,31 @@ nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
 nexus_add_firmware(nexus_f103ze_sdio_io_consumer SOURCES main.c)
 nexus_target_warnings(nexus_f103ze_sdio_io_consumer STRICT)
 nexus_controller_modes(block_modes block)
+get_target_property(fixture_config Nexus::Platform NEXUS_CONFIG_DIR)
 if("sdio-cmd53-read-poll" IN_LIST block_modes)
-    target_compile_definitions(
-        nexus_f103ze_sdio_io_consumer
-        PRIVATE FIXTURE_MAX_BLOCK_BYTES=512U
-    )
+    set(fixture_max_block_bytes 512)
 elseif("sdio-cmd53-write-poll" IN_LIST block_modes)
+    set(fixture_max_block_bytes 32)
+endif()
+if(DEFINED fixture_max_block_bytes)
+    file(READ "${fixture_config}/resolved.json" fixture_resolved)
+    string(
+        JSON fixture_max_blocks
+        GET "${fixture_resolved}"
+        controllers
+        0
+        max_blocks
+    )
     target_compile_definitions(
         nexus_f103ze_sdio_io_consumer
-        PRIVATE FIXTURE_MAX_BLOCK_BYTES=32U
+        PRIVATE
+            FIXTURE_MAX_BLOCK_BYTES=${fixture_max_block_bytes}U
+            FIXTURE_MAX_BLOCKS=${fixture_max_blocks}U
     )
 endif()
 
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
 get_target_property(fixture_source Nexus::Config NEXUS_SOURCE_DIR)
-get_target_property(fixture_config Nexus::Platform NEXUS_CONFIG_DIR)
 set(retention_check "${fixture_source}/tools/measurement/retention.py")
 set(retention_report "${CMAKE_CURRENT_BINARY_DIR}/bin/provider-retention.json")
 set_property(

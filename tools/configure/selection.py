@@ -46,6 +46,8 @@ def validate_selection(selection, route, provider, ram_size, *, clock=None,
     unknown = selection.keys() - {"id", "binding", "mode"} - fields
     if contract is None or unknown:
         fail(f"Unsupported {kind} configuration fields: {sorted(unknown)}")
+    if kind == "block" and "max_blocks" not in selection:
+        fail("Block configuration requires explicit max_blocks")
     electrical = {"pull", "output_type"} & selection.keys()
     if kind != "block" and "speed" in selection:
         electrical.add("speed")
@@ -94,6 +96,12 @@ def validate_selection(selection, route, provider, ram_size, *, clock=None,
         selected_clock = provider.controller_clock_domain(plan, route["controller"])
         can.validate_selection(selection, provider, ram_size,
                                clock_hz=selected_clock.nominal_hz)
+    elif kind == "cec":
+        integer(selection.get("logical_address"), 0, 14, "CEC logical address")
+        if "irq_priority" not in selection:
+            fail("CEC requires an explicit IRQ priority")
+        if selection.get("calls_os", False):
+            fail("CEC IRQ cannot call the OS")
     elif kind == "uart":
         from tools.configure import uart_formats
         uart_formats.validate_selection(selection, route, provider, ram_size)
@@ -213,6 +221,8 @@ def normalize_controller(selection, route, binding, hardware, provider, *,
         result["pma_layout"] = policy.layout
         if mode in usb_pma.EP1_TRANSFERS:
             result["ep1_layout"] = policy.ep1_layout
+        if mode == usb_pma.NOTIFY:
+            result["ep2_layout"] = policy.ep2_layout
     if route["kind"] == "flash" and hasattr(provider, "binding"):
         limits = provider.binding("flash", mode, route["controller"]).limits
         bounds = limits.get("route_supply_mv")

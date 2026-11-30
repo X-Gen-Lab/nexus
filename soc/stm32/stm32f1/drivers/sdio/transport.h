@@ -87,17 +87,16 @@ nx_result_t nx_stm32f1_sdio_read_ext_csd(nx_stm32f1_sdio_t* host, void* data,
 bool nx_stm32f1_sdio_function_idle(const nx_stm32f1_sdio_t* host);
 #endif
 #if defined(NX_STM32F1_SDIO_FUNCTION_READ)
-/** \brief Arm one receive block, then issue CMD53 and validate R5. */
-nx_result_t nx_stm32f1_sdio_function_begin_read(nx_stm32f1_sdio_t* host,
-                                                uint32_t argument,
-                                                uint16_t bytes,
-                                                bool* abort_pending,
-                                                nx_time_us_t deadline);
+/** \brief Arm finite receive blocks, then issue one CMD53 and validate R5. */
+nx_result_t
+nx_stm32f1_sdio_function_begin_read(nx_stm32f1_sdio_t* host, uint32_t argument,
+                                    uint16_t unit_bytes, uint32_t bytes,
+                                    bool* abort_pending, nx_time_us_t deadline);
 /** \brief Consume at most eight FIFO words, returning BUSY while in progress.
  */
 nx_result_t nx_stm32f1_sdio_function_read_step(nx_stm32f1_sdio_t* host,
-                                               uint8_t* buffer, uint16_t bytes,
-                                               uint16_t* copied,
+                                               uint8_t* buffer, uint32_t bytes,
+                                               uint32_t* copied,
                                                nx_time_us_t deadline);
 #endif
 
@@ -105,14 +104,18 @@ nx_result_t nx_stm32f1_sdio_function_read_step(nx_stm32f1_sdio_t* host,
 enum { NX_STM32F1_SDIO_FUNCTION_WRITE_MAX = 32U };
 
 /** \brief Verify R5 before queueing a complete one-bit FIFO-sized write. */
-nx_result_t nx_stm32f1_sdio_function_begin_write(
-    nx_stm32f1_sdio_t* host, uint32_t argument, const uint8_t* data,
-    uint16_t bytes, bool* abort_pending, nx_time_us_t deadline);
+nx_result_t
+nx_stm32f1_sdio_function_begin_write(nx_stm32f1_sdio_t* host, uint32_t argument,
+                                     const uint8_t* data, uint16_t unit_bytes,
+                                     uint32_t bytes, bool* abort_pending,
+                                     nx_time_us_t deadline);
 /** \brief Wait for card CRC and end of busy, then withdraw the data path. */
 nx_result_t nx_stm32f1_sdio_function_write_step(nx_stm32f1_sdio_t* host,
                                                 nx_time_us_t deadline);
 /** \brief Observe the owned socket DAT0 pin after write or abort. */
 bool nx_stm32f1_sdio_function_data_idle(void);
+/** \brief Check that stopping the DPSM will leave no active write block. */
+bool nx_stm32f1_sdio_function_write_withdrawable(void);
 #endif
 
 /** \brief Send one 512-byte CMD24 transfer with a positive card CRC token.

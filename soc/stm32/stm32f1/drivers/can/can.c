@@ -38,6 +38,25 @@ _Static_assert(NEXUS_CLOCK_APB1_HZ == 8000000U,
 _Static_assert(USB_HP_CAN1_TX_IRQn == 19 && USB_LP_CAN1_RX0_IRQn == 20 &&
                    CAN1_RX1_IRQn == 21 && CAN1_SCE_IRQn == 22,
                "Exact F103 CAN1/USB vector ownership");
+#if defined(NX_STM32F1_CAN_FILTERS)
+_Static_assert(sizeof(CAN1->sFilterRegister) /
+                           sizeof(CAN1->sFilterRegister[0]) ==
+                       NX_CAN_SINGLE_BANKS &&
+                   offsetof(CAN_TypeDef, FMR) == 0x200U &&
+                   offsetof(CAN_TypeDef, FM1R) == 0x204U &&
+                   offsetof(CAN_TypeDef, FS1R) == 0x20CU &&
+                   offsetof(CAN_TypeDef, FFA1R) == 0x214U &&
+                   offsetof(CAN_TypeDef, FA1R) == 0x21CU &&
+                   offsetof(CAN_TypeDef, sFilterRegister) == 0x240U &&
+                   sizeof(CAN_FilterRegister_TypeDef) == 8U,
+               "Exact F103 CAN1 filter block layout");
+_Static_assert(CAN_RF0R_FMP0 == CAN_RF1R_FMP1 &&
+                   CAN_RF0R_FOVR0 == CAN_RF1R_FOVR1 &&
+                   CAN_RF0R_RFOM0 == CAN_RF1R_RFOM1 &&
+                   CAN_RDT0R_FMI == CAN_RDT1R_FMI &&
+                   CAN_RDT0R_DLC == CAN_RDT1R_DLC,
+               "Both F103 CAN1 FIFOs use the same status and property bits");
+#endif
 
 #define CAN_TIMING_FIELDS                                                      \
     (CAN_BTR_SILM | CAN_BTR_LBKM | CAN_BTR_TS1 | CAN_BTR_TS2 | CAN_BTR_SJW |   \
@@ -80,6 +99,20 @@ static bool overlap(const void* left, size_t left_size, const void* right,
     return a < b + right_size && b < a + left_size;
 }
 
+static bool owner_overlap(const nx_stm32f1_can_t* port, const void* object,
+                          size_t bytes) {
+#if defined(NX_STM32F1_CAN_FILTERS)
+    const nx_can_filter_domain_t* domain = port->filter_domain;
+    if (domain != NULL &&
+        (overlap(object, bytes, domain, sizeof(*domain)) ||
+         (domain->filter_count != 0U &&
+          overlap(object, bytes, domain->filters,
+                  domain->filter_count * sizeof(*domain->filters)))))
+        return true;
+#endif
+    return overlap(object, bytes, port, sizeof(*port));
+}
+
 static bool usb_idle(void) {
     return (RCC->APB1ENR & RCC_APB1ENR_USBEN) == 0U &&
            (RCC->APB1RSTR & RCC_APB1RSTR_USBRST) == 0U;
@@ -101,14 +134,24 @@ static bool vectors_idle(void) {
     return true;
 }
 
-static bool peers_idle(void) {
+static bool owns_fifo1(const nx_stm32f1_can_t* port) {
+#if defined(NX_STM32F1_CAN_FILTERS)
+    return port != NULL && port->filter_domain != NULL;
+#else
+    (void)port;
+    return false;
+#endif
+}
+
+static bool peers_idle(const nx_stm32f1_can_t* port) {
     return (CAN1->TSR & (CAN_TX_PEERS | CAN_TSR_RQCP1 | CAN_TSR_RQCP2)) ==
                CAN_TX_PEERS &&
-           (CAN1->RF1R & (CAN_RF1R_FMP1 | CAN_RF1R_FOVR1)) == 0U;
+           (owns_fifo1(port) ||
+            (CAN1->RF1R & (CAN_RF1R_FMP1 | CAN_RF1R_FOVR1)) == 0U);
 }
 
 static bool cold_idle(void) {
-    return peers_idle() && CAN1->IER == 0U && CAN1->FA1R == 0U &&
+    return peers_idle(NULL) && CAN1->IER == 0U && CAN1->FA1R == 0U &&
            (CAN1->MCR & CAN_CONTROL) == CAN_MCR_SLEEP &&
            (CAN1->TSR & (CAN_TSR_TME0 | CAN_TSR_RQCP0)) == CAN_TSR_TME0 &&
            (CAN1->RF0R & CAN_RX_WORK) == 0U;
@@ -129,11 +172,30 @@ static bool wait_mode(uint32_t state) {
     return false;
 }
 
-nx_result_t nx_stm32f1_can_admit(const nx_stm32f1_can_t* port) {
+nx_result_t nx_stm32f1_can_admit(const nx_stm32f1_can_t* port,
+                                 const struct nx_can_filter_domain* domain) {
     if (!nx_stm32f1_cold_context())
         return NX_ERROR_CONTEXT;
     if (!storage(port, sizeof(*port), _Alignof(nx_stm32f1_can_t)))
         return NX_ERROR_INVALID;
+#if defined(NX_STM32F1_CAN_FILTERS)
+    if (domain != NULL) {
+        if (!storage(domain, sizeof(*domain),
+                     _Alignof(nx_can_filter_domain_t)) ||
+            overlap(port, sizeof(*port), domain, sizeof(*domain)) ||
+            domain->primary != (uintptr_t)CAN1 ||
+            domain->clock_enable != &RCC->APB1ENR ||
+            domain->primary_clock_mask != RCC_APB1ENR_CAN1EN ||
+            domain->secondary_clock_mask != 0U ||
+            !nx_can_filter_domain_valid(domain))
+            return NX_ERROR_INVALID;
+        if (domain->configured || domain->retained || domain->active_mask != 0U)
+            return NX_ERROR_BUSY;
+    }
+#else
+    if (domain != NULL)
+        return NX_ERROR_INVALID;
+#endif
     if (port->effects != 0U || port->tx != NULL || gate_on() || !usb_idle() ||
         (RCC->APB1RSTR & RCC_APB1RSTR_CAN1RST) != 0U || !vectors_idle())
         return NX_ERROR_BUSY;
@@ -143,27 +205,48 @@ nx_result_t nx_stm32f1_can_admit(const nx_stm32f1_can_t* port) {
 static nx_result_t release_gate(nx_stm32f1_can_t* port) {
     if (!nx_stm32f1_write_masked(&RCC->APB1ENR, RCC_APB1ENR_CAN1EN, 0U))
         return NX_ERROR_IO;
+#if defined(NX_STM32F1_CAN_FILTERS)
+    if (port->filter_domain != NULL) {
+        port->filter_domain->active_mask = 0U;
+        port->filter_domain->configured = false;
+        port->filter_domain->retained = false;
+    }
+#endif
     *port = (nx_stm32f1_can_t){0};
     return NX_SUCCESS;
 }
 
-/** \brief Route one hardware accept-all bank exclusively to FIFO0. */
-static bool configure_filter(void) {
-    return nx_stm32f1_write_masked(&CAN1->FMR, CAN_FMR_FINIT, CAN_FMR_FINIT) &&
-           nx_stm32f1_write_masked(&CAN1->FM1R, CAN_FM1R_FBM0, 0U) &&
-           nx_stm32f1_write_masked(&CAN1->FS1R, CAN_FS1R_FSC0, CAN_FS1R_FSC0) &&
-           nx_stm32f1_write_masked(&CAN1->FFA1R, CAN_FFA1R_FFA0, 0U) &&
-           nx_stm32f1_write_masked(&CAN1->sFilterRegister[0].FR1, UINT32_MAX,
-                                   0U) &&
-           nx_stm32f1_write_masked(&CAN1->sFilterRegister[0].FR2, UINT32_MAX,
-                                   0U) &&
-           nx_stm32f1_write_masked(&CAN1->FA1R, CAN_FA1R_FACT0,
-                                   CAN_FA1R_FACT0) &&
-           nx_stm32f1_write_masked(&CAN1->FMR, CAN_FMR_FINIT, 0U);
+/** \brief Program the owned filter plan while CAN1 is still in INAK. */
+static nx_result_t configure_filter(nx_stm32f1_can_t* port) {
+#if defined(NX_STM32F1_CAN_FILTERS)
+    nx_can_filter_domain_t* domain = port->filter_domain;
+    if (domain != NULL) {
+        const nx_result_t result = nx_can_filter_domain_initialize(domain);
+        if (result == NX_SUCCESS)
+            domain->active_mask = 1U;
+        return result;
+    }
+#else
+    (void)port;
+#endif
+    /* The default assembly routes one accept-all bank to FIFO0. */
+    const bool applied =
+        nx_stm32f1_write_masked(&CAN1->FMR, CAN_FMR_FINIT, CAN_FMR_FINIT) &&
+        nx_stm32f1_write_masked(&CAN1->FM1R, CAN_FM1R_FBM0, 0U) &&
+        nx_stm32f1_write_masked(&CAN1->FS1R, CAN_FS1R_FSC0, CAN_FS1R_FSC0) &&
+        nx_stm32f1_write_masked(&CAN1->FFA1R, CAN_FFA1R_FFA0, 0U) &&
+        nx_stm32f1_write_masked(&CAN1->sFilterRegister[0].FR1, UINT32_MAX,
+                                0U) &&
+        nx_stm32f1_write_masked(&CAN1->sFilterRegister[0].FR2, UINT32_MAX,
+                                0U) &&
+        nx_stm32f1_write_masked(&CAN1->FA1R, CAN_FA1R_FACT0, CAN_FA1R_FACT0) &&
+        nx_stm32f1_write_masked(&CAN1->FMR, CAN_FMR_FINIT, 0U);
+    return applied ? NX_SUCCESS : NX_ERROR_IO;
 }
 
-nx_result_t nx_stm32f1_can_prepare(nx_stm32f1_can_t* port) {
-    const nx_result_t admitted = nx_stm32f1_can_admit(port);
+nx_result_t nx_stm32f1_can_prepare(nx_stm32f1_can_t* port,
+                                   struct nx_can_filter_domain* domain) {
+    const nx_result_t admitted = nx_stm32f1_can_admit(port, domain);
     if (admitted != NX_SUCCESS)
         return admitted;
     if (!nx_stm32f1_write_masked(&RCC->APB1ENR, RCC_APB1ENR_CAN1EN,
@@ -172,15 +255,21 @@ nx_result_t nx_stm32f1_can_prepare(nx_stm32f1_can_t* port) {
     port->effects = GATE;
     if (!usb_idle() || !vectors_idle() || !cold_idle())
         return release_gate(port) == NX_SUCCESS ? NX_ERROR_BUSY : NX_ERROR_IO;
+#if defined(NX_STM32F1_CAN_FILTERS)
+    port->filter_domain = domain;
+#endif
     port->effects |= CONTROLLER;
     if (!nx_stm32f1_write_masked(&CAN1->MCR, CAN_CONTROL,
                                  CAN_MODE | CAN_MCR_INRQ))
         return NX_ERROR_IO;
     if (!wait_mode(CAN_MSR_INAK))
         return NX_ERROR_TIMEOUT;
-    if (!nx_stm32f1_write_masked(&CAN1->BTR, CAN_TIMING_FIELDS, CAN_TIMING) ||
-        !configure_filter() ||
-        !nx_stm32f1_write_masked(&CAN1->MCR, CAN_CONTROL, CAN_MODE))
+    if (!nx_stm32f1_write_masked(&CAN1->BTR, CAN_TIMING_FIELDS, CAN_TIMING))
+        return NX_ERROR_IO;
+    const nx_result_t filters = configure_filter(port);
+    if (filters != NX_SUCCESS)
+        return filters;
+    if (!nx_stm32f1_write_masked(&CAN1->MCR, CAN_CONTROL, CAN_MODE))
         return NX_ERROR_IO;
     if (!wait_mode(0U))
         return NX_ERROR_TIMEOUT;
@@ -262,14 +351,17 @@ static nx_result_t submit(void* context, nx_can_tx_request_t* request) {
     if (!nx_stm32f1_cold_context())
         return NX_ERROR_CONTEXT;
     if (!storage(request, sizeof(*request), _Alignof(nx_can_tx_request_t)) ||
-        overlap(request, sizeof(*request), port, sizeof(*port)) ||
+        owner_overlap(port, request, sizeof(*request)) ||
         !nx_can_frame_valid(&request->frame))
         return NX_ERROR_INVALID;
     if (!running(port) || (port->effects & (CLOSING | BUS_OFF)) != 0U ||
         (CAN1->ESR & CAN_ESR_BOFF) != 0U)
         return NX_ERROR_STATE;
     if (port->tx != NULL ||
-        (!CAN_EXTERNAL && (CAN1->RF0R & CAN_RX_WORK) != 0U) || !peers_idle() ||
+        (!CAN_EXTERNAL &&
+         ((CAN1->RF0R & CAN_RX_WORK) != 0U ||
+          (owns_fifo1(port) && (CAN1->RF1R & CAN_RX_WORK) != 0U))) ||
+        !peers_idle(port) ||
         (CAN1->TSR & (CAN_TSR_TME0 | CAN_TSR_RQCP0)) != CAN_TSR_TME0)
         return NX_ERROR_BUSY;
     const nx_time_us_t now = nx_time_now_us();
@@ -326,10 +418,12 @@ static nx_result_t cancel(void* context, nx_can_tx_request_t* request) {
     return abort_tx(port, NX_ERROR_CANCELLED, now);
 }
 
-static nx_can_event_t receive_value(void) {
-    CAN_FIFOMailBox_TypeDef* box = &CAN1->sFIFOMailBox[0];
+static nx_can_event_t receive_value(const nx_stm32f1_can_t* port,
+                                    unsigned fifo) {
+    CAN_FIFOMailBox_TypeDef* box = &CAN1->sFIFOMailBox[fifo];
     const uint32_t id = box->RIR;
-    const uint8_t raw_dlc = (uint8_t)(box->RDTR & CAN_RDT0R_DLC);
+    const uint32_t properties = box->RDTR;
+    const uint8_t raw_dlc = (uint8_t)(properties & CAN_RDT0R_DLC);
     const bool standard = (id & CAN_RI0R_IDE) == 0U;
     const bool remote = (id & CAN_RI0R_RTR) != 0U;
     nx_can_event_t event = {
@@ -344,6 +438,15 @@ static nx_can_event_t receive_value(void) {
         .kind = NX_CAN_EVENT_FRAME,
         .raw_dlc = raw_dlc,
     };
+#if defined(NX_STM32F1_CAN_FILTERS)
+    event.filter_tag = nx_can_filter_tag(
+        port->filter_domain, 0U, fifo,
+        (uint8_t)((properties & CAN_RDT0R_FMI) >> CAN_RDT0R_FMI_Pos));
+    if (event.filter_tag != 0U)
+        event.flags &= ~(uint32_t)NX_CAN_FILTER_UNKNOWN;
+#else
+    (void)port;
+#endif
     if (!remote) {
         const uint32_t data[] = {box->RDLR, box->RDHR};
         for (unsigned i = 0U; i < event.frame.dlc; ++i)
@@ -361,29 +464,45 @@ static nx_result_t read_events(void* context, nx_can_event_t* events,
         !storage(events, sizeof(*events), _Alignof(nx_can_event_t)) ||
         !storage(count, sizeof(*count), _Alignof(size_t)) ||
         overlap(events, sizeof(*events), count, sizeof(*count)) ||
-        overlap(events, sizeof(*events), port, sizeof(*port)) ||
-        overlap(count, sizeof(*count), port, sizeof(*port)) ||
+        owner_overlap(port, events, sizeof(*events)) ||
+        owner_overlap(port, count, sizeof(*count)) ||
         (port->tx != NULL &&
          (overlap(events, sizeof(*events), port->tx, sizeof(*port->tx)) ||
           overlap(count, sizeof(*count), port->tx, sizeof(*port->tx)))))
         return NX_ERROR_INVALID;
     if (!running(port) || (port->effects & CLOSING) != 0U)
         return NX_ERROR_STATE;
-    const uint32_t status = CAN1->RF0R;
+    unsigned fifo = 0U;
+    volatile uint32_t* status_register = &CAN1->RF0R;
+#if defined(NX_STM32F1_CAN_FILTERS)
+    const bool both = owns_fifo1(port);
+    if (both && port->prefer_fifo1) {
+        fifo = 1U;
+        status_register = &CAN1->RF1R;
+    }
+#endif
+    uint32_t status = *status_register;
+#if defined(NX_STM32F1_CAN_FILTERS)
+    if (both && (status & CAN_RX_WORK) == 0U) {
+        fifo ^= 1U;
+        status_register = fifo == 0U ? &CAN1->RF0R : &CAN1->RF1R;
+        status = *status_register;
+    }
+#endif
     if ((status & CAN_RF0R_FMP0) != 0U) {
-        const nx_can_event_t value = receive_value();
-        NX_STM32F1_WRITE(&CAN1->RF0R, CAN_RF0R_RFOM0);
+        const nx_can_event_t value = receive_value(port, fifo);
+        NX_STM32F1_WRITE(status_register, CAN_RF0R_RFOM0);
         nx_arch_dsb();
         /* Hardware clears RFOM after release. FMP may be replenished by RX. */
-        if ((CAN1->RF0R & CAN_RF0R_RFOM0) != 0U) {
+        if ((*status_register & CAN_RF0R_RFOM0) != 0U) {
             port->effects |= CLOSING;
             return NX_ERROR_IO;
         }
         *events = value;
     } else if ((status & CAN_RF0R_FOVR0) != 0U) {
-        NX_STM32F1_WRITE(&CAN1->RF0R, CAN_RF0R_FOVR0);
+        NX_STM32F1_WRITE(status_register, CAN_RF0R_FOVR0);
         nx_arch_dsb();
-        if ((CAN1->RF0R & CAN_RF0R_FOVR0) != 0U)
+        if ((*status_register & CAN_RF0R_FOVR0) != 0U)
             return NX_ERROR_IO;
         *events = (nx_can_event_t){.timestamp_us = nx_time_now_us(),
                                    .lost = 1U,
@@ -393,6 +512,10 @@ static nx_result_t read_events(void* context, nx_can_event_t* events,
         *count = 0U;
         return NX_ERROR_EMPTY;
     }
+#if defined(NX_STM32F1_CAN_FILTERS)
+    if (both)
+        port->prefer_fifo1 = fifo == 0U;
+#endif
     *count = 1U;
     return NX_SUCCESS;
 }
@@ -410,7 +533,7 @@ static nx_result_t recover(void* context) {
         return NX_ERROR_STATE;
     if (port->tx != NULL || !gate_on() || !usb_idle() || !vectors_idle() ||
         (RCC->APB1RSTR & RCC_APB1RSTR_CAN1RST) != 0U || CAN1->IER != 0U ||
-        !peers_idle() ||
+        !peers_idle(port) ||
         (CAN1->TSR & (CAN_TSR_TME0 | CAN_TSR_RQCP0)) != CAN_TSR_TME0 ||
         (CAN1->sTxMailBox[0].TIR & CAN_TI0R_TXRQ) != 0U)
         return NX_ERROR_BUSY;
@@ -459,7 +582,7 @@ static nx_result_t state(void* context, nx_can_state_t* result) {
     if (!nx_stm32f1_cold_context())
         return NX_ERROR_CONTEXT;
     if (!storage(result, sizeof(*result), _Alignof(nx_can_state_t)) ||
-        overlap(result, sizeof(*result), port, sizeof(*port)) ||
+        owner_overlap(port, result, sizeof(*result)) ||
         (port->tx != NULL &&
          overlap(result, sizeof(*result), port->tx, sizeof(*port->tx))))
         return NX_ERROR_INVALID;
@@ -496,7 +619,7 @@ nx_result_t nx_stm32f1_can_close(nx_stm32f1_can_t* port) {
         return NX_ERROR_BUSY;
     if ((port->effects & RESETTING) == 0U) {
         if ((RCC->APB1RSTR & RCC_APB1RSTR_CAN1RST) != 0U || CAN1->IER != 0U ||
-            !peers_idle())
+            !peers_idle(port))
             return NX_ERROR_BUSY;
         if (port->tx != NULL) {
             (void)observe_tx(port, nx_time_now_us());

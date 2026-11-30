@@ -383,6 +383,12 @@
                         {
                           "source": "item.options.irq.priority"
                         }
+                      ],
+                      [
+                        "wire",
+                        {
+                          "symbol": "NX_STM32F1_UART_WIRE_NONE"
+                        }
                       ]
                     ]
                   }
@@ -629,6 +635,12 @@
                         "profile",
                         {
                           "symbol": "NX_UART_RX_BLOCKS"
+                        }
+                      ],
+                      [
+                        "wire",
+                        {
+                          "symbol": "NX_STM32F1_UART_WIRE_NONE"
                         }
                       ]
                     ]
@@ -1066,7 +1078,8 @@
         "dma"
       ],
       "controllers": [
-        "USART2"
+        "USART2",
+        "UART4"
       ],
       "validator": "nx_stm32f1_uart_duplex_validate"
     }

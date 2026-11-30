@@ -22,6 +22,41 @@ constexpr uintptr_t mmio = 0x40000000U;
 constexpr uintptr_t sram = 0x20000000U;
 constexpr size_t mmio_bytes = 0x24000U;
 constexpr size_t sram_bytes = 0x2000U;
+#if defined(STM32F103xE)
+auto* const uart = UART4;
+auto* const gpio = GPIOC;
+auto* const dma = DMA2;
+auto* const rx_lane = DMA2_Channel3;
+auto* const tx_lane = DMA2_Channel5;
+constexpr auto uart_vector = UART4_IRQn;
+constexpr auto rx_vector = DMA2_Channel3_IRQn;
+constexpr auto tx_vector = DMA2_Channel4_5_IRQn;
+constexpr uint32_t rx_events = DMA_ISR_TCIF3 | DMA_ISR_HTIF3 | DMA_ISR_TEIF3;
+constexpr uint32_t tx_events = DMA_ISR_TCIF5 | DMA_ISR_HTIF5 | DMA_ISR_TEIF5;
+constexpr uint32_t rx_global = DMA_ISR_GIF3;
+constexpr uint32_t tx_global = DMA_ISR_GIF5;
+constexpr uint32_t tx_complete = DMA_ISR_TCIF5;
+constexpr uint8_t tx_pin = 10U;
+constexpr uint8_t rx_pin = 11U;
+#else
+auto* const uart = USART2;
+auto* const gpio = GPIOA;
+auto* const dma = DMA1;
+auto* const rx_lane = DMA1_Channel6;
+#if defined(NEXUS_STM32F1_UART_DUPLEX)
+auto* const tx_lane = DMA1_Channel7;
+constexpr uint32_t tx_complete = DMA_ISR_TCIF7;
+#endif
+constexpr auto uart_vector = USART2_IRQn;
+constexpr auto rx_vector = DMA1_Channel6_IRQn;
+constexpr auto tx_vector = DMA1_Channel7_IRQn;
+constexpr uint32_t rx_events = DMA_ISR_TCIF6 | DMA_ISR_HTIF6 | DMA_ISR_TEIF6;
+constexpr uint32_t tx_events = DMA_ISR_TCIF7 | DMA_ISR_HTIF7 | DMA_ISR_TEIF7;
+constexpr uint32_t rx_global = DMA_ISR_GIF6;
+constexpr uint32_t tx_global = DMA_ISR_GIF7;
+constexpr uint8_t tx_pin = 2U;
+constexpr uint8_t rx_pin = 3U;
+#endif
 struct Vector {
     bool enabled;
     bool pending;
@@ -43,11 +78,8 @@ unsigned status_reads_until_wrap;
 #endif
 
 Vector& vector(IRQn_Type irq) {
-    EXPECT_TRUE(irq == DMA1_Channel6_IRQn || irq == DMA1_Channel7_IRQn ||
-                irq == USART2_IRQn);
-    return irq == DMA1_Channel6_IRQn   ? dma_irq
-           : irq == DMA1_Channel7_IRQn ? tx_irq
-                                       : uart_irq;
+    EXPECT_TRUE(irq == rx_vector || irq == tx_vector || irq == uart_vector);
+    return irq == rx_vector ? dma_irq : irq == tx_vector ? tx_irq : uart_irq;
 }
 
 void* map_at(uintptr_t address, size_t bytes) {
@@ -81,16 +113,26 @@ class F103ReceiveDma : public testing::Test {
 #if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
         status_reads_until_wrap = 0U;
 #endif
-        GPIOA->CRL = GPIOA->CRH = 0x44444444U;
-        USART2->SR = USART_SR_TC | USART_SR_TXE;
-        config.uart = {USART2,      nullptr,  GPIOA,
-                       USART2_IRQn, 8000000U, 115200U,
-                       nullptr,     0U,       NX_UART_RX_BLOCKS,
-                       0U,          3U,       5U,
-                       0U,          0U,       0U};
-        config.dma = DMA1;
-        config.channel = DMA1_Channel6;
-        config.irq = DMA1_Channel6_IRQn;
+        gpio->CRL = gpio->CRH = 0x44444444U;
+        uart->SR = USART_SR_TC | USART_SR_TXE;
+        config.uart = {uart,
+                       nullptr,
+                       gpio,
+                       uart_vector,
+                       8000000U,
+                       115200U,
+                       nullptr,
+                       0U,
+                       NX_UART_RX_BLOCKS,
+                       0U,
+                       rx_pin,
+                       5U,
+                       0U,
+                       NX_STM32F1_UART_WIRE_NONE,
+                       0U};
+        config.dma = dma;
+        config.channel = rx_lane;
+        config.irq = rx_vector;
         config.regions = &region;
         config.region_count = 1U;
         slots[0].data = reinterpret_cast<uint8_t*>(sram);
@@ -115,22 +157,23 @@ class F103ReceiveDma : public testing::Test {
 
     void Start() {
         ASSERT_EQ(NX_SUCCESS, nx_uart_port_rx_start(&face, &stream));
-        EXPECT_EQ(4U, DMA1_Channel6->CNDTR);
-        EXPECT_EQ(sram, DMA1_Channel6->CMAR);
-        EXPECT_EQ(0U, DMA1_Channel6->CCR & (DMA_CCR_DIR | DMA_CCR_CIRC));
-        EXPECT_NE(0U, USART2->CR3 & USART_CR3_DMAR);
-        EXPECT_NE(0U, DMA1_Channel6->CCR & DMA_CCR_EN);
-        EXPECT_EQ(0U, USART2->CR1 & (USART_CR1_TE | USART_CR1_RXNEIE));
-        EXPECT_EQ(0x4U, (GPIOA->CRL >> 8U) & 0xfU);
+        EXPECT_EQ(4U, rx_lane->CNDTR);
+        EXPECT_EQ(sram, rx_lane->CMAR);
+        EXPECT_EQ(0U, rx_lane->CCR & (DMA_CCR_DIR | DMA_CCR_CIRC));
+        EXPECT_NE(0U, uart->CR3 & USART_CR3_DMAR);
+        EXPECT_NE(0U, rx_lane->CCR & DMA_CCR_EN);
+        EXPECT_EQ(0U, uart->CR1 & (USART_CR1_TE | USART_CR1_RXNEIE));
+        const uint32_t control = tx_pin < 8U ? gpio->CRL : gpio->CRH;
+        EXPECT_EQ(0x4U, (control >> (4U * (tx_pin % 8U))) & 0xfU);
     }
 
-    void Signal(uint32_t dma, uint32_t uart, unsigned remaining,
+    void Signal(uint32_t dma_flags, uint32_t uart_flags, unsigned remaining,
                 nx_stm32f1_uart_rx_dma_t* receiver = nullptr) {
-        DMA1_Channel6->CNDTR = remaining;
-        auto* const isr = const_cast<volatile uint32_t*>(&DMA1->ISR);
-        *isr |= dma == 0U ? 0U : dma | DMA_ISR_GIF6;
-        USART2->SR |= uart;
-        auto& irq = dma != 0U ? dma_irq : uart_irq;
+        rx_lane->CNDTR = remaining;
+        auto* const isr = const_cast<volatile uint32_t*>(&dma->ISR);
+        *isr |= dma_flags == 0U ? 0U : dma_flags | rx_global;
+        uart->SR |= uart_flags;
+        auto& irq = dma_flags != 0U ? dma_irq : uart_irq;
         irq.active = true;
         nx_stm32f1_uart_rx_dma_irq(receiver == nullptr ? &owner : receiver);
         irq.active = false;
@@ -139,32 +182,27 @@ class F103ReceiveDma : public testing::Test {
 } /* namespace */
 
 extern "C" void nx_dma_model_write(volatile uint32_t* reg, uint32_t value) {
-    if (reg == &DMA1->IFCR) {
-        constexpr uint32_t lane6 =
-            DMA_IFCR_CTCIF6 | DMA_IFCR_CHTIF6 | DMA_IFCR_CTEIF6;
-        constexpr uint32_t lane7 =
-            DMA_IFCR_CTCIF7 | DMA_IFCR_CHTIF7 | DMA_IFCR_CTEIF7;
-        EXPECT_EQ(0U, value & ~(lane6 | lane7));
-        EXPECT_TRUE((value & lane6) == 0U || (value & lane7) == 0U);
-        auto* const isr = const_cast<volatile uint32_t*>(&DMA1->ISR);
+    if (reg == &dma->IFCR) {
+        EXPECT_EQ(0U, value & ~(rx_events | tx_events));
+        EXPECT_TRUE((value & rx_events) == 0U || (value & tx_events) == 0U);
+        auto* const isr = const_cast<volatile uint32_t*>(&dma->ISR);
         if (!refuse_dma_clear)
-            *isr &= ~(value | static_cast<uint32_t>((value & lane6) == 0U
-                                                        ? DMA_ISR_GIF7
-                                                        : DMA_ISR_GIF6));
+            *isr &=
+                ~(value | ((value & rx_events) == 0U ? tx_global : rx_global));
         return;
     }
-    if (reg == &DMA1_Channel6->CCR && (value & DMA_CCR_EN) == 0U &&
-        (DMA1_Channel6->CCR & DMA_CCR_EN) != 0U) {
-        EXPECT_EQ(0U, USART2->CR3 & USART_CR3_DMAR);
+    if (reg == &rx_lane->CCR && (value & DMA_CCR_EN) == 0U &&
+        (rx_lane->CCR & DMA_CCR_EN) != 0U) {
+        EXPECT_EQ(0U, uart->CR3 & USART_CR3_DMAR);
         if (refuse_dma_disable)
             return;
         if (late_uart_error)
-            USART2->SR |= USART_SR_ORE;
+            uart->SR |= USART_SR_ORE;
     }
-    if (reg == &DMA1_Channel6->CMAR && value == 0U && refuse_dma_address_clear)
+    if (reg == &rx_lane->CMAR && value == 0U && refuse_dma_address_clear)
         return;
-    if (reg == &USART2->CR1 && (value & USART_CR1_IDLEIE) == 0U &&
-        (USART2->CR1 & USART_CR1_IDLEIE) != 0U && refuse_idle_irq_disable)
+    if (reg == &uart->CR1 && (value & USART_CR1_IDLEIE) == 0U &&
+        (uart->CR1 & USART_CR1_IDLEIE) != 0U && refuse_idle_irq_disable)
         return;
     *reg = value;
 }
@@ -174,6 +212,7 @@ extern "C" void nx_dma_model_bsrr(GPIO_TypeDef* reg, uint32_t value) {
 }
 
 extern "C" uint32_t nx_dma_model_status(USART_TypeDef* reg) {
+    EXPECT_EQ(uart, reg);
     sr_sampled = true;
 #if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
     if (status_reads_until_wrap != 0U && --status_reads_until_wrap == 0U) {
@@ -185,9 +224,10 @@ extern "C" uint32_t nx_dma_model_status(USART_TypeDef* reg) {
 }
 
 extern "C" uint8_t nx_dma_model_rx(USART_TypeDef* reg) {
+    EXPECT_EQ(uart, reg);
     EXPECT_TRUE(sr_sampled);
     EXPECT_EQ(0U, reg->CR3 & USART_CR3_DMAR);
-    EXPECT_EQ(0U, DMA1_Channel6->CCR & DMA_CCR_EN);
+    EXPECT_EQ(0U, rx_lane->CCR & DMA_CCR_EN);
     sr_sampled = false;
     ++dr_reads;
     constexpr uint32_t read_to_clear = USART_SR_PE | USART_SR_FE | USART_SR_NE |
@@ -299,6 +339,64 @@ TEST_F(F103ReceiveDma, CircularRejectsSmallBlocksAndDiscardsRacingCopy) {
     EXPECT_EQ(0U, DMA1_Channel6->CCR & DMA_CCR_EN);
     EXPECT_EQ(NX_SUCCESS, nx_uart_port_rx_stop(&port));
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_uart_rx_dma_close(receiver));
+}
+#elif defined(STM32F103xE)
+TEST_F(F103ReceiveDma, Uart4PublishesIdleAndFullBlocksThroughDma2Channel3) {
+    config.channel = DMA2_Channel5;
+    EXPECT_EQ(NX_ERROR_INVALID, nx_stm32f1_uart_rx_dma_admit(&owner, &config));
+    config.channel = DMA2_Channel3;
+    config.irq = DMA2_Channel4_5_IRQn;
+    EXPECT_EQ(NX_ERROR_INVALID, nx_stm32f1_uart_rx_dma_admit(&owner, &config));
+    config.irq = DMA2_Channel3_IRQn;
+    ASSERT_NO_FATAL_FAILURE(Prepare());
+    ASSERT_NO_FATAL_FAILURE(Start());
+    EXPECT_EQ(RCC_AHBENR_DMA2EN, RCC->AHBENR);
+    EXPECT_EQ(RCC_APB1ENR_UART4EN, RCC->APB1ENR);
+    EXPECT_EQ(reinterpret_cast<uintptr_t>(&UART4->DR), DMA2_Channel3->CPAR);
+    EXPECT_EQ(0U, DMA1_Channel6->CCR);
+    EXPECT_TRUE(dma_irq.enabled);
+    EXPECT_FALSE(tx_irq.enabled);
+    EXPECT_TRUE(uart_irq.enabled);
+
+    constexpr uint32_t other_lane = DMA_ISR_GIF5 | DMA_ISR_TCIF5;
+    *const_cast<volatile uint32_t*>(&DMA2->ISR) |= other_lane;
+    USART2->SR = USART_SR_IDLE;
+    nx_uart_port_service(&face);
+    nx_stream_block_t tail{};
+    EXPECT_EQ(NX_ERROR_EMPTY, nx_stream_acquire(&stream, &tail));
+    EXPECT_EQ(NX_STREAM_SLOT_FILLING, slots[0].state);
+
+    slots[0].data[0] = 0x41U;
+    slots[0].data[1] = 0x52U;
+    refuse_dma_address_clear = true;
+    Signal(0U, USART_SR_IDLE, 2U);
+    nx_uart_port_service(&face);
+    EXPECT_EQ(NX_ERROR_EMPTY, nx_stream_acquire(&stream, &tail));
+    refuse_dma_address_clear = false;
+    nx_uart_port_service(&face);
+    ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &tail));
+    EXPECT_EQ(2U, tail.length);
+    EXPECT_EQ(NX_STREAM_BOUNDARY_IDLE, tail.flags);
+    EXPECT_EQ(0x41U, tail.data[0]);
+    EXPECT_EQ(0x52U, tail.data[1]);
+    EXPECT_EQ(USART_SR_IDLE, USART2->SR);
+    EXPECT_EQ(other_lane, DMA2->ISR);
+
+    Signal(DMA_ISR_TCIF3, 0U, 0U);
+    nx_uart_port_service(&face);
+    nx_stream_block_t full{};
+    ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &full));
+    EXPECT_EQ(8U, full.length);
+    EXPECT_EQ(0U, DMA2_Channel3->CPAR | DMA2_Channel3->CMAR);
+    EXPECT_EQ(other_lane, DMA2->ISR);
+    EXPECT_EQ(NX_ERROR_BUSY, nx_uart_port_rx_stop(&face));
+    ASSERT_EQ(NX_SUCCESS, nx_stream_release(&stream, &tail));
+    ASSERT_EQ(NX_SUCCESS, nx_stream_release(&stream, &full));
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_rx_stop(&face));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_rx_dma_close(&owner));
+    EXPECT_EQ(7U, dma_irq.priority);
+    EXPECT_EQ(11U, uart_irq.priority);
+    EXPECT_EQ(0U, RCC->AHBENR & RCC_AHBENR_DMA2EN);
 }
 #else
 TEST_F(F103ReceiveDma, AdmitsOnlyExactWriteableBuffersAndFixedLane) {
@@ -439,7 +537,9 @@ TEST_F(F103ReceiveDma, TargetWithdrawalFailureRetainsPartialBlockAndCount) {
     EXPECT_EQ(NX_SUCCESS, nx_uart_port_rx_stop(&face));
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_uart_rx_dma_close(&owner));
 }
+#endif
 
+#if !defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
 #if defined(NEXUS_STM32F1_UART_DUPLEX)
 namespace {
 class F103DuplexDma : public F103ReceiveDma {
@@ -451,13 +551,12 @@ class F103DuplexDma : public F103ReceiveDma {
 
     void Bind() {
         region.permissions |= NX_DMA_MEMORY_READ;
-        wiring.tx = {config.uart,        DMA1,    DMA1_Channel7,
-                     DMA1_Channel7_IRQn, &region, 1U};
-        wiring.tx.uart.tx_registers = GPIOA;
-        wiring.tx.uart.tx_pin = 2U;
+        wiring.tx = {config.uart, dma, tx_lane, tx_vector, &region, 1U};
+        wiring.tx.uart.tx_registers = gpio;
+        wiring.tx.uart.tx_pin = tx_pin;
         wiring.tx.uart.wire = NX_STM32F1_UART_WIRE_NONE;
-        wiring.rx_channel = DMA1_Channel6;
-        wiring.rx_irq = DMA1_Channel6_IRQn;
+        wiring.rx_channel = rx_lane;
+        wiring.rx_irq = rx_vector;
         ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_duplex_prepare(&duplex, &wiring));
         nx_request_initialize(&tx.base);
     }
@@ -469,15 +568,15 @@ class F103DuplexDma : public F103ReceiveDma {
     }
 
     void TxDmaComplete() {
-        DMA1_Channel7->CNDTR = 0U;
-        *const_cast<volatile uint32_t*>(&DMA1->ISR) |= DMA_ISR_TCIF7;
+        tx_lane->CNDTR = 0U;
+        *const_cast<volatile uint32_t*>(&dma->ISR) |= tx_complete | tx_global;
         tx_irq.active = true;
         nx_stm32f1_uart_duplex_tx_irq(&duplex);
         tx_irq.active = false;
     }
 
     void UartInterrupt(uint32_t status) {
-        USART2->SR |= status;
+        uart->SR |= status;
         uart_irq.active = true;
         nx_stm32f1_uart_duplex_usart_irq(&duplex);
         uart_irq.active = false;
@@ -485,6 +584,72 @@ class F103DuplexDma : public F103ReceiveDma {
 };
 } /* namespace */
 
+#if defined(STM32F103xE)
+TEST_F(F103DuplexDma, Uart4RxIrqAndTxDmaIrqDrainIndependentlyBeforeWireTc) {
+    RCC->AHBENR = RCC_AHBENR_DMA2EN;
+    ASSERT_NO_FATAL_FAILURE(Bind());
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_rx_start(&port, &stream));
+    ASSERT_NO_FATAL_FAILURE(Transmit());
+    EXPECT_TRUE(dma_irq.enabled);
+    EXPECT_TRUE(tx_irq.enabled);
+    EXPECT_TRUE(uart_irq.enabled);
+    EXPECT_EQ(USART_CR3_DMAR | USART_CR3_DMAT,
+              UART4->CR3 & (USART_CR3_DMAR | USART_CR3_DMAT));
+    EXPECT_EQ(reinterpret_cast<uintptr_t>(&UART4->DR), DMA2_Channel3->CPAR);
+    EXPECT_EQ(DMA2_Channel3->CPAR, DMA2_Channel5->CPAR);
+    EXPECT_EQ(sram, DMA2_Channel3->CMAR);
+    EXPECT_EQ(sram + 64U, DMA2_Channel5->CMAR);
+    EXPECT_EQ(0U, DMA1_Channel6->CCR | DMA1_Channel7->CCR);
+    EXPECT_EQ(0U, USART2->CR3);
+
+    constexpr uint32_t sibling = DMA_ISR_GIF4 | DMA_ISR_TCIF4;
+    auto* const isr = const_cast<volatile uint32_t*>(&DMA2->ISR);
+    *isr |= sibling | DMA_ISR_GIF3 | DMA_ISR_TCIF3;
+    DMA2_Channel3->CNDTR = 0U;
+    dma_irq.active = true;
+    nx_stm32f1_uart_duplex_rx_irq(&duplex);
+    dma_irq.active = false;
+    EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&tx.base));
+    EXPECT_EQ(USART_CR3_DMAT, UART4->CR3 & (USART_CR3_DMAR | USART_CR3_DMAT));
+    EXPECT_NE(0U, DMA2_Channel5->CCR & DMA_CCR_EN);
+    nx_uart_port_service(&port);
+
+    nx_stream_block_t rx{};
+    ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &rx));
+    EXPECT_EQ(4U, rx.length);
+    EXPECT_EQ(sibling, DMA2->ISR);
+    EXPECT_NE(0U, DMA2_Channel3->CCR & DMA_CCR_EN);
+    TxDmaComplete();
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&tx.base));
+    EXPECT_NE(0U, DMA2_Channel3->CCR & DMA_CCR_EN);
+    EXPECT_EQ(sibling, DMA2->ISR);
+
+    DMA2_Channel3->CNDTR = 6U;
+    UartInterrupt(USART_SR_IDLE);
+    nx_uart_port_service(&port);
+    nx_stream_block_t tail{};
+    ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &tail));
+    EXPECT_EQ(2U, tail.length);
+    EXPECT_EQ(NX_STREAM_BOUNDARY_IDLE, tail.flags);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&tx.base));
+    UartInterrupt(USART_SR_TC);
+    nx_uart_port_service(&port);
+    nx_result_t result{};
+    size_t count{};
+    ASSERT_EQ(NX_SUCCESS, nx_request_result(&tx.base, &result, &count));
+    EXPECT_EQ(NX_SUCCESS, result);
+    EXPECT_EQ(4U, count);
+    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_uart_duplex_close(&duplex));
+    ASSERT_EQ(NX_SUCCESS, nx_stream_release(&stream, &rx));
+    ASSERT_EQ(NX_SUCCESS, nx_stream_release(&stream, &tail));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_duplex_close(&duplex));
+    EXPECT_EQ(sibling, DMA2->ISR);
+    EXPECT_EQ(7U, dma_irq.priority);
+    EXPECT_EQ(9U, tx_irq.priority);
+    EXPECT_EQ(11U, uart_irq.priority);
+    EXPECT_EQ(RCC_AHBENR_DMA2EN, RCC->AHBENR & RCC_AHBENR_DMA2EN);
+}
+#else
 TEST_F(F103DuplexDma,
        IndependentLanesShareOneUartAndWaitForFreshWireCompletion) {
     Bind();
@@ -642,5 +807,6 @@ TEST_F(F103DuplexDma, PeerClosurePreventsReservingTheNextReceiveSlot) {
     EXPECT_EQ(NX_SUCCESS, nx_stream_release(&stream, &rx));
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_uart_duplex_close(&duplex));
 }
+#endif
 #endif
 #endif

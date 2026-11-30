@@ -6,13 +6,16 @@
   "source_revision": "software reference with external 27 kOhm pull-up",
   "physical_pcb_revision": null,
   "clocks": {},
-  "bindings": [],
+  "bindings": [
+    {
+      "id": "cec",
+      "controller": "CEC",
+      "route": "cec-pb8"
+    }
+  ],
   "reserved_resources": [
     "PA13",
-    "PA14",
-    "PB8",
-    "controller:CEC",
-    "irq:CEC"
+    "PA14"
   ],
   "unknowns": [
     "This is a software fixture. PB8 requires a 27 kOhm pull-up to 3.3 V and electrically compliant CEC wiring.",

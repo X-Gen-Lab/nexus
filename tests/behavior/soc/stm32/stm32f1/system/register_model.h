@@ -66,21 +66,29 @@ extern AFIO_TypeDef f1_test_afio;
 extern EXTI_TypeDef f1_test_exti;
 extern PWR_TypeDef f1_test_power;
 extern RTC_TypeDef f1_test_rtc;
-extern SCB_Type f1_test_scb;
-extern SysTick_Type f1_test_systick;
 
 #undef AFIO
 #undef EXTI
 #undef PWR
 #undef RTC
+#define AFIO (&f1_test_afio)
+#define EXTI (&f1_test_exti)
+#define PWR  (&f1_test_power)
+#define RTC  (&f1_test_rtc)
+#endif
+
+#if defined(TEST_F1_STOP) || defined(TEST_F1_STANDBY) ||                       \
+    defined(TEST_F1_TICKLESS)
+extern SCB_Type f1_test_scb;
+extern SysTick_Type f1_test_systick;
 #undef SCB
 #undef SysTick
-#define AFIO    (&f1_test_afio)
-#define EXTI    (&f1_test_exti)
-#define PWR     (&f1_test_power)
-#define RTC     (&f1_test_rtc)
 #define SCB     (&f1_test_scb)
 #define SysTick (&f1_test_systick)
+#endif
+
+#if defined(TEST_F1_TICKLESS)
+#define NX_TIMEBASE_WRITE(reg, value) f1_test_write((reg), (value))
 #endif
 
 #if defined(TEST_F1_STOP)

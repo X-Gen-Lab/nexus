@@ -12,6 +12,7 @@
 #include "pma_device.h"
 #include <array>
 #if defined(NX_TEST_PMA_ST_DEVICE)
+#include "cdc_acm.h"
 #include "st_bulk.h"
 #endif
 
@@ -35,6 +36,8 @@ volatile uint16_t* model_endpoint;
 volatile uint16_t* model_status;
 #if defined(NX_STM32F1_USB_PMA_EP1)
 volatile uint16_t* model_ep1;
+volatile uint16_t* model_ep2;
+bool block_ep2_write;
 #endif
 constexpr uint16_t istr_w0c = USB_ISTR_ESOF | USB_ISTR_SOF | USB_ISTR_RESET |
                               USB_ISTR_SUSP | USB_ISTR_WKUP | USB_ISTR_ERR |
@@ -47,6 +50,10 @@ extern "C" nx_time_us_t nx_time_now_us(void) {
 
 extern "C" void nx_stm32f1_usb_epr_write(volatile uint16_t* endpoint,
                                          uint16_t word) {
+#if defined(NX_STM32F1_USB_PMA_EP1)
+    if (endpoint == model_ep2 && block_ep2_write)
+        return;
+#endif
     const uint16_t live = *endpoint | inject_next_write;
     inject_next_write = 0U;
     last_word = word;
@@ -57,13 +64,16 @@ extern "C" void nx_stm32f1_usb_epr_write(volatile uint16_t* endpoint,
         ((live ^ word) & toggle_mask) | (word & direct_mask) | kept | setup;
 #if defined(NX_STM32F1_USB_PMA_EP1)
     if (model_ep1 != nullptr &&
-        (endpoint == model_endpoint || endpoint == model_ep1)) {
+        (endpoint == model_endpoint || endpoint == model_ep1 ||
+         endpoint == model_ep2)) {
         *model_status &=
             static_cast<uint16_t>(~(USB_ISTR_CTR | USB_ISTR_EP_ID));
         if ((*model_endpoint & ctr_mask) != 0U)
             *model_status |= USB_ISTR_CTR;
         else if ((*model_ep1 & ctr_mask) != 0U)
             *model_status |= USB_ISTR_CTR | 1U;
+        else if (model_ep2 != nullptr && (*model_ep2 & ctr_mask) != 0U)
+            *model_status |= USB_ISTR_CTR | 2U;
         return;
     }
 #endif
@@ -739,8 +749,11 @@ class Stm32F103UsbDevice : public Stm32F103UsbLink {
         config, events.data(), static_cast<uint8_t>(events.size()), 5U
 #if defined(NX_STM32F1_USB_PMA_EP1)
             ,
-            USB_EP_BULK, {
-            192U, 64U, 256U, 64U
+            USB_EP_BULK, {192U, 64U, 256U, 64U}
+#endif
+#if defined(NX_STM32F1_USB_PMA_EP2)
+        ,
+        {
         }
 #endif
     };
@@ -1331,6 +1344,171 @@ TEST_P(Stm32F103UsbEp1, ExpiredOutRetainsCallerMemoryUntilHardwareWithdraws) {
 
 INSTANTIATE_TEST_SUITE_P(SingleBuffered, Stm32F103UsbEp1,
                          ::testing::Values(USB_EP_BULK, USB_EP_INTERRUPT));
+
+#if defined(NX_STM32F1_USB_PMA_EP2)
+class Stm32F103PmaNotification : public Stm32F103UsbDevice {
+  protected:
+    static constexpr uint16_t notify_address = 320U;
+    static constexpr uint16_t notify_packet = 8U;
+    static constexpr uint8_t notify_in = 0x82U;
+    static constexpr uint16_t notify_identity = USB_EP_INTERRUPT | 2U;
+    nx_stm32f1_usb_pma_endpoint_face_t notify_face{&device, true, 2U};
+    nx_stm32f1_usb_pma_endpoint_face_t bulk_face{&device, true, 1U};
+    nx_usb_endpoint_port_t notification{&nx_stm32f1_usb_pma_endpoint_ops,
+                                        &notify_face};
+    nx_usb_endpoint_port_t bulk{&nx_stm32f1_usb_pma_endpoint_ops, &bulk_face};
+    nx_usb_activation_port_t activation{&nx_stm32f1_usb_pma_ep1_activation_ops,
+                                        &device};
+    const uint8_t serial_state[notify_packet]{0xA1U, 0x20U, 0U, 0U,
+                                              0U,    0U,    2U, 0U};
+
+    void SetUp() override {
+        Stm32F103UsbDevice::SetUp();
+        model_ep1 = &registers.EP1R;
+        model_ep2 = &registers.EP2R;
+        block_ep2_write = false;
+        device_config.ep2_layout = {notify_address, notify_packet, 0U, 0U};
+    }
+
+    void TearDown() override {
+        model_ep1 = model_ep2 = nullptr;
+        block_ep2_write = false;
+        Stm32F103UsbDevice::TearDown();
+    }
+
+    void configure(nx_usb_request_t& packet) {
+        ASSERT_NO_FATAL_FAILURE(attach_device());
+        EXPECT_EQ(registers.EP2R & direct_mask, notify_identity);
+        EXPECT_EQ(registers.EP2R & toggle_mask, 0U);
+        EXPECT_EQ(pma[16U], notify_address);
+        EXPECT_EQ(pma[20U], 0U);
+        EXPECT_EQ(pma[22U], 0U);
+        ASSERT_NO_FATAL_FAILURE(publish_setup(9U, 1U));
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_usb_activation_set(&activation, 1U, notify_in, true));
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_usb_activation_set(&activation, 1U, 0x81U, true));
+        EXPECT_EQ(NX_ERROR_INVALID,
+                  nx_usb_activation_set(&activation, 1U, 0x02U, true));
+        EXPECT_EQ(registers.EP2R & USB_EPTX_STAT, USB_EP_TX_NAK);
+        EXPECT_EQ(registers.EP2R & USB_EPRX_STAT, 0U);
+        nx_request_initialize(&packet.base);
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_usb_in_prepare(&packet, serial_state, sizeof(serial_state),
+                                    NX_USB_DATA, 0U, model_now + 50U));
+        EXPECT_EQ(NX_ERROR_STATE,
+                  nx_usb_endpoint_submit(&notification, &packet));
+        EXPECT_EQ(NX_REQUEST_READY, nx_request_state(&packet.base));
+        EXPECT_EQ(pma[18U], 0U);
+
+        nx_usb_request_t status{};
+        nx_request_initialize(&status.base);
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_usb_in_prepare(&status, nullptr, 0U, NX_USB_STATUS, 1U,
+                                    model_now + 50U));
+        ASSERT_EQ(NX_SUCCESS, nx_usb_endpoint_submit(&in, &status));
+        registers.EP0R = USB_EP_CONTROL | both_nak | USB_EP_CTR_TX;
+        registers.ISTR = USB_ISTR_CTR;
+        ASSERT_EQ(NX_SUCCESS, nx_usb_device_service(&port));
+        ASSERT_EQ(NX_REQUEST_SETTLED, nx_request_state(&status.base));
+        ASSERT_EQ(NX_SUCCESS, nx_usb_endpoint_submit(&notification, &packet));
+        EXPECT_EQ(registers.EP2R & USB_EPTX_STAT, USB_EP_TX_VALID);
+        EXPECT_EQ(registers.EP2R & USB_EPRX_STAT, 0U);
+    }
+
+    void result(const nx_usb_request_t& request, nx_result_t expected,
+                size_t bytes) const {
+        nx_result_t observed = NX_ERROR_STATE;
+        size_t count = 0U;
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_request_result(&request.base, &observed, &count));
+        EXPECT_EQ(expected, observed);
+        EXPECT_EQ(bytes, count);
+    }
+};
+
+TEST_F(Stm32F103PmaNotification, BadPmaLayoutRejectsBeforeHardwareOwnership) {
+    const uint32_t clock_before = rcc.APB1ENR;
+    const uint16_t before = registers.EP2R;
+    device_config.ep2_layout.tx_address = 256U;
+    EXPECT_EQ(NX_ERROR_INVALID,
+              nx_stm32f1_usb_pma_device_begin(&device, &device_config));
+    EXPECT_EQ(clock_before, rcc.APB1ENR);
+    EXPECT_EQ(before, registers.EP2R);
+    EXPECT_EQ(nullptr, device.config);
+}
+
+TEST_F(Stm32F103PmaNotification, BulkAndNotificationSettleByTheirOwnCtr) {
+    nx_usb_request_t notice{};
+    ASSERT_NO_FATAL_FAILURE(configure(notice));
+    EXPECT_EQ(pma[18U], notify_packet);
+    EXPECT_EQ(pma[notify_address], 0x20A1U);
+    EXPECT_EQ(pma[notify_address + 6U], 0x0002U);
+
+    const uint8_t data = 0x5AU;
+    nx_usb_request_t packet{};
+    nx_request_initialize(&packet.base);
+    ASSERT_EQ(NX_SUCCESS, nx_usb_in_prepare(&packet, &data, 1U, NX_USB_DATA, 0U,
+                                            model_now + 50U));
+    ASSERT_EQ(NX_SUCCESS, nx_usb_endpoint_submit(&bulk, &packet));
+    EXPECT_EQ(pma[192U], 0x005AU);
+    EXPECT_EQ(pma[10U], 1U);
+
+    registers.EP1R = USB_EP_BULK | 1U | USB_EP_TX_NAK | USB_EP_CTR_TX;
+    registers.ISTR = USB_ISTR_CTR | 1U;
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_service(&port));
+    result(packet, NX_SUCCESS, 1U);
+    EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&notice.base));
+    EXPECT_EQ(registers.EP2R & USB_EPTX_STAT, USB_EP_TX_VALID);
+
+    registers.EP2R = notify_identity | USB_EP_TX_NAK | USB_EP_CTR_TX;
+    registers.ISTR = USB_ISTR_CTR | 2U;
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_service(&port));
+    result(notice, NX_SUCCESS, notify_packet);
+    EXPECT_EQ(registers.ISTR & USB_ISTR_CTR, 0U);
+    EXPECT_EQ(registers.EP1R & USB_EPTX_STAT, USB_EP_TX_NAK);
+}
+
+TEST_F(Stm32F103PmaNotification, ResetRetainsBorrowUntilItsCtrIsWithdrawn) {
+    nx_usb_request_t notice{};
+    ASSERT_NO_FATAL_FAILURE(configure(notice));
+    ASSERT_EQ(NX_SUCCESS, nx_usb_endpoint_cancel(&notification, &notice));
+    registers.EP0R = registers.EP1R = registers.DADDR = 0U;
+    registers.EP2R = notify_identity | USB_EP_TX_STALL | USB_EP_CTR_TX;
+    registers.ISTR = USB_ISTR_RESET | USB_ISTR_CTR | 2U;
+    block_ep2_write = true;
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_service(&port));
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&notice.base));
+    EXPECT_NE(registers.ISTR & USB_ISTR_RESET, 0U);
+    EXPECT_NE(registers.EP2R & USB_EP_CTR_TX, 0U);
+
+    block_ep2_write = false;
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_service(&port));
+    result(notice, NX_ERROR_CANCELLED, 0U);
+    EXPECT_EQ(registers.EP2R, notify_identity);
+    EXPECT_EQ(registers.ISTR & (USB_ISTR_RESET | USB_ISTR_CTR), 0U);
+}
+
+TEST_F(Stm32F103PmaNotification, StopJoinsLpBeforeRevokingActiveNotification) {
+    nx_usb_request_t notice{};
+    ASSERT_NO_FATAL_FAILURE(configure(notice));
+    nvic.IABR[0] = irq;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_usb_device_stop(&port));
+    EXPECT_FALSE(board.pullup);
+    EXPECT_NE(rcc.APB1ENR & RCC_APB1ENR_USBEN, 0U);
+    EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&notice.base));
+
+    nvic.IABR[0] = 0U;
+    registers.EP0R = registers.EP1R = 0U;
+    registers.EP2R = USB_EP_CTR_TX;
+    registers.ISTR = USB_ISTR_CTR | 2U;
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_stop(&port));
+    result(notice, NX_ERROR_CANCELLED, 0U);
+    EXPECT_EQ(registers.EP2R & ctr_mask, 0U);
+    EXPECT_EQ(registers.ISTR & USB_ISTR_CTR, 0U);
+    EXPECT_EQ(rcc.APB1ENR & RCC_APB1ENR_USBEN, 0U);
+}
+#endif
 #endif
 
 #if defined(NX_TEST_PMA_ST_DEVICE)
@@ -1462,5 +1640,89 @@ TEST_F(Stm32F103StUsbDevice, RunsOfficialEnumerationVendorEchoAndReset) {
     EXPECT_FALSE(board.pullup);
     EXPECT_EQ(rcc.APB1ENR & RCC_APB1ENR_USBEN, 0U);
 }
+
+#if defined(NX_STM32F1_USB_PMA_EP2)
+TEST_F(Stm32F103PmaNotification, OfficialCdcSplitsSerialStateOnPma) {
+    ASSERT_NO_FATAL_FAILURE(attach_device());
+    nx_stm32f1_usb_pma_endpoint_face_t data_out_face{&device, false, 1U};
+    const nx_usb_endpoint_port_t bulk_out{&nx_stm32f1_usb_pma_endpoint_ops,
+                                          &data_out_face};
+    const nx_usb_endpoint_profile_t endpoints[]{
+        {&in, 64U, 0U, true, NX_USB_PROFILE_CONTROL},
+        {&out, 64U, 0U, false, NX_USB_PROFILE_CONTROL},
+        {&bulk, 64U, 1U, true, NX_USB_PROFILE_BULK},
+        {&bulk_out, 64U, 1U, false, NX_USB_PROFILE_BULK},
+        {&notification, notify_packet, 2U, true, NX_USB_PROFILE_INTERRUPT}};
+    const nx_usb_device_profile_t profile{&port,
+                                          endpoints,
+                                          5U,
+                                          48000000U,
+                                          0U,
+                                          0U,
+                                          8U,
+                                          NX_USB_PROFILE_DEVICE,
+                                          NX_USB_PROFILE_FULL_SPEED,
+                                          NX_USB_PROFILE_INTERNAL_FS,
+                                          NX_USB_PROFILE_PACKET_MEMORY,
+                                          {nullptr, nullptr}};
+    ASSERT_EQ(NX_SUCCESS, nx_test_f107_cdc_start(&profile, &activation));
+    auto step = [&]() {
+        nx_stm32f1_usb_pma_device_irq(&device);
+        ASSERT_EQ(NX_SUCCESS, nx_test_f107_cdc_step());
+    };
+    auto setup = [&](uint8_t request, uint8_t value) {
+        pma[128U] = static_cast<uint16_t>(request << 8U);
+        pma[130U] = value;
+        pma[132U] = pma[134U] = 0U;
+        pma[6U] = 0x8408U;
+        registers.EP0R = USB_EP_CONTROL | both_nak | setup_flags;
+        registers.ISTR = USB_ISTR_CTR;
+        ASSERT_NO_FATAL_FAILURE(step());
+        ASSERT_EQ(NX_SUCCESS, nx_test_f107_cdc_step());
+    };
+    auto complete_in = [&](volatile uint16_t& reg, uint8_t number) {
+        reg = (reg & static_cast<uint16_t>(~USB_EPTX_STAT)) | USB_EP_TX_NAK |
+              USB_EP_CTR_TX;
+        registers.ISTR = static_cast<uint16_t>(USB_ISTR_CTR | number);
+        ASSERT_NO_FATAL_FAILURE(step());
+    };
+
+    ASSERT_NO_FATAL_FAILURE(setup(5U, 41U));
+    ASSERT_NO_FATAL_FAILURE(complete_in(registers.EP0R, 0U));
+    EXPECT_EQ(registers.DADDR & USB_DADDR_ADD, 41U);
+    ASSERT_NO_FATAL_FAILURE(setup(9U, 1U));
+    EXPECT_EQ(registers.EP2R & USB_EPTX_STAT, USB_EP_TX_NAK);
+    EXPECT_EQ(registers.EP1R & USB_EPRX_STAT, USB_EP_RX_NAK);
+    EXPECT_EQ(pma[18U], 0U);
+    ASSERT_NO_FATAL_FAILURE(complete_in(registers.EP0R, 0U));
+    EXPECT_EQ(registers.EP1R & USB_EPRX_STAT, USB_EP_RX_VALID);
+    EXPECT_EQ(registers.EP2R & USB_EPTX_STAT, USB_EP_TX_VALID);
+    EXPECT_EQ(pma[18U], notify_packet);
+    EXPECT_EQ(pma[notify_address], 0x20A1U);
+    EXPECT_EQ(pma[notify_address + 6U], 0x0002U);
+    ASSERT_NO_FATAL_FAILURE(complete_in(registers.EP2R, 2U));
+    EXPECT_EQ(registers.EP2R & USB_EPTX_STAT, USB_EP_TX_VALID);
+    EXPECT_EQ(pma[18U], 2U);
+    EXPECT_EQ(pma[notify_address], 0U);
+    ASSERT_NO_FATAL_FAILURE(complete_in(registers.EP2R, 2U));
+    EXPECT_EQ(registers.EP2R & USB_EPTX_STAT, USB_EP_TX_NAK);
+
+    pma[256U] = 0xA55AU;
+    pma[14U] = 0x8402U;
+    registers.EP1R = USB_EP_BULK | 1U | both_nak | USB_EP_CTR_RX;
+    registers.ISTR = USB_ISTR_CTR | 1U;
+    ASSERT_NO_FATAL_FAILURE(step());
+    EXPECT_EQ(registers.EP1R & USB_EPTX_STAT, USB_EP_TX_VALID);
+    EXPECT_EQ(pma[10U], 2U);
+    EXPECT_EQ(pma[192U], 0xA55AU);
+    ASSERT_NO_FATAL_FAILURE(complete_in(registers.EP1R, 1U));
+    EXPECT_EQ(registers.EP1R & USB_EPRX_STAT, USB_EP_RX_VALID);
+
+    ASSERT_EQ(NX_ERROR_BUSY, nx_test_f107_cdc_stop());
+    ASSERT_NE(registers.CNTR & USB_CNTR_FRES, 0U);
+    registers.EP0R = registers.EP1R = registers.EP2R = 0U;
+    ASSERT_EQ(NX_SUCCESS, nx_test_f107_cdc_stop());
+}
+#endif
 #endif
 } /* namespace */

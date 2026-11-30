@@ -621,8 +621,7 @@
           },
           "max_blocks": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 32
+            "minimum": 1
           },
           "mode": {
             "type": "string",
@@ -653,7 +652,32 @@
           "binding",
           "mode"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "mode": {
+                  "const": "sdio-cmd53-read-poll"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "max_blocks": {
+                  "maximum": 511
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "max_blocks": {
+                  "maximum": 32
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "board": {
@@ -1054,6 +1078,52 @@
         "required": [
           "binding",
           "mode"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cec": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "binding": {
+            "type": "string",
+            "description": "Exact reviewed Board binding; no route fallback."
+          },
+          "irq": {
+            "type": "object",
+            "properties": {
+              "calls_os": {
+                "type": "boolean",
+                "description": "Whether this IRQ may call the selected kernel; its ceiling is checked."
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Logical NVIC priority; lower numeric values are more urgent."
+              }
+            },
+            "required": [
+              "priority"
+            ],
+            "additionalProperties": false
+          },
+          "logical_address": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 14
+          },
+          "mode": {
+            "type": "string",
+            "description": "Explicit maintained mode; the product owns service and shutdown."
+          }
+        },
+        "required": [
+          "binding",
+          "mode",
+          "irq",
+          "logical_address"
         ],
         "additionalProperties": false
       }
@@ -2453,6 +2523,27 @@
           "controller",
           "mode",
           "parameters"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "mdio": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "binding": {
+            "type": "string",
+            "description": "Exact reviewed Board binding; no route fallback."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Explicit maintained mode; the product owns service and shutdown."
+          }
+        },
+        "required": [
+          "binding",
+          "mode"
         ],
         "additionalProperties": false
       }
@@ -4443,27 +4534,6 @@
             "maximum": 62,
             "default": 1,
             "description": "Minimum WWDG counter decrements before feeding; the hardware divider is selected at enable."
-          }
-        },
-        "required": [
-          "binding",
-          "mode"
-        ],
-        "additionalProperties": false
-      }
-    },
-    "mdio": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "binding": {
-            "type": "string",
-            "description": "Exact reviewed Board binding; no route fallback."
-          },
-          "mode": {
-            "type": "string",
-            "description": "Explicit maintained mode; the product owns service and shutdown."
           }
         },
         "required": [

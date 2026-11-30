@@ -20,8 +20,11 @@ typedef struct {
     bool rs_configured;
 } nx_stm32f1_can_normal_t;
 
-nx_result_t nx_stm32f1_can_normal_admit(const nx_stm32f1_can_normal_t* owner);
-nx_result_t nx_stm32f1_can_normal_prepare(nx_stm32f1_can_normal_t* owner);
+nx_result_t
+nx_stm32f1_can_normal_admit(const nx_stm32f1_can_normal_t* owner,
+                            const struct nx_can_filter_domain* domain);
+nx_result_t nx_stm32f1_can_normal_prepare(nx_stm32f1_can_normal_t* owner,
+                                          struct nx_can_filter_domain* domain);
 nx_result_t nx_stm32f1_can_normal_close(nx_stm32f1_can_normal_t* owner);
 void nx_stm32f1_can_block(nx_stm32f1_can_t* port);
 #endif

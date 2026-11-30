@@ -166,24 +166,24 @@ extern "C" void nx_can_model_write(volatile uint32_t* reg, uint32_t value) {
 TEST_F(CanNormal, RejectsWrongClockRemapUsartAndMissingStandby) {
     const uint32_t run = RCC->CFGR;
     RCC->CFGR = 0U;
-    EXPECT_EQ(NX_ERROR_STATE, nx_stm32f1_can_normal_prepare(&owner));
+    EXPECT_EQ(NX_ERROR_STATE, nx_stm32f1_can_normal_prepare(&owner, nullptr));
     RCC->CFGR = run;
     RCC->APB2ENR = RCC_APB2ENR_USART1EN;
-    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_can_normal_prepare(&owner));
+    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_can_normal_prepare(&owner, nullptr));
     RCC->APB2ENR = 0U;
     AFIO->MAPR = AFIO_MAPR_CAN_REMAP_1;
-    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_can_normal_prepare(&owner));
+    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_can_normal_prepare(&owner, nullptr));
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_close(&owner));
     AFIO->MAPR = 0U;
     GPIOC->IDR = 0U;
     rs_short = true;
-    EXPECT_EQ(NX_ERROR_IO, nx_stm32f1_can_normal_prepare(&owner));
+    EXPECT_EQ(NX_ERROR_IO, nx_stm32f1_can_normal_prepare(&owner, nullptr));
     EXPECT_EQ(0U, can_resets | phy_sessions);
     EXPECT_EQ(0U, RCC->APB1ENR & RCC_APB1ENR_CAN1EN);
 }
 
 TEST_F(CanNormal, SendsWithPendingIngressAndReportsMissingAck) {
-    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_prepare(&owner));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_prepare(&owner, nullptr));
     EXPECT_EQ(1U, phy_sessions);
     EXPECT_EQ(normal_timing, CAN1->BTR);
     EXPECT_EQ(CAN_MCR_NART, CAN1->MCR & CAN_MCR_NART);
@@ -216,7 +216,7 @@ TEST_F(CanNormal, SendsWithPendingIngressAndReportsMissingAck) {
 
 TEST_F(CanNormal, UncertainWakeKeepsResourcesUntilSafeStop) {
     time_advances = false;
-    EXPECT_EQ(NX_ERROR_TIMEOUT, nx_stm32f1_can_normal_prepare(&owner));
+    EXPECT_EQ(NX_ERROR_TIMEOUT, nx_stm32f1_can_normal_prepare(&owner, nullptr));
     EXPECT_FALSE(phy_active);
     EXPECT_EQ(0U, can_launches);
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_close(&owner));
@@ -225,7 +225,7 @@ TEST_F(CanNormal, UncertainWakeKeepsResourcesUntilSafeStop) {
 }
 
 TEST_F(CanNormal, StuckRsOnStopPreventsResetAndRetainsPins) {
-    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_prepare(&owner));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_prepare(&owner, nullptr));
     rs_short = true;
     EXPECT_EQ(NX_ERROR_IO, nx_can_port_stop(&port));
     EXPECT_EQ(0U, can_resets);
@@ -236,7 +236,7 @@ TEST_F(CanNormal, StuckRsOnStopPreventsResetAndRetainsPins) {
 }
 
 TEST_F(CanNormal, BusOffRecoveryPreservesTheFilterAndWaitsWithoutReplaying) {
-    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_prepare(&owner));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_prepare(&owner, nullptr));
     submit();
     ASSERT_EQ(NX_SUCCESS, nx_can_port_service(&port));
     CAN1->ESR = CAN_ESR_BOFF;
@@ -276,7 +276,7 @@ TEST_F(CanNormal, BusOffRecoveryPreservesTheFilterAndWaitsWithoutReplaying) {
 }
 
 TEST_F(CanNormal, BusOffBlocksAdmissionAndStopProvesRequestWithdrawal) {
-    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_prepare(&owner));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_can_normal_prepare(&owner, nullptr));
     hold_mailbox = true;
     submit();
     CAN1->ESR = CAN_ESR_BOFF;

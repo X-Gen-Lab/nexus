@@ -45,6 +45,7 @@ from tools.configure import (
     metadata,
     can,
     usb_device,
+    usb_pma,
     ethernet,
     timer_advanced,
     secondary_controllers,
@@ -915,11 +916,14 @@ def catalog_soc_facts(soc, part, catalog):
             if name == selected.identifier:
                 normalized["cpu"] = cpu
     controllers = profiles[selected.identifier]
-    if not any(item["kind"] == "can" and "classic-irq" in item["modes"]
-               for item in controllers.values()):
+    profile = soc["device_profiles"][selected.identifier]
+    if "can_domain" in profile:
+        normalized["can_domain"] = profile["can_domain"]
+    elif not any(item["kind"] == "can" and "classic-irq" in item["modes"]
+                 for item in controllers.values()):
         normalized.pop("can_domain", None)
     normalized.update(controllers=controllers,
-                      clock_policy=soc["device_profiles"][selected.identifier]["clock_policy"],
+                      clock_policy=profile["clock_policy"],
                       irq={"priority_bits": selected.priority_bits,
                            "external_count": selected.external_irq_count})
     return _CatalogFacts(normalized, selected, profiles)
@@ -1136,9 +1140,13 @@ def _resolve_execution(assembly, facts):
         fail("OS policy: expected object")
     kernel_profile = kernel.resolve(thaw(assembly.os), cpu_profile,
                                     clock["core_hz"])
-    if (backend == "freertos" and kernel_profile.lowpower_port == "timebase" and
-            not provider.TIMEBASE_ALARM):
-        fail("Timebase lowpower requires the selected SoC's maintained alarm")
+    if backend == "freertos" and kernel_profile.lowpower_port == "timebase":
+        if not provider.TIMEBASE_ALARM:
+            fail("Timebase lowpower requires the selected SoC's maintained alarm")
+        if clock["core_hz"] < provider.TIMEBASE_MIN_CORE_HZ:
+            fail(f"Timebase lowpower requires core_hz >= {provider.TIMEBASE_MIN_CORE_HZ}")
+        if kernel_profile.tick_hz > provider.TIMEBASE_MAX_TICK_HZ:
+            fail(f"Timebase lowpower requires tick_hz <= {provider.TIMEBASE_MAX_TICK_HZ}")
     cpu_profile = kernel.bind(cpu_profile, kernel_profile)
     if assembly.abi is not None and assembly.abi != cpu_abi(facts.device.cpu):
         fail("Assembly ABI contradicts the selected SoC")
@@ -1240,6 +1248,9 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
     records = bind_input_identities(inputs, root, snapshots, input_paths,
                                     facts.provider_context)
     components = resolve_components(assembly, choices=component_entries)
+    if ("st-usb-device" not in components and any(
+            item.mode == usb_pma.NOTIFY for item in selected_graph.controllers)):
+        fail("USB PMA notification requires the ST USB Device component")
     resolved = ConfigurationIR(
         board=board["id"], soc_family=family,
         cpu_profile=cpu_profile, kernel=kernel_profile,
@@ -1259,7 +1270,7 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
         routes=freeze(routes), platform_metadata=freeze(platform_metadata),
         inputs=freeze(records), source_dependencies=selected_sources.dependencies,
         components=tuple(components),
-        can_controllers=(tuple(provider.CAN_CONTROLLERS)
+        can_controllers=(can.domain_topology(soc)[0]
                          if selected_graph.can_domain is not None else ()),
         optimization=execution.optimization,
         physical_pcb_revision=board["physical_pcb_revision"],

@@ -31,8 +31,8 @@ class TimebaseLowpower : public testing::Test {
     bool fail_rollback{}, fail_resume_interrupt{}, late_first{};
     testing::NiceMock<testing::MockFunction<uint64_t()>> clock;
     nx_timebase_registers_t registers{
-        &control, &reload, &value, &pending, &status,    &interrupts, &compare,
-        2U,       2U,      168U,   167999U,  read_clock, this};
+        &control, &reload, &value,     &pending, &status, &interrupts, &compare,
+        2U,       2U,      UINT32_MAX, 168U,     167999U, read_clock,  this};
     nx_timebase_lowpower_t context{&registers, 0U,    0U,   false,
                                    false,      false, false};
     static TimebaseLowpower* active;
@@ -204,6 +204,27 @@ TEST_F(TimebaseLowpower, ExpiredAndOverHorizonAlarmsHaveNoEffects) {
     const unsigned prior = writes;
     EXPECT_EQ(nx_timebase_arm_deadline(&context, now), NX_ERROR_TIMEOUT);
     EXPECT_EQ(nx_timebase_arm_deadline(&context, now + (UINT64_C(1) << 32U)),
+              NX_ERROR_INVALID);
+    EXPECT_EQ(writes, prior);
+    EXPECT_FALSE(context.armed);
+}
+TEST_F(TimebaseLowpower, SixteenBitCompareProjectsAnAbsoluteDeadline) {
+    registers.counter_mask = UINT16_MAX;
+    now = 131064U;
+    pause();
+    ASSERT_EQ(nx_timebase_arm_deadline(&context, now + 20U), NX_SUCCESS);
+    EXPECT_EQ(compare, 12U);
+    EXPECT_EQ(interrupts, 3U);
+    EXPECT_EQ(status & 1U, 1U);
+    nx_timebase_disarm(&context);
+    EXPECT_EQ(interrupts, 1U);
+    EXPECT_EQ(status & 1U, 1U);
+}
+TEST_F(TimebaseLowpower, SixteenBitAlarmRejectsAFullRevolution) {
+    registers.counter_mask = UINT16_MAX;
+    pause();
+    const unsigned prior = writes;
+    EXPECT_EQ(nx_timebase_arm_deadline(&context, now + UINT16_MAX + 1U),
               NX_ERROR_INVALID);
     EXPECT_EQ(writes, prior);
     EXPECT_FALSE(context.armed);

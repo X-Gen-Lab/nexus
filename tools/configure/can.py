@@ -10,6 +10,7 @@ from tools.configure.policies.bxcan import BxCanPolicy
 
 FILTER_FIELDS = bxcan.FILTER_FIELDS
 resolve_domain = bxcan.resolve_domain
+domain_topology = bxcan.domain_topology
 
 FIELDS = {"operation", "event_capacity", "bitrate", "timing", "irq_priority",
           "calls_os", "drain_timeout_us", "poll_limit", "fifo_order"}
@@ -18,7 +19,7 @@ OPERATIONS = {"normal": "NX_CAN_NORMAL", "loopback": "NX_CAN_LOOPBACK",
 
 
 def validate_soc(soc, provider):
-    needs_irq_domain = soc.get("can_domain") is not None
+    needs_irq_domain = False
     for name, item in soc["controllers"].items():
         if item["kind"] != "can":
             continue
@@ -27,12 +28,20 @@ def validate_soc(soc, provider):
                 fail("Fixed CAN polling cannot publish IRQ bindings: " + name)
         else:
             needs_irq_domain = True
-    if not needs_irq_domain:
+    if not needs_irq_domain and soc.get("can_domain") is None:
         return
     policy = provider.CAN_INTEGRATION
     if not isinstance(policy, BxCanPolicy):
         fail("CAN facts require an explicit reviewed IP policy")
-    policy.validate_soc(soc, provider.CAN_CONTROLLERS)
+    if needs_irq_domain:
+        policy.validate_soc(soc, provider.CAN_CONTROLLERS)
+        return
+    names, banks = domain_topology(soc)
+    port = soc["controllers"].get(names[0])
+    if (len(names) != 1 or banks != 14 or port is None or port["kind"] != "can" or
+            not set(port["modes"]) <= CAN_FIXED_POLL_MODES or
+            names[0] not in policy.transports):
+        fail("CAN fixed polling requires one reviewed filter-domain owner")
 
 
 def validate_selection(selection, provider, ram_size, *, clock_hz=None):

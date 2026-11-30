@@ -17,8 +17,30 @@ endif()
 find_package(Nexus CONFIG REQUIRED)
 nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
 get_target_property(fixture_source Nexus::Config NEXUS_SOURCE_DIR)
+nexus_controller_modes(pma_modes usb_device)
 if(TARGET Nexus::STUSBDevice)
-    nexus_add_firmware(nexus_f1_pma_usb SOURCES st_main.c st_bulk.c)
+    set(st_usb "${fixture_source}/vendors/st/usb_device")
+    if("device-pma-bulk-notify" IN_LIST pma_modes)
+        set(cdc "${CMAKE_CURRENT_LIST_DIR}/../stm32f1_connectivity_dwc")
+        nexus_add_firmware(
+            nexus_f1_pma_usb SOURCES "${cdc}/cdc_main.c" "${cdc}/cdc_acm.c"
+        )
+        target_include_directories(
+            nexus_f1_pma_usb
+            SYSTEM
+            PRIVATE
+                "${st_usb}/Class/CDC/Inc"
+                "${st_usb}/Class/CDC/Src"
+                "${fixture_source}/vendors/st/cmsis_device_f1/Include"
+                "${fixture_source}/vendors/st/stm32f1_hal/Inc"
+        )
+        target_link_libraries(
+            nexus_f1_pma_usb
+            PRIVATE nexus_stm32f1_startup_usage
+        )
+    else()
+        nexus_add_firmware(nexus_f1_pma_usb SOURCES st_main.c st_bulk.c)
+    endif()
     target_include_directories(
         nexus_f1_pma_usb
         PRIVATE "${fixture_source}/components/protocols/st_usb_device/private"
@@ -26,7 +48,7 @@ if(TARGET Nexus::STUSBDevice)
     target_include_directories(
         nexus_f1_pma_usb
         SYSTEM
-        PRIVATE "${fixture_source}/vendors/st/usb_device/Core/Inc"
+        PRIVATE "${st_usb}/Core/Inc"
     )
     target_compile_definitions(
         nexus_st_usb_device_core

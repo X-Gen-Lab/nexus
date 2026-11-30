@@ -184,3 +184,34 @@ nx_stm32f1_usb_pma_prepare_ep1(volatile uint16_t* pma,
     return NX_SUCCESS;
 }
 #endif
+
+#if defined(NX_STM32F1_USB_PMA_EP2)
+bool nx_stm32f1_usb_pma_ep2_layout_valid(
+    const nx_stm32f1_usb_pma_endpoint_t* ep0,
+    const nx_stm32f1_usb_pma_endpoint_t* ep1,
+    const nx_stm32f1_usb_pma_endpoint_t* ep2) {
+    if (ep2->rx_address != 0U || ep2->rx_capacity != 0U)
+        return false;
+    if (ep2->tx_capacity == 0U)
+        return ep2->tx_address == 0U;
+    return ep2->tx_capacity == 8U && ep1->tx_capacity == 64U &&
+           ep1->rx_capacity == 64U && row_valid(ep0) && row_valid(ep1) &&
+           row_valid(ep2) && !rows_overlap(ep0, ep1) &&
+           !rows_overlap(ep0, ep2) && !rows_overlap(ep1, ep2);
+}
+
+nx_result_t
+nx_stm32f1_usb_pma_prepare_ep2(volatile uint16_t* pma,
+                               const nx_stm32f1_usb_pma_endpoint_t* ep2) {
+    volatile uint16_t* row = &pma[2U * PMA_ROW_BYTES];
+    row[PMA_TX_ADDRESS] = ep2->tx_address;
+    row[PMA_TX_COUNT] = 0U;
+    row[PMA_RX_ADDRESS] = 0U;
+    row[PMA_RX_COUNT] = 0U;
+    return row[PMA_TX_ADDRESS] == ep2->tx_address &&
+                   (row[PMA_TX_COUNT] | row[PMA_RX_ADDRESS] |
+                    row[PMA_RX_COUNT]) == 0U
+               ? NX_SUCCESS
+               : NX_ERROR_IO;
+}
+#endif

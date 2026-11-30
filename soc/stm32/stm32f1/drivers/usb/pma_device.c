@@ -72,6 +72,10 @@ static bool independent(const nx_stm32f1_usb_pma_device_t* state,
         return false;
     }
 #endif
+#if defined(NX_STM32F1_USB_PMA_EP2)
+    if (overlaps_loan(&state->ep2_in, data, size, true))
+        return false;
+#endif
     return !overlap(data, size, config, sizeof(*config)) &&
            !overlap(data, size, config->events,
                     config->capacity * sizeof(*config->events)) &&
@@ -107,6 +111,14 @@ nx_result_t nx_stm32f1_usb_pma_device_begin(
         overlap(config->events, bytes, config, sizeof(*config))) {
         return NX_ERROR_INVALID;
     }
+#if defined(NX_STM32F1_USB_PMA_EP2)
+    if ((config->ep2_layout.tx_capacity != 0U &&
+         config->ep1_type != USB_EP_BULK) ||
+        !nx_stm32f1_usb_pma_ep2_layout_valid(&config->link.endpoint.layout,
+                                             &config->ep1_layout,
+                                             &config->ep2_layout))
+        return NX_ERROR_INVALID;
+#endif
     const nx_result_t result =
         nx_stm32f1_usb_link_begin(&state->link, &config->link);
     if (state->link.config != NULL) {
@@ -312,6 +324,16 @@ static nx_result_t service(void* context) {
             continue;
         }
 #endif
+#if defined(NX_STM32F1_USB_PMA_EP2)
+        if ((observed & (USB_ISTR_RESET | USB_ISTR_CTR | USB_ISTR_EP_ID)) ==
+                (USB_ISTR_CTR | 2U) &&
+            nx_stm32f1_usb_ep2_selected(state)) {
+            result = nx_stm32f1_usb_ep2_packet(state);
+            if (result != NX_SUCCESS)
+                break;
+            continue;
+        }
+#endif
         const bool observed_speed = ep0->observed_full_speed;
         nx_usb_event_t event;
         result = nx_stm32f1_usb_lp_event(ep0, nx_time_now_us(), &event);
@@ -456,6 +478,12 @@ static nx_result_t submit(void* context, nx_usb_request_t* request) {
         return nx_stm32f1_usb_ep1_submit(state, request, face->in,
                                          nx_time_now_us());
 #endif
+#if defined(NX_STM32F1_USB_PMA_EP2)
+    if (face->number == 2U)
+        return face->in && nx_stm32f1_usb_ep2_selected(state)
+                   ? nx_stm32f1_usb_ep2_submit(state, request, nx_time_now_us())
+                   : NX_ERROR_INVALID;
+#endif
     return nx_stm32f1_usb_ep0_submit(&state->link.endpoint, request, face->in,
                                      nx_time_now_us());
 }
@@ -472,6 +500,12 @@ static nx_result_t cancel(void* context, nx_usb_request_t* request) {
 #if defined(NX_STM32F1_USB_PMA_EP1)
     if (face->number == 1U)
         return nx_stm32f1_usb_ep1_cancel(state, request, face->in);
+#endif
+#if defined(NX_STM32F1_USB_PMA_EP2)
+    if (face->number == 2U)
+        return face->in && nx_stm32f1_usb_ep2_selected(state)
+                   ? nx_stm32f1_usb_ep2_cancel(state, request)
+                   : NX_ERROR_INVALID;
 #endif
     const nx_stm32f1_ep0_t* endpoint = &state->link.endpoint;
     const nx_stm32f1_ep0_loan_t* loan =
@@ -494,6 +528,12 @@ static nx_result_t stall(void* context, bool stalled) {
     if (face->number == 1U) {
         return nx_stm32f1_usb_ep1_stall(state, face->in, stalled);
     }
+#endif
+#if defined(NX_STM32F1_USB_PMA_EP2)
+    if (face->number == 2U)
+        return face->in && nx_stm32f1_usb_ep2_selected(state)
+                   ? nx_stm32f1_usb_ep2_stall(state, stalled)
+                   : NX_ERROR_INVALID;
 #endif
     return nx_stm32f1_usb_ep0_stall(&state->link.endpoint, face->in, stalled);
 }

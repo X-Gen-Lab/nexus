@@ -111,8 +111,10 @@ def domain_topology(soc):
 
 
 def resolve_domain(authored, selected, soc, provider, claim, claims):
+    fixed_polling = authored is not None and soc.get("can_domain") is not None
     ports = {item["id"]: item for item in selected
-             if item["kind"] == "can" and item["mode"] == "classic-irq"}
+             if item["kind"] == "can" and (item["mode"] == "classic-irq" or
+                 (fixed_polling and item["mode"] in CAN_FIXED_POLL_MODES))}
     if not ports:
         if authored is not None:
             fail("CAN domain requires a selected CAN controller")
@@ -165,7 +167,8 @@ def resolve_domain(authored, selected, soc, provider, claim, claims):
         claim("can:filter-bank:" + str(bank), port["id"], "filter", soc["id"])
         result.append({**definition, "controller_index": index, "tag": tag})
     by_bank = {item["bank"]: item for item in result}
-    # RM0090 Fig343 numbers each FIFO independently, including inactive banks.
+    # RM0008 Fig231 and RM0090 Fig343 number each FIFO independently,
+    # including inactive banks.
     # This provider programs selected banks as 32-bit mask filters and all
     # remaining banks as inactive 16-bit mask/FIFO0 filters (two positions).
     for begin, end in ((0, split), (split, bank_count)):

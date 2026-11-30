@@ -49,7 +49,13 @@ class BlockContractTests(unittest.TestCase):
         properties = selected["properties"]
         self.assertEqual(properties["bus_width"]["enum"], [1, 4, 8])
         self.assertEqual(properties["max_blocks"]["minimum"], 1)
-        self.assertEqual(properties["max_blocks"]["maximum"], 32)
+        limit, = selected["allOf"]
+        self.assertEqual(limit["if"]["properties"]["mode"]["const"],
+                         "sdio-cmd53-read-poll")
+        self.assertEqual(limit["then"]["properties"]["max_blocks"]["maximum"],
+                         511)
+        self.assertEqual(limit["else"]["properties"]["max_blocks"]["maximum"],
+                         32)
         self.assertEqual(properties["poll_budget"]["minimum"], 1)
         self.assertEqual(properties["poll_budget"]["maximum"], 1000000)
         self.assertEqual(properties["stop_timeout_us"]["minimum"], 1)

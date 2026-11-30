@@ -579,6 +579,10 @@ nx_stm32f1_platform_system_release(const nx_stm32f1_platform_config_t* config,
         return NX_ERROR_CONTEXT;
     if (config == NULL)
         return NX_ERROR_INVALID;
+#if defined(NX_STM32F1_TIMEBASE_LOWPOWER)
+    if (nx_stm32f1_lowpower_busy())
+        return NX_ERROR_BUSY;
+#endif
     return !started && effects != 0U ? NX_ERROR_STATE : release_system();
 }
 
@@ -609,8 +613,14 @@ nx_time_us_t nx_time_now_us(void) {
 }
 
 void TIM2_IRQHandler(void) {
-    if ((effects & TIMER_VECTOR) == 0U || (TIM2->SR & TIM_SR_UIF) == 0U)
+    if ((effects & TIMER_VECTOR) == 0U)
         return;
+    if ((TIM2->SR & TIM_SR_UIF) == 0U) {
+#if defined(NX_STM32F1_TIMEBASE_LOWPOWER)
+        nx_stm32f1_lowpower_alarm_irq();
+#endif
+        return;
+    }
     NX_STM32F1_WRITE(&TIM2->SR, ~(uint32_t)TIM_SR_UIF);
     nx_arch_dsb();
     if ((TIM2->SR & TIM_SR_UIF) != 0U ||
@@ -627,6 +637,9 @@ void TIM2_IRQHandler(void) {
     if (active)
         elapsed_us += TIMER_PERIOD_US;
     nx_arch_dsb();
+#if defined(NX_STM32F1_TIMEBASE_LOWPOWER)
+    nx_stm32f1_lowpower_alarm_irq();
+#endif
 }
 
 #if defined(NX_STM32F1_PROFILE_CORE_HZ)

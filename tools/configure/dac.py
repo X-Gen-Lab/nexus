@@ -147,10 +147,10 @@ def selected_route(selection, route, provider):
     if timer is not None:
         resources += ["controller:" + timer.owner, "timer:" + timer.owner]
     selected = {**route, "pins": pins, "resources": resources}
-    if selection["mode"] in DMA_MODES:
+    mode = selection["mode"]
+    if mode in DMA_MODES and mode not in route.get("mode_dma", {}):
         mask = sum(1 << (channel - 1) for channel in chosen)
-        selected["mode_dma"] = {
-            selection["mode"]: list(provider.DAC_DMA_ROUTES[mask])}
+        selected["mode_dma"] = {mode: list(provider.DAC_DMA_ROUTES[mask])}
     return selected
 
 

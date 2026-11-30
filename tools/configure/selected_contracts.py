@@ -258,8 +258,13 @@ def describe(item, endpoint=None, *, public_class=None):
     elif kind == "block":
         if item.options.protocol == "sdio":
             if item.mode == "sdio-cmd53-read-poll":
+                maximum = item.options.max_blocks * 512
+                if item.integration is not None:
+                    ram = max((region.size for region in item.integration.memory_regions),
+                              default=maximum)
+                    maximum = min(maximum, ram)
                 limits.update(unit="bytes", unit_bytes=1, buffer_alignment=4,
-                              max_transfer_units=512)
+                              max_transfer_units=maximum)
             elif item.mode == "sdio-cmd53-write-poll":
                 limits.update(unit="bytes", unit_bytes=1, buffer_alignment=4,
                               max_transfer_units=32)
@@ -301,8 +306,9 @@ def describe(item, endpoint=None, *, public_class=None):
     elif kind == "spi" and not shape.dma and not provider.MODEL:
         limits["max_transfer_units"] = 256
     elif kind == "i2c" and not provider.MODEL:
-        limits.update(max_transfer_units="NX_I2C_BOUNDED_MAX_MESSAGE_BYTES",
-                      max_messages="NX_I2C_BOUNDED_MAX_MESSAGES")
+        limits["max_transfer_units"] = "NX_I2C_BOUNDED_MAX_MESSAGE_BYTES"
+        limits["max_messages"] = (
+            1 if item.mode == "dma-write-messages" else "NX_I2C_BOUNDED_MAX_MESSAGES")
     elif kind == "i2c_target":
         binding = provider.binding(kind, item.mode, item.controller)
         if item.mode == "target-tx-irq":
