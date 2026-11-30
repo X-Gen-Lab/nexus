@@ -30,6 +30,7 @@ target_compile_definitions(
         NX_STM32F1_SDIO_FUNCTION=1
         NX_STM32F1_SDIO_FUNCTION_PAYLOAD=1
         NX_STM32F1_SDIO_FUNCTION_READ=1
+        NX_STM32F1_SDIO_FUNCTION_RX_DMA=1
         NX_STM32F1_SDIO_FUNCTION_WRITE=1
 )
 target_compile_options(

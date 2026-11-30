@@ -104,6 +104,7 @@ if("classic-poll" IN_LIST f1_can OR "classic-poll-normal" IN_LIST f1_can)
 endif()
 nexus_controller_modes(f1_mdio mdio)
 nexus_controller_modes(f1_eth eth)
+nexus_controller_modes(f1_eth_frames eth_frames)
 if("phy_wiring=mb784-rmii-mco" IN_LIST NEXUS_SELECTED_BOARD_HARDWARE)
     if(
         NOT NEXUS_EXACT_PART STREQUAL "STM32F107VCT6"
@@ -171,6 +172,7 @@ if(
     OR f1_audio
     OR f1_mdio
     OR f1_eth
+    OR f1_eth_frames
     OR f1_fsmc
     OR f1_sdio
     OR f1_cec
@@ -409,16 +411,23 @@ target_compile_definitions(
     nexus_stm32f1_startup_usage
     INTERFACE ${NEXUS_VENDOR_DEVICE_DEFINE}
 )
-if(f1_eth)
+if(f1_eth OR f1_eth_frames)
     target_include_directories(
         nexus_stm32f1_startup_usage
         INTERFACE "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwmac"
+    )
+endif()
+if("mii-vlan" IN_LIST f1_eth_frames)
+    target_compile_definitions(
+        nexus_stm32f1_startup_usage
+        INTERFACE NX_ETH_NORMAL_VLAN=1
     )
 endif()
 if(
     "irq-messages" IN_LIST f1_i2c
     OR "irq-write-messages" IN_LIST f1_i2c
     OR "dma-write-messages" IN_LIST f1_i2c
+    OR "dma-read-messages" IN_LIST f1_i2c
 )
     target_include_directories(
         nexus_stm32f1_startup_usage
@@ -429,6 +438,11 @@ if("dma-write-messages" IN_LIST f1_i2c)
     target_compile_definitions(
         nexus_stm32f1_startup_usage
         INTERFACE NX_STM32F1_I2C_DMA_WRITE=1
+    )
+elseif("dma-read-messages" IN_LIST f1_i2c)
+    target_compile_definitions(
+        nexus_stm32f1_startup_usage
+        INTERFACE NX_STM32F1_I2C_DMA_READ=1
     )
 endif()
 if("classic-irq" IN_LIST f1_can OR f1_can_filters)

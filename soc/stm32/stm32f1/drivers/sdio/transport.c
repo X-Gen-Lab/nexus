@@ -340,21 +340,33 @@ static bool dma_arm(nx_stm32f1_sdio_t* host, const void* data,
            nx_stm32f1_write_masked(&DMA2_Channel4->CCR, DMA_CCR_EN, DMA_CCR_EN);
 }
 
+/** \brief Observe the DMA lane and the independent SDIO block boundary. */
+static nx_result_t dma_progress(uint32_t active) {
+    if (!dma_clocked())
+        return NX_ERROR_IO;
+    const uint32_t status = SDIO->STA;
+    const uint32_t dma = DMA2->ISR;
+    if ((status & SDIO_STA_DTIMEOUT) != 0U)
+        return NX_ERROR_TIMEOUT;
+    if ((status & DATA_ERRORS) != 0U || (dma & DMA_ISR_TEIF4) != 0U)
+        return NX_ERROR_IO;
+    const uint32_t complete = SDIO_STA_DATAEND | SDIO_STA_DBCKEND;
+    return (status & (complete | active)) == complete && SDIO->DCOUNT == 0U &&
+                   (dma & DMA_ISR_TCIF4) != 0U && DMA2_Channel4->CNDTR == 0U
+               ? NX_SUCCESS
+               : NX_ERROR_BUSY;
+}
+
+#if defined(NX_STM32F1_SDIO_RX_DMA) || defined(NX_STM32F1_SDIO_TX_DMA)
 static nx_result_t dma_complete(sdio_budget_t* budget, uint32_t active) {
     while (budget_step(budget)) {
-        const uint32_t status = SDIO->STA;
-        const uint32_t dma = DMA2->ISR;
-        if ((status & SDIO_STA_DTIMEOUT) != 0U)
-            return NX_ERROR_TIMEOUT;
-        if ((status & DATA_ERRORS) != 0U || (dma & DMA_ISR_TEIF4) != 0U)
-            return NX_ERROR_IO;
-        const uint32_t complete = SDIO_STA_DATAEND | SDIO_STA_DBCKEND;
-        if ((status & (complete | active)) == complete && SDIO->DCOUNT == 0U &&
-            (dma & DMA_ISR_TCIF4) != 0U && DMA2_Channel4->CNDTR == 0U)
-            return NX_SUCCESS;
+        const nx_result_t result = dma_progress(active);
+        if (result != NX_ERROR_BUSY)
+            return result;
     }
     return NX_ERROR_TIMEOUT;
 }
+#endif
 
 /** \brief Withdraw channel 4 after the peripheral DMA source is off. */
 static bool dma_disarm(nx_stm32f1_sdio_t* host, bool completed) {
@@ -400,6 +412,11 @@ static nx_result_t finish_data(nx_stm32f1_sdio_t* host, sdio_budget_t* budget) {
 
 #if defined(NX_STM32F1_SDIO_FUNCTION_PAYLOAD)
 bool nx_stm32f1_sdio_function_idle(const nx_stm32f1_sdio_t* host) {
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA)
+    if (host->dma_mode == NX_STM32F1_SDIO_DMA_READ &&
+        (!dma_clocked() || !dma_lane_idle() || host->dma_armed))
+        return false;
+#endif
     return host->phase == HOST_LIVE && nx_stm32f1_system_live() &&
            (RCC->AHBENR & RCC_AHBENR_SDIOEN) != 0U &&
            SDIO->CLKCR == IDENT_CLOCK && SDIO->MASK == 0U &&
@@ -430,9 +447,11 @@ static nx_result_t function_command(uint32_t argument, bool* abort_pending,
 #endif
 
 #if defined(NX_STM32F1_SDIO_FUNCTION_READ)
-nx_result_t nx_stm32f1_sdio_function_begin_read(
-    nx_stm32f1_sdio_t* host, uint32_t argument, uint16_t unit_bytes,
-    uint32_t bytes, bool* abort_pending, nx_time_us_t deadline) {
+nx_result_t
+nx_stm32f1_sdio_function_begin_read(nx_stm32f1_sdio_t* host, uint32_t argument,
+                                    uint16_t unit_bytes, uint32_t bytes,
+                                    uint32_t* dma_buffer, bool* abort_pending,
+                                    nx_time_us_t deadline) {
     if (!nx_stm32f1_sdio_function_idle(host))
         return NX_ERROR_BUSY;
     sdio_budget_t budget = {deadline, POLL_LIMIT};
@@ -442,11 +461,20 @@ nx_result_t nx_stm32f1_sdio_function_begin_read(
     if (!clear_status(DATA_FLAGS))
         return NX_ERROR_IO;
 
-    const uint32_t control =
-        function_data_control(unit_bytes) | SDIO_DCTRL_DTDIR;
+    uint32_t control = function_data_control(unit_bytes) | SDIO_DCTRL_DTDIR;
     host->phase = HOST_DRAIN;
     NX_STM32F1_WRITE(&SDIO->DTIMER, 65535U);
     NX_STM32F1_WRITE(&SDIO->DLEN, bytes);
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA)
+    if (host->dma_mode == NX_STM32F1_SDIO_DMA_READ) {
+        if (bytes != SECTOR_BYTES || unit_bytes != SECTOR_BYTES ||
+            dma_buffer == NULL || !dma_arm(host, dma_buffer, 0U))
+            return NX_ERROR_IO;
+        control |= SDIO_DCTRL_DMAEN;
+    }
+#else
+    (void)dma_buffer;
+#endif
     NX_STM32F1_WRITE(&SDIO->DCTRL, control);
     nx_arch_dsb();
     if (SDIO->DCTRL != control || SDIO->DLEN != bytes)
@@ -462,6 +490,15 @@ nx_result_t nx_stm32f1_sdio_function_read_step(nx_stm32f1_sdio_t* host,
     if (host->phase != HOST_DRAIN || !nx_stm32f1_system_live() ||
         (RCC->AHBENR & RCC_AHBENR_SDIOEN) == 0U)
         return NX_ERROR_STATE;
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA)
+    if (host->dma_mode == NX_STM32F1_SDIO_DMA_READ) {
+        if (!host->dma_armed)
+            return NX_ERROR_IO;
+        const nx_result_t result = dma_progress(HOST_ACTIVE | SDIO_STA_RXDAVL);
+        sdio_budget_t budget = {deadline, POLL_LIMIT};
+        return result == NX_SUCCESS ? finish_data(host, &budget) : result;
+    }
+#endif
     for (unsigned step = 0U; step < 8U; ++step) {
         const uint32_t status = SDIO->STA;
         if ((status & DATA_ERRORS) != 0U)

@@ -9,6 +9,12 @@
 #include "eth_mac.h"
 #include "eth_clock.h"
 #include "nexus/arch/arch.h"
+#ifdef NX_ETH_NORMAL_VLAN
+#include "eth_frames_validation.h"
+#ifndef NX_ETH_RESET_RETIRE
+#error "Normal VLAN requires the F107 reset-based withdrawal path"
+#endif
+#endif
 #ifdef NX_ETH_NATIVE
 #include "ethernet_access.h"
 #endif
@@ -19,6 +25,7 @@ enum {
     MAC_FILTER = 0x04U,
     MDIO_CONTROL = 0x10U,
     MDIO_DATA = 0x14U,
+    MAC_VLAN_TAG = 0x1CU,
     MAC_DEBUG = 0x34U,
     MAC_INTERRUPT_MASK = 0x3CU,
     MAC_ADDRESS_HIGH = 0x40U,
@@ -46,6 +53,14 @@ enum {
 #define DMA_SOURCES UINT32_C(0x0001A1E3)
 #define DMA_W1C     UINT32_C(0x0001E7FF)
 #define DMA_FATAL   UINT32_C(0x00002000)
+
+#ifdef NX_ETH_NORMAL_VLAN
+#define RX_WIRE_MAX (NX_ETH_RX_STORAGE_MIN + 4U)
+#define RX_ROW_MIN  (RX_WIRE_MAX + 2U)
+#else
+#define RX_WIRE_MAX NX_ETH_RX_STORAGE_MIN
+#define RX_ROW_MIN  NX_ETH_RX_STORAGE_MIN
+#endif
 
 _Static_assert(sizeof(nx_eth_descriptor_t) == 16U, "normal descriptor stride");
 
@@ -130,6 +145,23 @@ static bool control_overlap(nx_eth_mac_t* mac, const void* data,
            overlaps(data, length, mac->rx_slots,
                     mac->rx_count * sizeof(*mac->rx_slots));
 }
+/** \brief A normal descriptor carries one contiguous borrowed payload. */
+static const uint8_t* request_data(const nx_eth_mac_request_t* request) {
+#ifdef NX_ETH_NORMAL_VLAN
+    return request->fragments[0].data;
+#else
+    return request->data;
+#endif
+}
+
+static size_t request_length(const nx_eth_mac_request_t* request) {
+#ifdef NX_ETH_NORMAL_VLAN
+    return request->fragments[0].length;
+#else
+    return request->length;
+#endif
+}
+
 static bool output_overlap(nx_eth_mac_t* mac, const void* output,
                            size_t length) {
     if (!span(output, length) || control_overlap(mac, output, length))
@@ -140,11 +172,15 @@ static bool output_overlap(nx_eth_mac_t* mac, const void* output,
             return true;
     for (size_t i = 0U; i < mac->tx_count; ++i) {
         nx_arch_irq_state_t guard = nx_arch_irq_save();
-        const nx_eth_tx_request_t* request = mac->tx_slots[i].request;
-        bool conflict =
-            request != NULL &&
-            (overlaps(output, length, request, sizeof(*request)) ||
-             overlaps(output, length, request->data, request->length));
+        const nx_eth_mac_request_t* request = mac->tx_slots[i].request;
+        bool conflict = request != NULL &&
+                        (overlaps(output, length, request, sizeof(*request)) ||
+#ifdef NX_ETH_NORMAL_VLAN
+                         overlaps(output, length, request->fragments,
+                                  sizeof(*request->fragments)) ||
+#endif
+                         overlaps(output, length, request_data(request),
+                                  request_length(request)));
         nx_arch_irq_restore(guard);
         if (conflict)
             return true;
@@ -201,8 +237,11 @@ static nx_result_t validate_storage(nx_eth_mac_t* mac) {
             return NX_ERROR_BUSY;
     for (size_t i = 0U; i < mac->rx_count; ++i) {
         nx_eth_rx_slot_t* slot = &mac->rx_slots[i];
-        if (!span(slot->data, slot->capacity) ||
-            slot->capacity < NX_ETH_RX_STORAGE_MIN || slot->capacity > 8191U ||
+        if (!span(slot->data, slot->capacity) || slot->capacity < RX_ROW_MIN ||
+            slot->capacity > 8191U ||
+#ifdef NX_ETH_NORMAL_VLAN
+            (slot->capacity & 3U) != 0U ||
+#endif
             control_overlap(mac, slot->data, slot->capacity))
             return NX_ERROR_INVALID;
         if (slot->state != NX_ETH_RX_DMA)
@@ -275,6 +314,10 @@ nx_result_t nx_eth_mac_initialize(nx_eth_mac_t* mac, nx_time_us_t deadline) {
         (uint32_t)mac->address[4] | ((uint32_t)mac->address[5] << 8U);
     valid = write_checked(mac, MAC_ADDRESS_LOW, low, UINT32_MAX) && valid;
     valid = write_checked(mac, MAC_ADDRESS_HIGH, high | OWN, 0xFFFFU) && valid;
+#ifdef NX_ETH_NORMAL_VLAN
+    /* Reset VLAN-ID zero admits all C-tags and enables their 1522 B limit. */
+    valid = valid && read_reg(mac, MAC_VLAN_TAG) == 0U;
+#endif
     if (!valid)
         return NX_ERROR_IO;
     for (size_t i = 0U; i < mac->tx_count; ++i) {
@@ -302,6 +345,9 @@ nx_result_t nx_eth_mac_initialize(nx_eth_mac_t* mac, nx_time_us_t deadline) {
         return NX_ERROR_IO;
     write_reg(mac, DMA_STATUS, DMA_W1C);
     mac->snapshot = (nx_eth_state_t){0};
+#ifdef NX_ETH_NORMAL_VLAN
+    mac->quarantined = false;
+#endif
     mac->snapshot.started = true;
     mac->tx_producer = mac->tx_consumer = mac->rx_producer = 0U;
     mac->rx_consumer = mac->rx_ready_tail = SIZE_MAX;
@@ -361,12 +407,21 @@ static bool tx_quiet(nx_eth_mac_t* mac) {
            (read_reg(mac, MAC_DEBUG) & TX_DEBUG) == 0U;
 }
 #endif
+static void quarantine(nx_eth_mac_t* mac, nx_eth_mac_request_t* request) {
+    (void)nx_request_transition(&request->base, NX_REQUEST_QUARANTINED);
+#ifdef NX_ETH_NORMAL_VLAN
+    mac->quarantined = true;
+#else
+    (void)mac;
+#endif
+}
+
 static void progress_tx(nx_eth_mac_t* mac, nx_time_us_t now) {
     if (mac->snapshot.pending_tx == 0U)
         return;
     size_t index = mac->tx_consumer;
     nx_eth_tx_slot_t* slot = &mac->tx_slots[index];
-    nx_eth_tx_request_t* request = slot->request;
+    nx_eth_mac_request_t* request = slot->request;
     if (request == NULL)
         return;
     nx_eth_descriptor_t* d = &mac->tx_descriptors[index];
@@ -391,7 +446,7 @@ static void progress_tx(nx_eth_mac_t* mac, nx_time_us_t now) {
         }
 #endif
         if (!completed && nx_deadline_expired(mac->drain_deadline, now))
-            (void)nx_request_transition(&request->base, NX_REQUEST_QUARANTINED);
+            quarantine(mac, request);
     }
     if (!completed)
         return;
@@ -399,10 +454,16 @@ static void progress_tx(nx_eth_mac_t* mac, nx_time_us_t now) {
     if ((status & OWN) == 0U && terminal == NX_ERROR_CANCELLED &&
         !mac->snapshot.fatal_bus_error && !mac->snapshot.transmit_underflow)
         terminal = NX_SUCCESS;
+#ifdef NX_ETH_RESET_RETIRE
+    /* RM0008 29.6.7 writes only status after transmission of the last
+     * descriptor. We set both segment controls on this sole descriptor. */
+    if (terminal == NX_SUCCESS && (status & 0x8000U) != 0U)
+#else
     if (terminal == NX_SUCCESS &&
         ((status & 0x8000U) != 0U || (status & 0x30000000U) != 0x30000000U))
+#endif
         terminal = NX_ERROR_IO;
-    size_t transferred = terminal == NX_SUCCESS ? request->length : 0U;
+    size_t transferred = terminal == NX_SUCCESS ? request_length(request) : 0U;
     d->buffer = 0U;
     d->control = 0U;
     NX_ETH_DESCRIPTOR_STATUS(d, TX_CHAIN);
@@ -429,15 +490,24 @@ static void progress_rx(nx_eth_mac_t* mac, nx_time_us_t now) {
         flags |= NX_ETH_RX_FRAGMENT;
     if ((status & 2U) != 0U)
         flags |= NX_ETH_RX_CRC;
-    if (length < NX_ETH_FRAME_MIN + 4U || length > NX_ETH_RX_STORAGE_MIN ||
+    if (length < NX_ETH_FRAME_MIN + 4U || length > RX_WIRE_MAX ||
         length > slot->capacity || (status & 0x1000U) != 0U)
         flags |= NX_ETH_RX_LENGTH;
     if ((status & 0x8000U) != 0U && flags == 0U)
         flags |= NX_ETH_RX_DMA_ERROR;
+#ifdef NX_ETH_NORMAL_VLAN
+    if (flags == 0U) {
+        const nx_eth_fragment_t fragment = {slot->data, length - 4U};
+        if (!nx_eth_frames_valid(&fragment, 1U, NULL, &slot->vlan) ||
+            slot->vlan.present != ((status & 0x400U) != 0U))
+            flags |= NX_ETH_RX_UNSUPPORTED;
+    }
+#else
     if ((status & 0x400U) != 0U)
         flags |= NX_ETH_RX_UNSUPPORTED;
     if (flags == 0U && !nx_eth_frame_valid(slot->data, length - 4U))
         flags |= NX_ETH_RX_UNSUPPORTED;
+#endif
     if (flags != 0U) {
         saturate(&mac->snapshot.discarded);
         mac->snapshot.receive_flags |= flags;
@@ -449,7 +519,9 @@ static void progress_rx(nx_eth_mac_t* mac, nx_time_us_t now) {
     } else {
         slot->epoch = ++mac->epoch;
         slot->length = length - 4U;
+#ifndef NX_ETH_NORMAL_VLAN
         slot->timestamp_us = now;
+#endif
         slot->state = NX_ETH_RX_READY;
         slot->ready_next = SIZE_MAX;
         if (mac->rx_consumer == SIZE_MAX)
@@ -516,17 +588,39 @@ void nx_eth_mac_irq(nx_eth_mac_t* mac) {
         nx_arch_irq_restore(guard);
     }
 }
-static nx_result_t submit(void* context, nx_eth_tx_request_t* request) {
+static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
     nx_eth_mac_t* mac = context;
     if (!task_context())
         return NX_ERROR_CONTEXT;
+#ifdef NX_ETH_NORMAL_VLAN
+    if (mac == NULL || !span(request, sizeof(*request)))
+#else
     if (mac == NULL || request == NULL || !span(request, sizeof(*request)) ||
         !nx_eth_frame_valid(request->data, request->length))
+#endif
         return NX_ERROR_INVALID;
     if (!mac->snapshot.started || mac->snapshot.closing || mac->tx_closing)
         return NX_ERROR_STATE;
     if (!mac->snapshot.link.up)
         return NX_ERROR_IO;
+#ifdef NX_ETH_NORMAL_VLAN
+    if (output_overlap(mac, request, sizeof(*request)) ||
+        request->fragment_count == 0U ||
+        (unsigned)request->checksum > NX_ETH_FRAMES_CHECKSUM_FULL)
+        return NX_ERROR_INVALID;
+    if (request->fragment_count != 1U || request->timestamp_requested ||
+        request->checksum != NX_ETH_FRAMES_CHECKSUM_NONE)
+        return NX_ERROR_UNSUPPORTED;
+    const nx_eth_fragment_t* fragment = request->fragments;
+    /* Validate metadata before reading it and keep all DMA/control spans
+     * disjoint from the borrowed frame and its views. */
+    if (output_overlap(mac, fragment, sizeof(*fragment)) ||
+        overlaps(request, sizeof(*request), fragment, sizeof(*fragment)) ||
+        output_overlap(mac, fragment->data, fragment->length) ||
+        overlaps(request, sizeof(*request), fragment->data, fragment->length) ||
+        overlaps(fragment, sizeof(*fragment), fragment->data, fragment->length))
+        return NX_ERROR_INVALID;
+#else
     if (control_overlap(mac, request, sizeof(*request)) ||
         control_overlap(mac, request->data, request->length) ||
         overlaps(request, sizeof(*request), request->data, request->length))
@@ -539,7 +633,7 @@ static nx_result_t submit(void* context, nx_eth_tx_request_t* request) {
             return NX_ERROR_INVALID;
     for (size_t i = 0U; i < mac->tx_count; ++i) {
         nx_arch_irq_state_t exclusion = nx_arch_irq_save();
-        const nx_eth_tx_request_t* active = mac->tx_slots[i].request;
+        const nx_eth_mac_request_t* active = mac->tx_slots[i].request;
         bool conflict =
             active != NULL &&
             (overlaps(request, sizeof(*request), active, sizeof(*active)) ||
@@ -550,10 +644,15 @@ static nx_result_t submit(void* context, nx_eth_tx_request_t* request) {
         if (conflict)
             return NX_ERROR_INVALID;
     }
-    nx_result_t result =
-        domain(mac, request->data, request->length, NX_DMA_TO_DEVICE);
+#endif
+    nx_result_t result = domain(mac, request_data(request),
+                                request_length(request), NX_DMA_TO_DEVICE);
     if (result != NX_SUCCESS)
         return result;
+#ifdef NX_ETH_NORMAL_VLAN
+    if (!nx_eth_frames_valid(fragment, 1U, NULL, NULL))
+        return NX_ERROR_INVALID;
+#endif
     nx_arch_irq_state_t guard = nx_arch_irq_save();
     if (nx_deadline_expired(request->base.deadline, nx_time_now_us())) {
         nx_arch_irq_restore(guard);
@@ -572,12 +671,16 @@ static nx_result_t submit(void* context, nx_eth_tx_request_t* request) {
     }
     result = nx_request_admit(&request->base, NX_REQUEST_ACTIVE);
     if (result == NX_SUCCESS) {
+#ifdef NX_ETH_NORMAL_VLAN
+        request->stamp = (nx_io_timestamp_t){0};
+        request->capture_flags = 0U;
+#endif
         slot->request = request;
         slot->terminal = NX_SUCCESS;
         mac->snapshot.pending_tx++;
         mac->tx_producer = ring_next(index, mac->tx_count);
-        d->control = (uint32_t)request->length;
-        d->buffer = address(request->data);
+        d->control = (uint32_t)request_length(request);
+        d->buffer = address(request_data(request));
         nx_arch_dmb();
         NX_ETH_DESCRIPTOR_STATUS(d, TX_FRAME | OWN);
         nx_arch_dsb();
@@ -599,7 +702,7 @@ static nx_result_t service(void* context) {
     nx_arch_irq_restore(guard);
     return NX_SUCCESS;
 }
-static nx_result_t cancel(void* context, nx_eth_tx_request_t* request) {
+static nx_result_t cancel(void* context, nx_eth_mac_request_t* request) {
     nx_eth_mac_t* mac = context;
     if (!task_context())
         return NX_ERROR_CONTEXT;
@@ -625,7 +728,12 @@ static nx_result_t cancel(void* context, nx_eth_tx_request_t* request) {
     nx_arch_irq_restore(guard);
     return NX_SUCCESS;
 }
+#ifdef NX_ETH_NORMAL_VLAN
+static nx_result_t acquire(void* context, nx_eth_frames_rx_loan_t* frame,
+                           nx_eth_fragment_t* fragments, size_t capacity) {
+#else
 static nx_result_t acquire(void* context, nx_eth_rx_frame_t* frame) {
+#endif
     nx_eth_mac_t* mac = context;
     if (!task_context())
         return NX_ERROR_CONTEXT;
@@ -633,6 +741,13 @@ static nx_result_t acquire(void* context, nx_eth_rx_frame_t* frame) {
         return NX_ERROR_INVALID;
     if (output_overlap(mac, frame, sizeof(*frame)))
         return NX_ERROR_INVALID;
+#ifdef NX_ETH_NORMAL_VLAN
+    if (capacity == 0U || capacity > SIZE_MAX / sizeof(*fragments) ||
+        output_overlap(mac, fragments, capacity * sizeof(*fragments)) ||
+        overlaps(frame, sizeof(*frame), fragments,
+                 capacity * sizeof(*fragments)))
+        return NX_ERROR_INVALID;
+#endif
     nx_arch_irq_state_t guard = nx_arch_irq_save();
     if (!mac->snapshot.started || mac->snapshot.closing) {
         nx_arch_irq_restore(guard);
@@ -649,39 +764,92 @@ static nx_result_t acquire(void* context, nx_eth_rx_frame_t* frame) {
         mac->rx_ready_tail = SIZE_MAX;
     slot->state = NX_ETH_RX_HELD;
     mac->snapshot.held_rx++;
+#ifdef NX_ETH_NORMAL_VLAN
+    slot->timestamp_us = nx_time_now_us();
+    *frame = (nx_eth_frames_rx_loan_t){
+        .identity = mac,
+        .epoch = slot->epoch,
+        .first_slot = selected,
+        .descriptor_count = 1U,
+        .fragment_count = 1U,
+        .length = slot->length,
+        .acquired_us = slot->timestamp_us,
+        .acquired_source = NX_IO_TIMESTAMP_ACQUIRE_OBSERVATION,
+        .vlan = slot->vlan,
+    };
+    fragments[0] = (nx_eth_fragment_t){slot->data, slot->length};
+#else
     *frame = (nx_eth_rx_frame_t){.data = slot->data,
                                  .length = slot->length,
                                  .slot = selected,
                                  .identity = mac,
                                  .epoch = slot->epoch,
                                  .timestamp_us = slot->timestamp_us};
+#endif
     nx_arch_irq_restore(guard);
     return NX_SUCCESS;
 }
+#ifdef NX_ETH_NORMAL_VLAN
+/** \brief Validate the actual metadata from the acquisition, excluding padding.
+ */
+static bool exact_loan(const nx_eth_rx_slot_t* slot,
+                       const nx_eth_frames_rx_loan_t* frame) {
+    return frame->descriptor_count == 1U && frame->fragment_count == 1U &&
+           frame->acquired_us == slot->timestamp_us &&
+           frame->acquired_source == NX_IO_TIMESTAMP_ACQUIRE_OBSERVATION &&
+           frame->vlan.present == slot->vlan.present &&
+           frame->vlan.tci == slot->vlan.tci && frame->capture_flags == 0U &&
+           frame->checksum_flags == 0U &&
+           frame->stamp.source == NX_IO_TIMESTAMP_UNKNOWN &&
+           frame->stamp.ticks == 0U && frame->stamp.ticks_per_second == 0U &&
+           frame->stamp.domain == 0U && frame->stamp.epoch == 0U &&
+           frame->stamp.uncertainty_ticks == 0U &&
+           !frame->stamp.uncertainty_known;
+}
+
+#define RX_LOAN_INDEX(frame) ((frame)->first_slot)
+static nx_result_t release(void* context,
+                           const nx_eth_frames_rx_loan_t* frame) {
+#else
+#define RX_LOAN_INDEX(frame) ((frame)->slot)
 static nx_result_t release(void* context, const nx_eth_rx_frame_t* frame) {
+#endif
     nx_eth_mac_t* mac = context;
     if (!task_context())
         return NX_ERROR_CONTEXT;
-    if (mac == NULL || frame == NULL || frame->slot >= mac->rx_count)
+    if (mac == NULL || frame == NULL ||
+#ifdef NX_ETH_NORMAL_VLAN
+        !span(frame, sizeof(*frame)) ||
+#endif
+        RX_LOAN_INDEX(frame) >= mac->rx_count)
         return NX_ERROR_INVALID;
     nx_arch_irq_state_t guard = nx_arch_irq_save();
-    nx_eth_rx_slot_t* slot = &mac->rx_slots[frame->slot];
+    nx_eth_rx_slot_t* slot = &mac->rx_slots[RX_LOAN_INDEX(frame)];
     if (slot->state != NX_ETH_RX_HELD || frame->identity != mac ||
-        slot->epoch != frame->epoch || slot->data != frame->data ||
-        slot->length != frame->length ||
+        slot->epoch != frame->epoch ||
+#ifdef NX_ETH_NORMAL_VLAN
+        slot->length != frame->length || !exact_loan(slot, frame)) {
+#else
+        slot->data != frame->data || slot->length != frame->length ||
         slot->timestamp_us != frame->timestamp_us) {
+#endif
         nx_arch_irq_restore(guard);
         return NX_ERROR_STATE;
     }
     mac->snapshot.held_rx--;
     if (!mac->snapshot.closing)
-        rearm(mac, frame->slot);
+        rearm(mac, RX_LOAN_INDEX(frame));
     else
         slot->state = NX_ETH_RX_DMA;
     nx_arch_irq_restore(guard);
     return NX_SUCCESS;
 }
+#undef RX_LOAN_INDEX
+#ifdef NX_ETH_NORMAL_VLAN
+static nx_result_t state(void* context, nx_eth_frames_state_t* output) {
+#else
 static nx_result_t state(void* context, nx_eth_state_t* output) {
+#endif
     nx_eth_mac_t* mac = context;
     if (!task_context())
         return NX_ERROR_CONTEXT;
@@ -689,7 +857,12 @@ static nx_result_t state(void* context, nx_eth_state_t* output) {
         output_overlap(mac, output, sizeof(*output)))
         return NX_ERROR_INVALID;
     nx_arch_irq_state_t guard = nx_arch_irq_save();
+#ifdef NX_ETH_NORMAL_VLAN
+    *output = (nx_eth_frames_state_t){.mac = mac->snapshot,
+                                      .quarantined = mac->quarantined};
+#else
     *output = mac->snapshot;
+#endif
     nx_arch_irq_restore(guard);
     return NX_SUCCESS;
 }
@@ -769,12 +942,11 @@ static void track_reset_retirement(nx_eth_mac_t* mac, nx_time_us_t now) {
         return;
     const bool expired = nx_deadline_expired(mac->drain_deadline, now);
     for (size_t index = 0U; index < mac->tx_count; ++index) {
-        nx_eth_tx_request_t* request = mac->tx_slots[index].request;
+        nx_eth_mac_request_t* request = mac->tx_slots[index].request;
         if (request != NULL) {
             (void)nx_request_transition(&request->base, NX_REQUEST_DRAINING);
             if (expired)
-                (void)nx_request_transition(&request->base,
-                                            NX_REQUEST_QUARANTINED);
+                quarantine(mac, request);
         }
     }
 }
@@ -826,7 +998,7 @@ static nx_result_t stop_with_reset(nx_eth_mac_t* mac) {
                           mac->snapshot.transmit_underflow;
     for (size_t index = 0U; index < mac->tx_count; ++index) {
         nx_eth_tx_slot_t* slot = &mac->tx_slots[index];
-        nx_eth_tx_request_t* request = slot->request;
+        nx_eth_mac_request_t* request = slot->request;
         mac->tx_descriptors[index].buffer = 0U;
         mac->tx_descriptors[index].control = 0U;
         NX_ETH_DESCRIPTOR_STATUS(&mac->tx_descriptors[index], 0U);
@@ -849,6 +1021,9 @@ static nx_result_t stop_with_reset(nx_eth_mac_t* mac) {
     mac->snapshot.link.up = false;
     mac->rx_consumer = mac->rx_ready_tail = SIZE_MAX;
     mac->wake = NULL;
+#ifdef NX_ETH_NORMAL_VLAN
+    mac->quarantined = false;
+#endif
     mac->retained = false;
     return NX_SUCCESS;
 }
@@ -1003,7 +1178,19 @@ static nx_result_t mdio_write(void* context, uint8_t phy, uint8_t reg,
                               uint16_t value, nx_time_us_t deadline) {
     return mdio_transfer(context, phy, reg, &value, true, deadline);
 }
+#ifdef NX_ETH_NORMAL_VLAN
+const nx_eth_frames_ops_t nx_eth_mac_frames_ops = {.submit = submit,
+                                                   .cancel = cancel,
+                                                   .service = service,
+                                                   .acquire = acquire,
+                                                   .release = release,
+                                                   .state = state,
+                                                   .apply_link = apply_link,
+                                                   .stop = stop,
+                                                   .attach_wake = attach_wake};
+#else
 const nx_eth_ops_t nx_eth_mac_ops = {submit,     cancel,  service,
                                      acquire,    release, state,
                                      apply_link, stop,    attach_wake};
+#endif
 const nx_mdio_ops_t nx_eth_mdio_ops = {mdio_read, mdio_write};

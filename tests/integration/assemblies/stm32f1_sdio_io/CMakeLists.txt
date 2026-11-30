@@ -20,7 +20,11 @@ nexus_add_firmware(nexus_f103ze_sdio_io_consumer SOURCES main.c)
 nexus_target_warnings(nexus_f103ze_sdio_io_consumer STRICT)
 nexus_controller_modes(block_modes block)
 get_target_property(fixture_config Nexus::Platform NEXUS_CONFIG_DIR)
-if("sdio-cmd53-read-poll" IN_LIST block_modes)
+set(fixture_unit_bytes_multiple 4)
+if("sdio-cmd53-read-dma-poll" IN_LIST block_modes)
+    set(fixture_max_block_bytes 512)
+    set(fixture_unit_bytes_multiple 512)
+elseif("sdio-cmd53-read-poll" IN_LIST block_modes)
     set(fixture_max_block_bytes 512)
 elseif("sdio-cmd53-write-poll" IN_LIST block_modes)
     set(fixture_max_block_bytes 32)
@@ -39,6 +43,7 @@ if(DEFINED fixture_max_block_bytes)
         PRIVATE
             FIXTURE_MAX_BLOCK_BYTES=${fixture_max_block_bytes}U
             FIXTURE_MAX_BLOCKS=${fixture_max_blocks}U
+            FIXTURE_UNIT_BYTES_MULTIPLE=${fixture_unit_bytes_multiple}U
     )
 endif()
 

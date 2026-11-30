@@ -1,6 +1,6 @@
 /**
  * \file            master_irq_test.cpp
- * \brief           F103 I2C master IRQ, transmit DMA and source retirement
+ * \brief           F103 I2C master IRQ, finite DMA and source retirement
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-28
@@ -40,6 +40,11 @@ constexpr uint32_t dma_configuration =
 constexpr uint32_t dma_sources = DMA_CCR_TCIE | DMA_CCR_HTIE | DMA_CCR_TEIE;
 constexpr uint32_t dma_events = DMA_ISR_TCIF6 | DMA_ISR_HTIF6 | DMA_ISR_TEIF6;
 constexpr uint32_t dma_neighbor = DMA_ISR_GIF7 | DMA_ISR_TCIF7;
+constexpr uint32_t dma_rx_events =
+    DMA_ISR_TCIF7 | DMA_ISR_HTIF7 | DMA_ISR_TEIF7;
+constexpr uint32_t dma_rx_neighbor = DMA_ISR_GIF6 | dma_events;
+constexpr uint32_t dma_rx_control =
+    DMA_CCR_MINC | DMA_CCR_TEIE | DMA_CCR_TCIE | DMA_CCR_PL_Msk;
 nx_time_us_t now;
 bool retirement_blocked;
 bool refuse_source_withdrawal;
@@ -48,12 +53,14 @@ bool scl_hold_blocked;
 bool scl_release_blocked;
 bool refuse_dma_disable;
 bool late_pending_dma;
+uint32_t rx_disable_control;
 unsigned retirements;
 struct Window {
     uint32_t control;
     bool held;
     uint32_t control2;
     uint32_t dma_control;
+    uint32_t dma_rx_control;
 };
 Window addresses[2];
 Window reads[4];
@@ -70,9 +77,12 @@ struct Vector {
 Vector event;
 Vector error;
 Vector dma_vector;
+Vector dma_rx_vector;
 Vector& vector(IRQn_Type irq) {
     if (irq == DMA1_Channel6_IRQn)
         return dma_vector;
+    if (irq == DMA1_Channel7_IRQn)
+        return dma_rx_vector;
     EXPECT_TRUE(irq == I2C1_EV_IRQn || irq == I2C1_ER_IRQn);
     return irq == I2C1_EV_IRQn ? event : error;
 }
@@ -101,6 +111,7 @@ class F103MasterIrq : public testing::Test {
         scl_release_blocked = false;
         refuse_dma_disable = false;
         late_pending_dma = false;
+        rx_disable_control = 0U;
         address_count = 0U;
         read_count = 0U;
         f103_i2c = {};
@@ -112,19 +123,20 @@ class F103MasterIrq : public testing::Test {
         f103_i2c_gpio.IDR = wires;
         f103_i2c_dma = {};
         f103_i2c_dma_tx = {};
-        f103_i2c_dma_neighbor = {};
+        f103_i2c_dma_rx = {};
         event = {0U, 0U, 0U, 9U};
         error = {0U, 0U, 0U, 8U};
         dma_vector = {0U, 0U, 0U, 7U};
+        dma_rx_vector = {0U, 0U, 0U, 6U};
         nx_request_initialize(&request.base);
     }
     void SetUp() override {
         reset_model();
         ASSERT_EQ(NX_SUCCESS, nx_stm32f1_i2c_irq_open(&state, &cold, nullptr));
     }
-    void submit(size_t count) {
+    void submit(size_t count, nx_time_us_t deadline = 100U) {
         ASSERT_EQ(NX_SUCCESS,
-                  nx_i2c_request_prepare(&request, messages, count, 100U));
+                  nx_i2c_request_prepare(&request, messages, count, deadline));
         ASSERT_EQ(NX_SUCCESS, nx_i2c_endpoint_submit(&endpoint, &request));
         ASSERT_NE(0U, registers[cr1] & start_bit);
     }
@@ -258,6 +270,124 @@ class F103MasterDmaWrite : public F103MasterIrq {
                           DMA1_Channel6->CMAR | DMA1_Channel6->CPAR);
     }
 };
+
+class F103MasterDmaRead : public F103MasterIrq {
+  protected:
+    static constexpr uint8_t guard = 0xccU;
+    static constexpr nx_time_us_t deadline = 40000U;
+    bool nack_after_eot_one{};
+    uint8_t storage[NX_I2C_BOUNDED_MAX_MESSAGE_BYTES + 2U]{};
+    uint8_t* const destination = storage + 1U;
+    const nx_dma_memory_region_t memory[2]{
+        {reinterpret_cast<uintptr_t>(destination),
+         NX_I2C_BOUNDED_MAX_MESSAGE_BYTES, NX_DMA_MEMORY_WRITE},
+        {reinterpret_cast<uintptr_t>(input), sizeof(input),
+         NX_DMA_MEMORY_READ}};
+    const nx_i2c_v1_dma_t dma{{},
+                              {&DMA1_Channel7->CCR, &DMA1_Channel7->CNDTR,
+                               &DMA1_Channel7->CPAR, &DMA1_Channel7->CMAR,
+                               nullptr, &DMA1->ISR, &DMA1->IFCR, dma_rx_control,
+                               DMA_ISR_GIF7_Pos, DMA1_Channel7_IRQn},
+                              memory,
+                              2U};
+
+    void SetUp() override {
+        reset_model();
+        RCC->AHBENR = RCC_AHBENR_DMA1EN;
+        DMA1_Channel6->CCR = DMA_CCR_EN | DMA_CCR_TEIE;
+        DMA1_Channel6->CNDTR = 9U;
+        DMA1_Channel6->CPAR = 0x40004404U;
+        DMA1_Channel6->CMAR = 0x20000100U;
+        DMA1->ISR = dma_rx_neighbor;
+        dma_vector = {1U, 1U, 0U, 7U};
+        ASSERT_EQ(NX_SUCCESS, nx_stm32f1_i2c_irq_open(&state, &cold, &dma));
+        EXPECT_EQ(1U, dma_rx_vector.enabled);
+        EXPECT_EQ(0U, dma_rx_vector.priority);
+        expect_neighbor();
+    }
+
+    void expect_neighbor() {
+        EXPECT_EQ(dma_rx_neighbor, DMA1->ISR & dma_rx_neighbor);
+        EXPECT_EQ(DMA_CCR_EN | DMA_CCR_TEIE, DMA1_Channel6->CCR);
+        EXPECT_EQ(9U, DMA1_Channel6->CNDTR);
+        EXPECT_EQ(0x40004404U, DMA1_Channel6->CPAR);
+        EXPECT_EQ(0x20000100U, DMA1_Channel6->CMAR);
+        EXPECT_EQ(1U, dma_vector.enabled);
+        EXPECT_EQ(1U, dma_vector.pending);
+        EXPECT_EQ(7U, dma_vector.priority);
+    }
+
+    void begin_rx(size_t length = 3U) {
+        address_count = 0U;
+        storage[0] = guard;
+        destination[length] = guard;
+        messages[0] = nx_i2c_message_read(destination, length);
+        ASSERT_NO_FATAL_FAILURE(submit(1U, deadline));
+        irq(sb);
+        ASSERT_EQ(0xa5U, registers[data]);
+        irq(addr);
+        ASSERT_EQ(1U, address_count);
+        EXPECT_EQ(ack_bit,
+                  addresses[0].control & (ack_bit | pos_bit | stop_bit));
+        EXPECT_EQ(dma_requests, addresses[0].control2 & dma_requests);
+        EXPECT_EQ(0U, addresses[0].control2 & I2C_CR2_ITBUFEN);
+        EXPECT_FALSE(addresses[0].held);
+        EXPECT_EQ(dma_rx_control | DMA_CCR_EN, addresses[0].dma_rx_control);
+        EXPECT_EQ(length, DMA1_Channel7->CNDTR);
+        EXPECT_EQ(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&I2C1->DR)),
+                  DMA1_Channel7->CPAR);
+        EXPECT_EQ(
+            static_cast<uint32_t>(reinterpret_cast<uintptr_t>(destination)),
+            DMA1_Channel7->CMAR);
+    }
+
+    void receive_byte(uint8_t byte, bool expected_ack) {
+        ASSERT_EQ(I2C_CR2_DMAEN, registers[cr2] & I2C_CR2_DMAEN);
+        ASSERT_NE(0U, DMA1_Channel7->CCR & DMA_CCR_EN);
+        ASSERT_NE(0U, DMA1_Channel7->CNDTR);
+        ASSERT_LE(DMA1_Channel7->CNDTR, messages[0].length);
+        ASSERT_EQ(0U, registers[cr1] & (start_bit | stop_bit));
+        registers[data] = byte;
+        irq(rxne);
+        ASSERT_EQ(0U, read_count);
+        EXPECT_EQ(expected_ack,
+                  (registers[cr1] & ack_bit) != 0U && !nack_after_eot_one);
+        /* RM0008 26.3.7, the penultimate DMA read signals EOT_1. */
+        const size_t index = messages[0].length - DMA1_Channel7->CNDTR;
+        destination[index] = static_cast<uint8_t>(registers[data]);
+        --DMA1_Channel7->CNDTR;
+        nack_after_eot_one =
+            DMA1_Channel7->CNDTR == 1U && (registers[cr2] & I2C_CR2_LAST) != 0U;
+        registers[sr1] = 0U;
+        now += 113U;
+    }
+
+    void dma_irq(uint32_t flags) {
+        DMA1->ISR |= flags | DMA_ISR_GIF7;
+        nx_i2c_v1_dma_irq(&state, true);
+        expect_neighbor();
+    }
+
+    void bound_error(nx_result_t expected, size_t count = 1U) {
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_i2c_request_prepare(&request, messages, count, 100U));
+        EXPECT_EQ(expected, nx_i2c_endpoint_submit(&endpoint, &request));
+        EXPECT_EQ(NX_REQUEST_READY, nx_request_state(&request.base));
+        EXPECT_EQ(I2C_CR1_PE, registers[cr1]);
+        EXPECT_EQ(8U, registers[cr2]);
+        expect_channel_released();
+        expect_neighbor();
+    }
+
+    void expect_channel_released() {
+        EXPECT_EQ(0U, DMA1_Channel7->CCR | DMA1_Channel7->CNDTR |
+                          DMA1_Channel7->CMAR | DMA1_Channel7->CPAR);
+        EXPECT_EQ(0U, DMA1->ISR & (DMA_ISR_GIF7 | dma_rx_events));
+    }
+};
+
+class F103DmaReadLengths : public F103MasterDmaRead,
+                           public testing::WithParamInterface<size_t> {};
 } /* namespace */
 
 extern "C" nx_time_us_t nx_time_now_us(void) {
@@ -271,7 +401,7 @@ AFIO_TypeDef f103_i2c_afio{};
 GPIO_TypeDef f103_i2c_gpio{};
 DMA_TypeDef f103_i2c_dma{};
 DMA_Channel_TypeDef f103_i2c_dma_tx{};
-DMA_Channel_TypeDef f103_i2c_dma_neighbor{};
+DMA_Channel_TypeDef f103_i2c_dma_rx{};
 
 bool nx_stm32f1_system_live(void) {
     return true;
@@ -316,7 +446,7 @@ void nx_test_f103_i2c_address_cleared(void) {
     EXPECT_LT(address_count, 2U);
     if (address_count < 2U) {
         addresses[address_count++] = {I2C1->CR1, scl_is_held(), I2C1->CR2,
-                                      DMA1_Channel6->CCR};
+                                      DMA1_Channel6->CCR, DMA1_Channel7->CCR};
     }
 }
 
@@ -324,22 +454,26 @@ uint8_t nx_test_f103_i2c_read_data(void) {
     EXPECT_LT(read_count, 4U);
     if (read_count < 4U) {
         reads[read_count++] = {I2C1->CR1, scl_is_held(), I2C1->CR2,
-                               DMA1_Channel6->CCR};
+                               DMA1_Channel6->CCR, DMA1_Channel7->CCR};
     }
     return static_cast<uint8_t>(0x30U + read_count);
 }
 
 void nx_test_f103_i2c_dma_ack(volatile uint32_t* field, uint32_t mask) {
     EXPECT_EQ(&DMA1->IFCR, field);
-    EXPECT_EQ(0U, mask & ~dma_events);
+    EXPECT_TRUE((mask & ~dma_events) == 0U || (mask & ~dma_rx_events) == 0U);
     DMA1->IFCR = mask;
     DMA1->ISR &= ~mask;
     if ((DMA1->ISR & dma_events) == 0U)
         DMA1->ISR &= ~static_cast<uint32_t>(DMA_ISR_GIF6);
+    if ((DMA1->ISR & dma_rx_events) == 0U)
+        DMA1->ISR &= ~static_cast<uint32_t>(DMA_ISR_GIF7);
 }
 
 void nx_test_f103_i2c_dma_disable(volatile uint32_t* field, uint32_t mask) {
-    EXPECT_EQ(&DMA1_Channel6->CCR, field);
+    EXPECT_TRUE(field == &DMA1_Channel6->CCR || field == &DMA1_Channel7->CCR);
+    if (field == &DMA1_Channel7->CCR && (*field & DMA_CCR_EN) != 0U)
+        rx_disable_control = I2C1->CR1;
     if (refuse_dma_disable)
         mask &= ~static_cast<uint32_t>(DMA_CCR_EN);
     *field &= ~mask;
@@ -369,7 +503,8 @@ void nx_test_target_ack(IRQn_Type irq) {
     }
     vector(irq).pending =
         (late_pending_error && irq == I2C1_ER_IRQn) ||
-                (late_pending_dma && irq == DMA1_Channel6_IRQn)
+                (late_pending_dma &&
+                 (irq == DMA1_Channel6_IRQn || irq == DMA1_Channel7_IRQn))
             ? 1U
             : 0U;
 }
@@ -914,4 +1049,165 @@ TEST_F(F103MasterDmaWrite,
     ASSERT_NO_FATAL_FAILURE(bound_error(NX_ERROR_UNSUPPORTED, 2U));
     use_ten_bit_endpoint();
     ASSERT_NO_FATAL_FAILURE(bound_error(NX_ERROR_UNSUPPORTED, 1U));
+}
+
+TEST_P(F103DmaReadLengths, EotNacksLastByteAndTcWaitsForStopAndChannelVector) {
+    const size_t length = GetParam();
+    ASSERT_NO_FATAL_FAILURE(begin_rx(length));
+    for (size_t index = 0U; index < length; ++index) {
+        ASSERT_NO_FATAL_FAILURE(
+            receive_byte(static_cast<uint8_t>(index), index + 1U < length));
+    }
+    ASSERT_EQ(0U, DMA1_Channel7->CNDTR);
+    EXPECT_EQ(dma_requests, registers[cr2] & dma_requests);
+    nx_i2c_port_service(&bus);
+    EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&request.base));
+    EXPECT_EQ(0U, registers[cr1] & stop_bit);
+
+    dma_irq(DMA_ISR_TCIF7);
+    ASSERT_NE(0U, registers[cr1] & stop_bit);
+    EXPECT_NE(0U, rx_disable_control & stop_bit);
+    EXPECT_EQ(0U, registers[cr2] & (dma_requests | I2C_CR2_ITBUFEN));
+    EXPECT_EQ(0U, DMA1_Channel7->CCR & (DMA_CCR_EN | dma_sources));
+    nx_i2c_port_service(&bus);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+
+    dma_rx_vector.active = 1U;
+    registers[cr1] &= ~stop_bit;
+    irq(0U, 0U);
+    nx_i2c_port_service(&bus);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    dma_rx_vector.active = 0U;
+    late_pending_dma = true;
+    dma_rx_vector.pending = 1U;
+    nx_i2c_port_service(&bus);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    late_pending_dma = false;
+    nx_i2c_port_service(&bus);
+
+    ASSERT_NO_FATAL_FAILURE(result(NX_SUCCESS, length));
+    for (size_t index = 0U; index < length; ++index) {
+        EXPECT_EQ(static_cast<uint8_t>(index), destination[index]);
+    }
+    EXPECT_EQ(guard, storage[0]);
+    EXPECT_EQ(guard, destination[length]);
+    expect_channel_released();
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_i2c_irq_close(&state, &cold));
+    EXPECT_EQ(0U, dma_rx_vector.enabled);
+    EXPECT_EQ(6U, dma_rx_vector.priority);
+    EXPECT_EQ(RCC_AHBENR_DMA1EN, RCC->AHBENR & RCC_AHBENR_DMA1EN);
+    expect_neighbor();
+}
+
+INSTANTIATE_TEST_SUITE_P(Bounds, F103DmaReadLengths,
+                         testing::Values(3U, NX_I2C_BOUNDED_MAX_MESSAGE_BYTES));
+
+TEST_F(F103MasterDmaRead, RejectsShortWriteRepeatTenBitAndExcessBeforeArming) {
+    for (const size_t length :
+         {1U, 2U, NX_I2C_BOUNDED_MAX_MESSAGE_BYTES + 1U}) {
+        SCOPED_TRACE(length);
+        messages[0] = nx_i2c_message_read(destination, length);
+        ASSERT_NO_FATAL_FAILURE(bound_error(NX_ERROR_UNSUPPORTED));
+    }
+    messages[0] = nx_i2c_message_write(payload, sizeof(payload));
+    ASSERT_NO_FATAL_FAILURE(bound_error(NX_ERROR_UNSUPPORTED));
+    messages[0] = nx_i2c_message_read(destination, 3U);
+    messages[1] = nx_i2c_message_write(payload, sizeof(payload));
+    ASSERT_NO_FATAL_FAILURE(bound_error(NX_ERROR_UNSUPPORTED, 2U));
+    use_ten_bit_endpoint();
+    ASSERT_NO_FATAL_FAILURE(bound_error(NX_ERROR_UNSUPPORTED));
+}
+
+TEST_F(F103MasterDmaRead, RejectsReadOnlyAndOutOfRegionDestination) {
+    messages[0] = nx_i2c_message_read(input, 3U);
+    ASSERT_NO_FATAL_FAILURE(bound_error(NX_ERROR_PERMISSION));
+    messages[0] = nx_i2c_message_read(storage, 3U);
+    ASSERT_NO_FATAL_FAILURE(bound_error(NX_ERROR_PERMISSION));
+}
+
+TEST_F(F103MasterDmaRead, AddressNackWithdrawsChannelWithoutReceiving) {
+    messages[0] = nx_i2c_message_read(destination, 3U);
+    ASSERT_NO_FATAL_FAILURE(submit(1U, deadline));
+    irq(sb);
+    irq(af);
+    EXPECT_EQ(0U, address_count);
+    EXPECT_EQ(0U, read_count);
+    EXPECT_EQ(0U, registers[cr2] & dma_requests);
+    EXPECT_EQ(0U, DMA1_Channel7->CCR & (DMA_CCR_EN | dma_sources));
+    ASSERT_NO_FATAL_FAILURE(retire_stop());
+    ASSERT_NO_FATAL_FAILURE(result(NX_ERROR_NACK, 0U));
+    expect_channel_released();
+    expect_neighbor();
+}
+
+TEST_F(F103MasterDmaRead, TransferErrorWinsOverComplete) {
+    ASSERT_NO_FATAL_FAILURE(begin_rx());
+    DMA1_Channel7->CNDTR = 0U;
+    DMA1_Channel7->CCR &= ~static_cast<uint32_t>(DMA_CCR_EN);
+    dma_irq(DMA_ISR_TCIF7 | DMA_ISR_TEIF7);
+    EXPECT_EQ(0U, registers[cr2] & dma_requests);
+    ASSERT_NO_FATAL_FAILURE(retire_stop());
+    ASSERT_NO_FATAL_FAILURE(result(NX_ERROR_IO, 0U));
+    expect_channel_released();
+}
+
+TEST_F(F103MasterDmaRead, CompleteWithUnfinishedCountReportsIo) {
+    ASSERT_NO_FATAL_FAILURE(begin_rx());
+    DMA1_Channel7->CNDTR = 1U;
+    dma_irq(DMA_ISR_TCIF7);
+    ASSERT_NO_FATAL_FAILURE(retire_stop());
+    ASSERT_NO_FATAL_FAILURE(result(NX_ERROR_IO, 0U));
+    expect_channel_released();
+}
+
+TEST_F(F103MasterDmaRead, CompleteAtDeadlineReportsNoFinishedMessage) {
+    ASSERT_NO_FATAL_FAILURE(begin_rx());
+    DMA1_Channel7->CNDTR = 0U;
+    now = deadline;
+    dma_irq(DMA_ISR_TCIF7);
+    ASSERT_NO_FATAL_FAILURE(retire_stop());
+    ASSERT_NO_FATAL_FAILURE(result(NX_ERROR_TIMEOUT, 0U));
+    expect_channel_released();
+}
+
+TEST_F(F103MasterDmaRead, ArbitrationLossWithTcLeavesPeerBusAlone) {
+    ASSERT_NO_FATAL_FAILURE(begin_rx());
+    DMA1_Channel7->CNDTR = 0U;
+    registers[sr1] = arlo;
+    registers[sr2] = I2C_SR2_BUSY;
+    dma_irq(DMA_ISR_TCIF7);
+    EXPECT_EQ(0U, registers[cr1] & stop_bit);
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_ERROR_ARBITRATION, 0U));
+    EXPECT_EQ(I2C_SR2_BUSY, registers[sr2]);
+    EXPECT_EQ(0U, registers[cr1] & stop_bit);
+    expect_channel_released();
+}
+
+TEST_F(F103MasterDmaRead,
+       CancelRetainsLoanUntilDmaWithdrawsAndRecoverSucceeds) {
+    ASSERT_NO_FATAL_FAILURE(begin_rx());
+    ASSERT_NO_FATAL_FAILURE(receive_byte(0x64U, true));
+    refuse_dma_disable = true;
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_port_cancel(&bus, &request));
+    EXPECT_EQ(0U, registers[cr2] & dma_requests);
+    EXPECT_EQ(0U, registers[cr1] & ack_bit);
+    ASSERT_NE(0U, DMA1_Channel7->CCR & DMA_CCR_EN);
+    now += 1000U;
+    nx_i2c_port_service(&bus);
+    ASSERT_EQ(NX_REQUEST_QUARANTINED, nx_request_state(&request.base));
+    dma_irq(DMA_ISR_TCIF7);
+    EXPECT_EQ(NX_REQUEST_QUARANTINED, nx_request_state(&request.base));
+    EXPECT_EQ(NX_ERROR_BUSY, nx_i2c_port_recover(&bus));
+    refuse_dma_disable = false;
+    nx_i2c_port_service(&bus);
+    ASSERT_NO_FATAL_FAILURE(result(NX_ERROR_CANCELLED, 0U));
+    EXPECT_EQ(0x64U, destination[0]);
+    expect_channel_released();
+    EXPECT_EQ(NX_ERROR_IO, nx_i2c_port_recover(&bus));
+    irq(0U, 0U);
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_port_recover(&bus));
+    EXPECT_EQ(I2C_CR1_PE, registers[cr1]);
+    EXPECT_EQ(50U, registers[ccr]);
+    expect_neighbor();
 }

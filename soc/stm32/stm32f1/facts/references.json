@@ -62,9 +62,10 @@
         "review": "Selected fixed-run GPIO, USART, Flash and IWDG operating boundaries, see software audit",
         "dma": "Sections 2.4.1 and 2.4.2 cover individual flag clears and 32-bit DMA register access",
         "serial_buses": "Sections 2.3.5 to 2.3.7, 2.8.1 to 2.8.7 and 2.10.1 to 2.10.2",
-        "control": "Review 2.5.1 for ADC1_IN0, and 2.6.4 and 2.6.7 for TIM3 fixed PWM",
+        "control": "Section 2.5.1 distinguishes the PA0 injection glitch from single-ADC results. Table 4 and Section 2.6.2 specify destination clock ordering for TRGO. Section 2.6.3 covers consecutive compare matches. Sections 2.6.4 and 2.6.7 limit OCREF clear with fixed PWM.",
         "pvd": "Section 2.2.8 excludes WFE-based PVD wake",
-        "wwdg": "Section 2.2.2: DBGMCU unavailable to firmware; no standalone WWDG limitation listed"
+        "wwdg": "Section 2.2.2: DBGMCU unavailable to firmware; no standalone WWDG limitation listed",
+        "standby": "Table 3 and Section 2.2.5 specify wake-source and WUF ordering."
       }
     },
     "ds5936": {
@@ -121,7 +122,8 @@
       "anchors": {
         "scope": "p1 Table 2 Z/1/Y/2/3/X",
         "review": "Selected HSI8 system, GPIO/USART2 and single-bank Flash operating boundaries, see software audit",
-        "sdio": "Sections 2.3.6-2.3.8 cover unused-pin conflicts and Sections 2.13.1-2.13.6 constrain the SDIO host."
+        "sdio": "Sections 2.3.6-2.3.8 cover unused-pin conflicts and Sections 2.13.1-2.13.6 constrain the SDIO host.",
+        "uart_parity": "Table 3 and Sections 2.10.1 and 2.10.3 cover early PE and a transmit write that clears PE."
       }
     },
     "ds6558": {
@@ -515,6 +517,7 @@
           "flash:poll-halfword",
           "gpio:input",
           "gpio:output",
+          "i2c:dma-read-messages",
           "i2c:dma-write-messages",
           "i2c:irq-messages",
           "i2c:irq-write-messages",
@@ -622,6 +625,20 @@
             ]
           },
           {
+            "section": "2.2.5",
+            "title": "Clearing WUF with an active Standby wake source",
+            "revisions": "AAAAAAAA",
+            "assessment": "workaround",
+            "condition": "A wake source held high when WUF is cleared can mask a later edge on the OR-combined Standby wake input.",
+            "handling": "The selected F103RB Standby owner excludes RTC wake and admits only a low PA0. Disable EWUP before acknowledging a caller-authorized WUF, check the flag, then rearm EWUP and recheck the pin and WUF before WFI. Physical wake behavior remains unobserved.",
+            "implementation": [
+              "soc/stm32/stm32f1/system/standby.c"
+            ],
+            "regressions": [
+              "tests/behavior/soc/stm32/stm32f1/system/standby_test.cpp"
+            ]
+          },
+          {
             "section": "2.2.6",
             "title": "LSE startup in harsh environments",
             "revisions": "AAAAAAAA",
@@ -648,6 +665,19 @@
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/pvd/pvd_test.cpp"
             ]
+          },
+          {
+            "section": "2.2.9",
+            "title": "Compiler optimization sequences on early medium-density cuts",
+            "revisions": "PPP-----",
+            "assessment": "external_constraint",
+            "condition": "Table 3 marks cuts A, B and Z as partially affected. ST describes B and Z and names GNU 4.2.3 and later among compilers that can generate unsupported instruction sequences.",
+            "handling": "Identify the device cut externally before deployment and apply the documented compiler restriction. ST requires Y or 1 for new development with those compilers. The selected software build records its compiler and image. Physical silicon cuts and execution of the affected instruction sequences remain unobserved.",
+            "implementation": [
+              "cmake/toolchains/arm-gcc.cmake",
+              "soc/stm32/stm32f1/system/platform.c"
+            ],
+            "regressions": []
           },
           {
             "section": "2.2.11",
@@ -779,18 +809,34 @@
             ]
           },
           {
+            "section": "2.3.9",
+            "title": "USART TX alternate output during receive-only use",
+            "revisions": "AAAAAAAA",
+            "assessment": "external_constraint",
+            "condition": "With the USART enabled in receive-only mode, the corresponding TX pad cannot output another alternate function even with TE clear.",
+            "handling": "The F103RB USART2 RX-only DMA routes keep TE clear and leave PA2 untouched. System owns TIM2 and keeps its CH3 output disabled. A product using this RX-only mode must keep PA2 out of alternate-function output mode.",
+            "implementation": [
+              "soc/stm32/stm32f1/drivers/uart/uart.c",
+              "soc/stm32/stm32f1/facts/routes.json",
+              "soc/stm32/stm32f1/system/platform.c"
+            ],
+            "regressions": [
+              "tests/behavior/soc/stm32/stm32f1/uart_rx_dma/uart_rx_dma_test.cpp"
+            ]
+          },
+          {
             "section": "2.4.1",
             "title": "DMA channel disable and transfer error when clearing the global flag",
             "revisions": "AAAAAAAA",
             "assessment": "workaround",
             "condition": "A simultaneous transfer error and whole-channel flag clear may leave the channel enabled and hide TEIF.",
-            "handling": "Withdraw the peripheral DMA request, disable and verify the channel, and inspect late TEIF before joining. Clear only individual TCIF, HTIF and TEIF flags with an aligned 32-bit IFCR write. Section 2.4.2 requires aligned 32-bit DMA register accesses.",
+            "handling": "Withdraw the peripheral DMA request, disable and verify the channel, and inspect late TEIF before joining. Clear only individual TCIF, HTIF and TEIF flags with an aligned 32-bit IFCR write.",
             "implementation": [
               "soc/stm32/stm32f1/drivers/uart/uart_dma.c",
               "soc/stm32/stm32f1/drivers/uart/uart_rx_dma.c",
               "soc/stm32/stm32f1/drivers/spi/spi_dma.c",
               "soc/stm32/stm32f1/drivers/adc/trigger_dma.c",
-              "soc/stm32/stm32f1/drivers/timer_sequence/tim1.c"
+              "soc/stm32/stm32f1/drivers/timer_sequence/sequence.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/uart_dma_test.cpp",
@@ -801,19 +847,37 @@
             ]
           },
           {
+            "section": "2.4.2",
+            "title": "DMA registers require aligned word access",
+            "revisions": "DDDDDDDD",
+            "assessment": "external_constraint",
+            "condition": "Table 4 corrects earlier reference manuals that allowed byte or halfword access to DMA registers.",
+            "handling": "Selected providers use aligned 32-bit DMA register fields, including IFCR. Peripheral and memory transfer widths select the data moved by DMA.",
+            "implementation": [
+              "soc/stm32/stm32f1/drivers/uart/uart_dma.c",
+              "soc/stm32/stm32f1/drivers/uart/uart_rx_dma.c",
+              "soc/stm32/stm32f1/drivers/spi/spi_dma.c",
+              "soc/stm32/stm32f1/drivers/adc/trigger_dma.c",
+              "soc/stm32/stm32f1/drivers/adc/continuous.c",
+              "soc/stm32/stm32f1/drivers/timer_sequence/sequence.c"
+            ],
+            "regressions": []
+          },
+          {
             "section": "2.5.1",
-            "title": "ADC1 injected conversion can disturb PA0",
+            "title": "ADC injection can produce a voltage glitch on PA0",
             "revisions": "NNNNNNNN",
             "assessment": "silicon_limit",
-            "condition": "Injected operation can couple a voltage glitch to ADC input 0.",
-            "handling": "The reviewed ADC1 PA0 path uses regular single-shot conversions only, with JEXTTRIG and injected auto conversion disabled.",
+            "condition": "Injection can couple a transient to PA0 at both ends of the sequence regardless of the chosen channels. ST specifies that the glitch does not affect injected conversion results in a single-ADC configuration.",
+            "handling": "Regular ADC1 acquisitions leave injection disabled. The software-triggered ADC1 injected shot owns PA0 and PA1 as analog inputs. The finite TIM1 CC4 path injects on PA1 only and can still couple a transient to PA0. Both use independent ADC1 without automatic injection. Dual-ADC injection is outside this review. PA0 electrical behavior remains a board constraint.",
             "implementation": [
               "soc/stm32/stm32f1/drivers/adc/adc.c",
-              "soc/stm32/stm32f1/drivers/pwm_adc/cycle.c",
-              "soc/stm32/stm32f1/drivers/adc/internal.c"
+              "soc/stm32/stm32f1/drivers/adc/injected.c",
+              "soc/stm32/stm32f1/drivers/pwm_adc/cycle.c"
             ],
             "regressions": [
-              "tests/behavior/soc/stm32/stm32f1/adc/adc_test.cpp"
+              "tests/behavior/soc/stm32/stm32f1/adc/adc_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/advanced_pwm/advanced_pwm_test.cpp"
             ]
           },
           {
@@ -832,19 +896,43 @@
             ]
           },
           {
+            "section": "2.6.2",
+            "title": "TRGO and TRGO2 trigger output clock ordering",
+            "revisions": "DDDDDDDD",
+            "assessment": "external_constraint",
+            "condition": "Table 4 documents a trigger path that can fail if a pulse precedes the destination clock or if that clock changes while triggers are received.",
+            "handling": "The TIM1 update to TIM3 ITR0 fixture clocks and arms TIM3 before starting TIM1. The source uses quiet MMS while loading its update with CEN clear. The TIM3 update to ADC1 routes clock ADC1 before configuring timer TRGO and arm ADC1 and DMA before starting TIM3. These selections hold the HSI8 clock profile fixed while active.",
+            "implementation": [
+              "soc/stm32/stm32f1/drivers/timer_pulse/pulse.c",
+              "tests/integration/assemblies/stm32f1_timer_pulse/tim1_tim3.c",
+              "soc/stm32/stm32f1/drivers/adc/trigger_dma.c",
+              "soc/stm32/stm32f1/drivers/adc/continuous.c"
+            ],
+            "regressions": [
+              "tests/behavior/soc/stm32/stm32f1/timer_pulse/pulse_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/adc/adc_test.cpp"
+            ]
+          },
+          {
             "section": "2.6.3",
             "title": "Consecutive compare events may be missed",
             "revisions": "NNNNNNNN",
-            "assessment": "excluded_mode",
-            "condition": "Consecutive compare events can be lost in toggle mode or center-aligned compare interrupts.",
-            "handling": "Periodic PWM uses PWM1 and the fixed one-pulse route uses PWM2 with an unchanged CCR while running. No compare interrupts, toggle output or compare triggers are published.",
+            "assessment": "silicon_limit",
+            "condition": "If a CCR change creates matches on adjacent counter clocks, the second match can be lost. The edge-aligned case changes CCR from ARR to zero at wrap. The center-aligned cases involve adjacent matches at the crest or valley.",
+            "handling": "Fixed PWM uses PWM output modes and one-pulse completion uses a timer update. The TIM1 CC1 regular ADC route and TIM1 CC4 finite injected route use fixed interior compares in edge-aligned one-pulse mode. With TIM2 tickless CC1 wake, a possible ARR-to-zero transition coincides with the independently enabled update wake at wrap. The TIM2 overflow service bound still applies.",
             "implementation": [
               "soc/stm32/stm32f1/drivers/advanced_pwm/advanced_pwm.c",
+              "soc/stm32/stm32f1/drivers/adc/trigger_dma.c",
               "soc/stm32/stm32f1/drivers/pwm_adc/cycle.c",
-              "soc/stm32/stm32f1/drivers/timer_pulse/pulse.c"
+              "soc/stm32/stm32f1/drivers/timer_pulse/pulse.c",
+              "soc/stm32/stm32f1/system/timebase_lowpower.c",
+              "os/freertos/lowpower.c"
             ],
             "regressions": [
-              "tests/behavior/soc/stm32/stm32f1/advanced_pwm/advanced_pwm_test.cpp"
+              "tests/behavior/soc/stm32/stm32f1/advanced_pwm/advanced_pwm_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/adc/adc_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/timer_pulse/pulse_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/system/timebase_test.cpp"
             ]
           },
           {
@@ -853,12 +941,14 @@
             "revisions": "PPPPPPPP",
             "assessment": "silicon_limit",
             "condition": "External counter reset can extend the inactive PWM interval with OCREF clear.",
-            "handling": "TIM3 CH1 fixed PWM and one-pulse routes have no slave reset or OCREF clear path.",
+            "handling": "TIM3 fixed PWM and stand-alone pulse leave slave mode disabled. The synchronized TIM3 pulse uses ITR0 trigger mode to start the counter, with OCREF clear disabled.",
             "implementation": [
-              "soc/stm32/stm32f1/drivers/pwm/pwm.c"
+              "soc/stm32/stm32f1/drivers/pwm/pwm.c",
+              "soc/stm32/stm32f1/drivers/timer_pulse/pulse.c"
             ],
             "regressions": [
-              "tests/behavior/soc/stm32/stm32f1/pwm/pwm_test.cpp"
+              "tests/behavior/soc/stm32/stm32f1/pwm/pwm_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/timer_pulse/pulse_test.cpp"
             ]
           },
           {
@@ -953,14 +1043,17 @@
             "revisions": "AAAAAAAA",
             "assessment": "workaround",
             "condition": "Late software handling can duplicate, miss or introduce bytes.",
-            "handling": "Hold SCL where ACK/STOP ordering requires a dedicated window and wait for BTF for longer reads and controller writes. I2C1 target receive rejects a missed EV2 window. Target modes keep stretching enabled. The combined target mode requires a drained RX phase before its second local match. Transmit feeds one byte on EV1, then waits for BTF or terminal AF.",
+            "handling": "Hold SCL where ACK/STOP ordering requires a dedicated window and use BTF for software receive tails and controller writes. For the selected DMA receive of 3 to 256 bytes, arm ACK, DMAEN and LAST before clearing ADDR, with POS and ITBUFEN clear. I2C1 target receive rejects a missed EV2 window. Target modes keep stretching enabled. The combined target mode requires a drained RX phase before its second local match. Transmit feeds one byte on EV1, then waits for BTF or terminal AF.",
             "implementation": [
               "soc/stm32/stm32f1/drivers/i2c/i2c.c",
-              "soc/stm32/stm32f1/drivers/i2c/target.c"
+              "soc/stm32/stm32f1/drivers/i2c/target.c",
+              "soc/stm32/stm32f1/drivers/i2c/master_irq.c",
+              "soc/stm32/common/i2c_v1_async/i2c_v1_async.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/i2c/i2c_test.cpp",
-              "tests/behavior/soc/stm32/stm32f1/i2c/target_test.cpp"
+              "tests/behavior/soc/stm32/stm32f1/i2c/target_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/i2c/master_irq_test.cpp"
             ]
           },
           {
@@ -969,12 +1062,15 @@
             "revisions": "AAAAAAAA",
             "assessment": "workaround",
             "condition": "Delayed final DR reads can corrupt the final received byte.",
-            "handling": "The two-byte and longer receive paths hold SCL across the critical DR/STOP sequence.",
+            "handling": "Software BTF receive paths hold SCL across the final DR/STOP sequence. The finite DMA receive serves RxNE directly, uses LAST and EOT_1 for the final NACK and requests STOP after DMA transfer completion with zero remaining count.",
             "implementation": [
-              "soc/stm32/stm32f1/drivers/i2c/i2c.c"
+              "soc/stm32/stm32f1/drivers/i2c/i2c.c",
+              "soc/stm32/stm32f1/drivers/i2c/master_irq.c",
+              "soc/stm32/common/i2c_v1_async/i2c_v1_async.c"
             ],
             "regressions": [
-              "tests/behavior/soc/stm32/stm32f1/i2c/i2c_test.cpp"
+              "tests/behavior/soc/stm32/stm32f1/i2c/i2c_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/i2c/master_irq_test.cpp"
             ]
           },
           {
@@ -1373,6 +1469,7 @@
           "audio:master-rx-blocks",
           "audio:master-tx",
           "block:sdio-cmd52-poll",
+          "block:sdio-cmd53-read-dma-poll",
           "block:sdio-cmd53-read-poll",
           "block:sdio-cmd53-write-poll",
           "block:sdio-mmc-poll",
@@ -1387,9 +1484,11 @@
           "dac:triggered",
           "flash:poll-halfword",
           "gpio:output",
+          "timer_sequence:dma-burst",
           "uart:dma-duplex",
           "uart:dma-tx",
           "uart:irq-byte-event",
+          "uart:rx-dma-circular",
           "uart:rx-dma-idle"
         ],
         "items": [
@@ -1532,6 +1631,7 @@
               "soc/stm32/stm32f1/drivers/adc/dual_dma.c",
               "soc/stm32/stm32f1/drivers/dac/dma.c",
               "soc/stm32/stm32f1/drivers/sdio/transport.c",
+              "soc/stm32/stm32f1/drivers/timer_sequence/sequence.c",
               "soc/stm32/stm32f1/drivers/uart/uart_dma.c",
               "soc/stm32/stm32f1/drivers/uart/uart_rx_dma.c"
             ],
@@ -1541,6 +1641,7 @@
               "tests/behavior/soc/stm32/stm32f1/adc/dual_dma_test.cpp",
               "tests/behavior/soc/stm32/stm32f1/dac/dma_test.cpp",
               "tests/behavior/soc/stm32/stm32f1/sdio/transport_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/timer_sequence/sequence_test.cpp",
               "tests/behavior/soc/stm32/stm32f1/uart_dma_test.cpp",
               "tests/behavior/soc/stm32/stm32f1/uart_rx_dma/uart_rx_dma_test.cpp"
             ]
@@ -1602,6 +1703,21 @@
             ]
           },
           {
+            "section": "2.10.1",
+            "title": "Parity error flag can reassert before receive completion",
+            "revisions": "AAAAAA",
+            "assessment": "workaround",
+            "condition": "Clearing PE before RXNE can cause the same parity error to reassert during the stop bit.",
+            "handling": "The F103ZE UART4 7E2 event IRQ keeps PEIE clear and consumes PE with the SR and DR read sequence once RXNE is set. An early PE remains available for the completed receive event.",
+            "implementation": [
+              "soc/stm32/stm32f1/drivers/uart/uart.c",
+              "tests/integration/assemblies/stm32f1_uart_ports/f103ze-uart4-7e2.toml"
+            ],
+            "regressions": [
+              "tests/behavior/soc/stm32/stm32f1/uart_ports/ports_test.cpp"
+            ]
+          },
+          {
             "section": "2.10.2",
             "title": "USART idle frame detection at receiver clock deviation",
             "revisions": "NNNNNN",
@@ -1621,11 +1737,15 @@
             "revisions": "AAAAAA",
             "assessment": "silicon_limit",
             "condition": "With parity enabled in full duplex, a data-register write can clear the receiver PE flag.",
-            "handling": "The initial USART2 mode uses 8N1. Production parity modes require a separate review.",
+            "handling": "USART2 byte IRQ and UART4 DMA use 8N1. The UART4 7E2 event reference requires the peer protocol to serialize transmit and receive for reliable parity reporting. If the IRQ observes PE before RXNE, it stops advancing TX before a DR write and drains any bytes already submitted. With RXNE it consumes the received byte and parity status first.",
             "implementation": [
-              "soc/stm32/stm32f1/facts/routes.json"
+              "soc/stm32/stm32f1/drivers/uart/uart.c",
+              "tests/integration/assemblies/stm32f1_uart_ports/f103ze-uart4-7e2.toml"
             ],
-            "regressions": []
+            "regressions": [
+              "tests/behavior/soc/stm32/stm32f1/uart_ports/ports_test.cpp",
+              "tools/configure/tests/resources/peripherals/test_stm32f103ze_uart4_parity.py"
+            ]
           },
           {
             "section": "2.11.3",
@@ -1718,9 +1838,10 @@
             "revisions": "AAAAAA",
             "assessment": "workaround",
             "condition": "The controller may set CCRCFAIL for a response without CRC.",
-            "handling": "Only OCR R3 accepts CCRCFAIL. Responses with CRC require controller CRC proof and applicable command index.",
+            "handling": "The OCR response path accepts and clears CCRCFAIL for CRC-less R3 and for CMD5 R4. CRC-bearing responses, including CMD53 R5, require valid CRC status and the applicable command index. Data CRC checks remain enabled.",
             "implementation": [
-              "soc/stm32/stm32f1/drivers/sdio/transport.c"
+              "soc/stm32/stm32f1/drivers/sdio/transport.c",
+              "soc/stm32/stm32f1/drivers/sdio/sdio_function.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/sdio/transport_test.cpp"
@@ -2559,6 +2680,7 @@
           "can:classic-irq",
           "eth:raw-mii",
           "eth:raw-rmii",
+          "eth_frames:mii-vlan",
           "flash:read-only",
           "gpio:output",
           "mdio:clause22",
@@ -2763,7 +2885,7 @@
             "revisions": "AA",
             "title": "Half-duplex Store-and-Forward underflow",
             "condition": "Half-duplex abort or collision",
-            "handling": "The reviewed raw MII mode only admits a full-duplex link.",
+            "handling": "The reviewed MII and RMII modes require a full-duplex link.",
             "assessment": "workaround",
             "implementation": [
               "soc/stm32/stm32f1/drivers/ethernet/raw.c",

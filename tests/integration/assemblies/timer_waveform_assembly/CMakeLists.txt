@@ -15,12 +15,15 @@ get_target_property(fixture_config Nexus::Platform NEXUS_CONFIG_DIR)
 file(READ "${fixture_config}/resolved.json" fixture_plan)
 string(JSON fixture_kind GET "${fixture_plan}" controllers 0 kind)
 string(JSON fixture_count LENGTH "${fixture_plan}" controllers)
+string(JSON fixture_family GET "${fixture_plan}" soc_family)
 set(fixture_main main.c)
-get_filename_component(fixture_assembly "${NEXUS_ASSEMBLY_FILE}" NAME)
 if(fixture_count GREATER 1)
     set(fixture_main peer_main.c)
-elseif(fixture_assembly STREQUAL "f103rb-sequence.toml")
-    set(fixture_main f103rb_sequence.c)
+elseif(
+    fixture_family STREQUAL "stm32f1"
+    AND fixture_kind STREQUAL "timer_sequence"
+)
+    set(fixture_main f103_sequence.c)
 endif()
 nexus_add_firmware(timer_waveform_contract SOURCES "${fixture_main}")
 nexus_target_warnings(timer_waveform_contract STRICT)

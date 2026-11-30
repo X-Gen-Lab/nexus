@@ -1,4 +1,4 @@
-# F103RB USART2 DMA 接收软件装配
+# F103 UART DMA 接收软件装配
 
 `f103rb-rx-dma.toml` 选择 HSI8、PA3 和 DMA1 通道 6。应用通过强类型
 factory 获取 RX 接口，提交调用者持有的 `nx_stream_t`，在任务中推进 `service`。
@@ -6,6 +6,8 @@ factory 获取 RX 接口，提交调用者持有的 `nx_stream_t`，在任务中
 
 满块和应用停止独立于 IDLE。ES096 §2.9.2 说明偏离名义频率时可能漏报 IDLE。
 块间重新挂载存在接收间隙。该装配使用单独的 RX 接口，I2C1 TX 不能同时占用通道 6。
+有限和循环 RX 路线均保持 TE 清零。按 ES096 Rev15 §2.3.9，接收期间 PA2
+仍须避开其他复用输出。System 持有 TIM2，保持 CH3 输出关闭。
 
 ## 循环 DMA 接收
 
@@ -19,6 +21,13 @@ factory 获取 RX 接口，提交调用者持有的 `nx_stream_t`，在任务中
 `nx_uart_port_rx_stop` 成功并归还已有块后，调用者可检查 `stream.losses`，
 重新初始化流并启动。显式停止只保留已发布的块，丢弃未发布数据。这一装配不使用 IDLE
 分帧或外部流控，物理时序仍待验收。
+
+[`f103ze-uart4-rx-circular.toml`](f103ze-uart4-rx-circular.toml) 选择 HSI8、
+57,600 Bd、8N1、PC11 接收和 DMA2 通道 3。UART4 IRQ52 与 DMA2 通道 3
+IRQ58 推进同一接收流，USART2 保留独立的 IRQ 字节端口。沿用 PC10／PC11
+固定路线并保留与 SDIO 的 PC10 排他租约。UART4 的发送器保持关闭，PC10 保留原
+GPIO 配置。57,600 Bd 下每个 32 B 半缓冲的名义填充时间约为 5.56 ms，最坏中断
+延迟与复制耗时仍需实板测量。
 
 ## USART2 同时收发
 

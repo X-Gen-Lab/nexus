@@ -195,7 +195,11 @@ TEST_F(EthernetMac, OwnHandoffRetainsBorrowUntilRealTransmitStatus) {
     regs[dma_status / 4] |= 1;
     EXPECT_EQ(NX_SUCCESS, nx_eth_port_service(&port));
     EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&request.base));
+#ifdef NX_ETH_RESET_RETIRE
+    tx[0].status = 0U;
+#else
     tx[0].status &= ~own;
+#endif
     EXPECT_EQ(NX_SUCCESS, nx_eth_port_service(&port));
     EXPECT_EQ(NX_REQUEST_SETTLED, nx_request_state(&request.base));
     EXPECT_EQ(nullptr, txslots[0].request);

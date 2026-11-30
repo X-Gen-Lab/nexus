@@ -7,6 +7,7 @@ has no vendor imports, C output, register encodings or MCU-name selection.
 from collections.abc import Mapping
 from dataclasses import dataclass
 from fractions import Fraction
+from math import ceil
 
 from tools.configure.generation.calls import Symbol
 from tools.configure.media_schema import CROP_FIELDS, STANDARDS
@@ -66,6 +67,7 @@ class SystemClockI2sPolicy:
     controllers: tuple[str, ...]
     source: str
     nominal_hz: int
+    source_hz_range: tuple[int, int]
     sample_rates: tuple[int, int]
     prescaler: tuple[int, int]
     format: Mapping
@@ -74,7 +76,7 @@ class SystemClockI2sPolicy:
     @classmethod
     def from_validated(cls, value):
         fields = {"mechanism", "controllers", "source", "nominal_hz",
-                  "sample_rate_hz", "prescaler", "format"}
+                  "source_hz_range", "sample_rate_hz", "prescaler", "format"}
         if "receiver" in value:
             fields.add("receiver")
         _fields(value, fields)
@@ -89,6 +91,9 @@ class SystemClockI2sPolicy:
         if type(source) is not str or not source:
             fail("System-clock I2S requires a named direct source")
         nominal = integer(value["nominal_hz"], 1, context="I2S SYSCLK Hz")
+        source_range = _bounds(value["source_hz_range"], "I2S SYSCLK range")
+        if not source_range[0] <= nominal <= source_range[1]:
+            fail("I2S nominal SYSCLK must be inside the source range")
         sample_rates = _bounds(value["sample_rate_hz"], "I2S sample rate")
         prescaler = _bounds(value["prescaler"], "I2S prescaler")
         if prescaler[0] < 4 or prescaler[1] > 511:
@@ -104,8 +109,8 @@ class SystemClockI2sPolicy:
             if "staged_block_frames" in receiver:
                 integer(receiver["staged_block_frames"], 1, 32767,
                         "I2S staged block frames")
-        return cls(tuple(controllers), source, nominal, sample_rates, prescaler,
-                   cls._wire_format(value["format"]), freeze(receiver))
+        return cls(tuple(controllers), source, nominal, source_range, sample_rates,
+                   prescaler, cls._wire_format(value["format"]), freeze(receiver))
 
     @property
     def staged_block_frames(self):
@@ -165,18 +170,27 @@ class SystemClockI2sPolicy:
             fail("I2S requires the reviewed direct SYSCLK profile")
         target = selection["sample_rate_hz"]
         mode = selection["mode"]
-        if mode in {"master-rx", "master-rx-blocks"}:
-            base = Fraction(self.nominal_hz, 2 * self.receiver["format"]["slot_bits"])
+        receive = mode in {"master-rx", "master-rx-blocks"}
+        wire = self.receiver["format"] if receive else self.format
+        frame_bits = 2 * wire["slot_bits"]
+        slowest_clock, fastest_clock = self.source_hz_range
+        minimum_rate, maximum_rate = self.sample_rates
+        # Quantize only among divisors that keep the wire rate in range.
+        low = max(self.prescaler[0],
+                  ceil(Fraction(fastest_clock, frame_bits * maximum_rate)))
+        high = min(self.prescaler[1], slowest_clock // (frame_bits * minimum_rate))
+        if low > high:
+            fail("I2S no divider fits the electrical sample rate range")
+        base = Fraction(self.nominal_hz, frame_bits)
+        if receive:
             divider = self.receiver["prescaler"]
+            if not low <= divider <= high:
+                fail("I2S receive divider falls outside the electrical sample rate range")
         else:
-            base = Fraction(self.nominal_hz, 2 * self.format["slot_bits"])
-            low, high = self.prescaler
             floor = base // target
             neighbours = {max(low, min(high, item)) for item in (floor, floor + 1)}
             divider = min(neighbours, key=lambda item: (abs(base / item - target), item))
         actual = base / divider
-        if actual > self.sample_rates[1]:
-            fail("I2S actual sample rate exceeds the electrical limit")
         if abs(actual - target) * 1000000 > target * selection["max_error_ppm"]:
             fail("I2S actual sample rate exceeds the explicit ppm bound")
         fields = dict(pll_n=0, pll_r=0, pll_input_hz=0, pll_m=0, pll_hse=False,
@@ -185,8 +199,8 @@ class SystemClockI2sPolicy:
         if mode == "master-rx-blocks":
             max_rate = selection["max_sample_rate_hz"]
             gap = selection["max_service_gap_us"]
-            if actual > max_rate:
-                fail("I2S actual sample rate exceeds the staged bound")
+            if Fraction(fastest_clock, frame_bits * divider) > max_rate:
+                fail("I2S fastest sample rate exceeds the staged bound")
             # Leave one gap for observation, one for the verified copy and
             # two timer ticks for the resolution of the two measurements.
             if (2 * gap + 2) * max_rate >= self.staged_block_frames * 1000000:

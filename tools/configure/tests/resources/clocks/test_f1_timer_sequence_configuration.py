@@ -1,4 +1,4 @@
-"""Bind the F103 TIM1 sequence to its one physical update DMA request."""
+"""Bind each F103 timer sequence to its exact update DMA request."""
 
 import json
 from pathlib import Path
@@ -35,6 +35,31 @@ class F1TimerSequenceConfigurationTests(unittest.TestCase):
         source = bindings.emit(result)[1]
         self.assertIn("DMA1_Channel5_IRQHandler(void)", source)
         self.assertNotIn("TIM1_UP_IRQHandler(void)", source)
+        self.assertIn("NX_TIMER_SEQUENCE_REF_DRIVE", factory.emit_strong(result))
+
+    def test_selects_halfword_rows_on_tim8_update_and_preserves_timebase(self):
+        result = configure.resolve_ir(FIXTURE / "f103ze-sequence.toml")
+        selected, = result.controllers
+        self.assertEqual((selected.controller, selected.mode, selected.dma),
+                         ("TIM8", "dma-burst", ("DMA2:channel1",)))
+        self.assertEqual((selected.options.channels, selected.options.native_bits,
+                          selected.options.burst_base, selected.options.burst_items),
+                         ((1,), 16, 11, 6))
+        lane, = selected.integration.dma_bindings
+        self.assertEqual((lane.channel, lane.irq, lane.handler),
+                         ("DMA2_Channel1", "DMA2_Channel1_IRQn",
+                          "DMA2_Channel1_IRQHandler"))
+        claims = {claim.key: claim.owner for claim in result.resource_plan.claims}
+        self.assertEqual(claims["controller:TIM2"], "soc-timebase")
+        self.assertEqual(claims["controller:TIM8"], "drive")
+        self.assertEqual(claims["dma:DMA2:channel1"], "drive")
+        self.assertEqual(claims["pin:PC6"], "drive")
+        self.assertFalse(selected.integration.vector_bindings)
+        self.assertFalse(result.physical_qualified)
+        source = bindings.emit(result)[1]
+        self.assertIn("DMA2_Channel1_IRQHandler(void)", source)
+        self.assertNotIn("TIM8_UP_IRQHandler(void)", source)
+        self.assertNotIn("DMA1_Channel5_IRQHandler(void)", source)
         self.assertIn("NX_TIMER_SEQUENCE_REF_DRIVE", factory.emit_strong(result))
 
     def test_rejects_budget_that_reaches_the_next_update(self):

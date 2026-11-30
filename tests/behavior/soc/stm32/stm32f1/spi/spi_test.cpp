@@ -39,6 +39,7 @@ uint16_t last_word;
 uint32_t last_controls;
 uint8_t last_width;
 #if defined(STM32F103xB)
+unsigned hardware_writes;
 bool irq_enabled;
 bool irq_pending;
 bool irq_active;
@@ -91,6 +92,7 @@ class F1Spi : public testing::Test {
         last_controls = 0U;
         last_width = 0U;
 #if defined(STM32F103xB)
+        hardware_writes = 0U;
         irq_enabled = irq_pending = irq_active = false;
         irq_source_stuck_until_reset = false;
         irq_priority = 9U;
@@ -194,6 +196,56 @@ TEST_F(F1Spi, RejectsInheritedSpi1RemapAndReleasesOnlyItsAfioGate) {
     EXPECT_EQ(AFIO->MAPR, AFIO_MAPR_SPI1_REMAP | AFIO_MAPR_USART1_REMAP);
     EXPECT_EQ(mapr_writes, 0U);
 }
+
+#if defined(STM32F103xB)
+TEST_F(F1Spi, Spi1RejectsLiveUsart2ClockBeforeTouchingPa4) {
+    const nx_stm32f1_spi_config_t primary{SPI1, GPIOA, 8000000U, 5U,
+                                          6U,   7U,    4U};
+    const uint32_t uart_pads = UINT32_C(0x444A4A44);
+    const uint32_t uart_control = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE;
+    const uint32_t uart_clock = USART_CR2_CLKEN | USART_CR2_LBCL;
+    RCC->APB1ENR = RCC_APB1ENR_USART2EN;
+    RCC->APB2ENR = RCC_APB2ENR_IOPAEN;
+    GPIOA->CRL = uart_pads;
+    GPIOA->ODR = 1U << 2U;
+    USART2->CR1 = uart_control;
+    USART2->CR2 = uart_clock;
+
+    EXPECT_EQ(nx_stm32f1_spi_admit(&bus, &primary), NX_ERROR_BUSY);
+    EXPECT_EQ(nx_stm32f1_spi_prepare(&bus, &primary), NX_ERROR_BUSY);
+    EXPECT_EQ(hardware_writes, 0U);
+    EXPECT_EQ(bus.config, nullptr);
+    EXPECT_EQ(GPIOA->CRL, uart_pads);
+    EXPECT_EQ(GPIOA->ODR, 1U << 2U);
+    EXPECT_EQ(RCC->APB1ENR, RCC_APB1ENR_USART2EN);
+    EXPECT_EQ(RCC->APB2ENR, RCC_APB2ENR_IOPAEN);
+    EXPECT_EQ(USART2->CR1, uart_control);
+    EXPECT_EQ(USART2->CR2, uart_clock);
+}
+
+TEST_F(F1Spi, Spi1CoexistsWithAsynchronousUsart2) {
+    const nx_stm32f1_spi_config_t primary{SPI1, GPIOA, 8000000U, 5U,
+                                          6U,   7U,    4U};
+    const uint32_t uart_pads = UINT32_C(0x44444A44);
+    const uint32_t uart_control = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE;
+    RCC->APB1ENR = RCC_APB1ENR_USART2EN;
+    RCC->APB2ENR = RCC_APB2ENR_IOPAEN;
+    GPIOA->CRL = uart_pads;
+    GPIOA->ODR = 1U << 2U;
+    USART2->CR1 = uart_control;
+
+    ASSERT_EQ(nx_stm32f1_spi_prepare(&bus, &primary), NX_SUCCESS);
+    EXPECT_EQ(GPIOA->CRL, UINT32_C(0xB4B24A44));
+    EXPECT_NE(GPIOA->ODR & spi1_select_pin, 0U);
+    EXPECT_EQ(nx_stm32f1_spi_close(&bus), NX_SUCCESS);
+    EXPECT_EQ(GPIOA->CRL, uart_pads);
+    EXPECT_EQ(GPIOA->ODR, 1U << 2U);
+    EXPECT_EQ(RCC->APB1ENR, RCC_APB1ENR_USART2EN);
+    EXPECT_EQ(RCC->APB2ENR, RCC_APB2ENR_IOPAEN);
+    EXPECT_EQ(USART2->CR1, uart_control);
+    EXPECT_EQ(USART2->CR2, 0U);
+}
+#endif
 
 TEST_F(F1Spi, WordTransactionUsesOneSelectionAcrossSegments) {
     prepare();
@@ -519,6 +571,9 @@ nx_time_us_t nx_time_now_us(void) {
     return now;
 }
 void nx_spi_model_write(volatile uint32_t* reg, uint32_t value) {
+#if defined(STM32F103xB)
+    ++hardware_writes;
+#endif
     if (reg == &AFIO->MAPR) {
         ++mapr_writes;
 #if defined(STM32F107xC)
@@ -581,6 +636,9 @@ void nx_spi_model_write(volatile uint32_t* reg, uint32_t value) {
     *reg = value;
 }
 void nx_spi_model_bsrr(GPIO_TypeDef* reg, uint32_t value) {
+#if defined(STM32F103xB)
+    ++hardware_writes;
+#endif
     if (reg == GPIOB && (value & select_pin) != 0U && blocked_cs_release) {
         return;
     }

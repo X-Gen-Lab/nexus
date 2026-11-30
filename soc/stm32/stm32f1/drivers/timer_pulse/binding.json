@@ -132,6 +132,20 @@
           "itr_sources": [],
           "channel_count": 4,
           "controller_irq": false
+        },
+        "TIM8": {
+          "counter_bits": 16,
+          "native_bits": 16,
+          "advanced": true,
+          "master": false,
+          "clock_domain": "apb2_hz",
+          "divided_clock_multiplier": 2,
+          "dma": [
+            "DMA2:channel1"
+          ],
+          "itr_sources": [],
+          "channel_count": 4,
+          "controller_irq": false
         }
       },
       "routes": [
@@ -195,6 +209,31 @@
           "period_max": 65536,
           "default_master": "none",
           "master_modes": [
+            "none"
+          ]
+        },
+        {
+          "id": "tim8-pc6-sequence",
+          "controller": "TIM8",
+          "kind": "timer_sequence",
+          "channels": [
+            1
+          ],
+          "pins": [
+            [
+              "PC6",
+              "ch1",
+              null
+            ]
+          ],
+          "complementary": false,
+          "internal_trigger": false,
+          "period_max": 65536,
+          "default_master": "none",
+          "master_modes": [
+            "none"
+          ],
+          "sync_modes": [
             "none"
           ]
         },

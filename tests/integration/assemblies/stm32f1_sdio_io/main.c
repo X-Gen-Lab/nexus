@@ -25,7 +25,8 @@ int main(void) {
     const bool reviewed =
         limit_result == NX_SUCCESS && limits.max_blocks == FIXTURE_MAX_BLOCKS &&
         limits.max_block_bytes == FIXTURE_MAX_BLOCK_BYTES &&
-        limits.buffer_alignment == 4U && limits.unit_bytes_multiple == 4U &&
+        limits.buffer_alignment == 4U &&
+        limits.unit_bytes_multiple == FIXTURE_UNIT_BYTES_MULTIPLE &&
         limits.power_of_two_block_bytes;
 #endif
     bool discovered = false;

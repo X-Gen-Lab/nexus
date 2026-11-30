@@ -24,9 +24,13 @@ which the DMA completion IRQ reads only after observing the required clock
 interval and verifying that I2SE has cleared. Consume the reported 16-bit
 storage container through the public frame stream API.
 
-The fixed nominal BCLK is 500 kHz, giving 7,812.5 frames/s. A late IRQ or a
-clock, DMA, or serializer fault aborts the whole frame. The owner retains the
-caller’s block until the serializer, DMA, interrupt and addresses are retired.
+The fixed effective divider is 15, giving a nominal 25,000/3 frames/s. The
+8,000 Hz request uses a 41,667 ppm nominal tolerance. DS5792 specifies an
+8–48 kHz audio range and factory HSI accuracy of −2% to +2.5% at 3.3 V. The
+selected divider gives 8,166.7–8,541.7 frames/s over that source range.
+A late IRQ or a clock, DMA, or serializer fault aborts the whole frame. The
+owner retains the caller’s block until the serializer, DMA, interrupt and
+addresses are retired. [DS5792 Rev 13, §2.3.21 and Table 25](https://www.st.com/resource/en/datasheet/stm32f103ze.pdf)
 Verify the RXNE and clock-stop relationship, successful IRQ response budget,
 board wiring and codec compatibility on physical hardware. This software
 reference has no physical test result.
@@ -41,7 +45,7 @@ checks the DMA phase before and after the copy. Each slot must hold at
 least 64 bytes. Completed blocks can remain borrowed across later DMA
 cycles and session stop.
 
-This assembly selects a maximum sample rate of 8,500 Hz and a maximum
+This assembly selects a maximum sample rate of 8,600 Hz and a maximum
 service gap of 750 µs. Call `nx_audio_port_service` often enough to meet
 that gap under worst-case clock and interrupt conditions. Service and the
 DMA interrupt can each observe a boundary and copy the completed block.

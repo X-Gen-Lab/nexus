@@ -47,9 +47,12 @@
      (GPIO_CRH_CNF15_0))
 #define RX_FORMAT                                                              \
     ((uint32_t)(SPI_I2SCFGR_I2SMOD | SPI_I2SCFGR_I2SCFG | SPI_I2SCFGR_CHLEN))
-#define RX_DIVIDER          UINT32_C(8)
-#define RX_RATE_NUMERATOR   UINT32_C(15625)
-#define RX_RATE_DENOMINATOR UINT32_C(2)
+#define RX_BCLK_DIVISOR UINT32_C(15)
+#define RX_FRAME_CYCLES (64U * RX_BCLK_DIVISOR)
+#define RX_DIVIDER                                                             \
+    ((RX_BCLK_DIVISOR / 2U) | ((RX_BCLK_DIVISOR & 1U) * SPI_I2SPR_ODD))
+#define RX_RATE_NUMERATOR   UINT32_C(25000)
+#define RX_RATE_DENOMINATOR UINT32_C(3)
 #define RX_FAULTS           ((uint32_t)(SPI_SR_OVR | SPI_SR_UDR))
 #define RX_RIGHT            ((uint32_t)(SPI_SR_RXNE | SPI_SR_CHSIDE))
 #define DMA_MODE                                                               \
@@ -66,6 +69,10 @@
 #define MIN_WAIT_US  UINT32_C(3)
 #define SLOT_WAIT_US UINT32_C(65)
 #define MAX_DRAIN_US UINT32_C(1000)
+
+_Static_assert(UINT32_C(8000000) * RX_RATE_DENOMINATOR ==
+                   RX_FRAME_CYCLES * RX_RATE_NUMERATOR,
+               "Fixed Philips RX rate must match the programmed prescaler");
 
 static bool vector_idle(IRQn_Type irq) {
     return !NX_STM32F1_IRQ_ENABLED(irq) && !NX_STM32F1_IRQ_PENDING(irq) &&
@@ -257,9 +264,10 @@ static void drain(nx_stm32f1_i2s2_rx_t* state, nx_result_t result,
 }
 
 /** \brief Wait at least one BCLK and leave the next word unstarted.
- * \note At 500 kHz, three 1-us ticks prove at least one 2-us BCLK. The
- * timestamp before an empty SR read makes the 24-us upper bound conservative
- * against the 32-us padding, including the checked I2SE write.
+ * \note TIM2 and BCLK share HSI. Three observed TIM2 ticks guarantee at
+ * least 16 HSI cycles, covering the 15-cycle BCLK. The timestamp before an
+ * empty SR read bounds the checked I2SE write to 24 ticks within the 30-tick
+ * padding.
  */
 static nx_result_t stop_at_sample(nx_stm32f1_i2s2_rx_t* state,
                                   nx_time_us_t last_empty) {
@@ -622,8 +630,11 @@ nx_result_t nx_stm32f1_i2s2_rx_blocks_admit(
         return NX_ERROR_INVALID;
     const uint32_t rate_hz = config->max_sample_rate_hz;
     const uint32_t gap_us = config->max_service_gap_us;
-    if ((uint64_t)rate_hz * RX_RATE_DENOMINATOR < RX_RATE_NUMERATOR ||
-        rate_hz > 96000U || gap_us == 0U || gap_us > 1000000U ||
+    /* DS5792 Table 25, factory HSI at 3.3 V reaches 8.2 MHz. */
+    const uint32_t fastest_rate_hz =
+        (UINT32_C(8200000) + RX_FRAME_CYCLES - 1U) / RX_FRAME_CYCLES;
+    if (rate_hz < fastest_rate_hz || rate_hz > 48000U || gap_us == 0U ||
+        gap_us > 1000000U ||
         (2U * (uint64_t)gap_us + 2U) * rate_hz >=
             (BLOCK_HALFWORDS / 2U) * UINT64_C(1000000))
         return NX_ERROR_UNSUPPORTED;

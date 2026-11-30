@@ -16,3 +16,17 @@ consumer commits and starts both, stops TIM12 and checks that TIM8 remains
 running before Platform withdrawal. Host MMIO tests execute that isolation;
 the ARM consumer is linked and budgeted, without physical execution. The old
 `complementary-pwm` cold owner retains its separate TIM9/TIM12 peer restriction.
+
+The F103 software references use the same finite two-row DMA consumer.
+[F103RB](f103rb-sequence.toml) selects TIM1 CH1 on PA8 and DMA1 channel 5.
+[F103ZE](f103ze-sequence.toml) selects TIM8 CH1 on PC6 and DMA2 channel 1
+with IRQ56. Both use HSI8 and a 1 MHz timer counter. TIM8 has a fixed pad
+route. Only the selected DMA channel interrupts, and the owner polls the
+timer's update flag to observe the application and full period of the final
+row. The source stays borrowed through that observation and DMA, IRQ and
+address withdrawal. Both profiles park CH1 low and keep CH2 through CH4,
+complementary outputs, and automatic output enable disabled.
+
+The F103ZE logic-load fixture declares 128 HCLK cycles for six halfword
+beats. Worst-case arbitration with DMA1 and CPU traffic and the observed
+pin waveform still require physical measurement.

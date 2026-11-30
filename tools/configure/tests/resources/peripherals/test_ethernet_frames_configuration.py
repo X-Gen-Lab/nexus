@@ -11,6 +11,72 @@ from tools.configure import configure, selected_contracts
 from tools.configure.generation import bindings, factory
 
 
+F107_MII = configure.ROOT / "tests/integration/assemblies/stm32f1_eth_mii"
+
+
+class F107EthernetFramesConfiguration(unittest.TestCase):
+    def resolve(self, *, row_bytes=1524, options=""):
+        content = (F107_MII / "f107vc.toml").read_text()
+        content = content.replace('board_package = "board"',
+                                  'board_package = "."')
+        content = content.replace("[eth.lan]", "[eth_frames.mac]")
+        content = content.replace('mode = "raw-mii"', 'mode = "mii-vlan"')
+        content = content.replace("tx_count = 1", "tx_count = 2")
+        content = content.replace("rx_storage_bytes = 1520",
+                                  f"rx_storage_bytes = {row_bytes}")
+        board = json.loads((F107_MII / "board/board.json").read_text())
+        board["bindings"][0]["route"] = "eth-mii-vlan-mb784-remapped"
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)
+            (path / "board.json").write_text(json.dumps(board))
+            assembly = path / "assembly.toml"
+            assembly.write_text(content + options)
+            return configure.resolve_ir(assembly)
+
+    def test_mii_vlan_selects_normal_descriptors_and_one_fragment(self):
+        result = self.resolve()
+        item, = result.controllers
+        raw, = configure.resolve_ir(F107_MII / "f107vc.toml").controllers
+        self.assertEqual(result.part, "STM32F107VCT6")
+        self.assertEqual((item.kind, item.controller, item.mode),
+                         ("eth_frames", raw.controller, "mii-vlan"))
+        self.assertEqual(item.pins, raw.pins)
+        self.assertFalse(result.physical_qualified)
+
+        frame, mdio = selected_contracts.for_configuration(result)
+        self.assertEqual((frame.public_class, mdio.public_class),
+                         ("eth_frames", "mdio"))
+        self.assertEqual(frame.controller, mdio.controller)
+        self.assertEqual(frame.max_transfer_units, "NX_ETH_FRAME_MAX + 4U")
+        self.assertEqual(frame.max_segments, 1)
+        self.assertEqual(frame.fields["vlan"], 1)
+        self.assertEqual(frame.fields["scatter_gather"], 0)
+        self.assertEqual(frame.fields.get("clock_domain", 0), 0)
+        self.assertEqual(frame.timestamp_source, "acquire_observation")
+        self.assertFalse(item.options.checksum_offload)
+
+        source = bindings.emit(result)[1]
+        for direction in ("tx", "rx"):
+            self.assertIn(f"nx_eth_descriptor_t s_nx_eth_{direction}_mac[2]",
+                          source)
+        self.assertIn(".rx_storage_bytes = 1524u", source)
+        self.assertIn(".mii = true", source)
+        header, _ = factory.emit(result)
+        self.assertIn("NX_ETH_FRAMES_ID_MAC", header)
+        self.assertIn("NX_MDIO_ID_MAC", header)
+        self.assertIn("clock:DMA2", {claim.key for claim in result.claims})
+
+    def test_mii_vlan_requires_one_aligned_wire_frame_per_rx_row(self):
+        for row_bytes in (1520, 1522):
+            with self.subTest(row_bytes=row_bytes):
+                with self.assertRaisesRegex(ValueError, "Ethernet RX storage"):
+                    self.resolve(row_bytes=row_bytes)
+
+    def test_mii_vlan_rejects_unavailable_checksum_offload(self):
+        with self.assertRaisesRegex(ValueError, "checksum_offload"):
+            self.resolve(options="checksum_offload = true\n")
+
+
 class EthernetFramesConfiguration(unittest.TestCase):
     def test_checksum_offload_is_explicit_typed_and_frozen_in_cold_config(self):
         result = self.resolve('f407zg', changes=((

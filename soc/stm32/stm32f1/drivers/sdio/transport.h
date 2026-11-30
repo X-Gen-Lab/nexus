@@ -27,7 +27,8 @@ typedef struct {
     uint32_t words[4];
 } nx_stm32f1_sdio_reply_t;
 
-#if defined(NX_STM32F1_SDIO_RX_DMA) || defined(NX_STM32F1_SDIO_TX_DMA)
+#if defined(NX_STM32F1_SDIO_RX_DMA) || defined(NX_STM32F1_SDIO_TX_DMA) ||      \
+    defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA)
 #define NX_STM32F1_SDIO_DMA 1
 typedef enum {
     NX_STM32F1_SDIO_DMA_OFF,
@@ -87,12 +88,16 @@ nx_result_t nx_stm32f1_sdio_read_ext_csd(nx_stm32f1_sdio_t* host, void* data,
 bool nx_stm32f1_sdio_function_idle(const nx_stm32f1_sdio_t* host);
 #endif
 #if defined(NX_STM32F1_SDIO_FUNCTION_READ)
-/** \brief Arm finite receive blocks, then issue one CMD53 and validate R5. */
+/** \brief Arm finite receive blocks, then issue one CMD53 and validate R5.
+ * \note The selected DMA path uses one private 512-byte buffer through drain.
+ */
 nx_result_t
 nx_stm32f1_sdio_function_begin_read(nx_stm32f1_sdio_t* host, uint32_t argument,
                                     uint16_t unit_bytes, uint32_t bytes,
-                                    bool* abort_pending, nx_time_us_t deadline);
-/** \brief Consume at most eight FIFO words, returning BUSY while in progress.
+                                    uint32_t* dma_buffer, bool* abort_pending,
+                                    nx_time_us_t deadline);
+/** \brief Poll DMA completion or consume at most eight PIO FIFO words.
+ * \note BUSY retains the active data path and buffer ownership.
  */
 nx_result_t nx_stm32f1_sdio_function_read_step(nx_stm32f1_sdio_t* host,
                                                uint8_t* buffer, uint32_t bytes,

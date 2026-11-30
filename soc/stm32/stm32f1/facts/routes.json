@@ -241,15 +241,19 @@
         "poll-messages",
         "irq-messages",
         "irq-write-messages",
-        "dma-write-messages"
+        "dma-write-messages",
+        "dma-read-messages"
       ],
-      "source": "RM0008 Rev21 Section 9.3.9 Table 55, Table 78 I2C1_TX on DMA1 channel 6, and Section 26.3.7; ES096 Rev15 Sections 2.4.1 and 2.4.2; DS5319 Rev20 Table 5; UM1724 Rev17 Table 27.",
+      "source": "RM0008 Rev21 Section 9.3.9 Table 55, Table 78 I2C1_TX/RX on DMA1 channels 6/7, and Section 26.3.7; ES096 Rev15 Sections 2.4.1, 2.4.2, 2.8.1 and 2.8.2; DS5319 Rev20 Table 5; UM1724 Rev17 Table 27.",
       "clock_profiles": [
         "hsi8"
       ],
       "mode_dma": {
         "dma-write-messages": [
           "DMA1:channel6"
+        ],
+        "dma-read-messages": [
+          "DMA1:channel7"
         ]
       }
     },
@@ -471,6 +475,38 @@
         "register:AFIO_MAPR/TIM1_REMAP": 0
       },
       "source": "RM0008 Rev21 Tables 46, 78 and sections 14.4.19-20; DS5319 Rev20 Table 5; ES096 Rev15 sections 2.4.1-2.4.2 and 2.6.1-2.6.3."
+    },
+    {
+      "id": "tim8-pc6-sequence",
+      "variants": [
+        "STM32F103ZET6"
+      ],
+      "controller": "TIM8",
+      "kind": "timer_sequence",
+      "pins": [
+        {
+          "pin": "PC6",
+          "function": "ch1"
+        }
+      ],
+      "modes": [
+        "dma-burst"
+      ],
+      "mode_dma": {
+        "dma-burst": [
+          "DMA2:channel1"
+        ]
+      },
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "required_options": {
+        "deadtime_ticks": 0,
+        "break_active_high": false,
+        "idle_high": false,
+        "idle_complement_high": false
+      },
+      "source": "DS5792 Rev13 Table 5. RM0008 Rev21 Tables 63 and 79 and Sections 14.4.19-20. ES0340 Rev17 Sections 2.3.6, 2.4.1-2.4.2 and 2.7.1-2.7.4."
     },
     {
       "id": "adc1-pa0-in0",
@@ -780,7 +816,7 @@
       "clock_profiles": [
         "hsi8"
       ],
-      "source": "DS5319 Rev20 Table 5; RM0008 Rev21 9.3.8, Table 78 and 27.3.13; ES096 Rev15 2.4.1, 2.4.2, 2.9.2."
+      "source": "DS5319 Rev20 Table 5; RM0008 Rev21 9.3.8, Table 78 and 27.3.13; ES096 Rev15 Sections 2.3.9, 2.4.1, 2.4.2 and 2.9.2."
     },
     {
       "id": "usart2-pa2-pa3-duplex",
@@ -1521,6 +1557,7 @@
       ],
       "modes": [
         "sdio-cmd52-poll",
+        "sdio-cmd53-read-dma-poll",
         "sdio-cmd53-read-poll",
         "sdio-cmd53-write-poll"
       ],
@@ -1534,11 +1571,17 @@
         "stop_timeout_us": 1000000,
         "speed": "default"
       },
-      "source": "DS5792 Rev13 Table 5 LQFP144 pads; RM0008 Rev21 Sections 22.3.1, 22.4.3-22.4.5 and 22.9.8-22.9.11; SDIO Simplified Specification 3.00 Section 5.3.1; ES0340 Rev17 Sections 2.3.6-2.3.8 and 2.13; PC13 is the carrier presence GPIO",
+      "source": "DS5792 Rev13 Table 5 LQFP144 pads; RM0008 Rev21 Sections 22.3.1-22.3.2, 22.4.3-22.4.5 and 22.9.8-22.9.11, Table 79 for DMA2 channel 4; SDIO Simplified Specification 3.00 Section 5.3.1 and Table 6-2; ES0340 Rev17 Sections 2.3.6-2.3.8, 2.4.1-2.4.2 and 2.13; PC13 is the carrier presence GPIO",
       "resources": [
         "pin:PC9",
         "pin:PC10"
-      ]
+      ],
+      "mode_dma": {
+        "sdio-cmd53-read-dma-poll": ["DMA2:channel4"]
+      },
+      "mode_resources": {
+        "sdio-cmd53-read-dma-poll": ["clock:DMA2"]
+      }
     },
     {
       "id": "sdio-mmc-pc8-pc12-pd2-pc13",
@@ -2724,6 +2767,101 @@
       "source": "UM0600 Rev5 Figure 19, RM0008 Rev21 Sections 9.3.7 and 29.4, DS6014 Table 5."
     },
     {
+      "id": "eth-mii-vlan-mb784-remapped",
+      "kind": "eth_frames",
+      "controller": "ETH_MAC",
+      "variants": [
+        "STM32F107VCT6"
+      ],
+      "pins": [
+        {
+          "pin": "PC1",
+          "function": "mdc"
+        },
+        {
+          "pin": "PA2",
+          "function": "mdio"
+        },
+        {
+          "pin": "PA1",
+          "function": "rx-clk"
+        },
+        {
+          "pin": "PD8",
+          "function": "rx-dv"
+        },
+        {
+          "pin": "PB10",
+          "function": "rx-er"
+        },
+        {
+          "pin": "PD9",
+          "function": "rxd0"
+        },
+        {
+          "pin": "PD10",
+          "function": "rxd1"
+        },
+        {
+          "pin": "PD11",
+          "function": "rxd2"
+        },
+        {
+          "pin": "PD12",
+          "function": "rxd3"
+        },
+        {
+          "pin": "PC3",
+          "function": "tx-clk"
+        },
+        {
+          "pin": "PB11",
+          "function": "tx-en"
+        },
+        {
+          "pin": "PB12",
+          "function": "txd0"
+        },
+        {
+          "pin": "PB13",
+          "function": "txd1"
+        },
+        {
+          "pin": "PC2",
+          "function": "txd2"
+        },
+        {
+          "pin": "PB8",
+          "function": "txd3"
+        },
+        {
+          "pin": "PA0",
+          "function": "crs"
+        },
+        {
+          "pin": "PA3",
+          "function": "col"
+        }
+      ],
+      "modes": [
+        "mii-vlan"
+      ],
+      "resources": [
+        "peripheral:ETH",
+        "clock:ETH_AHB",
+        "clock:DMA2",
+        "irq:ETH_IRQn"
+      ],
+      "clock_profiles": [
+        "hse25-crystal-pll72"
+      ],
+      "register_settings": {
+        "register:AFIO_MAPR/ETH_REMAP": 1,
+        "register:AFIO_MAPR/MII_RMII_SEL": 0
+      },
+      "source": "UM0600 Rev5 Figure 19, RM0008 Rev21 Sections 9.3.7 and 29.4, DS6014 Table 5. RM0008 Rev21 Sections 29.6.8 and 29.8.1; ES022 Rev11 Section 2.14."
+    },
+    {
       "id": "eth-rmii-mb784-remapped",
       "kind": "eth",
       "controller": "ETH_MAC",
@@ -2863,6 +3001,7 @@
         "irq-byte-event",
         "dma-tx",
         "rx-dma-idle",
+        "rx-dma-circular",
         "dma-duplex"
       ],
       "mode_dma": {
@@ -2870,6 +3009,9 @@
           "DMA2:channel5"
         ],
         "rx-dma-idle": [
+          "DMA2:channel3"
+        ],
+        "rx-dma-circular": [
           "DMA2:channel3"
         ],
         "dma-duplex": [
@@ -2880,7 +3022,7 @@
       "clock_profiles": [
         "hsi8"
       ],
-      "source": "DS5792 Rev13 Table 5, LQFP144 pins 111/112; RM0008 Rev21 Section 7.3.7, Figure 51 and Tables 63/79/197; ES0340 Rev17 Sections 2.3.8, 2.3.13 and 2.4.1."
+      "source": "DS5792 Rev13 Table 5, LQFP144 pins 111/112; RM0008 Rev21 Section 7.3.7, Figure 51 and Tables 63/79/197; ES0340 Rev17 Sections 2.3.8, 2.3.13, 2.4.1 and 2.10.1-2.10.3."
     },
     {
       "id": "uart5-pc12-pd2",

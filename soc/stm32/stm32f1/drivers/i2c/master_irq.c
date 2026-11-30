@@ -9,13 +9,12 @@
 #include "drivers/i2c/master_irq.h"
 #include "private/hardware.h"
 
-#if !defined(STM32F103xB) ||                                                   \
-    (!defined(NX_I2C_V1_F1_WRITE_ONLY) && !defined(NX_I2C_V1_F1_IRQ_READ))
+#if !defined(STM32F103xB) || !defined(NX_I2C_V1_FIXED_CHANNEL)
 #error "I2C master IRQ requires the exact reviewed F103RB I2C1 policy"
 #endif
 
-#define DMA_TX_IRQS  (DMA_CCR_TCIE | DMA_CCR_HTIE | DMA_CCR_TEIE)
-#define DMA_TX_FLAGS (DMA_ISR_TCIF6 | DMA_ISR_HTIF6 | DMA_ISR_TEIF6)
+#define DMA_IRQS  (DMA_CCR_TCIE | DMA_CCR_HTIE | DMA_CCR_TEIE)
+#define DMA_FLAGS UINT32_C(0xe)
 
 _Static_assert(I2C1_EV_IRQn == 31 && I2C1_ER_IRQn == 32 &&
                    offsetof(I2C_TypeDef, CR2) == 1U * sizeof(uint32_t) &&
@@ -23,12 +22,18 @@ _Static_assert(I2C1_EV_IRQn == 31 && I2C1_ER_IRQn == 32 &&
                    offsetof(I2C_TypeDef, SR2) == 6U * sizeof(uint32_t) &&
                    offsetof(I2C_TypeDef, TRISE) == 8U * sizeof(uint32_t),
                "Exact shared V1 registers and IRQ vectors");
-_Static_assert(DMA1_Channel6_IRQn == 16 && DMA_CCR_EN == 1U &&
-                   DMA_TX_IRQS == 0xEU && DMA_ISR_GIF6_Pos == 20U &&
-                   DMA_TX_FLAGS == (0xEU << 20U) &&
+_Static_assert(DMA1_Channel6_IRQn == 16 && DMA1_Channel7_IRQn == 17 &&
+                   DMA_CCR_EN == 1U && DMA_IRQS == 0xEU &&
+                   DMA_ISR_GIF6_Pos == 20U && DMA_ISR_GIF7_Pos == 24U &&
+                   (DMA_ISR_TCIF6 | DMA_ISR_HTIF6 | DMA_ISR_TEIF6) ==
+                       (DMA_FLAGS << DMA_ISR_GIF6_Pos) &&
+                   (DMA_ISR_TCIF7 | DMA_ISR_HTIF7 | DMA_ISR_TEIF7) ==
+                       (DMA_FLAGS << DMA_ISR_GIF7_Pos) &&
                    DMA_ISR_TEIF6 == (0x8U << 20U) &&
-                   DMA_ISR_TCIF6 == (0x2U << 20U),
-               "Exact fixed DMA channel flags and vector");
+                   DMA_ISR_TEIF7 == (0x8U << 24U) &&
+                   DMA_ISR_TCIF6 == (0x2U << 20U) &&
+                   DMA_ISR_TCIF7 == (0x2U << 24U),
+               "Exact fixed DMA channel flags and vectors");
 
 static const nx_i2c_v1_lines_t lines = {
     .inputs = {&GPIOB->IDR, &GPIOB->IDR},
@@ -52,12 +57,16 @@ static bool vectors_off(void) {
            NVIC_GetEnableIRQ(I2C1_ER_IRQn) == 0U && vectors_quiet();
 }
 
+static IRQn_Type dma_irq(const nx_i2c_v1_dma_t* dma) {
+    return (IRQn_Type)nx_i2c_v1_fixed_engine(dma)->publisher;
+}
+
 static void acknowledge(void* context) {
     const nx_i2c_v1_state_t* state = context;
     NVIC_ClearPendingIRQ(I2C1_EV_IRQn);
     NVIC_ClearPendingIRQ(I2C1_ER_IRQn);
     if (state->dma != NULL)
-        NVIC_ClearPendingIRQ(DMA1_Channel6_IRQn);
+        NVIC_ClearPendingIRQ(dma_irq(state->dma));
     nx_arch_dsb();
 }
 
@@ -66,13 +75,13 @@ static nx_result_t stop_vectors(void* context) {
     NVIC_DisableIRQ(I2C1_EV_IRQn);
     NVIC_DisableIRQ(I2C1_ER_IRQn);
     if (state->dma != NULL)
-        NVIC_DisableIRQ(DMA1_Channel6_IRQn);
+        NVIC_DisableIRQ(dma_irq(state->dma));
     nx_arch_dsb();
     nx_arch_isb();
     acknowledge(context);
     return vectors_off() && (state->dma == NULL ||
-                             (NVIC_GetEnableIRQ(DMA1_Channel6_IRQn) == 0U &&
-                              quiet(DMA1_Channel6_IRQn)))
+                             (NVIC_GetEnableIRQ(dma_irq(state->dma)) == 0U &&
+                              quiet(dma_irq(state->dma))))
                ? NX_SUCCESS
                : NX_ERROR_BUSY;
 }
@@ -82,19 +91,19 @@ static nx_result_t stop_vectors(void* context) {
 static bool retire_dma(const nx_i2c_v1_state_t* state) {
     if (state->dma == NULL)
         return true;
+    const nx_i2c_v1_dma_engine_t* engine = nx_i2c_v1_fixed_engine(state->dma);
     if ((READ_REG(RCC->AHBENR) & RCC_AHBENR_DMA1EN) == 0U ||
-        (READ_REG(DMA1_Channel6->CCR) & (DMA_CCR_EN | DMA_TX_IRQS)) != 0U ||
-        (READ_REG(DMA1->ISR) & DMA_TX_FLAGS) != 0U ||
-        !quiet(DMA1_Channel6_IRQn))
+        (READ_REG(*engine->control) & (DMA_CCR_EN | DMA_IRQS)) != 0U ||
+        (READ_REG(*engine->flags) & (DMA_FLAGS << engine->flag_shift)) != 0U ||
+        !quiet(dma_irq(state->dma)))
         return false;
-    WRITE_REG(DMA1_Channel6->CCR, 0U);
-    WRITE_REG(DMA1_Channel6->CPAR, 0U);
-    WRITE_REG(DMA1_Channel6->CMAR, 0U);
-    WRITE_REG(DMA1_Channel6->CNDTR, 0U);
+    WRITE_REG(*engine->control, 0U);
+    WRITE_REG(*engine->peripheral, 0U);
+    WRITE_REG(*engine->memory, 0U);
+    WRITE_REG(*engine->count, 0U);
     nx_arch_dsb();
-    return (READ_REG(DMA1_Channel6->CCR) | READ_REG(DMA1_Channel6->CPAR) |
-            READ_REG(DMA1_Channel6->CMAR) | READ_REG(DMA1_Channel6->CNDTR)) ==
-           0U;
+    return (READ_REG(*engine->control) | READ_REG(*engine->peripheral) |
+            READ_REG(*engine->memory) | READ_REG(*engine->count)) == 0U;
 }
 
 bool nx_i2c_v1_f1_drain_sources(nx_i2c_v1_state_t* state) {
@@ -132,30 +141,46 @@ bool nx_i2c_v1_f1_retire_local(nx_i2c_v1_state_t* state) {
     return retired;
 }
 
-#if defined(NX_STM32F1_I2C_DMA_WRITE)
-/** \brief Check the authored lane against the actual fixed I2C1 TX route. */
+#if defined(NX_STM32F1_I2C_DMA)
+/** \brief Check the authored lane against the one fixed I2C1 route. */
 static bool exact_dma(const nx_i2c_v1_dma_t* dma) {
-    const nx_i2c_v1_dma_engine_t* tx = &dma->tx;
-    return tx->control == &DMA1_Channel6->CCR &&
-           tx->count == &DMA1_Channel6->CNDTR &&
-           tx->peripheral == &DMA1_Channel6->CPAR &&
-           tx->memory == &DMA1_Channel6->CMAR && tx->flags == &DMA1->ISR &&
-           tx->clear == &DMA1->IFCR && tx->fifo == NULL &&
-           tx->configuration == NX_STM32F1_I2C_DMA_TX_CONFIG &&
-           tx->flag_shift == DMA_ISR_GIF6_Pos &&
-           tx->publisher == DMA1_Channel6_IRQn;
+    const bool receive = dma->rx.control != NULL;
+#if !defined(NX_STM32F1_I2C_DMA_READ)
+    if (receive)
+        return false;
+#elif !defined(NX_STM32F1_I2C_DMA_WRITE)
+    if (!receive)
+        return false;
+#endif
+    if (receive && dma->tx.control != NULL)
+        return false;
+    const nx_i2c_v1_dma_engine_t* engine = nx_i2c_v1_fixed_engine(dma);
+    DMA_Channel_TypeDef* channel = receive ? DMA1_Channel7 : DMA1_Channel6;
+    return engine->control == &channel->CCR &&
+           engine->count == &channel->CNDTR &&
+           engine->peripheral == &channel->CPAR &&
+           engine->memory == &channel->CMAR && engine->flags == &DMA1->ISR &&
+           engine->clear == &DMA1->IFCR && engine->fifo == NULL &&
+           engine->configuration == (receive ? NX_STM32F1_I2C_DMA_RX_CONFIG
+                                             : NX_STM32F1_I2C_DMA_TX_CONFIG) &&
+           engine->flag_shift ==
+               (receive ? DMA_ISR_GIF7_Pos : DMA_ISR_GIF6_Pos) &&
+           engine->publisher ==
+               (receive ? DMA1_Channel7_IRQn : DMA1_Channel6_IRQn);
 }
 
 /** \brief Capture only the DMA gate increment and verify the lane is free. */
-static nx_result_t open_dma(nx_stm32f1_i2c_irq_cold_t* cold) {
+static nx_result_t open_dma(nx_stm32f1_i2c_irq_cold_t* cold,
+                            const nx_i2c_v1_dma_engine_t* engine) {
     cold->dma_gate_added = (READ_REG(RCC->AHBENR) & RCC_AHBENR_DMA1EN) == 0U;
     if (cold->dma_gate_added &&
         !nx_stm32f1_write_masked(&RCC->AHBENR, RCC_AHBENR_DMA1EN,
                                  RCC_AHBENR_DMA1EN))
         return NX_ERROR_IO;
-    return (READ_REG(DMA1_Channel6->CCR) | READ_REG(DMA1_Channel6->CNDTR) |
-            READ_REG(DMA1_Channel6->CPAR) | READ_REG(DMA1_Channel6->CMAR) |
-            (READ_REG(DMA1->ISR) & DMA_TX_FLAGS)) == 0U
+    return (READ_REG(*engine->control) | READ_REG(*engine->count) |
+            READ_REG(*engine->peripheral) | READ_REG(*engine->memory) |
+            (READ_REG(*engine->flags) & (DMA_FLAGS << engine->flag_shift))) ==
+                   0U
                ? NX_SUCCESS
                : NX_ERROR_BUSY;
 }
@@ -173,12 +198,16 @@ nx_result_t nx_stm32f1_i2c_irq_open(nx_i2c_v1_state_t* port,
     if (port->registers != NULL || cold->vectors || !vectors_off()) {
         return NX_ERROR_BUSY;
     }
-#if defined(NX_STM32F1_I2C_DMA_WRITE)
+#if defined(NX_STM32F1_I2C_DMA)
+#if defined(NX_STM32F1_I2C_DMA_READ) && !defined(NX_STM32F1_I2C_DMA_WRITE)
+    if (dma == NULL)
+        return NX_ERROR_INVALID;
+#endif
     if (dma != NULL && !exact_dma(dma))
         return NX_ERROR_INVALID;
-    if (dma != NULL && (cold->dma_vector || cold->dma_gate_added ||
-                        NVIC_GetEnableIRQ(DMA1_Channel6_IRQn) != 0U ||
-                        !quiet(DMA1_Channel6_IRQn)))
+    if (dma != NULL &&
+        (cold->dma_vector || cold->dma_gate_added ||
+         NVIC_GetEnableIRQ(dma_irq(dma)) != 0U || !quiet(dma_irq(dma))))
         return NX_ERROR_BUSY;
 #else
     if (dma != NULL)
@@ -192,9 +221,9 @@ nx_result_t nx_stm32f1_i2c_irq_open(nx_i2c_v1_state_t* port,
     if (!nx_i2c_v1_lines_high(&lines)) {
         return NX_ERROR_BUSY;
     }
-#if defined(NX_STM32F1_I2C_DMA_WRITE)
+#if defined(NX_STM32F1_I2C_DMA)
     if (dma != NULL) {
-        const nx_result_t opened = open_dma(cold);
+        const nx_result_t opened = open_dma(cold, nx_i2c_v1_fixed_engine(dma));
         if (opened != NX_SUCCESS)
             return opened;
     }
@@ -221,15 +250,16 @@ nx_result_t nx_stm32f1_i2c_irq_open(nx_i2c_v1_state_t* port,
     }
     NVIC_EnableIRQ(I2C1_EV_IRQn);
     NVIC_EnableIRQ(I2C1_ER_IRQn);
-#if defined(NX_STM32F1_I2C_DMA_WRITE)
+#if defined(NX_STM32F1_I2C_DMA)
     if (dma != NULL) {
-        cold->before_dma = (uint8_t)NVIC_GetPriority(DMA1_Channel6_IRQn);
+        const IRQn_Type irq = dma_irq(dma);
+        cold->before_dma = (uint8_t)NVIC_GetPriority(irq);
         cold->dma_vector = true;
-        NVIC_SetPriority(DMA1_Channel6_IRQn, 0U);
-        if (NVIC_GetPriority(DMA1_Channel6_IRQn) != 0U)
+        NVIC_SetPriority(irq, 0U);
+        if (NVIC_GetPriority(irq) != 0U)
             return NX_ERROR_IO;
-        NVIC_EnableIRQ(DMA1_Channel6_IRQn);
-        if (NVIC_GetEnableIRQ(DMA1_Channel6_IRQn) == 0U)
+        NVIC_EnableIRQ(irq);
+        if (NVIC_GetEnableIRQ(irq) == 0U)
             return NX_ERROR_IO;
     }
 #endif
@@ -268,13 +298,13 @@ nx_result_t nx_stm32f1_i2c_irq_close(nx_i2c_v1_state_t* port,
         }
         cold->vectors = false;
     }
-#if defined(NX_STM32F1_I2C_DMA_WRITE)
+#if defined(NX_STM32F1_I2C_DMA)
     if (cold->dma_vector) {
-        if (NVIC_GetEnableIRQ(DMA1_Channel6_IRQn) != 0U ||
-            !quiet(DMA1_Channel6_IRQn))
+        const IRQn_Type irq = dma_irq(port->dma);
+        if (NVIC_GetEnableIRQ(irq) != 0U || !quiet(irq))
             return NX_ERROR_BUSY;
-        NVIC_SetPriority(DMA1_Channel6_IRQn, cold->before_dma);
-        if (NVIC_GetPriority(DMA1_Channel6_IRQn) != cold->before_dma)
+        NVIC_SetPriority(irq, cold->before_dma);
+        if (NVIC_GetPriority(irq) != cold->before_dma)
             return NX_ERROR_IO;
         cold->dma_vector = false;
     }

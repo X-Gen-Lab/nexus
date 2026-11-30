@@ -100,6 +100,11 @@ extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_ops;
 #if defined(NX_STM32F1_SDIO_FUNCTION_READ)
 extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_read_ops;
 #endif
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA)
+/** \brief Take the one-bit function socket and its finite receive lane. */
+nx_result_t
+nx_stm32f1_sdio_function_read_dma_prepare(nx_stm32f1_sdio_block_t* state);
+#endif
 #if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
 extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_write_ops;
 #endif

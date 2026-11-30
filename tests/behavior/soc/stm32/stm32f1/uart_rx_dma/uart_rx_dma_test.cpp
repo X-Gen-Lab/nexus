@@ -27,7 +27,10 @@ auto* const uart = UART4;
 auto* const gpio = GPIOC;
 auto* const dma = DMA2;
 auto* const rx_lane = DMA2_Channel3;
+#if defined(NEXUS_STM32F1_UART_DUPLEX)
 auto* const tx_lane = DMA2_Channel5;
+constexpr uint32_t tx_complete = DMA_ISR_TCIF5;
+#endif
 constexpr auto uart_vector = UART4_IRQn;
 constexpr auto rx_vector = DMA2_Channel3_IRQn;
 constexpr auto tx_vector = DMA2_Channel4_5_IRQn;
@@ -35,7 +38,11 @@ constexpr uint32_t rx_events = DMA_ISR_TCIF3 | DMA_ISR_HTIF3 | DMA_ISR_TEIF3;
 constexpr uint32_t tx_events = DMA_ISR_TCIF5 | DMA_ISR_HTIF5 | DMA_ISR_TEIF5;
 constexpr uint32_t rx_global = DMA_ISR_GIF3;
 constexpr uint32_t tx_global = DMA_ISR_GIF5;
-constexpr uint32_t tx_complete = DMA_ISR_TCIF5;
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+static_assert(rx_vector == 58);
+constexpr uint32_t rx_half = DMA_ISR_HTIF3;
+constexpr uint32_t rx_complete = DMA_ISR_TCIF3;
+#endif
 constexpr uint8_t tx_pin = 10U;
 constexpr uint8_t rx_pin = 11U;
 #else
@@ -54,6 +61,10 @@ constexpr uint32_t rx_events = DMA_ISR_TCIF6 | DMA_ISR_HTIF6 | DMA_ISR_TEIF6;
 constexpr uint32_t tx_events = DMA_ISR_TCIF7 | DMA_ISR_HTIF7 | DMA_ISR_TEIF7;
 constexpr uint32_t rx_global = DMA_ISR_GIF6;
 constexpr uint32_t tx_global = DMA_ISR_GIF7;
+#if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
+constexpr uint32_t rx_half = DMA_ISR_HTIF6;
+constexpr uint32_t rx_complete = DMA_ISR_TCIF6;
+#endif
 constexpr uint8_t tx_pin = 2U;
 constexpr uint8_t rx_pin = 3U;
 #endif
@@ -216,8 +227,8 @@ extern "C" uint32_t nx_dma_model_status(USART_TypeDef* reg) {
     sr_sampled = true;
 #if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
     if (status_reads_until_wrap != 0U && --status_reads_until_wrap == 0U) {
-        *const_cast<volatile uint32_t*>(&DMA1->ISR) |= DMA_ISR_TCIF6;
-        DMA1_Channel6->CNDTR = 63U;
+        *const_cast<volatile uint32_t*>(&dma->ISR) |= rx_complete;
+        rx_lane->CNDTR = 63U;
     }
 #endif
     return reg->SR;
@@ -282,23 +293,30 @@ TEST_F(F103ReceiveDma, CircularCopiesOnlyStableHalvesAndStopsOnLostPhase) {
     ASSERT_EQ(NX_SUCCESS, nx_stream_initialize(&stream, slots, 2U));
     ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_rx_dma_prepare(receiver, &config));
     ASSERT_EQ(NX_SUCCESS, nx_uart_port_rx_start(&port, &stream));
-    ASSERT_NE(0U, DMA1_Channel6->CCR & DMA_CCR_CIRC);
-    ASSERT_EQ(2U * half, DMA1_Channel6->CNDTR);
-    ASSERT_NE(sram, DMA1_Channel6->CMAR);
-    ASSERT_EQ(0U, USART2->CR1 & USART_CR1_IDLEIE);
-    auto* staging = reinterpret_cast<uint8_t*>(DMA1_Channel6->CMAR);
+    ASSERT_NE(0U, rx_lane->CCR & DMA_CCR_CIRC);
+    ASSERT_EQ(2U * half, rx_lane->CNDTR);
+    ASSERT_EQ(reinterpret_cast<uintptr_t>(receiver->rx.staging), rx_lane->CMAR);
+    EXPECT_EQ(reinterpret_cast<uintptr_t>(&uart->DR), rx_lane->CPAR);
+    EXPECT_EQ(0U, uart->CR1 & (USART_CR1_TE | USART_CR1_IDLEIE));
+    const uint32_t tx_control = tx_pin < 8U ? gpio->CRL : gpio->CRH;
+    EXPECT_EQ(0x4U, (tx_control >> (4U * (tx_pin % 8U))) & 0xfU);
+    constexpr uint32_t other_lane = tx_events | tx_global;
+    *const_cast<volatile uint32_t*>(&dma->ISR) |= other_lane;
+    auto* staging = reinterpret_cast<uint8_t*>(rx_lane->CMAR);
     for (size_t i = 0U; i < 2U * half; ++i)
         staging[i] = static_cast<uint8_t>(i);
 
-    Signal(DMA_ISR_HTIF6, 0U, half, receiver);
     nx_stream_block_t first{}, second{};
+    Signal(0U, USART_SR_IDLE, 2U * half, receiver);
+    EXPECT_EQ(NX_ERROR_EMPTY, nx_stream_acquire(&stream, &first));
+    Signal(rx_half, 0U, half, receiver);
     ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &first));
     ASSERT_EQ(half, first.length);
     EXPECT_EQ(0U, first.data[0]);
     EXPECT_EQ(31U, first.data[half - 1U]);
-    EXPECT_NE(0U, DMA1_Channel6->CCR & DMA_CCR_EN);
+    EXPECT_NE(0U, rx_lane->CCR & DMA_CCR_EN);
 
-    Signal(DMA_ISR_TCIF6, 0U, 2U * half - 1U, receiver);
+    Signal(rx_complete, 0U, 2U * half - 1U, receiver);
     ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &second));
     ASSERT_EQ(half, second.length);
     EXPECT_EQ(32U, second.data[0]);
@@ -306,15 +324,29 @@ TEST_F(F103ReceiveDma, CircularCopiesOnlyStableHalvesAndStopsOnLostPhase) {
     EXPECT_EQ(0U, first.data[0]);
 
     refuse_dma_disable = true;
-    Signal(DMA_ISR_HTIF6 | DMA_ISR_TCIF6, 0U, half - 1U, receiver);
-    EXPECT_EQ(0U, USART2->CR3 & USART_CR3_DMAR);
+    Signal(rx_half | rx_complete, 0U, half - 1U, receiver);
+    EXPECT_EQ(0U, uart->CR3 & USART_CR3_DMAR);
     EXPECT_EQ(NX_ERROR_BUSY, nx_uart_port_rx_stop(&port));
     EXPECT_EQ(1U, stream.losses);
-    EXPECT_EQ(NX_SUCCESS, nx_stream_release(&stream, &first));
-    EXPECT_EQ(NX_SUCCESS, nx_stream_release(&stream, &second));
+    EXPECT_NE(0U, rx_lane->CCR & DMA_CCR_EN);
     refuse_dma_disable = false;
+    refuse_dma_address_clear = true;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_uart_port_rx_stop(&port));
+    EXPECT_EQ(0U, rx_lane->CCR & DMA_CCR_EN);
+    EXPECT_NE(0U, rx_lane->CMAR);
+    refuse_dma_address_clear = false;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_uart_port_rx_stop(&port));
+    EXPECT_EQ(0U, rx_lane->CPAR | rx_lane->CMAR);
+    EXPECT_FALSE(dma_irq.enabled);
+    EXPECT_FALSE(uart_irq.enabled);
+    EXPECT_EQ(other_lane, dma->ISR);
+    EXPECT_EQ(0U, first.data[0]);
+    EXPECT_EQ(32U, second.data[0]);
+    EXPECT_EQ(NX_SUCCESS, nx_stream_release(&stream, &first));
+    EXPECT_EQ(NX_ERROR_BUSY, nx_uart_port_rx_stop(&port));
+    EXPECT_EQ(NX_SUCCESS, nx_stream_release(&stream, &second));
     EXPECT_EQ(NX_SUCCESS, nx_uart_port_rx_stop(&port));
-    EXPECT_EQ(0U, DMA1_Channel6->CMAR);
+    EXPECT_EQ(1U, stream.losses);
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_uart_rx_dma_close(receiver));
 }
 
@@ -324,19 +356,19 @@ TEST_F(F103ReceiveDma, CircularRejectsSmallBlocksAndDiscardsRacingCopy) {
     const nx_uart_port_t port{&nx_stm32f1_uart_rx_dma_ops, receiver};
     ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_rx_dma_prepare(receiver, &config));
     EXPECT_EQ(NX_ERROR_INVALID, nx_uart_port_rx_start(&port, &stream));
-    EXPECT_EQ(0U, DMA1_Channel6->CMAR);
+    EXPECT_EQ(0U, rx_lane->CMAR);
     slots[0].capacity = slots[1].capacity = 32U;
     slots[1].data = reinterpret_cast<uint8_t*>(sram + 32U);
     ASSERT_EQ(NX_SUCCESS, nx_stream_initialize(&stream, slots, 2U));
     ASSERT_EQ(NX_SUCCESS, nx_uart_port_rx_start(&port, &stream));
 
     status_reads_until_wrap = 3U;
-    Signal(DMA_ISR_HTIF6, 0U, 32U, receiver);
+    Signal(rx_half, 0U, 32U, receiver);
     nx_stream_block_t block{};
     EXPECT_EQ(NX_ERROR_EMPTY, nx_stream_acquire(&stream, &block));
     EXPECT_EQ(1U, stream.losses);
     EXPECT_EQ(0U, stream.outstanding);
-    EXPECT_EQ(0U, DMA1_Channel6->CCR & DMA_CCR_EN);
+    EXPECT_EQ(0U, rx_lane->CCR & DMA_CCR_EN);
     EXPECT_EQ(NX_SUCCESS, nx_uart_port_rx_stop(&port));
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_uart_rx_dma_close(receiver));
 }

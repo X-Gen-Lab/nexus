@@ -10,13 +10,19 @@
 
 #define NX_STM32F1_I2C_DMA_TX_CONFIG                                           \
     (DMA_CCR_DIR | DMA_CCR_MINC | DMA_CCR_TCIE | DMA_CCR_TEIE)
+#define NX_STM32F1_I2C_DMA_RX_CONFIG                                           \
+    (DMA_CCR_PL | DMA_CCR_MINC | DMA_CCR_TCIE | DMA_CCR_TEIE)
+
+#if defined(NX_STM32F1_I2C_DMA_WRITE) || defined(NX_STM32F1_I2C_DMA_READ)
+#define NX_STM32F1_I2C_DMA 1
+#endif
 
 typedef struct {
     nx_stm32f1_i2c_t bus;
     uint8_t before_event;
     uint8_t before_error;
     bool vectors;
-#if defined(NX_STM32F1_I2C_DMA_WRITE)
+#if defined(NX_STM32F1_I2C_DMA)
     uint8_t before_dma;
     bool dma_vector;
     bool dma_gate_added;
@@ -26,7 +32,7 @@ typedef struct {
 #ifdef __cplusplus
 extern "C" {
 #endif
-/** \brief Acquire I2C1 on HSI8 and its fixed TX channel when selected. */
+/** \brief Acquire I2C1 on HSI8 and the one selected fixed DMA channel. */
 nx_result_t nx_stm32f1_i2c_irq_open(nx_i2c_v1_state_t* port,
                                     nx_stm32f1_i2c_irq_cold_t* cold,
                                     const nx_i2c_v1_dma_t* dma);

@@ -13,15 +13,22 @@ elseif("sdio-mmc-poll" IN_LIST f1_sdio)
 elseif(
     "sdio-cmd52-poll" IN_LIST f1_sdio
     OR "sdio-cmd53-read-poll" IN_LIST f1_sdio
+    OR "sdio-cmd53-read-dma-poll" IN_LIST f1_sdio
     OR "sdio-cmd53-write-poll" IN_LIST f1_sdio
 )
     set(sdio_definitions NX_STM32F1_SDIO_FUNCTION=1)
-    if("sdio-cmd53-read-poll" IN_LIST f1_sdio)
+    if(
+        "sdio-cmd53-read-poll" IN_LIST f1_sdio
+        OR "sdio-cmd53-read-dma-poll" IN_LIST f1_sdio
+    )
         list(
             APPEND sdio_definitions
             NX_STM32F1_SDIO_FUNCTION_PAYLOAD=1
             NX_STM32F1_SDIO_FUNCTION_READ=1
         )
+        if("sdio-cmd53-read-dma-poll" IN_LIST f1_sdio)
+            list(APPEND sdio_definitions NX_STM32F1_SDIO_FUNCTION_RX_DMA=1)
+        endif()
     elseif("sdio-cmd53-write-poll" IN_LIST f1_sdio)
         list(
             APPEND sdio_definitions

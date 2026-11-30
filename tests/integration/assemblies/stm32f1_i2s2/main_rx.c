@@ -25,7 +25,7 @@ int main(void) {
     nx_audio_rate_t rate;
     nx_audio_layout_t storage;
     if (nx_audio_port_rate(sound, &rate) != NX_SUCCESS ||
-        rate.numerator_hz != 15625U || rate.denominator != 2U ||
+        rate.numerator_hz != 25000U || rate.denominator != 3U ||
         nx_audio_port_layout(sound, &storage) != NX_SUCCESS ||
         storage.slots != 2U || storage.container_bits != 16U)
         return 2;

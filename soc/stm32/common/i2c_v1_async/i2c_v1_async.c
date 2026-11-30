@@ -55,8 +55,7 @@ _Static_assert(NX_I2C_BOUNDED_MAX_MESSAGES <= UINT8_MAX &&
 #define MASTER      (UINT32_C(1) << 0U)
 #define BUS_BUSY    (UINT32_C(1) << 1U)
 #define DMA_ENABLE  UINT32_C(1)
-#if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ)
-#define NX_I2C_V1_FIXED_CHANNEL
+#if defined(NX_I2C_V1_FIXED_CHANNEL)
 #define DMA_IRQS     UINT32_C(0xE)
 #define DMA_FLAGS    UINT32_C(0xE)
 #define DMA_ERRORS   UINT32_C(0x8)
@@ -147,13 +146,13 @@ static bool storage_separate(const nx_i2c_v1_endpoint_t* endpoint,
         dma->region_count > SIZE_MAX / sizeof(*dma->regions) ||
         !nx_i2c_v1_storage_outside(storage, bytes, dma, sizeof(*dma)) ||
         !nx_i2c_v1_storage_outside(storage, bytes, dma->regions,
-                                   dma->region_count * sizeof(*dma->regions)) ||
-        !engine_storage(&dma->tx, storage, bytes))
+                                   dma->region_count * sizeof(*dma->regions)))
         return false;
 #if defined(NX_I2C_V1_FIXED_CHANNEL)
-    return true;
+    return engine_storage(nx_i2c_v1_fixed_engine(dma), storage, bytes);
 #else
-    return engine_storage(&dma->rx, storage, bytes);
+    return engine_storage(&dma->tx, storage, bytes) &&
+           engine_storage(&dma->rx, storage, bytes);
 #endif
 }
 
@@ -168,8 +167,10 @@ static void detach_engine(const nx_i2c_v1_dma_engine_t* engine) {
 static void detach_dma(const nx_i2c_v1_dma_t* dma) {
     if (dma == NULL)
         return;
+#if defined(NX_I2C_V1_FIXED_CHANNEL)
+    detach_engine(nx_i2c_v1_fixed_engine(dma));
+#else
     detach_engine(&dma->tx);
-#if !defined(NX_I2C_V1_FIXED_CHANNEL)
     detach_engine(&dma->rx);
 #endif
 }
@@ -178,7 +179,7 @@ static bool dma_idle(const nx_i2c_v1_dma_t* dma, uint32_t mask) {
     if (dma == NULL)
         return true;
 #if defined(NX_I2C_V1_FIXED_CHANNEL)
-    return (*dma->tx.control & mask) == 0U;
+    return (*nx_i2c_v1_fixed_engine(dma)->control & mask) == 0U;
 #else
     return ((*dma->tx.control | *dma->rx.control) & mask) == 0U;
 #endif
@@ -216,7 +217,7 @@ static void begin_drain(nx_i2c_v1_state_t* state, nx_result_t result) {
         return;
     }
     bool reset_start = false;
-#if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ)
+#if defined(NX_I2C_V1_FIXED_CHANNEL)
     /* ES096 2.8.4. A failed START cannot be repaired by an ordinary STOP. */
     bool awaiting_start = state->phase == NX_I2C_V1_START;
 #if defined(NX_I2C_V1_F1_IRQ_READ)
@@ -227,6 +228,12 @@ static void begin_drain(nx_i2c_v1_state_t* state, nx_result_t result) {
                    (awaiting_start || (state->registers[CTL0] & START) != 0U);
 #endif
     state->terminal = result;
+#if defined(NX_STM32F1_I2C_DMA_READ)
+    /* An aborted receiver must stop acknowledging further data. */
+    if (result != NX_SUCCESS && state->dma != NULL &&
+        state->dma->rx.control != NULL)
+        state->registers[CTL0] &= ~ACK;
+#endif
     /* Any abort can leave receive pipeline/status residue. A later request
      * requires explicit local recovery, never an implicit replay or reset. */
     state->faulted = result != NX_SUCCESS;
@@ -394,10 +401,12 @@ static nx_result_t start(void* context, nx_i2c_request_t* request,
     }
     nx_i2c_v1_state_t* state = endpoint->port;
 #if defined(NX_I2C_V1_FIXED_CHANNEL)
-    if (state->dma != NULL &&
-        (endpoint->address_bits != 7U || request->count != 1U ||
-         request->messages[0].read)) {
-        return NX_ERROR_UNSUPPORTED;
+    if (state->dma != NULL) {
+        const bool receive = state->dma->rx.control != NULL;
+        const nx_i2c_message_t* message = &request->messages[0];
+        if (endpoint->address_bits != 7U || request->count != 1U ||
+            message->read != receive || (receive && message->length < 3U))
+            return NX_ERROR_UNSUPPORTED;
     }
 #endif
 #if defined(NX_I2C_V1_F1_WRITE_ONLY)
@@ -548,16 +557,17 @@ nx_result_t nx_i2c_v1_initialize(nx_i2c_v1_state_t* state) {
         nx_arch_irq_is_masked()) {
         return NX_ERROR_CONTEXT;
     }
-#if defined(NX_I2C_V1_FIXED_CHANNEL) && !defined(NX_STM32F1_I2C_DMA_WRITE)
+#if defined(NX_I2C_V1_FIXED_CHANNEL) && !defined(NX_STM32F1_I2C_DMA_WRITE) &&  \
+    !defined(NX_STM32F1_I2C_DMA_READ)
     if (state->dma != NULL)
         return NX_ERROR_UNSUPPORTED;
 #endif
     if (state->dma != NULL &&
-        (!engine_valid(&state->dma->tx) ||
 #if defined(NX_I2C_V1_FIXED_CHANNEL)
-         state->dma->rx.control != NULL ||
+        (!engine_valid(nx_i2c_v1_fixed_engine(state->dma)) ||
+         (state->dma->tx.control != NULL && state->dma->rx.control != NULL) ||
 #else
-         !engine_valid(&state->dma->rx) ||
+        (!engine_valid(&state->dma->tx) || !engine_valid(&state->dma->rx) ||
          state->dma->tx.control == state->dma->rx.control ||
 #endif
          state->dma->regions == NULL || state->dma->region_count == 0U)) {
@@ -658,7 +668,7 @@ void nx_i2c_v1_irq(nx_i2c_v1_state_t* state) {
                 state->phase = NX_I2C_V1_TEN_READ_START;
 #if defined(NX_I2C_V1_F1_IRQ_READ)
             } else if (state->phase == NX_I2C_V1_ADDRESS && message->read &&
-                       (flags & ADDRESS) != 0U) {
+                       state->dma == NULL && (flags & ADDRESS) != 0U) {
                 f1_receive_address(state, message->length);
 #endif
             } else if ((state->phase == NX_I2C_V1_ADDRESS ||
@@ -668,7 +678,10 @@ void nx_i2c_v1_irq(nx_i2c_v1_state_t* state) {
                 if (state->dma != NULL) {
                     /* RM0008 26.3.7: request DMA before opening ADDR stretch.
                      */
-                    state->registers[CTL1] |= DMA_ON;
+                    const uint32_t control = state->registers[CTL1] | DMA_ON;
+                    state->registers[CTL1] =
+                        message->read ? (control | DMA_LAST) & ~EVENT_IRQ
+                                      : control;
                 }
 #else
                 if (state->dma != NULL && message->read &&
@@ -767,13 +780,32 @@ void nx_i2c_v1_irq(nx_i2c_v1_state_t* state) {
     }
 }
 
+#if defined(NX_STM32F1_I2C_DMA_READ)
+/** \brief Preserve the final NACK and ask for STOP before detaching DMA. */
+static void finish_fixed_receive(nx_i2c_v1_state_t* state,
+                                 const nx_i2c_v1_dma_engine_t* engine) {
+    if (*engine->count != 0U || (state->registers[STAT1] & MASTER) == 0U) {
+        begin_drain(state, NX_ERROR_IO);
+        return;
+    }
+    if (nx_deadline_expired(state->active->base.deadline, nx_time_now_us())) {
+        begin_drain(state, NX_ERROR_TIMEOUT);
+        return;
+    }
+    end_message(state);
+    begin_drain(state, NX_SUCCESS);
+    if ((*engine->control & DMA_ENABLE) != 0U)
+        begin_drain(state, NX_ERROR_IO);
+}
+#endif
+
 /** \brief TC acknowledges memory progress, then separately proves the wire. */
 void nx_i2c_v1_dma_irq(nx_i2c_v1_state_t* state, bool receive) {
     if (state == NULL || !state->initialized || state->dma == NULL) {
         return;
     }
 #if defined(NX_I2C_V1_FIXED_CHANNEL)
-    if (receive)
+    if (receive != (state->dma->rx.control != NULL))
         return;
 #endif
     nx_arch_irq_state_t mask = nx_arch_irq_save();
@@ -802,6 +834,10 @@ void nx_i2c_v1_dma_irq(nx_i2c_v1_state_t* state, bool receive) {
         NX_I2C_V1_DMA_ACK(engine->clear, DMA_FLAGS << engine->flag_shift);
     } else if ((flags & DMA_ERRORS) != 0U) {
         begin_drain(state, NX_ERROR_IO);
+#if defined(NX_STM32F1_I2C_DMA_READ)
+    } else if (receive && (flags & DMA_COMPLETE) != 0U) {
+        finish_fixed_receive(state, engine);
+#endif
     } else if ((flags & DMA_COMPLETE) != 0U) {
 #if !defined(NX_I2C_V1_FIXED_CHANNEL)
         detach_engine(engine);
@@ -873,7 +909,7 @@ static void service(void* context) {
         if (state->phase == NX_I2C_V1_DRAIN) {
             (void)error(state, state->registers[STAT0]);
             bool reset_due = false;
-#if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ)
+#if defined(NX_I2C_V1_FIXED_CHANNEL)
             reset_due = state->faulted && state->drain_deadline == 0U;
 #endif
             /* A START pending at cancellation may acquire master after the
@@ -885,7 +921,7 @@ static void service(void* context) {
                 state->registers[CTL0] &= ~START;
                 state->registers[CTL0] |= STOP;
             }
-#if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ)
+#if defined(NX_I2C_V1_FIXED_CHANNEL)
             detach_dma(state->dma);
             const bool dma_released =
                 dma_idle(state->dma, DMA_ENABLE | DMA_IRQS);
@@ -909,8 +945,13 @@ static void service(void* context) {
                 nx_i2c_request_t* request = state->active;
                 nx_result_t result = state->terminal;
                 size_t transferred = state->transferred;
+#if defined(NX_STM32F1_I2C_DMA_READ)
+                if (result == NX_SUCCESS && state->dma != NULL &&
+                    state->dma->rx.control != NULL)
+                    transferred = request->messages[0].length;
+#endif
                 state->registers[CTL0] &= ~(ACK | POS);
-#if !defined(NX_I2C_V1_F1_WRITE_ONLY) && !defined(NX_I2C_V1_F1_IRQ_READ)
+#if !defined(NX_I2C_V1_FIXED_CHANNEL)
                 if (state->ack_irqs != NULL) {
                     state->ack_irqs(state);
                 }

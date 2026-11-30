@@ -12,6 +12,7 @@ FIXTURE = ROOT / "tests/integration/assemblies/stm32f1_uart_ports"
 DMA_WIRING = {
     "dma-tx": ((5, "DMA2_Channel4_5"),),
     "rx-dma-idle": ((3, "DMA2_Channel3"),),
+    "rx-dma-circular": ((3, "DMA2_Channel3"),),
     "dma-duplex": ((5, "DMA2_Channel4_5"), (3, "DMA2_Channel3")),
 }
 SDIO = {"id": "sdio", "controller": "SDIO",
@@ -102,6 +103,13 @@ class Stm32f1Uart4Tests(unittest.TestCase):
                 self.assertIn(".wire = NX_STM32F1_UART_WIRE_NONE", source)
                 self.assertIn("void UART4_IRQHandler(void)", source)
                 self.assertIn("void USART2_IRQHandler(void)", source)
+                if mode == "rx-dma-circular":
+                    rx = uart.integration.named_pads["rx"]
+                    self.assertEqual((rx.identity, rx.registers, rx.number),
+                                     ("PC11", "GPIOC", 11))
+                    self.assertIn("nx_stm32f1_uart_rx_dma_ops", source)
+                    self.assertIn(".profile = NX_UART_RX_BLOCKS", source)
+                    self.assertNotIn("DMA2_Channel4_5_IRQHandler", source)
 
     def test_ze_uart4_duplex_rejects_both_reserved_channels_and_sdio(self):
         selection = self.dma_selection("dma-duplex")
@@ -114,7 +122,17 @@ class Stm32f1Uart4Tests(unittest.TestCase):
                     resolve_ir(assembly, ROOT)
         self.check_sdio_conflict(selection, "PC10")
 
-    def test_ze_uart5_cannot_select_any_finite_dma_mode(self):
+    def test_ze_uart4_circular_keeps_dma_and_sdio_exclusion(self):
+        selection = self.dma_selection("rx-dma-circular")
+        for resource in ("dma:DMA2:channel3", "irq:DMA2_Channel3"):
+            with self.subTest(resource=resource):
+                assembly = self.authored(selection, reserved=(resource,))
+                with self.assertRaisesRegex(ValueError,
+                                            f"Resource conflict {resource}"):
+                    resolve_ir(assembly, ROOT)
+        self.check_sdio_conflict(selection, "PC10")
+
+    def test_ze_uart5_cannot_select_any_dma_mode(self):
         for mode in DMA_WIRING:
             with self.subTest(mode=mode):
                 assembly = self.authored(self.dma_selection(mode, "uart5"))

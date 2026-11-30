@@ -1,4 +1,5 @@
 """Fixed direct SYSCLK and route-fixed pads for portable finite I2S."""
+from fractions import Fraction
 import unittest
 
 from tools.configure.pinmux import FixedRoutePinMuxPolicy
@@ -12,7 +13,8 @@ class FixedSystemClockI2sTests(unittest.TestCase):
             "controllers": ["I2S2"],
             "source": "hsi",
             "nominal_hz": 8000000,
-            "sample_rate_hz": [8000, 96000],
+            "source_hz_range": [7840000, 8200000],
+            "sample_rate_hz": [8000, 48000],
             "prescaler": [4, 511],
             "format": {"standard": "philips", "sample_bits": 16,
                        "slot_bits": 16, "cpol_high": False},
@@ -52,6 +54,18 @@ class FixedSystemClockI2sTests(unittest.TestCase):
 
 
 class FixedSystemClockI2sAssemblyTests(unittest.TestCase):
+    def assert_receive_clock_envelope(self, audio):
+        options = audio.options
+        nominal = Fraction(options.rate_numerator, options.rate_denominator)
+        # DS5792 Rev 13 §2.3.21 and Table 25, factory HSI at 3.3 V.
+        slowest = nominal * Fraction(98, 100)
+        fastest = nominal * Fraction(1025, 1000)
+        self.assertGreaterEqual(slowest, 8000, f"nominal receive rate {nominal}")
+        self.assertLessEqual(fastest, 48000)
+        self.assertEqual((nominal, options.divider, options.odd),
+                         (Fraction(25000, 3), 7, True))
+        return fastest
+
     def test_staged_master_receive_selects_one_exact_lane_and_service_bound(self):
         from pathlib import Path
         import tempfile
@@ -59,11 +73,9 @@ class FixedSystemClockI2sAssemblyTests(unittest.TestCase):
         from tools.configure import configure, selected_contracts
 
         fixture = configure.ROOT / "tests/integration/assemblies/stm32f1_i2s2"
-        source = (fixture / "f103ze-i2s2-rx.toml").read_text().replace(
+        receive = fixture / "f103ze-i2s2-rx-blocks.toml"
+        source = receive.read_text().replace(
             'board_package = "board"', f'board_package = "{fixture / "board"}"')
-        source = source.replace('mode = "master-rx"', 'mode = "master-rx-blocks"')
-        source = source.replace("[factory]",
-            "max_sample_rate_hz = 8500\nmax_service_gap_us = 750\n\n[factory]")
         with tempfile.TemporaryDirectory() as directory:
             profile = Path(directory) / "blocks.toml"
             profile.write_text(source)
@@ -71,11 +83,11 @@ class FixedSystemClockI2sAssemblyTests(unittest.TestCase):
             audio, = ir.controllers
             self.assertEqual(audio.mode, "master-rx-blocks")
             self.assertEqual(audio.dma, ("DMA1:channel4",))
-            self.assertEqual((audio.options.rate_numerator,
-                              audio.options.rate_denominator,
-                              audio.options.max_sample_rate_hz,
+            fastest = self.assert_receive_clock_envelope(audio)
+            self.assertGreaterEqual(audio.options.max_sample_rate_hz, fastest)
+            self.assertEqual((audio.options.max_sample_rate_hz,
                               audio.options.max_service_gap_us),
-                             (15625, 2, 8500, 750))
+                             (8600, 750))
             claims = {claim.key for claim in ir.claims if claim.owner == "sound"}
             self.assertTrue({"controller:SPI2", "dma:DMA1:channel4", "pin:PB15"}
                             .issubset(claims))
@@ -85,9 +97,9 @@ class FixedSystemClockI2sAssemblyTests(unittest.TestCase):
             self.assertFalse(cap.physical_qualified)
             for before, after in (
                     ("max_service_gap_us = 750", "max_service_gap_us = 2000"),
-                    ("max_sample_rate_hz = 8500", "max_sample_rate_hz = 7812"),
+                    ("max_sample_rate_hz = 8600", "max_sample_rate_hz = 8400"),
                     ("max_service_gap_us = 750\n", ""),
-                    ("max_sample_rate_hz = 8500\n", "")):
+                    ("max_sample_rate_hz = 8600\n", "")):
                 with self.subTest(after=after):
                     profile.write_text(source.replace(before, after))
                     with self.assertRaisesRegex(configure.ConfigurationError,
@@ -128,10 +140,7 @@ class FixedSystemClockI2sAssemblyTests(unittest.TestCase):
         ir = resolve_ir(receive, root)
         audio = next(item for item in ir.controllers if item.kind == "audio")
         self.assertEqual(audio.mode, "master-rx")
-        self.assertEqual((audio.options.rate_numerator,
-                          audio.options.rate_denominator,
-                          audio.options.divider, audio.options.odd),
-                         (15625, 2, 8, False))
+        self.assert_receive_clock_envelope(audio)
         self.assertEqual(audio.dma, ("DMA1:channel4",))
         with tempfile.TemporaryDirectory() as temporary:
             copy = Path(temporary) / fixture.name
@@ -141,3 +150,25 @@ class FixedSystemClockI2sAssemblyTests(unittest.TestCase):
                             encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "reviewed slot_bits"):
                 resolve_ir(path, root)
+
+    def test_master_transmit_rejects_rates_outside_the_device_envelope(self):
+        from pathlib import Path
+        import tempfile
+
+        from tools.configure import configure
+
+        fixture = configure.ROOT / "tests/integration/assemblies/stm32f1_i2s2"
+        source = (fixture / "f103ze-i2s2.toml").read_text().replace(
+            'board_package = "board"', f'board_package = "{fixture / "board"}"')
+        with tempfile.TemporaryDirectory() as directory:
+            assembly = Path(directory) / "tx.toml"
+            # 8,065 Hz reaches the nominal tolerance only with divider 31,
+            # whose slow HSI endpoint is below the supported 8 kHz minimum.
+            for rate, tolerance in ((50000, 0), (8065, 100)):
+                with self.subTest(rate=rate):
+                    assembly.write_text(source.replace(
+                        "sample_rate_hz = 16000", f"sample_rate_hz = {rate}")
+                        .replace("max_error_ppm = 23438", f"max_error_ppm = {tolerance}"))
+                    with self.assertRaisesRegex(configure.ConfigurationError,
+                                                "sample rate|ppm"):
+                        configure.resolve_ir(assembly)

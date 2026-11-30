@@ -8,6 +8,11 @@
 #include "nexus/io/dma.h"
 #include "nexus/io/i2c.h"
 
+#if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ) ||      \
+    defined(NX_STM32F1_I2C_DMA_READ)
+#define NX_I2C_V1_FIXED_CHANNEL
+#endif
+
 /** \brief Checked storage cannot overwrite or borrow retained control bytes. */
 static inline bool nx_i2c_v1_storage_outside(const void* storage, size_t bytes,
                                              const void* metadata,
@@ -154,6 +159,14 @@ typedef struct {
     size_t region_count;
 } nx_i2c_v1_dma_t;
 
+#if defined(NX_I2C_V1_FIXED_CHANNEL)
+/** \brief Resolve the one populated channel from admitted F1 DMA facts. */
+static inline const nx_i2c_v1_dma_engine_t*
+nx_i2c_v1_fixed_engine(const nx_i2c_v1_dma_t* dma) {
+    return dma->rx.control != NULL ? &dma->rx : &dma->tx;
+}
+#endif
+
 /** \brief Protocol windows keep waits outside the bounded interrupt path. */
 typedef enum {
     NX_I2C_V1_IDLE,
@@ -225,7 +238,7 @@ nx_result_t nx_i2c_v1_initialize(nx_i2c_v1_state_t* state);
 void nx_i2c_v1_irq(nx_i2c_v1_state_t* state);
 /** \brief DMA terminal is separate from protocol completion and STOP drain. */
 void nx_i2c_v1_dma_irq(nx_i2c_v1_state_t* state, bool receive);
-#if defined(NX_I2C_V1_F1_WRITE_ONLY) || defined(NX_I2C_V1_F1_IRQ_READ)
+#if defined(NX_I2C_V1_FIXED_CHANNEL)
 /** \brief Acknowledge and verify source withdrawal after the wire is idle. */
 bool nx_i2c_v1_f1_drain_sources(nx_i2c_v1_state_t* state);
 /** \brief Prove local source/reset withdrawal while call loans remain held. */

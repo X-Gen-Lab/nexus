@@ -45,6 +45,35 @@ class F103zeSdioConfigurationTests(unittest.TestCase):
              capability.dma_engines, capability.physical_qualified),
             ('sdio-cmd53-write-poll', ('POLLING',), 1, 32, 4, (), False))
 
+    def test_function_card_read_dma_reserves_only_channel4_and_one_block(self):
+        fixture = FIXTURE.parent / 'stm32f1_sdio_io'
+        authored = (fixture / 'ze-1bit-read.toml').read_text().replace(
+            'board_package = "board"',
+            f'board_package = "{fixture / "board"}"').replace(
+            '"sdio-cmd53-read-poll"', '"sdio-cmd53-read-dma-poll"')
+        with tempfile.TemporaryDirectory() as directory:
+            assembly = Path(directory) / 'function-dma.toml'
+            assembly.write_text(authored)
+            result = gate.resolve_ir(assembly)
+            capability, = selected_contracts.for_configuration(result)
+            self.assertEqual(
+                (capability.mode, capability.features, capability.unit_bytes,
+                 capability.max_transfer_units, capability.buffer_alignment,
+                 capability.dma_engines, capability.physical_qualified),
+                ('sdio-cmd53-read-dma-poll', ('POLLING', 'RX_DMA'), 1, 512, 4,
+                 ('DMA2',), False))
+            self.assertEqual(
+                {claim.key for claim in result.resource_plan.claims
+                 if claim.owner == 'media'
+                 and claim.key.startswith(('dma:', 'irq:', 'clock:'))},
+                {'dma:DMA2:channel4', 'clock:DMA2'})
+            for setting, invalid in (('bus_width = 1', 'bus_width = 4'),
+                                     ('max_blocks = 1', 'max_blocks = 2')):
+                with self.subTest(invalid=invalid):
+                    assembly.write_text(authored.replace(setting, invalid))
+                    with self.assertRaises(gate.ConfigurationError):
+                        gate.resolve_ir(assembly)
+
     def test_function_block_cap_reaches_the_typed_provider(self):
         fixtures = FIXTURE.parent / 'stm32f1_sdio_io'
         with tempfile.TemporaryDirectory() as directory:

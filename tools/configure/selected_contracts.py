@@ -168,7 +168,7 @@ def _format(item, provider, shape):
     elif kind == "i2c":
         # Zero identifies endpoint-owned widths on a mixed-width controller.
         fields = dict(address_bits=0 if provider.ENDPOINT_POLICY.i2c_ten_bit
-                      and not shape.write_only else 7,
+                      and not (shape.write_only or shape.read_only) else 7,
                       configured_max_hz=options.max_hz, nominal_hz=0)
     elif kind == "adc":
         fields = dict(storage_bits=16, signed_samples=0,
@@ -198,9 +198,11 @@ def _format(item, provider, shape):
         source = ("service_observation" if item.mode in CAN_FIXED_POLL_MODES
                   else "irq_observation")
     elif kind in {"eth", "eth_frames"}:
-        enhanced = kind == "eth_frames"
-        fields = dict(vlan=int(enhanced), scatter_gather=int(enhanced))
-        if enhanced:
+        from tools.configure.ethernet import enhanced_frames
+
+        enhanced = enhanced_frames(kind, item.mode)
+        fields = dict(vlan=int(kind == "eth_frames"), scatter_gather=int(enhanced))
+        if kind == "eth_frames":
             fields["clock_domain"] = options.clock_domain
         abort = "controller_pending"
         source = "hardware_event" if enhanced else "acquire_observation"
@@ -261,7 +263,10 @@ def describe(item, endpoint=None, *, public_class=None):
         limits.update(unit="ticks", max_transfer_units=65536)
     elif kind == "block":
         if item.options.protocol == "sdio":
-            if item.mode == "sdio-cmd53-read-poll":
+            if item.mode == "sdio-cmd53-read-dma-poll":
+                limits.update(unit="bytes", unit_bytes=1, buffer_alignment=4,
+                              max_transfer_units=512)
+            elif item.mode == "sdio-cmd53-read-poll":
                 maximum = item.options.max_blocks * 512
                 if item.integration is not None:
                     ram = max((region.size for region in item.integration.memory_regions),
@@ -312,7 +317,8 @@ def describe(item, endpoint=None, *, public_class=None):
     elif kind == "i2c" and not provider.MODEL:
         limits["max_transfer_units"] = "NX_I2C_BOUNDED_MAX_MESSAGE_BYTES"
         limits["max_messages"] = (
-            1 if item.mode == "dma-write-messages" else "NX_I2C_BOUNDED_MAX_MESSAGES")
+            1 if shape.dma and (shape.write_only or shape.read_only)
+            else "NX_I2C_BOUNDED_MAX_MESSAGES")
     elif kind == "i2c_target":
         binding = provider.binding(kind, item.mode, item.controller)
         if item.mode == "target-tx-irq":
@@ -355,8 +361,12 @@ def describe(item, endpoint=None, *, public_class=None):
         limits.update(max_transfer_units="NX_ETH_FRAME_MAX",
                       buffer_alignment=4, max_messages=1)
     elif kind == "eth_frames":
+        from tools.configure.ethernet import enhanced_frames
+
         limits.update(max_transfer_units="NX_ETH_FRAME_MAX + 4U",
-                      buffer_alignment=4, max_segments=item.options.tx_count,
+                      buffer_alignment=4, max_segments=(
+                          item.options.tx_count if enhanced_frames(kind, item.mode)
+                          else 1),
                       max_messages=1)
     elif kind == "usb_device":
         limits.update(max_transfer_units=endpoint.options.max_packet
@@ -385,11 +395,13 @@ def describe(item, endpoint=None, *, public_class=None):
     formatted = _format(item, provider, shape)
     if target_direction is not None:
         formatted["fields"] = {**formatted["fields"], target_direction: 1}
-    if kind == "i2c" and shape.write_only:
-        formatted["fields"] = {**formatted["fields"], "write_only": 1}
-    if endpoint is not None and kind == "i2c":
-        formatted["fields"] = {**formatted["fields"],
-                               "address_bits": endpoint.options.address_bits}
+    if kind == "i2c":
+        if shape.write_only:
+            formatted["fields"]["write_only"] = 1
+        if shape.read_only:
+            formatted["fields"]["read_only"] = 1
+        if endpoint is not None:
+            formatted["fields"]["address_bits"] = endpoint.options.address_bits
     if kind == "external_bus" and selected == "memory_window":
         formatted["fields"] = dict(
             window_address=endpoint.options.address,

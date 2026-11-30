@@ -4,17 +4,17 @@
     {
       "kind": "timer_sequence",
       "mode": "dma-burst",
-      "implementation": "tim1_sequence",
+      "implementation": "timer_sequence",
       "headers": ["drivers/timer_sequence/instance.h"],
-      "controllers": ["TIM1"],
+      "controllers": ["TIM1", "TIM8"],
       "limits": {
         "tick_hz": [1000000, 1000000],
         "period_ticks": [2, 65536],
         "poll_limit": [16, 16]
       },
       "static_recipe": {
-        "state_type": "nx_stm32f1_tim1_sequence_t",
-        "ops": "nx_stm32f1_tim1_sequence_ops",
+        "state_type": "nx_stm32f1_timer_sequence_t",
+        "ops": "nx_stm32f1_timer_sequence_ops",
         "declarations": [
           {
             "role": "dma_regions",
@@ -39,7 +39,7 @@
         "calls": {
           "admit": [],
           "prepare": {
-            "function": "nx_stm32f1_tim1_sequence_prepare",
+            "function": "nx_stm32f1_timer_sequence_prepare",
             "args": [
               {"ref": "port", "as": "address"},
               {"ref": "dma_regions", "as": "symbol"},
@@ -51,7 +51,7 @@
           },
           "close": [
             {
-              "function": "nx_stm32f1_tim1_sequence_close",
+              "function": "nx_stm32f1_timer_sequence_close",
               "args": [{"ref": "port", "as": "address"}]
             }
           ]
@@ -62,7 +62,7 @@
             "name": {"source": "selected.dma_bindings.0.handler", "as": "symbol"},
             "calls": [
               {
-                "function": "nx_stm32f1_tim1_sequence_dma_irq",
+                "function": "nx_stm32f1_timer_sequence_dma_irq",
                 "args": [{"ref": "port", "as": "address"}]
               }
             ],

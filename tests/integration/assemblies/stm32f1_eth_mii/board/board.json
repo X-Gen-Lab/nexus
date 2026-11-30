@@ -17,6 +17,14 @@
       "requires": {
         "phy_wiring": "mb784-mii-x1"
       }
+    },
+    {
+      "id": "mac_vlan",
+      "controller": "ETH_MAC",
+      "route": "eth-mii-vlan-mb784-remapped",
+      "requires": {
+        "phy_wiring": "mb784-mii-x1"
+      }
     }
   ],
   "reserved_resources": [

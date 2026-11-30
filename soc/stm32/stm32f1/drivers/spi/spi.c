@@ -137,7 +137,20 @@ nx_result_t nx_stm32f1_spi_admit(const nx_stm32f1_spi_t* state,
     if (!nx_stm32f1_cold_context()) {
         return NX_ERROR_CONTEXT;
     }
-    return state->config == NULL ? NX_SUCCESS : NX_ERROR_STATE;
+    if (state->config != NULL) {
+        return NX_ERROR_STATE;
+    }
+#if defined(STM32F103xB)
+    /* ES096 2.3.3: the selected SPI1 route uses PA4 as GPIO chip select.
+     * Preserve a clocked USART2 synchronous owner before touching PA4.
+     */
+    if (config->registers == SPI1 &&
+        (RCC->APB1ENR & RCC_APB1ENR_USART2EN) != 0U &&
+        (USART2->CR2 & USART_CR2_CLKEN) != 0U) {
+        return NX_ERROR_BUSY;
+    }
+#endif
+    return NX_SUCCESS;
 }
 
 /** \brief Claim the selected SPI gate and pads, with CS preloaded high. */

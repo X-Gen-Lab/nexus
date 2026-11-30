@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "stm32f103ze-tim8-update-dma-reference",
+  "soc": "STM32F103ZET6",
+  "soc_family": "stm32f1",
+  "source_revision": "DS5792 Rev13 Table 5 LQFP144 logic-only reference",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "drive",
+      "controller": "TIM8",
+      "route": "tim8-pc6-sequence"
+    }
+  ],
+  "reserved_resources": [],
+  "backend_support": ["baremetal"],
+  "provenance": [
+    "https://www.st.com/resource/en/datasheet/stm32f103ze.pdf",
+    "https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-and-stm32f105xx-and-stm32f107xx-advanced-armbased-32-bit-mcus-stmicroelectronics.pdf"
+  ],
+  "unknowns": [
+    "Logic-only reference. PC6 is inactive low.",
+    "PCB revision and waveform timing under DMA load have not been measured."
+  ]
+}

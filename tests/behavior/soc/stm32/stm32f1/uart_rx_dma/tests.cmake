@@ -47,6 +47,13 @@ f1_uart_rx_dma_test(
 )
 
 f1_uart_rx_dma_test(
+    stm32f103_uart4_circular_dma_contracts
+    STM32F103xE
+    NEXUS_STM32F1_UART4=1
+    NEXUS_STM32F1_UART_CIRCULAR_RX=1
+)
+
+f1_uart_rx_dma_test(
     stm32f103_uart4_rx_duplex_dma_contracts
     STM32F103xE
     NEXUS_STM32F1_UART4=1

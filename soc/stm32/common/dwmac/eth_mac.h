@@ -10,6 +10,9 @@
 #include "nexus/io/dma.h"
 #include "nexus/io/ethernet.h"
 #include "nexus/io/mdio.h"
+#ifdef NX_ETH_NORMAL_VLAN
+#include "nexus/io/ethernet_frames.h"
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -34,9 +37,17 @@ typedef struct {
     uint64_t epoch;
     nx_time_us_t timestamp_us;
     nx_eth_rx_slot_state_t state;
+#ifdef NX_ETH_NORMAL_VLAN
+    nx_eth_vlan_t vlan;
+#endif
 } nx_eth_rx_slot_t;
+#ifdef NX_ETH_NORMAL_VLAN
+typedef nx_eth_frames_tx_request_t nx_eth_mac_request_t;
+#else
+typedef nx_eth_tx_request_t nx_eth_mac_request_t;
+#endif
 typedef struct {
-    nx_eth_tx_request_t* request;
+    nx_eth_mac_request_t* request;
     nx_result_t terminal;
 } nx_eth_tx_slot_t;
 /**
@@ -79,8 +90,15 @@ typedef struct nx_eth_mac {
     bool flush_started;
     bool retained;
     bool mii;
+#ifdef NX_ETH_NORMAL_VLAN
+    bool quarantined;
+#endif
 } nx_eth_mac_t;
+#ifdef NX_ETH_NORMAL_VLAN
+extern const nx_eth_frames_ops_t nx_eth_mac_frames_ops;
+#else
 extern const nx_eth_ops_t nx_eth_mac_ops;
+#endif
 extern const nx_mdio_ops_t nx_eth_mdio_ops;
 /** \brief Validate complete storage before reset; finite task deadline. */
 nx_result_t nx_eth_mac_initialize(nx_eth_mac_t* mac, nx_time_us_t deadline);

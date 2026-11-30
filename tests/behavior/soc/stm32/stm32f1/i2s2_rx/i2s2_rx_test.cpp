@@ -152,8 +152,8 @@ class F103I2s2RxBlocks : public F103I2s2RxRegisters {
   protected:
     static constexpr size_t block_bytes = 64U;
     static constexpr uint32_t halfwords = block_bytes / sizeof(uint16_t);
-    static constexpr nx_time_us_t service_step = 512U;
-    nx_stm32f1_i2s2_rx_blocks_config_t config{{&memory, 1U, 5U}, 8500U, 750U};
+    static constexpr nx_time_us_t service_step = 480U;
+    nx_stm32f1_i2s2_rx_blocks_config_t config{{&memory, 1U, 5U}, 8600U, 750U};
     nx_stm32f1_i2s2_rx_blocks_t* owner = nullptr;
     nx_audio_port_t face{&nx_stm32f1_i2s2_rx_blocks_ops, nullptr};
     nx_stream_slot_t slots[3]{};
@@ -208,7 +208,7 @@ class F103I2s2RxBlocks : public F103I2s2RxRegisters {
     }
 
     void Boundary(uint32_t flags, uint32_t remaining) {
-        /* A half spans 2048 us at the nominal 7812.5 frames/s. */
+        /* Sixteen frames span 1920 us at the nominal 25,000/3 frames/s. */
         const uint32_t previous = DMA1_Channel4->CNDTR;
         for (uint32_t step = 1U; step < 4U; ++step) {
             DMA1_Channel4->CNDTR = previous - step * (halfwords / 4U);
@@ -335,6 +335,14 @@ extern "C" nx_time_us_t nx_time_now_us(void) {
     return clock_runs ? ++now : now;
 }
 
+TEST_F(F103I2s2Rx, ProgramsTheRatedReceiveClockAndReportsItsNominalRate) {
+    EXPECT_EQ(7U | SPI_I2SPR_ODD, SPI2->I2SPR);
+    nx_audio_rate_t observed{};
+    ASSERT_EQ(NX_SUCCESS, nx_audio_port_rate(&face, &observed));
+    EXPECT_EQ(25000U, observed.numerator_hz);
+    EXPECT_EQ(3U, observed.denominator);
+}
+
 TEST_F(F103I2s2Rx, PublishesOnlyAfterTheTimedTailAndAddressWithdrawal) {
     Start();
     ready_at = now + 6U;
@@ -406,6 +414,13 @@ TEST_F(F103I2s2Rx, PreemptionBeforeStopCannotPublishAnExtraWireCycle) {
     EXPECT_EQ(NX_ERROR_IO, nx_audio_port_service(&face));
     Settled(NX_ERROR_IO, 0U);
     EXPECT_EQ(NX_STREAM_SLOT_FREE, slot.state);
+}
+
+TEST_F(F103I2s2RxBlocks, RejectsACeilingBelowTheFastestFactoryHsiRate) {
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_i2s2_rx_blocks_close(owner));
+    config.max_sample_rate_hz = 8400U;
+    EXPECT_EQ(NX_ERROR_UNSUPPORTED,
+              nx_stm32f1_i2s2_rx_blocks_admit(owner, &config));
 }
 
 TEST_F(F103I2s2RxBlocks, PublishesCompletedHalvesWithoutOverwritingAConsumer) {

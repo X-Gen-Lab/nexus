@@ -13,7 +13,7 @@
 #include <string.h>
 
 #if !defined(STM32F107xC) || !defined(NX_STM32F1_CONNECTIVITY_PLL2)
-#error "Raw Ethernet requires the exact STM32F107 Connectivity PLL2 profile"
+#error "Ethernet requires the exact STM32F107 Connectivity PLL2 profile"
 #endif
 _Static_assert(NEXUS_CORE_HZ == 72000000U && NEXUS_HSE_HZ == 25000000U,
                "Review HCLK and MDC divider together");
@@ -211,7 +211,11 @@ nx_result_t nx_stm32f1_eth_close(nx_eth_mac_t* mac,
     if ((receipt->effects & MAC_GATES_OWNED) != 0U) {
         if (mac->retained && (RCC->AHBENR & F107_ETH_GATES) != F107_ETH_GATES)
             return NX_ERROR_STATE;
+#ifdef NX_ETH_NORMAL_VLAN
+        nx_result_t stopped = nx_eth_mac_frames_ops.stop(mac);
+#else
         nx_result_t stopped = nx_eth_mac_ops.stop(mac);
+#endif
         if (stopped != NX_SUCCESS)
             return stopped;
         if ((receipt->effects & IRQ_PRIORITY_OWNED) != 0U) {

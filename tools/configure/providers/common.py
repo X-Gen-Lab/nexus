@@ -292,8 +292,9 @@ class EndpointPolicy:
             width = device.get("address_bits", 7)
             if type(width) is not int or width not in (7, 10):
                 fail("I2C address_bits must be exactly 7 or 10")
+            shape = mode_traits(kind, mode)
             if width == 10 and (not self.i2c_ten_bit or
-                                mode_traits(kind, mode).write_only):
+                                shape.write_only or shape.read_only):
                 fail("I2C requires a reviewed 10-bit endpoint provider")
         if "lsb_first" in device:
             if type(device["lsb_first"]) is not bool:
@@ -483,6 +484,7 @@ class ModeTraits:
     bus_master: bool = False
     dma_irq: bool = True
     write_only: bool = False
+    read_only: bool = False
     staged_block_units: int = 0
 
     @property
@@ -535,6 +537,8 @@ _MODE_TRAITS = MappingProxyType({
     ("memory_window", "graphics-owned"): ModeTraits(),
     ("parallel16", "8080-16"): ModeTraits(polling=True),
     ("block", "sdio-cmd52-poll"): ModeTraits(polling=True),
+    ("block", "sdio-cmd53-read-dma-poll"): ModeTraits(polling=True, rx_dma=True,
+                                                      dma_irq=False),
     ("block", "sdio-cmd53-read-poll"): ModeTraits(polling=True),
     ("block", "sdio-cmd53-write-poll"): ModeTraits(polling=True),
     ("block", "sdio-mmc-poll"): ModeTraits(polling=True),
@@ -578,6 +582,7 @@ _MODE_TRAITS = MappingProxyType({
     ("eth", "raw-rmii"): ModeTraits(irq=True, bus_master=True),
     ("eth", "raw-mii"): ModeTraits(irq=True, bus_master=True),
     ("mdio", "clause22"): ModeTraits(polling=True),
+    ("eth_frames", "mii-vlan"): ModeTraits(irq=True, bus_master=True),
     ("eth_frames", "rmii-vlan-sg-ptp"): ModeTraits(irq=True, bus_master=True),
     ("eth_frames", "mii-vlan-sg-ptp"): ModeTraits(irq=True, bus_master=True),
     ("usb_device", "device-fs"): ModeTraits(irq=True),
@@ -639,6 +644,8 @@ _MODE_TRAITS = MappingProxyType({
     ("i2c", "irq-write-messages"): ModeTraits(irq=True, write_only=True),
     ("i2c", "dma-write-messages"): ModeTraits(
         irq=True, tx_dma=True, write_only=True),
+    ("i2c", "dma-read-messages"): ModeTraits(
+        irq=True, rx_dma=True, read_only=True),
     ("i2c", "dma-messages"): ModeTraits(
         irq=True, tx_dma=True, rx_dma=True),
     ("flash", "poll-byte"): ModeTraits(polling=True),

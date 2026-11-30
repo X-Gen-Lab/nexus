@@ -26,9 +26,16 @@ PLL3 锁定后才把 PA8 切到复用输出，回收时先确认 MAC 已释放�
 普通四字描述符、全双工 10/100 Mb/s 和 TX 存储转发。应用负责 PHY 地址、外部接线
 和协商结果。链路模式变化必须等当前会话关闭后重新启动。
 
+[`f107vc-vlan.toml`](f107vc-vlan.toml) 在同一 MII 接线上选择 `mii-vlan`。
+应用取得 `eth_frames` 和 MDIO 接口。该装配以两个 TX 和两个 RX 四字描述符
+接纳单片段帧。每个 RX 缓冲区占 1524 B，接收视图保留单个 0x8100 C-tag 和 TCI，
+去掉末尾四字节 FCS。时间取自任务取得借用时的 Core 单调时钟，VLAN 成员资格与
+协议校验和由应用处理。
+
 停止时等待 IRQ、TX 和 RX 借用。控制器以复位后的描述符表地址确认撤回，失败时
-保留原有存储。驱动持有 DMA2 时钟直至 MAC 彻底关闭。这落实了 ES022 的
-TX FIFO 与睡眠限制。软件参考只构建，板上走线、实际帧与停止时序未执行。
+保留原有存储。外部 PHY 及 MII TX_CLK、RX_CLK 在整个撤回过程中保持运行，
+链路 down 后仍需供钟至停止完成。驱动持有 DMA2 时钟直至 MAC 彻底关闭。
+这落实了 ES022 的 TX FIFO 与睡眠限制。软件参考只构建，板上走线、实际帧与停止时序未执行。
 
 [UM0600 Rev 5，第 17、35 页](https://www.tme.eu/Document/aece8c709b198489a4f26cf104594d1a/CD00212441.pdf) ·
 [DS6014 表 28、63](https://www.st.com/resource/en/datasheet/stm32f107vc.pdf) ·

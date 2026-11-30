@@ -523,7 +523,7 @@ def emit_smbus(result):
                 not 0x08 <= item.options.address <= 0x77):
             continue
         shape = mode_traits("i2c", controllers[item.controller].mode)
-        if shape.irq and not shape.write_only:
+        if shape.irq and not (shape.write_only or shape.read_only):
             selected.append(item)
     header = ["/**", " * \\file            nexus_smbus_factory.h",
         " * \\brief           Optional packet PEC bindings on existing I2C IDs.",

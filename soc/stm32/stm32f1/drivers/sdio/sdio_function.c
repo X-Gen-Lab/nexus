@@ -151,6 +151,24 @@ static bool original_card_present(nx_stm32f1_sdio_block_t* state) {
     return !state->removed;
 }
 
+#if defined(NX_STM32F1_SDIO_FUNCTION_PAYLOAD)
+/** \brief Confirm the one-bit bus and disconnect the card's DAT3 pull-up. */
+static nx_result_t configure_payload_bus(nx_stm32f1_sdio_block_t* state,
+                                         nx_time_us_t deadline) {
+    enum { BUS_INTERFACE = 7U, WIDTH_MASK = 3U, CD_DISABLE = 0x80U };
+    /* SDIO 3.00 Table 6-2 requires CD Disable before issuing CMD53. */
+    uint8_t bus = CD_DISABLE;
+    const nx_result_t result = direct(state, 0U, BUS_INTERFACE,
+                                      IO_WRITE | IO_READBACK, &bus, deadline);
+    const bool present = original_card_present(state);
+    if (result != NX_SUCCESS)
+        return result;
+    return present && (bus & (WIDTH_MASK | CD_DISABLE)) == CD_DISABLE
+               ? NX_SUCCESS
+               : NX_ERROR_IO;
+}
+#endif
+
 static nx_result_t activate(void* context, nx_time_us_t deadline) {
     nx_stm32f1_sdio_block_t* state = context;
     nx_result_t result = nx_stm32f1_sdio_socket_check(state, deadline);
@@ -167,6 +185,10 @@ static nx_result_t activate(void* context, nx_time_us_t deadline) {
         result = identify(state, deadline);
     if (result == NX_SUCCESS && !original_card_present(state))
         result = NX_ERROR_IO;
+#if defined(NX_STM32F1_SDIO_FUNCTION_PAYLOAD)
+    if (result == NX_SUCCESS && state->max_function_blocks != 0U)
+        result = configure_payload_bus(state, deadline);
+#endif
     if (result == NX_SUCCESS)
         state->state = NX_BLOCK_READY;
     return control_result(state, result);
@@ -431,8 +453,32 @@ nx_stm32f1_sdio_function_payload_prepare(nx_stm32f1_sdio_block_t* state,
     return result;
 }
 
-static bool valid_packet_size(uint16_t bytes, uint16_t max) {
-    return bytes >= 4U && bytes <= max && (bytes & (bytes - 1U)) == 0U;
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA)
+nx_result_t
+nx_stm32f1_sdio_function_read_dma_prepare(nx_stm32f1_sdio_block_t* state) {
+    const nx_result_t result =
+        nx_stm32f1_sdio_function_payload_prepare(state, 1U);
+    return result == NX_SUCCESS ? nx_stm32f1_sdio_dma_prepare(
+                                      &state->host, NX_STM32F1_SDIO_DMA_READ)
+                                : result;
+}
+#endif
+
+static bool read_uses_dma(const nx_stm32f1_sdio_block_t* state) {
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA)
+    return state->host.dma_mode == NX_STM32F1_SDIO_DMA_READ;
+#else
+    (void)state;
+    return false;
+#endif
+}
+
+static uint16_t unit_bytes_multiple(const nx_stm32f1_sdio_block_t* state) {
+    return read_uses_dma(state) ? IO_MAX_READ_BYTES : sizeof(uint32_t);
+}
+
+static bool valid_packet_size(uint16_t bytes, uint16_t max, uint16_t minimum) {
+    return bytes >= minimum && bytes <= max && (bytes & (bytes - 1U)) == 0U;
 }
 
 static nx_result_t set_block_size(void* context, uint8_t function,
@@ -443,7 +489,7 @@ static nx_result_t set_block_size(void* context, uint8_t function,
     if (result != NX_SUCCESS)
         return result;
     if (function == 0U || function > state->functions ||
-        !valid_packet_size(bytes, max))
+        !valid_packet_size(bytes, max, unit_bytes_multiple(state)))
         return NX_ERROR_INVALID;
 
     uint8_t capabilities;
@@ -481,11 +527,12 @@ static nx_result_t selected_limits(const void* context,
     if (!valid_output(state, output, sizeof(*output),
                       _Alignof(nx_sdio_io_limits_t)))
         return NX_ERROR_INVALID;
-    *output = (nx_sdio_io_limits_t){.max_blocks = state->max_function_blocks,
-                                    .max_block_bytes = max,
-                                    .buffer_alignment = 4U,
-                                    .unit_bytes_multiple = 4U,
-                                    .power_of_two_block_bytes = true};
+    *output =
+        (nx_sdio_io_limits_t){.max_blocks = state->max_function_blocks,
+                              .max_block_bytes = max,
+                              .buffer_alignment = 4U,
+                              .unit_bytes_multiple = unit_bytes_multiple(state),
+                              .power_of_two_block_bytes = true};
     return NX_SUCCESS;
 }
 
@@ -510,14 +557,16 @@ static nx_result_t submit_payload(void* context, nx_sdio_io_request_t* request,
     nx_result_t result = ready(state, deadline);
     if (result != NX_SUCCESS)
         return result;
-    if (request->write != write)
+    const bool dma = read_uses_dma(state);
+    if (request->write != write ||
+        (dma && (write || !request->block_mode || request->blocks != 1U)))
         return NX_ERROR_UNSUPPORTED;
 
     const uint16_t unit_bytes = request->unit_bytes;
     if (request->function == 0U || request->function > state->functions ||
         request->blocks == 0U || request->blocks > state->max_function_blocks ||
         (!request->block_mode && request->blocks != 1U) ||
-        !valid_packet_size(unit_bytes, max) ||
+        !valid_packet_size(unit_bytes, max, unit_bytes_multiple(state)) ||
         request->address > IO_ADDRESS_MAX)
         return NX_ERROR_INVALID;
     const uint32_t bytes = payload_bytes(request);
@@ -564,10 +613,16 @@ static nx_result_t submit_payload(void* context, nx_sdio_io_request_t* request,
             &state->abort_pending, deadline);
 #endif
 #if defined(NX_STM32F1_SDIO_FUNCTION_READ)
-    if (!write)
+    if (!write) {
+        uint32_t* dma_buffer = NULL;
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA)
+        if (dma)
+            dma_buffer = state->dma_sector;
+#endif
         result = nx_stm32f1_sdio_function_begin_read(
-            &state->host, argument, unit_bytes, bytes, &state->abort_pending,
-            deadline);
+            &state->host, argument, unit_bytes, bytes, dma_buffer,
+            &state->abort_pending, deadline);
+    }
 #endif
     if (result != NX_SUCCESS)
         begin_drain(state, result);
@@ -668,6 +723,12 @@ static void service(void* context) {
                 settle(state, NX_ERROR_IO, 0U, false);
                 return;
             }
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA)
+            /* Withdrawal and presence both precede the single publication. */
+            if (read_uses_dma(state))
+                memcpy(request->data, state->dma_sector,
+                       sizeof(state->dma_sector));
+#endif
             settle(state, NX_SUCCESS, payload_bytes(request), true);
             return;
         }

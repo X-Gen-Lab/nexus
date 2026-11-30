@@ -198,6 +198,8 @@ class PacketPolicy:
         if configuration is None:
             fail("Packet storage requires the selected immutable configuration")
         if item.kind in {"eth", "eth_frames"}:
+            from tools.configure.ethernet import mii_selected
+
             name = self.data.get("ethernet_memory")
             if name is None:
                 name = configuration.provider_context.provider.ETHERNET.memory_region
@@ -208,7 +210,7 @@ class PacketPolicy:
             return PacketBinding(ethernet_region=memory,
                 rx_storage_extent=integer(item.options.rx_count * item.options.rx_storage_bytes,
                     1, context="Ethernet RX storage extent"),
-                mii=item.mode in {"raw-mii", "mii-vlan-sg-ptp"})
+                mii=mii_selected(item.mode))
         if item.mode in usb_pma.MODES:
             entries = tuple(PacketEndpointBinding(child, None, False)
                             for child in configuration.devices

@@ -237,6 +237,10 @@
           "channel": "DMA1_Channel1",
           "irq": "DMA1_Channel1_IRQn"
         },
+        "DMA2:channel1": {
+          "channel": "DMA2_Channel1",
+          "irq": "DMA2_Channel1_IRQn"
+        },
         "DMA2:channel3": {
           "channel": "DMA2_Channel3",
           "irq": "DMA2_Channel3_IRQn"
@@ -288,6 +292,9 @@
         "TIM1": {
           "tx": "DMA1:channel5"
         },
+        "TIM8": {
+          "tx": "DMA2:channel1"
+        },
         "SDIO": {
           "tx": "DMA2:channel4",
           "rx": "DMA2:channel4"
@@ -307,7 +314,8 @@
         "uart",
         "dac",
         "audio",
-        "eth"
+        "eth",
+        "eth_frames"
       ],
       "classic_can_mailboxes": 3,
       "flash_program_unit": 2,
@@ -509,9 +517,13 @@
       ],
       "source": "hsi",
       "nominal_hz": 8000000,
+      "source_hz_range": [
+        7840000,
+        8200000
+      ],
       "sample_rate_hz": [
         8000,
-        96000
+        48000
       ],
       "prescaler": [
         4,
@@ -524,7 +536,7 @@
         "cpol_high": false
       },
       "receiver": {
-        "prescaler": 16,
+        "prescaler": 15,
         "staged_block_frames": 16,
         "format": {
           "standard": "philips",

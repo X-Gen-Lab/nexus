@@ -19,8 +19,8 @@ slot_bits = 32
 cpol_high = false
 mclk = false
 sample_rate_hz = 8000
-max_error_ppm = 23438
-max_sample_rate_hz = 8500
+max_error_ppm = 41667
+max_sample_rate_hz = 8600
 max_service_gap_us = 750
 irq = { priority = 5, calls_os = false }
 

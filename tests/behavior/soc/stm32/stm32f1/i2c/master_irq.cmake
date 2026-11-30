@@ -23,7 +23,11 @@ target_include_directories(
 )
 target_compile_definitions(
     stm32f103_i2c_master_irq
-    PRIVATE STM32F103xB NX_I2C_V1_F1_IRQ_READ=1 NX_STM32F1_I2C_DMA_WRITE=1
+    PRIVATE
+        STM32F103xB
+        NX_I2C_V1_F1_IRQ_READ=1
+        NX_STM32F1_I2C_DMA_WRITE=1
+        NX_STM32F1_I2C_DMA_READ=1
 )
 target_compile_options(
     stm32f103_i2c_master_irq

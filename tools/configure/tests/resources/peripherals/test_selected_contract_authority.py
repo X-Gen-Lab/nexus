@@ -73,6 +73,7 @@ class SelectedContractAuthorityTests(unittest.TestCase):
             ("STM32F103RBT6", "I2C1", "i2c", "irq-messages"): ("i2c1-pb6-pb7",),
             ("STM32F103RBT6", "I2C1", "i2c", "irq-write-messages"): ("i2c1-pb6-pb7",),
             ("STM32F103RBT6", "I2C1", "i2c", "dma-write-messages"): ("i2c1-pb6-pb7",),
+            ("STM32F103RBT6", "I2C1", "i2c", "dma-read-messages"): ("i2c1-pb6-pb7",),
             ("STM32F107VCT6", "SPI3", "spi", "short-poll"): ("spi3-pc10-pc11-pc12",),
         })
         f1_controls = {(row.part, row.controller, row.mode): row.reviewed_routes
@@ -162,6 +163,66 @@ class SelectedContractAuthorityTests(unittest.TestCase):
             assembly.write_text(selected + "\n" + uart_header + uart_section)
             with self.assertRaisesRegex(
                     ValueError, r"Resource conflict dma:DMA1:channel6"):
+                configure.resolve_ir(assembly)
+
+    def test_f103_i2c_dma_read_owns_only_channel_seven(self):
+        fixture = ("tests/integration/assemblies/stm32f1_i2c_master_irq/"
+                   "f103rb-dma-read.toml")
+        result, records = self.selected(fixture)
+        self.assertEqual({row.features for row in records}, {("IRQ", "RX_DMA")})
+        self.assertEqual({row.fields["read_only"] for row in records}, {1})
+        self.assertEqual({row.fields["address_bits"] for row in records}, {7})
+        self.assertEqual({row.max_messages for row in records}, {1})
+        i2c, = result.controllers
+        lane, = i2c.integration.dma_bindings
+        self.assertEqual((lane.channel, lane.irq, lane.handler),
+                         ("DMA1_Channel7", "DMA1_Channel7_IRQn",
+                          "DMA1_Channel7_IRQHandler"))
+        source = bindings.emit(result)[1]
+        self.assertIn(".rx = { .control = &DMA1_Channel7->CCR", source)
+        self.assertIn("nx_i2c_v1_dma_irq(&s_nx_port_i2c1, true)", source)
+        self.assertNotIn("DMA1_Channel6", source)
+        _, smbus = factory.emit_smbus(
+            replace(result, components=(*result.components, "smbus")))
+        self.assertNotIn("s_nx_smbus_binding_reader", smbus)
+
+    def test_f103_i2c_dma_read_conflicts_with_usart2_tx(self):
+        assemblies = configure.ROOT / "tests/integration/assemblies"
+        i2c = assemblies / "stm32f1_i2c_master_irq/f103rb-dma-read.toml"
+        uart = assemblies / "stm32f1_family/f103rb-dma-tx.toml"
+        board = configure.load(assemblies / "stm32f1_buses/board/board.json")
+        nucleo = configure.load(
+            configure.ROOT / "boards/stm32f103rb_nucleo/board.json")
+        uart_binding, = (item for item in nucleo["bindings"] if item["id"] == "uart2")
+        board["bindings"].append(uart_binding)
+        uart_header = "[uart.console]"
+        uart_section = (uart_header + uart.read_text()
+                        .split(uart_header, 1)[1].split("[factory]", 1)[0])
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "board").mkdir()
+            (root / "board/board.json").write_text(json.dumps(board))
+            assembly = root / "i2c-usart2.toml"
+            selected = i2c.read_text().replace("../stm32f1_buses/board", "board")
+            assembly.write_text(selected + "\n" + uart_section.replace(
+                'mode = "dma-tx"', 'mode = "irq"'))
+            configure.resolve_ir(assembly)
+            assembly.write_text(selected + "\n" + uart_section)
+            with self.assertRaisesRegex(
+                    ValueError, r"Resource conflict dma:DMA1:channel7"):
+                configure.resolve_ir(assembly)
+
+    def test_f103_i2c_dma_read_rejects_ten_bit_endpoint(self):
+        root = configure.ROOT / "tests/integration/assemblies"
+        reference = root / "stm32f1_i2c_master_irq/f103rb-dma-read.toml"
+        board = root / "stm32f1_buses/board"
+        with tempfile.TemporaryDirectory() as temporary:
+            assembly = Path(temporary) / reference.name
+            assembly.write_text(reference.read_text().replace(
+                "../stm32f1_buses/board", str(board)).replace(
+                    "address = 82", "address = 677\naddress_bits = 10"))
+            with self.assertRaisesRegex(
+                    ValueError, r"(?i)(ten.bit|10.bit|address_bits|7.bit)"):
                 configure.resolve_ir(assembly)
 
 

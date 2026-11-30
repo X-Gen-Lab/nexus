@@ -246,6 +246,7 @@
             "irq-messages",
             "irq-write-messages",
             "dma-write-messages",
+            "dma-read-messages",
             "poll-messages"
           ],
           "interfaces": {
@@ -758,6 +759,7 @@
             "irq-byte-event",
             "dma-tx",
             "rx-dma-idle",
+            "rx-dma-circular",
             "dma-duplex"
           ]
         }
@@ -836,6 +838,7 @@
         "SDIO": {
           "modes": [
             "sdio-cmd52-poll",
+            "sdio-cmd53-read-dma-poll",
             "sdio-cmd53-read-poll",
             "sdio-cmd53-write-poll",
             "sdio-mmc-poll",
@@ -944,7 +947,12 @@
         "TIM8": {
           "modes": [
             "complementary-pwm"
-          ]
+          ],
+          "interfaces": {
+            "timer_sequence": [
+              "dma-burst"
+            ]
+          }
         }
       }
     },
@@ -1136,7 +1144,12 @@
           "modes": [
             "raw-mii",
             "raw-rmii"
-          ]
+          ],
+          "interfaces": {
+            "eth_frames": [
+              "mii-vlan"
+            ]
+          }
         }
       }
     },

@@ -1,6 +1,6 @@
 /**
- * \file            f103rb_sequence.c
- * \brief           Typed F103RB client for finite two-row TIM1 update DMA.
+ * \file            f103_sequence.c
+ * \brief           Typed F103 client for finite two-row timer update DMA.
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-30

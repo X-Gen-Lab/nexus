@@ -7,6 +7,10 @@
 
 两组控制器使用 HSI8 下的 short-poll。每组有独立片选、状态和事务端点。SPI1 使用 APB2，SPI2 使用 APB1。两者复用生产事务实现。固件验证静态实例、配置绑定和已过期请求的处理。Native 寄存器模型覆盖传输、两个片选和停机恢复。
 
+PA4 也可输出 USART2 同步时钟。两种装配独占 SPI1 资源和 PA4。
+若启动代码已经启用 USART2 时钟和 CK，SPI1 在配置引脚前返回忙。
+只启用异步 USART2 时可同时使用两组 SPI。 [ES096 §2.3.3](https://www.st.com/resource/en/errata_sheet/es096-stm32f101x8b-stm32f102x8b-and-stm32f103x8b-mediumdensity-device-errata-stmicroelectronics.pdf)
+
 板卡引脚依据 UM1724 Rev17 表 12、表 27。芯片默认复用见 DS5319 Rev20 表 5 和 RM0008 Rev21 表 56。PA5 同时接到板载 LD2，实板验证时检查 SB21、波形和负载。
 
 ## STM32F107VC SPI3 外接参考
