@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 3f51cd39172f8656524e47ed6c56e2b59f5d32fec8cc093ea08f6ba26e2e9f86\n"
+"X-Nexus-Source-SHA256: dad8273af9d614a40adf893b01ef6cba3f1016086871bf90f8d5265cb960d037\n"
 
 #: ../../../../../../docs/reference/api/io/media.md:10
 msgid "Audio, image capture and display faces"
@@ -976,3 +976,76 @@ msgstr "共享不可变操作，由一个特权所有者串行执行。"
 #: ../../../../../../docs/reference/api/io/media.md:38
 msgid "Stable controller identity; factory lookup has no hardware effect."
 msgstr "稳定控制器身份；factory 查询不产生硬件效果。"
+
+#: ../../../../../../docs/reference/api/io/media.md:30
+msgid "cec.h"
+msgstr "cec.h"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid "Raw HDMI-CEC frames through a statically selected port."
+msgstr "通过静态选定的端口收发 HDMI-CEC 原始帧。"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid "Defines"
+msgstr "宏定义"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid "Maximum frame length including the one-byte CEC header."
+msgstr "包含一个字节 CEC 帧头的最大帧长。"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid "Destination address for a broadcast data frame."
+msgstr "广播数据帧使用的目的地址。"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid "Start one raw frame from the configured source address."
+msgstr "使用配置的源地址启动一帧原始发送。"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid ""
+"One serialized privileged thread calls the port operations. The provider "
+"copies at most fifteen payload bytes before returning. A zero-length "
+"payload sends a directed header-only poll. Each accepted call submits one "
+"frame attempt. Arbitration can delay it."
+msgstr ""
+"由一个特权线程串行调用端口操作。"
+"驱动在返回前最多复制 15 字节负载。"
+"零长度负载发送仅含帧头的定向轮询帧。"
+"每次受理调用提交一次发送尝试，仲裁可能推迟发送。"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid "Observe the most recently accepted transmission."
+msgstr "查询最近一次已受理发送的状态。"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid ""
+"EMPTY before a submission, BUSY while pending, SUCCESS after wire "
+"completion, NACK on missing acknowledgement, IO on a line error, or "
+"CANCELLED if stopping withdrew the transmission."
+msgstr ""
+"提交前返回 EMPTY，等待期间返回 BUSY，总线发送完成后返回 SUCCESS。"
+"缺少应答返回 NACK，线路错误返回 IO，停止时成功撤回发送则返回 CANCELLED。"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid "Copy one raw received frame, including its CEC header."
+msgstr "复制一帧收到的原始数据，包含 CEC 帧头。"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid ""
+"The provider retains one complete frame until read with sufficient "
+"capacity. EMPTY indicates that no reception is pending. OVERFLOW indicates"
+" insufficient capacity or an oversized incoming frame. The frame and "
+"byte-count outputs must be separate caller storage."
+msgstr ""
+"驱动保留一帧完整数据，直到读取时提供足够的空间。"
+"EMPTY 表示没有待取帧。"
+"OVERFLOW 表示接收空间不足或收到超长帧。"
+"帧输出和字节数输出应使用调用者提供的独立存储。"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid "Immutable operations for a selected controller instance."
+msgstr "选定控制器实例的只读操作表。"
+
+#: ../../../../../../docs/reference/api/io/media.md:32
+msgid "Stable identity whose lifecycle is owned by the platform."
+msgstr "生命周期由平台管理的稳定端口身份。"

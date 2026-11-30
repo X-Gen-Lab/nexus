@@ -23,9 +23,9 @@ class F100CecConfigurationTests(unittest.TestCase):
         self.assertFalse(owner.options.irq.calls_os)
         self.assertEqual(tuple(row.handler for row in owner.integration.vector_bindings),
                          ("CEC_IRQHandler",))
-        self.assertTrue({"pin:PB8", "controller:CEC", "irq:CEC",
-                         "register:AFIO_MAPR2/CEC_REMAP"} <=
-                        {claim.key for claim in result.claims})
+        self.assertLessEqual({"pin:PB8", "controller:CEC", "irq:CEC",
+                              "register:AFIO_MAPR2/CEC_REMAP"},
+                             {claim.key for claim in result.claims})
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "bundle"
             configure.configure(FIXTURE, output)
