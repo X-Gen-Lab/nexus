@@ -292,6 +292,29 @@ TEST_F(F1Flash, ConnectivityReadOnlyRejectsBusyWithoutChangingOutputOrOwner) {
     EXPECT_EQ(nx_stm32f1_flash_read_only_close(&state), NX_SUCCESS);
     EXPECT_EQ(0U, hardware.writes);
 }
+
+TEST_F(F1Flash, ConnectivityProgramsAnErasedHalfwordButCannotErase) {
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_flash_prepare(&state, &geometry, 3300U));
+    ASSERT_EQ(&geometry, nx_flash_port_geometry(&face));
+    const uint32_t offset = size - 2U;
+    const uint8_t input[]{0x5AU, 0xA5U};
+    ASSERT_EQ(NX_SUCCESS, nx_flash_port_program(&face, offset, input,
+                                                sizeof(input), future));
+    EXPECT_EQ(1U, hardware.launches);
+    EXPECT_EQ(FLASH_CR_LOCK, *bank(0U).control);
+    const unsigned writes = hardware.writes;
+    EXPECT_EQ(NX_ERROR_UNSUPPORTED,
+              nx_flash_port_erase(&face, size - page, page, future));
+    EXPECT_EQ(writes, hardware.writes);
+    EXPECT_EQ(1U, hardware.launches);
+    uint8_t observed[sizeof(input)]{};
+    ASSERT_EQ(NX_SUCCESS,
+              nx_flash_port_read(&face, offset, observed, sizeof(observed)));
+    EXPECT_EQ(input[0], observed[0]);
+    EXPECT_EQ(input[1], observed[1]);
+    EXPECT_EQ(NX_SUCCESS, nx_flash_port_recover(&face));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_flash_close(&state));
+}
 #else
 
 #if defined(STM32F103xB)

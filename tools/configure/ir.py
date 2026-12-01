@@ -265,7 +265,7 @@ class UartOptions:
     baud: int
     rx_profile: str
     rx_capacity: int | None
-    irq: IrqOptions
+    irq: IrqOptions | None
     frame: UartFrameOptions | None = None
     stream_profile: StreamProfileIR | None = None
     fifo: UartFifoOptions | None = None

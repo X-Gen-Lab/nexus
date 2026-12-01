@@ -149,6 +149,85 @@ class SpiFramesModes(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, diagnostic):
                     configure.resolve_ir(assembly)
 
+    def test_f103_one_wire_master_claims_only_its_three_pads(self):
+        fixtures = configure.ROOT / "tests/integration/assemblies/stm32f1_spi_frames"
+        board = configure.load(fixtures / "board/board.json")
+        board["bindings"] = [dict(id="spi2-master", controller="SPI2",
+                                  route="spi2-frames-one-wire-pb13-pb15-pb12")]
+        (self.root / "board.json").write_text(json.dumps(board))
+        source = (fixtures / "f103rb-spi2-target-16.toml").read_text()
+        source = (source.replace('board_package = "board"', 'board_package = "."')
+                  .replace('binding = "spi2-target"', 'binding = "spi2-master"')
+                  .replace('role = "slave"', 'role = "master"')
+                  .replace('lines = "two-line"', 'lines = "one-wire"'))
+        assembly = self.root / "f103-master.toml"
+        assembly.write_text(source)
+        result = configure.resolve_ir(assembly)
+        controller, = result.controllers
+        self.assertEqual(controller.options.frames.role, "master")
+        self.assertEqual(controller.options.frames.lines, "one-wire")
+        claims = {claim.key for claim in result.resource_plan.claims
+                  if claim.owner == "spi2"}
+        self.assertEqual(claims, {"controller:SPI2", "controller:I2C2",
+                                  "irq:SPI2", "pin:PB12",
+                                  "pin:PB13", "pin:PB15"})
+        generated = bindings.emit(result)[1]
+        self.assertIn("NX_SPI_FRAMES_MASTER", generated)
+        self.assertIn("NX_SPI_FRAMES_ONE_WIRE", generated)
+        self.assertNotIn("DMA1_Channel", generated)
+
+        for original, invalid in (('role = "master"', 'role = "slave"'),
+                                  ('lines = "one-wire"', 'lines = "receive-only"')):
+            with self.subTest(invalid=invalid):
+                assembly.write_text(source.replace(original, invalid))
+                with self.assertRaises(ValueError):
+                    configure.resolve_ir(assembly)
+
+    def test_f103_crc_master_reserves_erratum_lanes_without_dma_execution(self):
+        fixtures = configure.ROOT / "tests/integration/assemblies/stm32f1_spi_frames"
+        board = configure.load(fixtures / "board/board.json")
+        board["bindings"] = [dict(id="spi2-master-crc", controller="SPI2",
+                                  route="spi2-frames-crc8-pb13-pb14-pb15-pb12")]
+        board_path = self.root / "board.json"
+        board_path.write_text(json.dumps(board))
+        source = (fixtures / "f103rb-spi2-target-8.toml").read_text()
+        source = (source.replace('board_package = "board"', 'board_package = "."')
+                  .replace('binding = "spi2-target"', 'binding = "spi2-master-crc"')
+                  .replace('role = "slave"', 'role = "master"')
+                  + "\ncrc_polynomial = 7\n")
+        assembly = self.root / "f103-master-crc.toml"
+        assembly.write_text(source)
+
+        result = configure.resolve_ir(assembly)
+        controller, = result.controllers
+        self.assertEqual(controller.options.frames.crc_polynomial, 7)
+        self.assertEqual(controller.dma, ())
+        claims = {claim.key for claim in result.resource_plan.claims
+                  if claim.owner == "spi2"}
+        self.assertTrue({"dma:DMA1:channel4", "dma:DMA1:channel5",
+                         "controller:I2C2", "pin:PB14"}.issubset(claims), claims)
+        generated = bindings.emit(result)[1]
+        self.assertIn(".crc_polynomial = 7u", generated)
+        self.assertIn("NX_SPI_FRAMES_MASTER", generated)
+        self.assertIn("NX_SPI_FRAMES_TWO_LINE", generated)
+        self.assertNotIn("DMA1_Channel", generated)
+
+        for lane in ("dma:DMA1:channel4", "dma:DMA1:channel5"):
+            with self.subTest(lane=lane):
+                reserved = {**board, "reserved_resources":
+                            [*board["reserved_resources"], lane]}
+                board_path.write_text(json.dumps(reserved))
+                with self.assertRaisesRegex(ValueError, "Resource conflict " + lane):
+                    configure.resolve_ir(assembly)
+        board_path.write_text(json.dumps(board))
+        for before, after in (("crc_polynomial = 7", "crc_polynomial = 0"),
+                              ("crc_polynomial = 7", "crc_polynomial = 9"),
+                              ("word_bits = 8", "word_bits = 16")):
+            with self.subTest(after=after):
+                assembly.write_text(source.replace(before, after))
+                with self.assertRaises(ValueError):
+                    configure.resolve_ir(assembly)
+
 
 if __name__ == "__main__":
     unittest.main()

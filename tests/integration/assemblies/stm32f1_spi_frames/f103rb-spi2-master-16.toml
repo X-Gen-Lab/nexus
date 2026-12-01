@@ -1,0 +1,28 @@
+# Software reference for one-wire SPI2 master transmission with hardware NSS.
+schema = 2
+board_package = "board"
+clock = "hsi8"
+backend = "baremetal"
+optimization = "Os"
+
+[factory]
+capabilities = true
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 16384
+static_ram_limit_bytes = 4096
+libc_heap_bytes = 0
+
+[spi.spi2]
+binding = "spi2-master"
+mode = "irq-frames"
+max_hz = 100000
+irq = {priority = 5, calls_os = false}
+
+[spi.spi2.frames]
+role = "master"
+lines = "one-wire"
+format = "motorola"
+word_bits = 16
+irq_latency_us = 25

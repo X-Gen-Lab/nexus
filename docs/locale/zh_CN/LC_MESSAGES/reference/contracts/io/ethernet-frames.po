@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: d68640401651fdfacdc30c66c96c9fa4ccd9979571681d9d46b21137d254adc7\n"
+"X-Nexus-Source-SHA256: cad54dec859acbba400d41c4759f6e05c596ff2e12b1deaabdc59c6b1855c9ad\n"
 
 #: ../../../../../../docs/reference/contracts/io/ethernet-frames.md:9
 msgid "Ethernet frame loans and the MAC hardware clock"
@@ -77,28 +77,41 @@ msgstr ""
 " 链路观测。 [装配](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
 "SOURCE/tests/integration/assemblies/stm32f1_eth_mii/f107vc-vlan.toml)"
 
-#: ../../../../dev/shm/nexus-f1-wave4/ethernet/docs/reference/contracts/io/ethernet-frames.md:37
+#: ../../../../../../docs/reference/contracts/io/ethernet-frames.md:37
 msgid ""
 "Each frame uses one contiguous DMA fragment. Each word-aligned RX row is at "
 "least 1524 bytes so it can hold a tagged 1522-byte wire frame including FCS."
 " The view preserves the in-band C-tag and host-order TCI and excludes the "
-"four-byte FCS. The MAC pads TX frames and appends FCS. VLAN membership and "
-"protocol checksums are application responsibilities."
+"four-byte FCS. The MAC pads TX frames and appends FCS. The application owns "
+"VLAN membership."
 msgstr ""
 "每帧使用一个连续的 DMA 片段。每行 RX 缓冲至少 1524 字节且按字对齐，容纳含 FCS 的 1522 字节带标签线路帧。接收视图保留带内 "
-"C-tag 与主机字节序的 TCI，去掉四字节 FCS。MAC 填充发送帧并添加 FCS。VLAN 成员资格和协议校验和由应用负责。"
+"C-tag 与主机字节序的 TCI，去掉四字节 FCS。MAC 填充发送帧并添加 FCS。应用负责 VLAN 成员资格。"
 
-#: ../../../../dev/shm/nexus-f1-wave4/ethernet/docs/reference/contracts/io/ethernet-frames.md:43
+#: ../../../../../../docs/reference/contracts/io/ethernet-frames.md:43
+msgid ""
+"The fixture opts in to `checksum_offload`. A READY request can select "
+"`NX_ETH_FRAMES_CHECKSUM_IP_HEADER` for a complete, untagged IPv4 frame. A "
+"normal TX descriptor selects header-only insertion and returns the MAC "
+"error status. The MAC stays in full-duplex Store-and-Forward mode. The "
+"application owns checksums for RX, transport payloads, and tagged frames. "
+"Application checksum handling is the default when the option is omitted."
+msgstr ""
+"该装配显式启用 `checksum_offload`。READY 请求可对完整的无标签 IPv4 帧选择 "
+"`NX_ETH_FRAMES_CHECKSUM_IP_HEADER`。普通 TX 描述符选择只插入首部校验和，并返回 MAC "
+"错误状态。MAC 保持全双工存储转发模式。应用负责 RX、传输层载荷和带标签帧的校验和。省略该选项时，默认由应用处理校验和。"
+
+#: ../../../../../../docs/reference/contracts/io/ethernet-frames.md:51
 msgid ""
 "The mode sets `acquired_us` from the core monotonic clock when the task "
-"acquires the loan. The clock operation, TX hardware capture and checksum "
-"insertion requests return `NX_ERROR_UNSUPPORTED`. During stop, held RX loans"
+"acquires the loan. The clock operation and TX hardware capture return "
+"`NX_ERROR_UNSUPPORTED`. During stop, held RX loans"
 " return `BUSY` and keep their descriptor. The owner settles incomplete TX "
 "only after the reset acknowledges and both DMA table bases read zero, then "
 "returns the MAC and DMA2 clock leases. Physical operation remains "
 "`not_executed`."
 msgstr ""
-"任务取得借用时，驱动从 Core 单调时钟写入 `acquired_us`。时钟操作、发送硬件时间捕获和校验和插入请求返回 "
+"任务取得借用时，驱动从 Core 单调时钟写入 `acquired_us`。时钟操作和发送硬件时间捕获返回 "
 "`NX_ERROR_UNSUPPORTED`。停止时尚有借出的 RX 块则返回 `BUSY`，保留其描述符。owner 仅在确认复位完成且两个 DMA "
 "描述符表基址均读为零后结算未完成的 TX，随后归还 MAC 和 DMA2 时钟租约。物理操作仍为 `not_executed`。"
 

@@ -16,7 +16,7 @@ def validate_policy(value):
     from tools.configure.generation.calls import Symbol
     required = {"controllers", "word_bits", "crc_odd_required", "crc_one_wire"}
     if (not isinstance(value, Mapping) or required - value.keys() or
-            value.keys() - required - {"fixed", "crc_supported"}):
+            value.keys() - required - {"fixed", "fixed_by_route", "crc_supported"}):
         fail("SPI frame policy requires exact controller and format facts")
     controllers = value["controllers"]
     if (not isinstance(controllers, (tuple, list)) or not controllers or
@@ -33,11 +33,21 @@ def validate_policy(value):
     for field in ("crc_odd_required", "crc_one_wire", "crc_supported"):
         if field in value and type(value[field]) is not bool:
             fail("SPI frame CRC capability requires boolean facts")
-    fixed = value.get("fixed", {})
-    if (not isinstance(fixed, Mapping) or fixed.keys() - FRAME_FIELDS.keys() or
-            any(choice not in FRAME_FIELDS[field]
-                for field, choice in fixed.items())):
-        fail("SPI frame policy restricts only reviewed role, lines and format")
+    routes = value.get("fixed_by_route", {})
+    if (not isinstance(routes, Mapping) or
+            any(type(route) is not str or not route for route in routes)):
+        fail("SPI frame policy requires named route restrictions")
+    for fixed in (value.get("fixed", {}), *routes.values()):
+        if not isinstance(fixed, Mapping):
+            fail("SPI frame policy requires named fixed options")
+        for field, choice in fixed.items():
+            if field == "crc_polynomial":
+                integer(choice, 0, 65535, "Fixed SPI CRC polynomial")
+            elif field == "word_bits":
+                if type(choice) is not int or choice not in words:
+                    fail("Fixed SPI word_bits must belong to the declared formats")
+            elif field not in FRAME_FIELDS or choice not in FRAME_FIELDS[field]:
+                fail("SPI frame policy requires a reviewed role, lines or format")
 
 
 def _policy(provider, controller):
@@ -68,9 +78,16 @@ def validate(selection, route, provider):
         fail("SPI frames lines must be two-line/receive-only/one-wire")
     if options["format"] not in FRAME_FIELDS["format"]:
         fail("SPI frames format must be motorola or ti")
-    for field, choice in policy.get("fixed", {}).items():
-        if options[field] != choice:
-            fail("Selected SPI frames requires " + field + "=" + choice)
+    routes = policy.get("fixed_by_route")
+    fixed_route = {} if routes is None else routes.get(route.get("id"))
+    if fixed_route is None:
+        fail("SPI frame route has no reviewed format policy")
+    for fixed in (policy.get("fixed", {}), fixed_route):
+        for field, choice in fixed.items():
+            if type(options[field]) is not type(choice) or options[field] != choice:
+                if field == "crc_polynomial":
+                    fail(f"Selected SPI frames requires hardware CRC polynomial {choice}")
+                fail(f"Selected SPI frames requires {field}={choice}")
     if options["word_bits"] not in policy["word_bits"] or type(options["word_bits"]) is not int:
         fail("SPI frames word_bits must be 8 or 16")
     limit = (1 << options["word_bits"]) - 1

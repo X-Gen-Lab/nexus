@@ -394,7 +394,8 @@ runpy.run_module("tools.dev.device", run_name="__main__", alter_sys=True)
 
         def replace_before_child_open(command, **options):
             selected["path"] = other_path
-            options["timeout"] = 0.4
+            # Allow the real helper to start under concurrent build load.
+            options["timeout"] = 3
             return real_run([
                 sys.executable, "-B", "-c", helper, str(device.ROOT),
                 str(other_path), json.dumps(command[3:])], **options)

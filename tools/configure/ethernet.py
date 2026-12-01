@@ -70,7 +70,7 @@ def validate_selection(selection, route, provider, ram_size):
     checksum = selection.get("checksum_offload", False)
     if type(checksum) is not bool:
         fail("Ethernet checksum_offload must be boolean")
-    if checksum and not enhanced:
+    if checksum and route["kind"] != "eth_frames":
         fail("Ethernet checksum_offload requires an offload-capable mode")
     for key in ("tx_count", "rx_count"):
         # Linked budgets also account for slots, buffers and provider state.

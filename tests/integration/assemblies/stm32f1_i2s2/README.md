@@ -1,4 +1,6 @@
-# STM32F103ZE I2S2 software reference
+# STM32F103ZE I2S software references
+
+## Finite I2S2 master TX
 
 This bare-metal fixture selects Philips I2S master TX on PB12 (WS), PB13
 (CK), and PB15 (SD). It uses SPI2 and DMA1 channel 5 exclusively, with
@@ -14,6 +16,19 @@ physical measurement.
 The register model verifies DMA completion, the serializer tail,
 timeouts and cancellation while retaining the caller's frame loan until
 DMA, the interrupt, and the wire are idle.
+
+## Finite I2S3 master TX
+
+[`f103ze-i2s3.toml`](f103ze-i2s3.toml) uses the same Philips format, clock,
+layout and finite transfer contract on PA15 (WS), PB3 (CK) and PB5 (SD).
+The binding claims SPI3 and DMA2 channel 2, with its own interrupt vector.
+Use a codec that accepts the actual frame rate. The software fixture leaves
+codec wiring and electrical timing for physical verification.
+
+The Board requires `debug_port = "swd-only"`. Starting the assembly releases
+the JTAG pad assignments and keeps PA13/PA14 reserved for SWD. Stopping
+restores the I2S pad and clock receipts. The debug mapping remains SWD-only
+until system reset because AFIO MAPR cannot report its previous SWJ value.
 
 ## Finite master RX
 
@@ -34,6 +49,10 @@ addresses are retired. [DS5792 Rev 13, §2.3.21 and Table 25](https://www.st.com
 Verify the RXNE and clock-stop relationship, successful IRQ response budget,
 board wiring and codec compatibility on physical hardware. This software
 reference has no physical test result.
+
+For the I2S3 route, keep asynchronous SWO trace disabled on PB3 in the
+debugger. SW-DP on PA13/PA14 remains available. RM0008 Table 233 shows that
+the trace selection can keep PB3 assigned to TRACESWO during SW-DP use.
 
 ## Staged master RX blocks
 

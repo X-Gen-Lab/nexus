@@ -151,6 +151,56 @@ class FixedSystemClockI2sAssemblyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "reviewed slot_bits"):
                 resolve_ir(path, root)
 
+    def test_f103ze_i2s3_master_transmit_requires_and_owns_swd_only_route(self):
+        import json
+        from pathlib import Path
+        import tempfile
+
+        from tools.configure import configure
+
+        fixture = configure.ROOT / "tests/integration/assemblies/stm32f1_i2s2"
+        board = json.loads((fixture / "board/board.json").read_bytes())
+        board["bindings"] = [{
+            "id": "i2s3", "controller": "I2S3", "route": "i2s3-pa15-pb3-pb5",
+            "requires": {"debug_port": "swd-only"},
+        }]
+        board["hardware_options"] = {"debug_port": ["full-swj", "swd-only"]}
+        board["reserved_resources"].remove("PA15")
+        board["reserved_resources"].remove("PB3")
+        source = (fixture / "f103ze-i2s2.toml").read_text().replace(
+            'binding = "i2s2"', 'binding = "i2s3"')
+        swd_only = source + '\n[hardware]\ndebug_port = "swd-only"\n'
+
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory) / "tx.toml"
+            board_path = profile.parent / "board/board.json"
+            board_path.parent.mkdir()
+            board_path.write_text(json.dumps(board), encoding="utf-8")
+            profile.write_text(swd_only, encoding="utf-8")
+            ir = configure.resolve_ir(profile)
+            audio, = ir.controllers
+            self.assertEqual((audio.controller, audio.mode, audio.dma),
+                             ("I2S3", "master-tx", ("DMA2:channel2",)))
+            self.assertEqual(tuple((pin["pin"], pin["function"]) for pin in audio.pins),
+                             (("PA15", "ws"), ("PB3", "ck"), ("PB5", "sd")))
+            claims = {claim.key for claim in ir.claims if claim.owner == "sound"}
+            self.assertTrue({
+                "controller:SPI3", "irq:SPI3", "dma:DMA2:channel2",
+                "irq:DMA2_Channel2", "register:AFIO_MAPR/SWJ_CFG",
+            }.issubset(claims), claims)
+            self.assertTrue({"pin:PA13", "pin:PA14"}.issubset(
+                {claim.key for claim in ir.claims if claim.owner != "sound"}))
+
+            for choice in (source, swd_only.replace('"swd-only"', '"full-swj"')):
+                profile.write_text(choice, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Board hardware requirement for debug_port"):
+                    configure.resolve_ir(profile)
+            profile.write_text(swd_only, encoding="utf-8")
+            board["reserved_resources"].append("register:AFIO_MAPR/SWJ_CFG")
+            board_path.write_text(json.dumps(board), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Resource conflict register:AFIO_MAPR/SWJ_CFG"):
+                configure.resolve_ir(profile)
+
     def test_master_transmit_rejects_rates_outside_the_device_envelope(self):
         from pathlib import Path
         import tempfile

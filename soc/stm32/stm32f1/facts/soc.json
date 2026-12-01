@@ -1522,7 +1522,7 @@
         "gpioa-basic",
         "usart2-default-irq",
         "f103-hd-dac",
-        "f103-ze-i2s2",
+        "f103-ze-i2s",
         "f103-ze-uart4",
         "f103-ze-uart5",
         "f103-hd-sdio",
@@ -1585,7 +1585,7 @@
         "gpioa-basic",
         "usart2-default-irq",
         "rm0008-connectivity-bxcan",
-        "fpec-read-only-flash",
+        "fpec-connectivity-flash",
         "rm0008-connectivity-dwc"
       ],
       "clock_policy": "rm0008-f105-f107-run"
@@ -1596,7 +1596,7 @@
         "gpioa-basic",
         "f107-usart2",
         "rm0008-connectivity-bxcan",
-        "fpec-read-only-flash",
+        "fpec-connectivity-flash",
         "rm0008-connectivity-dwc",
         "rm0008-f107-clause22",
         "rm0008-f107-mii",

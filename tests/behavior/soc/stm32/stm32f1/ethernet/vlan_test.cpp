@@ -237,6 +237,62 @@ TEST_F(F107Vlan, TxPublishesOneDescriptorAndRejectsUnselectedOptions) {
     EXPECT_EQ(sizeof(second_payload), length);
 }
 
+TEST_F(F107Vlan, SelectedIpv4ChecksumUsesNormalTxControlAndWriteback) {
+    mac.checksum_offload = true;
+    ASSERT_NO_FATAL_FAILURE(Start());
+    /* MACCR.IPCO controls RX checksum handling independently from TDES0.CIC. */
+    EXPECT_EQ(0U, registers[0] & (1U << 10U));
+
+    nx_eth_frames_tx_request_t request{};
+    nx_request_initialize(&request.base);
+    const nx_eth_fragment_t tagged{payload, 64U};
+    ASSERT_EQ(NX_SUCCESS, nx_eth_frames_tx_prepare(&request, &tagged, 1U, false,
+                                                   now + 100U));
+    request.checksum = NX_ETH_FRAMES_CHECKSUM_IP_HEADER;
+    EXPECT_EQ(NX_ERROR_UNSUPPORTED, nx_eth_frames_port_submit(&port, &request));
+    EXPECT_EQ(NX_REQUEST_READY, nx_request_state(&request.base));
+    EXPECT_EQ(0U, tx[0].status & own);
+
+    alignas(4) uint8_t ipv4[64U]{};
+    ipv4[12] = 0x08U;
+    ipv4[14] = 0x45U;
+    ipv4[17] = 20U;
+    ipv4[22] = 64U;
+    const nx_eth_fragment_t fragment{ipv4, sizeof(ipv4)};
+    ASSERT_EQ(NX_SUCCESS, nx_eth_frames_tx_prepare(&request, &fragment, 1U,
+                                                   false, now + 100U));
+    request.checksum = NX_ETH_FRAMES_CHECKSUM_IP_HEADER;
+    ipv4[14] = 0x44U;
+    EXPECT_EQ(NX_ERROR_INVALID, nx_eth_frames_port_submit(&port, &request));
+    EXPECT_EQ(NX_REQUEST_READY, nx_request_state(&request.base));
+    EXPECT_EQ(0U, tx[0].status & own);
+    ipv4[14] = 0x45U;
+    ASSERT_EQ(NX_SUCCESS, nx_eth_frames_port_submit(&port, &request));
+    EXPECT_EQ(own, tx[0].status & own);
+    EXPECT_EQ(1U << 22U, tx[0].status & (3U << 22U));
+    EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&request.base));
+    /* The returned descriptor carries ES and IHE, with no FS/LS controls. */
+    tx[0].status = (1U << 15U) | (1U << 16U);
+    ASSERT_EQ(NX_SUCCESS, nx_eth_frames_port_service(&port));
+    nx_result_t terminal = NX_SUCCESS;
+    size_t length = 1U;
+    ASSERT_EQ(NX_SUCCESS, nx_request_result(&request.base, &terminal, &length));
+    EXPECT_EQ(NX_ERROR_IO, terminal);
+    EXPECT_EQ(0U, length);
+
+    ASSERT_EQ(NX_SUCCESS, nx_eth_frames_tx_prepare(&request, &fragment, 1U,
+                                                   false, now + 100U));
+    EXPECT_EQ(NX_ETH_FRAMES_CHECKSUM_NONE, request.checksum);
+    request.checksum = NX_ETH_FRAMES_CHECKSUM_IP_HEADER;
+    ASSERT_EQ(NX_SUCCESS, nx_eth_frames_port_submit(&port, &request));
+    EXPECT_EQ(1U << 22U, tx[1].status & (3U << 22U));
+    tx[1].status = 0U;
+    ASSERT_EQ(NX_SUCCESS, nx_eth_frames_port_service(&port));
+    ASSERT_EQ(NX_SUCCESS, nx_request_result(&request.base, &terminal, &length));
+    EXPECT_EQ(NX_SUCCESS, terminal);
+    EXPECT_EQ(sizeof(ipv4), length);
+}
+
 TEST_F(F107Vlan, HeldLoanAndStuckResetRetainBothTablesAndTx) {
     ASSERT_NO_FATAL_FAILURE(Start());
     ASSERT_NO_FATAL_FAILURE(Receive(0U, 68U, 0x31U));

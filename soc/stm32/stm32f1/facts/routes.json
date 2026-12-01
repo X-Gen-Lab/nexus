@@ -71,7 +71,9 @@
       ],
       "modes": [
         "dma-tx",
-        "irq-byte-event"
+        "irq-byte-event",
+        "irq-blocks",
+        "poll-bytes"
       ],
       "mode_dma": {
         "dma-tx": [
@@ -81,7 +83,7 @@
       "register_settings": {
         "register:AFIO_MAPR/USART2_REMAP": 0
       },
-      "source": "DS5319 Rev20 Table 5; RM0008 Rev21 Sections 9.3.8 and 9.4.2 USART2_REMAP=0, Table 78 DMA1 channel 7 and Section 27 USART."
+      "source": "DS5319 Rev20 Table 5; RM0008 Rev21 Sections 9.3.8 and 9.4.2 USART2_REMAP=0, Table 78 DMA1 channel 7 and Section 27 USART RXNE/IDLE. ES096 Rev15 Section 2.9.2 limits observed IDLE."
     },
     {
       "id": "flash-internal",
@@ -258,6 +260,34 @@
       }
     },
     {
+      "id": "i2c1-pb6-pb7-exclusive-recovery",
+      "variants": [
+        "STM32F103RBT6"
+      ],
+      "controller": "I2C1",
+      "kind": "i2c",
+      "pins": [
+        {
+          "pin": "PB6",
+          "function": "scl"
+        },
+        {
+          "pin": "PB7",
+          "function": "sda"
+        }
+      ],
+      "modes": [
+        "poll-exclusive-recovery"
+      ],
+      "requires": {
+        "i2c_recovery_bus": "exclusive-open-drain"
+      },
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "source": "RM0008 Rev21 Section 9.3.9 and Table 55; ES096 Rev15 Sections 2.8.5 and 2.8.7; DS5319 Rev20 Table 5; UM1724 Rev17 Table 27. Requires an exclusive open-drain bus with external pull-ups."
+    },
+    {
       "id": "i2c1-target-pb6-pb7",
       "variants": [
         "STM32F103RBT6"
@@ -328,6 +358,41 @@
       "modes": ["irq-frames"],
       "mode_resources": {"irq-frames": ["irq:SPI2_IRQn"]},
       "source": "DS5319 Rev20 Table 5, LQFP64; RM0008 Rev21 Sections 25.3.2, 25.3.7 and 25.3.8; ES096 Rev15 Sections 2.10.1 and 2.10.2; UM1724 Rev17 Table 27.",
+      "clock_profiles": ["hsi8"]
+    },
+    {
+      "id": "spi2-frames-one-wire-pb13-pb15-pb12",
+      "variants": ["STM32F103RBT6"],
+      "controller": "SPI2",
+      "kind": "spi",
+      "pins": [
+        {"pin": "PB13", "function": "sck"},
+        {"pin": "PB15", "function": "mosi"},
+        {"pin": "PB12", "function": "nss"}
+      ],
+      "modes": ["irq-frames"],
+      "mode_resources": {
+        "irq-frames": ["irq:SPI2_IRQn", "controller:I2C2"]
+      },
+      "source": "DS5319 Rev20 Table 5; RM0008 Rev21 Sections 25.3.3, 25.3.7 and 25.3.8; ES096 Rev15 Sections 2.3.5 and 2.3.6; UM1724 Rev17 Table 27.",
+      "clock_profiles": ["hsi8"]
+    },
+    {
+      "id": "spi2-frames-crc8-pb13-pb14-pb15-pb12",
+      "variants": ["STM32F103RBT6"],
+      "controller": "SPI2",
+      "kind": "spi",
+      "pins": [
+        {"pin": "PB13", "function": "sck"},
+        {"pin": "PB14", "function": "miso"},
+        {"pin": "PB15", "function": "mosi"},
+        {"pin": "PB12", "function": "nss"}
+      ],
+      "modes": ["irq-frames"],
+      "mode_resources": {
+        "irq-frames": ["irq:SPI2_IRQn", "controller:I2C2", "dma:DMA1:channel4", "dma:DMA1:channel5"]
+      },
+      "source": "DS5319 Rev20 Table 5; RM0008 Rev21 Table 78 and Sections 25.3.6–8; ES096 Rev15 Sections 2.3.5, 2.3.6 and 2.10.2; UM1724 Rev17 Table 27.",
       "clock_profiles": ["hsi8"]
     },
     {
@@ -1501,6 +1566,23 @@
       "source": "DS5792 Rev13 Table 5, LQFP144 pins 73/74/76; RM0008 Rev21 Table 78 and Sections 25.4.3, 25.4.4 and 25.4.6."
     },
     {
+      "id": "i2s3-pa15-pb3-pb5",
+      "variants": ["STM32F103ZET6"],
+      "controller": "I2S3",
+      "kind": "audio",
+      "pins": [
+        {"pin": "PA15", "function": "ws"},
+        {"pin": "PB3", "function": "ck"},
+        {"pin": "PB5", "function": "sd"}
+      ],
+      "modes": ["master-tx"],
+      "mode_dma": {"master-tx": ["DMA2:channel2"]},
+      "resources": ["register:AFIO_MAPR/SWJ_CFG"],
+      "requires": {"debug_port": "swd-only"},
+      "clock_profiles": ["hsi8"],
+      "source": "DS5792 Rev13 Table 5 pins 110/133/135; RM0008 Rev21 Table 79, Sections 9.4.2 and 25.4.3–4, Table 220; ES0340 Rev17 Sections 2.4, 2.11 and 2.12."
+    },
+    {
       "id": "otg-fs-sensed-pa9-pa11-pa12",
       "controller": "OTG_FS",
       "variants": [
@@ -1557,6 +1639,7 @@
       ],
       "modes": [
         "sdio-cmd52-poll",
+        "sdio-cmd53-read-dma-irq",
         "sdio-cmd53-read-dma-poll",
         "sdio-cmd53-read-poll",
         "sdio-cmd53-write-poll"
@@ -1571,15 +1654,17 @@
         "stop_timeout_us": 1000000,
         "speed": "default"
       },
-      "source": "DS5792 Rev13 Table 5 LQFP144 pads; RM0008 Rev21 Sections 22.3.1-22.3.2, 22.4.3-22.4.5 and 22.9.8-22.9.11, Table 79 for DMA2 channel 4; SDIO Simplified Specification 3.00 Section 5.3.1 and Table 6-2; ES0340 Rev17 Sections 2.3.6-2.3.8, 2.4.1-2.4.2 and 2.13; PC13 is the carrier presence GPIO",
+      "source": "DS5792 Rev13 Table 5 LQFP144 pads; RM0008 Rev21 Sections 22.3.1-22.3.2, 22.4.3-22.4.5 and 22.9.8-22.9.11, Table 63 for SDIO IRQ49 and Table 79 for DMA2 channel 4; SDIO Simplified Specification 3.00 Section 5.3.1 and Table 6-2; ES0340 Rev17 Sections 2.3.6-2.3.8, 2.4.1-2.4.2 and 2.13; PC13 is the carrier presence GPIO",
       "resources": [
         "pin:PC9",
         "pin:PC10"
       ],
       "mode_dma": {
+        "sdio-cmd53-read-dma-irq": ["DMA2:channel4"],
         "sdio-cmd53-read-dma-poll": ["DMA2:channel4"]
       },
       "mode_resources": {
+        "sdio-cmd53-read-dma-irq": ["clock:DMA2"],
         "sdio-cmd53-read-dma-poll": ["clock:DMA2"]
       }
     },
@@ -2262,12 +2347,13 @@
       "kind": "flash",
       "pins": [],
       "modes": [
-        "read-only"
+        "read-only",
+        "program-halfword"
       ],
       "clock_profiles": [
         "hsi8"
       ],
-      "source": "PM0075 Rev2 Table 5 and Section 2.3.2; DS6014 Rev10 Table 2; ES022 Rev11 Section 2.2.1. Read-only while page erase timing remains unconfirmed."
+      "source": "PM0075 Rev2 Table 5 and Sections 2.3.2-2.3.3; DS6014 Rev10 Tables 2 and 29; ES022 Rev11 Section 2.2.1. Halfword program only; Table 29 does not specify a 2 KiB page-erase limit."
     },
     {
       "id": "flash-f103c6-1k",
@@ -2859,7 +2945,7 @@
         "register:AFIO_MAPR/ETH_REMAP": 1,
         "register:AFIO_MAPR/MII_RMII_SEL": 0
       },
-      "source": "UM0600 Rev5 Figure 19, RM0008 Rev21 Sections 9.3.7 and 29.4, DS6014 Table 5. RM0008 Rev21 Sections 29.6.8 and 29.8.1; ES022 Rev11 Section 2.14."
+      "source": "UM0600 Rev5 Figure 19, DS6014 Table 5. RM0008 Rev21 Sections 9.3.7, 29.4, 29.5.2, 29.6.7-29.6.8 and 29.8.1; ES022 Rev11 Sections 2.14.2-2.14.4 and 2.14.7."
     },
     {
       "id": "eth-rmii-mb784-remapped",

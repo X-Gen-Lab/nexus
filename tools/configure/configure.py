@@ -443,7 +443,7 @@ def resolve_routes(routes_doc, soc, part, provider, *, controller_profiles=None)
         obj(route, {"id", "variants", "controller", "kind", "pins", "modes",
                     "source"}, {"resources", "dma", "mode_dma", "mode_resources",
                                 "clock_profiles", "register_settings",
-                                "required_options"}, "route")
+                                "required_options", "requires"}, "route")
         identity(route["id"], "route id")
         if route["id"] in routes:
             fail(f"Duplicate route id: {route['id']}")
@@ -454,6 +454,13 @@ def resolve_routes(routes_doc, soc, part, provider, *, controller_profiles=None)
                 text(value, f"route {field}")
         if not route["variants"] or not route["modes"]:
             fail("Route must have exact variants and maintained modes")
+        if "requires" in route:
+            requirements = route["requires"]
+            if not isinstance(requirements, dict) or not requirements:
+                fail("Route hardware requirements must be a nonempty object")
+            for name, value in requirements.items():
+                identity(name, "route hardware option")
+                identity(value, "route hardware choice")
         if "required_options" in route:
             contract = CONTROLLER_CONTRACTS.get(route["kind"])
             fields = contract.selected_fields if contract is not None else set()
@@ -594,6 +601,10 @@ def resolve_bindings(board, routes, part, hardware=None, *, pad_facts=None):
         route = routes.get(binding["route"])
         if not route or part not in route["variants"] or route["controller"] != binding["controller"]:
             fail(f"Board binding {binding['id']} has no reviewed exact-part route")
+        for option, value in route.get("requires", {}).items():
+            if binding.get("requires", {}).get(option) != value:
+                fail(f"Board binding {binding['id']} must require Board hardware "
+                     f"{option} = {value}")
         if "supply_mv" in binding:
             if route["kind"] not in {"flash", "adc", "pwm_adc", "adc_group"}:
                 fail("Supply voltage belongs to a Flash or ADC binding")

@@ -184,6 +184,9 @@ nx_result_t nx_stm32f1_eth_prepare(nx_eth_mac_t* mac,
     mac->irq_policy = config->irq_policy;
     mac->source = (nx_irq_source_t){ETH_IRQn, config->priority, 0U};
     mac->mii = F107_ETH_MII;
+#ifdef NX_ETH_NORMAL_VLAN
+    mac->checksum_offload = config->checksum_offload;
+#endif
     mac->irq_control = irq_control;
     mac->pend_irq = pend_irq;
     mac->validate_wake = validate_wake;

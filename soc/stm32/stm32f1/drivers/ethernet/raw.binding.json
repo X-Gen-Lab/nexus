@@ -385,6 +385,13 @@
                 }
               ],
               [
+                "checksum_offload",
+                {
+                  "source": "item.options.checksum_offload",
+                  "default": false
+                }
+              ],
+              [
                 "address",
                 {
                   "map": {

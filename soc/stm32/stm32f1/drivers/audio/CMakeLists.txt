@@ -1,7 +1,7 @@
-# STM32F103ZE I2S2 master modes.
+# STM32F103ZE I2S master modes.
 # Author: Nexus Team
 if("master-tx" IN_LIST f1_audio)
-    target_sources(nexus_soc_stm32f1 PRIVATE i2s2.c)
+    target_sources(nexus_soc_stm32f1 PRIVATE i2s_tx.c)
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOAudio)
 endif()
 if("master-rx" IN_LIST f1_audio OR "master-rx-blocks" IN_LIST f1_audio)

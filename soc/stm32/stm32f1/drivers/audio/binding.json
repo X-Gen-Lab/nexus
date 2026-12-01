@@ -4,19 +4,29 @@
     {
       "kind": "audio",
       "controllers": [
-        "I2S2"
+        "I2S2",
+        "I2S3"
       ],
       "modes": [
         "master-tx"
       ],
-      "implementation": "i2s2",
+      "implementation": "i2s_tx",
       "headers": [
-        "drivers/audio/i2s2.h"
+        "drivers/audio/i2s_tx.h"
       ],
       "static_recipe": {
-        "state_type": "nx_stm32f1_i2s2_t",
-        "ops": "nx_stm32f1_i2s2_ops",
+        "state_type": "nx_stm32f1_i2s_tx_t",
+        "ops": "nx_stm32f1_i2s_tx_ops",
         "declarations": [
+          {
+            "role": "ws_pad",
+            "type": "nx_stm32f1_pads_t",
+            "const": false,
+            "enabled": {
+              "source": "item.controller",
+              "values": {"I2S2": false, "I2S3": true}
+            }
+          },
           {
             "role": "dma_regions",
             "type": "nx_dma_memory_region_t",
@@ -57,7 +67,7 @@
           },
           {
             "role": "config",
-            "type": "nx_stm32f1_i2s2_config_t",
+            "type": "nx_stm32f1_i2s_tx_config_t",
             "const": true,
             "value": {
               "record": [
@@ -113,6 +123,26 @@
                   {
                     "source": "item.options.irq.priority"
                   }
+                ],
+                [
+                  "route",
+                  {
+                    "source": "item.controller",
+                    "values": {
+                      "I2S2": {"symbol": "NX_STM32F1_I2S_TX_I2S2"},
+                      "I2S3": {"symbol": "NX_STM32F1_I2S_TX_I2S3"}
+                    }
+                  }
+                ],
+                [
+                  "ws_pad",
+                  {
+                    "source": "item.controller",
+                    "values": {
+                      "I2S2": null,
+                      "I2S3": {"ref": "ws_pad", "as": "address"}
+                    }
+                  }
                 ]
               ]
             }
@@ -121,7 +151,7 @@
         "calls": {
           "admit": [
             {
-              "function": "nx_stm32f1_i2s2_admit",
+              "function": "nx_stm32f1_i2s_tx_admit",
               "args": [
                 {
                   "ref": "port",
@@ -135,7 +165,7 @@
             }
           ],
           "prepare": {
-            "function": "nx_stm32f1_i2s2_prepare",
+            "function": "nx_stm32f1_i2s_tx_prepare",
             "args": [
               {
                 "ref": "port",
@@ -149,7 +179,7 @@
           },
           "close": [
             {
-              "function": "nx_stm32f1_i2s2_close",
+              "function": "nx_stm32f1_i2s_tx_close",
               "args": [
                 {
                   "ref": "port",
@@ -167,7 +197,7 @@
             },
             "calls": [
               {
-                "function": "nx_stm32f1_i2s2_irq",
+                "function": "nx_stm32f1_i2s_tx_irq",
                 "args": [
                   {
                     "ref": "port",

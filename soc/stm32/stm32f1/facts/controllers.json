@@ -103,7 +103,9 @@
           "modes": [
             "dma-duplex",
             "dma-tx",
+            "irq-blocks",
             "irq-byte-event",
+            "poll-bytes",
             "rx-dma-idle",
             "rx-dma-circular",
             "irq-words",
@@ -247,7 +249,8 @@
             "irq-write-messages",
             "dma-write-messages",
             "dma-read-messages",
-            "poll-messages"
+            "poll-messages",
+            "poll-exclusive-recovery"
           ],
           "interfaces": {
             "i2c_target": [
@@ -790,7 +793,7 @@
         }
       }
     },
-    "f103-ze-i2s2": {
+    "f103-ze-i2s": {
       "controllers": {
         "I2S2": {
           "kind": "audio",
@@ -806,6 +809,13 @@
           "resources": [
             "controller:SPI2"
           ]
+        },
+        "I2S3": {
+          "kind": "audio",
+          "irq": ["SPI3_IRQn"],
+          "pins": ["PA15", "PB3", "PB5"],
+          "clock_domain": "core",
+          "resources": ["controller:SPI3"]
         }
       },
       "modes": {
@@ -815,6 +825,9 @@
             "master-rx",
             "master-rx-blocks"
           ]
+        },
+        "I2S3": {
+          "modes": ["master-tx"]
         }
       }
     },
@@ -822,7 +835,9 @@
       "controllers": {
         "SDIO": {
           "kind": "block",
-          "irq": [],
+          "irq": [
+            "SDIO_IRQn"
+          ],
           "pins": [
             "PC8",
             "PC9",
@@ -838,6 +853,7 @@
         "SDIO": {
           "modes": [
             "sdio-cmd52-poll",
+            "sdio-cmd53-read-dma-irq",
             "sdio-cmd53-read-dma-poll",
             "sdio-cmd53-read-poll",
             "sdio-cmd53-write-poll",
@@ -1041,7 +1057,7 @@
         }
       }
     },
-    "fpec-read-only-flash": {
+    "fpec-connectivity-flash": {
       "controllers": {
         "FLASH": {
           "kind": "flash",
@@ -1052,7 +1068,8 @@
       "modes": {
         "FLASH": {
           "modes": [
-            "read-only"
+            "read-only",
+            "program-halfword"
           ]
         }
       }

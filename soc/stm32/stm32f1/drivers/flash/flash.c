@@ -469,6 +469,14 @@ static nx_result_t program(void* context, uint32_t offset, const void* data,
     return finish(port, result, deadline);
 }
 
+/* DS6014 Table 29 specifies erase timing for 1 KiB pages. */
+#if defined(STM32F105xC) || defined(STM32F107xC)
+#define NX_F1_FLASH_PAGE_ERASE 0
+#else
+#define NX_F1_FLASH_PAGE_ERASE 1
+#endif
+
+#if NX_F1_FLASH_PAGE_ERASE
 static nx_result_t erase(void* context, uint32_t offset, size_t length,
                          nx_time_us_t deadline) {
     nx_stm32f1_flash_state_t* port = context;
@@ -522,6 +530,14 @@ static nx_result_t erase(void* context, uint32_t offset, size_t length,
     }
     return finish(port, result, deadline);
 }
+#endif
 
-const nx_flash_ops_t nx_stm32f1_flash_ops = {geometry, read, program, erase,
-                                             recover};
+const nx_flash_ops_t nx_stm32f1_flash_ops = {
+    geometry, read, program,
+#if NX_F1_FLASH_PAGE_ERASE
+    erase,
+#else
+    NULL,
+#endif
+    recover,
+};

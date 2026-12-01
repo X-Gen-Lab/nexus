@@ -82,6 +82,59 @@
     },
     {
       "kind": "flash",
+      "mode": "program-halfword",
+      "implementation": "flash",
+      "headers": [
+        "drivers/flash/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_flash_state_t",
+        "ops": "nx_stm32f1_flash_ops",
+        "declarations": [
+          {
+            "use": "stm32f1-flash-geometry"
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_flash_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "flash_geometry",
+                "as": "address"
+              },
+              {
+                "source": "item.route_supply_mv"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_flash_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": false
+      },
+      "limits": {
+        "route_supply_mv": [
+          2000,
+          3600
+        ]
+      }
+    },
+    {
+      "kind": "flash",
       "mode": "read-only",
       "implementation": "flash",
       "headers": [

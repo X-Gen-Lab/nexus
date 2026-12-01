@@ -30,7 +30,7 @@ extern const nx_flash_ops_t nx_stm32f1_flash_ops;
 extern const nx_flash_ops_t nx_stm32f1_flash_read_only_ops;
 extern const nx_flash_maintenance_ops_t nx_stm32f1_flash_maintenance_ops;
 
-/** \brief Bind the complete geometry for a reviewed writable STM32F1.
+/** \brief Bind the complete geometry for a reviewed STM32F1 programmer.
  * \param[in,out] port: Unprepared, serialized owner.
  * \param[in] geometry: Stable read-only whole-Flash description.
  * \param[in] supply_mv: Board-supplied programming voltage assumption.

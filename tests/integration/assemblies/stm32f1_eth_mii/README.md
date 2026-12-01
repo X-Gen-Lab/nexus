@@ -29,8 +29,13 @@ PLL3 锁定后才把 PA8 切到复用输出，回收时先确认 MAC 已释放�
 [`f107vc-vlan.toml`](f107vc-vlan.toml) 在同一 MII 接线上选择 `mii-vlan`。
 应用取得 `eth_frames` 和 MDIO 接口。该装配以两个 TX 和两个 RX 四字描述符
 接纳单片段帧。每个 RX 缓冲区占 1524 B，接收视图保留单个 0x8100 C-tag 和 TCI，
-去掉末尾四字节 FCS。时间取自任务取得借用时的 Core 单调时钟，VLAN 成员资格与
-协议校验和由应用处理。
+去掉末尾四字节 FCS。时间取自任务取得借用时的 Core 单调时钟，VLAN 成员资格由
+应用处理。
+
+该装配显式开启 `checksum_offload`，允许对未加 VLAN 标签的 IPv4 帧请求
+`NX_ETH_FRAMES_CHECKSUM_IP_HEADER`。MAC 使用单个普通发送描述符插入 IPv4 首部
+校验和。应用继续负责接收、传输层和带标签帧的协议校验和。省略选项时由应用负责
+所有协议校验和。
 
 停止时等待 IRQ、TX 和 RX 借用。控制器以复位后的描述符表地址确认撤回，失败时
 保留原有存储。外部 PHY 及 MII TX_CLK、RX_CLK 在整个撤回过程中保持运行，

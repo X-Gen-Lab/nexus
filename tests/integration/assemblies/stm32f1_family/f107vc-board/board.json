@@ -10,7 +10,8 @@
     {
       "id": "flash0",
       "controller": "FLASH",
-      "route": "flash-connectivity-read"
+      "route": "flash-connectivity-read",
+      "supply_mv": 3300
     },
     {
       "id": "led0",

@@ -21,6 +21,10 @@ GPIO_TypeDef f103_i2c_gpio{};
 static constexpr uint32_t scl = 1U << 6U;
 static constexpr uint32_t sda = 1U << 7U;
 static constexpr uint32_t lines = scl | sda;
+static constexpr uint32_t pad_fields = UINT32_C(0xff000000);
+static constexpr uint32_t gpio_open_drain = UINT32_C(0x66000000);
+static constexpr uint32_t i2c_open_drain = UINT32_C(0xee000000);
+static constexpr std::array<uint32_t, 4> recovery_edges = {scl, 0U, scl, lines};
 static constexpr uint8_t address = 0x49U;
 static constexpr uint16_t long_address = 0x2abU;
 static constexpr uint8_t long_write = 0xf4U;
@@ -54,9 +58,56 @@ static struct {
     bool hold_stop;
     bool false_busy;
     bool read_direction;
+    bool observe_recovery;
+    bool block_scl_release;
+    bool block_i2c_mux;
+    uint32_t externally_low;
+    size_t recovery_pulls;
+    size_t edge_count;
+    size_t sample_count;
+    std::array<uint32_t, recovery_edges.size()> gpio_edges;
+    std::array<uint32_t, recovery_edges.size() + 1U> gpio_samples;
+    const nx_i2c_port_t* reentrant_recovery;
+    nx_result_t reentrant_result;
 } bus;
 
+/** \brief Model pull-ups and the two independently latched analog inputs. */
+static void observe_open_drain() {
+    if (!bus.observe_recovery)
+        return;
+    uint32_t previous = GPIOB->IDR & lines;
+    const bool outputs = (GPIOB->CRL & pad_fields) == gpio_open_drain;
+    if (outputs) {
+        if (bus.block_scl_release && previous == 0U &&
+            (GPIOB->ODR & lines) == scl)
+            bus.externally_low = scl;
+        GPIOB->IDR = GPIOB->ODR & lines & ~bus.externally_low;
+    } else {
+        GPIOB->IDR = lines & ~bus.externally_low;
+    }
+    const uint32_t levels = GPIOB->IDR & lines;
+    if (outputs && levels != previous) {
+        EXPECT_EQ(0U, I2C1->CR1 & I2C_CR1_PE);
+        ASSERT_LT(bus.edge_count, bus.gpio_edges.size());
+        bus.gpio_edges[bus.edge_count++] = levels;
+        if (bus.edge_count == recovery_edges.size() &&
+            bus.gpio_edges == recovery_edges)
+            bus.false_busy = false;
+    }
+}
+
 extern "C" uint32_t f103_i2c_read(const volatile uint32_t* field) {
+    if (bus.observe_recovery && field == &GPIOB->IDR &&
+        (GPIOB->CRL & pad_fields) == gpio_open_drain) {
+        const uint32_t levels = GPIOB->IDR & lines;
+        if (bus.sample_count == 0U ||
+            bus.gpio_samples[bus.sample_count - 1U] != levels) {
+            if (bus.sample_count < bus.gpio_samples.size())
+                bus.gpio_samples[bus.sample_count++] = levels;
+            else
+                ADD_FAILURE() << "sampled unexpected recovery line transition";
+        }
+    }
     if (field == &I2C1->SR1 && (I2C1->SR1 & I2C_SR1_ADD10) != 0U) {
         ++bus.add10_reads;
     } else if (field == &I2C1->SR2 && (I2C1->SR1 & I2C_SR1_ADDR) != 0U) {
@@ -104,8 +155,19 @@ extern "C" void f103_i2c_write(volatile uint32_t* field, uint32_t value) {
             I2C1->CR2 = 0U;
             I2C1->SR1 = 0U;
             I2C1->SR2 = bus.false_busy ? I2C_SR2_BUSY : 0U;
+            if (bus.observe_recovery) {
+                EXPECT_EQ(i2c_open_drain, GPIOB->CRL & pad_fields);
+                EXPECT_EQ(0U, I2C1->CR1 & I2C_CR1_PE);
+            }
         }
         if ((value & I2C_CR1_START) != 0U) {
+            if (bus.reentrant_recovery != nullptr) {
+                const auto writes = bus.writes;
+                bus.reentrant_result =
+                    nx_i2c_port_recover(bus.reentrant_recovery);
+                EXPECT_EQ(writes, bus.writes);
+                bus.reentrant_recovery = nullptr;
+            }
             ++bus.starts;
             if (!bus.lose_start && bus.starts != bus.lost_start_index) {
                 I2C1->SR1 = I2C_SR1_SB | I2C_SR1_RXNE;
@@ -171,9 +233,22 @@ extern "C" void f103_i2c_write(volatile uint32_t* field, uint32_t value) {
                             : (I2C_SR1_BTF | I2C_SR1_TXE);
         }
     } else if (field == &GPIOB->BSRR) {
+        if (bus.observe_recovery && ((value >> 16U) & lines) != 0U)
+            ++bus.recovery_pulls;
         GPIOB->ODR = (GPIOB->ODR | (value & UINT16_MAX)) & ~(value >> 16U);
+        observe_open_drain();
     } else if (field == &GPIOB->CRL) {
-        if (((value >> 24U) & 0xFU) == 6U && (GPIOB->ODR & scl) == 0U) {
+        if (bus.observe_recovery) {
+            if (bus.block_i2c_mux && (value & pad_fields) == i2c_open_drain)
+                return;
+            if ((value & pad_fields) == gpio_open_drain &&
+                (GPIOB->CRL & pad_fields) != gpio_open_drain) {
+                EXPECT_EQ(0U, I2C1->CR1 & I2C_CR1_PE);
+                EXPECT_EQ(lines, GPIOB->ODR & lines);
+            }
+            GPIOB->CRL = value;
+            observe_open_drain();
+        } else if (((value >> 24U) & 0xFU) == 6U && (GPIOB->ODR & scl) == 0U) {
             ++bus.holds;
             GPIOB->IDR &= ~scl;
         } else {
@@ -359,6 +434,115 @@ TEST_F(F103I2C, BusyAndStuckBusNeverDriveRecoveryClocks) {
     EXPECT_EQ(0U, bus.holds);
     EXPECT_EQ(0U, bus.starts);
     EXPECT_EQ(0U, bus.stops);
+}
+
+TEST_F(F103I2C, ExclusiveRecoverSamplesErrataSequenceBeforeLocalReset) {
+    const nx_i2c_port_t exclusive{&nx_stm32f1_i2c_exclusive_ops, &state};
+    EXPECT_TRUE(nx_i2c_endpoint_on_port(&face, &exclusive));
+
+    bus.observe_recovery = true;
+    bus.false_busy = true;
+    I2C1->SR2 = I2C_SR2_BUSY;
+    const uint8_t data = 1U;
+    nx_i2c_message_t message = nx_i2c_message_write(&data, 1U);
+    size_t progress = 0U;
+    EXPECT_EQ(NX_ERROR_BUSY,
+              nx_i2c_endpoint_transaction(&face, &message, 1U, bus.now + 20U,
+                                          &progress));
+    EXPECT_EQ(0U, bus.edge_count);
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_port_recover(&exclusive));
+    EXPECT_EQ(recovery_edges.size(), bus.edge_count);
+    EXPECT_EQ(recovery_edges, bus.gpio_edges);
+    const std::array<uint32_t, 5> samples{lines, scl, 0U, scl, lines};
+    EXPECT_EQ(samples.size(), bus.sample_count);
+    EXPECT_EQ(samples, bus.gpio_samples);
+    EXPECT_EQ(1U, bus.resets);
+    EXPECT_EQ(0U, I2C1->SR2 & I2C_SR2_BUSY);
+    EXPECT_EQ(i2c_open_drain, GPIOB->CRL & pad_fields);
+    EXPECT_EQ(0U, bus.starts + bus.stops);
+
+    bus.observe_recovery = false;
+    bus.reentrant_recovery = &exclusive;
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_endpoint_transaction(
+                              &face, &message, 1U, bus.now + 20U, &progress));
+    EXPECT_EQ(1U, progress);
+    EXPECT_EQ(NX_ERROR_BUSY, bus.reentrant_result);
+}
+
+TEST_F(F103I2C, ExclusiveRecoverRefusesStuckBusAndReleasesFailedTransition) {
+    const nx_i2c_port_t exclusive{&nx_stm32f1_i2c_exclusive_ops, &state};
+    bus.observe_recovery = true;
+    bus.false_busy = true;
+    bus.externally_low = sda;
+    I2C1->SR2 = I2C_SR2_BUSY;
+    GPIOB->IDR = scl;
+    const auto writes = bus.writes;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_i2c_port_recover(&exclusive));
+    EXPECT_EQ(writes, bus.writes);
+    EXPECT_EQ(0U, bus.edge_count);
+
+    bus.externally_low = 0U;
+    GPIOB->IDR = lines;
+    bus.block_scl_release = true;
+    EXPECT_EQ(NX_ERROR_IO, nx_i2c_port_recover(&exclusive));
+    EXPECT_TRUE(bus.false_busy);
+    EXPECT_EQ(0U, bus.resets);
+    EXPECT_EQ(lines, GPIOB->ODR & lines);
+    EXPECT_EQ(i2c_open_drain, GPIOB->CRL & pad_fields);
+    EXPECT_EQ(0U, I2C1->CR1 & I2C_CR1_PE);
+
+    bus = {};
+    bus.observe_recovery = true;
+    bus.false_busy = true;
+    I2C1->SR2 = I2C_SR2_BUSY;
+    GPIOB->IDR = lines;
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_port_recover(&exclusive));
+    EXPECT_EQ(recovery_edges, bus.gpio_edges);
+}
+
+TEST_F(F103I2C, ExclusiveRecoveryRetainsFaultUntilMuxIsRestored) {
+    const nx_i2c_port_t exclusive{&nx_stm32f1_i2c_exclusive_ops, &state};
+    bus.observe_recovery = true;
+    bus.block_i2c_mux = true;
+    bus.false_busy = true;
+    I2C1->SR2 = I2C_SR2_BUSY;
+
+    ASSERT_EQ(NX_ERROR_IO, nx_i2c_port_recover(&exclusive));
+    ASSERT_EQ(recovery_edges, bus.gpio_edges);
+    ASSERT_FALSE(bus.false_busy);
+    ASSERT_NE(i2c_open_drain, GPIOB->CRL & pad_fields);
+    ASSERT_EQ(0U, bus.resets);
+
+    I2C1->SR2 = 0U;
+    const auto pulls = bus.recovery_pulls;
+    EXPECT_NE(NX_SUCCESS, nx_i2c_port_recover(&exclusive));
+    EXPECT_EQ(0U, I2C1->CR1 & I2C_CR1_PE);
+    EXPECT_EQ(0U, bus.resets);
+    EXPECT_EQ(pulls, bus.recovery_pulls);
+
+    const uint8_t data = 1U;
+    nx_i2c_message_t message = nx_i2c_message_write(&data, 1U);
+    size_t progress = 0U;
+    const auto writes = bus.writes;
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_i2c_endpoint_transaction(&face, &message, 1U, bus.now + 20U,
+                                          &progress));
+    EXPECT_EQ(writes, bus.writes);
+
+    bus.block_i2c_mux = false;
+    bus.externally_low = sda;
+    GPIOB->IDR = scl;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_i2c_port_recover(&exclusive));
+    EXPECT_EQ(pulls, bus.recovery_pulls);
+    EXPECT_EQ(0U, bus.resets);
+
+    bus.externally_low = 0U;
+    GPIOB->IDR = lines;
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_port_recover(&exclusive));
+    EXPECT_EQ(i2c_open_drain, GPIOB->CRL & pad_fields);
+    EXPECT_EQ(lines, GPIOB->ODR & lines);
+    EXPECT_EQ(pulls, bus.recovery_pulls);
+    EXPECT_EQ(1U, bus.resets);
 }
 
 TEST_F(F103I2C, StopTimeoutRetainsFaultAfterAllPayloadBytes) {

@@ -5,6 +5,12 @@ if(i2c_modes OR f1_i2c_target)
     target_sources(nexus_soc_stm32f1 PRIVATE "${CMAKE_CURRENT_LIST_DIR}/i2c.c")
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOI2C)
 endif()
+if("poll-exclusive-recovery" IN_LIST i2c_modes)
+    target_compile_definitions(
+        nexus_soc_stm32f1
+        PRIVATE NX_STM32F1_I2C_EXCLUSIVE_RECOVERY=1
+    )
+endif()
 if(
     "irq-messages" IN_LIST i2c_modes
     OR "irq-write-messages" IN_LIST i2c_modes

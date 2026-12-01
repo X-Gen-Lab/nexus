@@ -272,6 +272,71 @@ TEST_F(ConnectivityDwc, NotificationInOwnsItsFifoAndSettlesAfterWireAck) {
     EXPECT_EQ(NX_SUCCESS, stop());
 }
 
+#if defined(STM32F107xC)
+TEST_F(ConnectivityDwc, IsoInSelectsNextFrameAndDrainsAMissedPacket) {
+    const nx_usb_endpoint_config_t iso_plan[]{
+        plan[0],
+        plan[1],
+        {1U, true, NX_USB_PROFILE_ISOCHRONOUS, 32U, 80U, 16U}};
+    config.plan = iso_plan;
+    config.endpoint_count = 3U;
+    ASSERT_EQ(NX_SUCCESS, start());
+    const nx_usb_activation_port_t activation{&nx_usb_fs_activation_ops,
+                                              &model.controller};
+    const nx_usb_endpoint_port_t in{&nx_usb_fs_endpoint_ops, &endpoints[2]};
+    ASSERT_EQ(NX_SUCCESS, nx_usb_activation_set(&activation,
+                                                model.controller.snapshot.epoch,
+                                                0x81U, true));
+
+    constexpr unsigned frame_register = 0x808U / 4U;
+    constexpr unsigned global_interrupt = 0x014U / 4U;
+    constexpr unsigned in_control = 0x920U / 4U;
+    constexpr unsigned in_size = 0x930U / 4U;
+    constexpr uint32_t incomplete_in = 1U << 20U;
+    const uint8_t bytes[]{1U, 2U, 3U};
+    nx_usb_request_t request{};
+    nx_request_initialize(&request.base);
+    auto submit = [&]() {
+        ASSERT_EQ(NX_SUCCESS, nx_usb_in_prepare(&request, bytes, sizeof(bytes),
+                                                NX_USB_DATA, 0U, 200U));
+        ASSERT_EQ(NX_SUCCESS, nx_usb_endpoint_submit(&in, &request));
+    };
+
+    model.hardware.registers[frame_register] = 4U << 8U;
+    ASSERT_NO_FATAL_FAILURE(submit());
+    EXPECT_EQ(1U, (model.hardware.registers[in_control] >> 16U) & 1U);
+    EXPECT_EQ((1U << 29U) | (1U << 19U) | 3U,
+              model.hardware.registers[in_size]);
+    EXPECT_EQ(NX_ERROR_UNSUPPORTED, nx_usb_endpoint_stall(&in, true));
+    model.hardware.registers[global_interrupt] |= incomplete_in;
+    nx_usb_controller_irq(&model.controller);
+    EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&request.base));
+
+    model.hardware.registers[frame_register] = 5U << 8U;
+    model.hardware.hold_disable = true;
+    model.hardware.registers[global_interrupt] |= incomplete_in;
+    nx_usb_controller_irq(&model.controller);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&request.base));
+    EXPECT_EQ(&request, endpoints[2].request);
+    model.hardware.hold_disable = false;
+    ASSERT_EQ(NX_SUCCESS, nx_usb_device_service(&port));
+    EXPECT_EQ(NX_REQUEST_SETTLED, nx_request_state(&request.base));
+    EXPECT_EQ(NX_ERROR_IO, request.base.result);
+    EXPECT_EQ(nullptr, endpoints[2].request);
+
+    ASSERT_NO_FATAL_FAILURE(submit());
+    EXPECT_EQ(0U, (model.hardware.registers[in_control] >> 16U) & 1U);
+    ASSERT_EQ(NX_SUCCESS, nx_native_usb_complete(&model, 1U, true));
+    nx_usb_controller_irq(&model.controller);
+    nx_result_t terminal = NX_ERROR_IO;
+    size_t moved = 0U;
+    ASSERT_EQ(NX_SUCCESS, nx_request_result(&request.base, &terminal, &moved));
+    EXPECT_EQ(NX_SUCCESS, terminal);
+    EXPECT_EQ(sizeof(bytes), moved);
+    EXPECT_EQ(NX_SUCCESS, stop());
+}
+#endif
+
 #if defined(NX_TEST_F107_CDC)
 TEST_F(ConnectivityDwc, OfficialCdcUsesStatusBoundaryAndCompletesZlp) {
     const nx_usb_endpoint_config_t data_plan[]{

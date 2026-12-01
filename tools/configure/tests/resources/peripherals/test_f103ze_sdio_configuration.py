@@ -1,11 +1,12 @@
-"""Check the exact socket and factory contract of the four-line SDIO assembly."""
+"""Check the exact F103ZE socket and factory contracts."""
 
+import json
 from pathlib import Path
 import tempfile
 import unittest
 
 from tools.configure import configure as gate, selected_contracts
-from tools.configure.generation import bindings
+from tools.configure.generation import bindings, factory
 
 
 FIXTURE = gate.ROOT / 'tests/integration/assemblies/stm32f1_sdio'
@@ -73,6 +74,51 @@ class F103zeSdioConfigurationTests(unittest.TestCase):
                     assembly.write_text(authored.replace(setting, invalid))
                     with self.assertRaises(gate.ConfigurationError):
                         gate.resolve_ir(assembly)
+
+    def test_function_dma_irq_claims_only_the_sdio_vector(self):
+        assembly = FIXTURE.parent / 'stm32f1_sdio_io' / 'ze-1bit-read-dma-irq.toml'
+        result = gate.resolve_ir(assembly)
+        capability, = selected_contracts.for_configuration(result)
+        self.assertEqual(
+            (capability.mode, capability.features, capability.unit_bytes,
+             capability.max_transfer_units, capability.buffer_alignment,
+             capability.dma_engines, capability.physical_qualified),
+            ('sdio-cmd53-read-dma-irq', ('IRQ', 'RX_DMA'), 1, 512, 4,
+             ('DMA2',), False))
+        self.assertEqual(
+            {claim.key for claim in result.resource_plan.claims
+             if claim.owner == 'media'
+             and claim.key.startswith(('dma:', 'irq:', 'clock:'))},
+            {'dma:DMA2:channel4', 'irq:SDIO', 'clock:DMA2'})
+        emitted = bindings.emit(result)[1]
+        self.assertIn('nx_stm32f1_sdio_function_read_dma_irq_prepare'
+                      '(&s_nx_port_media, 6u)', emitted)
+        self.assertIn('void SDIO_IRQHandler(void)', emitted)
+        self.assertIn('nx_stm32f1_sdio_irq(&s_nx_port_media)', emitted)
+        self.assertNotIn('DMA2_Channel4_5_IRQHandler', emitted)
+        self.assertIn('return &s_nx_sdio_io_media', factory.emit(result)[1])
+
+    def test_one_bit_function_lease_conflicts_with_real_uart4_tx(self):
+        fixture = FIXTURE.parent / 'stm32f1_sdio_io'
+        uart_fixture = FIXTURE.parent / 'stm32f1_uart_ports'
+        board = json.loads((fixture / 'board/board.json').read_text())
+        uart_board = json.loads((uart_fixture / 'uart4-board/board.json').read_text())
+        uart4 = next(item for item in uart_board['bindings'] if item['id'] == 'uart4')
+        board['bindings'].append(uart4)
+        uart = (uart_fixture / 'f103ze-uart4.toml').read_text()
+        telemetry = uart[uart.index('[uart.'):uart.index('[uart.console]')]
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory) / 'sdio.toml'
+            board_dir = profile.parent / 'board'
+            board_dir.mkdir()
+            (board_dir / 'board.json').write_text(json.dumps(board))
+            for name in ('ze-1bit-read-dma', 'ze-1bit-read-dma-irq'):
+                with self.subTest(assembly=name):
+                    profile.write_text((fixture / (name + '.toml')).read_text()
+                                       + '\n' + telemetry)
+                    with self.assertRaisesRegex(gate.ConfigurationError,
+                                                'Resource conflict pin:PC10'):
+                        gate.resolve_ir(profile)
 
     def test_function_block_cap_reaches_the_typed_provider(self):
         fixtures = FIXTURE.parent / 'stm32f1_sdio_io'

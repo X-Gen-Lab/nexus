@@ -383,7 +383,7 @@ nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
         return NX_ERROR_INVALID;
     }
     if (config->profile == NX_UART_RX_BLOCKS) {
-#if defined(NEXUS_STM32F1_UART_DUPLEX)
+#if defined(NEXUS_STM32F1_UART_DUPLEX) || defined(NEXUS_STM32F1_UART_IRQ_BLOCKS)
         const bool tx_valid = config->tx_registers == NULL
                                   ? config->tx_pin == 0U
                                   : !first && !third && !fifth &&
@@ -554,7 +554,7 @@ nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
         return NX_ERROR_BUSY;
     }
     const bool rx_blocks = config->profile == NX_UART_RX_BLOCKS;
-#if defined(NEXUS_STM32F1_UART_DUPLEX)
+#if defined(NEXUS_STM32F1_UART_DUPLEX) || defined(NEXUS_STM32F1_UART_IRQ_BLOCKS)
     const bool rx_only = rx_blocks && config->tx_registers == NULL;
 #else
     const bool rx_only = rx_blocks;
@@ -779,12 +779,8 @@ static void start_break(nx_stm32f1_uart_t* state) {
 }
 
 /** \brief Move a single request into IRQ TX after successful admission. */
-static nx_result_t begin_tx(nx_stm32f1_uart_t* state,
-                            nx_uart_tx_request_t* request, bool admitted) {
-    nx_result_t result = nx_stm32f1_uart_validate(state, request);
-    if (result != NX_SUCCESS) {
-        return result;
-    }
+static nx_result_t commit_tx(nx_stm32f1_uart_t* state,
+                             nx_uart_tx_request_t* request, bool admitted) {
     nx_arch_irq_state_t mask = nx_arch_irq_save();
     USART_TypeDef* registers = state->config->registers;
     const nx_stm32f1_uart_config_t* config = state->config;
@@ -795,8 +791,16 @@ static nx_result_t begin_tx(nx_stm32f1_uart_t* state,
         nx_arch_irq_restore(mask);
         return NX_ERROR_BUSY;
     }
-    result = admitted ? nx_request_transition(&request->base, NX_REQUEST_ACTIVE)
-                      : nx_request_admit(&request->base, NX_REQUEST_ACTIVE);
+#if defined(NEXUS_STM32F1_UART_IRQ_BLOCKS)
+    if (config->profile == NX_UART_RX_BLOCKS &&
+        nx_deadline_expired(request->base.deadline, nx_time_now_us())) {
+        nx_arch_irq_restore(mask);
+        return NX_ERROR_TIMEOUT;
+    }
+#endif
+    const nx_result_t result =
+        admitted ? nx_request_transition(&request->base, NX_REQUEST_ACTIVE)
+                 : nx_request_admit(&request->base, NX_REQUEST_ACTIVE);
     if (result == NX_SUCCESS) {
         state->active = request;
         state->sent = 0U;
@@ -819,6 +823,12 @@ static nx_result_t begin_tx(nx_stm32f1_uart_t* state,
     }
     nx_arch_irq_restore(mask);
     return result;
+}
+
+static nx_result_t begin_tx(nx_stm32f1_uart_t* state,
+                            nx_uart_tx_request_t* request, bool admitted) {
+    const nx_result_t result = nx_stm32f1_uart_validate(state, request);
+    return result == NX_SUCCESS ? commit_tx(state, request, admitted) : result;
 }
 
 /** \brief Admit a READY descriptor directly. */
@@ -1001,28 +1011,15 @@ static bool card_nack(nx_stm32f1_uart_t* state, uint32_t status) {
     return true;
 }
 
-/** \brief Observe one SR, one DR receive and at most one TX byte per IRQ. */
-static void uart_irq(nx_stm32f1_uart_t* state, uint8_t payload) {
-    if (!state->live) {
-        return;
-    }
+/** \brief Advance the shared TX owner from the sampled hardware facts. */
+static void tx_irq(nx_stm32f1_uart_t* state, uint32_t sr, uint32_t cr1, bool rx,
+                   bool pending_parity) {
     USART_TypeDef* registers = state->config->registers;
-    const uint32_t sr = NX_STM32F1_UART_STATUS(registers);
-    const uint32_t cr1 = registers->CR1;
-    const uint32_t received = sr & receive_status(state->config);
-    const bool pending_parity =
-        (cr1 & USART_CR1_PCE) != 0U &&
-        (sr & (USART_SR_PE | USART_SR_RXNE)) == USART_SR_PE;
     /* A DR write after reading SR can clear an incomplete RX parity fact. */
     if (pending_parity && (cr1 & USART_CR1_TXEIE) != 0U &&
         state->active != NULL && !state->wire_done &&
         state->terminal == NX_SUCCESS) {
         drain(state, NX_ERROR_BUSY, nx_time_now_us());
-    }
-    const bool rx = !pending_parity && !card_nack(state, sr) &&
-                    received != 0U && (cr1 & RX_CONTROLS) != 0U;
-    if (rx) {
-        receive(state, received, payload);
     }
     if (state->active == NULL || state->wire_done) {
         return;
@@ -1046,6 +1043,26 @@ static void uart_irq(nx_stm32f1_uart_t* state, uint8_t payload) {
         (!lin_break(state, state->active) || (cr1 & USART_CR1_SBK) == 0U)) {
         mark_complete(state, nx_time_now_us());
     }
+}
+
+/** \brief Observe one SR, one DR receive and at most one TX byte per IRQ. */
+static void uart_irq(nx_stm32f1_uart_t* state, uint8_t payload) {
+    if (!state->live) {
+        return;
+    }
+    USART_TypeDef* registers = state->config->registers;
+    const uint32_t sr = NX_STM32F1_UART_STATUS(registers);
+    const uint32_t cr1 = registers->CR1;
+    const uint32_t received = sr & receive_status(state->config);
+    const bool pending_parity =
+        (cr1 & USART_CR1_PCE) != 0U &&
+        (sr & (USART_SR_PE | USART_SR_RXNE)) == USART_SR_PE;
+    const bool rx = !pending_parity && !card_nack(state, sr) &&
+                    received != 0U && (cr1 & RX_CONTROLS) != 0U;
+    if (rx) {
+        receive(state, received, payload);
+    }
+    tx_irq(state, sr, cr1, rx, pending_parity);
 }
 
 void nx_stm32f1_uart_irq(nx_stm32f1_uart_t* state) {
@@ -1372,3 +1389,283 @@ const nx_uart_ops_t nx_stm32f1_uart_ops = {
     .read_bytes = uart_read_bytes,
     .stop = uart_stop,
 };
+
+#if defined(NEXUS_STM32F1_UART_IRQ_BLOCKS)
+#define BLOCK_RX_CONTROLS                                                      \
+    ((uint32_t)(USART_CR1_RE | USART_CR1_RXNEIE | USART_CR1_IDLEIE))
+#define BLOCK_RX_STATUS (RX_STATUS | USART_SR_IDLE)
+
+_Static_assert(offsetof(nx_stm32f1_uart_blocks_t, uart) == 0U,
+               "Block RX shares the leading UART TX owner");
+
+static bool separate_from_owner(const nx_stm32f1_uart_blocks_t* state,
+                                const void* address, size_t bytes) {
+    return !nx_io_dispatch_overlap(address, bytes, state, sizeof(*state)) &&
+           !nx_io_dispatch_overlap(address, bytes, state->uart.config,
+                                   sizeof(*state->uart.config));
+}
+
+static bool separate_from_stream(const nx_stream_t* stream, const void* address,
+                                 size_t bytes) {
+    if (stream == NULL)
+        return true;
+    if (nx_io_dispatch_overlap(address, bytes, stream, sizeof(*stream)) ||
+        nx_io_dispatch_overlap(address, bytes, stream->slots,
+                               stream->count * sizeof(*stream->slots)))
+        return false;
+    for (size_t i = 0U; i < stream->count; ++i) {
+        const nx_stream_slot_t* slot = &stream->slots[i];
+        if (nx_io_dispatch_overlap(address, bytes, slot->data, slot->capacity))
+            return false;
+    }
+    return true;
+}
+
+nx_result_t
+nx_stm32f1_uart_blocks_validate(void* context,
+                                const nx_uart_tx_request_t* request) {
+    const nx_stm32f1_uart_blocks_t* state = context;
+    const nx_result_t result = nx_stm32f1_uart_validate(context, request);
+    if (result != NX_SUCCESS)
+        return result;
+    return separate_from_owner(state, request, sizeof(*request)) &&
+                   separate_from_owner(state, request->data, request->length) &&
+                   separate_from_stream(state->stream, request,
+                                        sizeof(*request)) &&
+                   separate_from_stream(state->stream, request->data,
+                                        request->length)
+               ? NX_SUCCESS
+               : NX_ERROR_INVALID;
+}
+
+static nx_result_t block_tx(void* context, nx_uart_tx_request_t* request,
+                            bool admitted) {
+    const nx_result_t result =
+        nx_stm32f1_uart_blocks_validate(context, request);
+    return result == NX_SUCCESS ? commit_tx(context, request, admitted)
+                                : result;
+}
+
+static nx_result_t block_submit(void* context, nx_uart_tx_request_t* request) {
+    return block_tx(context, request, false);
+}
+
+static nx_result_t block_start_admitted(void* context,
+                                        nx_uart_tx_request_t* request) {
+    return block_tx(context, request, true);
+}
+
+/** \brief Validate the initialized pool before the first possible IRQ. */
+static bool valid_stream(const nx_stm32f1_uart_blocks_t* state,
+                         const nx_stream_t* stream) {
+    if (!nx_io_dispatch_span(stream, sizeof(*stream), _Alignof(nx_stream_t)) ||
+        !separate_from_owner(state, stream, sizeof(*stream)) ||
+        stream->count == 0U ||
+        stream->count > SIZE_MAX / sizeof(*stream->slots) ||
+        stream->producer >= stream->count || stream->consumer >= stream->count)
+        return false;
+    const size_t slots_bytes = stream->count * sizeof(*stream->slots);
+    if (!nx_io_dispatch_span(stream->slots, slots_bytes,
+                             _Alignof(nx_stream_slot_t)) ||
+        !separate_from_owner(state, stream->slots, slots_bytes) ||
+        nx_io_dispatch_overlap(stream, sizeof(*stream), stream->slots,
+                               slots_bytes))
+        return false;
+    for (size_t i = 0U; i < stream->count; ++i) {
+        const nx_stream_slot_t* slot = &stream->slots[i];
+        if (slot->capacity == 0U ||
+            !nx_io_dispatch_span(slot->data, slot->capacity, 1U) ||
+            !separate_from_owner(state, slot->data, slot->capacity) ||
+            nx_io_dispatch_overlap(stream, sizeof(*stream), slot->data,
+                                   slot->capacity) ||
+            nx_io_dispatch_overlap(stream->slots, slots_bytes, slot->data,
+                                   slot->capacity))
+            return false;
+    }
+    const nx_uart_tx_request_t* active = state->uart.active;
+    return active == NULL ||
+           (separate_from_stream(stream, active, sizeof(*active)) &&
+            separate_from_stream(stream, active->data, active->length));
+}
+
+static bool disable_block_rx(USART_TypeDef* registers) {
+    const bool control =
+        nx_stm32f1_write_masked(&registers->CR1, BLOCK_RX_CONTROLS, 0U);
+    const bool errors =
+        nx_stm32f1_write_masked(&registers->CR3, USART_CR3_EIE, 0U);
+    return control && errors;
+}
+
+static nx_result_t block_rx_start(void* context, nx_stream_t* stream) {
+    nx_stm32f1_uart_blocks_t* state = context;
+    if (!nx_stm32f1_cold_context())
+        return NX_ERROR_CONTEXT;
+    if (!state->uart.live || state->uart.closing ||
+        state->uart.config->profile != NX_UART_RX_BLOCKS)
+        return NX_ERROR_STATE;
+    if (state->stream != NULL)
+        return NX_ERROR_BUSY;
+    if (!valid_stream(state, stream))
+        return NX_ERROR_INVALID;
+    if (stream->outstanding != 0U || !nx_stream_can_reserve(stream))
+        return NX_ERROR_BUSY;
+    if (stream->epoch == UINT64_MAX)
+        return NX_ERROR_EXHAUSTED;
+
+    USART_TypeDef* registers = state->uart.config->registers;
+    const nx_arch_irq_state_t saved = nx_arch_irq_save();
+    if ((NX_STM32F1_UART_STATUS(registers) & BLOCK_RX_STATUS) != 0U)
+        (void)NX_STM32F1_UART_RECEIVE(registers);
+    const bool enabled =
+        nx_stm32f1_write_masked(&registers->CR3, USART_CR3_EIE,
+                                USART_CR3_EIE) &&
+        nx_stm32f1_write_masked(&registers->CR1, BLOCK_RX_CONTROLS,
+                                BLOCK_RX_CONTROLS);
+    if (enabled) {
+        state->stream = stream;
+        state->flags = 0U;
+        state->stopping = state->loss_latched = false;
+    } else if (!disable_block_rx(registers)) {
+        state->uart.closing = true;
+    }
+    nx_arch_irq_restore(saved);
+    return enabled ? NX_SUCCESS : NX_ERROR_IO;
+}
+
+static void block_loss(nx_stm32f1_uart_blocks_t* state) {
+    if (!state->loss_latched) {
+        nx_stream_note_loss(state->stream, 1U);
+        state->loss_latched = true;
+    }
+}
+
+static nx_result_t publish_block(nx_stm32f1_uart_blocks_t* state,
+                                 uint32_t boundary) {
+    const nx_result_t published = nx_stream_publish(
+        state->stream, &state->fill, state->length, state->flags | boundary);
+    if (published == NX_SUCCESS) {
+        state->fill.data = NULL;
+        state->length = 0U;
+        state->flags = 0U;
+    }
+    return published;
+}
+
+/** \brief Receive at most one byte without touching any published block. */
+static void block_receive(nx_stm32f1_uart_blocks_t* state, uint32_t status,
+                          uint8_t byte) {
+    const bool has_byte = (status & USART_SR_RXNE) != 0U;
+    if (has_byte && state->fill.data == NULL) {
+        if (!nx_stream_can_reserve(state->stream) ||
+            nx_stream_reserve(state->stream, &state->fill) != NX_SUCCESS) {
+            block_loss(state);
+            return;
+        }
+        state->loss_latched = false;
+    }
+    if ((status & RX_ERRORS) != 0U) {
+        state->flags |= NX_STREAM_BOUNDARY_ERROR;
+        if (!has_byte || (status & USART_SR_ORE) != 0U)
+            block_loss(state);
+    }
+    if (has_byte)
+        state->fill.data[state->length++] = byte;
+    if (state->length != 0U &&
+        (state->length == state->fill.capacity ||
+         (status & USART_SR_IDLE) != 0U) &&
+        publish_block(state, (status & USART_SR_IDLE) != 0U
+                                 ? NX_STREAM_BOUNDARY_IDLE
+                                 : 0U) != NX_SUCCESS)
+        state->stopping = true;
+}
+
+void nx_stm32f1_uart_blocks_irq(nx_stm32f1_uart_blocks_t* state) {
+    if (!state->uart.live)
+        return;
+    USART_TypeDef* registers = state->uart.config->registers;
+    const uint32_t status = NX_STM32F1_UART_STATUS(registers);
+    const uint32_t cr1 = registers->CR1;
+    const bool receive = (status & BLOCK_RX_STATUS) != 0U &&
+                         ((cr1 & BLOCK_RX_CONTROLS) != 0U ||
+                          (registers->CR3 & USART_CR3_EIE) != 0U);
+    if (receive) {
+        /* RM0008 27.6.1 clears IDLE and RX errors with one SR/DR pair. */
+        const uint8_t byte = NX_STM32F1_UART_RECEIVE(registers);
+        if (state->stream != NULL) {
+            if (!state->stopping)
+                block_receive(state, status, byte);
+            else if ((status & RX_STATUS) != 0U)
+                block_loss(state);
+        }
+    }
+    tx_irq(&state->uart, status, cr1, receive, false);
+}
+
+static nx_result_t block_rx_stop(void* context) {
+    nx_stm32f1_uart_blocks_t* state = context;
+    if (!nx_stm32f1_cold_context())
+        return NX_ERROR_CONTEXT;
+    if (!state->uart.live && state->stream == NULL)
+        return NX_SUCCESS;
+    const nx_arch_irq_state_t saved = nx_arch_irq_save();
+    state->stopping = true;
+    USART_TypeDef* registers = state->uart.config->registers;
+    nx_result_t result = NX_ERROR_IO;
+    if (disable_block_rx(registers)) {
+        const uint32_t status = NX_STM32F1_UART_STATUS(registers);
+        if ((status & BLOCK_RX_STATUS) != 0U) {
+            (void)NX_STM32F1_UART_RECEIVE(registers);
+            if (state->stream != NULL && (status & RX_STATUS) != 0U)
+                block_loss(state);
+        }
+        if ((NX_STM32F1_UART_STATUS(registers) & BLOCK_RX_STATUS) == 0U) {
+            result = NX_SUCCESS;
+            if (state->length != 0U)
+                result = publish_block(state, 0U);
+            if (result == NX_SUCCESS && state->stream != NULL) {
+                result = nx_stream_stop(state->stream);
+                if (result == NX_SUCCESS)
+                    state->stream = NULL;
+            }
+        }
+    }
+    nx_arch_irq_restore(saved);
+    return result;
+}
+
+static nx_result_t block_stop(void* context) {
+    nx_stm32f1_uart_blocks_t* state = context;
+    if (!nx_stm32f1_cold_context())
+        return NX_ERROR_CONTEXT;
+    if (state->uart.config == NULL)
+        return NX_SUCCESS;
+    state->uart.closing = true;
+    if (state->uart.active != NULL) {
+        (void)uart_cancel(&state->uart, state->uart.active);
+        uart_service(&state->uart);
+    }
+    const nx_result_t result = block_rx_stop(state);
+    return result == NX_SUCCESS ? nx_stm32f1_uart_stop(&state->uart) : result;
+}
+
+nx_result_t nx_stm32f1_uart_blocks_close(nx_stm32f1_uart_blocks_t* state) {
+    if (state == NULL)
+        return NX_ERROR_INVALID;
+    nx_result_t result = block_stop(state);
+    if (result == NX_SUCCESS)
+        result = nx_stm32f1_uart_close(&state->uart);
+    if (result == NX_SUCCESS)
+        *state = (nx_stm32f1_uart_blocks_t){0};
+    return result;
+}
+
+const nx_uart_ops_t nx_stm32f1_uart_blocks_ops = {
+    .submit = block_submit,
+    .start_admitted = block_start_admitted,
+    .cancel = uart_cancel,
+    .service = uart_service,
+    .stop = block_stop,
+    .rx_start = block_rx_start,
+    .rx_stop = block_rx_stop,
+};
+#endif

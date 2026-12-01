@@ -20,6 +20,14 @@ extern GPIO_TypeDef nx_sdio_gpio_d;
 void nx_sdio_model_bsrr(GPIO_TypeDef* gpio, uint32_t value);
 void nx_sdio_model_write(volatile uint32_t* reg, uint32_t value);
 uint32_t nx_sdio_model_fifo(void);
+uint32_t nx_sdio_model_irq_enabled(IRQn_Type irq);
+uint32_t nx_sdio_model_irq_pending(IRQn_Type irq);
+uint32_t nx_sdio_model_irq_active(IRQn_Type irq);
+uint32_t nx_sdio_model_irq_priority(IRQn_Type irq);
+void nx_sdio_model_irq_enable(IRQn_Type irq);
+void nx_sdio_model_irq_disable(IRQn_Type irq);
+void nx_sdio_model_irq_ack(IRQn_Type irq);
+void nx_sdio_model_irq_set_priority(IRQn_Type irq, uint32_t priority);
 #ifdef __cplusplus
 }
 #endif
@@ -39,4 +47,21 @@ uint32_t nx_sdio_model_fifo(void);
 #define SDIO                              (&nx_sdio_registers)
 #define NX_STM32F1_WRITE(reg, value)      nx_sdio_model_write(reg, value)
 #define NX_STM32F1_SDIO_FIFO_READ()       nx_sdio_model_fifo()
+
+#undef NVIC_GetEnableIRQ
+#undef NVIC_GetPendingIRQ
+#undef NVIC_GetActive
+#undef NVIC_GetPriority
+#undef NVIC_EnableIRQ
+#undef NVIC_DisableIRQ
+#undef NVIC_ClearPendingIRQ
+#undef NVIC_SetPriority
+#define NVIC_GetEnableIRQ    nx_sdio_model_irq_enabled
+#define NVIC_GetPendingIRQ   nx_sdio_model_irq_pending
+#define NVIC_GetActive       nx_sdio_model_irq_active
+#define NVIC_GetPriority     nx_sdio_model_irq_priority
+#define NVIC_EnableIRQ       nx_sdio_model_irq_enable
+#define NVIC_DisableIRQ      nx_sdio_model_irq_disable
+#define NVIC_ClearPendingIRQ nx_sdio_model_irq_ack
+#define NVIC_SetPriority     nx_sdio_model_irq_set_priority
 #endif

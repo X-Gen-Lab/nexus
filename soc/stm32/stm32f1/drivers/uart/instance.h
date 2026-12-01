@@ -95,6 +95,17 @@ typedef struct {
     nx_stm32f1_pads_t rx_pads;
 } nx_stm32f1_uart5_t;
 
+/** \brief Caller-owned receive blocks with the same USART and TX owner. */
+typedef struct {
+    nx_stm32f1_uart_t uart;
+    nx_stream_t* stream;
+    nx_stream_fill_t fill;
+    size_t length;
+    uint32_t flags;
+    bool loss_latched;
+    bool stopping;
+} nx_stm32f1_uart_blocks_t;
+
 nx_result_t nx_stm32f1_uart_admit(const nx_stm32f1_uart_t* state,
                                   const nx_stm32f1_uart_config_t* config);
 nx_result_t nx_stm32f1_uart_prepare(nx_stm32f1_uart_t* state,
@@ -114,6 +125,15 @@ nx_result_t nx_stm32f1_uart_validate(void* context,
 void nx_stm32f1_uart_irq(nx_stm32f1_uart_t* state);
 void nx_stm32f1_uart_parity_irq(nx_stm32f1_uart_t* state);
 extern const nx_uart_ops_t nx_stm32f1_uart_ops;
+/** \brief Check TX spans against the retained receive blocks and owner. */
+nx_result_t
+nx_stm32f1_uart_blocks_validate(void* context,
+                                const nx_uart_tx_request_t* request);
+/** \brief Handle one SR/DR receive observation and the same port's TX IRQ. */
+void nx_stm32f1_uart_blocks_irq(nx_stm32f1_uart_blocks_t* state);
+/** \brief Retire RX/TX borrows before releasing shared USART resources. */
+nx_result_t nx_stm32f1_uart_blocks_close(nx_stm32f1_uart_blocks_t* state);
+extern const nx_uart_ops_t nx_stm32f1_uart_blocks_ops;
 
 #ifdef __cplusplus
 }

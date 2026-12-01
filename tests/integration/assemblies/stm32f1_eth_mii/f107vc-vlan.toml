@@ -18,6 +18,7 @@ flash_load_limit_bytes = 32768
 [eth_frames.mac]
 binding = "mac_vlan"
 mode = "mii-vlan"
+checksum_offload = true
 tx_count = 2
 rx_count = 2
 rx_storage_bytes = 1524

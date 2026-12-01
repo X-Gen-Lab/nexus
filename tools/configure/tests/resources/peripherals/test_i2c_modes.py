@@ -1,11 +1,48 @@
 """Reviewed I2C IRQ/DMA authoring uses the actual finite-message providers."""
 from tools.configure.tests.native_fixture import native_fixture
 from dataclasses import FrozenInstanceError
+import json
 from pathlib import Path
 import tempfile
 import unittest
 
 from tools.configure import configure as gate
+
+
+class F103I2cRecoveryConfigurationTests(unittest.TestCase):
+    def test_exclusive_recovery_requires_explicit_board_topology(self):
+        fixture = (gate.ROOT / "tests/integration/assemblies"
+                   / "stm32f1_i2c_10bit")
+        board = json.loads((fixture / "board/board.json").read_text())
+        selected = (fixture / "f103rb-i2c-recovery.toml").read_text()
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            assembly = directory / "assembly.toml"
+            board_path = directory / "board/board.json"
+            board_path.parent.mkdir()
+            board_path.write_text(json.dumps(board))
+            assembly.write_text(selected)
+            result = gate.resolve_ir(assembly)
+            bus, = result.controllers
+            self.assertEqual(bus.mode, "poll-exclusive-recovery")
+            output = directory / "generated"
+            gate.configure(assembly, output)
+            self.assertIn("&nx_stm32f1_i2c_exclusive_ops,",
+                          (output / "bindings.c").read_text())
+            explicit = '[hardware]\ni2c_recovery_bus = "exclusive-open-drain"\n'
+            for topology in ('', '[hardware]\ni2c_recovery_bus = "shared"\n'):
+                with self.subTest(topology=topology):
+                    assembly.write_text(selected.replace(explicit, topology))
+                    with self.assertRaisesRegex(
+                            ValueError, "Board hardware requirement"):
+                        gate.resolve_ir(assembly)
+            assembly.write_text(selected)
+            recovery, = (item for item in board["bindings"]
+                         if item["id"] == "i2c1-recovery")
+            del recovery["requires"]
+            board_path.write_text(json.dumps(board))
+            with self.assertRaisesRegex(ValueError, "must require Board hardware"):
+                gate.resolve_ir(assembly)
 
 
 class I2cAsyncConfigurationTests(unittest.TestCase):

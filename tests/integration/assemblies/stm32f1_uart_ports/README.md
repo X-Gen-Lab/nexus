@@ -10,6 +10,27 @@ IRQ38 和 PA2/PA3，并可连接板上的 ST-LINK VCP。该参考固定 HSI8，�
 重映射位。停止一方保留另一方的请求与 GPIO 供电，平台关闭时按相反顺序归还
 GPIO 配置与时钟。实板连线、速率误差和时序仍需验证。
 
+## USART2 非 DMA 接收块
+
+`f103rb-irq-blocks.toml` 让 USART2 使用调用方初始化的 `nx_stream_t`，USART1
+继续使用独立字节队列。调用方通过 `nx_uart_port_rx_start` 出借流和缓冲，
+通过 `nx_stream_acquire`、`nx_stream_release` 读取完整或部分块。
+固定 IRQ 每次取至多一个字节。收到满块或观测到 IDLE 时发布；ES096 §2.9.2
+描述的 IDLE 检测受收发时钟差影响，应用应自行判断协议帧边界。
+缓冲耗尽累计丢失，已借出的数据保持只读。RX 停止会发布已收到的部分块，
+归还全部借用后才返回成功，同一 USART 的 TX 可独立结束。
+
+## USART2 无中断轮询
+
+`f103rb-poll-bytes.toml` 保留独立的 USART1 IRQ，并让 USART2 使用
+`poll-bytes`。装配使用 `rx = { format = "bytes" }`，无需 RX 容量和 IRQ 配置。
+接收每次读取至多一个 RDR 字节，应用负责服务频率。每次 TX service 至多提交
+一个字节，按该次发送的新 TC 结算。取消后继续 service，等待已提交的字节离开
+线路再归还请求。该模式采用 8N1。
+
+[F103C8 软件参考](../stm32f1_family/f103c8-poll.toml) 同样使用 PA2/PA3，
+并单独链接无 USART IRQ 引擎的轮询装配。外部连线、服务间隔和过载行为待实板验证。
+
 ## USART3 软件接线参考
 
 `f103rb-usart3.toml` 使用同一测试程序运行 USART3 与 USART2。USART3 由 APB1
@@ -57,6 +78,10 @@ ES0340 §2.10.2 的时钟偏差可能造成漏报 IDLE。
 IRQ53、PC12 TX 和 PD2 RX，固定 HSI8、57,600 Bd、8N1。UART5 只增加一个独立
 RX GPIO 保存记录，字节 IRQ、请求和工厂接口仍共用。停止先撤回中断及控制器，
 成功归还 PD2 后才释放 PC12。若归还失败，平台保留对应记录以供重试。
+
+`f103ze-uart5-7e2.toml` 在相同固定路由上验证七位数据、偶校验、两位停止和
+事件接收。USART2 保持独立的 8N1 字节 IRQ。ES0340 Rev17 §2.10.1／§2.10.3
+要求等 RXNE 后再读取校验结果，应用安排分时收发以避开发送对 PE 的影响。
 
 DS5792 Rev13 §2.3.19 区分 UART5 与其余串口的 DMA 能力。PC12 和 PD2 分别与
 SDIO 时钟和命令同脚，选定 SDIO 任何总线宽度时均排斥此路线。此参考仅声明软件

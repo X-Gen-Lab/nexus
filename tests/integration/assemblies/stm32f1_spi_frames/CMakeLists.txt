@@ -8,7 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(NEXUS_ASSEMBLY_FILE
     "${CMAKE_CURRENT_LIST_DIR}/f103rb-spi2-target-8.toml"
     CACHE FILEPATH
-    "SPI2 target frame fixture assembly"
+    "SPI2 frame fixture assembly"
 )
 
 if(NEXUS_SOURCE_ROOT)
@@ -16,7 +16,19 @@ if(NEXUS_SOURCE_ROOT)
 endif()
 find_package(Nexus CONFIG REQUIRED)
 nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
-nexus_add_firmware(nexus_stm32f1_spi_frames_consumer SOURCES main.c)
+cmake_path(GET NEXUS_ASSEMBLY_FILE FILENAME assembly_name)
+if(
+    assembly_name STREQUAL "f103rb-spi2-master-16.toml"
+    OR assembly_name STREQUAL "f103rb-spi2-master-crc8.toml"
+)
+    set(fixture_source_file main_master.c)
+else()
+    set(fixture_source_file main.c)
+endif()
+nexus_add_firmware(
+    nexus_stm32f1_spi_frames_consumer
+    SOURCES "${fixture_source_file}"
+)
 nexus_target_warnings(nexus_stm32f1_spi_frames_consumer STRICT)
 
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)

@@ -55,8 +55,9 @@ enum {
 #define DMA_FATAL   UINT32_C(0x00002000)
 
 #ifdef NX_ETH_NORMAL_VLAN
-#define RX_WIRE_MAX (NX_ETH_RX_STORAGE_MIN + 4U)
-#define RX_ROW_MIN  (RX_WIRE_MAX + 2U)
+#define TX_CHECKSUM_IPV4_HEADER (UINT32_C(1) << 22U)
+#define RX_WIRE_MAX             (NX_ETH_RX_STORAGE_MIN + 4U)
+#define RX_ROW_MIN              (RX_WIRE_MAX + 2U)
 #else
 #define RX_WIRE_MAX NX_ETH_RX_STORAGE_MIN
 #define RX_ROW_MIN  NX_ETH_RX_STORAGE_MIN
@@ -588,6 +589,23 @@ void nx_eth_mac_irq(nx_eth_mac_t* mac) {
         nx_arch_irq_restore(guard);
     }
 }
+#ifdef NX_ETH_NORMAL_VLAN
+/** \brief Admit a complete untagged IPv4 header for TDES0.CIC = 01. */
+static nx_result_t validate_ipv4_checksum(const nx_eth_fragment_t* fragment) {
+    const uint8_t* frame = fragment->data;
+    if (frame[12] != 0x08U || frame[13] != 0x00U)
+        return NX_ERROR_UNSUPPORTED;
+    const size_t available = fragment->length - 14U;
+    if (available < 20U || frame[14] >> 4U != 4U)
+        return NX_ERROR_INVALID;
+    const size_t header = (size_t)(frame[14] & 0x0fU) * 4U;
+    const size_t packet = ((size_t)frame[16] << 8U) | frame[17];
+    return header >= 20U && packet >= header && packet <= available
+               ? NX_SUCCESS
+               : NX_ERROR_INVALID;
+}
+#endif
+
 static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
     nx_eth_mac_t* mac = context;
     if (!task_context())
@@ -603,13 +621,16 @@ static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
         return NX_ERROR_STATE;
     if (!mac->snapshot.link.up)
         return NX_ERROR_IO;
+    uint32_t tx_status = TX_FRAME | OWN;
 #ifdef NX_ETH_NORMAL_VLAN
     if (output_overlap(mac, request, sizeof(*request)) ||
         request->fragment_count == 0U ||
         (unsigned)request->checksum > NX_ETH_FRAMES_CHECKSUM_FULL)
         return NX_ERROR_INVALID;
     if (request->fragment_count != 1U || request->timestamp_requested ||
-        request->checksum != NX_ETH_FRAMES_CHECKSUM_NONE)
+        (request->checksum != NX_ETH_FRAMES_CHECKSUM_NONE &&
+         (!mac->checksum_offload ||
+          request->checksum != NX_ETH_FRAMES_CHECKSUM_IP_HEADER)))
         return NX_ERROR_UNSUPPORTED;
     const nx_eth_fragment_t* fragment = request->fragments;
     /* Validate metadata before reading it and keep all DMA/control spans
@@ -652,6 +673,15 @@ static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
 #ifdef NX_ETH_NORMAL_VLAN
     if (!nx_eth_frames_valid(fragment, 1U, NULL, NULL))
         return NX_ERROR_INVALID;
+    if (request->checksum == NX_ETH_FRAMES_CHECKSUM_IP_HEADER) {
+        result = validate_ipv4_checksum(fragment);
+        if (result != NX_SUCCESS)
+            return result;
+        /* TSF and full-duplex admission cover ES022 §§2.14.2–2.14.4.
+         * Normal Ethernet frames fit the 2-KiB TX FIFO.
+         */
+        tx_status |= TX_CHECKSUM_IPV4_HEADER;
+    }
 #endif
     nx_arch_irq_state_t guard = nx_arch_irq_save();
     if (nx_deadline_expired(request->base.deadline, nx_time_now_us())) {
@@ -682,7 +712,7 @@ static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
         d->control = (uint32_t)request_length(request);
         d->buffer = address(request_data(request));
         nx_arch_dmb();
-        NX_ETH_DESCRIPTOR_STATUS(d, TX_FRAME | OWN);
+        NX_ETH_DESCRIPTOR_STATUS(d, tx_status);
         nx_arch_dsb();
         write_reg(mac, DMA_TX_POLL, 0U);
     }

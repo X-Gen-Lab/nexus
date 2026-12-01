@@ -1,12 +1,12 @@
 /**
  * \file            i2s2_test.cpp
- * \brief           F103ZE exact audio clock, finite DMA and frame loan tests
+ * \brief           F103ZE I2S transmit clock, DMA and frame loan tests
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-28
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#include "drivers/audio/i2s2.h"
+#include "drivers/audio/i2s_tx.h"
 #include "system/platform.h"
 #include <gtest/gtest.h>
 #include <sys/mman.h>
@@ -28,12 +28,33 @@ nx_time_us_t now;
 bool refuse_dma_stop;
 bool refuse_address_clear;
 bool late_dma_error;
+bool use_i2s3;
+uint32_t swj_command;
 unsigned enables;
 unsigned disables;
 
+SPI_TypeDef* spi() {
+    return use_i2s3 ? SPI3 : SPI2;
+}
+
+DMA_TypeDef* dma() {
+    return use_i2s3 ? DMA2 : DMA1;
+}
+
+DMA_Channel_TypeDef* lane() {
+    return use_i2s3 ? DMA2_Channel2 : DMA1_Channel5;
+}
+
+uint32_t lane_event_shift() {
+    return use_i2s3 ? DMA_ISR_TCIF2_Pos - DMA_ISR_TCIF1_Pos
+                    : DMA_ISR_TCIF5_Pos - DMA_ISR_TCIF1_Pos;
+}
+
 Vector& vector(IRQn_Type irq) {
-    EXPECT_TRUE(irq == DMA1_Channel5_IRQn || irq == SPI2_IRQn);
-    return irq == DMA1_Channel5_IRQn ? dma_irq : spi_irq;
+    const IRQn_Type dma_number =
+        use_i2s3 ? DMA2_Channel2_IRQn : DMA1_Channel5_IRQn;
+    EXPECT_TRUE(irq == dma_number || irq == (use_i2s3 ? SPI3_IRQn : SPI2_IRQn));
+    return irq == dma_number ? dma_irq : spi_irq;
 }
 
 void* map_at(uintptr_t address, size_t bytes) {
@@ -46,9 +67,12 @@ class F103I2s2 : public testing::Test {
     void* bus = MAP_FAILED;
     void* ram = MAP_FAILED;
     nx_dma_memory_region_t region{sram, sram_bytes, NX_DMA_MEMORY_READ};
-    nx_stm32f1_i2s2_config_t config{&region, 1U, {15625U, 1U}, 8U, false, 5U};
-    nx_stm32f1_i2s2_t owner{};
-    const nx_audio_port_t face{&nx_stm32f1_i2s2_ops, &owner};
+    nx_stm32f1_pads_t ws_pad{};
+    nx_stm32f1_i2s_tx_config_t config{
+        &region, 1U, {15625U, 1U},           8U,
+        false,   5U, NX_STM32F1_I2S_TX_I2S2, nullptr};
+    nx_stm32f1_i2s_tx_t owner{};
+    const nx_audio_port_t face{&nx_stm32f1_i2s_tx_ops, &owner};
     nx_stream_t stream{};
     nx_stream_slot_t slots[1]{};
     nx_frame_stream_t framed{};
@@ -63,11 +87,13 @@ class F103I2s2 : public testing::Test {
         now = 10U;
         dma_irq = {false, false, false, 7U};
         spi_irq = {false, false, false, 9U};
-        refuse_dma_stop = refuse_address_clear = late_dma_error = false;
+        refuse_dma_stop = refuse_address_clear = late_dma_error = use_i2s3 =
+            false;
+        swj_command = 0U;
         enables = disables = 0U;
         GPIOB->CRL = GPIOB->CRH = 0x44444444U;
         RCC->CR = RCC_CR_HSION | RCC_CR_HSIRDY;
-        SPI2->I2SPR = 2U;
+        SPI2->I2SPR = SPI3->I2SPR = 2U;
         slots[0].data = reinterpret_cast<uint8_t*>(sram);
         slots[0].capacity = 8U;
         ASSERT_EQ(NX_SUCCESS, nx_stream_initialize(&stream, slots, 1U));
@@ -104,25 +130,26 @@ class F103I2s2 : public testing::Test {
     }
 
     void Prepare() {
-        ASSERT_EQ(NX_SUCCESS, nx_stm32f1_i2s2_prepare(&owner, &config));
+        ASSERT_EQ(NX_SUCCESS, nx_stm32f1_i2s_tx_prepare(&owner, &config));
     }
 
     void Start() {
         ASSERT_EQ(NX_SUCCESS, nx_audio_port_submit(&face, &request));
         EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&request.base));
-        EXPECT_EQ(4U, DMA1_Channel5->CNDTR);
-        EXPECT_EQ(sram, DMA1_Channel5->CMAR);
-        EXPECT_EQ(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&SPI2->DR)),
-                  DMA1_Channel5->CPAR);
+        EXPECT_EQ(4U, lane()->CNDTR);
+        EXPECT_EQ(sram, lane()->CMAR);
+        EXPECT_EQ(
+            static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&spi()->DR)),
+            lane()->CPAR);
         EXPECT_EQ(1U, enables);
     }
 
     void Signal(uint32_t status) {
-        if ((status & DMA_ISR_TCIF5) != 0U)
-            DMA1_Channel5->CNDTR = 0U;
-        *const_cast<volatile uint32_t*>(&DMA1->ISR) |= status;
+        if ((status & (DMA_ISR_TCIF1 << lane_event_shift())) != 0U)
+            lane()->CNDTR = 0U;
+        *const_cast<volatile uint32_t*>(&dma()->ISR) |= status;
         dma_irq.active = true;
-        nx_stm32f1_i2s2_irq(&owner);
+        nx_stm32f1_i2s_tx_irq(&owner);
         dma_irq.active = false;
     }
 
@@ -140,41 +167,52 @@ class F103I2s2 : public testing::Test {
 } /* namespace */
 
 extern "C" void nx_i2s2_model_write(volatile uint32_t* reg, uint32_t value) {
-    if (reg == &DMA1->IFCR) {
-        constexpr uint32_t lane =
-            DMA_IFCR_CTCIF5 | DMA_IFCR_CHTIF5 | DMA_IFCR_CTEIF5;
-        EXPECT_EQ(0U, value & ~lane);
-        *const_cast<volatile uint32_t*>(&DMA1->ISR) &= ~value;
+    if (reg == &AFIO->MAPR) {
+        EXPECT_TRUE(use_i2s3);
+        EXPECT_NE(0U, RCC->APB2ENR & RCC_APB2ENR_AFIOEN);
+        swj_command = value & AFIO_MAPR_SWJ_CFG;
+        /* MAPR always supplies an unrelated, undefined SWJ_CFG read value. */
+        *reg = (value & ~static_cast<uint32_t>(AFIO_MAPR_SWJ_CFG)) |
+               AFIO_MAPR_SWJ_CFG;
         return;
     }
-    if (reg == &DMA1_Channel5->CCR && (DMA1_Channel5->CCR & DMA_CCR_EN) != 0U &&
+    if (reg == &dma()->IFCR) {
+        const uint32_t ack =
+            (DMA_IFCR_CTCIF1 | DMA_IFCR_CHTIF1 | DMA_IFCR_CTEIF1)
+            << lane_event_shift();
+        EXPECT_EQ(0U, value & ~ack);
+        *const_cast<volatile uint32_t*>(&dma()->ISR) &= ~value;
+        return;
+    }
+    if (reg == &lane()->CCR && (lane()->CCR & DMA_CCR_EN) != 0U &&
         (value & DMA_CCR_EN) == 0U) {
-        EXPECT_EQ(0U, SPI2->CR2 & SPI_CR2_TXDMAEN);
+        EXPECT_EQ(0U, spi()->CR2 & SPI_CR2_TXDMAEN);
         if (refuse_dma_stop)
             return;
         if (late_dma_error)
-            *const_cast<volatile uint32_t*>(&DMA1->ISR) |= DMA_ISR_TEIF5;
+            *const_cast<volatile uint32_t*>(&dma()->ISR) |=
+                static_cast<uint32_t>(DMA_ISR_TEIF1) << lane_event_shift();
     }
-    if (reg == &DMA1_Channel5->CMAR && value == 0U && refuse_address_clear)
+    if (reg == &lane()->CMAR && value == 0U && refuse_address_clear)
         return;
-    if (reg == &SPI2->I2SCFGR) {
-        const bool was_enabled = (SPI2->I2SCFGR & SPI_I2SCFGR_I2SE) != 0U;
+    if (reg == &spi()->I2SCFGR) {
+        const bool was_enabled = (spi()->I2SCFGR & SPI_I2SCFGR_I2SE) != 0U;
         const bool enabled = (value & SPI_I2SCFGR_I2SE) != 0U;
         if (!was_enabled && enabled) {
             EXPECT_EQ(SPI_I2SCFGR_I2SMOD | SPI_I2SCFGR_I2SCFG_1,
                       value & ~SPI_I2SCFGR_I2SE);
-            EXPECT_NE(0U, SPI2->CR2 & SPI_CR2_TXDMAEN);
+            EXPECT_NE(0U, spi()->CR2 & SPI_CR2_TXDMAEN);
             EXPECT_EQ(DMA_CCR_PSIZE_0 | DMA_CCR_MSIZE_0,
-                      DMA1_Channel5->CCR & (DMA_CCR_PSIZE | DMA_CCR_MSIZE));
-            EXPECT_NE(0U, DMA1_Channel5->CCR & DMA_CCR_EN);
+                      lane()->CCR & (DMA_CCR_PSIZE | DMA_CCR_MSIZE));
+            EXPECT_NE(0U, lane()->CCR & DMA_CCR_EN);
             EXPECT_TRUE(dma_irq.enabled);
             ++enables;
-            SPI2->SR = SPI_SR_BSY;
+            spi()->SR = SPI_SR_BSY;
         } else if (was_enabled && !enabled) {
-            EXPECT_EQ(SPI_SR_TXE, SPI2->SR & (SPI_SR_TXE | SPI_SR_BSY));
-            EXPECT_EQ(0U, DMA1_Channel5->CCR & DMA_CCR_EN);
+            EXPECT_EQ(SPI_SR_TXE, spi()->SR & (SPI_SR_TXE | SPI_SR_BSY));
+            EXPECT_EQ(0U, lane()->CCR & DMA_CCR_EN);
             ++disables;
-            SPI2->SR = 0U;
+            spi()->SR = 0U;
         }
     }
     *reg = value;
@@ -216,9 +254,48 @@ extern "C" nx_time_us_t nx_time_now_us(void) {
     return now;
 }
 
+TEST_F(F103I2s2, I2s3UsesDma2WithoutDisturbingOtherLanesOrDebugPads) {
+    use_i2s3 = true;
+    config.route = NX_STM32F1_I2S_TX_I2S3;
+    config.ws_pad = &ws_pad;
+    constexpr uint32_t remaps = AFIO_MAPR_TIM3_REMAP_PARTIALREMAP;
+    constexpr uint32_t debug_pads = UINT32_C(0x0FF00000);
+    constexpr uint32_t debug_settings = UINT32_C(0x06500000);
+    GPIOA->CRH = debug_settings | UINT32_C(0x40444444);
+    const uint32_t original_a = GPIOA->CRH;
+    const uint32_t original_b = GPIOB->CRL;
+    AFIO->MAPR = remaps | AFIO_MAPR_SWJ_CFG;
+    RCC->AHBENR = RCC_AHBENR_DMA1EN | RCC_AHBENR_DMA2EN;
+    *const_cast<volatile uint32_t*>(&DMA2->ISR) = DMA_ISR_TCIF1;
+    DMA1_Channel5->CCR = DMA_CCR_EN;
+    ASSERT_NO_FATAL_FAILURE(Prepare());
+    EXPECT_EQ(swj_command, AFIO_MAPR_SWJ_CFG_JTAGDISABLE);
+    EXPECT_EQ(AFIO->MAPR & ~static_cast<uint32_t>(AFIO_MAPR_SWJ_CFG), remaps);
+    EXPECT_EQ(GPIOA->CRH & debug_pads, debug_settings);
+    EXPECT_EQ(GPIOA->CRH >> 28U, 0xBU);
+    EXPECT_EQ(GPIOB->CRL & UINT32_C(0x00F0F000), UINT32_C(0x00B0B000));
+    EXPECT_EQ(RCC->APB1ENR, RCC_APB1ENR_SPI3EN);
+    ASSERT_NO_FATAL_FAILURE(Start());
+    Signal(DMA_ISR_TCIF2);
+    EXPECT_EQ(NX_ERROR_BUSY, nx_audio_port_service(&face));
+    EXPECT_NE(nullptr, loan.identity);
+    SPI3->SR = SPI_SR_TXE;
+    EXPECT_EQ(NX_SUCCESS, nx_audio_port_service(&face));
+    Settled(NX_SUCCESS, 8U);
+    EXPECT_EQ(DMA_ISR_TCIF1, DMA2->ISR);
+    EXPECT_EQ(0U, DMA2_Channel2->CPAR | DMA2_Channel2->CMAR);
+    EXPECT_EQ(DMA_CCR_EN, DMA1_Channel5->CCR);
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_i2s_tx_close(&owner));
+    EXPECT_EQ(0U, RCC->APB1ENR | RCC->APB2ENR);
+    EXPECT_EQ(RCC_AHBENR_DMA1EN | RCC_AHBENR_DMA2EN, RCC->AHBENR);
+    EXPECT_EQ(GPIOA->CRH, original_a);
+    EXPECT_EQ(GPIOB->CRL, original_b);
+    EXPECT_EQ(swj_command, AFIO_MAPR_SWJ_CFG_JTAGDISABLE);
+}
+
 TEST_F(F103I2s2, RejectsWrongStaticRateBeforeAnyEffects) {
     config.rate.numerator_hz = 16000U;
-    EXPECT_EQ(NX_ERROR_INVALID, nx_stm32f1_i2s2_admit(&owner, &config));
+    EXPECT_EQ(NX_ERROR_INVALID, nx_stm32f1_i2s_tx_admit(&owner, &config));
     EXPECT_EQ(0U, RCC->APB1ENR & RCC_APB1ENR_SPI2EN);
     EXPECT_EQ(0U, RCC->AHBENR & RCC_AHBENR_DMA1EN);
     config.rate = {15625U, 1U};
@@ -249,7 +326,7 @@ TEST_F(F103I2s2, KeepsTheLoanUntilWireAndDmaAddressBothRetire) {
     Settled(NX_SUCCESS, 8U);
     EXPECT_EQ(0U, DMA1_Channel5->CMAR);
     EXPECT_EQ(0U, DMA1_Channel5->CPAR);
-    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_i2s2_close(&owner));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_i2s_tx_close(&owner));
     EXPECT_EQ(7U, dma_irq.priority);
     EXPECT_EQ(0x44444444U, GPIOB->CRH);
 }
@@ -284,7 +361,7 @@ TEST_F(F103I2s2, LateTransferErrorCannotReportSuccess) {
 
 TEST_F(F103I2s2, RejectsForeignControllerAndUnreadableLoan) {
     RCC->APB1ENR |= RCC_APB1ENR_SPI2EN;
-    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_i2s2_prepare(&owner, &config));
+    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_i2s_tx_prepare(&owner, &config));
     RCC->APB1ENR &= ~static_cast<uint32_t>(RCC_APB1ENR_SPI2EN);
     Prepare();
     region.permissions = NX_DMA_MEMORY_WRITE;

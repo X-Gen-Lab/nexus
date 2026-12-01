@@ -25,6 +25,7 @@ typedef struct {
     nx_irq_policy_t irq_policy;
     uint8_t priority;
     bool mii;
+    bool checksum_offload;
     uint8_t address[6];
 } nx_stm32f1_eth_config_t;
 

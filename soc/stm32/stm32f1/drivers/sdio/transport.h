@@ -44,6 +44,11 @@ typedef struct {
     bool dma_gate_owned;
     bool dma_armed;
 #endif
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+    uint8_t previous_priority;
+    bool irq_owned;
+    volatile bool data_irq_seen;
+#endif
 } nx_stm32f1_sdio_t;
 
 /** \brief Acquire a reset host and start its 1-bit identification clock.
@@ -150,6 +155,16 @@ nx_result_t nx_stm32f1_sdio_close(nx_stm32f1_sdio_t* host,
 nx_result_t nx_stm32f1_sdio_dma_prepare(nx_stm32f1_sdio_t* host,
                                         nx_stm32f1_sdio_dma_mode_t mode);
 nx_result_t nx_stm32f1_sdio_dma_release(nx_stm32f1_sdio_t* host);
+#endif
+
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+/** \brief Lease only the SDIO data vector with no source enabled. */
+nx_result_t nx_stm32f1_sdio_data_irq_prepare(nx_stm32f1_sdio_t* host,
+                                             uint8_t priority);
+/** \brief Return the vector priority after source and pending withdrawal. */
+nx_result_t nx_stm32f1_sdio_data_irq_release(nx_stm32f1_sdio_t* host);
+/** \brief Latch a data event without clearing the final completion facts. */
+void nx_stm32f1_sdio_data_irq(nx_stm32f1_sdio_t* host);
 #endif
 
 #if defined(NX_STM32F1_SDIO_4BIT)

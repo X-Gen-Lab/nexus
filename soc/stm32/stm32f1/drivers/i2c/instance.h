@@ -26,6 +26,7 @@ typedef struct {
 } nx_stm32f1_i2c_endpoint_t;
 
 extern const nx_i2c_ops_t nx_stm32f1_i2c_ops;
+extern const nx_i2c_ops_t nx_stm32f1_i2c_exclusive_ops;
 extern const nx_i2c_endpoint_ops_t nx_stm32f1_i2c_endpoint_ops;
 
 /** \brief Verify the owned PB6 pad drives SCL low during a receive window. */

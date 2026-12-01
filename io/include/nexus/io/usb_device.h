@@ -129,8 +129,8 @@ nx_result_t nx_usb_out_prepare(nx_usb_request_t* request, uint8_t* bytes,
  * \return Success means ACCEPTED; fourth-party buffers are not copied early.
  * \note One privileged task executor, IRQ masks clear. IN FIFO writes do not
  *       prove host ACK. OUT overrun drains all packet words without overflow.
- *       Selected F407 ISO packets require a remaining Core deadline at most
- *       one second, observed ULPI speed and exactly one transaction. Hardware
+ *       Selected DWC ISO packets require a remaining Core deadline at most
+ *       one second, an observed bus speed and exactly one transaction. Hardware
  *       selects next frame/microframe parity; it does not implement interval
  *       scheduling, retries or receive acknowledgment. An incomplete ISO
  *       opportunity settles IO only after source/FIFO/AHB withdrawal. Long

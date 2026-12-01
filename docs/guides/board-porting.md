@@ -16,6 +16,10 @@ source_language: zh_CN
 引脚与有效电平。先接一个状态输出和一个串口；未观测的修订、桥接与电气条件保持
 未知。晶振值不能自动合成新的 PLL、Flash latency 或外设内核时钟方案。
 
+SoC 路线的 `requires` 可以限定板级条件。Board 的对应 binding 应声明同一条件，
+产品通过 `[hardware]` 明确选择。例如 I²C 模拟滤波器恢复要求带外部上拉的单控制器
+总线，I²S3 复用 JTAG 引脚要求 SWD-only。配置验证选择与声明的一致性。
+
 公共可复用 Board 位于 `boards/`，私有 PCB 包由产品仓库维护。普通包只需
 `board.json` 和简短 README；无法由现有数据表达的电气行为才增加受限的 C hook。
 
