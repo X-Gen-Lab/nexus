@@ -293,7 +293,7 @@ static nx_result_t frame_view(const nx_stm32f1_i2s_tx_t* state,
         plane->row_bytes == 0U || plane->row_bytes != plane->stride ||
         plane->rows == 0U || plane->rows > SIZE_MAX / plane->row_bytes ||
         plane->rows * plane->row_bytes != bytes || bytes % 4U != 0U ||
-        bytes > 2U * UINT16_MAX || loan->identity != loan)
+        bytes > (size_t)2U * UINT16_MAX || loan->identity != loan)
         return NX_ERROR_INVALID;
     const nx_result_t result = nx_frame_dma_view(
         loan, 0U, 0U, 0U, plane->row_bytes, plane->rows, view);

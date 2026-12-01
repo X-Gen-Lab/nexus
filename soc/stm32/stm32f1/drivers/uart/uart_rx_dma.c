@@ -182,7 +182,7 @@ static bool readable_half(uint32_t event) {
         event == UART_DMA_RX_HT
             ? remaining != 0U && remaining <= NX_STM32F1_UART_DMA_HALF_BYTES
             : remaining > NX_STM32F1_UART_DMA_HALF_BYTES &&
-                  remaining <= 2U * NX_STM32F1_UART_DMA_HALF_BYTES;
+                  remaining <= (size_t)2U * NX_STM32F1_UART_DMA_HALF_BYTES;
     return phase &&
            (NX_STM32F1_UART_STATUS(UART_DMA_PORT) & UART_ERRORS) == 0U &&
            (UART_DMA_ENGINE->ISR & DMA_EVENTS) == event;

@@ -226,7 +226,7 @@ static nx_result_t receive_buffer(const nx_stm32f1_i2s2_rx_t* state,
         plane->row_bytes == 0U || plane->row_bytes != plane->stride ||
         plane->rows == 0U || plane->rows > SIZE_MAX / plane->row_bytes ||
         plane->rows * plane->row_bytes != bytes || bytes % 4U != 0U ||
-        bytes > 2U * UINT16_MAX || slot->capacity < bytes ||
+        bytes > (size_t)2U * UINT16_MAX || slot->capacity < bytes ||
         !span(state, slot->data, bytes, 2U) ||
         !disjoint_request(request, slot->data, bytes))
         return NX_ERROR_INVALID;
