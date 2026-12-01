@@ -8,9 +8,8 @@ source_language: en
 (docs-development-workflow)=
 # Develop with TDD and normal commit gates
 
-This workflow preserves current C11 architecture, formatting and explicit evidence.
-Codex owns platform maintenance; independent agents review high-risk changes.
-No fictitious personnel or local file can establish GitHub branch protection.
+Use this workflow to develop a change, review its contract and qualify the
+exact source tree before delivery.
 
 ## Install and check tools
 
@@ -96,6 +95,19 @@ its real result. Local execution does not establish a GitHub Actions status,
 server branch rule, software release or physical HIL result.
 
 ## Keep feedback fast and evidence complete
+
+Handle routine work in one session. For a change to a public interface,
+ownership, IRQ/DMA, clock or recovery, agree on the invariants and acceptance
+cases before implementation. Give an independent reviewer the contract, exact
+diff and evidence without the implementation discussion. Use scripts for
+repeatable builds, tests and report collection.
+
+Give each parallel task a fixed baseline, clear file ownership and a separate
+build directory. Use a fixed source snapshot with pinned dependencies when an
+audit checks the whole tree. Finish focused checks before freezing the integrated
+tree for final acceptance. A handoff records the base and resulting diff, the
+contract and work scope, the actual RED/GREEN commands and results, and any
+remaining risk or missing evidence. Link to original reports and logs.
 
 Use a focused development run for the behavior being changed, then execute the
 normal complete acceptance gates for the final source. Discover the maintained

@@ -266,11 +266,15 @@ class WorkflowContracts(unittest.TestCase):
                           Loader=yaml.BaseLoader)
         steps = setup['runs']['steps']
         commands = '\n'.join(step.get('run', '') for step in steps)
-        self.assertIn('install_dev_tools.py --skip-hooks --locked-linux', commands)
+        self.assertIn('install_dev_tools.py --skip-hooks --locked-linux --skip-actionlint', commands)
         self.assertNotIn('pip install', commands)
         self.assertEqual(steps[0]['with']['cache'], 'pip')
         self.assertEqual(steps[0]['with']['cache-dependency-path'],
                          'dependencies/python-tools-linux-cp311.txt')
+        tool_commands = '\n'.join(step.get('run', '') for step in
+                                  workflow('enterprise-tools.yml')['jobs']['tooling']['steps'])
+        self.assertLess(tool_commands.index('dependencies.py actionlint-prepare'),
+                        tool_commands.index('run_tool_tests.py --suite ci'))
 
 
     def test_docs_validation_has_no_deployment_permissions(self):
@@ -534,6 +538,8 @@ class WorkflowContracts(unittest.TestCase):
         steps = document['jobs']['commit-style']['steps']
         commands = '\n'.join(step.get('run', '') for step in steps)
         self.assertIn('-r dependencies/workflow-tools.txt', commands)
+        self.assertIn('install_dev_tools.py --skip-hooks', commands)
+        self.assertNotIn('--skip-actionlint', commands)
         self.assertIn('scripts/ci/lint_workflows.py --staged', commands)
         self.assertEqual(document['permissions'], {'contents': 'read'})
 

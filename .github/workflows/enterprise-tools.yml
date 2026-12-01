@@ -60,8 +60,12 @@ jobs:
               output.write(f"CC={directory / 'gcc'}\n")
               output.write(f"CXX={directory / 'g++'}\n")
           PY
-      - name: Prepare commit-hook environments before offline tests
-        run: .venv/bin/python -I -m pre_commit install-hooks
+      - name: Prepare workflow lint and commit-hook environments for tool tests
+        run: |
+          .venv/bin/python tools/dev/dependencies.py actionlint-prepare \
+            --root "$GITHUB_WORKSPACE" --install-dir "$GITHUB_WORKSPACE/.venv/nexus-actionlint" \
+            --cache "$GITHUB_WORKSPACE/build/cache/downloads"
+          .venv/bin/python -I -m pre_commit install-hooks
       - name: Use the installed CLI tools for real consumer builds
         run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - name: Prepare the actual compiler and generated inputs for tool fixtures

@@ -142,8 +142,12 @@ def main(arguments=None):
     parser.add_argument("--skip-hooks", action="store_true", help="install/verify tools without Git hooks (CI)")
     parser.add_argument("--locked-linux", action="store_true",
                         help="install the complete hash-locked Linux x86-64 tool closure")
+    parser.add_argument("--skip-actionlint", action="store_true",
+                        help="omit actionlint preparation for jobs without workflow lint")
     args = parser.parse_args(arguments)
     try:
+        if args.skip_actionlint and not args.skip_hooks:
+            raise InstallError("--skip-actionlint requires --skip-hooks")
         if sys.version_info < (3, 11):
             raise InstallError("Development tool installation requires Python >=3.11")
         root = ROOT.resolve()
@@ -178,11 +182,12 @@ def main(arguments=None):
         if mismatches:
             raise InstallError("Installed tools do not match lock: " + "; ".join(mismatches))
         verify_tools(python, formatter, pins, root)
-        run([
-            python, root / "tools/dev/dependencies.py", "actionlint-prepare",
-            "--root", root, "--install-dir", directory / "nexus-actionlint",
-            "--cache", root / "build/cache/downloads",
-        ], root)
+        if not args.skip_actionlint:
+            run([
+                python, root / "tools/dev/dependencies.py", "actionlint-prepare",
+                "--root", root, "--install-dir", directory / "nexus-actionlint",
+                "--cache", root / "build/cache/downloads",
+            ], root)
         if not args.skip_hooks:
             run([
                 python, "-I", "-m", "pre_commit", "install", "--install-hooks",
@@ -192,7 +197,8 @@ def main(arguments=None):
         else:
             print("Git hook installation skipped.")
         print(f"Development tools verified in {directory}.")
-        print("Run this .venv's Python with -m pre_commit run --all-files; see --help for activation.")
+        if not args.skip_actionlint:
+            print("Run this .venv's Python with -m pre_commit run --all-files; see --help for activation.")
         return 0
     except (InstallError, OSError, subprocess.CalledProcessError, UnicodeError) as error:
         print(f"Development tool setup failed: {error}", file=sys.stderr)
