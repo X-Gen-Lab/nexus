@@ -19,132 +19,14 @@
         "ops": "nx_stm32f1_i2s_tx_ops",
         "declarations": [
           {
-            "role": "ws_pad",
-            "type": "nx_stm32f1_pads_t",
-            "const": false,
-            "enabled": {
-              "source": "item.controller",
-              "values": {"I2S2": false, "I2S3": true}
-            }
-          },
-          {
-            "role": "dma_regions",
-            "type": "nx_dma_memory_region_t",
-            "const": true,
-            "value": {
-              "map": {
-                "source": "selected.readable_regions",
-                "limit": 16,
-                "value": {
-                  "record": [
-                    [
-                      "begin",
-                      {
-                        "source": "entry.begin"
-                      }
-                    ],
-                    [
-                      "size",
-                      {
-                        "source": "entry.size"
-                      }
-                    ],
-                    [
-                      "permissions",
-                      {
-                        "source": "entry.permissions",
-                        "as": "static"
-                      }
-                    ]
-                  ]
-                }
-              }
-            },
-            "count": {
-              "length": "selected.readable_regions",
-              "limit": 16
-            }
+            "use": "f1-i2s-tx-wiring"
           },
           {
             "role": "config",
             "type": "nx_stm32f1_i2s_tx_config_t",
             "const": true,
             "value": {
-              "record": [
-                [
-                  "regions",
-                  {
-                    "ref": "dma_regions",
-                    "as": "symbol"
-                  }
-                ],
-                [
-                  "region_count",
-                  {
-                    "length": "selected.readable_regions",
-                    "limit": 16
-                  }
-                ],
-                [
-                  "rate",
-                  {
-                    "record": [
-                      [
-                        "numerator_hz",
-                        {
-                          "source": "item.options.rate_numerator",
-                          "as": "u64"
-                        }
-                      ],
-                      [
-                        "denominator",
-                        {
-                          "source": "item.options.rate_denominator",
-                          "as": "u64"
-                        }
-                      ]
-                    ]
-                  }
-                ],
-                [
-                  "divider",
-                  {
-                    "source": "item.options.divider"
-                  }
-                ],
-                [
-                  "odd",
-                  {
-                    "source": "item.options.odd"
-                  }
-                ],
-                [
-                  "priority",
-                  {
-                    "source": "item.options.irq.priority"
-                  }
-                ],
-                [
-                  "route",
-                  {
-                    "source": "item.controller",
-                    "values": {
-                      "I2S2": {"symbol": "NX_STM32F1_I2S_TX_I2S2"},
-                      "I2S3": {"symbol": "NX_STM32F1_I2S_TX_I2S3"}
-                    }
-                  }
-                ],
-                [
-                  "ws_pad",
-                  {
-                    "source": "item.controller",
-                    "values": {
-                      "I2S2": null,
-                      "I2S3": {"ref": "ws_pad", "as": "address"}
-                    }
-                  }
-                ]
-              ]
+              "use": "f1-i2s-tx-config"
             }
           }
         ],
@@ -211,6 +93,259 @@
         ],
         "retain_on_failed_init": true
       }
+    },
+    {
+      "kind": "audio",
+      "controllers": [
+        "I2S3"
+      ],
+      "modes": [
+        "master-tx-blocks"
+      ],
+      "implementation": "i2s_tx",
+      "headers": [
+        "drivers/audio/i2s_tx.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_i2s_tx_blocks_t",
+        "ops": "nx_stm32f1_i2s_tx_blocks_ops",
+        "declarations": [
+          {
+            "use": "f1-i2s-tx-wiring"
+          },
+          {
+            "role": "config",
+            "type": "nx_stm32f1_i2s_tx_blocks_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "transmitter",
+                  {
+                    "use": "f1-i2s-tx-config"
+                  }
+                ],
+                [
+                  "max_sample_rate_hz",
+                  {
+                    "source": "item.options.max_sample_rate_hz"
+                  }
+                ],
+                [
+                  "max_service_gap_us",
+                  {
+                    "source": "item.options.max_service_gap_us"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_stm32f1_i2s_tx_blocks_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "config",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_stm32f1_i2s_tx_blocks_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_i2s_tx_blocks_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "name": {
+              "source": "selected.dma_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_stm32f1_i2s_tx_blocks_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ],
+        "retain_on_failed_init": true
+      }
     }
-  ]
+  ],
+  "static_fragments": {
+    "declarations": {
+      "f1-i2s-tx-wiring": [
+        {
+          "role": "ws_pad",
+          "type": "nx_stm32f1_pads_t",
+          "const": false,
+          "enabled": {
+            "source": "item.controller",
+            "values": {
+              "I2S2": false,
+              "I2S3": true
+            }
+          }
+        },
+        {
+          "role": "dma_regions",
+          "type": "nx_dma_memory_region_t",
+          "const": true,
+          "value": {
+            "map": {
+              "source": "selected.readable_regions",
+              "limit": 16,
+              "value": {
+                "record": [
+                  [
+                    "begin",
+                    {
+                      "source": "entry.begin"
+                    }
+                  ],
+                  [
+                    "size",
+                    {
+                      "source": "entry.size"
+                    }
+                  ],
+                  [
+                    "permissions",
+                    {
+                      "source": "entry.permissions",
+                      "as": "static"
+                    }
+                  ]
+                ]
+              }
+            }
+          },
+          "count": {
+            "length": "selected.readable_regions",
+            "limit": 16
+          }
+        }
+      ]
+    },
+    "values": {
+      "f1-i2s-tx-config": {
+        "record": [
+          [
+            "regions",
+            {
+              "ref": "dma_regions",
+              "as": "symbol"
+            }
+          ],
+          [
+            "region_count",
+            {
+              "length": "selected.readable_regions",
+              "limit": 16
+            }
+          ],
+          [
+            "rate",
+            {
+              "record": [
+                [
+                  "numerator_hz",
+                  {
+                    "source": "item.options.rate_numerator",
+                    "as": "u64"
+                  }
+                ],
+                [
+                  "denominator",
+                  {
+                    "source": "item.options.rate_denominator",
+                    "as": "u64"
+                  }
+                ]
+              ]
+            }
+          ],
+          [
+            "divider",
+            {
+              "source": "item.options.divider"
+            }
+          ],
+          [
+            "odd",
+            {
+              "source": "item.options.odd"
+            }
+          ],
+          [
+            "priority",
+            {
+              "source": "item.options.irq.priority"
+            }
+          ],
+          [
+            "route",
+            {
+              "source": "item.controller",
+              "values": {
+                "I2S2": {
+                  "symbol": "NX_STM32F1_I2S_TX_I2S2"
+                },
+                "I2S3": {
+                  "symbol": "NX_STM32F1_I2S_TX_I2S3"
+                }
+              }
+            }
+          ],
+          [
+            "ws_pad",
+            {
+              "source": "item.controller",
+              "values": {
+                "I2S2": null,
+                "I2S3": {
+                  "ref": "ws_pad",
+                  "as": "address"
+                }
+              }
+            }
+          ]
+        ]
+      }
+    }
+  }
 }

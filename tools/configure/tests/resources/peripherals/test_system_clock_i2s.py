@@ -222,3 +222,46 @@ class FixedSystemClockI2sAssemblyTests(unittest.TestCase):
                     with self.assertRaisesRegex(configure.ConfigurationError,
                                                 "sample rate|ppm"):
                         configure.resolve_ir(assembly)
+
+    def test_staged_i2s3_transmit_reserves_the_dma_lane_and_copy_window(self):
+        from pathlib import Path
+        import tempfile
+
+        from tools.configure import configure, selected_contracts
+
+        fixture = configure.ROOT / "tests/integration/assemblies/stm32f1_i2s2"
+        reference = fixture / "f103ze-i2s3-tx-blocks.toml"
+        ir = configure.resolve_ir(reference)
+        audio, = ir.controllers
+        self.assertEqual((audio.controller, audio.mode, audio.dma),
+                         ("I2S3", "master-tx-blocks", ("DMA2:channel2",)))
+        cap, = selected_contracts.for_configuration(ir)
+        self.assertTrue({"TX_DMA", "BLOCK_STREAM"}.issubset(cap.features))
+        self.assertEqual((cap.continuity, cap.unit, cap.unit_bytes,
+                          cap.max_transfer_units, cap.word_bits),
+                         ("circular_staging", "frames", 4, 16, (16,)))
+        self.assertFalse(cap.physical_qualified)
+        source = reference.read_text().replace(
+            'board_package = "i2s3-board"',
+            f'board_package = "{fixture / "i2s3-board"}"')
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "generated"
+            output.mkdir()
+            configure.generate(ir, output)
+            bindings = (output / "bindings.c").read_text()
+            self.assertIn("nx_stm32f1_i2s_tx_blocks_irq(&s_nx_port_sound);",
+                          bindings)
+            path = Path(directory) / "tx-blocks.toml"
+            for before, after, reason in (
+                    ("max_sample_rate_hz = 16100", "max_sample_rate_hz = 16015",
+                     "fastest sample rate"),
+                    ("max_service_gap_us = 400", "max_service_gap_us = 466",
+                     "service gap"),
+                    ("max_service_gap_us = 400\n", "", "service gap"),
+                    ('debug_port = "swd-only"', 'debug_port = "full-swj"',
+                     "hardware requirement")):
+                with self.subTest(after=after):
+                    self.assertIn(before, source)
+                    path.write_text(source.replace(before, after), encoding="utf-8")
+                    with self.assertRaisesRegex(configure.ConfigurationError, reason):
+                        configure.resolve_ir(path)

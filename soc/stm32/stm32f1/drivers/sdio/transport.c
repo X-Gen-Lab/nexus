@@ -55,7 +55,7 @@ enum {
     (SDIO_DCTRL_DTEN | SDIO_DCTRL_DTDIR | (9U << SDIO_DCTRL_DBLOCKSIZE_Pos))
 #define TX_CONTROL (SDIO_DCTRL_DTEN | (9U << SDIO_DCTRL_DBLOCKSIZE_Pos))
 
-#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
 #define DATA_IRQ_FLAGS ((uint32_t)(DATA_ERRORS | SDIO_STA_DBCKEND))
 _Static_assert(SDIO_IRQn == 49, "Reviewed F103ZE SDIO vector");
 _Static_assert(DATA_IRQ_FLAGS == (SDIO_MASK_DCRCFAILIE | SDIO_MASK_DTIMEOUTIE |
@@ -138,7 +138,7 @@ static bool host_idle(void) {
     return (SDIO->STA & HOST_ACTIVE) == 0U;
 }
 
-#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
 nx_result_t nx_stm32f1_sdio_data_irq_prepare(nx_stm32f1_sdio_t* host,
                                              uint8_t priority) {
     if (priority >= (1U << __NVIC_PRIO_BITS))
@@ -427,7 +427,8 @@ static bool dma_arm(nx_stm32f1_sdio_t* host, const void* data,
 }
 
 /** \brief Observe the DMA lane and the independent SDIO block boundary. */
-static nx_result_t dma_progress(uint32_t active) {
+static nx_result_t dma_progress(const nx_stm32f1_sdio_t* host,
+                                uint32_t active) {
     if (!dma_clocked())
         return NX_ERROR_IO;
     const uint32_t status = SDIO->STA;
@@ -437,16 +438,24 @@ static nx_result_t dma_progress(uint32_t active) {
     if ((status & DATA_ERRORS) != 0U || (dma & DMA_ISR_TEIF4) != 0U)
         return NX_ERROR_IO;
     const uint32_t complete = SDIO_STA_DATAEND | SDIO_STA_DBCKEND;
-    return (status & (complete | active)) == complete && SDIO->DCOUNT == 0U &&
-                   (dma & DMA_ISR_TCIF4) != 0U && DMA2_Channel4->CNDTR == 0U
-               ? NX_SUCCESS
-               : NX_ERROR_BUSY;
+    if ((status & (complete | active)) != complete || SDIO->DCOUNT != 0U ||
+        (dma & DMA_ISR_TCIF4) == 0U || DMA2_Channel4->CNDTR != 0U)
+        return NX_ERROR_BUSY;
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
+    /* A DMA fault can terminate before the SDIO vector. Gate only success. */
+    if (host->irq_owned && !host->data_irq_seen)
+        return NX_ERROR_BUSY;
+#else
+    (void)host;
+#endif
+    return NX_SUCCESS;
 }
 
 #if defined(NX_STM32F1_SDIO_RX_DMA) || defined(NX_STM32F1_SDIO_TX_DMA)
-static nx_result_t dma_complete(sdio_budget_t* budget, uint32_t active) {
+static nx_result_t dma_complete(const nx_stm32f1_sdio_t* host,
+                                sdio_budget_t* budget, uint32_t active) {
     while (budget_step(budget)) {
-        const nx_result_t result = dma_progress(active);
+        const nx_result_t result = dma_progress(host, active);
         if (result != NX_ERROR_BUSY)
             return result;
     }
@@ -477,7 +486,7 @@ static bool dma_disarm(nx_stm32f1_sdio_t* host, bool completed) {
 #endif
 
 static nx_result_t finish_data(nx_stm32f1_sdio_t* host, sdio_budget_t* budget) {
-#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
     if (!data_irq_stop(host))
         return NX_ERROR_IO;
 #endif
@@ -588,12 +597,8 @@ nx_result_t nx_stm32f1_sdio_function_read_step(nx_stm32f1_sdio_t* host,
     if (host->dma_mode == NX_STM32F1_SDIO_DMA_READ) {
         if (!host->dma_armed)
             return NX_ERROR_IO;
-        const nx_result_t result = dma_progress(HOST_ACTIVE | SDIO_STA_RXDAVL);
-#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
-        /* A DMA fault alone can terminate the transfer before the SDIO IRQ. */
-        if (result == NX_SUCCESS && host->irq_owned && !host->data_irq_seen)
-            return NX_ERROR_BUSY;
-#endif
+        const nx_result_t result =
+            dma_progress(host, HOST_ACTIVE | SDIO_STA_RXDAVL);
         sdio_budget_t budget = {deadline, POLL_LIMIT};
         return result == NX_SUCCESS ? finish_data(host, &budget) : result;
     }
@@ -772,6 +777,10 @@ static nx_result_t read_data(nx_stm32f1_sdio_t* host, uint8_t index,
     if (SDIO->DCTRL != control)
         return NX_ERROR_IO;
 
+#if defined(NX_STM32F1_SDIO_DATA_IRQ) && defined(NX_STM32F1_SDIO_RX_DMA)
+    if (host->dma_armed && host->irq_owned && !data_irq_start(host))
+        return NX_ERROR_IO;
+#endif
     nx_stm32f1_sdio_reply_t reply;
     result = command(index, argument, NX_STM32F1_SDIO_SHORT, &reply, &budget);
     if (result != NX_SUCCESS)
@@ -780,7 +789,7 @@ static nx_result_t read_data(nx_stm32f1_sdio_t* host, uint8_t index,
         return NX_ERROR_IO;
 #if defined(NX_STM32F1_SDIO_RX_DMA)
     if (host->dma_mode == NX_STM32F1_SDIO_DMA_READ)
-        result = dma_complete(&budget, SDIO_STA_RXACT | SDIO_STA_RXDAVL);
+        result = dma_complete(host, &budget, SDIO_STA_RXACT | SDIO_STA_RXDAVL);
     else
 #endif
         result = receive_words(data, &budget);
@@ -878,6 +887,10 @@ nx_result_t nx_stm32f1_sdio_write_sector(nx_stm32f1_sdio_t* host,
             !dma_arm(host, data, DMA_CCR_DIR))
             return NX_ERROR_IO;
         control |= SDIO_DCTRL_DMAEN;
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
+        if (host->irq_owned && !data_irq_start(host))
+            return NX_ERROR_IO;
+#endif
     }
 #endif
     /* The accepted CMD24 and an armed channel precede the DMA requests. */
@@ -887,7 +900,7 @@ nx_result_t nx_stm32f1_sdio_write_sector(nx_stm32f1_sdio_t* host,
         return NX_ERROR_IO;
 #if defined(NX_STM32F1_SDIO_TX_DMA)
     if (dma)
-        result = dma_complete(&budget, SDIO_STA_TXACT | SDIO_STA_TXDAVL);
+        result = dma_complete(host, &budget, SDIO_STA_TXACT | SDIO_STA_TXDAVL);
     else
 #endif
         result = transmit_words(data, &budget);
@@ -963,7 +976,7 @@ nx_result_t nx_stm32f1_sdio_quiesce(nx_stm32f1_sdio_t* host,
         return result;
     if (host->phase != HOST_LIVE && host->phase != HOST_DRAIN)
         return NX_ERROR_STATE;
-#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
     if (!data_irq_stop(host))
         return NX_ERROR_IO;
 #endif
@@ -988,7 +1001,7 @@ nx_result_t nx_stm32f1_sdio_close(nx_stm32f1_sdio_t* host,
         return NX_SUCCESS;
     if (host->phase == HOST_GATE)
         return release_gate(host);
-#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
     if (!data_irq_stop(host))
         return NX_ERROR_IO;
 #endif

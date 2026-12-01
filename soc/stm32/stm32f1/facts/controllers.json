@@ -513,6 +513,7 @@
             "PE1",
             "PG10",
             "PD7",
+            "PD6",
             "PG9",
             "PG12"
           ]
@@ -521,11 +522,15 @@
       "modes": {
         "FSMC": {
           "modes": [
-            "async16"
+            "async16",
+            "external-memory"
           ],
           "interfaces": {
             "memory_window": [
               "cpu-window"
+            ],
+            "nand": [
+              "raw-page"
             ],
             "parallel16": [
               "8080-16"
@@ -827,7 +832,7 @@
           ]
         },
         "I2S3": {
-          "modes": ["master-tx"]
+          "modes": ["master-tx", "master-tx-blocks"]
         }
       }
     },
@@ -862,7 +867,9 @@
             "sdio-poll-write",
             "sdio-poll-4bit",
             "sdio-poll-4bit-write",
+            "sdio-rx-dma-irq",
             "sdio-rx-dma-poll",
+            "sdio-tx-dma-irq",
             "sdio-tx-dma-poll"
           ]
         }
@@ -1164,7 +1171,9 @@
           ],
           "interfaces": {
             "eth_frames": [
-              "mii-vlan"
+              "mii-vlan",
+              "mii-vlan-tx-sg",
+              "mii-vlan-tx-sg-ptp"
             ]
           }
         }

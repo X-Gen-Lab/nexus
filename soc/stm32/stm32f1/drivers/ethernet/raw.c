@@ -19,6 +19,11 @@ _Static_assert(NEXUS_CORE_HZ == 72000000U && NEXUS_HSE_HZ == 25000000U,
                "Review HCLK and MDC divider together");
 _Static_assert(ETH_IRQn == 61 && offsetof(ETH_TypeDef, RESERVED1[1]) == 0x34U,
                "Exact F107 vector and absence of MAC debug register");
+#ifdef NX_ETH_NORMAL_PTP
+_Static_assert(offsetof(ETH_TypeDef, PTPTSCR) == 0x700U &&
+                   offsetof(ETH_TypeDef, PTPTSAR) == 0x718U,
+               "F107 binary PTP clock registers");
+#endif
 
 #define F107_ETH_MAPR_MASK (AFIO_MAPR_ETH_REMAP | AFIO_MAPR_MII_RMII_SEL)
 #if defined(NX_STM32F1_ETH_RMII)
@@ -186,6 +191,9 @@ nx_result_t nx_stm32f1_eth_prepare(nx_eth_mac_t* mac,
     mac->mii = F107_ETH_MII;
 #ifdef NX_ETH_NORMAL_VLAN
     mac->checksum_offload = config->checksum_offload;
+#endif
+#ifdef NX_ETH_NORMAL_PTP
+    mac->clock_domain = config->clock_domain;
 #endif
     mac->irq_control = irq_control;
     mac->pend_irq = pend_irq;

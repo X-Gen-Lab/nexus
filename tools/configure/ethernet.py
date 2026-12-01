@@ -24,18 +24,31 @@ class EthernetPolicy:
     interrupt: str | None = None
 
 
-NORMAL_VLAN_MODE = "mii-vlan"
+NORMAL_PTP_MODE = "mii-vlan-tx-sg-ptp"
+NORMAL_TX_SG_MODES = {"mii-vlan-tx-sg", NORMAL_PTP_MODE}
+NORMAL_VLAN_MODES = {"mii-vlan", *NORMAL_TX_SG_MODES}
 
 FIELDS = {"tx_count", "rx_count", "rx_storage_bytes", "address",
           "init_timeout_us", "drain_timeout_us", "irq_priority", "calls_os"}
 
 
 def mii_selected(mode):
-    return mode in {"raw-mii", NORMAL_VLAN_MODE, "mii-vlan-sg-ptp"}
+    return mode in NORMAL_VLAN_MODES or mode in {"raw-mii", "mii-vlan-sg-ptp"}
 
 
 def enhanced_frames(kind, mode):
-    return kind == "eth_frames" and mode != NORMAL_VLAN_MODE
+    return kind == "eth_frames" and mode not in NORMAL_VLAN_MODES
+
+
+def tx_fragments(mode, count):
+    if mode in NORMAL_TX_SG_MODES:
+        return min(count, 4)
+    return count if enhanced_frames("eth_frames", mode) else 1
+
+
+def hardware_timestamps(kind, mode):
+    return enhanced_frames(kind, mode) or (
+        kind == "eth_frames" and mode == NORMAL_PTP_MODE)
 
 
 def validate_soc(soc, provider):
@@ -76,7 +89,7 @@ def validate_selection(selection, route, provider, ram_size):
         # Linked budgets also account for slots, buffers and provider state.
         integer(selection[key], 1, ram_size // (32 if enhanced else 16),
                 "Ethernet " + key)
-    minimum = 64 if enhanced else 1522 if mode == NORMAL_VLAN_MODE else 1518
+    minimum = 64 if enhanced else 1522 if mode in NORMAL_VLAN_MODES else 1518
     size = integer(selection["rx_storage_bytes"], minimum, 8191,
                    "Ethernet RX storage bytes")
     if size % 4 or selection["rx_count"] * size > ram_size:
@@ -110,7 +123,7 @@ def resolve_counter_domains(controllers):
     than deriving a potentially colliding domain from its public-kind ID.
     """
     counters = sorted({("mac-ptp", item["controller"]) for item in controllers
-                       if enhanced_frames(item["kind"], item["mode"])})
+                       if hardware_timestamps(item["kind"], item["mode"])})
     domains = {counter: index + 1 for index, counter in enumerate(counters)}
     for item in controllers:
         if item["kind"] == "eth_frames":

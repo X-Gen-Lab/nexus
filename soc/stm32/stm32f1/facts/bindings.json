@@ -558,6 +558,7 @@
         "slot_bits": 16,
         "cpol_high": false
       },
+      "transmit_block_frames": 16,
       "receiver": {
         "prescaler": 15,
         "staged_block_frames": 16,

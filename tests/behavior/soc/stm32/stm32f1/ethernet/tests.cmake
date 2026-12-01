@@ -43,17 +43,33 @@ target_compile_options(
     PRIVATE "-include${raw_model}/ethernet_model.h"
 )
 
-nexus_google_test(
-    nexus_stm32f107_vlan_mac_test
-    SOURCES "${CMAKE_CURRENT_LIST_DIR}/vlan_test.cpp" "${raw_dwmac}/eth_mac.c"
-    LIBRARIES Nexus::IOEthernetFrames Nexus::Arch
-    INCLUDES "${raw_dwmac}" "${NEXUS_SOURCE_DIR}/io/private"
+foreach(
+    vlan_test
+    IN
+    ITEMS
+        nexus_stm32f107_vlan_mac_test
+        nexus_stm32f107_vlan_sg_mac_test
+        nexus_stm32f107_vlan_ptp_mac_test
+)
+    nexus_google_test(${vlan_test}
+        SOURCES "${CMAKE_CURRENT_LIST_DIR}/vlan_test.cpp" "${raw_dwmac}/eth_mac.c"
+        LIBRARIES Nexus::IOEthernetFrames Nexus::Arch
+        INCLUDES "${raw_dwmac}" "${NEXUS_SOURCE_DIR}/io/private"
+    )
+    target_compile_definitions(
+        ${vlan_test}
+        PRIVATE NX_ETH_RESET_RETIRE=1 NX_ETH_NORMAL_VLAN=1
+    )
+    target_compile_options(
+        ${vlan_test}
+        PRIVATE "-include${raw_model}/ethernet_model.h"
+    )
+endforeach()
+target_compile_definitions(
+    nexus_stm32f107_vlan_sg_mac_test
+    PRIVATE NX_ETH_NORMAL_TX_SG=1
 )
 target_compile_definitions(
-    nexus_stm32f107_vlan_mac_test
-    PRIVATE NX_ETH_RESET_RETIRE=1 NX_ETH_NORMAL_VLAN=1
-)
-target_compile_options(
-    nexus_stm32f107_vlan_mac_test
-    PRIVATE "-include${raw_model}/ethernet_model.h"
+    nexus_stm32f107_vlan_ptp_mac_test
+    PRIVATE NX_ETH_NORMAL_TX_SG=1 NX_ETH_NORMAL_PTP=1
 )

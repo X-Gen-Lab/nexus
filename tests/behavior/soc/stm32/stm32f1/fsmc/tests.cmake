@@ -40,7 +40,36 @@ target_compile_definitions(
     nexus_stm32f1_fsmc_lcd_test
     PRIVATE NX_STM32F1_FSMC_LCD=1
 )
-foreach(model IN ITEMS nexus_stm32f1_fsmc_test nexus_stm32f1_fsmc_lcd_test)
+nexus_google_test(
+    nexus_stm32f1_nand_test
+    SOURCES
+        "${CMAKE_CURRENT_LIST_DIR}/nand_test.cpp"
+        "${f1_dir}/drivers/fsmc/nand.c"
+        "${f1_dir}/drivers/gpio/gpio.c"
+        "${f1_fsmc_ll}"
+    INCLUDES
+        "${f1_dir}"
+        "${f1_dir}/sdk/hal_config/fsmc"
+        "${NEXUS_SOURCE_DIR}/arch/include"
+        "${NEXUS_SOURCE_DIR}/io/private"
+    LIBRARIES Nexus::IOGPIO Nexus::IOExternalBus Nexus::IONAND
+)
+target_compile_definitions(
+    nexus_stm32f1_nand_test
+    PRIVATE NX_STM32F1_FSMC_NAND=1
+)
+target_compile_options(
+    nexus_stm32f1_nand_test
+    PRIVATE "-include${CMAKE_CURRENT_LIST_DIR}/nand_model.h"
+)
+foreach(
+    model
+    IN
+    ITEMS
+        nexus_stm32f1_fsmc_test
+        nexus_stm32f1_fsmc_lcd_test
+        nexus_stm32f1_nand_test
+)
     nexus_use_cmsis_core(${model})
     target_include_directories(
         ${model}

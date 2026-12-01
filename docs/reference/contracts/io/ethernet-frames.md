@@ -55,6 +55,23 @@ TX only after the reset acknowledges and both DMA table bases read zero,
 then returns the MAC and DMA2 clock leases. Physical operation remains
 `not_executed`.
 
+`mii-vlan-tx-sg` permits up to four word-aligned TX fragments within the
+configured ring capacity. The first fragment may contain only part of the
+Ethernet header. The owner validates the whole frame, publishes the last
+descriptor before the first, and waits for the last writeback before
+returning any TX borrow. Each service invocation settles at most one TX
+frame. RX still uses a contiguous row and returns one view.
+
+`mii-vlan-tx-sg-ptp` adds the F107 binary MAC counter and TX/RX event
+captures. The normal four-word descriptors form sequential rings. The
+hardware overwrites words 2 and 3 with the captured fraction and seconds,
+and receive rearming restores the buffer address. The 72 MHz HCLK drives
+fine update with a 64-tick binary fraction increment, giving a nominal
+step of about 29.8 ns. The API keeps the MAC clock in its own domain and
+epoch. PHY delay, network synchronization and on-board clock accuracy
+remain subjects of measurement.
+[PTP fixture](../../../../tests/integration/assemblies/stm32f1_eth_mii/f107vc-vlan-tx-sg-ptp.toml)
+
 ## STM32F407 assembly and hardware ownership
 
 The STM32F407 assembly contract uses an authored

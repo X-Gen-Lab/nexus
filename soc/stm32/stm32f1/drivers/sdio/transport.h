@@ -36,6 +36,11 @@ typedef enum {
     NX_STM32F1_SDIO_DMA_WRITE
 } nx_stm32f1_sdio_dma_mode_t;
 #endif
+#if defined(NX_STM32F1_SDIO_RX_DMA_IRQ) ||                                     \
+    defined(NX_STM32F1_SDIO_TX_DMA_IRQ) ||                                     \
+    defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+#define NX_STM32F1_SDIO_DATA_IRQ 1
+#endif
 
 typedef struct {
     uint8_t phase;
@@ -44,7 +49,7 @@ typedef struct {
     bool dma_gate_owned;
     bool dma_armed;
 #endif
-#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
     uint8_t previous_priority;
     bool irq_owned;
     volatile bool data_irq_seen;
@@ -157,7 +162,7 @@ nx_result_t nx_stm32f1_sdio_dma_prepare(nx_stm32f1_sdio_t* host,
 nx_result_t nx_stm32f1_sdio_dma_release(nx_stm32f1_sdio_t* host);
 #endif
 
-#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
 /** \brief Lease only the SDIO data vector with no source enabled. */
 nx_result_t nx_stm32f1_sdio_data_irq_prepare(nx_stm32f1_sdio_t* host,
                                              uint8_t priority);

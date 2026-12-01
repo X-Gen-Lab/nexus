@@ -1,4 +1,4 @@
-"""Exact MB672 CN16 route and independent NE3 SRAM selection."""
+"""Exact MB672 routes for SRAM, CN16 and raw NAND reads."""
 import json
 from pathlib import Path
 import tempfile
@@ -31,6 +31,34 @@ class F1FsmcConfigurationTests(unittest.TestCase):
         sram = gate.resolve_ir(FIXTURE / "zg-sram.toml")
         self.assertEqual(sram.required_io_domains, ("external_bus", "memory_window"))
         self.assertIn("nx_stm32f1_fsmc_window_ops", bindings.emit(sram)[1])
+
+    def test_nand_requires_the_x8_board_population_and_jp7_route(self):
+        assembly = FIXTURE / "zg-nand-read.toml"
+        result = gate.resolve_ir(assembly)
+        endpoint, = result.devices
+        self.assertEqual((endpoint.options.address, endpoint.options.mode),
+                         (0x70000000, "raw-page"))
+        self.assertEqual(result.required_io_domains, ("external_bus", "nand"))
+        owner, = result.controllers
+        pins = {pin["pin"]: pin["function"] for pin in owner.pins}
+        self.assertEqual((pins["PD7"], pins["PD6"]),
+                         ("FSMC_NCE2", "FSMC_NWAIT"))
+        self.assertIn("nx_stm32f1_fsmc_nand_ops", bindings.emit(result)[1])
+
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "board.json").write_bytes(
+                (FIXTURE / "board-nand/board.json").read_bytes())
+            authored = assembly.read_text().replace(
+                'board_package = "board-nand"', 'board_package = "."')
+            missing = directory / "missing-jp7.toml"
+            missing.write_text(authored.replace('nand_ready = "jp7-nwait"\n', ""))
+            with self.assertRaisesRegex(ValueError, "nand_ready"):
+                gate.resolve_ir(missing)
+            different_geometry = directory / "wrong-part.toml"
+            different_geometry.write_text(authored.replace("blocks = 4096", "blocks = 2048"))
+            with self.assertRaisesRegex(ValueError, "exact reviewed device"):
+                gate.resolve_ir(different_geometry)
 
     def test_no_cn16_without_board_permission_or_with_sibling_bank_owner(self):
         with tempfile.TemporaryDirectory() as temporary:

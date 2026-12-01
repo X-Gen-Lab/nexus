@@ -1,6 +1,6 @@
 /**
  * \file            i2s_tx.c
- * \brief           F103ZE HSI8 finite I2S master transmitter
+ * \brief           F103ZE HSI8 I2S master transmit owners
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-28
@@ -321,15 +321,15 @@ static bool disable_sources(const i2s_tx_hardware_t* hardware) {
            !NX_STM32F1_IRQ_ENABLED(hardware->dma_irq);
 }
 
-static void drain(nx_stm32f1_i2s_tx_t* state, nx_result_t result,
-                  nx_time_us_t now) {
+static void drain(nx_stm32f1_i2s_tx_t* state, nx_request_t* request,
+                  nx_result_t result, nx_time_us_t now) {
     if (!state->draining) {
         state->terminal = result;
         state->draining = true;
         if (nx_deadline_finite_after(now, MAX_DRAIN_US,
                                      &state->drain_deadline) != NX_SUCCESS)
             state->drain_deadline = 0U;
-        (void)nx_request_transition(&state->active->base, NX_REQUEST_DRAINING);
+        (void)nx_request_transition(request, NX_REQUEST_DRAINING);
     }
     const i2s_tx_hardware_t* hardware = wiring(state);
     NX_STM32F1_IRQ_DISABLE(hardware->dma_irq);
@@ -342,17 +342,17 @@ static void observe(nx_stm32f1_i2s_tx_t* state, nx_time_us_t now) {
         return;
     const i2s_tx_hardware_t* hardware = wiring(state);
     if (!source_clocks(hardware)) {
-        drain(state, NX_ERROR_IO, now);
+        drain(state, &state->active->base, NX_ERROR_IO, now);
         return;
     }
     const uint32_t events = dma_events(hardware);
     const uint32_t status = NX_STM32F1_SPI_STATUS(hardware->spi);
     if ((events & DMA_ISR_TEIF1) != 0U || (status & I2S_ERRORS) != 0U)
-        drain(state, NX_ERROR_IO, now);
+        drain(state, &state->active->base, NX_ERROR_IO, now);
     else if (nx_deadline_expired(state->active->base.deadline, now))
-        drain(state, NX_ERROR_TIMEOUT, now);
+        drain(state, &state->active->base, NX_ERROR_TIMEOUT, now);
     else if ((events & DMA_ISR_TCIF1) != 0U)
-        drain(state, NX_SUCCESS, now);
+        drain(state, &state->active->base, NX_SUCCESS, now);
 }
 
 void nx_stm32f1_i2s_tx_irq(nx_stm32f1_i2s_tx_t* state) {
@@ -363,16 +363,15 @@ void nx_stm32f1_i2s_tx_irq(nx_stm32f1_i2s_tx_t* state) {
     nx_arch_irq_restore(guard);
 }
 
-static bool arm(nx_stm32f1_i2s_tx_t* state, const uint8_t* samples) {
+static bool arm(nx_stm32f1_i2s_tx_t* state, uintptr_t samples, uint32_t mode) {
     const i2s_tx_hardware_t* hardware = wiring(state);
     SPI_TypeDef* spi = hardware->spi;
     DMA_Channel_TypeDef* lane = hardware->lane;
     if (!nx_stm32f1_write_masked(&lane->CPAR, UINT32_MAX,
                                  (uint32_t)(uintptr_t)&spi->DR) ||
-        !nx_stm32f1_write_masked(&lane->CMAR, UINT32_MAX,
-                                 (uint32_t)(uintptr_t)samples) ||
+        !nx_stm32f1_write_masked(&lane->CMAR, UINT32_MAX, (uint32_t)samples) ||
         !nx_stm32f1_write_masked(&lane->CNDTR, UINT16_MAX, state->count) ||
-        !nx_stm32f1_write_masked(&lane->CCR, UINT16_MAX, DMA_MODE | DMA_CCR_EN))
+        !nx_stm32f1_write_masked(&lane->CCR, UINT16_MAX, mode | DMA_CCR_EN))
         return false;
     NX_STM32F1_IRQ_ENABLE(hardware->dma_irq);
     nx_arch_dsb();
@@ -382,6 +381,16 @@ static bool arm(nx_stm32f1_i2s_tx_t* state, const uint8_t* samples) {
     state->enabled_attempted = true;
     return nx_stm32f1_write_masked(&spi->I2SCFGR, SPI_I2SCFGR_I2SE,
                                    SPI_I2SCFGR_I2SE);
+}
+
+static bool transmitter_idle(const nx_stm32f1_i2s_tx_t* state) {
+    const i2s_tx_hardware_t* hardware = wiring(state);
+    const SPI_TypeDef* spi = hardware->spi;
+    return spi->I2SCFGR == I2S_FORMAT &&
+           spi->I2SPR == prescaler(state->config) && spi->CR2 == 0U &&
+           (hardware->lane->CCR & DMA_ACTIVE) == 0U &&
+           dma_events(hardware) == 0U && vector_idle(hardware->dma_irq) &&
+           vector_idle(hardware->spi_irq);
 }
 
 static nx_result_t submit(void* context, nx_audio_request_t* request) {
@@ -405,11 +414,7 @@ static nx_result_t submit(void* context, nx_audio_request_t* request) {
     const nx_arch_irq_state_t guard = nx_arch_irq_save();
     const nx_time_us_t now = nx_time_now_us();
     nx_result_t result = NX_ERROR_BUSY;
-    SPI_TypeDef* spi = hardware->spi;
-    if (spi->I2SCFGR == I2S_FORMAT && spi->I2SPR == prescaler(state->config) &&
-        spi->CR2 == 0U && (hardware->lane->CCR & DMA_ACTIVE) == 0U &&
-        dma_events(hardware) == 0U && vector_idle(hardware->dma_irq) &&
-        vector_idle(hardware->spi_irq)) {
+    if (transmitter_idle(state)) {
         result = nx_deadline_expired(request->base.deadline, now)
                      ? NX_ERROR_TIMEOUT
                      : nx_request_admit(&request->base, NX_REQUEST_ACTIVE);
@@ -420,8 +425,8 @@ static nx_result_t submit(void* context, nx_audio_request_t* request) {
             state->enabled_attempted = false;
             state->wire_quiet = false;
             state->draining = false;
-            if (!arm(state, view.data))
-                drain(state, NX_ERROR_IO, now);
+            if (!arm(state, (uintptr_t)view.data, DMA_MODE))
+                drain(state, &request->base, NX_ERROR_IO, now);
         }
     }
     nx_arch_irq_restore(guard);
@@ -452,28 +457,32 @@ static bool retire_addresses(DMA_Channel_TypeDef* lane) {
            nx_stm32f1_write_masked(&lane->CMAR, UINT32_MAX, 0U);
 }
 
-static nx_result_t finish(nx_stm32f1_i2s_tx_t* state) {
+static bool retire_transfer(nx_stm32f1_i2s_tx_t* state) {
     const i2s_tx_hardware_t* hardware = wiring(state);
     DMA_Channel_TypeDef* lane = hardware->lane;
     if (!source_clocks(hardware) || !disable_sources(hardware) ||
         NX_STM32F1_IRQ_ACTIVE(hardware->dma_irq) ||
         !vector_idle(hardware->spi_irq))
-        return NX_ERROR_BUSY;
+        return false;
     const uint32_t rest = lane->CNDTR;
     if (rest > state->count)
-        return NX_ERROR_BUSY;
+        return false;
     state->remaining = (uint16_t)rest;
     if (state->terminal == NX_SUCCESS &&
         (rest != 0U || (dma_events(hardware) & DMA_ISR_TEIF1) != 0U))
         state->terminal = NX_ERROR_IO;
     if (!wire_stopped(state, hardware->spi))
-        return NX_ERROR_BUSY;
+        return false;
     /* ES0340 2.4.1/2.4.2: exact independent event bits, 32-bit accesses. */
     NX_STM32F1_WRITE(&hardware->dma->IFCR, DMA_ACK << hardware->dma_shift);
     NX_STM32F1_IRQ_CLEAR(hardware->dma_irq);
     nx_arch_dsb();
-    if (dma_events(hardware) != 0U || !vector_idle(hardware->dma_irq) ||
-        !retire_addresses(lane))
+    return dma_events(hardware) == 0U && vector_idle(hardware->dma_irq) &&
+           retire_addresses(lane);
+}
+
+static nx_result_t finish(nx_stm32f1_i2s_tx_t* state) {
+    if (!retire_transfer(state))
         return NX_ERROR_BUSY;
     const nx_dma_drain_facts_t facts = {state->count, state->remaining, true,
                                         true, true};
@@ -519,7 +528,7 @@ static nx_result_t cancel(void* context, nx_audio_request_t* request) {
                    ? NX_SUCCESS
                    : NX_ERROR_STATE;
     const nx_arch_irq_state_t guard = nx_arch_irq_save();
-    drain(state, NX_ERROR_CANCELLED, nx_time_now_us());
+    drain(state, &request->base, NX_ERROR_CANCELLED, nx_time_now_us());
     nx_arch_irq_restore(guard);
     return NX_SUCCESS;
 }
@@ -665,3 +674,427 @@ const nx_audio_ops_t nx_stm32f1_i2s_tx_ops = {.submit = submit,
                                               .stop = stop,
                                               .rate = rate,
                                               .layout = layout};
+
+#if defined(NX_STM32F1_I2S_TX_BLOCKS)
+#define BLOCK_HALFWORDS NX_STM32F1_I2S_TX_HALFWORDS
+#define BLOCK_BYTES     (BLOCK_HALFWORDS * sizeof(uint16_t))
+#define BLOCK_SLOTS     3U
+#define CIRCULAR_MODE   (DMA_MODE | DMA_CCR_CIRC | DMA_CCR_HTIE)
+
+nx_result_t nx_stm32f1_i2s_tx_blocks_admit(
+    const nx_stm32f1_i2s_tx_blocks_t* state,
+    const nx_stm32f1_i2s_tx_blocks_config_t* config) {
+    if (state == NULL || config == NULL)
+        return NX_ERROR_INVALID;
+    if (state->config != NULL)
+        return NX_ERROR_BUSY;
+    const nx_stm32f1_i2s_tx_config_t* tx = &config->transmitter;
+    if (tx->route != NX_STM32F1_I2S_TX_I2S3)
+        return NX_ERROR_UNSUPPORTED;
+    const nx_result_t result = nx_stm32f1_i2s_tx_admit(&state->transmitter, tx);
+    if (result != NX_SUCCESS)
+        return result;
+    const uint32_t frame_cycles = (2U * tx->divider + tx->odd) * 32U;
+    const uint32_t rate_hz = config->max_sample_rate_hz;
+    const uint32_t gap_us = config->max_service_gap_us;
+    /* DS5792 Table 25 HSI maximum; allow one frame for the TX pipeline. */
+    const uint32_t fastest =
+        (UINT32_C(8200000) + frame_cycles - 1U) / frame_cycles;
+    if (rate_hz < fastest || rate_hz > 48000U || gap_us == 0U ||
+        gap_us > 1000000U ||
+        (2U * (uint64_t)gap_us + 2U) * rate_hz >=
+            (BLOCK_HALFWORDS / 2U - 1U) * UINT64_C(1000000))
+        return NX_ERROR_UNSUPPORTED;
+    return nx_dma_buffer_validate(tx->regions, tx->region_count,
+                                  (const void*)(uintptr_t)state->staging,
+                                  sizeof(state->staging), 2U, NX_DMA_TO_DEVICE);
+}
+
+nx_result_t nx_stm32f1_i2s_tx_blocks_prepare(
+    nx_stm32f1_i2s_tx_blocks_t* state,
+    const nx_stm32f1_i2s_tx_blocks_config_t* config) {
+    const nx_result_t result = nx_stm32f1_i2s_tx_blocks_admit(state, config);
+    if (result != NX_SUCCESS)
+        return result;
+    state->config = config;
+    return nx_stm32f1_i2s_tx_prepare(&state->transmitter, &config->transmitter);
+}
+
+static bool blocks_span(const nx_stm32f1_i2s_tx_blocks_t* state,
+                        const void* data, size_t bytes, size_t alignment) {
+    const nx_stm32f1_i2s_tx_config_t* tx = &state->config->transmitter;
+    return metadata(&state->transmitter, data, bytes, alignment) &&
+           !nx_io_dispatch_overlap(data, bytes, state, sizeof(*state)) &&
+           !nx_io_dispatch_overlap(data, bytes, state->config,
+                                   sizeof(*state->config)) &&
+           !nx_io_dispatch_overlap(data, bytes, tx->regions,
+                                   tx->region_count * sizeof(*tx->regions)) &&
+           !nx_io_dispatch_overlap(data, bytes, &nx_stm32f1_i2s_tx_blocks_ops,
+                                   sizeof(nx_stm32f1_i2s_tx_blocks_ops));
+}
+
+static bool outside_stream(const nx_audio_blocks_request_t* request,
+                           const void* data, size_t bytes) {
+    const nx_stream_t* stream = request->tx;
+    return !nx_io_dispatch_overlap(data, bytes, request, sizeof(*request)) &&
+           !nx_io_dispatch_overlap(data, bytes, stream, sizeof(*stream)) &&
+           !nx_io_dispatch_overlap(data, bytes, stream->slots,
+                                   BLOCK_SLOTS * sizeof(*stream->slots));
+}
+
+/** \brief Check the exact stream storage and both FIFO heads before admit. */
+static nx_result_t blocks_buffer(const nx_stm32f1_i2s_tx_blocks_t* state,
+                                 const nx_audio_blocks_request_t* request) {
+    if (!blocks_span(state, request, sizeof(*request),
+                     _Alignof(nx_audio_blocks_request_t)) ||
+        request->rx != NULL || request->block_bytes != BLOCK_BYTES ||
+        !blocks_span(state, request->tx, sizeof(*request->tx),
+                     _Alignof(nx_stream_t)))
+        return NX_ERROR_INVALID;
+    const nx_stream_t* stream = request->tx;
+    const size_t bytes = BLOCK_SLOTS * sizeof(*stream->slots);
+    if (stream->count != BLOCK_SLOTS || stream->consumer >= BLOCK_SLOTS ||
+        stream->producer >= BLOCK_SLOTS || stream->outstanding > BLOCK_SLOTS ||
+        !blocks_span(state, stream->slots, bytes, _Alignof(nx_stream_slot_t)) ||
+        nx_io_dispatch_overlap(stream, sizeof(*stream), request,
+                               sizeof(*request)) ||
+        nx_io_dispatch_overlap(stream->slots, bytes, request,
+                               sizeof(*request)) ||
+        nx_io_dispatch_overlap(stream->slots, bytes, stream, sizeof(*stream)))
+        return NX_ERROR_INVALID;
+    if (stream->stopping)
+        return NX_ERROR_BUSY;
+    const nx_stm32f1_i2s_tx_config_t* tx = &state->config->transmitter;
+    for (size_t i = 0U; i < BLOCK_SLOTS; ++i) {
+        const nx_stream_slot_t* slot = &stream->slots[i];
+        if (slot->capacity < BLOCK_BYTES ||
+            !blocks_span(state, slot->data, slot->capacity, 2U) ||
+            !outside_stream(request, slot->data, slot->capacity) ||
+            (slot->state == NX_STREAM_SLOT_READY &&
+             slot->length != BLOCK_BYTES))
+            return NX_ERROR_INVALID;
+        if (slot->state == NX_STREAM_SLOT_BORROWED)
+            return NX_ERROR_BUSY;
+        const nx_result_t result =
+            nx_dma_buffer_validate(tx->regions, tx->region_count, slot->data,
+                                   BLOCK_BYTES, 2U, NX_DMA_TO_DEVICE);
+        if (result != NX_SUCCESS)
+            return result;
+        for (size_t j = 0U; j < i; ++j)
+            if (nx_io_dispatch_overlap(slot->data, slot->capacity,
+                                       stream->slots[j].data,
+                                       stream->slots[j].capacity))
+                return NX_ERROR_INVALID;
+    }
+    const size_t next = (stream->consumer + 1U) % BLOCK_SLOTS;
+    return stream->slots[stream->consumer].state == NX_STREAM_SLOT_READY &&
+                   stream->slots[next].state == NX_STREAM_SLOT_READY
+               ? NX_SUCCESS
+               : NX_ERROR_EMPTY;
+}
+
+static void stage_block(nx_stm32f1_i2s_tx_blocks_t* state, size_t half) {
+    const uint8_t* samples = state->held[half].data;
+    volatile uint16_t* target = state->staging + half * BLOCK_HALFWORDS;
+    for (size_t i = 0U; i < BLOCK_HALFWORDS; ++i) {
+        const uint16_t sample =
+            (uint16_t)samples[0] | (uint16_t)((uint16_t)samples[1] << 8U);
+        target[i] = sample;
+        samples += 2;
+    }
+    nx_arch_dmb();
+}
+
+static nx_result_t acquire_block(nx_stm32f1_i2s_tx_blocks_t* state,
+                                 size_t half) {
+    const nx_result_t result =
+        nx_stream_acquire(state->active->tx, &state->held[half]);
+    if (result != NX_SUCCESS)
+        return result;
+    return state->held[half].length == BLOCK_BYTES ? NX_SUCCESS
+                                                   : NX_ERROR_INVALID;
+}
+
+static nx_result_t release_block(nx_stm32f1_i2s_tx_blocks_t* state,
+                                 size_t half) {
+    const nx_result_t result =
+        nx_stream_release(state->active->tx, &state->held[half]);
+    if (result == NX_SUCCESS)
+        state->held[half] = (nx_stream_block_t){0};
+    return result;
+}
+
+static nx_result_t start_blocks(void* context,
+                                nx_audio_blocks_request_t* request) {
+    nx_stm32f1_i2s_tx_blocks_t* state = context;
+    nx_stm32f1_i2s_tx_t* tx = &state->transmitter;
+    if (!nx_stm32f1_cold_context())
+        return NX_ERROR_CONTEXT;
+    if (!tx->ready || tx->closing || !source_clocks(wiring(tx)))
+        return NX_ERROR_STATE;
+    if (state->active != NULL)
+        return NX_ERROR_BUSY;
+    const nx_arch_irq_state_t guard = nx_arch_irq_save();
+    nx_time_us_t now = nx_time_now_us();
+    nx_result_t result = blocks_buffer(state, request);
+    if (result == NX_ERROR_EMPTY || result == NX_SUCCESS) {
+        if (nx_deadline_expired(request->base.deadline, now))
+            result = NX_ERROR_TIMEOUT;
+    }
+    if (result == NX_SUCCESS && !transmitter_idle(tx))
+        result = NX_ERROR_BUSY;
+    if (result == NX_SUCCESS)
+        result = nx_request_admit(&request->base, NX_REQUEST_ACTIVE);
+    if (result == NX_SUCCESS) {
+        state->active = request;
+        state->transferred = 0U;
+        state->boundary = DMA_ISR_HTIF1;
+        tx->count = 2U * BLOCK_HALFWORDS;
+        tx->enabled_attempted = false;
+        tx->wire_quiet = false;
+        tx->draining = false;
+        nx_result_t started = acquire_block(state, 0U);
+        if (started == NX_SUCCESS)
+            started = acquire_block(state, 1U);
+        if (started == NX_SUCCESS) {
+            stage_block(state, 0U);
+            stage_block(state, 1U);
+            now = nx_time_now_us();
+            state->observed_at = now;
+            state->boundary_at = now;
+            if (nx_deadline_expired(request->base.deadline, now))
+                started = NX_ERROR_TIMEOUT;
+            else if (!arm(tx, (uintptr_t)state->staging, CIRCULAR_MODE))
+                started = NX_ERROR_IO;
+        }
+        if (started != NX_SUCCESS)
+            drain(tx, &request->base, started, now);
+    }
+    nx_arch_irq_restore(guard);
+    return result;
+}
+
+static nx_result_t blocks_health(const nx_stm32f1_i2s_tx_blocks_t* state,
+                                 nx_time_us_t since, nx_time_us_t now) {
+    const nx_stm32f1_i2s_tx_t* tx = &state->transmitter;
+    const i2s_tx_hardware_t* hardware = wiring(tx);
+    const SPI_TypeDef* spi = hardware->spi;
+    const DMA_Channel_TypeDef* lane = hardware->lane;
+    if (!source_clocks(hardware) ||
+        spi->I2SCFGR != (I2S_FORMAT | SPI_I2SCFGR_I2SE) ||
+        spi->I2SPR != prescaler(tx->config) || spi->CR2 != SPI_CR2_TXDMAEN ||
+        lane->CCR != (CIRCULAR_MODE | DMA_CCR_EN) ||
+        lane->CPAR != (uint32_t)(uintptr_t)&spi->DR ||
+        lane->CMAR != (uint32_t)(uintptr_t)state->staging ||
+        !NX_STM32F1_IRQ_ENABLED(hardware->dma_irq) ||
+        (NX_STM32F1_SPI_STATUS(hardware->spi) & I2S_ERRORS) != 0U ||
+        (dma_events(hardware) & DMA_ISR_TEIF1) != 0U)
+        return NX_ERROR_IO;
+    if (nx_deadline_expired(state->active->base.deadline, now))
+        return NX_ERROR_TIMEOUT;
+    return now >= since && now - since <= state->config->max_service_gap_us
+               ? NX_SUCCESS
+               : NX_ERROR_OVERFLOW;
+}
+
+/** \brief Both the live counter and unacknowledged flag identify the safe half.
+ */
+static nx_result_t blocks_phase(const nx_stm32f1_i2s_tx_blocks_t* state,
+                                uint32_t event) {
+    const i2s_tx_hardware_t* hardware = wiring(&state->transmitter);
+    const uint32_t rest = hardware->lane->CNDTR;
+    const uint32_t flags = dma_events(hardware);
+    if ((flags & DMA_ISR_TEIF1) != 0U)
+        return NX_ERROR_IO;
+    const bool opposite =
+        event == DMA_ISR_HTIF1
+            ? rest > 0U && rest <= BLOCK_HALFWORDS
+            : rest > BLOCK_HALFWORDS && rest <= 2U * BLOCK_HALFWORDS;
+    return flags == event && opposite ? NX_SUCCESS : NX_ERROR_OVERFLOW;
+}
+
+static nx_result_t refill(nx_stm32f1_i2s_tx_blocks_t* state, uint32_t event,
+                          nx_time_us_t now) {
+    nx_result_t result = blocks_phase(state, event);
+    if (result != NX_SUCCESS)
+        return result;
+    if (state->transferred > SIZE_MAX - BLOCK_BYTES)
+        return NX_ERROR_OVERFLOW;
+    const size_t half = event == DMA_ISR_HTIF1 ? 0U : 1U;
+    result = release_block(state, half);
+    if (result != NX_SUCCESS)
+        return result;
+    state->transferred += BLOCK_BYTES;
+    result = acquire_block(state, half);
+    if (result != NX_SUCCESS)
+        return result == NX_ERROR_EMPTY ? NX_ERROR_OVERFLOW : result;
+    result = blocks_phase(state, event);
+    if (result != NX_SUCCESS)
+        return result;
+    stage_block(state, half);
+    const nx_time_us_t after = nx_time_now_us();
+    result = blocks_health(state, now, after);
+    if (result != NX_SUCCESS)
+        return result;
+    result = blocks_phase(state, event);
+    if (result != NX_SUCCESS)
+        return result;
+    const i2s_tx_hardware_t* hardware = wiring(&state->transmitter);
+    /* Acknowledge only this half; ES0340 prohibits a global DMA clear. */
+    NX_STM32F1_WRITE(&hardware->dma->IFCR, event << hardware->dma_shift);
+    nx_arch_dsb();
+    const uint32_t flags = dma_events(hardware);
+    if (flags != 0U)
+        return (flags & DMA_ISR_TEIF1) != 0U ? NX_ERROR_IO : NX_ERROR_OVERFLOW;
+    state->boundary = event == DMA_ISR_HTIF1 ? DMA_ISR_TCIF1 : DMA_ISR_HTIF1;
+    state->boundary_at = now;
+    return NX_SUCCESS;
+}
+
+static void observe_blocks(nx_stm32f1_i2s_tx_blocks_t* state,
+                           nx_time_us_t now) {
+    nx_stm32f1_i2s_tx_t* tx = &state->transmitter;
+    if (tx->draining)
+        return;
+    nx_result_t result = blocks_health(state, state->observed_at, now);
+    if (result == NX_SUCCESS) {
+        const uint32_t event = dma_events(wiring(tx));
+        if ((event & DMA_ISR_TEIF1) != 0U)
+            result = NX_ERROR_IO;
+        else if (event != 0U)
+            result = event == state->boundary && now > state->boundary_at
+                         ? refill(state, event, now)
+                         : NX_ERROR_OVERFLOW;
+    }
+    if (result == NX_SUCCESS)
+        state->observed_at = now;
+    else
+        drain(tx, &state->active->base, result, now);
+}
+
+void nx_stm32f1_i2s_tx_blocks_irq(nx_stm32f1_i2s_tx_blocks_t* state) {
+    if (state == NULL || state->active == NULL)
+        return;
+    const nx_arch_irq_state_t guard = nx_arch_irq_save();
+    observe_blocks(state, nx_time_now_us());
+    nx_arch_irq_restore(guard);
+}
+
+static nx_result_t finish_blocks(nx_stm32f1_i2s_tx_blocks_t* state) {
+    if (!retire_transfer(&state->transmitter))
+        return NX_ERROR_BUSY;
+    for (size_t i = 0U; i < 2U; ++i)
+        if (state->held[i].data != NULL &&
+            release_block(state, i) != NX_SUCCESS)
+            return NX_ERROR_BUSY;
+    nx_audio_blocks_request_t* request = state->active;
+    const nx_result_t result = state->transmitter.terminal;
+    state->active = NULL;
+    nx_request_settle(&request->base, result, state->transferred);
+    return result;
+}
+
+static nx_result_t service_blocks(void* context) {
+    nx_stm32f1_i2s_tx_blocks_t* state = context;
+    if (!nx_stm32f1_cold_context())
+        return NX_ERROR_CONTEXT;
+    if (state->active == NULL)
+        return NX_SUCCESS;
+    const nx_arch_irq_state_t guard = nx_arch_irq_save();
+    const nx_time_us_t now = nx_time_now_us();
+    observe_blocks(state, now);
+    const nx_stm32f1_i2s_tx_t* tx = &state->transmitter;
+    const nx_result_t result =
+        tx->draining ? finish_blocks(state) : NX_ERROR_BUSY;
+    if (state->active != NULL && tx->draining &&
+        nx_deadline_expired(tx->drain_deadline, now) &&
+        nx_request_state(&state->active->base) != NX_REQUEST_QUARANTINED)
+        (void)nx_request_transition(&state->active->base,
+                                    NX_REQUEST_QUARANTINED);
+    nx_arch_irq_restore(guard);
+    return result;
+}
+
+static nx_result_t join_blocks(nx_stm32f1_i2s_tx_blocks_t* state) {
+    if (state->active != NULL) {
+        const nx_arch_irq_state_t guard = nx_arch_irq_save();
+        const nx_time_us_t now = nx_time_now_us();
+        nx_stm32f1_i2s_tx_t* tx = &state->transmitter;
+        if (!tx->draining) {
+            const nx_result_t health =
+                blocks_health(state, state->observed_at, now);
+            drain(tx, &state->active->base,
+                  health == NX_SUCCESS ? NX_ERROR_CANCELLED : health, now);
+        }
+        nx_arch_irq_restore(guard);
+        (void)service_blocks(state);
+    }
+    return state->active == NULL ? NX_SUCCESS : NX_ERROR_BUSY;
+}
+
+static nx_result_t stop_blocks(void* context) {
+    nx_stm32f1_i2s_tx_blocks_t* state = context;
+    if (!nx_stm32f1_cold_context())
+        return NX_ERROR_CONTEXT;
+    return state->transmitter.ready ? join_blocks(state) : NX_ERROR_STATE;
+}
+
+static bool blocks_output(const nx_stm32f1_i2s_tx_blocks_t* state,
+                          const void* ptr, size_t bytes, size_t alignment) {
+    if (!blocks_span(state, ptr, bytes, alignment))
+        return false;
+    const nx_audio_blocks_request_t* request = state->active;
+    if (request == NULL)
+        return true;
+    if (!outside_stream(request, ptr, bytes))
+        return false;
+    for (size_t i = 0U; i < BLOCK_SLOTS; ++i) {
+        const nx_stream_slot_t* slot = &request->tx->slots[i];
+        if (nx_io_dispatch_overlap(ptr, bytes, slot->data, slot->capacity))
+            return false;
+    }
+    return true;
+}
+
+static nx_result_t blocks_rate(void* context, nx_audio_rate_t* output) {
+    nx_stm32f1_i2s_tx_blocks_t* state = context;
+    if (!state->transmitter.ready)
+        return NX_ERROR_STATE;
+    return blocks_output(state, output, sizeof(*output),
+                         _Alignof(nx_audio_rate_t))
+               ? rate(&state->transmitter, output)
+               : NX_ERROR_INVALID;
+}
+
+static nx_result_t blocks_layout(void* context, nx_audio_layout_t* output) {
+    nx_stm32f1_i2s_tx_blocks_t* state = context;
+    if (!state->transmitter.ready)
+        return NX_ERROR_STATE;
+    return blocks_output(state, output, sizeof(*output),
+                         _Alignof(nx_audio_layout_t))
+               ? layout(&state->transmitter, output)
+               : NX_ERROR_INVALID;
+}
+
+nx_result_t nx_stm32f1_i2s_tx_blocks_close(nx_stm32f1_i2s_tx_blocks_t* state) {
+    if (state == NULL)
+        return NX_ERROR_INVALID;
+    if (!nx_stm32f1_cold_context())
+        return NX_ERROR_CONTEXT;
+    const nx_result_t stopped = join_blocks(state);
+    if (stopped != NX_SUCCESS)
+        return stopped;
+    const nx_result_t closed = nx_stm32f1_i2s_tx_close(&state->transmitter);
+    if (closed == NX_SUCCESS)
+        state->config = NULL;
+    return closed;
+}
+
+const nx_audio_ops_t nx_stm32f1_i2s_tx_blocks_ops = {
+    .service = service_blocks,
+    .stop = stop_blocks,
+    .rate = blocks_rate,
+    .start_blocks = start_blocks,
+    .layout = blocks_layout,
+};
+#endif

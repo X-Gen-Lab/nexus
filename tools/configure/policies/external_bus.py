@@ -83,7 +83,8 @@ def _endpoint(value, controllers):
     protocol = value.get("protocol") if isinstance(value, Mapping) else None
     if protocol not in protocols:
         fail("External endpoint protocol has no reviewed policy")
-    _fields(value, common | protocols[protocol])
+    _fields(value, common | protocols[protocol],
+            {"extra_functions", "fixed_options"} if protocol == "raw-nand" else ())
     if value["controller"] not in controllers:
         fail("External endpoint references an undeclared controller")
     expected = ("sdram-v1" if protocol == "sdram" else
@@ -123,6 +124,17 @@ def _endpoint(value, controllers):
             fail("Parallel data address escapes its physical bank")
     if protocol == "raw-nand" and value["bank"] not in {2, 3}:
         fail("Raw NAND requires one reviewed NAND bank")
+    if "extra_functions" in value:
+        _names(value["extra_functions"], "raw NAND auxiliary pad functions")
+    if "fixed_options" in value:
+        fixed = value["fixed_options"]
+        _fields(fixed, {"parameters", "geometry", "ready_delay_us"})
+        hardware = controllers[value["controller"]]
+        parallel_memory.validate_parameters(
+            fixed["parameters"], True, hclk_hz=hardware["max_hclk_hz"],
+            max_burst_hz=hardware["max_burst_hz"])
+        parallel_memory.validate_protocol(fixed, "nand", fixed["parameters"])
+        integer(fixed["ready_delay_us"], 1, 1000000, "NAND busy assertion bound")
     if protocol == "serial-nor-read":
         if not isinstance(value["part"], str) or not value["part"]:
             fail("Serial NOR requires one explicitly reviewed part")
@@ -257,7 +269,7 @@ class ExternalBusPolicy:
         return binding, route, profile, hardware
 
     @staticmethod
-    def _bank_pins(kind, parameters, route, hardware):
+    def _bank_pins(kind, parameters, route, hardware, profile):
         p, prefix = parameters, hardware["signal_prefix"]
         roles = {"D" + str(index) for index in range(p["width"])} | {"NOE", "NWE"}
         selects = hardware["nand_chip_selects"] if kind == "nand" else hardware["chip_selects"]
@@ -277,6 +289,7 @@ class ExternalBusPolicy:
             roles.add("NWAIT")
         available = {pin["function"]: pin for pin in route["pins"]}
         required = {prefix + role for role in roles}
+        required.update(profile.get("extra_functions", ()))
         if not required.issubset(available):
             fail("Banked memory pads unavailable on exact package/route")
         return [available[name] for name in sorted(required)]
@@ -307,11 +320,14 @@ class ExternalBusPolicy:
             nand = protocol == "raw-nand"
             parallel_memory.validate_parameters(p, nand, hclk_hz=hclk,
                                                 max_burst_hz=hardware["max_burst_hz"])
-            self._bank_pins(authored_kind, p, route, hardware)
+            self._bank_pins(authored_kind, p, route, hardware, profile)
             parallel_memory.validate_protocol(device, authored_kind, p)
             if nand:
                 if p["bank"] != profile["bank"]:
                     fail("NAND bank differs from route")
+                if any(device.get(key) != expected for key, expected in
+                       profile.get("fixed_options", {}).items()):
+                    fail("NAND options differ from the exact reviewed device")
                 integer(device["ready_delay_us"], 1, 1000000, "NAND busy assertion bound")
                 device.update(address=hardware["nand_origin"] + (p["bank"] - 2) * hardware["nand_stride"],
                               bytes=hardware["nand_window_bytes"])
@@ -353,7 +369,7 @@ class ExternalBusPolicy:
         for child in children:
             _, route, profile, _ = self._profile(child, controller, bindings, routes)
             p = child.get("parameters")
-            pads = (self._bank_pins(profile["kind"], p, route, hardware)
+            pads = (self._bank_pins(profile["kind"], p, route, hardware, profile)
                     if hardware["ip"] == "async-banked-v1" and p is not None else route["pins"])
             for pin in pads:
                 if pin["pin"] in selected and selected[pin["pin"]] != pin:

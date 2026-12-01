@@ -78,6 +78,32 @@ class F107EthernetFramesConfiguration(unittest.TestCase):
         self.assertTrue(item.options.checksum_offload)
         self.assertIn(".checksum_offload = true", bindings.emit(result)[1])
 
+    def test_mii_vlan_tx_scatter_keeps_wire_sized_rx_and_acquire_time(self):
+        result = configure.resolve_ir(F107_MII / "f107vc-vlan-tx-sg.toml")
+        item, = result.controllers
+        frame, mdio = selected_contracts.for_configuration(result)
+        self.assertEqual(item.mode, "mii-vlan-tx-sg")
+        self.assertEqual(item.options.rx_storage_bytes, 1524)
+        self.assertEqual(frame.max_segments, 4)
+        self.assertEqual(frame.fields["scatter_gather"], 1)
+        self.assertEqual(frame.fields["clock_domain"], 0)
+        self.assertEqual(frame.timestamp_source, "acquire_observation")
+        self.assertEqual(frame.controller, mdio.controller)
+        self.assertFalse(result.physical_qualified)
+
+    def test_mii_vlan_ptp_selects_the_same_mac_with_a_clock_domain(self):
+        result = configure.resolve_ir(F107_MII / "f107vc-vlan-tx-sg-ptp.toml")
+        item, = result.controllers
+        frame, mdio = selected_contracts.for_configuration(result)
+        self.assertEqual(item.mode, "mii-vlan-tx-sg-ptp")
+        self.assertEqual(item.options.rx_storage_bytes, 1524)
+        self.assertEqual(frame.max_segments, 4)
+        self.assertEqual(frame.fields["scatter_gather"], 1)
+        self.assertGreater(frame.fields["clock_domain"], 0)
+        self.assertEqual(frame.timestamp_source, "hardware_event")
+        self.assertEqual(frame.controller, mdio.controller)
+        self.assertFalse(result.physical_qualified)
+
 
 class EthernetFramesConfiguration(unittest.TestCase):
     def test_checksum_offload_is_explicit_typed_and_frozen_in_cold_config(self):

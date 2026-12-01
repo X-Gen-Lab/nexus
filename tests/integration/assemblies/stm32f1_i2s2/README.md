@@ -30,6 +30,26 @@ the JTAG pad assignments and keeps PA13/PA14 reserved for SWD. Stopping
 restores the I2S pad and clock receipts. The debug mapping remains SWD-only
 until system reset because AFIO MAPR cannot report its previous SWJ value.
 
+## Staged I2S3 master TX blocks
+
+[`f103ze-i2s3-tx-blocks.toml`](f103ze-i2s3-tx-blocks.toml) selects the same
+I2S3 wiring and nominal 15,625 Hz stereo format. DMA2 channel 2 reads two
+private 64-byte halves. The application supplies three 64-byte stream slots
+and primes at least two complete blocks before starting. Keep a replacement
+READY for each half boundary. Each DMA half contains 16 stereo frames.
+
+The assembly budgets a maximum sample rate of 16,100 Hz and an observation
+gap of 400 µs. Poll service within this interval. The IRQ and service paths
+verify the inactive half before and after each refill. An empty queue or
+an ambiguous DMA phase stops the session and reports bytes from confirmed
+DMA half-completions.
+Stop returns after the serializer, DMA channel, IRQ, and DMA addresses have
+withdrawn. A busy stop keeps the session and outstanding loans live.
+
+The independent consumer primes, refills and stops the block session using
+the typed factory. Codec behavior, wire timing and sustained interrupt
+latency remain unmeasured.
+
 ## Finite master RX
 
 `f103ze-i2s2-rx.toml` selects Philips master RX with 16 stored bits in each

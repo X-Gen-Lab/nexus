@@ -209,6 +209,30 @@ class F103zeSdioConfigurationTests(unittest.TestCase):
              and c.key.startswith(('dma:', 'irq:', 'clock:'))},
             {'dma:DMA2:channel4', 'clock:DMA2'})
 
+    def test_memory_dma_irq_claims_only_the_sdio_vector(self):
+        for direction in ('rx', 'tx'):
+            with self.subTest(direction=direction):
+                mode = f'sdio-{direction}-dma-irq'
+                result = gate.resolve_ir(
+                    FIXTURE / f'ze-4bit-{direction}-dma-irq.toml')
+                capability, = selected_contracts.for_configuration(result)
+                self.assertEqual(
+                    (capability.mode, capability.kind, capability.features,
+                     capability.dma_engines, capability.unit_bytes,
+                     capability.max_transfer_units,
+                     capability.physical_qualified),
+                    (mode, 'block', ('IRQ', f'{direction.upper()}_DMA'),
+                     ('DMA2',), 512, 1, False))
+                self.assertEqual(
+                    {claim.key for claim in result.resource_plan.claims
+                     if claim.owner == 'media'
+                     and claim.key.startswith(('dma:', 'irq:', 'clock:'))},
+                    {'dma:DMA2:channel4', 'irq:SDIO', 'clock:DMA2'})
+                emitted = bindings.emit(result)[1]
+                self.assertIn('void SDIO_IRQHandler(void)', emitted)
+                self.assertIn('nx_stm32f1_sdio_irq(&s_nx_port_media)', emitted)
+                self.assertNotIn('DMA2_Channel4_5_IRQHandler', emitted)
+
     def test_tx_dma_reserves_the_same_lane_for_one_block_without_rx_dma(self):
         result = gate.resolve_ir(FIXTURE / 'ze-4bit-tx-dma.toml')
         capability, = selected_contracts.for_configuration(result)

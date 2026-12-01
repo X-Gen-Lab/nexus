@@ -201,14 +201,18 @@ def _format(item, provider, shape):
         source = ("service_observation" if item.mode in CAN_FIXED_POLL_MODES
                   else "irq_observation")
     elif kind in {"eth", "eth_frames"}:
-        from tools.configure.ethernet import enhanced_frames
+        from tools.configure.ethernet import (
+            enhanced_frames, hardware_timestamps, tx_fragments)
 
-        enhanced = enhanced_frames(kind, item.mode)
-        fields = dict(vlan=int(kind == "eth_frames"), scatter_gather=int(enhanced))
+        fields = dict(vlan=int(kind == "eth_frames"), scatter_gather=0)
         if kind == "eth_frames":
+            fields["scatter_gather"] = int(
+                enhanced_frames(kind, item.mode) or
+                tx_fragments(item.mode, options.tx_count) > 1)
             fields["clock_domain"] = options.clock_domain
         abort = "controller_pending"
-        source = "hardware_event" if enhanced else "acquire_observation"
+        source = ("hardware_event" if hardware_timestamps(kind, item.mode)
+                  else "acquire_observation")
     if shape.staged_block_units and not provider.MODEL:
         continuity = "circular_staging"
     dma = not provider.MODEL and (shape.dma or shape.bus_master)
@@ -234,10 +238,13 @@ def describe(item, endpoint=None, *, public_class=None):
     provider = for_selection(item)
     provider.mode_implementation(item.kind, item.mode, item.controller)
     shape = mode_traits(item.kind, item.mode)
-    if (item.kind == "audio" and item.mode == "master-rx-blocks"
-            and getattr(getattr(provider, "CAPTURE_AUDIO", None),
-                        "staged_block_frames", 0)):
+    audio_policy = getattr(provider, "CAPTURE_AUDIO", None) if item.kind == "audio" else None
+    if item.mode == "master-rx-blocks" and getattr(audio_policy, "staged_block_frames", 0):
         shape = replace(shape, block_stream=True)
+    if item.mode == "master-tx-blocks":
+        tx_frames = getattr(audio_policy, "transmit_block_frames", 0)
+        if tx_frames:
+            shape = replace(shape, block_stream=True, staged_block_units=tx_frames)
     selected = (endpoint_class(endpoint) if endpoint is not None else
                 controller_class(item))
     if public_class is not None and public_class != selected:
@@ -264,6 +271,9 @@ def describe(item, endpoint=None, *, public_class=None):
             limits.update(unit="occurrences", max_transfer_units=1)
     elif kind == "lptim":
         limits.update(unit="ticks", max_transfer_units=65536)
+    elif kind == "audio" and shape.staged_block_units:
+        limits.update(unit="frames", unit_bytes=2 * item.options.slot_bits // 8,
+                      buffer_alignment=2, word_bits=(item.options.sample_bits,))
     elif kind == "block":
         if item.options.protocol == "sdio":
             if item.mode in {"sdio-cmd53-read-dma-irq", "sdio-cmd53-read-dma-poll"}:
@@ -364,12 +374,11 @@ def describe(item, endpoint=None, *, public_class=None):
         limits.update(max_transfer_units="NX_ETH_FRAME_MAX",
                       buffer_alignment=4, max_messages=1)
     elif kind == "eth_frames":
-        from tools.configure.ethernet import enhanced_frames
+        from tools.configure.ethernet import tx_fragments
 
         limits.update(max_transfer_units="NX_ETH_FRAME_MAX + 4U",
-                      buffer_alignment=4, max_segments=(
-                          item.options.tx_count if enhanced_frames(kind, item.mode)
-                          else 1),
+                      buffer_alignment=4,
+                      max_segments=tx_fragments(item.mode, item.options.tx_count),
                       max_messages=1)
     elif kind == "usb_device":
         limits.update(max_transfer_units=endpoint.options.max_packet

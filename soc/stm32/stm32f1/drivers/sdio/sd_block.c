@@ -685,6 +685,24 @@ nx_stm32f1_sdio_block_prepare_four_bit_dma(nx_stm32f1_sdio_block_t* state) {
 }
 #endif
 
+#if defined(NX_STM32F1_SDIO_RX_DMA_IRQ)
+nx_result_t
+nx_stm32f1_sdio_block_prepare_four_bit_dma_irq(nx_stm32f1_sdio_block_t* state,
+                                               uint8_t priority) {
+    const nx_result_t result =
+        nx_stm32f1_sdio_block_prepare_four_bit_dma(state);
+    return result == NX_SUCCESS
+               ? nx_stm32f1_sdio_data_irq_prepare(&state->host, priority)
+               : result;
+}
+#endif
+
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
+void nx_stm32f1_sdio_irq(nx_stm32f1_sdio_block_t* state) {
+    nx_stm32f1_sdio_data_irq(&state->host);
+}
+#endif
+
 #if defined(NX_STM32F1_SDIO_TX_DMA)
 nx_result_t nx_stm32f1_sdio_block_prepare_four_bit_dma_write(
     nx_stm32f1_sdio_block_t* state) {
@@ -692,6 +710,17 @@ nx_result_t nx_stm32f1_sdio_block_prepare_four_bit_dma_write(
     return result == NX_SUCCESS ? nx_stm32f1_sdio_dma_prepare(
                                       &state->host, NX_STM32F1_SDIO_DMA_WRITE)
                                 : result;
+}
+#endif
+
+#if defined(NX_STM32F1_SDIO_TX_DMA_IRQ)
+nx_result_t nx_stm32f1_sdio_block_prepare_four_bit_dma_irq_write(
+    nx_stm32f1_sdio_block_t* state, uint8_t priority) {
+    const nx_result_t result =
+        nx_stm32f1_sdio_block_prepare_four_bit_dma_write(state);
+    return result == NX_SUCCESS
+               ? nx_stm32f1_sdio_data_irq_prepare(&state->host, priority)
+               : result;
 }
 #endif
 
@@ -717,6 +746,11 @@ nx_result_t nx_stm32f1_sdio_socket_release(nx_stm32f1_sdio_block_t* state) {
     if (state->state != NX_BLOCK_UNAVAILABLE &&
         state->state != NX_BLOCK_STOPPED)
         return NX_ERROR_STATE;
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
+    const nx_result_t irq = nx_stm32f1_sdio_data_irq_release(&state->host);
+    if (irq != NX_SUCCESS)
+        return irq;
+#endif
     state->state = NX_BLOCK_UNAVAILABLE;
 #if defined(NX_STM32F1_SDIO_DMA)
     const nx_result_t released = nx_stm32f1_sdio_dma_release(&state->host);

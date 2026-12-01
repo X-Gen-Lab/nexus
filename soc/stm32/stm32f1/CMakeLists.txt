@@ -105,6 +105,18 @@ endif()
 nexus_controller_modes(f1_mdio mdio)
 nexus_controller_modes(f1_eth eth)
 nexus_controller_modes(f1_eth_frames eth_frames)
+if(f1_eth_frames)
+    set(f1_eth_compile_definitions NX_ETH_NORMAL_VLAN=1)
+    if("mii-vlan-tx-sg-ptp" IN_LIST f1_eth_frames)
+        list(
+            APPEND f1_eth_compile_definitions
+            NX_ETH_NORMAL_TX_SG=1
+            NX_ETH_NORMAL_PTP=1
+        )
+    elseif("mii-vlan-tx-sg" IN_LIST f1_eth_frames)
+        list(APPEND f1_eth_compile_definitions NX_ETH_NORMAL_TX_SG=1)
+    endif()
+endif()
 if("phy_wiring=mb784-rmii-mco" IN_LIST NEXUS_SELECTED_BOARD_HARDWARE)
     if(
         NOT NEXUS_EXACT_PART STREQUAL "STM32F107VCT6"
@@ -428,10 +440,10 @@ if(f1_eth OR f1_eth_frames)
         INTERFACE "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwmac"
     )
 endif()
-if("mii-vlan" IN_LIST f1_eth_frames)
+if(f1_eth_frames)
     target_compile_definitions(
         nexus_stm32f1_startup_usage
-        INTERFACE NX_ETH_NORMAL_VLAN=1
+        INTERFACE ${f1_eth_compile_definitions}
     )
 endif()
 if(

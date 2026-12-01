@@ -1,5 +1,5 @@
 # Link the reviewed asynchronous LL engine and selected endpoint.
-if("async16" IN_LIST f1_fsmc)
+if("async16" IN_LIST f1_fsmc OR "external-memory" IN_LIST f1_fsmc)
     add_library(
         nexus_stm32f1_fsmc_ll
         OBJECT
@@ -20,12 +20,22 @@ if("async16" IN_LIST f1_fsmc)
     )
     nexus_use_cmsis_core(nexus_stm32f1_fsmc_ll)
     target_link_libraries(nexus_stm32f1_fsmc_ll PRIVATE nexus_build_options)
+    set(fsmc_source fsmc.c)
+    if("external-memory" IN_LIST f1_fsmc)
+        set(fsmc_source nand.c)
+        target_compile_definitions(
+            nexus_stm32f1_fsmc_ll
+            PRIVATE NX_STM32F1_FSMC_NAND=1
+        )
+    endif()
     target_sources(
         nexus_soc_stm32f1
-        PRIVATE fsmc.c "$<TARGET_OBJECTS:nexus_stm32f1_fsmc_ll>"
+        PRIVATE "${fsmc_source}" "$<TARGET_OBJECTS:nexus_stm32f1_fsmc_ll>"
     )
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOExternalBus)
-    if("parallel16" IN_LIST NEXUS_SELECTED_KINDS)
+    if("external-memory" IN_LIST f1_fsmc)
+        target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IONAND)
+    elseif("parallel16" IN_LIST NEXUS_SELECTED_KINDS)
         target_sources(nexus_soc_stm32f1 PRIVATE lcd.c)
         target_compile_definitions(
             nexus_soc_stm32f1
