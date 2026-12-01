@@ -15,13 +15,9 @@ if(NEXUS_SOURCE_ROOT)
     set(Nexus_DIR "${NEXUS_SOURCE_ROOT}/cmake")
 endif()
 find_package(Nexus CONFIG REQUIRED)
-option(
-    NEXUS_F1_RAW_ALARM_PROBE
-    "Build the fixed F103RB private RTC alarm reference"
-    OFF
-)
-if(NEXUS_F1_RAW_ALARM_PROBE)
-    nexus_add_platform(ASSEMBLY "${CMAKE_CURRENT_LIST_DIR}/raw-alarm.toml")
+nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
+cmake_path(GET NEXUS_ASSEMBLY_FILE FILENAME assembly_name)
+if(assembly_name STREQUAL "raw-alarm.toml")
     get_target_property(fixture_source Nexus::Config NEXUS_SOURCE_DIR)
     set(f1_dir "${fixture_source}/soc/stm32/stm32f1")
     nexus_add_firmware(
@@ -46,7 +42,6 @@ if(NEXUS_F1_RAW_ALARM_PROBE)
     return()
 endif()
 
-nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
 nexus_add_firmware(nexus_f103_rtc_consumer SOURCES main.c)
 nexus_target_warnings(nexus_f103_rtc_consumer STRICT)
 
