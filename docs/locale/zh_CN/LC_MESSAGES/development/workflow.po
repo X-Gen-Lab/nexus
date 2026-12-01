@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: d200faa912c728ec1739940d04a77309a6bb1c3c05849a84dc86e9d68f7bdc6a\n"
+"X-Nexus-Source-SHA256: 4928a1e8b7a737706c63c5e520c0fa30f3b1829eb12fb364582e9dda8047294c\n"
 
 #: ../../../../docs/development/workflow.md:9
 msgid "Develop with TDD and normal commit gates"
@@ -15,13 +15,9 @@ msgstr "使用 TDD 与正常提交门禁开发"
 
 #: ../../../../docs/development/workflow.md:11
 msgid ""
-"This workflow preserves current C11 architecture, formatting and explicit "
-"evidence. Codex owns platform maintenance; independent agents review high-"
-"risk changes. No fictitious personnel or local file can establish GitHub "
-"branch protection."
-msgstr ""
-"本工作流保留当前 C11 架构、格式与显式证据。Codex 负责平台维护；独立 agent 审查高风险变更。虚构人员或本地文件都不能建立 GitHub "
-"分支保护。"
+"Use this workflow to develop a change, review its contract and qualify the "
+"exact source tree before delivery."
+msgstr "按本流程开发变更、审查合同，并在交付前验收精确的源码树。"
 
 #: ../../../../docs/development/workflow.md:15
 msgid "Install and check tools"
@@ -173,6 +169,29 @@ msgstr ""
 #: ../../../../docs/development/workflow.md:95
 msgid "Keep feedback fast and evidence complete"
 msgstr "快速反馈与完整证据"
+
+#: ../../../../docs/development/workflow.md:99
+msgid ""
+"Handle routine work in one session. For a change to a public interface, "
+"ownership, IRQ/DMA, clock or recovery, agree on the invariants and "
+"acceptance cases before implementation. Give an independent reviewer the "
+"contract, exact diff and evidence without the implementation discussion. Use"
+" scripts for repeatable builds, tests and report collection."
+msgstr ""
+"常规任务在一个会话内完成。变更涉及公共接口、所有权、IRQ／DMA、时钟或恢复时，先确定不变量和验收用例。独立审查者依据合同、精确差异和证据评审，实施过程的讨论留在原会话。使用脚本执行可重复的构建、测试和报告采集。"
+
+#: ../../../../docs/development/workflow.md:105
+msgid ""
+"Give each parallel task a fixed baseline, clear file ownership and a "
+"separate build directory. Use a fixed source snapshot with pinned "
+"dependencies when an audit checks the whole tree. Finish focused checks "
+"before freezing the integrated tree for final acceptance. A handoff records "
+"the base and resulting diff, the contract and work scope, the actual "
+"RED/GREEN commands and results, and any remaining risk or missing evidence. "
+"Link to original reports and logs."
+msgstr ""
+"每个并行任务使用固定基线、明确的文件归属和独立构建目录。核对完整源码树的审计使用固定快照和锁定依赖。局部检查通过后冻结合成树，再执行最终验收。交接记录基线和实际差异、合同和工作范围、原始"
+" RED／GREEN 命令与结果，以及剩余风险或缺失证据。附上原始报告和日志的位置。"
 
 #: ../../../../docs/development/workflow.md:97
 msgid ""

@@ -136,6 +136,8 @@ Git 历史保留原始设计和结果，不代表当前支持范围或验收状�
 - 安装、命令与完整验证范围遵循[开发流程](docs/development/workflow.md)和
   [工程手册](docs/reference/contracts/engineering.md)。使用标准 pre-commit 与
   commit-msg hook；不绕过、不自动暂存修复，不临时缩小门禁范围。
+- 常规任务由一个执行者完成。公共接口、所有权、IRQ／DMA、时钟及恢复变更先明确
+  不变量和验收场景，交由独立审查者按合同、差异和原始证据复核。
 - 新增生产行为和缺陷修复必须先写合同／回归，实际执行并保留预期 RED，再实现最小
   正确变更、执行 GREEN、重构。C 使用 GoogleTest／GoogleMock，Python 工具使用
   unittest；模拟外部硬件与内核端口，不模拟被测实现。纯文档与不改变行为的整理
@@ -168,6 +170,8 @@ Git 历史保留原始设计和结果，不代表当前支持范围或验收状�
   共用每个规范构建目录的内核锁，覆盖全部阶段与报告发布。不同目录可并行；同目录
   不并发修改，委托描述符不替代子阶段串行。取消后排空所属进程再释放目录所有权。
   直接 CMake／Ninja／CTest 由调用者保证独占；POSIX 委托与 Windows 嵌套限制见工程手册。
+  需要核对完整源码身份的检查使用固定源码与依赖。全量集成门禁由负责人在合成树
+  冻结后组织执行，交接内容见[开发流程](docs/development/workflow.md)。
 - `doctor` 只诊断所选环境，不扫描全部装配或执行维护测试。普通 configure／build
   保留必要日志；设备操作需要精确映像身份时显式使用 `--record-provenance`。
   托管 `dev.py configure` 仅配置当前平台源码根，外部产品使用显式 CMake 命令。

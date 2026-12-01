@@ -202,6 +202,21 @@ class InstallDevToolsTests(unittest.TestCase):
         self.assertIn(str(self.root / ".venv/nexus-actionlint"), prepares[0])
         self.assertFalse(any("--install-hooks" in call for call in self.calls))
 
+    def test_build_setup_keeps_hash_locked_python_without_actionlint(self):
+        lock = self.root / "dependencies/python-tools-linux-cp311.txt"
+        lock.touch()
+        with patch.object(INSTALLER.sys, "version_info", (3, 11, 1)):
+            result, _, _, error = self.invoke(["--skip-hooks", "--locked-linux", "--skip-actionlint"])
+        self.assertEqual((result, error), (0, ""))
+        self.assertTrue(any("--require-hashes" in call for call in self.calls))
+        self.assertFalse(any("actionlint-prepare" in call for call in self.calls))
+
+    def test_actionlint_is_required_for_installing_commit_hooks(self):
+        result, created, _, error = self.invoke(["--skip-actionlint"])
+        self.assertEqual((result, created), (1, 0))
+        self.assertIn("--skip-hooks", error)
+        self.assertEqual(self.calls, [])
+
     def test_configured_hook_path_is_rejected_before_any_install(self):
         self.hooks_path = ".custom-hooks\n"
         result, created, _, error = self.invoke()
