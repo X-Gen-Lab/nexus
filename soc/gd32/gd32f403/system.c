@@ -1,0 +1,209 @@
+/**
+ * \file            system.c
+ * \brief           Reset IRC8M time domain on the F403 16-bit TIMER1
+ * \author          Nexus Team
+ * \version         1.0.0
+ * \date            2026-12-01
+ * \copyright       Copyright (c) 2026 Nexus Team
+ */
+#include "system.h"
+#include "gd32f403_timer.h"
+#include "nexus/arch/arch.h"
+#include "nexus/core/time.h"
+
+#define TIMER_PRESCALER ((IRC8M_VALUE / UINT32_C(1000000)) - 1U)
+#define WRAP_US         (UINT64_C(1) << 16U)
+
+typedef enum { IDLE, GATE_ONLY, TIMER_OWNED } timer_ownership_t;
+static timer_ownership_t s_owner;
+static uint32_t s_irq_priority;
+static volatile bool s_live;
+static volatile uint64_t s_epoch;
+uint32_t SystemCoreClock = IRC8M_VALUE;
+extern const uint32_t __gVectors[];
+void _init(void);
+void _fini(void);
+
+__attribute__((weak)) void _init(void) {
+}
+
+__attribute__((weak)) void _fini(void) {
+}
+
+/** \brief The vendor reset entry calls here before constructors or main. */
+void SystemInit(void) {
+    SCB->CPACR |= UINT32_C(0x00f00000);
+    SCB->VTOR = (uint32_t)(uintptr_t)__gVectors;
+    nx_arch_dsb();
+    nx_arch_isb();
+}
+
+static bool reset_clock(void) {
+    const uint32_t internal = RCU_CTL_IRC8MEN | RCU_CTL_IRC8MSTB;
+    const uint32_t other_sources =
+        RCU_CTL_HXTALEN | RCU_CTL_PLLEN | RCU_CTL_PLL1EN | RCU_CTL_PLL2EN;
+    const uint32_t prescalers =
+        RCU_CFG0_AHBPSC | RCU_CFG0_APB1PSC | RCU_CFG0_APB2PSC;
+    return (RCU_CTL & (internal | other_sources)) == internal &&
+           (RCU_CFG0 & (RCU_CFG0_SCS | RCU_CFG0_SCSS | prescalers)) == 0U;
+}
+
+/** \brief Clock gating can hide a configured peripheral. Inspect it live. */
+static bool timer_at_reset(void) {
+    return TIMER_CTL0(TIMER1) == 0U && TIMER_CTL1(TIMER1) == 0U &&
+           TIMER_SMCFG(TIMER1) == 0U && TIMER_DMAINTEN(TIMER1) == 0U &&
+           TIMER_INTF(TIMER1) == 0U && TIMER_CNT(TIMER1) == 0U &&
+           TIMER_PSC(TIMER1) == 0U && TIMER_CAR(TIMER1) == UINT16_MAX &&
+           TIMER_CHCTL0(TIMER1) == 0U && TIMER_CHCTL1(TIMER1) == 0U &&
+           TIMER_CHCTL2(TIMER1) == 0U && TIMER_CH0CV(TIMER1) == 0U &&
+           TIMER_CH1CV(TIMER1) == 0U && TIMER_CH2CV(TIMER1) == 0U &&
+           TIMER_CH3CV(TIMER1) == 0U && TIMER_DMACFG(TIMER1) == 0U;
+}
+
+bool nx_gd403_system_ready(void) {
+    return s_live && reset_clock() &&
+           (RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U &&
+           (TIMER_CTL0(TIMER1) & TIMER_CTL0_CEN) != 0U &&
+           (TIMER_DMAINTEN(TIMER1) & TIMER_DMAINTEN_UPIE) != 0U &&
+           TIMER_PSC(TIMER1) == TIMER_PRESCALER &&
+           TIMER_CAR(TIMER1) == UINT16_MAX && NVIC_GetEnableIRQ(TIMER1_IRQn);
+}
+
+nx_result_t nx_gd403_resources(void) {
+    /* GPIO owns its gate. Even an empty assembly uses only the timer. */
+    return NX_SUCCESS;
+}
+
+nx_result_t nx_gd403_system_release(bool started) {
+    (void)started;
+    if (s_owner == IDLE) {
+        return NX_SUCCESS;
+    }
+    if (s_owner == TIMER_OWNED) {
+        s_live = false;
+        timer_interrupt_disable(TIMER1, TIMER_INT_UP);
+        timer_disable(TIMER1);
+        timer_interrupt_flag_clear(TIMER1, TIMER_INT_UP);
+        NVIC_DisableIRQ(TIMER1_IRQn);
+        NVIC_ClearPendingIRQ(TIMER1_IRQn);
+        nx_arch_dsb();
+        nx_arch_isb();
+        if (NVIC_GetActive(TIMER1_IRQn) || NVIC_GetEnableIRQ(TIMER1_IRQn) ||
+            NVIC_GetPendingIRQ(TIMER1_IRQn) ||
+            (TIMER_CTL0(TIMER1) & TIMER_CTL0_CEN) != 0U ||
+            (TIMER_DMAINTEN(TIMER1) & TIMER_DMAINTEN_UPIE) != 0U ||
+            (TIMER_INTF(TIMER1) & TIMER_INTF_UPIF) != 0U) {
+            return NX_ERROR_IO;
+        }
+        NVIC_SetPriority(TIMER1_IRQn, s_irq_priority);
+        if (NVIC_GetPriority(TIMER1_IRQn) != s_irq_priority) {
+            return NX_ERROR_IO;
+        }
+        rcu_periph_reset_enable(RCU_TIMER1RST);
+        nx_arch_dsb();
+        if ((RCU_APB1RST & RCU_APB1RST_TIMER1RST) == 0U) {
+            return NX_ERROR_IO;
+        }
+        rcu_periph_reset_disable(RCU_TIMER1RST);
+        nx_arch_dsb();
+        if ((RCU_APB1RST & RCU_APB1RST_TIMER1RST) != 0U) {
+            return NX_ERROR_IO;
+        }
+        s_owner = GATE_ONLY;
+    }
+    rcu_periph_clock_disable(RCU_TIMER1);
+    nx_arch_dsb();
+    if ((RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U) {
+        return NX_ERROR_IO;
+    }
+    s_owner = IDLE;
+    return NX_SUCCESS;
+}
+
+nx_platform_start_result_t nx_gd403_system_start(void) {
+    nx_platform_start_result_t result = {NX_SUCCESS, NX_SUCCESS, 0U};
+    if (!nx_arch_is_privileged() || nx_arch_in_isr() ||
+        nx_arch_irq_is_masked()) {
+        result.primary = NX_ERROR_CONTEXT;
+        return result;
+    }
+    if (s_owner != IDLE) {
+        result.primary = NX_ERROR_BUSY;
+        result.remaining_effects = 1U;
+        return result;
+    }
+    if (!reset_clock() || (RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U ||
+        (RCU_APB1RST & RCU_APB1RST_TIMER1RST) != 0U ||
+        NVIC_GetEnableIRQ(TIMER1_IRQn) || NVIC_GetPendingIRQ(TIMER1_IRQn) ||
+        NVIC_GetActive(TIMER1_IRQn)) {
+        result.primary = NX_ERROR_BUSY;
+        return result;
+    }
+    rcu_periph_clock_enable(RCU_TIMER1);
+    s_owner = GATE_ONLY;
+    nx_arch_dsb();
+    if ((RCU_APB1EN & RCU_APB1EN_TIMER1EN) == 0U) {
+        result.primary = NX_ERROR_IO;
+    } else if (!timer_at_reset()) {
+        result.primary = NX_ERROR_BUSY;
+    } else {
+        s_owner = TIMER_OWNED;
+        s_irq_priority = NVIC_GetPriority(TIMER1_IRQn);
+        timer_parameter_struct parameters;
+        timer_struct_para_init(&parameters);
+        parameters.prescaler = TIMER_PRESCALER;
+        parameters.period = UINT16_MAX;
+        timer_init(TIMER1, &parameters);
+        timer_interrupt_flag_clear(TIMER1, TIMER_INT_UP);
+        timer_interrupt_enable(TIMER1, TIMER_INT_UP);
+        s_epoch = 0U;
+        NVIC_SetPriority(TIMER1_IRQn, 0U);
+        NVIC_ClearPendingIRQ(TIMER1_IRQn);
+        NVIC_EnableIRQ(TIMER1_IRQn);
+        s_live = true;
+        timer_enable(TIMER1);
+        nx_arch_dsb();
+        nx_arch_isb();
+        if (!nx_gd403_system_ready() || NVIC_GetPriority(TIMER1_IRQn) != 0U) {
+            result.primary = NX_ERROR_IO;
+        }
+    }
+    if (result.primary != NX_SUCCESS) {
+        result.cleanup = nx_gd403_system_release(true);
+        result.remaining_effects = s_owner == IDLE ? 0U : 1U;
+    }
+    return result;
+}
+
+void TIMER1_IRQHandler(void) {
+    if (s_live &&
+        timer_interrupt_flag_get(TIMER1, TIMER_INT_FLAG_UP) != RESET) {
+        timer_interrupt_flag_clear(TIMER1, TIMER_INT_FLAG_UP);
+        if ((TIMER_INTF(TIMER1) & TIMER_INTF_UPIF) != 0U ||
+            s_epoch > UINT64_MAX - WRAP_US) {
+            s_live = false;
+            timer_interrupt_disable(TIMER1, TIMER_INT_UP);
+            NVIC_DisableIRQ(TIMER1_IRQn);
+        } else {
+            s_epoch += WRAP_US;
+        }
+    }
+    nx_arch_dsb();
+}
+
+nx_time_us_t nx_time_now_us(void) {
+    nx_arch_irq_state_t saved = nx_arch_irq_save();
+    uint64_t now = UINT64_MAX;
+    if (nx_gd403_system_ready()) {
+        uint64_t base = s_epoch;
+        uint32_t count = timer_counter_read(TIMER1);
+        if ((TIMER_INTF(TIMER1) & TIMER_INTF_UPIF) == 0U) {
+            now = base + count;
+        } else if (base <= UINT64_MAX - WRAP_US) {
+            /* Re-read after observing overflow to avoid mixing two epochs. */
+            now = base + WRAP_US + timer_counter_read(TIMER1);
+        }
+    }
+    nx_arch_irq_restore(saved);
+    return now;
+}

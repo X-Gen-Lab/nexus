@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "gpio",
+      "mode": "output",
+      "implementation": "gpio",
+      "state_type": "nx_gd32_gpio_state_t",
+      "config_type": "nx_gd32_gpio_config_t",
+      "ops": "nx_gd32_gpio_ops",
+      "prepare": "nx_gd32_gpio_prepare",
+      "close": "nx_gd32_gpio_close",
+      "fields": [
+        {
+          "name": "registers",
+          "source": "controller",
+          "type": "symbol"
+        },
+        {
+          "name": "mask",
+          "source": "options.mask",
+          "type": "u32"
+        },
+        {
+          "name": "initial",
+          "source": "options.initial",
+          "type": "u32"
+        }
+      ],
+      "admit": "nx_gd32_gpio_admit"
+    }
+  ]
+}

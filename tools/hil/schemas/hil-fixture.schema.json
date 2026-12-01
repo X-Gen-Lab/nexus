@@ -19,7 +19,9 @@
       "enum": [
         "STM32F407ZGT6",
         "STM32F407VET6",
-        "STM32F103RBT6"
+        "STM32F103RBT6",
+        "GD32F403ZET6",
+        "GD32F470ZGT6"
       ]
     },
     "transport": {
@@ -35,8 +37,18 @@
       },
       "uniqueItems": true
     },
-    "serial": {
+    "status_gpio": {
       "type": "object",
+      "additionalProperties": false,
+      "required": ["controller", "pin", "active_high"],
+      "properties": {
+        "controller": {"type": "string", "minLength": 1, "maxLength": 128},
+        "pin": {"type": "string", "minLength": 1, "maxLength": 128},
+        "active_high": {"type": "boolean"}
+      }
+    },
+    "serial": {
+      "type": ["object", "null"],
       "required": [
         "controller",
         "tx",
@@ -69,14 +81,7 @@
         }
       }
     },
-    "required_tests": {
-      "const": [
-        "probe_identity",
-        "flash_readback",
-        "reset",
-        "uart_echo"
-      ]
-    },
+    "required_tests": {"type": "array"},
     "physical_status": {
       "const": "not_executed"
     },
@@ -141,7 +146,9 @@
                 "enum": [
                   "stm32f407zg-qiming-core",
                   "stm32f407zg-qiming-v41",
-                  "stm32f103rb-nucleo"
+                  "stm32f103rb-nucleo",
+                  "gd32f403z-eval",
+                  "gd32f470-liangshan"
                 ]
               }
             },
@@ -151,6 +158,14 @@
             "properties": {
               "part": {"const": "STM32F103RBT6"}
             },
+            "required": ["part"]
+          },
+          {
+            "properties": {"part": {"const": "GD32F403ZET6"}},
+            "required": ["part"]
+          },
+          {
+            "properties": {"part": {"const": "GD32F470ZGT6"}},
             "required": ["part"]
           }
         ]
@@ -165,6 +180,25 @@
         "required": [
           "scope"
         ]
+      }
+    },
+    {
+      "if": {"properties": {"board": {"enum": ["gd32f403z-eval", "gd32f470-liangshan"]}}},
+      "then": {"required": ["status_gpio"]}
+    },
+    {
+      "if": {"properties": {"board": {"const": "gd32f403z-eval"}}},
+      "then": {
+        "properties": {
+          "serial": {"type": "null"},
+          "required_tests": {"const": ["probe_identity", "flash_readback", "reset", "gpio_level"]}
+        }
+      },
+      "else": {
+        "properties": {
+          "serial": {"type": "object"},
+          "required_tests": {"const": ["probe_identity", "flash_readback", "reset", "uart_echo"]}
+        }
       }
     }
   ],
@@ -203,6 +237,20 @@
           "properties": {
             "board": {"const": "stm32f103rb-nucleo"},
             "part": {"const": "STM32F103RBT6"}
+          },
+          "required": ["board", "part"]
+        },
+        {
+          "properties": {
+            "board": {"const": "gd32f403z-eval"},
+            "part": {"const": "GD32F403ZET6"}
+          },
+          "required": ["board", "part"]
+        },
+        {
+          "properties": {
+            "board": {"const": "gd32f470-liangshan"},
+            "part": {"const": "GD32F470ZGT6"}
           },
           "required": ["board", "part"]
         }

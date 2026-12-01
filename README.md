@@ -18,6 +18,7 @@ Nexus 为 MCU 提供 C11 通用机制：Core、Arch、类型化 I/O、静态 fac
 | [Arch](arch/README.md) | CPU 原语、中断状态保存恢复与可选能力 |
 | [STM32F4](soc/stm32/stm32f4/README.md) | 启动、时钟、资源及官方 HAL／LL 适配 |
 | [STM32F1](soc/stm32/stm32f1/README.md) | F103RB／C8 的 Cortex-M3、HSI8 与按模式选编的外设 |
+| [GD32F4xx](soc/gd32/gd32f4xx/README.md)／[GD32F403](soc/gd32/gd32f403/README.md) | 两套独立厂商库、精确料号与裸机配置，板级示例见梁山派及 GD32403Z-EVAL |
 | [Board](boards/README.md) | 精确料号、晶振、PCB 接线与电气条件 |
 | [I/O](io/README.md) | 公共接口、检查分派和硬件无关机制 |
 | [OS](os/README.md) | 可选裸机、FreeRTOS、ThreadX 与主机测试后端 |

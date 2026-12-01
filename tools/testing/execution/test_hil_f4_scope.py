@@ -25,7 +25,7 @@ class HilF4ScopeTests(unittest.TestCase):
                 validate_fixture(fixture)
 
     def test_retired_platform_cannot_reenter_through_authored_fixture(self):
-        for board, part in (("gd32f470-liangshan", "GD32F470ZGT6"),
+        for board, part in (("legacy-gd32f450-liangshan", "GD32F450ZGT6"),
                             ("stm32g474re-hse24-reference", "STM32G474RET6"),
                             ("stm32h743-nucleo-zi2", "STM32H743ZIT6"),
                             ("stm32u575-nucleo-zi-q", "STM32U575ZIT6Q")):

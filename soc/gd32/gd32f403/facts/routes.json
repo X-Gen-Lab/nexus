@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "routes": [
+    {
+      "id": "gpio-pf0",
+      "variants": [
+        "GD32F403ZET6"
+      ],
+      "controller": "GPIOF",
+      "kind": "gpio",
+      "pins": [
+        {
+          "pin": "PF0",
+          "function": "output",
+          "af": 0
+        }
+      ],
+      "modes": [
+        "output"
+      ],
+      "source": "GD32F403xx Datasheet Rev3.5 Table 2-5, PF0 on Zx LQFP144; application GPIO output without AFIO remapping."
+    },
+    {
+      "id": "crc-words",
+      "variants": [
+        "GD32F403ZKT6",
+        "GD32F403ZIT6",
+        "GD32F403ZGT6",
+        "GD32F403ZET6",
+        "GD32F403ZCT6",
+        "GD32F403VKT6",
+        "GD32F403VIT6",
+        "GD32F403VGT6",
+        "GD32F403VET6",
+        "GD32F403VCT6",
+        "GD32F403VKH6",
+        "GD32F403VIH6",
+        "GD32F403VGH6",
+        "GD32F403VEH6",
+        "GD32F403VCH6",
+        "GD32F403RKT6",
+        "GD32F403RIT6",
+        "GD32F403RGT6",
+        "GD32F403RET6",
+        "GD32F403RCT6",
+        "GD32F403RCT7",
+        "GD32F403CGT6",
+        "GD32F403CET6",
+        "GD32F403CCT6",
+        "GD32F403CCT7"
+      ],
+      "controller": "CRC",
+      "kind": "crc",
+      "pins": [],
+      "modes": [
+        "crc32-words"
+      ],
+      "source": "GD32F403xx Datasheet Rev3.5 Tables 2-1 to 2-4 and GD32F403 User Manual Rev3.3 Chapter 9 pp167-170, internal CRC over 32-bit words."
+    }
+  ]
+}

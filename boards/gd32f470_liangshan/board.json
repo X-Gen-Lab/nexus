@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-liangshan",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "LCKFB Liangshan GD32F470ZGT6 (C5162177), after the 2022-12-05 MCU change",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000
+  },
+  "bindings": [
+    {
+      "id": "status",
+      "controller": "GPIOD",
+      "route": "gpio-pd7",
+      "mask": 128,
+      "initial": 0,
+      "electrical": {
+        "mode": "output",
+        "initial": 0
+      }
+    },
+    {
+      "id": "console",
+      "controller": "USART0",
+      "route": "usart0-pa9-pa10"
+    },
+    {
+      "id": "checksum",
+      "controller": "CRC",
+      "route": "crc-internal"
+    }
+  ],
+  "reserved_resources": ["PA13", "PA14"],
+  "backend_support": ["baremetal"],
+  "unknowns": [
+    "Installed PCB and silicon revisions, probe connection, oscillator tolerance and UART timing have not been observed.",
+    "The SPI NOR, SDRAM, TF slot and optional display have no binding in this board assembly."
+  ],
+  "provenance": [
+    {
+      "scope": "C5162177 board components and debug connector",
+      "file": "6B1DB78304135B42B965394F965429D1.pdf",
+      "sha256": "866265e6ac42f0118605c6c7c9ac057bd6aaa6011a349e1a5b190780a10e4a76",
+      "pages": [3],
+      "url": "https://atta.szlcsc.com/upload/public/pdf/source/20230213/6B1DB78304135B42B965394F965429D1.pdf"
+    },
+    {
+      "scope": "Section 1.2 LED schematic and section 1.3 active-high PD7",
+      "url": "https://wiki.lckfb.com/zh-hans/lspi/beginner/led-principle.html"
+    },
+    {
+      "scope": "USART0 TX PA9 and RX PA10 use AF7",
+      "url": "https://wiki.lckfb.com/zh-hans/lspi/beginner/uart.html"
+    },
+    {
+      "scope": "F470 example board with 25 MHz external oscillator",
+      "url": "https://wiki.lckfb.com/zh-hans/lspi/project/environmental.html"
+    },
+    {
+      "scope": "Section 16 identifies the earlier GD32F450ZGT6 board and the MCU change",
+      "url": "https://wiki.lckfb.com/zh-hans/lspi/question/"
+    }
+  ]
+}

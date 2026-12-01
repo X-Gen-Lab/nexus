@@ -8,7 +8,7 @@ source_language: zh_CN
 (reference.platforms.support)=
 # 精确平台支持
 
-生产系列包括 STM32F4 和 STM32F1。支持范围按精确料号、器件视图、板卡和模式定义。厂商 SDK 库存不参与默认支持，实板状态单独记录。
+生产包包括 STM32F4、STM32F1、GD32F4xx 和 GD32F403。支持范围按精确料号、板卡和模式界定。GD32F470 梁山派的裸机参考使用 IRC16M、PD7 和 USART0。GD32F403 使用独立的厂商库和 IRC8M，GD32403Z-EVAL 的参考输出为 PF0。F403 的专属硅片勘误适用性仍待核实。两块板的实物验收状态均为 `not_executed`。
 
 ## 型号、Board 与 OS 边界
 

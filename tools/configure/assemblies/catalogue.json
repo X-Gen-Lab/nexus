@@ -1,5 +1,9 @@
 {
   "assemblies": [
+    "boards/gd32f403z_eval/assemblies/checksum.toml",
+    "boards/gd32f403z_eval/assemblies/user-led.toml",
+    "boards/gd32f470_liangshan/assemblies/checksum.toml",
+    "boards/gd32f470_liangshan/assemblies/led-console.toml",
     "boards/stm3210c_eval_mb784_c01/assemblies/phy-management.toml",
     "boards/stm32f103rb_nucleo/assemblies/minimal.toml",
     "boards/stm32f407zg_qiming_core/assemblies/can-loopback.toml",

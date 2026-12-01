@@ -7,7 +7,7 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 extern "C" {
-#include "gd32_reference.h"
+#include "gd32f4xx_provider.h"
 #include "gd32f4xx_timer.h"
 #include "nexus/arch/arch.h"
 #include "nexus/core/time.h"
@@ -94,6 +94,16 @@ TEST_F(Gd32System, ResourceLeaseRestoresOnlySelectedPadsAndOwnedClocks) {
     EXPECT_EQ(GPIO_AFSEL1(GPIOA), af);
     EXPECT_EQ(GPIO_CTL(GPIOA), mode);
     EXPECT_EQ(RCU_AHB1EN & RCU_AHB1EN_PAEN, 0U);
+}
+
+TEST_F(Gd32System, SelectedGpioBankDIsOwnedAndReleasedIndependently) {
+    ASSERT_EQ(nx_gd32_system_start().primary, NX_SUCCESS);
+    RCU_AHB1EN |= RCU_AHB1EN_PAEN;
+    ASSERT_EQ(nx_gd32_resources_acquire(), NX_SUCCESS);
+    EXPECT_NE(RCU_AHB1EN & RCU_AHB1EN_PDEN, 0U);
+    EXPECT_EQ(nx_gd32_resources_release(), NX_SUCCESS);
+    EXPECT_EQ(RCU_AHB1EN & RCU_AHB1EN_PDEN, 0U);
+    EXPECT_NE(RCU_AHB1EN & RCU_AHB1EN_PAEN, 0U);
 }
 
 TEST_F(Gd32System, ForeignUartClockRefusesBeforeSharedPadChanges) {

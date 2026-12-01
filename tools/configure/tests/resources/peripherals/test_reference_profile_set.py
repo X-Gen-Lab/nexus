@@ -38,6 +38,22 @@ class ReferenceProfileSetTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             profiles.errata["new"] = selected
 
+    def test_package_marking_identifies_revisions_without_numeric_ids(self):
+        value = facts()
+        row = value["errata"]["review1"]
+        row.update(revision_identification="package_marking", reviewed_revision_ids=[],
+                   applicability={"1.2": "YN"})
+        selected = reference_profiles.ProfileSet.from_validated(value).select("review1")
+        self.assertEqual(selected.reviewed_revision_ids, ())
+        self.assertEqual(selected.revision_identification, "package_marking")
+        for invalid in ({"reviewed_revision_ids": [1]},
+                        {"revision_identification": "numeric_id"},
+                        {"applicability": {"1.2": "YA"}}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                changed = deepcopy(value)
+                changed["errata"]["review1"].update(invalid)
+                reference_profiles.ProfileSet.from_validated(changed)
+
     def test_profile_rejects_unknown_fields_hashes_and_incomplete_applicability(self):
         for mutate in (lambda value: value.update(unknown=True),
                        lambda value: value["manuals"]["M1"].update(sha256="bad"),

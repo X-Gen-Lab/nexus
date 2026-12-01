@@ -66,8 +66,8 @@ add_subdirectory("${NEXUS_GTEST_ROOT}" googletest EXCLUDE_FROM_ALL)
 add_executable(
     nexus_gd32_reference_test
     driver_test.cpp
-    ../gpio.c
-    ../uart.c
+    "${gd_engine}/drivers/gpio/gpio.c"
+    "${gd_engine}/drivers/uart/uart.c"
     "${NEXUS_SOURCE_ROOT}/core/src/request.c"
     "${NEXUS_SOURCE_ROOT}/core/src/time.c"
     "${NEXUS_SOURCE_ROOT}/io/src/api/gpio.c"
@@ -83,7 +83,7 @@ target_compile_definitions(
 target_include_directories(
     nexus_gd32_reference_test
     PRIVATE
-        ..
+        "${gd_engine}/private"
         "${NEXUS_SOURCE_ROOT}/core/include"
         "${NEXUS_SOURCE_ROOT}/io/include"
         "${NEXUS_SOURCE_ROOT}/arch/include"
@@ -129,7 +129,7 @@ set_source_files_properties(
 add_executable(
     nexus_gd32_system_test
     system_test.cpp
-    ../system.c
+    "${gd_engine}/system/system.c"
     "${NEXUS_SOURCE_ROOT}/core/src/fault.c"
     "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_gpio.c"
     "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_rcu.c"
@@ -140,13 +140,14 @@ target_compile_definitions(
     PRIVATE
         GD32F470
         NEXUS_CMSIS_HOST_MODEL=1
-        NX_GD32_GPIO_SELECTED=1
+        NX_GD32_GPIOA_SELECTED=1
         NX_GD32_UART_SELECTED=1
+        NX_GD32_GPIOD_SELECTED=1
 )
 target_include_directories(
     nexus_gd32_system_test
     PRIVATE
-        ..
+        "${gd_engine}/private"
         "${NEXUS_SOURCE_ROOT}/core/include"
         "${NEXUS_SOURCE_ROOT}/io/include"
         "${NEXUS_SOURCE_ROOT}/arch/include"

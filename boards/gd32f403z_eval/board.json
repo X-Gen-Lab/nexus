@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "gd32f403z-eval",
+  "soc": "GD32F403ZET6",
+  "soc_family": "gd32f403",
+  "source_revision": "GD32403Z-EVAL schematic V1.1 and user guide V2.0",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false,
+    "lse_hz": 32768,
+    "lse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "status",
+      "controller": "GPIOF",
+      "route": "gpio-pf0",
+      "mask": 1,
+      "initial": 0,
+      "electrical": {
+        "mode": "output",
+        "initial": 0
+      }
+    },
+    {
+      "id": "checksum",
+      "controller": "CRC",
+      "route": "crc-words"
+    }
+  ],
+  "reserved_resources": ["PA13", "PA14"],
+  "backend_support": ["baremetal"],
+  "hardware_options": {
+    "jp5_jp6": ["unknown", "com0-rs232", "usbfs"]
+  },
+  "unknowns": [
+    "The as-built PCB revision, fitted jumpers, supply and clock tolerance have not been physically observed.",
+    "JP5 and JP6 at 1-2 select COM0 through the RS-232 transceiver. Pins 2-3 select USBFS. The GPIO assembly claims neither interface."
+  ],
+  "provenance": [
+    {
+      "scope": "Controller and PF0 LED2 assignment, Figure 4-3 LED polarity and Figure 4-5 USART jumper wiring",
+      "url": "https://www.gd32mcu.com/download/down/document_id/270/path_type/1",
+      "file": "GD32403Z-EVAL_User_Guide_V2.0.pdf",
+      "sha256": "e5872a246d884b78bcb7ee2b0f67970e37af26bef4b2e47b1a3978815dc9169b",
+      "pages": [7, 11, 12]
+    },
+    {
+      "scope": "LED2 R13 to PF0, MAX3232 and jumpers, target oscillator and GD-Link debug wiring",
+      "url": "https://www.gd32mcu.com/download/down/document_id/270/path_type/1",
+      "file": "GD32403Z_EVAL_Schematic_V1.1.PDF",
+      "sha256": "b5aaaa2195e234b2003264ec21ca83bc9aa3c85c9114dbf9d9506d5efbb302fc",
+      "pages": [4, 5, 8, 12, 14]
+    }
+  ]
+}

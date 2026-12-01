@@ -12,7 +12,7 @@ from unittest import mock
 
 
 PACKAGE = Path(__file__).resolve().parents[1]
-REPOSITORY = PACKAGE.parents[3]
+REPOSITORY = (PACKAGE / '../../../..').resolve()
 
 
 class SupplierAdmissionTests(unittest.TestCase):

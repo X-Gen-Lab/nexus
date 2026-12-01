@@ -1,0 +1,1466 @@
+{
+  "schema_version": 2,
+  "documents": {
+    "ds470": {
+      "kind": "datasheet",
+      "document_id": "GD32F470xx Datasheet",
+      "revision": "2.3",
+      "document_date": "July 2026",
+      "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf",
+      "sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+      "bytes": 1538162,
+      "anchors": {
+        "variant": "Table 2-1, pp8-9 (ZG, LQFP144), and table 6-1, p123 (GD32F470ZGT6).",
+        "pins": "BGA176 PA4 at N4 (table 2-3, starts p18); LQFP144 PA4 at 40 (table 2-4, starts p29); BGA100 PA4 at M3 (table 2-5, starts p38); LQFP100 PA4 at 29 (table 2-6, starts p45). ZGT6 PD7 and PA9/PA10 are identified in LQFP144 table 2-4.",
+        "pinmux": "Table 2-7, p53: USART0 TX/RX use AF7 on PA9/PA10.",
+        "memory": "Tables 2-1 and 2-2, pp8-9 and 14-16: ZG has 1 MiB flash (768 KiB code and 256 KiB data) and 512 KiB total SRAM including TCM.",
+        "features": "Table 2-1, p8: capacity and timer instances by product; table 2-2 defines the memory map.",
+        "ordering": "Table 6-1, p123, including every listed suffix for this device.",
+        "crc": "The memory map on p15 lists the CRC register window at 0x40023000 through 0x400233FF."
+      }
+    },
+    "rm4xx": {
+      "kind": "reference_manual",
+      "document_id": "GD32F4xx User Manual",
+      "revision": "3.5",
+      "document_date": "July 2026",
+      "url": "https://www.gd32mcu.com/data/documents/userManual/GD32F4xx_User_Manual_Rev3.5.pdf",
+      "sha256": "79811c2cd9b34fc78f93b198b27f0c2ff5496c6c9405b0038abcdf71d3e3e552",
+      "bytes": 7316887,
+      "anchors": {
+        "flash": "Section 2.3.4, pp57-59 and sections 2.4.8-9: 4 KiB page erase on F470/F427/F425; section 2.3.5 covers sector erase on the selected families.",
+        "clock": "Figure 4-2, p93, and section 4.2: IRC16M reset domain, AHB/APB prescalers and timer clock.",
+        "vectors": "Table 6-2, pp162ff: TIMER1 and USART0 vectors.",
+        "gpio": "Chapter 7, pp171ff: port control, latch, output speed, bit operations, lock and alternate function selection.",
+        "revision": "Section 12.4.1, p269 defines DBG_ID as a 32-bit constant. The manual publishes no revision subfield or conversion to the package revision codes in errata section 1.1.",
+        "timebase": "Table 18-1, p366 and section 18.2, pp421ff: TIMER1 has a 32-bit upcounter, prescaler and update interrupt.",
+        "usart": "Chapter 19, pp518ff: USART_STAT0/DATA, receive errors, transmitter data empty and transmission complete.",
+        "crc": "Section 4.3.10, pp118-119 assigns CRCEN to bit 12 of RCU_AHB1EN. Sections 8.2-8.4, pp190-193 specify 32-bit input and output, four AHB cycles per word and the fixed polynomial 0x04C11DB7. CRC_DATA at 0x40023000 requires word accesses. CRC_CTL.RST resets the accumulator to 0xFFFFFFFF and leaves CRC_FDATA untouched.",
+        "uid": "Section 1.6.2, pp52-53 identifies three factory-programmed 32-bit UID words at 0x1FFF7A10, 0x1FFF7A14 and 0x1FFF7A18. Together they form the unique 96-bit device identifier."
+      }
+    },
+    "err47x": {
+      "kind": "errata",
+      "document_id": "Device limitations of GD32F47x/F42x",
+      "revision": "1.7",
+      "document_date": "September 2026",
+      "url": "https://www.gd32mcu.com/data/documents/errataSheet/Device%20limitations%20of%20GD32F47x.F42x_Rev1.7.pdf",
+      "sha256": "b2aec40604a87cd0b752f688e2491fb65e2abd8370ebdc968b7b97f320385b49",
+      "bytes": 256825,
+      "anchors": {
+        "identification": "Section 1.1, table 1-1 and figure 1-1, p6: first character of third marking line on the actual package.",
+        "applicability": "Table 1-2, pp6-8, lists workaround status for revisions A, B and C. Section 2, pp9-20 gives conditions and mitigations."
+      }
+    },
+    "ds405": {
+      "document_id": "GD32F405xx Datasheet",
+      "kind": "datasheet",
+      "revision": "2.9",
+      "document_date": "July 2026",
+      "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F405xx_Datasheet_Rev2.9.pdf",
+      "sha256": "0f919aa115863acae10d813ef087eb803599e1c457c3214a1baaf91e1f6c23a0",
+      "bytes": 1272605,
+      "anchors": {
+        "features": "Table 2-1, p8: capacity and timer instances by product; table 2-2 defines the memory map.",
+        "pins": "LQFP144 PA4 at 40 (table 2-3, starts p18); LQFP100 PA4 at 29 (table 2-4, starts p26); BGA100 PA4 at M3 (table 2-5, starts p33); LQFP64 PA4 at 20 (table 2-6, starts p40).",
+        "ordering": "Table 6-1, p107, including every listed suffix for this device.",
+        "crc": "The memory map on p15 lists the CRC register window at 0x40023000 through 0x400233FF."
+      }
+    },
+    "ds407": {
+      "document_id": "GD32F407xx Datasheet",
+      "kind": "datasheet",
+      "revision": "3.1",
+      "document_date": "July 2026",
+      "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf",
+      "sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+      "bytes": 1894844,
+      "anchors": {
+        "features": "Table 2-1, p8: capacity and timer instances by product; table 2-3 defines the memory map.",
+        "pins": "BGA176 PA4 at N4 (table 2-4, starts p20); LQFP144 PA4 at 40 (table 2-5, starts p31); LQFP100 PA4 at 29 (table 2-6, starts p40); BGA100 PA4 at M3 (table 2-7, starts p48); LQFP64 PA4 at 20 (table 2-8, starts p55).",
+        "ordering": "Table 6-1, p131, including every listed suffix for this device.",
+        "crc": "The memory map on p17 lists the CRC register window at 0x40023000 through 0x400233FF."
+      }
+    },
+    "ds425": {
+      "document_id": "GD32F425xx Datasheet",
+      "kind": "datasheet",
+      "revision": "1.9",
+      "document_date": "July 2026",
+      "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F425xx_Datasheet_Rev1.9.pdf",
+      "sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+      "bytes": 1313333,
+      "anchors": {
+        "features": "Table 2-1, p8: capacity and timer instances by product; table 2-2 defines the memory map.",
+        "pins": "LQFP144 PA4 at 40 (table 2-3, starts p18); LQFP100 PA4 at 29 (table 2-4, starts p26); BGA100 PA4 at M3 (table 2-5, starts p33); LQFP64 PA4 at 20 (table 2-6, starts p40).",
+        "ordering": "Table 6-1, p105, including every listed suffix for this device.",
+        "crc": "The memory map on p15 lists the CRC register window at 0x40023000 through 0x400233FF."
+      }
+    },
+    "ds427": {
+      "document_id": "GD32F427xx Datasheet",
+      "kind": "datasheet",
+      "revision": "2.0",
+      "document_date": "July 2026",
+      "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf",
+      "sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+      "bytes": 1576889,
+      "anchors": {
+        "features": "Table 2-1, p8: capacity and timer instances by product; table 2-3 defines the memory map.",
+        "pins": "BGA176 PA4 at N4 (table 2-4, starts p20); LQFP144 PA4 at 40 (table 2-5, starts p31); LQFP100 PA4 at 29 (table 2-6, starts p40); BGA100 PA4 at M3 (table 2-7, starts p48); LQFP64 PA4 at 20 (table 2-8, starts p55).",
+        "ordering": "Table 6-1, p131, including every listed suffix for this device.",
+        "crc": "The memory map on p17 lists the CRC register window at 0x40023000 through 0x400233FF."
+      }
+    },
+    "ds450": {
+      "document_id": "GD32F450xx Datasheet",
+      "kind": "datasheet",
+      "revision": "3.0",
+      "document_date": "July 2026",
+      "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf",
+      "sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+      "bytes": 1444346,
+      "anchors": {
+        "features": "Table 2-1, p8: capacity and timer instances by product; table 2-2 defines the memory map.",
+        "pins": "BGA176 PA4 at N4 (table 2-3, starts p18); LQFP144 PA4 at 40 (table 2-4, starts p29); LQFP100 PA4 at 29 (table 2-5, starts p38).",
+        "ordering": "Table 6-1, p113, including every listed suffix for this device.",
+        "crc": "The memory map on p15 lists the CRC register window at 0x40023000 through 0x400233FF."
+      }
+    },
+    "err45x": {
+      "document_id": "Device limitations of GD32F45x/F40x",
+      "kind": "errata",
+      "revision": "1.5",
+      "document_date": "September 2026",
+      "url": "https://www.gd32mcu.com/data/documents/errataSheet/Device%20limitations%20of%20GD32F45x.F40x_Rev1.5.pdf",
+      "sha256": "e33760b7f7083a6fce7986f2718af10ba6a04bc3730c9695d77f369264d2d0c7",
+      "bytes": 245880,
+      "anchors": {
+        "identification": "Section 1.1, table 1-1 and figure 1-1, p6: top marking for F405/F407/F450.",
+        "applicability": "Table 1-2, pp6-8: all 26 limitations for revision B. See section 2 for triggers and dispositions."
+      }
+    }
+  },
+  "package_review": [
+    {
+      "document": "ds405",
+      "variants": [
+        "GD32F405ZKT6",
+        "GD32F405ZGT6",
+        "GD32F405VKH6",
+        "GD32F405VGH6",
+        "GD32F405VKT6",
+        "GD32F405VGT6",
+        "GD32F405RKT6",
+        "GD32F405RGT6",
+        "GD32F405RET6"
+      ],
+      "status": "package_gpio_reviewed",
+      "scope": "Each listed ordering code was matched to its own package table and its PA4 output pad."
+    },
+    {
+      "document": "ds407",
+      "variants": [
+        "GD32F407IKH6",
+        "GD32F407IGH6",
+        "GD32F407IEH6",
+        "GD32F407ZKT6",
+        "GD32F407ZGT6",
+        "GD32F407ZET6",
+        "GD32F407VKH6",
+        "GD32F407VGH6",
+        "GD32F407VEH6",
+        "GD32F407VKT6",
+        "GD32F407VGT6",
+        "GD32F407VET6",
+        "GD32F407RKT6",
+        "GD32F407RGT6",
+        "GD32F407RET6"
+      ],
+      "status": "package_gpio_reviewed",
+      "scope": "Each listed ordering code was matched to its own package table and its PA4 output pad."
+    },
+    {
+      "document": "ds425",
+      "variants": [
+        "GD32F425ZKT6",
+        "GD32F425ZGT6",
+        "GD32F425VKH6",
+        "GD32F425VGH6",
+        "GD32F425VKT6",
+        "GD32F425VGT6",
+        "GD32F425RKT6",
+        "GD32F425RGT6",
+        "GD32F425RGT7",
+        "GD32F425RET6"
+      ],
+      "status": "package_gpio_reviewed",
+      "scope": "Each listed ordering code was matched to its own package table and its PA4 output pad."
+    },
+    {
+      "document": "ds427",
+      "variants": [
+        "GD32F427IKH6",
+        "GD32F427IGH6",
+        "GD32F427IEH6",
+        "GD32F427ZKT6",
+        "GD32F427ZGT6",
+        "GD32F427ZET6",
+        "GD32F427VKH6",
+        "GD32F427VGH6",
+        "GD32F427VEH6",
+        "GD32F427VKT6",
+        "GD32F427VGT6",
+        "GD32F427VET6",
+        "GD32F427RKT6",
+        "GD32F427RGT6",
+        "GD32F427RET6"
+      ],
+      "status": "package_gpio_reviewed",
+      "scope": "Each listed ordering code was matched to its own package table and its PA4 output pad."
+    },
+    {
+      "document": "ds450",
+      "variants": [
+        "GD32F450IKH6",
+        "GD32F450IIH6",
+        "GD32F450IGH6",
+        "GD32F450ZKT6",
+        "GD32F450ZIT6",
+        "GD32F450ZGT6",
+        "GD32F450ZET6",
+        "GD32F450VKT6",
+        "GD32F450VIT6",
+        "GD32F450VGT6",
+        "GD32F450VGT7",
+        "GD32F450VET6"
+      ],
+      "status": "package_gpio_reviewed",
+      "scope": "Each listed ordering code was matched to its own package table and its PA4 output pad."
+    },
+    {
+      "document": "ds470",
+      "variants": [
+        "GD32F470IKH6",
+        "GD32F470IIH6",
+        "GD32F470IGH6",
+        "GD32F470ZKT6",
+        "GD32F470ZIT6",
+        "GD32F470ZGT6",
+        "GD32F470ZGT7",
+        "GD32F470ZET6",
+        "GD32F470VKH6",
+        "GD32F470VIH6",
+        "GD32F470VGH6",
+        "GD32F470VGH7",
+        "GD32F470VKT6",
+        "GD32F470VIT6",
+        "GD32F470VIT7",
+        "GD32F470VGT6",
+        "GD32F470VGT7",
+        "GD32F470VET6"
+      ],
+      "status": "package_gpio_reviewed",
+      "scope": "Each listed ordering code was matched to its own package table and its PA4 output pad. The ZGT6 LQFP144 profile also binds PD7, and AF7 on PA9/PA10. The USART0 route is authorized only for that ordering code."
+    }
+  ],
+  "device_reviews": [
+    {
+      "devices": [
+        "gd32f470"
+      ],
+      "manual": "rm4xx",
+      "document": "err47x",
+      "status": "software_audited_with_constraints",
+      "silicon_revision": "not_observed",
+      "mode_workarounds": "audited_with_constraints",
+      "hardware_qualification": "not_executed",
+      "identification": "Use the first character on the third package marking line (errata section 1.1). Codes A/B/C are printed marks. The reference manual gives no numeric DBG_ID mapping.",
+      "software_audit": {
+        "profile": "gd32f470-irc16-baremetal-io-crc",
+        "document_sha256": "b2aec40604a87cd0b752f688e2491fb65e2abd8370ebdc968b7b97f320385b49",
+        "revision_order": [
+          "A",
+          "B",
+          "C"
+        ],
+        "maintained_modes": [
+          "crc:crc32-words",
+          "gpio:output",
+          "uart:irq-byte-event"
+        ],
+        "items": [
+          {
+            "section": "2.1.1",
+            "title": "Standby wakeup timing",
+            "revisions": "NN-",
+            "assessment": "excluded_mode",
+            "condition": "PA0 asserts within 100 ns of internal standby entry.",
+            "handling": "The fixed run profile never requests standby or PA0 wakeup.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.2.1",
+            "title": "External low-speed oscillator restart",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "LXTAL stops unexpectedly while enabled.",
+            "handling": "The selected clock/timebase uses IRC16M and TIMER1. No LXTAL owner or restart operation is selected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.3.1",
+            "title": "I/O compensation unavailable on revision A",
+            "revisions": "N--",
+            "assessment": "silicon_limit",
+            "condition": "An application relies on compensation of pad slew or impedance.",
+            "handling": "GPIO and USART configure output fields without enabling compensation. Determine load, edge quality and baud tolerance on the actual PCB. Compensation is unavailable on A.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/drivers/gpio/gpio.c",
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": []
+          },
+          {
+            "section": "2.3.2",
+            "title": "VBUS pad input overvoltage",
+            "revisions": "NNN",
+            "assessment": "external_constraint",
+            "condition": "USB VBUS sensing is disabled on PA9 or PB13 and an external source exceeds VDD.",
+            "handling": "USART0 TX shares PA9. Keep the external circuit at or below the live VDD in every power state, including when the board is off. PB13 is unselected. Board inspection and voltage measurements are required.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": []
+          },
+          {
+            "section": "2.4.1",
+            "title": "ADC six-bit left alignment",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Six-bit ADC conversions use most-significant-bit alignment.",
+            "handling": "The assembly has no ADC conversion or output alignment selection.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.4.2",
+            "title": "ADC regular data alignment",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "A regular ADC conversion is decoded according to its selected resolution and alignment.",
+            "handling": "No ADC data register is read or decoded by this slice.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.4.3",
+            "title": "ADC read after end of conversion",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "ADC runs at or below one quarter of its APB clock and software reads immediately after EOC.",
+            "handling": "This assembly neither clocks an ADC nor consumes conversion completion.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.5.1",
+            "title": "DAC noise range overflow",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "DAC noise amplitude plus holding value exceeds 4095.",
+            "handling": "The selected platform never enables a DAC channel or noise generation.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.6.1",
+            "title": "Overlapping RTC calibration methods",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Smooth RTC calibration and reference-clock adjustment are enabled together.",
+            "handling": "Deadlines use the TIMER1 run clock. The startup does not calibrate an RTC.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.6.2",
+            "title": "RTC calibration window expiry",
+            "revisions": "YY-",
+            "assessment": "excluded_mode",
+            "condition": "Smooth digital calibration is expected to persist into later windows.",
+            "handling": "The selected platform requests no RTC calibration windows.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.7.1",
+            "title": "Timer shadow transfer edge",
+            "revisions": "NNN",
+            "assessment": "excluded_mode",
+            "condition": "A running timer changes a preloaded value and the application assumes immediate transfer.",
+            "handling": "TIMER1 is configured with a fixed period and prescaler before counting. The owner never changes a PWM compare or a preload while the timer runs.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.7.2",
+            "title": "Timer single-pulse count",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Single-pulse mode is combined with APB at AHB/4 and timer clock at AHB/2.",
+            "handling": "TIMER1 continuously counts at the fixed divider. Only the IRC16M profile with undivided APB1 is admitted.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.8.1",
+            "title": "Mute exit on control access",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Software operates on USART_CTL0 after entering mute.",
+            "handling": "USART0 admits a reset-state controller, programs asynchronous 8N1 and never requests mute.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/drivers/uart/uart.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.8.2",
+            "title": "Repeated multiprocessor mute",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "An idle-frame wakeup is followed by another mute request on an idle bus.",
+            "handling": "The byte-event interface has no multiprocessor address, mute or idle-frame wakeup operation.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/drivers/uart/uart.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.8.3",
+            "title": "Mute wakeup also signals idle",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "An enabled idle interrupt observes the flag left by idle-frame wakeup.",
+            "handling": "The receive source is RBNE. Mute wakeup and IDLE interrupts are outside this USART0 mode.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/drivers/uart/uart.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.9.1",
+            "title": "I2C filter register availability",
+            "revisions": "NNN",
+            "assessment": "excluded_mode",
+            "condition": "The product is F425 or F427 and software tries to configure I2C_FCTL.",
+            "handling": "The errata identifies F470 as the configurable device. This F470 assembly also requests no I2C controller.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.10.1",
+            "title": "I2S phase with a low-voltage pull-up",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "I2S transmits MSB-aligned frames as a master on a 1.8 V open-drain signal.",
+            "handling": "The declared serial operation is asynchronous USART. No I2S master or word select is enabled.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.11.1",
+            "title": "SDIO idle clock gating",
+            "revisions": "NN-",
+            "assessment": "excluded_mode",
+            "condition": "SDIO clock power saving is requested while the bus is idle.",
+            "handling": "The software profile selects no SDIO pins or clock.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.11.2",
+            "title": "SDIO receive tail error",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "More data arrives following a four- or eight-bit receive while its FIFO still contains data.",
+            "handling": "No SDIO receive transfer, end interrupt or FIFO is selected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.12.1",
+            "title": "SDRAM refresh while another controller owns A10",
+            "revisions": "YY-",
+            "assessment": "excluded_mode",
+            "condition": "SDRAM refresh needs a precharge while another EXMC operation drives A10.",
+            "handling": "The linker uses internal SRAM only. No EXMC bus or SDRAM refresh owner is configured.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.13.1",
+            "title": "CAN transmit-order cancellation",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Three mailboxes are requested in sequence and the lowest-priority transmission is cancelled with TFO enabled.",
+            "handling": "This assembly has no CAN controller or mailbox.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.13.2",
+            "title": "Maximum extended CAN identifier",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Mailbox 1 or 2 sends extended ID 0x1FFFFFFF with TFO clear.",
+            "handling": "No CAN identifier, transmit order or mailbox is configured.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.14.1",
+            "title": "Missing MII input signals",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "An external MII PHY omits collision, carrier-sense or receive-error inputs.",
+            "handling": "No PHY, MII pin or Ethernet MAC is selected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.14.2",
+            "title": "Ethernet hardware checksum rejection",
+            "revisions": "YY-",
+            "assessment": "excluded_mode",
+            "condition": "A received frame has a zero header checksum and RX checksum offload is active.",
+            "handling": "No frame receiver or checksum-offload unit is enabled.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.14.3",
+            "title": "Ethernet interframe gap",
+            "revisions": "NNN",
+            "assessment": "excluded_mode",
+            "condition": "The MAC derives the interframe delay from the MII transmit clock.",
+            "handling": "No MAC transmitter or configurable interframe delay is selected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.14.4",
+            "title": "Ethernet send stalls or repeats data",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Transmit DMA operates with the second-frame option (OSF) enabled.",
+            "handling": "The platform declares no ENET descriptor, DMA target or frame transmitter.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32f4xx_startup/test_package.py"
+            ]
+          },
+          {
+            "section": "2.15.1",
+            "title": "Arm 776924 floating-point result loss",
+            "revisions": "YYY",
+            "assessment": "external_constraint",
+            "condition": "Lazy FP stacking is enabled and a short non-FP handler returns within 14 cycles of VDIV/VSQRT targeting s0-s15.",
+            "handling": "SystemInit enables the FPU and leaves the lazy stacking policy to the application. Before using floating-point division or square root with an internal stack, disable lazy stacking or verify every returning ISR in the final ELF executes more than two instructions before exception return. This includes application and fault handlers.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": []
+          }
+        ]
+      }
+    },
+    {
+      "devices": [
+        "gd32f425",
+        "gd32f427"
+      ],
+      "manual": "rm4xx",
+      "document": "err47x",
+      "status": "software_audited_with_constraints",
+      "silicon_revision": "not_observed",
+      "mode_workarounds": "audited_with_constraints",
+      "hardware_qualification": "not_executed",
+      "identification": "Section 1.1 identifies the first character of the third package marking line. The documented marking(s) for this slice are A, B, C. No numeric DBG_ID mapping is published in the cited sources.",
+      "software_audit": {
+        "profile": "gd32f42x-irc16-baremetal-gpio-crc",
+        "document_sha256": "b2aec40604a87cd0b752f688e2491fb65e2abd8370ebdc968b7b97f320385b49",
+        "revision_order": [
+          "A",
+          "B",
+          "C"
+        ],
+        "maintained_modes": [
+          "crc:crc32-words",
+          "gpio:output"
+        ],
+        "items": [
+          {
+            "section": "2.1.1",
+            "title": "Standby wakeup timing",
+            "revisions": "NN-",
+            "assessment": "excluded_mode",
+            "condition": "PA0 asserts within 100 ns of internal standby entry.",
+            "handling": "The fixed run profile never requests standby or PA0 wakeup.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.2.1",
+            "title": "External low-speed oscillator restart",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "LXTAL stops unexpectedly while enabled.",
+            "handling": "The selected clock/timebase uses IRC16M and TIMER1. No LXTAL owner or restart operation is selected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.3.1",
+            "title": "I/O compensation unavailable on revision A",
+            "revisions": "N--",
+            "assessment": "silicon_limit",
+            "condition": "An application relies on compensation of pad slew or impedance.",
+            "handling": "The GPIO path never enables compensation. Verify the board load and actual output edges; revision A cannot supply compensation.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/drivers/gpio/gpio.c",
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": []
+          },
+          {
+            "section": "2.3.2",
+            "title": "VBUS pad input overvoltage",
+            "revisions": "NNN",
+            "assessment": "external_constraint",
+            "condition": "USB VBUS sensing is disabled on PA9 or PB13 and an external source exceeds VDD.",
+            "handling": "The selected GPIO is PA4. PA9 and PB13 remain outside the connection; external circuitry on those pins must respect the live VDD if USB VBUS sensing is disabled.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": []
+          },
+          {
+            "section": "2.4.1",
+            "title": "ADC six-bit left alignment",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Six-bit ADC conversions use most-significant-bit alignment.",
+            "handling": "The assembly has no ADC conversion or output alignment selection.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.4.2",
+            "title": "ADC regular data alignment",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "A regular ADC conversion is decoded according to its selected resolution and alignment.",
+            "handling": "No ADC data register is read or decoded by this slice.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.4.3",
+            "title": "ADC read after end of conversion",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "ADC runs at or below one quarter of its APB clock and software reads immediately after EOC.",
+            "handling": "This assembly neither clocks an ADC nor consumes conversion completion.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.5.1",
+            "title": "DAC noise range overflow",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "DAC noise amplitude plus holding value exceeds 4095.",
+            "handling": "The selected platform never enables a DAC channel or noise generation.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.6.1",
+            "title": "Overlapping RTC calibration methods",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Smooth RTC calibration and reference-clock adjustment are enabled together.",
+            "handling": "Deadlines use the TIMER1 run clock. The startup does not calibrate an RTC.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.6.2",
+            "title": "RTC calibration window expiry",
+            "revisions": "YY-",
+            "assessment": "excluded_mode",
+            "condition": "Smooth digital calibration is expected to persist into later windows.",
+            "handling": "The selected platform requests no RTC calibration windows.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.7.1",
+            "title": "Timer shadow transfer edge",
+            "revisions": "NNN",
+            "assessment": "excluded_mode",
+            "condition": "A running timer changes a preloaded value and the application assumes immediate transfer.",
+            "handling": "TIMER1 is configured with a fixed period and prescaler before counting. The owner never changes a PWM compare or a preload while the timer runs.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.7.2",
+            "title": "Timer single-pulse count",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Single-pulse mode is combined with APB at AHB/4 and timer clock at AHB/2.",
+            "handling": "TIMER1 continuously counts at the fixed divider. Only the IRC16M profile with undivided APB1 is admitted.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.8.1",
+            "title": "Mute exit on control access",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Software operates on USART_CTL0 after entering mute.",
+            "handling": "The GPIO and CRC modes use no USART controller or mute sequence.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.8.2",
+            "title": "Repeated multiprocessor mute",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "An idle-frame wakeup is followed by another mute request on an idle bus.",
+            "handling": "The GPIO and CRC modes use no USART controller or mute sequence.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.8.3",
+            "title": "Mute wakeup also signals idle",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "An enabled idle interrupt observes the flag left by idle-frame wakeup.",
+            "handling": "The GPIO and CRC modes use no USART controller or mute sequence.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.9.1",
+            "title": "I2C filter register availability",
+            "revisions": "NNN",
+            "assessment": "excluded_mode",
+            "condition": "The product is F425 or F427 and software tries to configure I2C_FCTL.",
+            "handling": "Neither selected controller configures I2C. F425 and F427 do not support I2C filter configuration.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.10.1",
+            "title": "I2S phase with a low-voltage pull-up",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "I2S transmits MSB-aligned frames as a master on a 1.8 V open-drain signal.",
+            "handling": "The selected controllers have no I2S master or word-select function.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.11.1",
+            "title": "SDIO idle clock gating",
+            "revisions": "NN-",
+            "assessment": "excluded_mode",
+            "condition": "SDIO clock power saving is requested while the bus is idle.",
+            "handling": "The software profile selects no SDIO pins or clock.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.11.2",
+            "title": "SDIO receive tail error",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "More data arrives following a four- or eight-bit receive while its FIFO still contains data.",
+            "handling": "No SDIO receive transfer, end interrupt or FIFO is selected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.12.1",
+            "title": "SDRAM refresh while another controller owns A10",
+            "revisions": "YY-",
+            "assessment": "excluded_mode",
+            "condition": "SDRAM refresh needs a precharge while another EXMC operation drives A10.",
+            "handling": "The linker uses internal SRAM only. No EXMC bus or SDRAM refresh owner is configured.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.13.1",
+            "title": "CAN transmit-order cancellation",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Three mailboxes are requested in sequence and the lowest-priority transmission is cancelled with TFO enabled.",
+            "handling": "This assembly has no CAN controller or mailbox.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.13.2",
+            "title": "Maximum extended CAN identifier",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Mailbox 1 or 2 sends extended ID 0x1FFFFFFF with TFO clear.",
+            "handling": "No CAN identifier, transmit order or mailbox is configured.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.14.1",
+            "title": "Missing MII input signals",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "An external MII PHY omits collision, carrier-sense or receive-error inputs.",
+            "handling": "No PHY, MII pin or Ethernet MAC is selected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.14.2",
+            "title": "Ethernet hardware checksum rejection",
+            "revisions": "YY-",
+            "assessment": "excluded_mode",
+            "condition": "A received frame has a zero header checksum and RX checksum offload is active.",
+            "handling": "No frame receiver or checksum-offload unit is enabled.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.14.3",
+            "title": "Ethernet interframe gap",
+            "revisions": "NNN",
+            "assessment": "excluded_mode",
+            "condition": "The MAC derives the interframe delay from the MII transmit clock.",
+            "handling": "No MAC transmitter or configurable interframe delay is selected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.14.4",
+            "title": "Ethernet send stalls or repeats data",
+            "revisions": "YYY",
+            "assessment": "excluded_mode",
+            "condition": "Transmit DMA operates with the second-frame option (OSF) enabled.",
+            "handling": "The platform declares no ENET descriptor, DMA target or frame transmitter.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.15.1",
+            "title": "Arm 776924 floating-point result loss",
+            "revisions": "YYY",
+            "assessment": "external_constraint",
+            "condition": "Lazy FP stacking is enabled and a short non-FP handler returns within 14 cycles of VDIV/VSQRT targeting s0-s15.",
+            "handling": "SystemInit enables the FPU and leaves the lazy stacking policy to the application. Before using floating-point division or square root with an internal stack, disable lazy stacking or verify every returning ISR in the final ELF executes more than two instructions before exception return. This includes application and fault handlers.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": []
+          }
+        ]
+      }
+    },
+    {
+      "devices": [
+        "gd32f405",
+        "gd32f407",
+        "gd32f450"
+      ],
+      "manual": "rm4xx",
+      "document": "err45x",
+      "status": "software_audited_with_constraints",
+      "silicon_revision": "not_observed",
+      "mode_workarounds": "audited_with_constraints",
+      "hardware_qualification": "not_executed",
+      "identification": "Section 1.1 identifies the first character of the third package marking line. The documented marking(s) for this slice are B. No numeric DBG_ID mapping is published in the cited sources.",
+      "software_audit": {
+        "profile": "gd32f40x-f45x-irc16-baremetal-gpio-crc",
+        "document_sha256": "e33760b7f7083a6fce7986f2718af10ba6a04bc3730c9695d77f369264d2d0c7",
+        "revision_order": [
+          "B"
+        ],
+        "maintained_modes": [
+          "crc:crc32-words",
+          "gpio:output"
+        ],
+        "items": [
+          {
+            "title": "High-to-low system frequency transition",
+            "condition": "A system above 120 MHz is switched directly to a low-frequency source.",
+            "handling": "The clock owner requires undivided IRC16M before touching TIMER1 and never switches an active PLL clock.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "assessment": "excluded_mode",
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ],
+            "section": "2.1.1",
+            "revisions": "Y"
+          },
+          {
+            "title": "USB pads and deep-sleep current",
+            "condition": "PA11 and PA12 are at different logic levels in deep sleep.",
+            "handling": "This profile has no PMU deep sleep transition and claims no low-power current budget.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "assessment": "excluded_mode",
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ],
+            "section": "2.2.1",
+            "revisions": "Y"
+          },
+          {
+            "title": "DMA count reload",
+            "condition": "A DMA channel is reconfigured while its full- or half-transfer status remains latched.",
+            "handling": "The profile has no DMA request or DMA controller owner.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "assessment": "excluded_mode",
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ],
+            "section": "2.3.1",
+            "revisions": "Y"
+          },
+          {
+            "title": "DMA burst tail",
+            "condition": "A DMA burst has fewer remaining bytes than the FIFO depth.",
+            "handling": "The CPU accesses GPIO and CRC registers directly. These modes have no DMA request.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "assessment": "excluded_mode",
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ],
+            "section": "2.3.2",
+            "revisions": "N"
+          },
+          {
+            "title": "Extra pixel after IPA fill",
+            "condition": "An IPA register-to-memory color fill writes a pixel beyond the requested area.",
+            "handling": "No pixel acceleration or framebuffer is enabled.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "assessment": "excluded_mode",
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ],
+            "section": "2.4.1",
+            "revisions": "Y"
+          },
+          {
+            "section": "2.5.1",
+            "title": "ADC six-bit left alignment",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "Six-bit ADC conversions use most-significant-bit alignment.",
+            "handling": "The assembly has no ADC conversion or output alignment selection.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.5.2",
+            "title": "ADC regular data alignment",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "A regular ADC conversion is decoded according to its selected resolution and alignment.",
+            "handling": "No ADC data register is read or decoded by this slice.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.5.3",
+            "title": "ADC read after end of conversion",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "ADC runs at or below one quarter of its APB clock and software reads immediately after EOC.",
+            "handling": "This assembly neither clocks an ADC nor consumes conversion completion.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.6.1",
+            "title": "DAC noise range overflow",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "DAC noise amplitude plus holding value exceeds 4095.",
+            "handling": "The selected platform never enables a DAC channel or noise generation.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.7.1",
+            "title": "Overlapping RTC calibration methods",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "Smooth RTC calibration and reference-clock adjustment are enabled together.",
+            "handling": "Deadlines use the TIMER1 run clock. The startup does not calibrate an RTC.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.8.1",
+            "title": "Timer shadow transfer edge",
+            "revisions": "N",
+            "assessment": "excluded_mode",
+            "condition": "A running timer changes a preloaded value and the application assumes immediate transfer.",
+            "handling": "TIMER1 is configured with a fixed period and prescaler before counting. The owner never changes a PWM compare or a preload while the timer runs.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.8.2",
+            "title": "Timer single-pulse count",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "Single-pulse mode is combined with APB at AHB/4 and timer clock at AHB/2.",
+            "handling": "TIMER1 continuously counts at the fixed divider. Only the IRC16M profile with undivided APB1 is admitted.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.9.1",
+            "title": "Mute exit on control access",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "Software operates on USART_CTL0 after entering mute.",
+            "handling": "The GPIO and CRC modes use no USART controller or mute sequence.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.9.2",
+            "title": "Repeated multiprocessor mute",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "An idle-frame wakeup is followed by another mute request on an idle bus.",
+            "handling": "The GPIO and CRC modes use no USART controller or mute sequence.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.9.3",
+            "title": "Mute wakeup also signals idle",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "An enabled idle interrupt observes the flag left by idle-frame wakeup.",
+            "handling": "The GPIO and CRC modes use no USART controller or mute sequence.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "title": "I2C filter configuration",
+            "condition": "An application tries to configure I2C_FCTL on F405 or F407; only F450 supports this setting.",
+            "handling": "No I2C transfer or filtering is admitted by these GPIO and CRC profiles.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "assessment": "excluded_mode",
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ],
+            "section": "2.10.1",
+            "revisions": "N"
+          },
+          {
+            "section": "2.11.1",
+            "title": "SDIO receive tail error",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "More data arrives following a four- or eight-bit receive while its FIFO still contains data.",
+            "handling": "No SDIO receive transfer, end interrupt or FIFO is selected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "title": "EXMC SDRAM shares the bus with another EXMC controller",
+            "condition": "SDRAM is accessed time-shared with another external-memory controller.",
+            "handling": "The startup and stack use internal SRAM only; external memory is unselected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "assessment": "excluded_mode",
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ],
+            "section": "2.12.1",
+            "revisions": "N"
+          },
+          {
+            "title": "NAND wait masks setup-time fields",
+            "condition": "A NAND access attempts to use ASET/DSET with NDWTEN enabled.",
+            "handling": "No NAND access, wait input or EXMC timing is configured.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "assessment": "excluded_mode",
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ],
+            "section": "2.12.2",
+            "revisions": "N"
+          },
+          {
+            "section": "2.13.1",
+            "title": "CAN transmit-order cancellation",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "Three mailboxes are requested in sequence and the lowest-priority transmission is cancelled with TFO enabled.",
+            "handling": "This assembly has no CAN controller or mailbox.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.13.2",
+            "title": "Maximum extended CAN identifier",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "Mailbox 1 or 2 sends extended ID 0x1FFFFFFF with TFO clear.",
+            "handling": "No CAN identifier, transmit order or mailbox is configured.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.14.1",
+            "title": "Missing MII input signals",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "An external MII PHY omits collision, carrier-sense or receive-error inputs.",
+            "handling": "No PHY, MII pin or Ethernet MAC is selected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.14.2",
+            "title": "Ethernet hardware checksum rejection",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "A received frame has a zero header checksum and RX checksum offload is active.",
+            "handling": "No frame receiver or checksum-offload unit is enabled.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.14.3",
+            "title": "Ethernet interframe gap",
+            "revisions": "N",
+            "assessment": "excluded_mode",
+            "condition": "The MAC derives the interframe delay from the MII transmit clock.",
+            "handling": "No MAC transmitter or configurable interframe delay is selected.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.14.4",
+            "title": "Ethernet send stalls or repeats data",
+            "revisions": "Y",
+            "assessment": "excluded_mode",
+            "condition": "Transmit DMA operates with the second-frame option (OSF) enabled.",
+            "handling": "The platform declares no ENET descriptor, DMA target or frame transmitter.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/facts/controllers.json"
+            ],
+            "regressions": [
+              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+            ]
+          },
+          {
+            "section": "2.15.1",
+            "title": "Arm 776924 floating-point result loss",
+            "revisions": "Y",
+            "assessment": "external_constraint",
+            "condition": "Lazy FP stacking is enabled and a short non-FP handler returns within 14 cycles of VDIV/VSQRT targeting s0-s15.",
+            "handling": "SystemInit enables the FPU and leaves the lazy stacking policy to the application. Before using floating-point division or square root with an internal stack, disable lazy stacking or verify every returning ISR in the final ELF executes more than two instructions before exception return. This includes application and fault handlers.",
+            "implementation": [
+              "soc/gd32/gd32f4xx/system/system.c"
+            ],
+            "regressions": []
+          }
+        ]
+      }
+    }
+  ],
+  "limitations": [
+    "Table 1-2 uses Y when a limitation has a vendor workaround, N when a limitation has no vendor workaround and -- when it was fixed. Each single dash in a revision string represents one fixed column.",
+    "All devices use the reviewed reset IRC16M and TIMER1 run profile. The PA4 output route is selected per package; only GD32F470ZGT6 has reviewed PD7 and USART0 IRQ byte/event routes. Changes to clock, peripheral modes or power state require a separate review.",
+    "Observe the actual package marking, board loading and clock tolerance. The PA9 and PB13 pad voltages must remain at or below live VDD when their respective USB VBUS function is disabled on F47x/F42x. Verify the Arm 776924 conditions for every final application image.",
+    "The reviewed CRC mode has a fixed polynomial and accepts complete 32-bit input words through soc/gd32/common/crc/crc.c. The host register model and known-answer vectors are in tests/behavior/soc/gd32/crc/crc_test.cpp. The vendor errata documents list no separate CRC limitation for these six devices."
+  ]
+}

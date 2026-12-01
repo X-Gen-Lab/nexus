@@ -1,0 +1,816 @@
+{
+  "vendor": "GigaDevice",
+  "package": "GD32F403 Firmware Library",
+  "version": "3.0.4",
+  "catalog": "https://www.gd32mcu.com/en/download?kw=GD32F403",
+  "source_url": "https://www.gd32mcu.com/download/down/document_id/132/path_type/1",
+  "download_sha256": "cbc35fbb1318f1cacb28606b8ddd13ace430315c83ec4916d44186857a6e3357",
+  "nested_archive_sha256": "665119cf32886e970e8f83431bb6448c1fc3a0c230e90681c1f7a6a637669321",
+  "scope": "Unmodified Firmware subtree only; examples, add-ons and tools excluded",
+  "files": [
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Include/gd32f403.h",
+      "sha256": "d9a4b8ed2a91bf22301a4d3ec361fdf23680a4d7fc07d0053345eced9bbedaf3",
+      "bytes": 17732,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Include/system_gd32f403.h",
+      "sha256": "414038c7c99c9b482937f49ecf56e9395a23c608d4b50596ccc5a95d136fc2a4",
+      "bytes": 2740,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Source/ARM/startup_gd32f403.s",
+      "sha256": "3731c136ee570936772d0c050cb6f28c9f412bc55312edf664c00610a142b296",
+      "bytes": 19156,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Source/GCC/Ld/gd32f403xC_flash.ld",
+      "sha256": "8e158f459955ffca100860bf5798ae2942ee6e477a15bdc3cfdfe867418595f6",
+      "bytes": 3937,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Source/GCC/Ld/gd32f403xE_flash.ld",
+      "sha256": "436b6ae823a79322e720841060147552f63ff1f9cc4efe4a490ed6bb26bd4493",
+      "bytes": 3937,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Source/GCC/Ld/gd32f403xG_flash.ld",
+      "sha256": "2c04ea2aabcf130bf42bca658b15b6bfaa6575787c560db7877ebf41e7f38a20",
+      "bytes": 3939,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Source/GCC/Ld/gd32f403xI_flash.ld",
+      "sha256": "6683b250eb3092335ebc016a6fd4d62c0d3f79e9dc4d3a0093e79f6862b8752f",
+      "bytes": 3939,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Source/GCC/Ld/gd32f403xK_flash.ld",
+      "sha256": "9e0cbfb779cbbafc8655c5c06f81830eeaab38e6d903cee128b0d0ee4b4b30d6",
+      "bytes": 3939,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Source/GCC/newlib/syscalls.c",
+      "sha256": "34b2140cae82fe776abf86282e9961e27c6b207a4f10c94cd266cb0190a7d8bf",
+      "bytes": 4119,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Source/GCC/startup_gd32f403.S",
+      "sha256": "9032bc13efc237be1003d76220ed7b9f0be5786356e648a882de094f565e78af",
+      "bytes": 16763,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Source/IAR/startup_gd32f403.s",
+      "sha256": "66844cc7db73d7ef1a129fc36ded6f204a468479dc566f88c1bc1e603fd009dd",
+      "bytes": 21287,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/CMSIS/GD/GD32F403/Source/system_gd32f403.c",
+      "sha256": "804baeeba032d3a68b7d7dd0745037bc8cad672cd6d78f8a0c0e118c1052f9e9",
+      "bytes": 40764,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/CMSIS/cmsis_armcc.h",
+      "sha256": "e6ba28e21b5a3cd44d4e2d2981e37568f419e5df693c8b58e87674fbdf28deeb",
+      "bytes": 29026,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/cmsis_armclang.h",
+      "sha256": "99b25ab977f383840994cb456ae3f259a5c9b036cb6a0d8c003b7cbba4f6123a",
+      "bytes": 47343,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/cmsis_compiler.h",
+      "sha256": "869640702d811c4c63abb52206715c891a93fd03be954df5ad40d378355af3d6",
+      "bytes": 9764,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/cmsis_gcc.h",
+      "sha256": "0837f98e834d6a529854c8c86336e9d99eb8e379bf1deb964858d7863950f862",
+      "bytes": 64795,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/cmsis_iccarm.h",
+      "sha256": "a40c60d322903d410fe892c2eccb92d82d8876dce605fbb4cb563d52182aeb16",
+      "bytes": 29127,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/cmsis_version.h",
+      "sha256": "dd03af200b23bdd8d091ffa7beb3d1a2c4fc5611557567bd57ec613205f6df1f",
+      "bytes": 1715,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/core_cm4.h",
+      "sha256": "cdc0c5ab9ba0f24c065e891d26c3e686ed04106700ce6a572cc7e83e71965b59",
+      "bytes": 122991,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/CMSIS/mpu_armv7.h",
+      "sha256": "e504a7d47dfdb3d61dfae3cf08d27ba9bc69aa4b2b81ca568efdafd65d6abdcc",
+      "bytes": 11962,
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_adc.h",
+      "sha256": "c7aa90a1c15a860cedbac08974be399c7a68b7dbd41afdd46773ec459325d831",
+      "bytes": 30694,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_bkp.h",
+      "sha256": "929ccf41384d3c0c286ed252ed9c297f1a604fb5df35acf10720fa271f29efe0",
+      "bytes": 14239,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_can.h",
+      "sha256": "0eae90dddd0e595393d23c053d4aeabd0e6b267c8199f00a80a8d6107d6385d8",
+      "bytes": 54603,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_crc.h",
+      "sha256": "79fb3ca40a6081e241835f155be6abefa30ee3d93a41ada6b7834244dc2a4032",
+      "bytes": 3332,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_ctc.h",
+      "sha256": "576c2045fed165695cc1acd6a2ef30618ec9069e2d16089dc0d9174855030d46",
+      "bytes": 11567,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_dac.h",
+      "sha256": "0b6cff6bda4a0bce3bdc97d8bbad822968a4c8e0e38be2dc6e3e25429ddf866b",
+      "bytes": 16747,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_dbg.h",
+      "sha256": "99ef38abab1d633fd76304d751a65579c8e8a75e0ae84d8ce97a38e37f7a9010",
+      "bytes": 9096,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_dma.h",
+      "sha256": "86b8b3afa76f5bf15d2bbe795d243083232fb608f45c7b4b73acf030a70a5696",
+      "bytes": 19373,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_exmc.h",
+      "sha256": "5c43eadb06d02049e3d73f4ca299049c3bfb435dfb2f564e9ad8041683eccabd",
+      "bytes": 34353,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_exti.h",
+      "sha256": "959fdd86c09994694f756754d278cb42faa1e075bc5d69e1dd931e04d120f561",
+      "bytes": 17803,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_fmc.h",
+      "sha256": "8f4593ecacf79d6fe07f397e30415660931788ef1199d86e31405eda102ad8e5",
+      "bytes": 23439,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_fwdgt.h",
+      "sha256": "adaea5d95199da3f92ae339acea6644fed71f8ed81c277e06c9709895f91a530",
+      "bytes": 6111,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_gpio.h",
+      "sha256": "653178e7d0e5c658823ca69e8202178ab31d77f636eacd7c90cb76536670d35b",
+      "bytes": 37693,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_i2c.h",
+      "sha256": "9a6a310ef0dafe71f3725b547843e9484a9a78708bfccd4655aea2842d7d4fba",
+      "bytes": 23282,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_misc.h",
+      "sha256": "03828854020f95b057bca2c2f84db20258902561a85b41a6e050071d3f301d6e",
+      "bytes": 4606,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_pmu.h",
+      "sha256": "6b47024c44c10e91d7b807ce70cfe467e5c60e21f813ce72a90a3cab58f03139",
+      "bytes": 10848,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_rcu.h",
+      "sha256": "6ac6f1855b192fe5427301f5fb31646a1f33b4ab731cf5cf965238e0b458b28d",
+      "bytes": 71798,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_rtc.h",
+      "sha256": "3f7647290807205ed40bda4ec4108080958ab7c296060a5e2766e7c25d3ca8e1",
+      "bytes": 6569,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_sdio.h",
+      "sha256": "ba5dc005816d84f77c38d1ca1eb748bba332e79f97f10752e4f675ab7db8d1c8",
+      "bytes": 30557,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_spi.h",
+      "sha256": "bf00cb663fa8e32b1bc9bae3465db417fcc28bc9616a11ebd290c6809f797270",
+      "bytes": 24639,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_timer.h",
+      "sha256": "86e927bfc02f9259fe49e65f0093d3c15a5256e21707a7ccb87fabd02e02af5c",
+      "bytes": 56668,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_usart.h",
+      "sha256": "ccec1e38df2bfc5b6bec15395e97736783bbdb65572d3e26e2de9a78a84fd320",
+      "bytes": 29244,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Include/gd32f403_wwdgt.h",
+      "sha256": "8506cdb5bd9a0947286c53745ed4008e302bc4b86af2114c70083acec913e8c8",
+      "bytes": 4685,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_adc.c",
+      "sha256": "b1fc80f0f0c984a03b2c926a91c2586a0db6efd2cec03c8ad8d3d558e4343e51",
+      "bytes": 36749,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_bkp.c",
+      "sha256": "f61045c68d99e673c1ab15e5fbdccdddc07e696291951fb5ef2058590194fd34",
+      "bytes": 8923,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_can.c",
+      "sha256": "2b9c92d6b42d0b22ef85faf452d707467ac684a11798ee4fc9eff3f4b23383b7",
+      "bytes": 42260,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_crc.c",
+      "sha256": "738c3732b58b3d4d7605713f3be82d5c1147a103e1baab94a17e06f24a420e83",
+      "bytes": 3919,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_ctc.c",
+      "sha256": "7b2dc1a590b83998e7a6007cfd066a08fdb6889857c3f874bcc09726ee61fdda",
+      "bytes": 13095,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_dac.c",
+      "sha256": "090742461dcebac09991b5d2a7bee11e79138a22230b98f228af4eedcc85964a",
+      "bytes": 17894,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_dbg.c",
+      "sha256": "15167705fdf6f79683f9b7e7e1635461c10e1d27073c4a09a9431d299aa6ef43",
+      "bytes": 5295,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_dma.c",
+      "sha256": "c9d602db575adbb742f351e7c4308ebb3e515ed66e345c91fad45cc453287da9",
+      "bytes": 28246,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_exmc.c",
+      "sha256": "c2c8fdbc3d009967559e208530c02bedf2279a27b6610055920651231564f358",
+      "bytes": 30348,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_exti.c",
+      "sha256": "e9917885527d0af7b8182269a767d37e37b7b1c89699a3fdc1e1178ae9f04be8",
+      "bytes": 8523,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_fmc.c",
+      "sha256": "c4cdadee78ada765c203163ce250901fdaeb78ad96beac5301d4f2f3d401c8ea",
+      "bytes": 33433,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_fwdgt.c",
+      "sha256": "8e7684d4815f31ce18d157c77af8ddb428b0262e8794b4af2a546515edf134b8",
+      "bytes": 7226,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_gpio.c",
+      "sha256": "e53d7bb70711cc42eb837549ecb554142f2043146799239fbe1f467c925d5827",
+      "bytes": 21123,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_i2c.c",
+      "sha256": "b3024d3d41ee6e7b3ebb4e48020a7ccddb1283be138e764c801d425ebda2dd54",
+      "bytes": 26516,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_misc.c",
+      "sha256": "e7edd9b0b9546385bdc55b4798578790f387975ec3c2694bfa3a4e246e726885",
+      "bytes": 6619,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_pmu.c",
+      "sha256": "1992cf13069063aa0b01ee71c6c1cdb0b92880152b32b5edff3f4d67bd2c1b0d",
+      "bytes": 11659,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_rcu.c",
+      "sha256": "81779810322f3e09f0515d7252238dc2ad157e42e5769f13ad8dff6e0bf0212a",
+      "bytes": 45155,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_rtc.c",
+      "sha256": "1013b7d9daba4e9c240b0b0c4a91f561ef1e9844c3eff8cbdf1dde9df35391ff",
+      "bytes": 6438,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_sdio.c",
+      "sha256": "810998610ea08d3e8468ac71b5032249335cf458b58450911cf6356d90e63a0c",
+      "bytes": 28866,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_spi.c",
+      "sha256": "6f8a7e6aabcc2749521394784d6f1af7b43c0d17c07a752b3b102d7579006698",
+      "bytes": 28454,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_timer.c",
+      "sha256": "297e6e71f3b39076ea9fcf8449b9d5c235cd9887e48529554ec345a59e4c5fe2",
+      "bytes": 87779,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_usart.c",
+      "sha256": "d5bc5abcdab451e2cc7252ae6ceb9bef7daf5ee1e68af69047cd0aaebb265cb0",
+      "bytes": 30977,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_standard_peripheral/Source/gd32f403_wwdgt.c",
+      "sha256": "df46256ddbe445b518a28da36f92cfa0b500aebc28c63fbab0adcd08d08911ca",
+      "bytes": 4118,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/audio/Include/audio_core.h",
+      "sha256": "bafc0d4b8ae894851afa6e91af93e11163512e6cb5485c1a4140dcc6a3578afb",
+      "bytes": 21947,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/audio/Include/audio_out_itf.h",
+      "sha256": "e38b040f40f63f217ee6902b5d084b851c6ec3fc35e956edb1b53987817e239d",
+      "bytes": 2133,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/audio/Source/audio_core.c",
+      "sha256": "d76edffd35cd303d1d7ed093fe2b914fbc78364f3f44a4dec00fc11f3e225119",
+      "bytes": 32384,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/audio/Source/audio_out_itf.c",
+      "sha256": "20de738bfabb0341148b8a48b02d8ac236d92f3dc3ecdea170b94fd2cfaee2d4",
+      "bytes": 5560,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/cdc/Include/cdc_acm_core.h",
+      "sha256": "6a532c68037d9ec8bf9892ee717ed3a2524ee184527e39e39b39eb7658252f72",
+      "bytes": 2931,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/cdc/Source/cdc_acm_core.c",
+      "sha256": "d55ce2e61a2e71a8330c90e3795a0ef5c4fae0b8353efde4e8af83ca5f0b7eab",
+      "bytes": 16074,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/dfu/Include/dfu_core.h",
+      "sha256": "978c8456adf0fabce5f0e85c1c89f416cf38621843447c7c190a924faa00059c",
+      "bytes": 9698,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/dfu/Include/dfu_mem.h",
+      "sha256": "439b8678c87f9c129d4abf4d18cb2716a53d27e12714892ec6f19c90e1fad9e1",
+      "bytes": 3877,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/dfu/Source/dfu_core.c",
+      "sha256": "af96c95645650107286f8a002cfb44a0a9e612b51a6d2374f4c8e1831adfca87",
+      "bytes": 22528,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/dfu/Source/dfu_mem.c",
+      "sha256": "170bca0c129ff960237a4133f1d83caf154e412c02f5d2d4b78364925f6ff7a6",
+      "bytes": 7336,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/hid/Include/custom_hid_core.h",
+      "sha256": "fc0021233cec4158b8211c0ee026c5bab44a7349a960c948e84a836059f536da",
+      "bytes": 3109,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/hid/Include/standard_hid_core.h",
+      "sha256": "e187b63f3d629cb040fe7b24902f36fdaf7144be4b6a3007ffad0e42371fd8f6",
+      "bytes": 3087,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/hid/Source/custom_hid_core.c",
+      "sha256": "b26dd6951b306b72c6453ffb2ad5a9e4e677cbd95feb2aa81255b91aa49c2f51",
+      "bytes": 15257,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/hid/Source/standard_hid_core.c",
+      "sha256": "bb87f162cacfa6c92f867c625943cadc044beecb19338c8d7461541d203dc4bd",
+      "bytes": 12093,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/iap/Include/usb_iap_core.h",
+      "sha256": "3e729ce3f7233968b15f9fd8a570a294c516a0e398f2b37e5eeff3db702e4823",
+      "bytes": 5752,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/iap/Source/usb_iap_core.c",
+      "sha256": "a2ac60f0335a4f6614a724265b6023bbef72454b7157065b3d2a4670431215ee",
+      "bytes": 20613,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/msc/Include/usbd_msc_bbb.h",
+      "sha256": "b4eb9d9e2def6867c6605369209b20d6a9023ce9459df53ffa4baa040b2d34a0",
+      "bytes": 5182,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/msc/Include/usbd_msc_core.h",
+      "sha256": "0a26c6eda6f45d348551cdf719fc9f0d99808982d80658235f8e53318a3c36a0",
+      "bytes": 2833,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/msc/Include/usbd_msc_mem.h",
+      "sha256": "2b7bac40f45698ae00a0d428103aa92d9e06625411a24d9808ed2930e363c55b",
+      "bytes": 2764,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/msc/Include/usbd_msc_scsi.h",
+      "sha256": "8529396afdf340ed891dc3854010ac33105db4f43f9ac43842fe5cb5750e0cb2",
+      "bytes": 2669,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/msc/Source/usbd_msc_bbb.c",
+      "sha256": "ded4e95393522c45b4698e8d9454589dfa8f06c1635533a006488d8ba20924c7",
+      "bytes": 9502,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/msc/Source/usbd_msc_core.c",
+      "sha256": "bdb0afef42663bab27895b2537bb771276453e00c56d3ce75a00a5dd20de12b0",
+      "bytes": 9681,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/msc/Source/usbd_msc_scsi.c",
+      "sha256": "88abcc10639a5b315a113ee395750186dfdf13cc557fd03d1a5deb2e7be23c0d",
+      "bytes": 23674,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/printer/Include/printer_core.h",
+      "sha256": "4ee1c64e1874795c54b25adeab1f9898f046dacd82ce371d43241357e4673e8f",
+      "bytes": 3491,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/class/printer/Source/printer_core.c",
+      "sha256": "b97e12f00384b366770a13e7be9b695ad680b5adec4fc9ade36ec10b9ee8ff80",
+      "bytes": 9843,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/core/Include/usbd_core.h",
+      "sha256": "6352014547a3d6a5aef28c0d08ea36a21a55fb2a2e44faa0157ef9f9e51a2670",
+      "bytes": 4236,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/core/Include/usbd_enum.h",
+      "sha256": "8f3e6124dd984cb6f8222c8c7408bdb9b0ef748606f429ab8c8f7f4ead39d1f0",
+      "bytes": 4423,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/core/Include/usbd_transc.h",
+      "sha256": "591948afb6bdc3de3da2790b11e48007a63be12f8a50395e5e3d5e6595b82ccb",
+      "bytes": 2545,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/core/Source/usbd_core.c",
+      "sha256": "7de7b32a975c504db1692e3151eb13bdfa7b33fad6472db09e0aa17d75236c04",
+      "bytes": 9453,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/core/Source/usbd_enum.c",
+      "sha256": "d1df4b917386bc443c9efbad9fcea8efa847f3249d569a5f26d44bb9d76d4d78",
+      "bytes": 22905,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/device/core/Source/usbd_transc.c",
+      "sha256": "89458aab38083119df1f0016f77bd7918589d0391e6301072bd9acade5638cc9",
+      "bytes": 7900,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Include/drv_usb_core.h",
+      "sha256": "0b97e23f3415a36d924cd89f3552147e7c69ca5417b069e355384e7ec03d790e",
+      "bytes": 17634,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Include/drv_usb_dev.h",
+      "sha256": "029be0a4f6a48dfec44a7d55115dbcad5bad8d101a506fe195e79d07bf146c02",
+      "bytes": 7390,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Include/drv_usb_host.h",
+      "sha256": "b8eb67199f2e30c3756f51de724b4f66fc3888c51dc8c2227e61477a8641fbb5",
+      "bytes": 4011,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Include/drv_usb_hw.h",
+      "sha256": "22066ffa01e8449a9679aedba778499fddcd2f54eba65aeaec1291c77c1bc4eb",
+      "bytes": 2499,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Include/drv_usb_regs.h",
+      "sha256": "7c144289e87915045894b8bd360e40e725dcfb16b0c097f93d5e3628ec6b4e46",
+      "bytes": 45126,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Include/drv_usbd_int.h",
+      "sha256": "6bbdf90dbb6a5db24b00e64dd50def5d75a5c7b11c1dad91ab1fff7693df2ca0",
+      "bytes": 1977,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Include/drv_usbh_int.h",
+      "sha256": "5b96f2fcedaba0736f4b1f49209bbea73026d4c6030914cf0379fabcd5aced59",
+      "bytes": 2230,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Source/drv_usb_core.c",
+      "sha256": "b6b881a70a16d8fa40f1ed5d97e86156a470c50db752ede27e67485f733a1e4a",
+      "bytes": 10403,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Source/drv_usb_dev.c",
+      "sha256": "c2ac8fe29d833a919a37086464cb79ceba575af29b9c9492ad2771642e665bac",
+      "bytes": 17682,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Source/drv_usb_host.c",
+      "sha256": "262abd2deb27b3edc2632e4f0b9333f36b7e0e4e7a97b5da87aca82601034d52",
+      "bytes": 12037,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Source/drv_usbd_int.c",
+      "sha256": "9522f47a6b52c14aee7bf4533228dd12e7e65c5ab982acbd1162a4ce77796d69",
+      "bytes": 14713,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/driver/Source/drv_usbh_int.c",
+      "sha256": "0821d0197e45a46063e4618cc28efcf6d9eeadc86a1e441b0888fd297914fee8",
+      "bytes": 18236,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/class/hid/Include/usbh_hid_core.h",
+      "sha256": "cdaf7156739c13eb059af4bb9782eaaf72c19bda56f08104108dee2239db7d48",
+      "bytes": 6602,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/class/hid/Include/usbh_standard_hid.h",
+      "sha256": "f4342512f9ad221a765b6be0f096e1e2e28bd8c797fc0e646e9f2e393d8d89cb",
+      "bytes": 5389,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/class/hid/Source/usbh_hid_core.c",
+      "sha256": "5d645363ebb1943ad1fab4949d875c2037c2a868479253f8ea7e58615ae9104e",
+      "bytes": 19545,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/class/hid/Source/usbh_standard_hid.c",
+      "sha256": "d794d01939aa1e0ca28e6f36dc4b92978f17dedc849e2385ed42eaf03def2408",
+      "bytes": 12158,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/class/msc/Include/usbh_msc_bbb.h",
+      "sha256": "b7925dd88c57c7cdb733d14b015ad99493dc2084a8e0628681be28e4b03863bd",
+      "bytes": 7973,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/class/msc/Include/usbh_msc_core.h",
+      "sha256": "1853f35aa6759f90581966994876d6ff02a6edd2f756768aca0a8d3eb1452606",
+      "bytes": 6374,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/class/msc/Include/usbh_msc_scsi.h",
+      "sha256": "17d43c42a44a4813f2baa42915eb7821e3707ac25da717d249831827eac45e3e",
+      "bytes": 5066,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/class/msc/Source/usbh_msc_bbb.c",
+      "sha256": "0418ca0890973a43603d1e453449d7f62c2acd517a7c31850de663f42018195b",
+      "bytes": 12688,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/class/msc/Source/usbh_msc_core.c",
+      "sha256": "2dd3122b19f9a871d642c2f82319ec01700d04f9a01e2d1ad3de5ae5666c3239",
+      "bytes": 19014,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/class/msc/Source/usbh_msc_fatfs.c",
+      "sha256": "29ea8e1105ce4d8e1cd398b194dab46b48eb81e04a489929020f47f7277d9c1d",
+      "bytes": 6485,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/class/msc/Source/usbh_msc_scsi.c",
+      "sha256": "39f835a40a723300a05d50db6c3dcc6c19769ad1592c3879779ccc6bbb1313c6",
+      "bytes": 13437,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/core/Include/usbh_core.h",
+      "sha256": "800abbb7a6d7843ddd87409390843654b01a7d97e66d4808c3db80e5c8405603",
+      "bytes": 14776,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/core/Include/usbh_enum.h",
+      "sha256": "54de62f9369702bd6578fcf69e57725ff5f989260f9a295617dee8abd42c31e2",
+      "bytes": 3708,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/core/Include/usbh_pipe.h",
+      "sha256": "a3c21d47c927003d1f6ffbffdf9cf50d6a59cd943d999b62b1f28dd06bc8c98a",
+      "bytes": 3994,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/core/Include/usbh_transc.h",
+      "sha256": "e0ec81075426daa1573b1405c89366a73ca1a7f613e5c3d531220cd66cc9842a",
+      "bytes": 2372,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/core/Source/usbh_core.c",
+      "sha256": "a89bb8f332701bc05a473ddea735ff8e96db71d692d9535ab0e3f5f92b23113b",
+      "bytes": 20747,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/core/Source/usbh_enum.c",
+      "sha256": "52d08e5b56eec4b73f17006e85a866ee30f6201ec39351a69977e7c596501fa9",
+      "bytes": 22580,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/core/Source/usbh_pipe.c",
+      "sha256": "10aac712777d8b14c5355a5da93f2be751104de97bef6aef0873878cecf55e34",
+      "bytes": 5316,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/host/core/Source/usbh_transc.c",
+      "sha256": "b344ec5d6938682ad266f5390c1c6dede8fe3426cd255e2ba96d472ac73b6bff",
+      "bytes": 10802,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/ustd/class/cdc/usb_cdc.h",
+      "sha256": "5b4921f4c25bda8a75e3382ed8c53bf190aa52cfb2c21190a3390f5937d396e5",
+      "bytes": 11567,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/ustd/class/hid/usb_hid.h",
+      "sha256": "fe227f3c921332630acd555ba0b9cab40b1e1de6806b5e8328bb21e479d8fee6",
+      "bytes": 3893,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/ustd/class/msc/msc_bbb.h",
+      "sha256": "9add5f294cbc38c3b3e437d033cc96cac2e5277a18a86060eef62ba7e0c66df4",
+      "bytes": 3275,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/ustd/class/msc/msc_scsi.h",
+      "sha256": "235eb96c6c6d60f33d619db5043ad01274160241fcd3512a82f4bfb81fe48a0b",
+      "bytes": 7878,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/ustd/class/msc/usb_msc.h",
+      "sha256": "aeffab3d9fb83b29742717b409ac46c71cbfbd2ef61c8aeb0e5adf8724e35059",
+      "bytes": 3549,
+      "license": "BSD-3-Clause"
+    },
+    {
+      "path": "Firmware/GD32F403_usbfs_library/ustd/common/usb_ch9_std.h",
+      "sha256": "d7f43af1ca87c947f5d8141bdc981192b6b9b56516e225778c6b487ea137ee48",
+      "bytes": 13801,
+      "license": "BSD-3-Clause"
+    }
+  ]
+}

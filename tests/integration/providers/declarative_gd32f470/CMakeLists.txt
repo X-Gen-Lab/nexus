@@ -54,100 +54,21 @@ set_property(
             "${gd_supplier}/${gd_lock_name}"
             ${gd_supplier_files}
 )
+# Prepared standalone consumers carry the same private implementations.
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/implementation/provider.cmake")
+    set(gd_engine "${CMAKE_CURRENT_LIST_DIR}/implementation")
+else()
+    get_filename_component(
+        gd_engine
+        "${CMAKE_CURRENT_LIST_DIR}/../../../../soc/gd32/gd32f4xx"
+        ABSOLUTE
+    )
+endif()
 if(NEXUS_GD32_VERIFY_ONLY)
     return()
 endif()
+set(gd_target nexus_soc_gd32f470_reference)
+set(gd_define GD32F470)
 set(gd_sdk "${gd_supplier}/Firmware")
-set(gd_private "${CMAKE_CURRENT_LIST_DIR}")
-set(gd_vendor_includes
-    "${gd_sdk}/CMSIS/GD/GD32F4xx/Include"
-    "${gd_sdk}/GD32F4xx_standard_peripheral/Include"
-)
-set(gd_vendor_sources
-    "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_rcu.c"
-    "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_timer.c"
-)
-set(gd_sources)
-set(gd_gpio_selected 0)
-set(gd_uart_selected 0)
-if("gpio" IN_LIST NEXUS_SELECTED_KINDS)
-    set(gd_gpio_selected 1)
-    list(APPEND gd_sources gpio.c)
-endif()
-if("uart" IN_LIST NEXUS_SELECTED_KINDS)
-    set(gd_uart_selected 1)
-    list(APPEND gd_sources uart.c)
-    list(
-        APPEND gd_vendor_sources
-        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_usart.c"
-    )
-endif()
-if(gd_gpio_selected OR gd_uart_selected)
-    list(
-        APPEND gd_vendor_sources
-        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_gpio.c"
-    )
-endif()
-add_library(nexus_gd32_reference_spl STATIC ${gd_vendor_sources})
-target_link_libraries(nexus_gd32_reference_spl PRIVATE nexus_build_options)
-target_include_directories(nexus_gd32_reference_spl PRIVATE "${gd_private}")
-target_include_directories(
-    nexus_gd32_reference_spl
-    SYSTEM
-    PRIVATE ${gd_vendor_includes}
-)
-target_compile_definitions(nexus_gd32_reference_spl PRIVATE GD32F470)
-nexus_use_cmsis_core(nexus_gd32_reference_spl)
-if(gd_sources)
-    add_library(nexus_soc_gd32f470_reference STATIC ${gd_sources})
-    target_link_libraries(
-        nexus_soc_gd32f470_reference
-        PUBLIC Nexus::IO Nexus::Arch
-        PRIVATE
-            nexus_gd32_reference_spl
-            nexus_build_options
-            nexus_owned_warnings
-    )
-    target_include_directories(
-        nexus_soc_gd32f470_reference
-        PRIVATE "${gd_private}"
-    )
-    target_include_directories(
-        nexus_soc_gd32f470_reference
-        SYSTEM
-        PRIVATE ${gd_vendor_includes}
-    )
-    target_compile_definitions(nexus_soc_gd32f470_reference PRIVATE GD32F470)
-    nexus_use_cmsis_core(nexus_soc_gd32f470_reference)
-else()
-    add_library(nexus_soc_gd32f470_reference INTERFACE)
-    target_link_libraries(
-        nexus_soc_gd32f470_reference
-        INTERFACE Nexus::IO Nexus::Arch nexus_gd32_reference_spl
-    )
-endif()
-add_library(nexus_gd32_reference_startup_usage INTERFACE)
-target_include_directories(
-    nexus_gd32_reference_startup_usage
-    INTERFACE "${gd_private}"
-)
-target_include_directories(
-    nexus_gd32_reference_startup_usage
-    SYSTEM
-    INTERFACE ${gd_vendor_includes}
-)
-nexus_use_cmsis_core(nexus_gd32_reference_startup_usage)
-target_compile_definitions(
-    nexus_gd32_reference_startup_usage
-    INTERFACE
-        GD32F470
-        "NX_GD32_GPIO_SELECTED=${gd_gpio_selected}"
-        "NX_GD32_UART_SELECTED=${gd_uart_selected}"
-)
-set_target_properties(
-    nexus_soc_gd32f470_reference
-    PROPERTIES
-        NEXUS_STARTUP_USAGE_TARGET nexus_gd32_reference_startup_usage
-        NEXUS_STARTUP_SOURCES
-            "${gd_sdk}/CMSIS/GD/GD32F4xx/Source/GCC/startup_gd32f450_470.S;${gd_private}/system.c"
-)
+set(gd_startup "${gd_sdk}/CMSIS/GD/GD32F4xx/Source/GCC/startup_gd32f450_470.S")
+include("${gd_engine}/provider.cmake")

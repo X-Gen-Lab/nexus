@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 
 from tools.configure import configure as gate, dependencies, fact_references
 from tools.configure.device_view import controller_profiles
@@ -38,6 +39,44 @@ class FactReferenceContractTests(unittest.TestCase):
                 self.assertEqual(
                     fact_references.select_review(data, "stm32f407")["hardware_qualification"],
                     "not_executed")
+
+    def test_unassessed_errata_scope_restricts_actual_software_selection(self):
+        source, _ = self.references()
+        ds = next(k for k, d in source["documents"].items() if d["kind"] == "datasheet")
+        rm = next(k for k, d in source["documents"].items() if d["kind"] == "reference_manual")
+        data = {"schema_version": 3, "documents": {k: source["documents"][k] for k in (ds, rm)},
+                "limitations": ["No applicable errata publication established."],
+                "package_review": [{"document": ds, "variants": ["example-part"],
+                                   "status": "package_gpio_reviewed", "scope": "One package."}],
+                "device_reviews": [{"manual": rm, "devices": ["example"], "status": "errata_not_assessed",
+                                    "identification": "Consult manufacturer before physical qualification.",
+                                    "backends": ["baremetal"], "clock_policies": ["internal"],
+                                    "maintained_modes": ["gpio:output"]}]}
+        variants = {"example-part": {"device": "example"}}
+        self.assertIs(fact_references.validate(data, variants, profiles=None), data)
+        review = fact_references.select_review(data, "example")
+        controller = SimpleNamespace(kind="gpio", mode="output")
+        fact_references.admit_clock_policy(review, "internal", profiles=None)
+        fact_references.admit_selection(review, [controller], "baremetal", profiles=None)
+        for mode, backend in (("input", "baremetal"), ("output", "freertos")):
+            with self.subTest(mode=mode, backend=backend), self.assertRaises(ValueError):
+                fact_references.admit_selection(review, [SimpleNamespace(kind="gpio", mode=mode)],
+                                                backend, profiles=None)
+        with self.assertRaises(ValueError):
+            fact_references.admit_clock_policy(review, "pll", profiles=None)
+        for mutate in (lambda d: d["device_reviews"][0].update(status="software_audited_with_constraints"),
+                       lambda d: d["device_reviews"][0].update(manual=ds),
+                       lambda d: d["device_reviews"][0].update(devices=["other"]),
+                       lambda d: d["device_reviews"][0].update(maintained_modes=["gpio:*"]),
+                       lambda d: d["package_review"][0].update(variants=["other-part"]),
+                       lambda d: d["documents"].update(extra=next(v for v in source["documents"].values()
+                                                                  if v["kind"] == "errata"))):
+            changed = copy.deepcopy(data)
+            mutate(changed)
+            with self.subTest(mutate=mutate), self.assertRaises(ValueError):
+                fact_references.validate(changed, variants, profiles=None)
+        with self.assertRaises(ValueError):
+            fact_references.validate(data, variants, profiles=self.profiles)
 
     def test_software_audit_covers_every_locked_section_cut_and_current_mode(self):
         data, variants = self.references()

@@ -1,0 +1,91 @@
+{
+  "schema_version": 3,
+  "documents": {
+    "ds403": {
+      "kind": "datasheet",
+      "document_id": "GD32F403xx Datasheet",
+      "revision": "3.5",
+      "document_date": "Nov. 2026",
+      "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf",
+      "bytes": 2415342,
+      "sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+      "anchors": {
+        "capacity": "Tables 2-1 to 2-3, per ordering code",
+        "package_gpio": "Tables 2-5 to 2-9, package-specific pin descriptions; Table 6-1 ordering information"
+      }
+    },
+    "rm403": {
+      "kind": "reference_manual",
+      "document_id": "GD32F403xx User Manual",
+      "revision": "3.3",
+      "document_date": "Jul. 2026",
+      "url": "https://www.gd32mcu.com/data/documents/userManual/GD32F403_User_Manual_Rev3.3.pdf",
+      "bytes": 8940886,
+      "sha256": "201c2bc6eac4959e03e43e1175d6e79f129a5052b785132dbd372333bad16c02",
+      "anchors": {
+        "timebase": "Table 16-1 p253: 16-bit TIMER1; Chapter 5: IRC8M reset clock and APB1 gate",
+        "gpio": "Chapter 8 pp136-166: GPIO / AFIO, port control, BOP, output latch and lock",
+        "flash": "Section 2.3: the 512 KiB bank boundary separates 2 KiB and 4 KiB pages",
+        "crc": "Chapter 9 pp167-170: fixed polynomial, 32-bit data input, reset and result.",
+        "identity": "Section 1.5.2, p36: three 32-bit UID words in the electronic signature, starting at 0x1FFFF7E8."
+      }
+    }
+  },
+  "package_review": [
+    {
+      "document": "ds403",
+      "variants": [
+        "GD32F403ZKT6",
+        "GD32F403ZIT6",
+        "GD32F403ZGT6",
+        "GD32F403ZET6",
+        "GD32F403ZCT6",
+        "GD32F403VKT6",
+        "GD32F403VIT6",
+        "GD32F403VGT6",
+        "GD32F403VET6",
+        "GD32F403VCT6",
+        "GD32F403VKH6",
+        "GD32F403VIH6",
+        "GD32F403VGH6",
+        "GD32F403VEH6",
+        "GD32F403VCH6",
+        "GD32F403RKT6",
+        "GD32F403RIT6",
+        "GD32F403RGT6",
+        "GD32F403RET6",
+        "GD32F403RCT6",
+        "GD32F403RCT7",
+        "GD32F403CGT6",
+        "GD32F403CET6",
+        "GD32F403CCT6",
+        "GD32F403CCT7"
+      ],
+      "status": "package_gpio_reviewed",
+      "scope": "Reviewed F403 ordering and GPIO pin descriptions for the selected package."
+    }
+  ],
+  "device_reviews": [
+    {
+      "devices": [
+        "gd32f403"
+      ],
+      "manual": "rm403",
+      "status": "errata_not_assessed",
+      "identification": "The GD32F403 product documentation and device ID are recorded. No dedicated, revision-applicable F403 errata sheet has been verified.",
+      "maintained_modes": [
+        "crc:crc32-words",
+        "gpio:output"
+      ],
+      "backends": [
+        "baremetal"
+      ],
+      "clock_policies": [
+        "irc8"
+      ]
+    }
+  ],
+  "limitations": [
+    "Physical board revision, oscillator accuracy and operation have not been observed. Runtime scope is the bare-metal reset IRC8M timer, the selected GPIO route and internal CRC over 32-bit words."
+  ]
+}

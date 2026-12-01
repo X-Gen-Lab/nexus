@@ -1,0 +1,130 @@
+/**
+ * \file            system_test.cpp
+ * \brief           Exercise the production F403 timer with modeled MMIO/NVIC
+ * \author          Nexus Team
+ * \version         1.0.0
+ * \date            2026-12-01
+ * \copyright       Copyright (c) 2026 Nexus Team
+ */
+extern "C" {
+#include "gd32f403_rcu.h"
+#include "gd32f403_timer.h"
+#include "nexus/arch/arch.h"
+#include "nexus/core/time.h"
+#include "system.h"
+}
+#include <array>
+#include <gtest/gtest.h>
+
+extern "C" const uint32_t __gVectors[] = {0U, 0U};
+SCB_Type gd403_scb{};
+uint32_t gd403_enabled, gd403_pending, gd403_active, gd403_priority;
+namespace {
+uint32_t mask;
+std::array<uint32_t, 0x30000U / sizeof(uint32_t)> registers;
+class F403Timer : public testing::Test {
+  protected:
+    void SetUp() override {
+        registers.fill(0U);
+        gd403_enabled = gd403_pending = gd403_active = mask = 0U;
+        gd403_priority = 7U;
+        RCU_CTL = RCU_CTL_IRC8MEN | RCU_CTL_IRC8MSTB;
+        TIMER_CAR(TIMER1) = UINT16_MAX;
+    }
+    void TearDown() override {
+        gd403_active = 0U;
+        mask = 0U;
+        EXPECT_EQ(nx_gd403_system_release(true), NX_SUCCESS);
+    }
+};
+} /* namespace */
+
+extern "C" volatile uint32_t* gd403_model_reg(uint32_t address) {
+    return &registers.at((address - TIMER_BASE) / sizeof(uint32_t));
+}
+
+TEST_F(F403Timer, ResetSelectsTheLinkedVectorAndEnablesFpu) {
+    gd403_scb.CPACR = 1U;
+    gd403_scb.VTOR = 0U;
+    SystemInit();
+    EXPECT_EQ(gd403_scb.CPACR, 0x00f00001U);
+    EXPECT_EQ(gd403_scb.VTOR,
+              static_cast<uint32_t>(reinterpret_cast<uintptr_t>(__gVectors)));
+    EXPECT_EQ(RCU_APB1EN, 0U);
+}
+
+TEST_F(F403Timer, ForeignPrescalerAndPendingIrqKeepTheirOwner) {
+    TIMER_PSC(TIMER1) = 31U;
+    EXPECT_EQ(nx_gd403_system_start().primary, NX_ERROR_BUSY);
+    EXPECT_EQ(RCU_APB1EN, 0U);
+    EXPECT_EQ(TIMER_PSC(TIMER1), 31U);
+    TIMER_PSC(TIMER1) = 0U;
+    gd403_pending = 1U;
+    EXPECT_EQ(nx_gd403_system_start().primary, NX_ERROR_BUSY);
+    EXPECT_EQ(gd403_pending, 1U);
+    EXPECT_EQ(gd403_priority, 7U);
+}
+
+TEST_F(F403Timer, NonResetClockRejectsBeforeGateWrite) {
+    RCU_CFG0 = RCU_CFG0_APB1PSC;
+    EXPECT_EQ(nx_gd403_system_start().primary, NX_ERROR_BUSY);
+    EXPECT_EQ(RCU_APB1EN, 0U);
+    EXPECT_EQ(nx_time_now_us(), UINT64_MAX);
+}
+
+TEST_F(F403Timer, AdmissionPreservesTheCallingInterruptMask) {
+    mask = 1U;
+    EXPECT_EQ(nx_gd403_system_start().primary, NX_ERROR_CONTEXT);
+    EXPECT_EQ(RCU_APB1EN, 0U);
+    EXPECT_EQ(nx_time_now_us(), UINT64_MAX);
+    EXPECT_EQ(mask, 1U);
+}
+
+TEST_F(F403Timer, SixteenBitWrapAndLateServiceShareOneTime) {
+    ASSERT_EQ(nx_gd403_system_start().primary, NX_SUCCESS);
+    EXPECT_EQ(TIMER_PSC(TIMER1), 7U);
+    EXPECT_EQ(TIMER_CAR(TIMER1), UINT16_MAX);
+    TIMER_CNT(TIMER1) = 65535U;
+    EXPECT_EQ(nx_time_now_us(), 65535U);
+    TIMER_INTF(TIMER1) = TIMER_INTF_UPIF;
+    TIMER_CNT(TIMER1) = 3U;
+    EXPECT_EQ(nx_time_now_us(), 65539U);
+    TIMER1_IRQHandler();
+    EXPECT_EQ(nx_time_now_us(), 65539U);
+    EXPECT_EQ(mask, 0U);
+    EXPECT_EQ(nx_gd403_system_release(true), NX_SUCCESS);
+    EXPECT_EQ(nx_time_now_us(), UINT64_MAX);
+    EXPECT_EQ(gd403_priority, 7U);
+}
+
+TEST_F(F403Timer, ReleaseKeepsGateUntilIrqIsWithdrawn) {
+    ASSERT_EQ(nx_gd403_system_start().primary, NX_SUCCESS);
+    gd403_active = 1U;
+    EXPECT_NE(nx_gd403_system_release(true), NX_SUCCESS);
+    EXPECT_NE(RCU_APB1EN & RCU_APB1EN_TIMER1EN, 0U);
+    gd403_active = 0U;
+    EXPECT_EQ(nx_gd403_system_release(true), NX_SUCCESS);
+    EXPECT_EQ(RCU_APB1EN & RCU_APB1EN_TIMER1EN, 0U);
+}
+
+extern "C" bool nx_arch_is_privileged(void) {
+    return true;
+}
+extern "C" bool nx_arch_in_isr(void) {
+    return false;
+}
+extern "C" bool nx_arch_irq_is_masked(void) {
+    return mask != 0U;
+}
+extern "C" nx_arch_irq_state_t nx_arch_irq_save(void) {
+    nx_arch_irq_state_t saved{mask};
+    mask = 1U;
+    return saved;
+}
+extern "C" void nx_arch_irq_restore(nx_arch_irq_state_t saved) {
+    mask = saved.value;
+}
+extern "C" void nx_arch_dsb(void) {
+}
+extern "C" void nx_arch_isb(void) {
+}

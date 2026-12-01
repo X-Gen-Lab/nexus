@@ -27,6 +27,7 @@ class ErrataProfile:
     mode_scope: frozenset[str] | None
     backends: frozenset[str]
     clock_policies: frozenset[str]
+    revision_identification: str = "numeric_id"
 
 
 @dataclass(frozen=True)
@@ -92,21 +93,29 @@ class ProfileSet:
         profiles = {}
         for name, row in value["errata"].items():
             _text(name)
-            _fields(row, ErrataProfile.__dataclass_fields__)
+            required = set(ErrataProfile.__dataclass_fields__) - {"revision_identification"}
+            if isinstance(row, Mapping) and "revision_identification" in row:
+                required.add("revision_identification")
+            _fields(row, required)
+            identification = row.get("revision_identification", "numeric_id")
+            if identification not in ("numeric_id", "package_marking"):
+                fail("Unknown silicon revision identification method")
+            codes_allowed = "YN-" if identification == "package_marking" else "ANDP-"
             revisions, sections = _names(row["revision_order"]), _names(row["sections"])
             if any(re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", section) is None for section in sections):
                 fail("Reference profile requires exact section numbers")
             applicability = row["applicability"]
             if (not isinstance(applicability, Mapping) or set(applicability) != set(sections) or
                     any(not isinstance(codes, str) or len(codes) != len(revisions) or
-                        set(codes) - set("ANDP-") for codes in applicability.values())):
+                        set(codes) - set(codes_allowed) for codes in applicability.values())):
                 fail("Reference profile applicability must cover every section and revision")
             devices = frozenset(_names(row["devices"]))
             manual = row["reference_manual"]
             if not isinstance(manual, str) or manual not in manuals or not devices.issubset(manuals[manual].devices):
                 fail("Reference profile manual must cover its exact devices")
             identifiers = row["reviewed_revision_ids"]
-            if (not isinstance(identifiers, (list, tuple)) or not identifiers or
+            if (not isinstance(identifiers, (list, tuple)) or
+                    bool(identifiers) != (identification == "numeric_id") or
                     any(type(item) is not int for item in identifiers) or
                     len(set(identifiers)) != len(identifiers)):
                 fail("Reference profile requires distinct silicon revision IDs")
@@ -123,7 +132,7 @@ class ProfileSet:
             profiles[name] = ErrataProfile(_text(row["document_id"]), _text(row["revision"]),
                 _sha(row["sha256"]), revisions, frozenset(sections),
                 MappingProxyType(dict(applicability)), devices, manual, identifiers,
-                scope, backends, frozenset(_names(row["clock_policies"])))
+                scope, backends, frozenset(_names(row["clock_policies"])), identification)
         return cls(datasheets, manuals, MappingProxyType(profiles))
 
     def select(self, name):

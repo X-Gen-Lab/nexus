@@ -7,7 +7,7 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 extern "C" {
-#include "gd32_reference.h"
+#include "gd32f4xx_provider.h"
 #include "nexus/arch/arch.h"
 }
 #include <cstring>

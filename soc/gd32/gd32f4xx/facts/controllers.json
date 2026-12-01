@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "controller_groups": {
+    "common-gpio": {
+      "controllers": {
+        "GPIOA": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PA4"
+          ]
+        }
+      },
+      "modes": {
+        "GPIOA": {
+          "modes": [
+            "output"
+          ]
+        }
+      }
+    },
+    "f470-console": {
+      "controllers": {
+        "GPIOD": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PD7"
+          ]
+        },
+        "USART0": {
+          "kind": "uart",
+          "irq": [
+            "USART0"
+          ],
+          "irq_numbers": [
+            37
+          ],
+          "pins": [
+            "PA9",
+            "PA10"
+          ],
+          "clock_hz": 16000000
+        }
+      },
+      "modes": {
+        "GPIOD": {
+          "modes": [
+            "output"
+          ]
+        },
+        "USART0": {
+          "modes": [
+            "irq-byte-event"
+          ]
+        }
+      }
+    },
+    "crc-fixed-polynomial": {
+      "controllers": {
+        "CRC": {
+          "kind": "crc",
+          "irq": [],
+          "pins": []
+        }
+      },
+      "modes": {
+        "CRC": {
+          "modes": [
+            "crc32-words"
+          ]
+        }
+      }
+    }
+  }
+}

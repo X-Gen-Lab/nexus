@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "clock_profiles": {
+    "irc16": {
+      "source": "hsi",
+      "input_hz": 16000000,
+      "core_hz": 16000000,
+      "apb1_hz": 16000000,
+      "apb2_hz": 16000000,
+      "apb1_timer_hz": 16000000,
+      "apb2_timer_hz": 16000000
+    }
+  }
+}

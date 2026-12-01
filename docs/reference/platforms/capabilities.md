@@ -44,6 +44,12 @@ PCB、供电、跳线、波形、吞吐与时序需要真实 station 原件，�
 <!-- nexus-capabilities:start -->
 | SoC | 控制器 | 类别 | 模式 | 已审查 SoC 路线 | 已声明参考板卡 | 解析器夹具 | 所选生产源码 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| gd32f403 | CRC | crc | crc32-words | `crc-words` | `gd32f403z-eval` | — | — |
+| gd32f403 | GPIOF | gpio | output | `gpio-pf0` | `gd32f403z-eval` | `tests/integration/assemblies/gd32f403_gpio/app.toml` | `soc/gd32/gd32f403/gpio.c` |
+| gd32f4xx | CRC | crc | crc32-words | `crc-internal` | `gd32f470-liangshan` | `tests/integration/assemblies/gd32f4xx_startup/crc-only.toml` | `soc/gd32/common/crc/crc.c` |
+| gd32f4xx | GPIOA | gpio | output | `gpio-pa4` | — | — | — |
+| gd32f4xx | GPIOD | gpio | output | `gpio-pd7` | `gd32f470-liangshan` | `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/gpio-only.toml` | `soc/gd32/gd32f4xx/drivers/gpio/gpio.c` |
+| gd32f4xx | USART0 | uart | irq-byte-event | `usart0-pa9-pa10` | `gd32f470-liangshan` | `tests/integration/assemblies/gd32f4xx_startup/assembly.toml` | `soc/gd32/gd32f4xx/drivers/uart/uart.c` |
 | stm32f1 | ADC1 | adc | circular-trigger-dma | `adc1-pa0-pa1-tim3` | — | `tests/integration/assemblies/stm32f1_adc/f103rb-continuous.toml` | `soc/stm32/stm32f1/drivers/adc/continuous.c` |
 | stm32f1 | ADC1 | adc | injected-shot | `adc1-pa0-pa1-injected` | — | `tests/integration/assemblies/stm32f1_adc/f103rb-injected.toml` | `soc/stm32/stm32f1/drivers/adc/injected.c` |
 | stm32f1 | ADC1 | adc | internal-scan | `adc1-temp-vrefint` | — | `tests/integration/assemblies/stm32f1_adc/f103rb-internal.toml` | `soc/stm32/stm32f1/drivers/adc/internal.c` |

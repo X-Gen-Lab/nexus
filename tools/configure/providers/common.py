@@ -30,7 +30,7 @@ def fail(message, **details):
 
 def fixed_dma_channel(value):
     """Decode a canonical wired DMA channel with no request selector."""
-    match = re.fullmatch(r"dma:(DMA[1-9][0-9]*):channel([1-9][0-9]*)", value)
+    match = re.fullmatch(r"dma:(DMA(?:0|[1-9][0-9]*)):channel(0|[1-9][0-9]*)", value)
     return (match[1], int(match[2])) if match is not None else None
 
 
@@ -160,17 +160,22 @@ def vendor_device_catalog(value):
             value["scope"] != "sdk_device_compile"):
         fail("Vendor device catalog schema differs from the maintained contract")
     sdk = value["sdk"]
-    if (not isinstance(sdk, Mapping) or
-            set(sdk) != {"directory", "dependency", "commit", "core_directory",
-                         "core_dependency", "core_commit"} or
-            any(not isinstance(sdk[name], str) or
-                re.fullmatch(r"[0-9a-f]{40}", sdk[name]) is None
-                for name in ("commit", "core_commit"))):
+    common = {"directory", "core_directory", "core_dependency", "core_commit"}
+    if not isinstance(sdk, Mapping):
+        fail("Vendor device catalog requires exact source identities")
+    archive = "source_lock_sha256" in sdk
+    fields = {"source_lock_sha256"} if archive else {"dependency", "commit"}
+    pins = {"core_commit": 40, "source_lock_sha256" if archive else "commit": 64 if archive else 40}
+    if set(sdk) != common | fields or any(
+            not isinstance(sdk[name], str) or
+            re.fullmatch(r"[0-9a-f]{%d}" % length, sdk[name]) is None
+            for name, length in pins.items()):
         fail("Vendor device catalog requires exact source identities")
     for name in ("directory", "core_directory"):
         _catalog_path(sdk[name], "Catalog SDK directory")
-    for name in ("dependency", "core_dependency"):
-        _catalog_identifier(sdk[name], "Catalog SDK dependency alias")
+    _catalog_identifier(sdk["core_dependency"], "Catalog SDK dependency alias")
+    if not archive:
+        _catalog_identifier(sdk["dependency"], "Catalog SDK dependency alias")
     entries = {}
     macros = set()
     for row in sequence(value["devices"], "Vendor device catalog entries"):

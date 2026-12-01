@@ -831,13 +831,30 @@ def _resolve_source_dependencies(soc, provider, family, root, backend, read,
         if isinstance(lock, str):
             if lock != getattr(provider, "SOURCE_IMPORT_LOCK", None):
                 fail("SoC source import lock differs from maintained provider")
-            source_dependencies.append(
-                imported_dependency_identity(root, lock, read))
+            imported = imported_dependency_identity(root, lock, read)
+            source_dependencies.append(imported)
             inputs.append(contained_file(root, lock))
+            supplier = None
+            if context is not None and context.package and "device_catalog" in context.package.facts:
+                catalog = read(context.package.fact("device_catalog"))
+                supplier = catalog["sdk"]
+                archive_dir = supplier["directory"]
+                if (imported["path"] != archive_dir or
+                        imported["lock_sha256"] != supplier.get("source_lock_sha256") or
+                        dict(selected.git_dependencies).get(supplier["core_dependency"]) !=
+                        supplier["core_directory"]):
+                    fail("Device catalog source identity differs from selected archive or Core")
+                members = {row["path"]: row for row in read(root / lock)["files"]}
+                for name, expected in catalog["inputs"].items():
+                    record = members.get(name, {})
+                    if any(record.get(key) != expected[key] for key in ("bytes", "sha256")):
+                        fail("Device catalog member differs from archive: " + name)
             # A reviewed archive may consume separately pinned CMSIS inputs.
             # Its original archive identity cannot stand in for those bytes.
-            for _, path in selected.git_dependencies:
-                source_dependencies.append(source_dependency(path))
+            for alias, path in selected.git_dependencies:
+                expected = (supplier["core_commit"] if supplier is not None and
+                            alias == supplier["core_dependency"] else None)
+                source_dependencies.append(source_dependency(path, expected))
         else:
             dependencies = selected.git_dependencies
             if not dependencies:
@@ -901,7 +918,10 @@ def catalog_soc_facts(soc, part, catalog):
             fail("Exact part device selector differs from its declared identity")
     selected = devices[variants[part]["device"]]
     lock, sdk = soc.get("source_lock"), catalog["sdk"]
-    if (not isinstance(lock, Mapping) or
+    if "source_lock_sha256" in sdk:
+        if lock != sdk["directory"] + "/source.lock.json":
+            fail("Device catalog source identity differs from SoC source lock")
+    elif (not isinstance(lock, Mapping) or
             sdk["commit"] != lock.get(sdk["dependency"]) or
             sdk["core_commit"] != lock.get(sdk["core_dependency"])):
         fail("Device catalog source identity differs from SoC source lock")
@@ -1226,14 +1246,18 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
         profile = fact_references.admit_selection(
             review, selected_graph.controllers, backend, profiles=provider.REFERENCE_PROFILES)
         documents = references["documents"]
-        names = (review["manual"], review["document"])
+        if profile is None:
+            names = (review["manual"],)
+            review_label = review["status"]
+        else:
+            names = (review["manual"], review["document"])
+            review_label = review["software_audit"]["profile"]
         provenance = "; ".join(
             documents[name]["document_id"] + " Rev" + documents[name]["revision"]
             for name in names)
         clock_plan = {**clock_plan,
-            "reviewed_revision_ids": profile.reviewed_revision_ids,
-            "provenance": provenance + "; selected software review " +
-                          review["software_audit"]["profile"]}
+            "reviewed_revision_ids": profile.reviewed_revision_ids if profile else (),
+            "provenance": provenance + "; selected software review " + review_label}
     consumer_clocks = getattr(provider, "validate_clock_consumers", None)
     if consumer_clocks is not None:
         consumer_clocks(clock_plan, selected_graph.controllers)

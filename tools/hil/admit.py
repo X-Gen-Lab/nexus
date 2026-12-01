@@ -19,7 +19,11 @@ from tools.evidence.identity import check_identity, resolved_identity
 from tools.measurement.resources import measure
 
 
+GD32_LED_ONLY = ("gd32f403z-eval", "GD32F403ZET6")
+GD32_LED_CONSOLE = ("gd32f470-liangshan", "GD32F470ZGT6")
+
 MAINTAINED_BOARD_TARGETS = (
+    GD32_LED_ONLY, GD32_LED_CONSOLE,
     ("stm32f407zg-qiming-v31", "STM32F407ZGT6"),
     ("stm32f407ve-sky-qingchun", "STM32F407VET6"),
     ("stm32f407zg-qiming-core", "STM32F407ZGT6"),
@@ -30,6 +34,7 @@ MAINTAINED_BOARD_TARGETS = (
 # Reference-only Boards cannot admit equipment. Some share their part with
 # an independently maintained fixture that does admit equipment.
 SOFTWARE_REFERENCE_BOARD_TARGETS = (
+    GD32_LED_ONLY, GD32_LED_CONSOLE,
     ("stm32f407zg-qiming-core", "STM32F407ZGT6"),
     ("stm32f407zg-qiming-v41", "STM32F407ZGT6"),
     ("stm32f103rb-nucleo", "STM32F103RBT6"),
@@ -44,7 +49,7 @@ def require(condition: bool, message: str) -> None:
 def validate_fixture(fixture: dict) -> None:
     fields(fixture, {"schema_version", "kind", "board", "part", "transport",
         "probe_interfaces", "serial", "required_tests", "physical_status",
-        "pending_qualification"}, {"scope"})
+        "pending_qualification"}, {"scope", "status_gpio"})
     require(type(fixture["schema_version"]) is int and fixture["schema_version"] == 1 and
             fixture["kind"] == "hil_fixture", "unsupported HIL fixture")
     for key in ("board", "part"):
@@ -66,23 +71,36 @@ def validate_fixture(fixture: dict) -> None:
     if target in SOFTWARE_REFERENCE_BOARD_TARGETS:
         require(fixture.get("scope") == "software_reference",
                 "target currently has only a software-reference HIL fixture")
-    require(fixture["required_tests"] == ["probe_identity", "flash_readback",
-            "reset", "uart_echo"], "required physical checks cannot be weakened")
+    if target in (GD32_LED_ONLY, GD32_LED_CONSOLE):
+        require("status_gpio" in fixture, "reviewed GD32 LED wiring required")
+    if "status_gpio" in fixture:
+        status = fixture["status_gpio"]
+        fields(status, {"pin", "controller", "active_high"})
+        identifier(status["pin"], "status LED pin")
+        identifier(status["controller"], "status LED controller")
+        require(type(status["active_high"]) is bool, "status LED polarity required")
+    if target == GD32_LED_ONLY:
+        require(fixture["serial"] is None, "GPIO-only reference has no serial path")
+    checks = ["probe_identity", "flash_readback", "reset",
+              "gpio_level" if target == GD32_LED_ONLY else "uart_echo"]
+    require(fixture["required_tests"] == checks,
+            "required physical checks cannot be weakened")
     require(isinstance(fixture["probe_interfaces"], list) and
             bool(fixture["probe_interfaces"]), "probe interface list empty")
     for interface in fixture["probe_interfaces"]:
         identifier(interface, "probe interface")
     require(len(fixture["probe_interfaces"]) == len(set(fixture["probe_interfaces"])),
             "duplicate probe interface")
-    fields(fixture["serial"], {"controller", "tx", "rx", "baudrate",
-                              "electrical_mode"})
-    require(fixture["serial"]["electrical_mode"] == "ttl_3v3",
-            "fixture serial electrical mode unsupported")
-    for key in ("controller", "tx", "rx"):
-        identifier(fixture["serial"][key], "fixture serial " + key)
-    require(type(fixture["serial"]["baudrate"]) is int and
-            fixture["serial"]["baudrate"] == 115200,
-            "fixture console baud must be reviewed 115200")
+    if target != GD32_LED_ONLY:
+        fields(fixture["serial"], {"controller", "tx", "rx", "baudrate",
+                                  "electrical_mode"})
+        require(fixture["serial"]["electrical_mode"] == "ttl_3v3",
+                "fixture serial electrical mode unsupported")
+        for key in ("controller", "tx", "rx"):
+            identifier(fixture["serial"][key], "fixture serial " + key)
+        require(type(fixture["serial"]["baudrate"]) is int and
+                fixture["serial"]["baudrate"] == 115200,
+                "fixture console baud must be reviewed 115200")
     pending = fixture["pending_qualification"]
     require(isinstance(pending, list) and bool(pending),
             "pending physical scope must be explicit")
@@ -160,14 +178,33 @@ def validate_station(station: dict, fixture: dict) -> None:
 
 
 def validate_console(fixture: dict, resolved: dict) -> None:
-    """The smoke console must name one exact resolved physical controller."""
+    """Check each electrical observation against the selected board routes."""
     require(resolved["board"] == fixture["board"] and
             resolved["part"] == fixture["part"], "fixture/build Board mismatch")
-    consoles = [controller for controller in resolved.get("controllers", []) if
+    controllers = resolved.get("controllers", [])
+    if "status_gpio" in fixture:
+        status = fixture["status_gpio"]
+        matches = [item for item in controllers
+                   if item.get("kind") == "gpio" and item.get("mode") == "output" and
+                   item.get("controller") == status["controller"] and
+                   item.get("active_high") is status["active_high"] and
+                   [pad["pin"] for pad in item["pins"]] == [status["pin"]]]
+        require(len(matches) == 1, "fixture LED differs from resolved GPIO output")
+    if fixture["serial"] is None:
+        require(not any(item.get("kind") == "uart" for item in controllers),
+                "GPIO-only fixture cannot prepare UART observations")
+        return
+    consoles = [controller for controller in controllers if
                 controller.get("kind") == "uart" and
                 controller.get("controller") == fixture["serial"]["controller"]]
     require(len(consoles) == 1, "UART smoke requires exactly one selected fixture console")
     console = consoles[0]
+    if (fixture["board"], fixture["part"]) == GD32_LED_CONSOLE:
+        capacity = console.get("rx_capacity")
+        require(console.get("mode") == "irq-byte-event" and
+                console.get("rx_profile") == "events" and
+                type(capacity) is int and capacity >= 32,
+                "Liangshan echo requires IRQ byte events and room for the 32-byte challenge")
     require(console.get("mode") != "irq-words" and
             console.get("frame", UART_DEFAULT_FRAME) == UART_DEFAULT_FRAME,
             "UART smoke requires an 8N1 byte console without flow control")
