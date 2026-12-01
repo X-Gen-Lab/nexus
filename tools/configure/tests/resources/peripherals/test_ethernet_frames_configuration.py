@@ -72,9 +72,11 @@ class F107EthernetFramesConfiguration(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Ethernet RX storage"):
                     self.resolve(row_bytes=row_bytes)
 
-    def test_mii_vlan_rejects_unavailable_checksum_offload(self):
-        with self.assertRaisesRegex(ValueError, "checksum_offload"):
-            self.resolve(options="checksum_offload = true\n")
+    def test_mii_vlan_selects_explicit_tx_checksum_offload(self):
+        result = self.resolve(options="checksum_offload = true\n")
+        item, = result.controllers
+        self.assertTrue(item.options.checksum_offload)
+        self.assertIn(".checksum_offload = true", bindings.emit(result)[1])
 
 
 class EthernetFramesConfiguration(unittest.TestCase):

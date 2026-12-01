@@ -32,6 +32,7 @@ uint32_t irq_priority;
 uint16_t tx_word;
 bool tx_loaded;
 bool ovr_dr_read;
+bool last_write_was_tx;
 unsigned register_writes;
 unsigned received_words;
 
@@ -68,6 +69,14 @@ void peer_end_word(uint16_t value) {
         irq_pending = true;
 }
 
+/** \brief The shifter raises RXNE for CRC without a further CPU DR write. */
+void peer_crc_result(uint8_t crc, bool corrupt = false) {
+    SPI2->CR1 &= ~static_cast<uint32_t>(SPI_CR1_CRCNEXT);
+    if (corrupt)
+        SPI2->SR |= SPI_SR_CRCERR;
+    peer_end_word(crc);
+}
+
 /** \brief One external word advances the shifter only while selected. */
 uint16_t peer_clock(uint16_t value) {
     if ((GPIOB->IDR & nss_pin) != 0U || (SPI2->CR1 & SPI_CR1_SPE) == 0U)
@@ -97,11 +106,12 @@ class F103SpiFrames : public testing::Test {
         RCC->CR = RCC_CR_HSION | RCC_CR_HSIRDY;
         RCC->APB1ENR = RCC_APB1ENR_TIM2EN;
         RCC->APB2ENR = RCC_APB2ENR_IOPAEN;
+        SPI2->CRCPR = 7U;
         SPI2->SR = SPI_SR_TXE;
         irq_enabled = irq_pending = irq_active = block_pending_clear = false;
         irq_priority = previous_irq_priority;
         tx_word = 0U;
-        tx_loaded = ovr_dr_read = false;
+        tx_loaded = ovr_dr_read = last_write_was_tx = false;
         register_writes = received_words = 0U;
         now = 10U;
     }
@@ -112,21 +122,26 @@ class F103SpiFrames : public testing::Test {
         }
     }
 
-    void start(uint8_t bits) {
+    void select(uint8_t bits, bool master, bool crc) {
         config.registers = SPI2;
         config.gpio = GPIOB;
         config.clock_hz = 8000000U;
         config.maximum_hz = 100000U;
         config.priority = 5U;
-        config.wire = {NX_SPI_FRAMES_SLAVE,
-                       NX_SPI_FRAMES_TWO_LINE,
+        config.wire = {master ? NX_SPI_FRAMES_MASTER : NX_SPI_FRAMES_SLAVE,
+                       master && !crc ? NX_SPI_FRAMES_ONE_WIRE
+                                      : NX_SPI_FRAMES_TWO_LINE,
                        NX_SPI_FRAMES_MOTOROLA,
-                       0U,
+                       crc ? uint16_t{7U} : uint16_t{0U},
                        bits == 8U ? uint16_t{0xA5U} : uint16_t{0xA55AU},
                        25U,
                        bits,
                        0U,
                        false};
+    }
+
+    void start(uint8_t bits, bool master = false, bool crc = false) {
+        select(bits, master, crc);
         ASSERT_EQ(NX_SUCCESS,
                   nx_stm32f1_spi_frames_prepare(&controller, &config));
     }
@@ -192,6 +207,200 @@ TEST_F(F103SpiFrames, ArmedTargetRequiresAnIdleHardwareNssInput) {
     expect_settled(request, NX_ERROR_TIMEOUT, 0U);
     EXPECT_EQ(0xCCU, input);
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_frames_close(&controller));
+}
+
+TEST_F(F103SpiFrames, OneWireMasterOwnsOnlyItsPadsAndWaitsForWireEnd) {
+    ASSERT_NO_FATAL_FAILURE(start(16U, true));
+    const uint32_t unused_pin = UINT32_C(0xF) << GPIO_CRH_MODE14_Pos;
+    EXPECT_EQ(GPIOB->CRH & unused_pin, previous_gpio & unused_pin);
+    EXPECT_NE(GPIOB->IDR & nss_pin, 0U);
+
+    const uint16_t output[] = {0x1234U, 0x5678U};
+    uint16_t input[2]{};
+    nx_spi_frames_request_t request{};
+    nx_request_initialize(&request.base);
+    const unsigned previous_writes = register_writes;
+    EXPECT_EQ(NX_ERROR_INVALID, nx_spi_frames_prepare(&port, &request, nullptr,
+                                                      input, 2U, deadline));
+    EXPECT_EQ(NX_ERROR_INVALID, nx_spi_frames_prepare(&port, &request, output,
+                                                      input, 2U, deadline));
+    EXPECT_EQ(register_writes, previous_writes);
+    ASSERT_EQ(NX_SUCCESS, nx_spi_frames_prepare(&port, &request, output,
+                                                nullptr, 2U, deadline));
+    ASSERT_EQ(NX_SUCCESS, nx_spi_frames_submit(&port, &request));
+    EXPECT_EQ(SPI2->CR1 & SPI_CR1_BR, SPI_CR1_BR_2 | SPI_CR1_BR_1);
+    EXPECT_EQ(SPI2->CR1 & (SPI_CR1_BIDIMODE | SPI_CR1_BIDIOE),
+              SPI_CR1_BIDIMODE | SPI_CR1_BIDIOE);
+    EXPECT_EQ(SPI2->CR2 & (SPI_CR2_RXNEIE | SPI_CR2_TXEIE), SPI_CR2_TXEIE);
+    EXPECT_EQ(GPIOB->IDR & nss_pin, 0U);
+
+    EXPECT_EQ(output[0], peer_start_word());
+    interrupt();
+    EXPECT_EQ(SPI2->CR2 & SPI_CR2_TXEIE, 0U);
+    EXPECT_EQ(output[1], peer_start_word());
+    nx_spi_frames_service(&port);
+    expect_borrowed(request);
+    EXPECT_EQ(GPIOB->IDR & nss_pin, 0U);
+    EXPECT_EQ(received_words, 0U);
+
+    SPI2->SR &= ~static_cast<uint32_t>(SPI_SR_BSY);
+    nx_spi_frames_service(&port);
+    expect_settled(request, NX_SUCCESS, 2U);
+    EXPECT_NE(GPIOB->IDR & nss_pin, 0U);
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_spi_frames_close(&controller));
+    EXPECT_EQ(GPIOB->CRH, previous_gpio);
+    EXPECT_EQ(GPIOB->ODR, previous_latch);
+}
+
+TEST_F(F103SpiFrames, OneWireMasterCancelDrainsOnlyLoadedWords) {
+    ASSERT_NO_FATAL_FAILURE(start(8U, true));
+    const uint8_t output[] = {0xABU, 0xCDU};
+    nx_spi_frames_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS, nx_spi_frames_prepare(&port, &request, output,
+                                                nullptr, 2U, deadline));
+    ASSERT_EQ(NX_SUCCESS, nx_spi_frames_submit(&port, &request));
+    EXPECT_EQ(output[0], peer_start_word());
+    ASSERT_TRUE(irq_pending);
+    ASSERT_EQ(NX_SUCCESS, nx_spi_frames_cancel(&port, &request));
+    EXPECT_EQ(SPI2->CR2 & sources, 0U);
+    EXPECT_FALSE(irq_enabled);
+    EXPECT_FALSE(irq_pending);
+    nx_stm32f1_spi_frames_irq(&controller);
+    EXPECT_FALSE(tx_loaded);
+    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_spi_frames_close(&controller));
+    nx_spi_frames_service(&port);
+    expect_borrowed(request);
+    EXPECT_EQ(GPIOB->IDR & nss_pin, 0U);
+
+    SPI2->SR &= ~static_cast<uint32_t>(SPI_SR_BSY);
+    nx_spi_frames_service(&port);
+    expect_settled(request, NX_ERROR_CANCELLED, 1U);
+    EXPECT_NE(GPIOB->IDR & nss_pin, 0U);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_frames_close(&controller));
+}
+
+TEST_F(F103SpiFrames, OneWireMasterRejectsRetainedNssMultiplexerConflict) {
+    ASSERT_NO_FATAL_FAILURE(start(8U, true));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_spi_frames_close(&controller));
+    const unsigned writes_before = register_writes;
+    RCC->APB1ENR |= RCC_APB1ENR_I2C2EN;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_spi_frames_admit(&controller, &config));
+    EXPECT_EQ(RCC->APB1ENR & RCC_APB1ENR_SPI2EN, 0U);
+    ASSERT_EQ(register_writes, writes_before);
+    RCC->APB1ENR &= ~static_cast<uint32_t>(RCC_APB1ENR_I2C2EN);
+
+    RCC->APB1ENR |= RCC_APB1ENR_USART3EN;
+    USART3->CR2 = USART_CR2_CLKEN;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_stm32f1_spi_frames_admit(&controller, &config));
+    ASSERT_EQ(register_writes, writes_before);
+    USART3->CR2 = 0U;
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_frames_admit(&controller, &config));
+}
+
+TEST_F(F103SpiFrames, CrcMasterWaitsForTrailerAndReportsOnlyPayload) {
+    ASSERT_NO_FATAL_FAILURE(start(8U, true, true));
+    const uint8_t output[] = {0x12U, 0x34U};
+    uint8_t input[] = {0U, 0U, 0xA5U};
+    nx_spi_frames_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS, nx_spi_frames_prepare(&port, &request, output, input,
+                                                2U, deadline));
+    ASSERT_EQ(NX_SUCCESS, nx_spi_frames_submit(&port, &request));
+    EXPECT_EQ(SPI2->CRCPR, 7U);
+    EXPECT_EQ(SPI2->CR1 & (SPI_CR1_CRCEN | SPI_CR1_CRCNEXT), SPI_CR1_CRCEN);
+
+    EXPECT_EQ(output[0], peer_start_word());
+    interrupt();
+    EXPECT_NE(SPI2->CR1 & SPI_CR1_CRCNEXT, 0U);
+    EXPECT_EQ(SPI2->CR2 & SPI_CR2_TXEIE, 0U);
+    peer_end_word(0x42U);
+    interrupt();
+    EXPECT_EQ(output[1], peer_start_word());
+    peer_end_word(0x24U);
+    interrupt();
+
+    /* An idle observation without the CRC receipt cannot validate the data. */
+    SPI2->SR &= ~static_cast<uint32_t>(SPI_SR_BSY);
+    nx_spi_frames_service(&port);
+    expect_borrowed(request);
+    EXPECT_EQ(GPIOB->IDR & nss_pin, 0U);
+
+    SPI2->SR |= SPI_SR_BSY;
+    peer_crc_result(0xFFU);
+    interrupt();
+    nx_spi_frames_service(&port);
+    expect_borrowed(request);
+    EXPECT_EQ(GPIOB->IDR & nss_pin, 0U);
+    EXPECT_EQ(received_words, 3U);
+    EXPECT_EQ(input[0], 0x42U);
+    EXPECT_EQ(input[1], 0x24U);
+    EXPECT_EQ(input[2], 0xA5U);
+    EXPECT_FALSE(tx_loaded);
+
+    SPI2->SR &= ~static_cast<uint32_t>(SPI_SR_BSY);
+    nx_spi_frames_service(&port);
+    expect_settled(request, NX_SUCCESS, 2U);
+    EXPECT_NE(GPIOB->IDR & nss_pin, 0U);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_frames_close(&controller));
+}
+
+TEST_F(F103SpiFrames, CrcMasterErrorsAndCancellationReleaseNoValidatedPayload) {
+    for (const auto reason :
+         {NX_ERROR_IO, NX_ERROR_TIMEOUT, NX_ERROR_CANCELLED}) {
+        SCOPED_TRACE(reason);
+        now = 10U;
+        ASSERT_NO_FATAL_FAILURE(start(8U, true, true));
+        const uint8_t output = 0x12U;
+        uint8_t input = 0U;
+        nx_spi_frames_request_t request{};
+        nx_request_initialize(&request.base);
+        ASSERT_EQ(NX_SUCCESS, nx_spi_frames_prepare(&port, &request, &output,
+                                                    &input, 1U, deadline));
+        ASSERT_EQ(NX_SUCCESS, nx_spi_frames_submit(&port, &request));
+        EXPECT_NE(SPI2->CR1 & SPI_CR1_CRCNEXT, 0U);
+        EXPECT_EQ(output, peer_start_word());
+        peer_end_word(0x24U);
+        interrupt();
+        ASSERT_EQ(input, 0x24U);
+
+        if (reason == NX_ERROR_CANCELLED) {
+            ASSERT_EQ(NX_SUCCESS, nx_spi_frames_cancel(&port, &request));
+        }
+        if (reason == NX_ERROR_TIMEOUT)
+            now = deadline;
+        peer_crc_result(0xFFU, reason == NX_ERROR_IO);
+        if (reason != NX_ERROR_CANCELLED)
+            interrupt();
+
+        nx_spi_frames_service(&port);
+        expect_borrowed(request);
+        EXPECT_EQ(GPIOB->IDR & nss_pin, 0U);
+        SPI2->SR &= ~static_cast<uint32_t>(SPI_SR_BSY);
+        nx_spi_frames_service(&port);
+        expect_settled(request, reason, 0U);
+        EXPECT_NE(GPIOB->IDR & nss_pin, 0U);
+        EXPECT_EQ(SPI2->SR & (SPI_SR_CRCERR | SPI_SR_RXNE), 0U);
+        EXPECT_EQ(NX_SUCCESS, nx_spi_frames_recover(&port));
+        EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_frames_close(&controller));
+    }
+}
+
+TEST_F(F103SpiFrames, CrcMasterRejectsEitherBorrowedDmaLaneBeforeWrites) {
+    select(8U, true, true);
+    RCC->AHBENR |= RCC_AHBENR_DMA1EN;
+    const unsigned writes_before = register_writes;
+    for (auto* channel : {DMA1_Channel4, DMA1_Channel5}) {
+        channel->CCR = DMA_CCR_EN;
+        EXPECT_EQ(NX_ERROR_BUSY,
+                  nx_stm32f1_spi_frames_admit(&controller, &config));
+        EXPECT_EQ(register_writes, writes_before);
+        EXPECT_EQ(channel->CCR, DMA_CCR_EN);
+        EXPECT_EQ(RCC->APB1ENR & RCC_APB1ENR_SPI2EN, 0U);
+        channel->CCR = 0U;
+    }
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_spi_frames_admit(&controller, &config));
+    EXPECT_EQ(register_writes, writes_before);
 }
 
 TEST_F(F103SpiFrames, StopBeforeColdOpenLeavesTheNextArmUsable) {
@@ -366,17 +575,50 @@ nx_time_us_t nx_time_now_us(void) {
 }
 void nx_spi_model_write(volatile uint32_t* reg, uint32_t value) {
     ++register_writes;
+    const bool after_tx = last_write_was_tx;
+    last_write_was_tx = false;
     if (reg == &RCC->APB1RSTR && (value & RCC_APB1RSTR_SPI2RST) != 0U) {
         SPI2->CR1 = SPI2->CR2 = SPI2->I2SCFGR = 0U;
+        SPI2->CRCPR = 7U;
         SPI2->SR = SPI_SR_TXE;
         tx_loaded = ovr_dr_read = false;
     }
-    if (reg == &SPI2->CR1 && (value & SPI_CR1_SPE) != 0U) {
-        EXPECT_EQ(value & (SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_CRCEN), 0U);
+    if (reg == &SPI2->CRCPR) {
+        EXPECT_EQ(SPI2->CR1 & SPI_CR1_SPE, 0U);
+    }
+    if (reg == &SPI2->SR) {
+        SPI2->SR &= value | ~static_cast<uint32_t>(SPI_SR_CRCERR);
+        return;
+    }
+    if (reg == &SPI2->CR1) {
+        const bool master = (value & SPI_CR1_MSTR) != 0U;
+        const bool enabled = (value & SPI_CR1_SPE) != 0U;
+        if ((SPI2->CR1 & SPI_CR1_SPE) != 0U) {
+            EXPECT_EQ((value ^ SPI2->CR1) & SPI_CR1_CRCEN, 0U);
+        }
+        if ((value & SPI_CR1_CRCNEXT) != 0U &&
+            (SPI2->CR1 & SPI_CR1_CRCNEXT) == 0U) {
+            EXPECT_TRUE(after_tx);
+        }
+        if (enabled) {
+            EXPECT_EQ(value & SPI_CR1_SSM, 0U);
+            EXPECT_EQ((SPI2->CR2 & SPI_CR2_SSOE) != 0U, master);
+            if ((value & SPI_CR1_CRCEN) != 0U) {
+                EXPECT_TRUE(master);
+                EXPECT_EQ(value & (SPI_CR1_BIDIMODE | SPI_CR1_DFF), 0U);
+                EXPECT_EQ(SPI2->CRCPR, 7U);
+            }
+        }
+        if (master && enabled)
+            GPIOB->IDR &= ~nss_pin;
+        else if ((SPI2->CR1 & SPI_CR1_MSTR) != 0U)
+            GPIOB->IDR |= nss_pin;
     }
     if (reg == &SPI2->CR2) {
-        EXPECT_EQ(value & (SPI_CR2_SSOE | SPI_CR2_RXDMAEN | SPI_CR2_TXDMAEN),
-                  0U);
+        EXPECT_EQ(value & (SPI_CR2_RXDMAEN | SPI_CR2_TXDMAEN), 0U);
+        if ((SPI2->CR1 & (SPI_CR1_MSTR | SPI_CR1_SPE)) == SPI_CR1_SPE) {
+            EXPECT_EQ(value & SPI_CR2_SSOE, 0U);
+        }
     }
     *reg = value;
 }
@@ -399,6 +641,7 @@ void nx_spi_model_send(SPI_TypeDef* reg, uint16_t value, uint8_t bits) {
     EXPECT_NE(reg->SR & SPI_SR_TXE, 0U);
     tx_word = value;
     tx_loaded = true;
+    last_write_was_tx = true;
     reg->SR &= ~static_cast<uint32_t>(SPI_SR_TXE);
 }
 uint16_t nx_spi_model_receive(SPI_TypeDef* reg, uint8_t bits) {

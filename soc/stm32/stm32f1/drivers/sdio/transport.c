@@ -55,6 +55,15 @@ enum {
     (SDIO_DCTRL_DTEN | SDIO_DCTRL_DTDIR | (9U << SDIO_DCTRL_DBLOCKSIZE_Pos))
 #define TX_CONTROL (SDIO_DCTRL_DTEN | (9U << SDIO_DCTRL_DBLOCKSIZE_Pos))
 
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+#define DATA_IRQ_FLAGS ((uint32_t)(DATA_ERRORS | SDIO_STA_DBCKEND))
+_Static_assert(SDIO_IRQn == 49, "Reviewed F103ZE SDIO vector");
+_Static_assert(DATA_IRQ_FLAGS == (SDIO_MASK_DCRCFAILIE | SDIO_MASK_DTIMEOUTIE |
+                                  SDIO_MASK_TXUNDERRIE | SDIO_MASK_RXOVERRIE |
+                                  SDIO_MASK_STBITERRIE | SDIO_MASK_DBCKENDIE),
+               "SDIO data status and interrupt mask bit positions");
+#endif
+
 /* ES0340: six parent cycles must be shorter than one 32-bit wire word. */
 _Static_assert(6U < 32U * (IDENT_DIV + 2U), "SDIO one-bit TX underrun window");
 #if defined(NX_STM32F1_SDIO_4BIT)
@@ -128,6 +137,83 @@ static bool clear_status(uint32_t flags) {
 static bool host_idle(void) {
     return (SDIO->STA & HOST_ACTIVE) == 0U;
 }
+
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+nx_result_t nx_stm32f1_sdio_data_irq_prepare(nx_stm32f1_sdio_t* host,
+                                             uint8_t priority) {
+    if (priority >= (1U << __NVIC_PRIO_BITS))
+        return NX_ERROR_INVALID;
+    if (host->irq_owned || NVIC_GetEnableIRQ(SDIO_IRQn) ||
+        NVIC_GetPendingIRQ(SDIO_IRQn) || NVIC_GetActive(SDIO_IRQn))
+        return NX_ERROR_BUSY;
+
+    host->previous_priority = (uint8_t)NVIC_GetPriority(SDIO_IRQn);
+    host->irq_owned = true;
+    NVIC_SetPriority(SDIO_IRQn, priority);
+    return NVIC_GetPriority(SDIO_IRQn) == priority ? NX_SUCCESS : NX_ERROR_IO;
+}
+
+static bool data_irq_start(nx_stm32f1_sdio_t* host) {
+    const nx_arch_irq_state_t saved = nx_arch_irq_save();
+    bool ready = false;
+    if (SDIO->MASK == 0U && !NVIC_GetEnableIRQ(SDIO_IRQn) &&
+        !NVIC_GetPendingIRQ(SDIO_IRQn) && !NVIC_GetActive(SDIO_IRQn)) {
+        host->data_irq_seen = false;
+        NX_STM32F1_WRITE(&SDIO->MASK, DATA_IRQ_FLAGS);
+        nx_arch_dsb();
+        if (SDIO->MASK == DATA_IRQ_FLAGS) {
+            NVIC_EnableIRQ(SDIO_IRQn);
+            ready = NVIC_GetEnableIRQ(SDIO_IRQn) != 0U;
+        }
+    }
+    nx_arch_irq_restore(saved);
+    return ready;
+}
+
+void nx_stm32f1_sdio_data_irq(nx_stm32f1_sdio_t* host) {
+    if (!host->irq_owned || (RCC->AHBENR & RCC_AHBENR_SDIOEN) == 0U ||
+        (SDIO->STA & SDIO->MASK & DATA_IRQ_FLAGS) == 0U)
+        return;
+    /* DBCKEND follows the CRC; DATAEND only observes the byte counter. */
+    NX_STM32F1_WRITE(&SDIO->MASK, 0U);
+    nx_arch_dsb();
+    if (SDIO->MASK != 0U)
+        NVIC_DisableIRQ(SDIO_IRQn);
+    host->data_irq_seen = true;
+}
+
+static bool data_irq_stop(nx_stm32f1_sdio_t* host) {
+    if (!host->irq_owned)
+        return true;
+
+    NVIC_DisableIRQ(SDIO_IRQn);
+    const bool clocked = (RCC->AHBENR & RCC_AHBENR_SDIOEN) != 0U;
+    if (clocked && SDIO->MASK != 0U)
+        NX_STM32F1_WRITE(&SDIO->MASK, 0U);
+    nx_arch_dsb();
+    if ((clocked && SDIO->MASK != 0U) || NVIC_GetEnableIRQ(SDIO_IRQn) ||
+        NVIC_GetActive(SDIO_IRQn))
+        return false;
+    NVIC_ClearPendingIRQ(SDIO_IRQn);
+    nx_arch_dsb();
+    if (NVIC_GetPendingIRQ(SDIO_IRQn))
+        return false;
+    host->data_irq_seen = false;
+    return true;
+}
+
+nx_result_t nx_stm32f1_sdio_data_irq_release(nx_stm32f1_sdio_t* host) {
+    if (!host->irq_owned)
+        return NX_SUCCESS;
+    if (host->phase != HOST_CLOSED || !data_irq_stop(host))
+        return NX_ERROR_IO;
+    NVIC_SetPriority(SDIO_IRQn, host->previous_priority);
+    if (NVIC_GetPriority(SDIO_IRQn) != host->previous_priority)
+        return NX_ERROR_IO;
+    host->irq_owned = false;
+    return NX_SUCCESS;
+}
+#endif
 
 static nx_result_t release_gate(nx_stm32f1_sdio_t* host) {
     if (!nx_stm32f1_write_masked(&RCC->AHBENR, RCC_AHBENR_SDIOEN, 0U))
@@ -391,6 +477,10 @@ static bool dma_disarm(nx_stm32f1_sdio_t* host, bool completed) {
 #endif
 
 static nx_result_t finish_data(nx_stm32f1_sdio_t* host, sdio_budget_t* budget) {
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+    if (!data_irq_stop(host))
+        return NX_ERROR_IO;
+#endif
     nx_result_t result = control_wait(budget);
     if (result != NX_SUCCESS)
         return result;
@@ -480,6 +570,10 @@ nx_stm32f1_sdio_function_begin_read(nx_stm32f1_sdio_t* host, uint32_t argument,
     if (SDIO->DCTRL != control || SDIO->DLEN != bytes)
         return NX_ERROR_IO;
 
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+    if (host->irq_owned && !data_irq_start(host))
+        return NX_ERROR_IO;
+#endif
     return function_command(argument, abort_pending, &budget);
 }
 
@@ -495,6 +589,11 @@ nx_result_t nx_stm32f1_sdio_function_read_step(nx_stm32f1_sdio_t* host,
         if (!host->dma_armed)
             return NX_ERROR_IO;
         const nx_result_t result = dma_progress(HOST_ACTIVE | SDIO_STA_RXDAVL);
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+        /* A DMA fault alone can terminate the transfer before the SDIO IRQ. */
+        if (result == NX_SUCCESS && host->irq_owned && !host->data_irq_seen)
+            return NX_ERROR_BUSY;
+#endif
         sdio_budget_t budget = {deadline, POLL_LIMIT};
         return result == NX_SUCCESS ? finish_data(host, &budget) : result;
     }
@@ -864,6 +963,10 @@ nx_result_t nx_stm32f1_sdio_quiesce(nx_stm32f1_sdio_t* host,
         return result;
     if (host->phase != HOST_LIVE && host->phase != HOST_DRAIN)
         return NX_ERROR_STATE;
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+    if (!data_irq_stop(host))
+        return NX_ERROR_IO;
+#endif
     if ((RCC->AHBENR & RCC_AHBENR_SDIOEN) == 0U ||
         (SDIO->CLKCR & ~IDENT_WIDTH_MASK) != IDENT_CLOCK ||
         SDIO->POWER != SDIO_POWER_PWRCTRL || SDIO->MASK != 0U)
@@ -885,6 +988,10 @@ nx_result_t nx_stm32f1_sdio_close(nx_stm32f1_sdio_t* host,
         return NX_SUCCESS;
     if (host->phase == HOST_GATE)
         return release_gate(host);
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+    if (!data_irq_stop(host))
+        return NX_ERROR_IO;
+#endif
     if ((RCC->AHBENR & RCC_AHBENR_SDIOEN) == 0U || SDIO->MASK != 0U)
         return NX_ERROR_IO;
 

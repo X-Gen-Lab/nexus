@@ -21,7 +21,10 @@ nexus_target_warnings(nexus_f103ze_sdio_io_consumer STRICT)
 nexus_controller_modes(block_modes block)
 get_target_property(fixture_config Nexus::Platform NEXUS_CONFIG_DIR)
 set(fixture_unit_bytes_multiple 4)
-if("sdio-cmd53-read-dma-poll" IN_LIST block_modes)
+if(
+    "sdio-cmd53-read-dma-poll" IN_LIST block_modes
+    OR "sdio-cmd53-read-dma-irq" IN_LIST block_modes
+)
     set(fixture_max_block_bytes 512)
     set(fixture_unit_bytes_multiple 512)
 elseif("sdio-cmd53-read-poll" IN_LIST block_modes)

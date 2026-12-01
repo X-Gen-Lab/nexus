@@ -33,6 +33,13 @@ _Static_assert(USB_OTG_FS_PERIPH_BASE == 0x50000000U && OTG_FS_IRQn == 67 &&
                    RCC_AHBENR_OTGFSEN == (1U << 12U) &&
                    RCC_AHBRSTR_OTGFSRST == (1U << 12U),
                "Exact Connectivity device, VBUS and AHB ownership");
+_Static_assert(USB_OTG_DSTS_FNSOF_Pos == 8U &&
+                   USB_OTG_DIEPCTL_SD0PID_SEVNFRM == (1U << 28U) &&
+                   USB_OTG_DIEPCTL_SODDFRM == (1U << 29U) &&
+                   USB_OTG_DIEPTSIZ_PKTCNT_Pos == 19U &&
+                   USB_OTG_DIEPTSIZ_MULCNT_Pos == 29U &&
+                   USB_OTG_GINTSTS_IISOIXFR == (1U << 20U),
+               "Connectivity FS frame parity and single ISO IN transaction");
 
 #ifndef NX_STM32F1_DWC_BASE
 #define NX_STM32F1_DWC_BASE USB_OTG_FS_PERIPH_BASE
@@ -101,26 +108,33 @@ static nx_result_t take_pads(nx_stm32f1_dwc_device_owner_t* owner) {
 }
 
 static bool endpoint_count_valid(size_t count) {
-    return count == 2U || count == 4U || count == 5U;
+    return count >= 2U && count <= 5U;
 }
 
-/** \brief EP2 interrupt IN is available alongside the EP1 Bulk pair. */
+/** \brief Admit only the reviewed EP1 data and EP2 notification layouts. */
 static bool endpoints_valid(const nx_usb_controller_t* controller) {
-    if (!endpoint_count_valid(controller->endpoint_count) ||
-        controller->endpoints == NULL)
+    const size_t count = controller->endpoint_count;
+    if (!endpoint_count_valid(count) || controller->endpoints == NULL)
         return false;
     uint8_t transfer = NX_USB_PROFILE_CONTROL;
     bool notification = false;
-    for (size_t i = 0U; i < controller->endpoint_count; ++i) {
+    for (size_t i = 0U; i < count; ++i) {
         const nx_usb_endpoint_t* endpoint = &controller->endpoints[i];
         if (endpoint->number == 0U)
             continue;
-        if (controller->endpoint_count == 5U && endpoint->number == 2U &&
-            endpoint->in && endpoint->transfer == NX_USB_PROFILE_INTERRUPT) {
+        if (count == 3U) {
+            /* The common plan validator still requires both EP0 directions. */
+            if (endpoint->number != 1U || !endpoint->in ||
+                endpoint->transfer != NX_USB_PROFILE_ISOCHRONOUS)
+                return false;
+            continue;
+        }
+        if (count == 5U && endpoint->number == 2U && endpoint->in &&
+            endpoint->transfer == NX_USB_PROFILE_INTERRUPT) {
             notification = true;
             continue;
         }
-        if (controller->endpoint_count == 2U || endpoint->number != 1U ||
+        if (count == 2U || endpoint->number != 1U ||
             (endpoint->transfer != NX_USB_PROFILE_BULK &&
              endpoint->transfer != NX_USB_PROFILE_INTERRUPT) ||
             (transfer != NX_USB_PROFILE_CONTROL &&
@@ -128,8 +142,7 @@ static bool endpoints_valid(const nx_usb_controller_t* controller) {
             return false;
         transfer = endpoint->transfer;
     }
-    return controller->endpoint_count != 5U ||
-           (notification && transfer == NX_USB_PROFILE_BULK);
+    return count != 5U || (notification && transfer == NX_USB_PROFILE_BULK);
 }
 
 nx_result_t

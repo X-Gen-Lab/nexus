@@ -30,8 +30,15 @@ Bulk IN／OUT。`f105vc-interrupt.toml` 和 `f107vc-interrupt.toml` 使用两条
 Interrupt IN。通知端点的 8 字节包使用独立的 16 字 TX FIFO，按真实 IN 完成中断
 归还请求。该装配只提供 USB 端点，类协议由上层决定。
 
-目前装配为固定 B-device PIO。其它非零端点、远程唤醒、DMA 和 OTG 角色需各自
-验收。电气连接、VBUS 门限及实板枚举尚无物理验证结果。
+`f105vc-iso-in.toml` 和 `f107vc-iso-in.toml` 选择同一固定 B-device PIO 的
+EP0 双向和 EP1 等时 IN。参考包长 32 B，EP1 持有独立的 16 字 TX FIFO。
+应用通过强类型 factory 取得端点，用当前控制 epoch 激活，再提交一个包。共享
+DWC 读取实际帧，从下一帧的奇偶选择发送机会。剩余 deadline 至多一秒。成功
+表示控制器报告发送完成且归还借用。错过发送机会或者取消时，必须撤回端点、中断和
+FIFO 再结清。USB 描述符、周期供包和断流策略由应用负责。
+
+当前为固定 B-device PIO 软件参考。实板接线、VBUS 门限、枚举及等时带宽
+处于 `not_executed`。依据为 RM0008 Rev21 §28.16.4 及 §28.17.6。
 
 [RM0008 Rev21 表 30 和第 28 章](https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32-bit-mcus-stmicroelectronics.pdf) ·
 [ES022 Rev11 §§2.13.4–2.13.5](https://www.st.com/resource/en/errata_sheet/es022-stm32f105xx-stm32f107xx-device-errata-stmicroelectronics.pdf)

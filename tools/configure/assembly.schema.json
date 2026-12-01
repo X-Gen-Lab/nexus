@@ -4214,6 +4214,28 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "mode": {
+                  "const": "poll-bytes"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "irq": false,
+                "rx": {
+                  "properties": {
+                    "format": {
+                      "const": "bytes"
+                    },
+                    "capacity": false
+                  }
+                }
+              }
+            }
           }
         ]
       }

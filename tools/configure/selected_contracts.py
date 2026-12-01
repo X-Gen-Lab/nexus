@@ -157,7 +157,10 @@ def _format(item, provider, shape):
             fields.update(parity=1, stop_half_bits=3)
         continuity = ("model" if provider.MODEL else "double_buffer"
                       if shape.continuous else "rearm_gap"
-                      if shape.rx_dma else "irq_buffered")
+                      if shape.rx_dma else "not_applicable"
+                      if shape.polling else "irq_buffered")
+        if shape.polling:
+            abort = "request"
         if not provider.MODEL and options.rx_profile == "events":
             source = "irq_observation"
     elif kind == "spi":
@@ -263,7 +266,7 @@ def describe(item, endpoint=None, *, public_class=None):
         limits.update(unit="ticks", max_transfer_units=65536)
     elif kind == "block":
         if item.options.protocol == "sdio":
-            if item.mode == "sdio-cmd53-read-dma-poll":
+            if item.mode in {"sdio-cmd53-read-dma-irq", "sdio-cmd53-read-dma-poll"}:
                 limits.update(unit="bytes", unit_bytes=1, buffer_alignment=4,
                               max_transfer_units=512)
             elif item.mode == "sdio-cmd53-read-poll":

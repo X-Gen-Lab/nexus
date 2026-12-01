@@ -7,6 +7,9 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "drivers/uart/uart_rx_dma.h"
+#if defined(NEXUS_STM32F1_UART_POLL)
+#include "drivers/uart/poll.h"
+#endif
 #include "system/platform.h"
 #if defined(NEXUS_STM32F1_UART_DUPLEX)
 #include "drivers/uart/uart_duplex.h"
@@ -84,6 +87,13 @@ bool refuse_idle_irq_disable;
 bool late_uart_error;
 bool sr_sampled;
 unsigned dr_reads;
+unsigned dr_writes;
+unsigned irq_mutations;
+nx_time_us_t now;
+#if defined(NEXUS_STM32F1_UART_IRQ_BLOCKS)
+bool idle_after_dr_read;
+nx_time_us_t time_step;
+#endif
 #if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
 unsigned status_reads_until_wrap;
 #endif
@@ -120,7 +130,12 @@ class F103ReceiveDma : public testing::Test {
         tx_irq = {false, false, false, 9U};
         refuse_dma_disable = refuse_dma_clear = late_uart_error = false;
         sr_sampled = refuse_dma_address_clear = refuse_idle_irq_disable = false;
-        dr_reads = 0U;
+        dr_reads = dr_writes = irq_mutations = 0U;
+        now = 30U;
+#if defined(NEXUS_STM32F1_UART_IRQ_BLOCKS)
+        idle_after_dr_read = false;
+        time_step = 0U;
+#endif
 #if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
         status_reads_until_wrap = 0U;
 #endif
@@ -245,11 +260,25 @@ extern "C" uint8_t nx_dma_model_rx(USART_TypeDef* reg) {
                                        USART_SR_ORE | USART_SR_RXNE |
                                        USART_SR_IDLE;
     reg->SR &= ~read_to_clear;
+#if defined(NEXUS_STM32F1_UART_IRQ_BLOCKS)
+    if (idle_after_dr_read) {
+        reg->SR |= USART_SR_IDLE;
+        idle_after_dr_read = false;
+    }
+#endif
     return static_cast<uint8_t>(reg->DR);
 }
 
 extern "C" void nx_dma_model_tc_clear(USART_TypeDef* reg) {
     reg->SR &= ~static_cast<uint32_t>(USART_SR_TC);
+}
+extern "C" void nx_dma_model_tx(USART_TypeDef* reg, uint8_t value) {
+    EXPECT_EQ(uart, reg);
+    EXPECT_TRUE(sr_sampled);
+    sr_sampled = false;
+    ++dr_writes;
+    reg->DR = value;
+    reg->SR &= ~static_cast<uint32_t>(USART_SR_TC | USART_SR_TXE);
 }
 extern "C" bool nx_dma_model_irq_enabled(IRQn_Type irq) {
     return vector(irq).enabled;
@@ -264,23 +293,217 @@ extern "C" uint32_t nx_dma_model_irq_priority(IRQn_Type irq) {
     return vector(irq).priority;
 }
 extern "C" void nx_dma_model_irq_priority_set(IRQn_Type irq, uint32_t value) {
+    ++irq_mutations;
     vector(irq).priority = value;
 }
 extern "C" void nx_dma_model_irq_enable(IRQn_Type irq) {
+    ++irq_mutations;
     vector(irq).enabled = true;
 }
 extern "C" void nx_dma_model_irq_disable(IRQn_Type irq) {
+    ++irq_mutations;
     vector(irq).enabled = false;
 }
 extern "C" void nx_dma_model_irq_clear(IRQn_Type irq) {
+    ++irq_mutations;
     vector(irq).pending = false;
 }
 extern "C" bool nx_stm32f1_system_live(void) {
     return true;
 }
 extern "C" nx_time_us_t nx_time_now_us(void) {
-    return 30U;
+    const nx_time_us_t sample = now;
+#if defined(NEXUS_STM32F1_UART_IRQ_BLOCKS)
+    now += time_step;
+#endif
+    return sample;
 }
+
+#if defined(NEXUS_STM32F1_UART_POLL)
+TEST_F(F103ReceiveDma, Usart2PioReadsRdrAndWaitsForFreshTcWithoutNvic) {
+    nx_stm32f1_uart_poll_t state{};
+    const nx_uart_port_t port{&nx_stm32f1_uart_poll_ops, &state};
+    ASSERT_EQ(NX_SUCCESS,
+              nx_stm32f1_uart_poll_prepare(&state, 8000000U, 115200U));
+    EXPECT_EQ(USART_CR1_UE | USART_CR1_RE | USART_CR1_TE, uart->CR1);
+    EXPECT_EQ(0U, uart->CR3);
+    EXPECT_EQ(0U, irq_mutations);
+
+    uint8_t out[2]{0xffU, 0xffU};
+    size_t count = 99U;
+    uart->SR |= USART_SR_RXNE | USART_SR_ORE;
+    uart->DR = 0x47U;
+    EXPECT_EQ(NX_ERROR_OVERFLOW,
+              nx_uart_port_read_bytes(&port, out, 2U, &count));
+    EXPECT_EQ(1U, count);
+    EXPECT_EQ(0x47U, out[0]);
+    EXPECT_EQ(0xffU, out[1]);
+    EXPECT_EQ(1U, dr_reads);
+    EXPECT_EQ(NX_ERROR_EMPTY, nx_uart_port_read_bytes(&port, out, 2U, &count));
+    EXPECT_EQ(0U, count);
+    EXPECT_EQ(1U, dr_reads);
+
+    const uint8_t payload[] = {0x55U, 0xaaU};
+    nx_uart_tx_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS, nx_uart_tx_prepare(&request, payload, 2U, 100U));
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_submit(&port, &request));
+    EXPECT_EQ(0U, dr_writes);
+    nx_uart_port_service(&port);
+    EXPECT_EQ(1U, dr_writes);
+    EXPECT_EQ(payload[0], uart->DR);
+    uart->SR |= USART_SR_TXE;
+    nx_uart_port_service(&port);
+    EXPECT_EQ(2U, dr_writes);
+    EXPECT_EQ(payload[1], uart->DR);
+    nx_uart_port_service(&port);
+    EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&request.base));
+    uart->SR |= USART_SR_TXE | USART_SR_TC;
+    nx_uart_port_service(&port);
+    nx_result_t terminal;
+    ASSERT_EQ(NX_SUCCESS, nx_request_result(&request.base, &terminal, &count));
+    EXPECT_EQ(NX_SUCCESS, terminal);
+    EXPECT_EQ(2U, count);
+
+    ASSERT_EQ(NX_SUCCESS, nx_uart_tx_prepare(&request, payload, 1U, 101U));
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_submit(&port, &request));
+    now = 101U;
+    nx_uart_port_service(&port);
+    ASSERT_EQ(NX_SUCCESS, nx_request_result(&request.base, &terminal, &count));
+    EXPECT_EQ(NX_ERROR_TIMEOUT, terminal);
+    EXPECT_EQ(0U, count);
+    EXPECT_EQ(2U, dr_writes);
+    EXPECT_EQ(USART_CR1_UE | USART_CR1_RE | USART_CR1_TE, uart->CR1);
+
+    ASSERT_EQ(NX_SUCCESS, nx_uart_tx_prepare(&request, payload, 2U, 500U));
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_submit(&port, &request));
+    nx_uart_port_service(&port);
+    ASSERT_EQ(3U, dr_writes);
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_cancel(&port, &request));
+    now = 1000U;
+    nx_uart_port_service(&port);
+    EXPECT_EQ(NX_REQUEST_QUARANTINED, nx_request_state(&request.base));
+    EXPECT_EQ(NX_ERROR_BUSY, nx_uart_port_stop(&port));
+    EXPECT_EQ(3U, dr_writes);
+    uart->SR |= USART_SR_TC | USART_SR_TXE;
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_poll_close(&state));
+    ASSERT_EQ(NX_SUCCESS, nx_request_result(&request.base, &terminal, &count));
+    EXPECT_EQ(NX_ERROR_CANCELLED, terminal);
+    EXPECT_EQ(1U, count);
+    EXPECT_EQ(0U, irq_mutations);
+    EXPECT_EQ(11U, uart_irq.priority);
+    EXPECT_FALSE(uart_irq.enabled);
+}
+#endif
+
+#if defined(NEXUS_STM32F1_UART_IRQ_BLOCKS)
+TEST_F(F103ReceiveDma, Usart2IrqBlocksPreserveFullIdleLossAndStopLoans) {
+    nx_stm32f1_uart_blocks_t state{};
+    auto irq_config = config.uart;
+    irq_config.tx_registers = gpio;
+    irq_config.tx_pin = tx_pin;
+    const nx_uart_port_t port{&nx_stm32f1_uart_blocks_ops, &state};
+    slots[0].capacity = 2U;
+    ASSERT_EQ(NX_SUCCESS, nx_stream_initialize(&stream, slots, 1U));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_prepare(&state.uart, &irq_config));
+    ASSERT_EQ(0U, uart->CR1 & (USART_CR1_RXNEIE | USART_CR1_IDLEIE));
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_rx_start(&port, &stream));
+    EXPECT_EQ(USART_CR1_RXNEIE | USART_CR1_IDLEIE,
+              uart->CR1 & (USART_CR1_RXNEIE | USART_CR1_IDLEIE));
+    EXPECT_EQ(0U, uart->CR3 & (USART_CR3_DMAR | USART_CR3_DMAT));
+
+    auto receive = [&](uint32_t status, uint8_t value = 0U) {
+        uart->SR = status;
+        uart->DR = value;
+        sr_sampled = false;
+        const unsigned before = dr_reads;
+        uart_irq.active = true;
+        nx_stm32f1_uart_blocks_irq(&state);
+        uart_irq.active = false;
+        EXPECT_EQ(before + 1U, dr_reads);
+    };
+    receive(USART_SR_RXNE, 0x31U);
+    nx_stream_block_t block{};
+    EXPECT_EQ(NX_ERROR_EMPTY, nx_stream_acquire(&stream, &block));
+    receive(USART_SR_RXNE | USART_SR_IDLE, 0x32U);
+    ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &block));
+    ASSERT_EQ(2U, block.length);
+    EXPECT_EQ(NX_STREAM_BOUNDARY_IDLE, block.flags);
+
+    receive(USART_SR_RXNE | USART_SR_ORE, 0xFFU);
+    EXPECT_EQ(0x31U, block.data[0]);
+    EXPECT_EQ(0x32U, block.data[1]);
+    ASSERT_EQ(NX_SUCCESS, nx_stream_release(&stream, &block));
+    receive(USART_SR_RXNE, 0x41U);
+    receive(USART_SR_FE, 0xFFU);
+    refuse_idle_irq_disable = true;
+    EXPECT_EQ(NX_ERROR_IO, nx_uart_port_rx_stop(&port));
+    EXPECT_EQ(NX_ERROR_EMPTY, nx_stream_acquire(&stream, &block));
+    refuse_idle_irq_disable = false;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_uart_port_rx_stop(&port));
+    EXPECT_EQ(0U, uart->CR1 & (USART_CR1_RXNEIE | USART_CR1_IDLEIE));
+    ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &block));
+    ASSERT_EQ(1U, block.length);
+    EXPECT_EQ(0x41U, block.data[0]);
+    EXPECT_EQ(NX_STREAM_BOUNDARY_LOSS | NX_STREAM_BOUNDARY_ERROR, block.flags);
+    EXPECT_NE(0U, block.lost_blocks);
+    EXPECT_EQ(NX_ERROR_BUSY, nx_uart_port_rx_stop(&port));
+    ASSERT_EQ(NX_SUCCESS, nx_stream_release(&stream, &block));
+    EXPECT_EQ(NX_SUCCESS, nx_uart_port_rx_stop(&port));
+    EXPECT_TRUE(uart_irq.enabled);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_uart_blocks_close(&state));
+    EXPECT_FALSE(uart_irq.enabled);
+}
+
+TEST_F(F103ReceiveDma, IrqBlockTxRechecksDeadlineBeforeBorrowing) {
+    nx_stm32f1_uart_blocks_t state{};
+    auto irq_config = config.uart;
+    irq_config.tx_registers = gpio;
+    irq_config.tx_pin = tx_pin;
+    const nx_uart_port_t port{&nx_stm32f1_uart_blocks_ops, &state};
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_prepare(&state.uart, &irq_config));
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_rx_start(&port, &stream));
+    const uint8_t data = 0x53U;
+    nx_uart_tx_request_t request{};
+    nx_request_initialize(&request.base);
+    ASSERT_EQ(NX_SUCCESS, nx_uart_tx_prepare(&request, &data, 1U, now + 1U));
+    const uint32_t before = uart->CR1;
+    time_step = 1U;
+    EXPECT_EQ(NX_ERROR_TIMEOUT, nx_uart_port_submit(&port, &request));
+    EXPECT_EQ(NX_REQUEST_READY, nx_request_state(&request.base));
+    EXPECT_EQ(nullptr, state.uart.active);
+    EXPECT_EQ(before, uart->CR1);
+}
+
+TEST_F(F103ReceiveDma, IrqBlockStopReportsByteDrainedBeforeFailedReadback) {
+    nx_stm32f1_uart_blocks_t state{};
+    auto irq_config = config.uart;
+    irq_config.tx_registers = gpio;
+    irq_config.tx_pin = tx_pin;
+    const nx_uart_port_t port{&nx_stm32f1_uart_blocks_ops, &state};
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_prepare(&state.uart, &irq_config));
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_rx_start(&port, &stream));
+    uart->DR = 0x41U;
+    uart->SR = USART_SR_RXNE;
+    nx_stm32f1_uart_blocks_irq(&state);
+
+    uart->DR = 0x42U;
+    uart->SR = USART_SR_RXNE;
+    idle_after_dr_read = true;
+    ASSERT_EQ(NX_ERROR_IO, nx_uart_port_rx_stop(&port));
+    EXPECT_EQ(&stream, state.stream);
+    nx_stream_block_t block{};
+    EXPECT_EQ(NX_ERROR_EMPTY, nx_stream_acquire(&stream, &block));
+    ASSERT_EQ(NX_ERROR_BUSY, nx_uart_port_rx_stop(&port));
+    ASSERT_EQ(NX_SUCCESS, nx_stream_acquire(&stream, &block));
+    ASSERT_EQ(1U, block.length);
+    EXPECT_EQ(0x41U, block.data[0]);
+    EXPECT_EQ(NX_STREAM_BOUNDARY_LOSS, block.flags);
+    EXPECT_EQ(1U, block.lost_blocks);
+    ASSERT_EQ(NX_SUCCESS, nx_stream_release(&stream, &block));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_uart_blocks_close(&state));
+}
+#endif
 
 #if defined(NEXUS_STM32F1_UART_CIRCULAR_RX)
 TEST_F(F103ReceiveDma, CircularCopiesOnlyStableHalvesAndStopsOnLostPhase) {

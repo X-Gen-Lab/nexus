@@ -18,6 +18,7 @@ void nx_dma_model_write(volatile uint32_t* reg, uint32_t value);
 void nx_dma_model_bsrr(GPIO_TypeDef* reg, uint32_t value);
 uint32_t nx_dma_model_status(USART_TypeDef* reg);
 uint8_t nx_dma_model_rx(USART_TypeDef* reg);
+void nx_dma_model_tx(USART_TypeDef* reg, uint8_t value);
 void nx_dma_model_tc_clear(USART_TypeDef* reg);
 bool nx_dma_model_irq_enabled(IRQn_Type irq);
 bool nx_dma_model_irq_pending(IRQn_Type irq);
@@ -35,7 +36,7 @@ void nx_dma_model_irq_clear(IRQn_Type irq);
 #define NX_STM32F1_GPIO_BSRR(reg, value)     nx_dma_model_bsrr((reg), (value))
 #define NX_STM32F1_UART_STATUS(reg)          (nx_dma_model_status(reg))
 #define NX_STM32F1_UART_RECEIVE(reg)         nx_dma_model_rx(reg)
-#define NX_STM32F1_UART_TRANSMIT(reg, value) ((reg)->DR = (value))
+#define NX_STM32F1_UART_TRANSMIT(reg, value) nx_dma_model_tx((reg), (value))
 #define NX_STM32F1_DMA_CLEAR_TC(reg)         nx_dma_model_tc_clear(reg)
 #define NX_STM32F1_IRQ_ENABLED(irq)          nx_dma_model_irq_enabled(irq)
 #define NX_STM32F1_IRQ_PENDING(irq)          nx_dma_model_irq_pending(irq)

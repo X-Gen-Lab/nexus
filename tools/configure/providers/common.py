@@ -537,6 +537,8 @@ _MODE_TRAITS = MappingProxyType({
     ("memory_window", "graphics-owned"): ModeTraits(),
     ("parallel16", "8080-16"): ModeTraits(polling=True),
     ("block", "sdio-cmd52-poll"): ModeTraits(polling=True),
+    ("block", "sdio-cmd53-read-dma-irq"): ModeTraits(irq=True, rx_dma=True,
+                                                     dma_irq=False),
     ("block", "sdio-cmd53-read-dma-poll"): ModeTraits(polling=True, rx_dma=True,
                                                       dma_irq=False),
     ("block", "sdio-cmd53-read-poll"): ModeTraits(polling=True),
@@ -613,6 +615,7 @@ _MODE_TRAITS = MappingProxyType({
     ("uart", "irq-fifo-bytes"): ModeTraits(irq=True),
     ("uart", "irq-fifo-rtscts-bytes"): ModeTraits(irq=True),
     ("uart", "irq-blocks"): ModeTraits(irq=True, block_stream=True),
+    ("uart", "poll-bytes"): ModeTraits(polling=True),
     ("uart", "dma-tx"): ModeTraits(irq=True, tx_dma=True),
     ("uart", "dma-chain-tx"): ModeTraits(irq=True, tx_dma=True),
     ("uart", "rx-dma-idle"): ModeTraits(
@@ -640,6 +643,7 @@ _MODE_TRAITS = MappingProxyType({
     ("i2c_target", "target-write-read-irq"): ModeTraits(irq=True),
     ("i2c_target", "smbus-device"): ModeTraits(irq=True),
     ("i2c", "poll-messages"): ModeTraits(polling=True),
+    ("i2c", "poll-exclusive-recovery"): ModeTraits(polling=True),
     ("i2c", "irq-messages"): ModeTraits(irq=True),
     ("i2c", "irq-write-messages"): ModeTraits(irq=True, write_only=True),
     ("i2c", "dma-write-messages"): ModeTraits(
@@ -650,6 +654,7 @@ _MODE_TRAITS = MappingProxyType({
         irq=True, tx_dma=True, rx_dma=True),
     ("flash", "poll-byte"): ModeTraits(polling=True),
     ("flash", "poll-halfword"): ModeTraits(polling=True),
+    ("flash", "program-halfword"): ModeTraits(polling=True),
     ("flash", "poll-word"): ModeTraits(polling=True),
     ("flash", "read-only"): ModeTraits(),
     ("watchdog", "independent"): ModeTraits(),

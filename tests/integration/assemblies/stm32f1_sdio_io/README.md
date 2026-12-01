@@ -47,6 +47,14 @@ DMA2 通道 4 轮询接收 128 个字到 provider 的静态缓冲。收到 R5 �
 §22.9.8–§22.9.11 和表 79、ES0340 Rev17 §2.4.1–§2.4.2 与 §2.13.1。
 实板未执行。
 
+[`ze-1bit-read-dma-irq.toml`](ze-1bit-read-dma-irq.toml) 使用相同的单块读取和
+DMA 通道。它为 SDIO IRQ49 设置优先级。中断只记录 `DBCKEND` 或数据错误，
+屏蔽本次数据中断源并保留状态供 `service` 读取。`service` 确认 `DATAEND`、
+末块 CRC、数据计数、FIFO 和 DMA 计数，再撤回 SDIO 中断及 DMA，最后交付数据。
+应用继续负责调用 `service`。本配置使用 IRQ49 处理数据阶段，卡功能请求仍由
+`pending` 读取 CCCR，DMA2 通道 4／5 向量由其他所有者保持。取消和超时先撤回
+IRQ 及其挂起状态，失败时保留借用以供重试。
+
 ## 有限 CMD53 写入
 
 `ze-1bit-write.toml` 在同一载板和 CMD52 控制面上提供 CMD53 写入。传输缓冲需

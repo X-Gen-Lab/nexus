@@ -73,13 +73,23 @@
                       [
                         "role",
                         {
-                          "symbol": "NX_SPI_FRAMES_SLAVE"
+                          "source": "item.options.frames.role",
+                          "as": "symbol",
+                          "values": {
+                            "master": {"symbol": "NX_SPI_FRAMES_MASTER"},
+                            "slave": {"symbol": "NX_SPI_FRAMES_SLAVE"}
+                          }
                         }
                       ],
                       [
                         "lines",
                         {
-                          "symbol": "NX_SPI_FRAMES_TWO_LINE"
+                          "source": "item.options.frames.lines",
+                          "as": "symbol",
+                          "values": {
+                            "two-line": {"symbol": "NX_SPI_FRAMES_TWO_LINE"},
+                            "one-wire": {"symbol": "NX_SPI_FRAMES_ONE_WIRE"}
+                          }
                         }
                       ],
                       [
@@ -99,6 +109,13 @@
                         "word_bits",
                         {
                           "source": "item.options.frames.word_bits",
+                          "as": "u32"
+                        }
+                      ],
+                      [
+                        "crc_polynomial",
+                        {
+                          "source": "item.options.frames.crc_polynomial",
                           "as": "u32"
                         }
                       ],

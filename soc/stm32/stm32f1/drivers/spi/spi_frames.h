@@ -1,6 +1,6 @@
 /**
  * \file            spi_frames.h
- * \brief           Private F103RB SPI2 target binding and retained ownership
+ * \brief           Private F103RB SPI2 frame binding and retained ownership
  * \author          Nexus Team
  */
 #ifndef NEXUS_STM32F1_SPI_FRAMES_H
@@ -13,7 +13,7 @@
 extern "C" {
 #endif
 
-/** \brief Immutable SPI2/PB12–15 wire tuple retained through close. */
+/** \brief Immutable SPI2 wire tuple retained through close. */
 typedef struct {
     SPI_TypeDef* registers;
     GPIO_TypeDef* gpio;
@@ -23,7 +23,7 @@ typedef struct {
     nx_spi_frames_config_t wire;
 } nx_stm32f1_spi_frames_config_t;
 
-/** \brief Static target, one payload loan and its exact cold receipts. */
+/** \brief Static controller, one payload loan and its exact cold receipts. */
 typedef struct {
     nx_stm32f1_pads_t pads;
     const nx_stm32f1_spi_frames_config_t* config;
@@ -41,9 +41,10 @@ typedef struct {
     bool ready;
     bool closing;
     bool faulted;
+    bool crc_received;
 } nx_stm32f1_spi_frames_t;
 
-/** \brief Task-only validation of the target route before hardware writes. */
+/** \brief Task-only validation of the selected route before hardware writes. */
 nx_result_t
 nx_stm32f1_spi_frames_admit(const nx_stm32f1_spi_frames_t* state,
                             const nx_stm32f1_spi_frames_config_t* config);

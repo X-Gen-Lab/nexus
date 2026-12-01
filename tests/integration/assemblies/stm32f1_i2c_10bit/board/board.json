@@ -6,11 +6,25 @@
   "source_revision": "UM1724 Rev17, MB1136 NUCLEO-F103RB Morpho, software test harness",
   "physical_pcb_revision": null,
   "clocks": {},
+  "hardware_options": {
+    "i2c_recovery_bus": [
+      "shared",
+      "exclusive-open-drain"
+    ]
+  },
   "bindings": [
     {
       "id": "i2c1",
       "controller": "I2C1",
       "route": "i2c1-pb6-pb7"
+    },
+    {
+      "id": "i2c1-recovery",
+      "controller": "I2C1",
+      "route": "i2c1-pb6-pb7-exclusive-recovery",
+      "requires": {
+        "i2c_recovery_bus": "exclusive-open-drain"
+      }
     }
   ],
   "reserved_resources": [

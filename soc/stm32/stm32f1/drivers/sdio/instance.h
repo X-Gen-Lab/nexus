@@ -105,6 +105,14 @@ extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_read_ops;
 nx_result_t
 nx_stm32f1_sdio_function_read_dma_prepare(nx_stm32f1_sdio_block_t* state);
 #endif
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+/** \brief Select the same finite DMA lane with the SDIO data IRQ source. */
+nx_result_t
+nx_stm32f1_sdio_function_read_dma_irq_prepare(nx_stm32f1_sdio_block_t* state,
+                                              uint8_t priority);
+/** \brief Bound SDIO vector entry for the selected function owner. */
+void nx_stm32f1_sdio_irq(nx_stm32f1_sdio_block_t* state);
+#endif
 #if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
 extern const nx_sdio_io_ops_t nx_stm32f1_sdio_function_write_ops;
 #endif

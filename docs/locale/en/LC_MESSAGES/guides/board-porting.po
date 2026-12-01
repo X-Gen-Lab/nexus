@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 13e498d3fb6ea26b40a136545f95cc36b707a272e1804808924fba144c5b2e04\n"
+"X-Nexus-Source-SHA256: da51949e452432277878d51aed0dd65057fe9db352cdee86ba6e916ba43aa3b2\n"
 
 #: ../../../../../../docs/guides/board-porting.md:8
 msgid "为已有芯片接入 Board"
@@ -40,6 +40,18 @@ msgstr ""
 "clock plan."
 
 #: ../../../../../../docs/guides/board-porting.md:19
+msgid ""
+"SoC 路线的 `requires` 可以限定板级条件。Board 的对应 binding 应声明同一条件， "
+"产品通过 `[hardware]` 明确选择。例如 I²C 模拟滤波器恢复要求带外部上拉的单控制器 "
+"总线，I²S3 复用 JTAG 引脚要求 SWD-only。配置验证选择与声明的一致性。"
+msgstr ""
+"A SoC route can use `requires` to specify a board condition. The corresponding "
+"Board binding declares that condition, and the product selects it under "
+"`[hardware]`. I²C analog-filter recovery requires a single-controller bus "
+"with external pull-ups. I²S3 needs SWD-only to reuse the JTAG pins. The "
+"configuration checks that these declarations agree."
+
+#: ../../../../../../docs/guides/board-porting.md:23
 msgid ""
 "公共可复用 Board 位于 `boards/`，私有 PCB 包由产品仓库维护。普通包只需 `board.json` 和简短 "
 "README；无法由现有数据表达的电气行为才增加受限的 C hook。"

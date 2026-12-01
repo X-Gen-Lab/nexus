@@ -45,6 +45,16 @@ factory. The face supports bounded reads and geometry. It offers no program,
 erase, recovering writer, or maintenance operation. The FPEC remains locked,
 and the Board binding requires no programming voltage assumption.
 
+`f105vc-program.toml` and `f107vc-program.toml` explicitly select halfword
+programming and recovery on pre-erased product storage. DS6014 Table 29
+bounds the 16-bit programming pulse at 70 µs over its stated voltage and
+temperature conditions. The Board binds a nominal 3300 mV supply. In this
+mode, erase and the maintenance companion are unavailable. PM0075 Table 5
+defines 2 KiB physical pages. The erase timing in DS6014 Table 29 specifically
+covers 1 KiB. These software references query geometry and read without
+launching a write on a board. The Native register model verifies program,
+readback, relock, and rejection of erase without an FPEC write.
+
 PM0075 Rev2 Table 5 and the pinned HAL specify 2 KiB pages. DS6014 Rev10
 Table 29 labels the 40 ms maximum for a 1 KiB page. ES022 Rev11 §2.2.8
 specifies delayed BSY after STRT. A writable profile requires an authoritative

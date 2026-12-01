@@ -6,7 +6,7 @@ nexus_google_test(
     SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/i2s2_test.cpp"
         "${f1_i2s_dir}/drivers/gpio/gpio.c"
-        "${f1_i2s_dir}/drivers/audio/i2s2.c"
+        "${f1_i2s_dir}/drivers/audio/i2s_tx.c"
     INCLUDES "${f1_i2s_dir}" "${NEXUS_SOURCE_DIR}/io/private"
     LIBRARIES Nexus::Arch Nexus::Core Nexus::IOAudio Nexus::IOGPIO Nexus::IODMA
 )

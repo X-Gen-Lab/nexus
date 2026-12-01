@@ -374,6 +374,51 @@ TEST_F(F103UartPorts, Uart5OwnsTwoBanksAndItsOwnIrq) {
     EXPECT_EQ(10U, irq_priority[4]);
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_uart_close(&second));
 }
+TEST_F(F103UartPorts, Uart5SevenEvenTwoKeepsUsart2ReceiveIndependent) {
+    nx_stm32f1_uart5_t fifth{};
+    nx_uart_rx_event_t receive[2]{};
+    auto selected = config3;
+    selected.registers = UART5;
+    selected.tx_registers = GPIOC;
+    selected.rx_registers = GPIOD;
+    selected.tx_pin = 12U;
+    selected.rx_pin = 2U;
+    selected.irq = UART5_IRQn;
+    selected.baud = 57600U;
+    selected.profile = NX_UART_RX_EVENTS;
+    selected.rx_storage = receive;
+    selected.frame = NX_STM32F1_UART_FRAME(7U, NX_STM32F1_UART_PARITY, 2U);
+    const nx_uart_port_t link5{&nx_stm32f1_uart_ops, &fifth};
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart_prepare(&second, &config2));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart5_prepare(&fifth, &selected));
+    EXPECT_EQ(USART_CR1_PCE, UART5->CR1 & (USART_CR1_M | USART_CR1_PCE |
+                                           USART_CR1_PS | USART_CR1_PEIE));
+    EXPECT_EQ(USART_CR2_STOP_1, UART5->CR2 & USART_CR2_STOP);
+    EXPECT_EQ(0U, USART2->CR1 & (USART_CR1_M | USART_CR1_PCE));
+    EXPECT_EQ(0U, USART2->CR2 & USART_CR2_STOP);
+    UART5->DR = 0xb6U;
+    UART5->SR = USART_SR_RXNE | USART_SR_PE;
+    irq_active[4] = true;
+    nx_stm32f1_uart_parity_irq(&fifth.uart);
+    irq_active[4] = false;
+    Irq(second, USART2, USART_SR_RXNE, 0xb6U);
+
+    nx_uart_rx_event_t event{};
+    size_t count = 0U;
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_read_events(&link5, &event, 1U, &count));
+    EXPECT_EQ(1U, count);
+    EXPECT_EQ(0x36U, event.byte);
+    EXPECT_EQ(NX_UART_EVENT_PARITY, event.flags);
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_uart5_close(&fifth));
+    EXPECT_FALSE(irq_enabled[4]);
+    EXPECT_TRUE(irq_enabled[1]);
+    ASSERT_EQ(NX_SUCCESS, nx_uart_port_read_events(&link2, &event, 1U, &count));
+    EXPECT_EQ(1U, count);
+    EXPECT_EQ(0xb6U, event.byte);
+    EXPECT_EQ(0U, event.flags);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_uart_close(&second));
+}
+
 class F103Uart4Parity : public F103UartPorts {
   protected:
     nx_stm32f1_uart_t uart4{};

@@ -16,14 +16,22 @@
 #error "The selected polling mode requires the reviewed STM32F103xB route"
 #endif
 
-#define SCL_PIN       (1U << 6U)
-#define SDA_PIN       (1U << 7U)
-#define LINES         (SCL_PIN | SDA_PIN)
-#define SCL_FIELD     (UINT32_C(0xf) << 24U)
-#define SCL_OUTPUT_OD (UINT32_C(0x6) << 24U)
-#define SCL_AF_OD     (UINT32_C(0xe) << 24U)
-#define PADS_AF_OD    (UINT32_C(0xee) << 24U)
-#define ERROR_FLAGS   (I2C_SR1_AF | I2C_SR1_ARLO | I2C_SR1_BERR | I2C_SR1_OVR)
+#if defined(NX_STM32F1_I2C_EXCLUSIVE_RECOVERY) ||                              \
+    defined(NEXUS_CMSIS_HOST_MODEL)
+#define NX_F1_I2C_FILTER_RECOVERY 1
+#else
+#define NX_F1_I2C_FILTER_RECOVERY 0
+#endif
+
+#define SCL_PIN        (1U << 6U)
+#define SDA_PIN        (1U << 7U)
+#define LINES          (SCL_PIN | SDA_PIN)
+#define SCL_FIELD      (UINT32_C(0xf) << 24U)
+#define SCL_OUTPUT_OD  (UINT32_C(0x6) << 24U)
+#define SCL_AF_OD      (UINT32_C(0xe) << 24U)
+#define PADS_OUTPUT_OD (UINT32_C(0x66) << 24U)
+#define PADS_AF_OD     (UINT32_C(0xee) << 24U)
+#define ERROR_FLAGS    (I2C_SR1_AF | I2C_SR1_ARLO | I2C_SR1_BERR | I2C_SR1_OVR)
 
 enum {
     AFIO_EFFECT = 1U,
@@ -33,6 +41,8 @@ enum {
     ACTIVE = 16U,
     FAULT = 32U,
     SCL_HELD = 64U,
+    FILTER_PADS = 128U,
+    FILTER_EDGE_SETTLE_US = 10U,
     STOP_SETTLE_US = 1000U
 };
 
@@ -46,6 +56,23 @@ static bool clock_profile(void) {
 }
 
 static bool local_reset(nx_stm32f1_i2c_t* state);
+
+#if NX_F1_I2C_FILTER_RECOVERY
+/** \brief Retry release and mux restoration before enabling the controller. */
+static bool restore_filter_pads(nx_stm32f1_i2c_t* state) {
+    if ((state->effects & FILTER_PADS) == 0U) {
+        return true;
+    }
+    WRITE_REG(GPIOB->BSRR, LINES);
+    nx_arch_dsb();
+    if (nx_stm32f1_pads_apply(&state->pads, PADS_AF_OD, 0U, LINES) !=
+        NX_SUCCESS) {
+        return false;
+    }
+    state->effects &= (uint8_t)~FILTER_PADS;
+    return true;
+}
+#endif
 
 static bool configure(void) {
     /* 80 kHz leaves HSI margin under the ES096 2.8.5 88 kHz ceiling. */
@@ -134,6 +161,11 @@ nx_result_t nx_stm32f1_i2c_close(nx_stm32f1_i2c_t* state) {
     if ((state->effects & ACTIVE) != 0U) {
         return NX_ERROR_BUSY;
     }
+#if NX_F1_I2C_FILTER_RECOVERY
+    if (!restore_filter_pads(state)) {
+        return NX_ERROR_IO;
+    }
+#endif
     state->effects &= (uint8_t)~LIVE;
     if ((state->effects & CONFIG_EFFECT) != 0U) {
         if (!local_reset(state)) {
@@ -548,22 +580,29 @@ static nx_result_t transaction(void* context, nx_i2c_message_t* messages,
                : result;
 }
 
-static nx_result_t recover(void* context) {
-    nx_stm32f1_i2c_t* state = context;
+static nx_result_t begin_recovery(nx_stm32f1_i2c_t* state) {
     if (!nx_stm32f1_cold_context()) {
         return NX_ERROR_CONTEXT;
     }
     if (state == NULL || (state->effects & LIVE) == 0U) {
         return NX_ERROR_STATE;
     }
-    if ((state->effects & ACTIVE) != 0U ||
-        ((state->effects & SCL_HELD) == 0U && !lines_high())) {
+    if ((state->effects & ACTIVE) != 0U) {
+        return NX_ERROR_BUSY;
+    }
+#if NX_F1_I2C_FILTER_RECOVERY
+    if (!restore_filter_pads(state)) {
+        return NX_ERROR_IO;
+    }
+#endif
+    if ((state->effects & SCL_HELD) == 0U && !lines_high()) {
         return NX_ERROR_BUSY;
     }
     state->effects |= FAULT;
-    /* ES096 2.8.7 requires real line transitions to unlock an analog filter.
-     * This local recovery does not drive such transitions on a caller's bus.
-     */
+    return NX_SUCCESS;
+}
+
+static nx_result_t restore_controller(nx_stm32f1_i2c_t* state) {
     if (!local_reset(state) || !configure() ||
         (READ_REG(I2C1->SR2) & I2C_SR2_BUSY) != 0U || !lines_high()) {
         return NX_ERROR_IO;
@@ -572,10 +611,77 @@ static nx_result_t recover(void* context) {
     return NX_SUCCESS;
 }
 
+static nx_result_t recover(void* context) {
+    nx_stm32f1_i2c_t* state = context;
+    nx_result_t result = begin_recovery(state);
+    return result == NX_SUCCESS ? restore_controller(state) : result;
+}
+
+#if NX_F1_I2C_FILTER_RECOVERY
+/** \brief Allow the board pull-ups to settle within a finite edge window. */
+static bool await_levels(uint32_t expected) {
+    const nx_time_us_t started = nx_time_now_us();
+    do {
+        if ((READ_REG(GPIOB->IDR) & LINES) == expected) {
+            return true;
+        }
+    } while (nx_time_now_us() - started < FILTER_EDGE_SETTLE_US);
+    return false;
+}
+
+static bool set_levels(uint32_t released) {
+    WRITE_REG(GPIOB->BSRR, released | ((LINES & ~released) << 16U));
+    nx_arch_dsb();
+    return await_levels(released);
+}
+
+/** \brief Apply ES096 §2.8.7 only on the explicitly exclusive bus. */
+static bool unlock_analog_filter(nx_stm32f1_i2c_t* state) {
+    WRITE_REG(I2C1->CR1, 0U);
+    nx_arch_dsb();
+    if (READ_REG(I2C1->CR1) != 0U) {
+        return false;
+    }
+    state->effects |= FILTER_PADS;
+    const bool changed = nx_stm32f1_pads_apply(&state->pads, PADS_OUTPUT_OD, 0U,
+                                               LINES) == NX_SUCCESS &&
+                         await_levels(LINES) && set_levels(SCL_PIN) &&
+                         set_levels(0U) && set_levels(SCL_PIN) &&
+                         set_levels(LINES);
+    return restore_filter_pads(state) && changed;
+}
+
+static nx_result_t recover_exclusive(void* context) {
+    nx_stm32f1_i2c_t* state = context;
+    nx_result_t result = begin_recovery(state);
+    if (result != NX_SUCCESS) {
+        return result;
+    }
+    const uint32_t ownership = I2C_SR2_BUSY | I2C_SR2_MSL;
+    if ((READ_REG(I2C1->SR2) & ownership) == I2C_SR2_BUSY &&
+        (!release_scl(state) || !lines_high() ||
+         !unlock_analog_filter(state))) {
+        return NX_ERROR_IO;
+    }
+    return restore_controller(state);
+}
+
+const nx_i2c_ops_t nx_stm32f1_i2c_exclusive_ops = {.recover =
+                                                       recover_exclusive};
+#endif
+
 static bool on_port(const void* context, const nx_i2c_port_t* port) {
     const nx_stm32f1_i2c_endpoint_t* endpoint = context;
-    return valid_endpoint(endpoint) && port != NULL &&
-           port->ops == &nx_stm32f1_i2c_ops && endpoint->port == port->context;
+    if (!valid_endpoint(endpoint) || port == NULL ||
+        endpoint->port != port->context) {
+        return false;
+    }
+#if NX_F1_I2C_FILTER_RECOVERY
+    if (port->ops == &nx_stm32f1_i2c_exclusive_ops) {
+        return true;
+    }
+#endif
+    return port->ops == &nx_stm32f1_i2c_ops;
 }
 
 const nx_i2c_ops_t nx_stm32f1_i2c_ops = {.recover = recover};

@@ -3,7 +3,10 @@
   "bindings": [
     {
       "kind": "i2c",
-      "mode": "poll-messages",
+      "modes": [
+        "poll-messages",
+        "poll-exclusive-recovery"
+      ],
       "controllers": [
         "I2C1"
       ],
@@ -19,7 +22,14 @@
       },
       "static_recipe": {
         "state_type": "nx_stm32f1_i2c_t",
-        "ops": "nx_stm32f1_i2c_ops",
+        "ops": {
+          "source": "item.mode",
+          "as": "symbol",
+          "values": {
+            "poll-messages": "nx_stm32f1_i2c_ops",
+            "poll-exclusive-recovery": "nx_stm32f1_i2c_exclusive_ops"
+          }
+        },
         "declarations": [],
         "calls": {
           "prepare": {

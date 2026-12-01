@@ -89,9 +89,13 @@ typedef struct nx_eth_mac {
     bool tx_closing;
     bool flush_started;
     bool retained;
-    bool mii;
 #ifdef NX_ETH_NORMAL_VLAN
+    /* Fixed together at cold admission, before the MAC can transmit. */
+    bool mii              : 1;
+    bool checksum_offload : 1;
     bool quarantined;
+#else
+    bool mii;
 #endif
 } nx_eth_mac_t;
 #ifdef NX_ETH_NORMAL_VLAN

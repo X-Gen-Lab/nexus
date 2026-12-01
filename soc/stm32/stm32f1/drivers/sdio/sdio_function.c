@@ -412,6 +412,11 @@ nx_result_t nx_stm32f1_sdio_function_close(nx_stm32f1_sdio_block_t* state) {
         if (result != NX_SUCCESS)
             return result;
     }
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+    const nx_result_t irq = nx_stm32f1_sdio_data_irq_release(&state->host);
+    if (irq != NX_SUCCESS)
+        return irq;
+#endif
     return nx_stm32f1_sdio_socket_release(state);
 }
 
@@ -461,6 +466,21 @@ nx_stm32f1_sdio_function_read_dma_prepare(nx_stm32f1_sdio_block_t* state) {
     return result == NX_SUCCESS ? nx_stm32f1_sdio_dma_prepare(
                                       &state->host, NX_STM32F1_SDIO_DMA_READ)
                                 : result;
+}
+#endif
+
+#if defined(NX_STM32F1_SDIO_FUNCTION_RX_DMA_IRQ)
+nx_result_t
+nx_stm32f1_sdio_function_read_dma_irq_prepare(nx_stm32f1_sdio_block_t* state,
+                                              uint8_t priority) {
+    const nx_result_t result = nx_stm32f1_sdio_function_read_dma_prepare(state);
+    return result == NX_SUCCESS
+               ? nx_stm32f1_sdio_data_irq_prepare(&state->host, priority)
+               : result;
+}
+
+void nx_stm32f1_sdio_irq(nx_stm32f1_sdio_block_t* state) {
+    nx_stm32f1_sdio_data_irq(&state->host);
 }
 #endif
 

@@ -67,9 +67,13 @@ class SelectedContractAuthorityTests(unittest.TestCase):
             ("STM32F103RBT6", "SPI2", "spi", "short-poll"): ("spi2-pb13-pb14-pb15",),
             ("STM32F103RBT6", "SPI2", "spi", "irq-transfer"): ("spi2-pb13-pb14-pb15",),
             ("STM32F103RBT6", "SPI2", "spi", "irq-frames"): (
+                "spi2-frames-crc8-pb13-pb14-pb15-pb12",
+                "spi2-frames-one-wire-pb13-pb15-pb12",
                 "spi2-frames-two-line-pb13-pb14-pb15-pb12",),
             ("STM32F103RBT6", "SPI2", "spi", "dma"): ("spi2-pb13-pb14-pb15-dma",),
             ("STM32F103RBT6", "I2C1", "i2c", "poll-messages"): ("i2c1-pb6-pb7",),
+            ("STM32F103RBT6", "I2C1", "i2c", "poll-exclusive-recovery"): (
+                "i2c1-pb6-pb7-exclusive-recovery",),
             ("STM32F103RBT6", "I2C1", "i2c", "irq-messages"): ("i2c1-pb6-pb7",),
             ("STM32F103RBT6", "I2C1", "i2c", "irq-write-messages"): ("i2c1-pb6-pb7",),
             ("STM32F103RBT6", "I2C1", "i2c", "dma-write-messages"): ("i2c1-pb6-pb7",),

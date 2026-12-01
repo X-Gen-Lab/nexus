@@ -31,11 +31,16 @@ function(f1_uart_rx_dma_test target part)
 endfunction()
 
 f1_uart_rx_dma_test(
-    stm32f103_uart_rx_dma_contracts STM32F103xB NEXUS_STM32F1_UART_DUPLEX=1
+    stm32f103_uart_rx_dma_contracts
+    STM32F103xB
+    NEXUS_STM32F1_UART_DUPLEX=1
+    NEXUS_STM32F1_UART_IRQ_BLOCKS=1
+    NEXUS_STM32F1_UART_POLL=1
 )
 target_sources(
     stm32f103_uart_rx_dma_contracts
     PRIVATE
+        "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1/drivers/uart/poll.c"
         "${f1_uart_dir}/drivers/uart/uart_dma.c"
         "${f1_uart_dir}/drivers/uart/uart_duplex.c"
 )

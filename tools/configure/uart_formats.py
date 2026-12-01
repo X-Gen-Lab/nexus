@@ -6,6 +6,7 @@ from tools.configure.providers.common import fail, integer, mode_traits
 
 
 DEFAULT = {"data_bits": 8, "parity": "none", "stop_bits": 1, "flow": "none"}
+POLL_BYTES_MODE = "poll-bytes"
 RTSCTS_MODE = "irq-fifo-rtscts-bytes"
 RTSCTS_FRAME = {**DEFAULT, "flow": "rts-cts"}
 FIFO_MODES = ("irq-fifo-bytes", RTSCTS_MODE)
@@ -142,7 +143,8 @@ def execution_profile(item):
                item.options.rx_profile)
     profile = receive + ("-formatted" if receive != "words" and changed(item)
                          else "-default")
-    return profile + ("-probed" if item.options.irq.probe else "")
+    irq = item.options.irq
+    return profile + ("-probed" if irq is not None and irq.probe else "")
 
 
 def probed(result):
@@ -183,11 +185,19 @@ def emit_probe_factory(result):
 
 def validate_selection(selection, route, provider, ram_size):
     """Admit frame and receive-storage policy for the selected UART mode."""
-    if not {"baud", "rx_profile", "irq_priority"}.issubset(selection):
-        fail("UART requires baud, RX profile and IRQ priority")
+    if not {"baud", "rx_profile"}.issubset(selection):
+        fail("UART requires baud and RX profile")
     integer(selection["baud"], *provider.LIMITS.get("uart_baud", (1, 0xffffffff)),
             "UART baud")
     validate(selection, route, provider)
+    if selection["mode"] == POLL_BYTES_MODE:
+        if selection["rx_profile"] != "bytes" or "rx_capacity" in selection:
+            fail("Polling UART requires unbuffered byte RX")
+        if {"irq_priority", "irq_probe", "calls_os"} & selection.keys():
+            fail("Polling UART has no IRQ options")
+        return
+    if "irq_priority" not in selection:
+        fail("UART requires IRQ priority")
     if selection["mode"] == "irq-words":
         if selection["rx_profile"] != "words":
             fail("Word UART requires RX words, never byte/event storage")
@@ -211,15 +221,19 @@ def validate_selection(selection, route, provider, ram_size):
 
 def normalize_authored(selection, name, obj):
     """Flatten only UART authoring; hardware and mode selection stay later."""
-    obj(selection, {"id", "authored_kind", "binding", "mode", "baud",
-                    "rx", "irq"},
+    polling = selection["mode"] == POLL_BYTES_MODE
+    required = {"id", "authored_kind", "binding", "mode", "baud", "rx"}
+    obj(selection, required if polling else required | {"irq"},
         {"frame", "stream", "fifo", "wire"}, f"uart.{name}")
     rx = obj(selection.pop("rx"), {"format"}, {"capacity"}, f"uart.{name}.rx")
-    irq = obj(selection.pop("irq"), {"priority"}, {"calls_os", "probe"},
-              f"uart.{name}.irq")
-    selection.update(rx_profile=rx["format"], irq_priority=irq["priority"])
+    selection["rx_profile"] = rx["format"]
     if "capacity" in rx:
         selection["rx_capacity"] = rx["capacity"]
+    if polling:
+        return
+    irq = obj(selection.pop("irq"), {"priority"}, {"calls_os", "probe"},
+              f"uart.{name}.irq")
+    selection["irq_priority"] = irq["priority"]
     if "calls_os" in irq:
         selection["calls_os"] = irq["calls_os"]
     if "probe" in irq:
@@ -268,4 +282,11 @@ def controller_editor_schema(schema):
         "then": {"properties": {
             "frame": {"const": dict(RTSCTS_FRAME)}}},
         "else": {"properties": {
-            "frame": {"properties": {"flow": {"const": "none"}}}}}}]
+            "frame": {"properties": {"flow": {"const": "none"}}}}}}, {
+        "if": {"properties": {"mode": {"const": POLL_BYTES_MODE}}},
+        "then": {"properties": {
+            "irq": False,
+            "rx": {"properties": {"format": {"const": "bytes"},
+                                  "capacity": False}},
+        }},
+    }]

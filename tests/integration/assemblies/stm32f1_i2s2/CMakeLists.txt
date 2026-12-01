@@ -8,7 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(NEXUS_ASSEMBLY_FILE
     "${CMAKE_CURRENT_LIST_DIR}/f103ze-i2s2.toml"
     CACHE FILEPATH
-    "I2S2 provider fixture assembly"
+    "STM32F103ZE I2S provider fixture assembly"
 )
 
 if(NEXUS_SOURCE_ROOT)

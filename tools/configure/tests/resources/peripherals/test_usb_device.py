@@ -256,6 +256,19 @@ if __name__ == "__main__":
 
 
 class ConnectivityUsbDeviceTests(unittest.TestCase):
+    def test_f107_iso_in_uses_one_extra_endpoint_and_one_tx_fifo(self):
+        fixture = (gate.ROOT / "tests/integration/assemblies"
+                   / "stm32f1_connectivity_dwc/f107vc-iso-in.toml")
+        result = gate.resolve_ir(fixture)
+        self.assertEqual(result.part, "STM32F107VCT6")
+        self.assertEqual(len(result.devices), 3)
+        iso, = [device.options for device in result.devices
+                if device.options.number == 1]
+        self.assertEqual((iso.direction, iso.transfer, iso.max_packet,
+                          iso.fifo_start, iso.fifo_words),
+                         ("in", "isochronous", 32, 80, 16))
+        self.assertFalse(result.physical_qualified)
+
     def test_ep2_notification_adds_one_independent_in_direction(self):
         fixture = gate.ROOT / "tests/integration/assemblies/stm32f1_connectivity_dwc"
         for part in ("f105vc", "f107vc"):

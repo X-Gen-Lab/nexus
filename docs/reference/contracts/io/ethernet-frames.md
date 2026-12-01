@@ -37,12 +37,19 @@ application supplies PHY link observations for full-duplex 10 or 100 Mb/s.
 Each frame uses one contiguous DMA fragment. Each word-aligned RX row is
 at least 1524 bytes so it can hold a tagged 1522-byte wire frame including
 FCS. The view preserves the in-band C-tag and host-order TCI and excludes
-the four-byte FCS. The MAC pads TX frames and appends FCS. VLAN membership
-and protocol checksums are application responsibilities.
+the four-byte FCS. The MAC pads TX frames and appends FCS. The application
+owns VLAN membership.
+
+The fixture opts in to `checksum_offload`. A READY request can select
+`NX_ETH_FRAMES_CHECKSUM_IP_HEADER` for a complete, untagged IPv4 frame. A normal TX
+descriptor selects header-only insertion and returns the MAC error status.
+The MAC stays in full-duplex Store-and-Forward mode. The application owns
+checksums for RX, transport payloads, and tagged frames. Application checksum
+handling is the default when the option is omitted.
 
 The mode sets `acquired_us` from the core monotonic clock when the task
-acquires the loan. The clock operation, TX hardware capture and checksum
-insertion requests return `NX_ERROR_UNSUPPORTED`. During stop, held RX
+acquires the loan. The clock operation and TX hardware capture return
+`NX_ERROR_UNSUPPORTED`. During stop, held RX
 loans return `BUSY` and keep their descriptor. The owner settles incomplete
 TX only after the reset acknowledges and both DMA table bases read zero,
 then returns the MAC and DMA2 clock leases. Physical operation remains

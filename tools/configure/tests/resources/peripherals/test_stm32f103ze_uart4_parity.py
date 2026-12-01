@@ -1,4 +1,4 @@
-"""Resolve STM32F103ZE UART4 parity and stop bits through the usual IRQ mode."""
+"""Resolve STM32F103ZE UART4/5 parity through the usual IRQ mode."""
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,7 +9,29 @@ from tools.configure import configure, selected_contracts
 FIXTURE = configure.ROOT / "tests/integration/assemblies/stm32f1_uart_ports"
 
 
-class F103ZeUart4ParityTests(unittest.TestCase):
+class F103ZeUartParityTests(unittest.TestCase):
+    def test_uart5_seven_even_two_keeps_split_bank_owner_and_usart2_vector(self):
+        result = configure.resolve_ir(FIXTURE / "f103ze-uart5-7e2.toml")
+        uart = next(item for item in result.controllers if item.id == "external")
+        self.assertEqual((uart.controller, uart.mode, uart.dma),
+                         ("UART5", "irq-byte-event", ()))
+        self.assertEqual(tuple(pin["pin"] for pin in uart.pins), ("PC12", "PD2"))
+        vector, = uart.integration.vector_bindings
+        self.assertEqual((vector.number, vector.handler), (53, "UART5_IRQHandler"))
+        cap = selected_contracts.describe(uart)
+        self.assertEqual((cap.fields["data_bits"], cap.fields["parity"],
+                          cap.fields["stop_half_bits"]), (7, 1, 4))
+        self.assertFalse(cap.dma_engines)
+        with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory)
+            configure.generate(result, bundle)
+            source = (bundle / "bindings.c").read_text(encoding="utf-8")
+        self.assertRegex(source, r"void UART5_IRQHandler\(void\) \{\s*"
+                                 r"nx_stm32f1_uart_parity_irq\("
+                                 r"&s_nx_port_external\.uart\)")
+        self.assertRegex(source, r"void USART2_IRQHandler\(void\) \{\s*"
+                                 r"nx_stm32f1_uart_irq\(&s_nx_port_console\)")
+
     def test_seven_even_two_uses_the_exact_parity_vector_without_dma(self):
         fixture = FIXTURE / "f103ze-uart4-7e2.toml"
         source = fixture.read_text(encoding="utf-8")

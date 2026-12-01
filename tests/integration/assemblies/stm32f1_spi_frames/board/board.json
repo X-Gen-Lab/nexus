@@ -11,6 +11,16 @@
       "id": "spi2-target",
       "controller": "SPI2",
       "route": "spi2-frames-two-line-pb13-pb14-pb15-pb12"
+    },
+    {
+      "id": "spi2-master",
+      "controller": "SPI2",
+      "route": "spi2-frames-one-wire-pb13-pb15-pb12"
+    },
+    {
+      "id": "spi2-master-crc",
+      "controller": "SPI2",
+      "route": "spi2-frames-crc8-pb13-pb14-pb15-pb12"
     }
   ],
   "reserved_resources": [
@@ -26,7 +36,10 @@
   ],
   "unknowns": [
     "Actual PCB revision and fixture wiring have not been observed.",
-    "The external master drives NSS and SCK. Electrical and timing qualification requires physical station evidence."
+    "In target mode the external master drives NSS and SCK.",
+    "In master mode the external peer receives on PB15, and an external pull-up holds PB12 inactive while SPI2 releases hardware NSS.",
+    "The CRC master fixture also reads PB14 and requires a peer with the matching hardware CRC protocol.",
+    "Electrical and timing qualification requires physical station evidence."
   ],
   "provenance": [
     {

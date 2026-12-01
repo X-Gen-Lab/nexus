@@ -36,14 +36,14 @@
       "kind": "flash",
       "option": "maintenance",
       "equals": true,
-      "message": "Connectivity read-only Flash exposes no maintenance companion"
+      "message": "Connectivity Flash exposes no maintenance companion"
     },
     {
       "device": "stm32f107xc",
       "kind": "flash",
       "option": "maintenance",
       "equals": true,
-      "message": "Connectivity read-only Flash exposes no maintenance companion"
+      "message": "Connectivity Flash exposes no maintenance companion"
     },
     {
       "device": "stm32f103-md",
@@ -241,6 +241,10 @@
           "channel": "DMA2_Channel1",
           "irq": "DMA2_Channel1_IRQn"
         },
+        "DMA2:channel2": {
+          "channel": "DMA2_Channel2",
+          "irq": "DMA2_Channel2_IRQn"
+        },
         "DMA2:channel3": {
           "channel": "DMA2_Channel3",
           "irq": "DMA2_Channel3_IRQn"
@@ -285,6 +289,9 @@
         "I2S2": {
           "tx": "DMA1:channel5",
           "rx": "DMA1:channel4"
+        },
+        "I2S3": {
+          "tx": "DMA2:channel2"
         },
         "DAC": {
           "tx": "DMA2:channel3"
@@ -370,11 +377,26 @@
       "controllers": ["SPI2"],
       "word_bits": [8, 16],
       "fixed": {
-        "role": "slave",
-        "lines": "two-line",
         "format": "motorola"
       },
-      "crc_supported": false,
+      "fixed_by_route": {
+        "spi2-frames-two-line-pb13-pb14-pb15-pb12": {
+          "role": "slave",
+          "lines": "two-line",
+          "crc_polynomial": 0
+        },
+        "spi2-frames-one-wire-pb13-pb15-pb12": {
+          "role": "master",
+          "lines": "one-wire",
+          "crc_polynomial": 0
+        },
+        "spi2-frames-crc8-pb13-pb14-pb15-pb12": {
+          "role": "master",
+          "lines": "two-line",
+          "word_bits": 8,
+          "crc_polynomial": 7
+        }
+      },
       "crc_odd_required": true,
       "crc_one_wire": false
     },
@@ -513,7 +535,8 @@
     "capture_audio": {
       "mechanism": "i2s-system-clock-v1",
       "controllers": [
-        "I2S2"
+        "I2S2",
+        "I2S3"
       ],
       "source": "hsi",
       "nominal_hz": 8000000,

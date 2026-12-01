@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "stm32f103ze-i2s3-software",
+  "soc": "STM32F103ZET6",
+  "soc_family": "stm32f1",
+  "source_revision": "DS5792 Rev13 Table 5 and RM0008 Rev21 Table 220, PA15/PB3/PB5 I2S3 software reference",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "hardware_options": {"debug_port": ["full-swj", "swd-only"]},
+  "bindings": [
+    {
+      "id": "i2s3",
+      "controller": "I2S3",
+      "route": "i2s3-pa15-pb3-pb5",
+      "requires": {"debug_port": "swd-only"}
+    }
+  ],
+  "reserved_resources": ["PA13", "PA14", "PB4", "PD0", "PD1", "PC14", "PC15"],
+  "unknowns": [
+    "Software reference. Codec, wiring, oscillator accuracy and signal timing are unobserved.",
+    "The debugger must leave SWO trace disabled on PB3."
+  ],
+  "provenance": ["https://www.st.com/resource/en/datasheet/stm32f103ze.pdf"],
+  "backend_support": ["baremetal"]
+}
