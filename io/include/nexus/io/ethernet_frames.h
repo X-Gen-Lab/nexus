@@ -157,7 +157,7 @@ nx_result_t nx_eth_frames_port_submit(const nx_eth_frames_port_t* port,
  */
 nx_result_t nx_eth_frames_port_cancel(const nx_eth_frames_port_t* port,
                                       nx_eth_frames_tx_request_t* request);
-/** \brief Bounded task progress; IRQ handles at most one descriptor per side.
+/** \brief Bounded progress within the descriptor budget of the selected mode.
  */
 nx_result_t nx_eth_frames_port_service(const nx_eth_frames_port_t* port);
 /**

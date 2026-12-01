@@ -1049,6 +1049,107 @@
       "source": "STM3210E-EVAL MB672-F103ZGT6-D06 sheet 6 U1; UM0488 Rev7 Section 5.18 and Table 31; RM0008 Rev21 Section 21.5.4."
     },
     {
+      "id": "fsmc-nand-banked",
+      "variants": [
+        "STM32F103ZGT6"
+      ],
+      "controller": "FSMC",
+      "kind": "external_bus",
+      "pins": [],
+      "modes": [
+        "external-memory"
+      ],
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "source": "STM3210E-EVAL MB672-F103ZGT6-D06 sheet 6 U3 and JP7; UM0488 Rev7 Section 5.18; RM0008 Rev21 Chapter 21."
+    },
+    {
+      "id": "fsmc-nce2-nand512w3a2d",
+      "variants": [
+        "STM32F103ZGT6"
+      ],
+      "controller": "FSMC",
+      "kind": "nand",
+      "pins": [
+        {
+          "pin": "PD14",
+          "function": "FSMC_D0"
+        },
+        {
+          "pin": "PD15",
+          "function": "FSMC_D1"
+        },
+        {
+          "pin": "PD0",
+          "function": "FSMC_D2"
+        },
+        {
+          "pin": "PD1",
+          "function": "FSMC_D3"
+        },
+        {
+          "pin": "PE7",
+          "function": "FSMC_D4"
+        },
+        {
+          "pin": "PE8",
+          "function": "FSMC_D5"
+        },
+        {
+          "pin": "PE9",
+          "function": "FSMC_D6"
+        },
+        {
+          "pin": "PE10",
+          "function": "FSMC_D7"
+        },
+        {
+          "pin": "PD4",
+          "function": "FSMC_NOE"
+        },
+        {
+          "pin": "PD5",
+          "function": "FSMC_NWE"
+        },
+        {
+          "pin": "PD11",
+          "function": "FSMC_A16"
+        },
+        {
+          "pin": "PD12",
+          "function": "FSMC_A17"
+        },
+        {
+          "pin": "PD7",
+          "function": "FSMC_NCE2"
+        },
+        {
+          "pin": "PD6",
+          "function": "FSMC_NWAIT"
+        },
+        {
+          "pin": "PG9",
+          "function": "FSMC_NOR_DISABLED"
+        },
+        {
+          "pin": "PG10",
+          "function": "FSMC_SRAM_DISABLED"
+        },
+        {
+          "pin": "PG12",
+          "function": "FSMC_LCD_DISABLED"
+        }
+      ],
+      "modes": [
+        "raw-page"
+      ],
+      "clock_profiles": [
+        "hsi8"
+      ],
+      "source": "MB672-F103ZGT6-D06 sheet 6 U3 and JP7; Numonyx NAND512xxA2D Rev7 Sections 6.2.2, 6.5 and Tables 20–21, 24; RM0008 Rev21 Section 21.5.5."
+    },
+    {
       "id": "spi2-pb13-pb14-pb15-dma",
       "variants": [
         "STM32F103RBT6"
@@ -1575,8 +1676,11 @@
         {"pin": "PB3", "function": "ck"},
         {"pin": "PB5", "function": "sd"}
       ],
-      "modes": ["master-tx"],
-      "mode_dma": {"master-tx": ["DMA2:channel2"]},
+      "modes": ["master-tx", "master-tx-blocks"],
+      "mode_dma": {
+        "master-tx": ["DMA2:channel2"],
+        "master-tx-blocks": ["DMA2:channel2"]
+      },
       "resources": ["register:AFIO_MAPR/SWJ_CFG"],
       "requires": {"debug_port": "swd-only"},
       "clock_profiles": ["hsi8"],
@@ -1799,7 +1903,9 @@
       "modes": [
         "sdio-poll-4bit",
         "sdio-poll-4bit-write",
+        "sdio-rx-dma-irq",
         "sdio-rx-dma-poll",
+        "sdio-tx-dma-irq",
         "sdio-tx-dma-poll"
       ],
       "clock_profiles": [
@@ -1813,9 +1919,15 @@
         "stop_timeout_us": 1000000,
         "speed": "default"
       },
-      "source": "DS5792 Rev13 Table 5 bonded LQFP144 pads; RM0008 Rev21 Sections 22.4.9 and 22.9.2; ES0340 Rev17 Sections 2.3.6-2.3.8 and 2.13; PC13 detect is a software reference Board GPIO; RM0008 Table 79 fixed DMA2 channel 4",
+      "source": "DS5792 Rev13 Table 5 bonded LQFP144 pads; RM0008 Rev21 Sections 22.4.9 and 22.9.2, Table 63 SDIO IRQ49 and Table 79 fixed DMA2 channel 4; ES0340 Rev17 Sections 2.3.6-2.3.8, 2.4.1-2.4.2 and 2.13; PC13 detect is a software reference Board GPIO",
       "mode_dma": {
+        "sdio-rx-dma-irq": [
+          "DMA2:channel4"
+        ],
         "sdio-rx-dma-poll": [
+          "DMA2:channel4"
+        ],
+        "sdio-tx-dma-irq": [
           "DMA2:channel4"
         ],
         "sdio-tx-dma-poll": [
@@ -1823,7 +1935,13 @@
         ]
       },
       "mode_resources": {
+        "sdio-rx-dma-irq": [
+          "clock:DMA2"
+        ],
         "sdio-rx-dma-poll": [
+          "clock:DMA2"
+        ],
+        "sdio-tx-dma-irq": [
           "clock:DMA2"
         ],
         "sdio-tx-dma-poll": [
@@ -2930,7 +3048,9 @@
         }
       ],
       "modes": [
-        "mii-vlan"
+        "mii-vlan",
+        "mii-vlan-tx-sg",
+        "mii-vlan-tx-sg-ptp"
       ],
       "resources": [
         "peripheral:ETH",

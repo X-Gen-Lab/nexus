@@ -9,6 +9,7 @@
 #include "drivers/audio/i2s_tx.h"
 #include "system/platform.h"
 #include <gtest/gtest.h>
+#include <new>
 #include <sys/mman.h>
 
 namespace {
@@ -28,6 +29,7 @@ nx_time_us_t now;
 bool refuse_dma_stop;
 bool refuse_address_clear;
 bool late_dma_error;
+bool late_full_boundary;
 bool use_i2s3;
 uint32_t swj_command;
 unsigned enables;
@@ -87,8 +89,8 @@ class F103I2s2 : public testing::Test {
         now = 10U;
         dma_irq = {false, false, false, 7U};
         spi_irq = {false, false, false, 9U};
-        refuse_dma_stop = refuse_address_clear = late_dma_error = use_i2s3 =
-            false;
+        refuse_dma_stop = refuse_address_clear = late_dma_error =
+            late_full_boundary = use_i2s3 = false;
         swj_command = 0U;
         enables = disables = 0U;
         GPIOB->CRL = GPIOB->CRH = 0x44444444U;
@@ -164,6 +166,106 @@ class F103I2s2 : public testing::Test {
         EXPECT_EQ(NX_STREAM_SLOT_FREE, slots[0].state);
     }
 };
+
+class F103I2s3Blocks : public F103I2s2 {
+  protected:
+    static constexpr size_t block_bytes = 64U;
+    static constexpr uint32_t halfwords = 32U;
+    static constexpr uint32_t service_gap_us = 400U;
+    nx_stm32f1_i2s_tx_blocks_t* playback_owner = nullptr;
+    nx_stm32f1_i2s_tx_blocks_config_t playback_config{};
+    nx_audio_port_t playback_face{};
+    nx_stream_t playback{};
+    nx_stream_slot_t playback_slots[3]{};
+    nx_audio_blocks_request_t session{};
+
+    void SetUp() override {
+        ASSERT_NO_FATAL_FAILURE(F103I2s2::SetUp());
+        use_i2s3 = true;
+        config.route = NX_STM32F1_I2S_TX_I2S3;
+        config.ws_pad = &ws_pad;
+        playback_config.transmitter = config;
+        playback_config.max_sample_rate_hz = 16100U;
+        playback_config.max_service_gap_us = service_gap_us;
+        playback_owner = new (reinterpret_cast<void*>(sram + 0x1000U))
+            nx_stm32f1_i2s_tx_blocks_t{};
+        playback_face = {&nx_stm32f1_i2s_tx_blocks_ops, playback_owner};
+        for (size_t i = 0U; i < 3U; ++i) {
+            playback_slots[i].data =
+                reinterpret_cast<uint8_t*>(sram + (i + 1U) * block_bytes);
+            playback_slots[i].capacity = block_bytes;
+        }
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_stream_initialize(&playback, playback_slots, 3U));
+        nx_request_initialize(&session.base);
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_request_prepare(&session.base, NX_DEADLINE_NEVER));
+        session.tx = &playback;
+        session.block_bytes = block_bytes;
+    }
+
+    void Publish(uint8_t first, size_t length = block_bytes) {
+        nx_stream_fill_t fill{};
+        ASSERT_EQ(NX_SUCCESS, nx_stream_reserve(&playback, &fill));
+        for (size_t i = 0U; i < length; ++i)
+            fill.data[i] = static_cast<uint8_t>(first + i);
+        ASSERT_EQ(NX_SUCCESS, nx_stream_publish(&playback, &fill, length, 0U));
+    }
+
+    void StartBlocks() {
+        ASSERT_EQ(NX_SUCCESS, nx_stm32f1_i2s_tx_blocks_prepare(
+                                  playback_owner, &playback_config));
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_audio_port_start_blocks(&playback_face, &session));
+        EXPECT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&session.base));
+        EXPECT_EQ(2U * halfwords, lane()->CNDTR);
+        EXPECT_EQ(reinterpret_cast<uintptr_t>(playback_owner->staging),
+                  lane()->CMAR);
+        EXPECT_EQ(DMA_CCR_CIRC | DMA_CCR_HTIE,
+                  lane()->CCR & (DMA_CCR_CIRC | DMA_CCR_HTIE));
+    }
+
+    void AdvanceBoundary(uint32_t flag, uint32_t remaining,
+                         bool interrupt = true) {
+        for (unsigned i = 0U; i < 2U; ++i) {
+            now += 342U;
+            EXPECT_EQ(NX_ERROR_BUSY, nx_audio_port_service(&playback_face));
+        }
+        now += 340U;
+        lane()->CNDTR = remaining;
+        *const_cast<volatile uint32_t*>(&dma()->ISR) |= flag;
+        if (interrupt) {
+            dma_irq.active = true;
+            nx_stm32f1_i2s_tx_blocks_irq(playback_owner);
+            dma_irq.active = false;
+        } else {
+            EXPECT_EQ(NX_ERROR_BUSY, nx_audio_port_service(&playback_face));
+        }
+    }
+
+    void CheckHalf(size_t half, uint8_t first) {
+        for (size_t i = 0U; i < halfwords; ++i) {
+            const uint16_t lo = static_cast<uint8_t>(first + 2U * i);
+            const uint16_t hi = static_cast<uint8_t>(first + 2U * i + 1U);
+            EXPECT_EQ(static_cast<uint16_t>(lo | (hi << 8U)),
+                      playback_owner->staging[half * halfwords + i]);
+        }
+    }
+
+    void CheckSettled(nx_result_t expected, size_t bytes) {
+        nx_result_t result{};
+        size_t transferred{};
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_request_result(&session.base, &result, &transferred));
+        EXPECT_EQ(expected, result);
+        EXPECT_EQ(bytes, transferred);
+        EXPECT_EQ(0U, lane()->CMAR | lane()->CPAR);
+        EXPECT_FALSE(dma_irq.enabled);
+        for (const nx_stream_slot_t& slot : playback_slots)
+            EXPECT_NE(NX_STREAM_SLOT_BORROWED, slot.state);
+        EXPECT_EQ(NX_SUCCESS, nx_stm32f1_i2s_tx_blocks_close(playback_owner));
+    }
+};
 } /* namespace */
 
 extern "C" void nx_i2s2_model_write(volatile uint32_t* reg, uint32_t value) {
@@ -182,6 +284,14 @@ extern "C" void nx_i2s2_model_write(volatile uint32_t* reg, uint32_t value) {
             << lane_event_shift();
         EXPECT_EQ(0U, value & ~ack);
         *const_cast<volatile uint32_t*>(&dma()->ISR) &= ~value;
+        const uint32_t half_ack = static_cast<uint32_t>(DMA_IFCR_CHTIF1)
+                                  << lane_event_shift();
+        if (late_full_boundary && value == half_ack) {
+            late_full_boundary = false;
+            *const_cast<volatile uint32_t*>(&dma()->ISR) |=
+                static_cast<uint32_t>(DMA_ISR_TCIF1) << lane_event_shift();
+            lane()->CNDTR = 64U;
+        }
         return;
     }
     if (reg == &lane()->CCR && (lane()->CCR & DMA_CCR_EN) != 0U &&
@@ -291,6 +401,125 @@ TEST_F(F103I2s2, I2s3UsesDma2WithoutDisturbingOtherLanesOrDebugPads) {
     EXPECT_EQ(GPIOA->CRH, original_a);
     EXPECT_EQ(GPIOB->CRL, original_b);
     EXPECT_EQ(swj_command, AFIO_MAPR_SWJ_CFG_JTAGDISABLE);
+}
+
+TEST_F(F103I2s3Blocks, RearmsBothInactiveHalvesAndReturnsExactPrefix) {
+    ASSERT_NO_FATAL_FAILURE(Publish(0x11U));
+    ASSERT_NO_FATAL_FAILURE(Publish(0x22U));
+    ASSERT_NO_FATAL_FAILURE(Publish(0x33U));
+    ASSERT_NO_FATAL_FAILURE(StartBlocks());
+    CheckHalf(0U, 0x11U);
+    CheckHalf(1U, 0x22U);
+    EXPECT_EQ(NX_STREAM_SLOT_BORROWED, playback_slots[0].state);
+    EXPECT_EQ(NX_STREAM_SLOT_BORROWED, playback_slots[1].state);
+
+    AdvanceBoundary(DMA_ISR_HTIF2, halfwords);
+    ASSERT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&session.base));
+    EXPECT_EQ(NX_STREAM_SLOT_FREE, playback_slots[0].state);
+    CheckHalf(0U, 0x33U);
+    CheckHalf(1U, 0x22U);
+    ASSERT_NO_FATAL_FAILURE(Publish(0x44U));
+
+    AdvanceBoundary(DMA_ISR_TCIF2, 2U * halfwords, false);
+    ASSERT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&session.base));
+    EXPECT_EQ(NX_STREAM_SLOT_FREE, playback_slots[1].state);
+    CheckHalf(0U, 0x33U);
+    CheckHalf(1U, 0x44U);
+    SPI3->SR = SPI_SR_TXE;
+    ASSERT_EQ(NX_SUCCESS, nx_audio_port_stop(&playback_face));
+    CheckSettled(NX_ERROR_CANCELLED, 2U * block_bytes);
+}
+
+TEST_F(F103I2s3Blocks, RejectsLateHalfFlagWhenDmaIsReadingThatHalf) {
+    ASSERT_NO_FATAL_FAILURE(Publish(0x11U));
+    ASSERT_NO_FATAL_FAILURE(Publish(0x22U));
+    ASSERT_NO_FATAL_FAILURE(Publish(0x33U));
+    ASSERT_NO_FATAL_FAILURE(StartBlocks());
+    AdvanceBoundary(DMA_ISR_HTIF2, halfwords + 1U);
+    CheckHalf(0U, 0x11U);
+    CheckHalf(1U, 0x22U);
+    SPI3->SR = SPI_SR_TXE;
+    EXPECT_EQ(NX_ERROR_OVERFLOW, nx_audio_port_service(&playback_face));
+    CheckSettled(NX_ERROR_OVERFLOW, 0U);
+}
+
+TEST_F(F103I2s3Blocks, RejectsLateFullFlagAndKeepsPreviouslyRetiredPrefix) {
+    ASSERT_NO_FATAL_FAILURE(Publish(0x11U));
+    ASSERT_NO_FATAL_FAILURE(Publish(0x22U));
+    ASSERT_NO_FATAL_FAILURE(Publish(0x33U));
+    ASSERT_NO_FATAL_FAILURE(StartBlocks());
+    AdvanceBoundary(DMA_ISR_HTIF2, halfwords);
+    ASSERT_EQ(NX_REQUEST_ACTIVE, nx_request_state(&session.base));
+    ASSERT_NO_FATAL_FAILURE(Publish(0x44U));
+    AdvanceBoundary(DMA_ISR_TCIF2, halfwords);
+    CheckHalf(1U, 0x22U);
+    SPI3->SR = SPI_SR_TXE;
+    EXPECT_EQ(NX_ERROR_OVERFLOW, nx_audio_port_service(&playback_face));
+    CheckSettled(NX_ERROR_OVERFLOW, block_bytes);
+}
+
+TEST_F(F103I2s3Blocks, StarvationStopsWithoutReplayingOrInventingSamples) {
+    ASSERT_NO_FATAL_FAILURE(Publish(0x11U));
+    ASSERT_NO_FATAL_FAILURE(Publish(0x22U));
+    ASSERT_NO_FATAL_FAILURE(StartBlocks());
+    AdvanceBoundary(DMA_ISR_HTIF2, halfwords);
+    EXPECT_EQ(0U, SPI3->CR2 & SPI_CR2_TXDMAEN);
+    EXPECT_EQ(0U, lane()->CCR & DMA_CCR_EN);
+    CheckHalf(0U, 0x11U);
+    SPI3->SR = SPI_SR_TXE;
+    EXPECT_EQ(NX_ERROR_OVERFLOW, nx_audio_port_service(&playback_face));
+    CheckSettled(NX_ERROR_OVERFLOW, block_bytes);
+}
+
+TEST_F(F103I2s3Blocks, DetectsAnOppositeBoundaryDuringFlagAcknowledge) {
+    ASSERT_NO_FATAL_FAILURE(Publish(0x11U));
+    ASSERT_NO_FATAL_FAILURE(Publish(0x22U));
+    ASSERT_NO_FATAL_FAILURE(Publish(0x33U));
+    ASSERT_NO_FATAL_FAILURE(StartBlocks());
+    late_full_boundary = true;
+    AdvanceBoundary(DMA_ISR_HTIF2, 1U);
+    EXPECT_FALSE(late_full_boundary);
+    EXPECT_EQ(NX_REQUEST_DRAINING, nx_request_state(&session.base));
+    EXPECT_EQ(NX_STREAM_SLOT_FREE, playback_slots[0].state);
+    EXPECT_EQ(NX_STREAM_SLOT_BORROWED, playback_slots[2].state);
+    SPI3->SR = SPI_SR_TXE;
+    EXPECT_EQ(NX_ERROR_OVERFLOW, nx_audio_port_service(&playback_face));
+    CheckSettled(NX_ERROR_OVERFLOW, block_bytes);
+}
+
+TEST_F(F103I2s3Blocks, QuarantinedStopKeepsLiveLoansUntilHardwareWithdraws) {
+    ASSERT_NO_FATAL_FAILURE(Publish(0x11U));
+    ASSERT_NO_FATAL_FAILURE(Publish(0x22U));
+    ASSERT_NO_FATAL_FAILURE(StartBlocks());
+    refuse_dma_stop = true;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_audio_port_stop(&playback_face));
+    now += 100000U;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_audio_port_service(&playback_face));
+    EXPECT_EQ(NX_REQUEST_QUARANTINED, nx_request_state(&session.base));
+    EXPECT_EQ(NX_STREAM_SLOT_BORROWED, playback_slots[0].state);
+    EXPECT_EQ(NX_STREAM_SLOT_BORROWED, playback_slots[1].state);
+
+    refuse_dma_stop = false;
+    refuse_address_clear = true;
+    SPI3->SR = SPI_SR_TXE;
+    EXPECT_EQ(NX_ERROR_BUSY, nx_audio_port_service(&playback_face));
+    EXPECT_EQ(NX_STREAM_SLOT_BORROWED, playback_slots[0].state);
+    EXPECT_EQ(NX_STREAM_SLOT_BORROWED, playback_slots[1].state);
+    refuse_address_clear = false;
+    EXPECT_EQ(NX_ERROR_CANCELLED, nx_audio_port_service(&playback_face));
+    CheckSettled(NX_ERROR_CANCELLED, 0U);
+}
+
+TEST_F(F103I2s3Blocks, RejectsAnUnprimedStreamWithoutTakingItsReadyBlock) {
+    ASSERT_NO_FATAL_FAILURE(Publish(0x11U));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_i2s_tx_blocks_prepare(playback_owner,
+                                                           &playback_config));
+    EXPECT_EQ(NX_ERROR_EMPTY,
+              nx_audio_port_start_blocks(&playback_face, &session));
+    EXPECT_EQ(NX_REQUEST_READY, nx_request_state(&session.base));
+    EXPECT_EQ(NX_STREAM_SLOT_READY, playback_slots[0].state);
+    EXPECT_EQ(0U, SPI3->CR2 & SPI_CR2_TXDMAEN);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_i2s_tx_blocks_close(playback_owner));
 }
 
 TEST_F(F103I2s2, RejectsWrongStaticRateBeforeAnyEffects) {

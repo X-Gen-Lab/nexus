@@ -16,7 +16,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-/** \brief Actual normal descriptor; enhanced/PTP descriptor mode is disabled.
+/** \brief Four hardware words shared by chained and timestamped ring modes.
  */
 typedef struct {
     volatile uint32_t status;
@@ -40,6 +40,10 @@ typedef struct {
 #ifdef NX_ETH_NORMAL_VLAN
     nx_eth_vlan_t vlan;
 #endif
+#ifdef NX_ETH_NORMAL_PTP
+    nx_io_timestamp_t stamp;
+    uint32_t capture_flags;
+#endif
 } nx_eth_rx_slot_t;
 #ifdef NX_ETH_NORMAL_VLAN
 typedef nx_eth_frames_tx_request_t nx_eth_mac_request_t;
@@ -49,6 +53,9 @@ typedef nx_eth_tx_request_t nx_eth_mac_request_t;
 typedef struct {
     nx_eth_mac_request_t* request;
     nx_result_t terminal;
+#ifdef NX_ETH_NORMAL_PTP
+    nx_time_us_t admitted_us;
+#endif
 } nx_eth_tx_slot_t;
 /**
  * \brief Exact caller storage and independent Ethernet bus-master domains.
@@ -68,10 +75,22 @@ typedef struct nx_eth_mac {
     size_t rx_count;
     size_t tx_producer;
     size_t tx_consumer;
+#ifdef NX_ETH_NORMAL_TX_SG
+    size_t tx_descriptors_used;
+#endif
     size_t rx_producer;
     size_t rx_consumer;
     size_t rx_ready_tail;
     uint64_t epoch;
+#ifdef NX_ETH_NORMAL_PTP
+    uint32_t clock_domain;
+    uint32_t clock_epoch;
+    uint32_t clock_last_seconds;
+    uint32_t clock_last_ns;
+    uint64_t clock_wrap_ns;
+    nx_time_us_t clock_observed_us;
+    bool clock_observed;
+#endif
     nx_time_us_t drain_deadline;
     uint32_t drain_timeout_us;
     uint32_t hclk_hz;
@@ -106,7 +125,7 @@ extern const nx_eth_ops_t nx_eth_mac_ops;
 extern const nx_mdio_ops_t nx_eth_mdio_ops;
 /** \brief Validate complete storage before reset; finite task deadline. */
 nx_result_t nx_eth_mac_initialize(nx_eth_mac_t* mac, nx_time_us_t deadline);
-/** \brief At most one TX and one RX descriptor per interrupt invocation. */
+/** \brief Advance at most one TX frame and one RX descriptor per interrupt. */
 void nx_eth_mac_irq(nx_eth_mac_t* mac);
 #ifndef NX_ETH_READ
 #define NX_ETH_READ(base, offset)                                              \

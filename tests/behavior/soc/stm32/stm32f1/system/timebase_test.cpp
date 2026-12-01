@@ -89,7 +89,6 @@ uint32_t sleep_control;
 unsigned wfi_count;
 #endif
 #if defined(TEST_HSE_PLL)
-extern "C" uint32_t SystemCoreClock;
 #if defined(STM32F101xB)
 constexpr uint32_t sysclk = 36000000U;
 constexpr uint32_t flash_latency = 1U;

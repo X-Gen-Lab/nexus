@@ -30,6 +30,15 @@ enum {
     MAC_INTERRUPT_MASK = 0x3CU,
     MAC_ADDRESS_HIGH = 0x40U,
     MAC_ADDRESS_LOW = 0x44U,
+#ifdef NX_ETH_NORMAL_PTP
+    PTP_CONTROL = 0x0700U,
+    PTP_INCREMENT = 0x0704U,
+    PTP_SECONDS = 0x0708U,
+    PTP_SUBSECONDS = 0x070CU,
+    PTP_UPDATE_SECONDS = 0x0710U,
+    PTP_UPDATE_SUBSECONDS = 0x0714U,
+    PTP_ADDEND = 0x0718U,
+#endif
     DMA_BUS = 0x1000U,
     DMA_TX_POLL = 0x1004U,
     DMA_RX_POLL = 0x1008U,
@@ -53,6 +62,34 @@ enum {
 #define DMA_SOURCES UINT32_C(0x0001A1E3)
 #define DMA_W1C     UINT32_C(0x0001E7FF)
 #define DMA_FATAL   UINT32_C(0x00002000)
+
+#ifdef NX_ETH_NORMAL_TX_SG
+#if !defined(NX_ETH_NORMAL_VLAN) || !defined(NX_ETH_RESET_RETIRE)
+#error "Normal scatter-gather requires the F107 frame owner"
+#endif
+#define TX_LAST          UINT32_C(0x20000000)
+#define TX_IRQ           UINT32_C(0x40000000)
+#define TX_MAX_FRAGMENTS 4U
+#endif
+
+#ifdef NX_ETH_NORMAL_PTP
+#ifndef NX_ETH_NORMAL_TX_SG
+#error "Normal PTP requires the F107 frame ring"
+#endif
+#define TX_RING_END          (UINT32_C(1) << 21U)
+#define RX_RING_END          (UINT32_C(1) << 15U)
+#define TX_STAMP_ENABLE      (UINT32_C(1) << 25U)
+#define TX_STAMP_VALID       (UINT32_C(1) << 17U)
+#define PTP_RUNNING          UINT32_C(3)
+#define PTP_SET_TIME         UINT32_C(4)
+#define PTP_LOAD_ADDEND      UINT32_C(32)
+#define PTP_HCLK_HZ          UINT32_C(72000000)
+#define PTP_INCREMENT_BINARY UINT32_C(64)
+#define PTP_BINARY_SECOND    (UINT32_C(1) << 31U)
+#define PTP_NS_PER_SECOND    UINT64_C(1000000000)
+#define PTP_WRAP_NS          ((UINT64_C(1) << 32U) * PTP_NS_PER_SECOND)
+#define PTP_AMBIGUOUS_US     ((UINT64_C(1) << 31U) * UINT64_C(1000000))
+#endif
 
 #ifdef NX_ETH_NORMAL_VLAN
 #define TX_CHECKSUM_IPV4_HEADER (UINT32_C(1) << 22U)
@@ -84,6 +121,13 @@ static uint32_t address(const void* pointer) {
 static size_t ring_next(size_t index, size_t count) {
     return index + 1U == count ? 0U : index + 1U;
 }
+#ifdef NX_ETH_NORMAL_TX_SG
+/** \brief Advance within a ring by at most its capacity. */
+static size_t tx_index(const nx_eth_mac_t* mac, size_t first, size_t offset) {
+    size_t index = first + offset;
+    return index < mac->tx_count ? index : index - mac->tx_count;
+}
+#endif
 static nx_result_t domain(nx_eth_mac_t* mac, const void* data, size_t length,
                           nx_dma_direction_t direction) {
     if (!NX_ETH_HOST_ADDRESSES && ((uintptr_t)data > UINT32_MAX ||
@@ -124,6 +168,135 @@ static bool write_checked(nx_eth_mac_t* mac, unsigned offset, uint32_t value,
     (void)read_reg(mac, offset);
     return (read_reg(mac, offset) & mask) == (value & mask);
 }
+#ifdef NX_ETH_NORMAL_PTP
+/** \brief Keep the hardware handshake inside the platform start deadline. */
+static nx_result_t ptp_wait(nx_eth_mac_t* mac, uint32_t bits,
+                            nx_time_us_t deadline) {
+    while ((read_reg(mac, PTP_CONTROL) & bits) != 0U) {
+        if (nx_deadline_expired(deadline, nx_time_now_us()))
+            return NX_ERROR_TIMEOUT;
+        NX_ETH_POLL(mac);
+    }
+    return nx_deadline_expired(deadline, nx_time_now_us()) ? NX_ERROR_TIMEOUT
+                                                           : NX_SUCCESS;
+}
+
+/** \brief RM0008 29.8.3 uses a 31-bit binary fraction of one second. */
+static nx_result_t ptp_start(nx_eth_mac_t* mac, nx_time_us_t deadline) {
+    const uint64_t scale = (uint64_t)PTP_HCLK_HZ * PTP_INCREMENT_BINARY;
+    const uint32_t addend =
+        (uint32_t)(((UINT64_C(1) << 63U) + scale / 2U) / scale);
+    if (!write_checked(mac, PTP_INCREMENT, PTP_INCREMENT_BINARY, 0xffU) ||
+        !write_checked(mac, PTP_ADDEND, addend, UINT32_MAX) ||
+        !write_checked(mac, PTP_CONTROL, PTP_RUNNING | PTP_LOAD_ADDEND,
+                       PTP_RUNNING))
+        return NX_ERROR_IO;
+    nx_result_t result = ptp_wait(mac, PTP_LOAD_ADDEND, deadline);
+    if (result != NX_SUCCESS)
+        return result;
+    write_reg(mac, PTP_UPDATE_SECONDS, 0U);
+    write_reg(mac, PTP_UPDATE_SUBSECONDS, 0U);
+    if (!write_checked(mac, PTP_CONTROL, PTP_RUNNING | PTP_SET_TIME,
+                       PTP_RUNNING))
+        return NX_ERROR_IO;
+    result = ptp_wait(mac, PTP_SET_TIME, deadline);
+    if (result == NX_SUCCESS) {
+        ++mac->clock_epoch;
+        mac->clock_observed = false;
+        mac->clock_observed_us = nx_time_now_us();
+        mac->clock_wrap_ns = 0U;
+    }
+    return result;
+}
+
+static uint32_t binary_to_ns(uint32_t subseconds) {
+    return (uint32_t)(((uint64_t)subseconds * PTP_NS_PER_SECOND) >> 31U);
+}
+
+/** \brief Extend seconds only across a fresh, unambiguous observation. */
+static nx_result_t ptp_observe(nx_eth_mac_t* mac, nx_time_us_t now,
+                               nx_io_timestamp_t* output) {
+    if (now < mac->clock_observed_us ||
+        now - mac->clock_observed_us >= PTP_AMBIGUOUS_US)
+        return NX_ERROR_STATE;
+    if ((read_reg(mac, PTP_CONTROL) & (PTP_RUNNING | PTP_SET_TIME)) !=
+        PTP_RUNNING)
+        return NX_ERROR_IO;
+    uint32_t seconds = 0U;
+    uint32_t subseconds = 0U;
+    bool coherent = false;
+    for (unsigned attempt = 0U; attempt < 4U; ++attempt) {
+        seconds = read_reg(mac, PTP_SECONDS);
+        subseconds = read_reg(mac, PTP_SUBSECONDS);
+        if (seconds == read_reg(mac, PTP_SECONDS)) {
+            coherent = true;
+            break;
+        }
+    }
+    if (!coherent || subseconds >= PTP_BINARY_SECOND)
+        return NX_ERROR_IO;
+    const uint32_t ns = binary_to_ns(subseconds);
+    uint64_t wrap = mac->clock_wrap_ns;
+    if (mac->clock_observed) {
+        if ((uint32_t)(seconds - mac->clock_last_seconds) >=
+                PTP_BINARY_SECOND ||
+            (seconds == mac->clock_last_seconds && ns < mac->clock_last_ns))
+            return NX_ERROR_STATE;
+        if (seconds < mac->clock_last_seconds) {
+            if (wrap > UINT64_MAX - PTP_WRAP_NS)
+                return NX_ERROR_EXHAUSTED;
+            wrap += PTP_WRAP_NS;
+        }
+    }
+    const uint64_t low = (uint64_t)seconds * PTP_NS_PER_SECOND + ns;
+    if (wrap > UINT64_MAX - low)
+        return NX_ERROR_EXHAUSTED;
+    mac->clock_observed = true;
+    mac->clock_observed_us = now;
+    mac->clock_last_seconds = seconds;
+    mac->clock_last_ns = ns;
+    mac->clock_wrap_ns = wrap;
+    *output =
+        (nx_io_timestamp_t){.ticks = wrap + low,
+                            .ticks_per_second = PTP_NS_PER_SECOND,
+                            .domain = mac->clock_domain,
+                            .epoch = mac->clock_epoch,
+                            .source = NX_IO_TIMESTAMP_SERVICE_OBSERVATION};
+    return NX_SUCCESS;
+}
+
+/** \brief Read replaced descriptor words before returning their storage. */
+static nx_io_timestamp_t ptp_capture(nx_eth_mac_t* mac,
+                                     const nx_eth_descriptor_t* descriptor,
+                                     nx_time_us_t armed, nx_time_us_t now,
+                                     uint32_t* flags) {
+    const uint32_t subseconds = descriptor->buffer;
+    const uint32_t seconds = descriptor->next;
+    if (subseconds == UINT32_MAX && seconds == UINT32_MAX)
+        return (nx_io_timestamp_t){0};
+    nx_io_timestamp_t current;
+    if (subseconds < PTP_BINARY_SECOND && now >= armed &&
+        now - armed < PTP_AMBIGUOUS_US &&
+        ptp_observe(mac, now, &current) == NX_SUCCESS) {
+        uint64_t wrap = mac->clock_wrap_ns;
+        if (seconds > mac->clock_last_seconds &&
+            seconds - mac->clock_last_seconds >= PTP_BINARY_SECOND &&
+            wrap >= PTP_WRAP_NS)
+            wrap -= PTP_WRAP_NS;
+        const uint64_t low =
+            (uint64_t)seconds * PTP_NS_PER_SECOND + binary_to_ns(subseconds);
+        if (wrap <= UINT64_MAX - low && wrap + low <= current.ticks &&
+            current.ticks - (wrap + low) < PTP_WRAP_NS / 2U) {
+            current.ticks = wrap + low;
+            current.source = NX_IO_TIMESTAMP_HARDWARE_EVENT;
+            return current;
+        }
+    }
+    *flags |= NX_ETH_FRAMES_CAPTURE_CORRUPT;
+    return (nx_io_timestamp_t){0};
+}
+#endif
+
 static void saturate(uint64_t* value) {
     if (*value != UINT64_MAX) {
         ++*value;
@@ -146,7 +319,8 @@ static bool control_overlap(nx_eth_mac_t* mac, const void* data,
            overlaps(data, length, mac->rx_slots,
                     mac->rx_count * sizeof(*mac->rx_slots));
 }
-/** \brief A normal descriptor carries one contiguous borrowed payload. */
+#ifndef NX_ETH_NORMAL_TX_SG
+/** \brief A single-descriptor frame carries one contiguous borrowed payload. */
 static const uint8_t* request_data(const nx_eth_mac_request_t* request) {
 #ifdef NX_ETH_NORMAL_VLAN
     return request->fragments[0].data;
@@ -154,14 +328,36 @@ static const uint8_t* request_data(const nx_eth_mac_request_t* request) {
     return request->data;
 #endif
 }
+#endif
 
 static size_t request_length(const nx_eth_mac_request_t* request) {
-#ifdef NX_ETH_NORMAL_VLAN
+#ifdef NX_ETH_NORMAL_TX_SG
+    size_t length = 0U;
+    for (size_t i = 0U; i < request->fragment_count; ++i)
+        length += request->fragments[i].length;
+    return length;
+#elif defined(NX_ETH_NORMAL_VLAN)
     return request->fragments[0].length;
 #else
     return request->length;
 #endif
 }
+
+#ifdef NX_ETH_NORMAL_TX_SG
+/** \brief Check against the whole outstanding frame while IRQ is masked. */
+static bool borrowed_overlap(const nx_eth_mac_request_t* request,
+                             const void* data, size_t size) {
+    const nx_eth_fragment_t* fragments = request->fragments;
+    if (overlaps(data, size, request, sizeof(*request)) ||
+        overlaps(data, size, fragments,
+                 request->fragment_count * sizeof(*fragments)))
+        return true;
+    for (size_t i = 0U; i < request->fragment_count; ++i)
+        if (overlaps(data, size, fragments[i].data, fragments[i].length))
+            return true;
+    return false;
+}
+#endif
 
 static bool output_overlap(nx_eth_mac_t* mac, const void* output,
                            size_t length) {
@@ -175,6 +371,9 @@ static bool output_overlap(nx_eth_mac_t* mac, const void* output,
         nx_arch_irq_state_t guard = nx_arch_irq_save();
         const nx_eth_mac_request_t* request = mac->tx_slots[i].request;
         bool conflict = request != NULL &&
+#ifdef NX_ETH_NORMAL_TX_SG
+                        borrowed_overlap(request, output, length);
+#else
                         (overlaps(output, length, request, sizeof(*request)) ||
 #ifdef NX_ETH_NORMAL_VLAN
                          overlaps(output, length, request->fragments,
@@ -182,6 +381,7 @@ static bool output_overlap(nx_eth_mac_t* mac, const void* output,
 #endif
                          overlaps(output, length, request_data(request),
                                   request_length(request)));
+#endif
         nx_arch_irq_restore(guard);
         if (conflict)
             return true;
@@ -201,6 +401,12 @@ static nx_result_t validate_storage(nx_eth_mac_t* mac) {
         mac->epoch == UINT64_MAX) {
         return NX_ERROR_INVALID;
     }
+#ifdef NX_ETH_NORMAL_PTP
+    if (mac->clock_domain == 0U || mac->hclk_hz != PTP_HCLK_HZ)
+        return NX_ERROR_INVALID;
+    if (mac->clock_epoch == UINT32_MAX)
+        return NX_ERROR_EXHAUSTED;
+#endif
     unsigned nonzero = 0U;
     for (unsigned i = 0U; i < 6U; ++i)
         nonzero |= mac->address[i];
@@ -261,6 +467,12 @@ static void rearm(nx_eth_mac_t* mac, size_t index) {
     nx_eth_rx_slot_t* slot = &mac->rx_slots[index];
     slot->state = NX_ETH_RX_DMA;
     slot->length = 0U;
+#ifdef NX_ETH_NORMAL_PTP
+    nx_eth_descriptor_t* descriptor = &mac->rx_descriptors[index];
+    descriptor->buffer = address(slot->data);
+    descriptor->next = 0U;
+    slot->timestamp_us = nx_time_now_us();
+#endif
     nx_arch_dmb();
     NX_ETH_DESCRIPTOR_STATUS(&mac->rx_descriptors[index], OWN);
     nx_arch_dsb();
@@ -321,19 +533,34 @@ nx_result_t nx_eth_mac_initialize(nx_eth_mac_t* mac, nx_time_us_t deadline) {
 #endif
     if (!valid)
         return NX_ERROR_IO;
+#ifdef NX_ETH_NORMAL_PTP
+    result = ptp_start(mac, deadline);
+    if (result != NX_SUCCESS)
+        return result;
+#endif
     for (size_t i = 0U; i < mac->tx_count; ++i) {
         nx_eth_descriptor_t* d = &mac->tx_descriptors[i];
         d->control = 0U;
         d->buffer = 0U;
+#ifdef NX_ETH_NORMAL_PTP
+        d->next = 0U;
+        NX_ETH_DESCRIPTOR_STATUS(d, i + 1U == mac->tx_count ? TX_RING_END : 0U);
+#else
         d->next = address(&mac->tx_descriptors[ring_next(i, mac->tx_count)]);
         NX_ETH_DESCRIPTOR_STATUS(d, TX_CHAIN);
+#endif
         mac->tx_slots[i].terminal = NX_SUCCESS;
     }
     for (size_t i = 0U; i < mac->rx_count; ++i) {
         nx_eth_descriptor_t* d = &mac->rx_descriptors[i];
+#ifdef NX_ETH_NORMAL_PTP
+        d->control = (uint32_t)mac->rx_slots[i].capacity |
+                     (i + 1U == mac->rx_count ? RX_RING_END : 0U);
+#else
         d->control = RX_CHAIN | (uint32_t)mac->rx_slots[i].capacity;
         d->buffer = address(mac->rx_slots[i].data);
         d->next = address(&mac->rx_descriptors[ring_next(i, mac->rx_count)]);
+#endif
         mac->rx_slots[i].length = 0U;
         rearm(mac, i);
     }
@@ -351,6 +578,9 @@ nx_result_t nx_eth_mac_initialize(nx_eth_mac_t* mac, nx_time_us_t deadline) {
 #endif
     mac->snapshot.started = true;
     mac->tx_producer = mac->tx_consumer = mac->rx_producer = 0U;
+#ifdef NX_ETH_NORMAL_TX_SG
+    mac->tx_descriptors_used = 0U;
+#endif
     mac->rx_consumer = mac->rx_ready_tail = SIZE_MAX;
     mac->tx_closing = false;
     mac->flush_started = false;
@@ -425,7 +655,12 @@ static void progress_tx(nx_eth_mac_t* mac, nx_time_us_t now) {
     nx_eth_mac_request_t* request = slot->request;
     if (request == NULL)
         return;
+#ifdef NX_ETH_NORMAL_TX_SG
+    nx_eth_descriptor_t* d = &mac->tx_descriptors[tx_index(
+        mac, index, request->fragment_count - 1U)];
+#else
     nx_eth_descriptor_t* d = &mac->tx_descriptors[index];
+#endif
     uint32_t status = d->status;
     nx_arch_dmb();
     if (slot->terminal == NX_SUCCESS && mac->tx_closing)
@@ -456,8 +691,7 @@ static void progress_tx(nx_eth_mac_t* mac, nx_time_us_t now) {
         !mac->snapshot.fatal_bus_error && !mac->snapshot.transmit_underflow)
         terminal = NX_SUCCESS;
 #ifdef NX_ETH_RESET_RETIRE
-    /* RM0008 29.6.7 writes only status after transmission of the last
-     * descriptor. We set both segment controls on this sole descriptor. */
+    /* RM0008 29.6.7 writes the final frame status to the last descriptor. */
     if (terminal == NX_SUCCESS && (status & 0x8000U) != 0U)
 #else
     if (terminal == NX_SUCCESS &&
@@ -465,14 +699,41 @@ static void progress_tx(nx_eth_mac_t* mac, nx_time_us_t now) {
 #endif
         terminal = NX_ERROR_IO;
     size_t transferred = terminal == NX_SUCCESS ? request_length(request) : 0U;
+#ifdef NX_ETH_NORMAL_PTP
+    if (terminal == NX_SUCCESS && request->timestamp_requested &&
+        (status & TX_STAMP_VALID) != 0U)
+        request->stamp = ptp_capture(mac, d, slot->admitted_us, now,
+                                     &request->capture_flags);
+#endif
+#ifdef NX_ETH_NORMAL_TX_SG
+    const size_t fragments = request->fragment_count;
+    for (size_t i = 0U; i < fragments; ++i) {
+        nx_eth_descriptor_t* completed_descriptor =
+            &mac->tx_descriptors[tx_index(mac, index, i)];
+        completed_descriptor->buffer = 0U;
+        completed_descriptor->control = 0U;
+#ifdef NX_ETH_NORMAL_PTP
+        completed_descriptor->next = 0U;
+        NX_ETH_DESCRIPTOR_STATUS(completed_descriptor, 0U);
+#else
+        NX_ETH_DESCRIPTOR_STATUS(completed_descriptor, TX_CHAIN);
+#endif
+    }
+    mac->tx_descriptors_used -= fragments;
+#else
     d->buffer = 0U;
     d->control = 0U;
     NX_ETH_DESCRIPTOR_STATUS(d, TX_CHAIN);
+#endif
     nx_arch_dsb();
     slot->request = NULL;
     slot->terminal = NX_SUCCESS;
     mac->snapshot.pending_tx--;
+#ifdef NX_ETH_NORMAL_TX_SG
+    mac->tx_consumer = tx_index(mac, index, fragments);
+#else
     mac->tx_consumer = ring_next(index, mac->tx_count);
+#endif
     nx_request_settle(&request->base, terminal, transferred);
 }
 static void progress_rx(nx_eth_mac_t* mac, nx_time_us_t now) {
@@ -520,7 +781,11 @@ static void progress_rx(nx_eth_mac_t* mac, nx_time_us_t now) {
     } else {
         slot->epoch = ++mac->epoch;
         slot->length = length - 4U;
-#ifndef NX_ETH_NORMAL_VLAN
+#ifdef NX_ETH_NORMAL_PTP
+        slot->capture_flags = 0U;
+        slot->stamp =
+            ptp_capture(mac, d, slot->timestamp_us, now, &slot->capture_flags);
+#elif !defined(NX_ETH_NORMAL_VLAN)
         slot->timestamp_us = now;
 #endif
         slot->state = NX_ETH_RX_READY;
@@ -565,12 +830,21 @@ void nx_eth_mac_irq(nx_eth_mac_t* mac) {
     }
     nx_time_us_t now = nx_time_now_us();
     progress(mac, now);
+#ifdef NX_ETH_NORMAL_TX_SG
+    const nx_eth_mac_request_t* next = mac->tx_slots[mac->tx_consumer].request;
+    bool more_tx = next != NULL && !mac->tx_closing &&
+                   (mac->tx_descriptors[tx_index(mac, mac->tx_consumer,
+                                                 next->fragment_count - 1U)]
+                        .status &
+                    OWN) == 0U;
+#else
     bool more_tx = mac->snapshot.pending_tx != 0U &&
 #ifdef NX_ETH_RESET_RETIRE
                    !mac->tx_closing &&
 #endif
                    mac->tx_slots[mac->tx_consumer].request != NULL &&
                    (mac->tx_descriptors[mac->tx_consumer].status & OWN) == 0U;
+#endif
     bool more_rx = !mac->snapshot.closing && mac->snapshot.link.up &&
                    mac->rx_slots[mac->rx_producer].state == NX_ETH_RX_DMA &&
                    (mac->rx_descriptors[mac->rx_producer].status & OWN) == 0U;
@@ -606,6 +880,33 @@ static nx_result_t validate_ipv4_checksum(const nx_eth_fragment_t* fragment) {
 }
 #endif
 
+#ifdef NX_ETH_NORMAL_TX_SG
+/** \brief Validate each DMA loan before inspecting the split frame header. */
+static nx_result_t validate_tx_fragments(nx_eth_mac_t* mac,
+                                         const nx_eth_mac_request_t* request) {
+    const nx_eth_fragment_t* fragments = request->fragments;
+    const size_t bytes = request->fragment_count * sizeof(*fragments);
+    if (output_overlap(mac, fragments, bytes) ||
+        overlaps(request, sizeof(*request), fragments, bytes))
+        return NX_ERROR_INVALID;
+    for (size_t i = 0U; i < request->fragment_count; ++i) {
+        const nx_eth_fragment_t* fragment = &fragments[i];
+        if (output_overlap(mac, fragment->data, fragment->length) ||
+            overlaps(request, sizeof(*request), fragment->data,
+                     fragment->length) ||
+            overlaps(fragments, bytes, fragment->data, fragment->length))
+            return NX_ERROR_INVALID;
+        nx_result_t result =
+            domain(mac, fragment->data, fragment->length, NX_DMA_TO_DEVICE);
+        if (result != NX_SUCCESS)
+            return result;
+    }
+    return nx_eth_frames_valid(fragments, request->fragment_count, NULL, NULL)
+               ? NX_SUCCESS
+               : NX_ERROR_INVALID;
+}
+#endif
+
 static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
     nx_eth_mac_t* mac = context;
     if (!task_context())
@@ -627,12 +928,26 @@ static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
         request->fragment_count == 0U ||
         (unsigned)request->checksum > NX_ETH_FRAMES_CHECKSUM_FULL)
         return NX_ERROR_INVALID;
-    if (request->fragment_count != 1U || request->timestamp_requested ||
+    if (
+#ifdef NX_ETH_NORMAL_TX_SG
+        request->fragment_count > TX_MAX_FRAGMENTS ||
+        request->fragment_count > mac->tx_count ||
+#else
+        request->fragment_count != 1U ||
+#endif
+#ifndef NX_ETH_NORMAL_PTP
+        request->timestamp_requested ||
+#endif
         (request->checksum != NX_ETH_FRAMES_CHECKSUM_NONE &&
-         (!mac->checksum_offload ||
-          request->checksum != NX_ETH_FRAMES_CHECKSUM_IP_HEADER)))
+         (
+#ifdef NX_ETH_NORMAL_TX_SG
+             request->fragment_count != 1U ||
+#endif
+             !mac->checksum_offload ||
+             request->checksum != NX_ETH_FRAMES_CHECKSUM_IP_HEADER)))
         return NX_ERROR_UNSUPPORTED;
     const nx_eth_fragment_t* fragment = request->fragments;
+#ifndef NX_ETH_NORMAL_TX_SG
     /* Validate metadata before reading it and keep all DMA/control spans
      * disjoint from the borrowed frame and its views. */
     if (output_overlap(mac, fragment, sizeof(*fragment)) ||
@@ -641,6 +956,7 @@ static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
         overlaps(request, sizeof(*request), fragment->data, fragment->length) ||
         overlaps(fragment, sizeof(*fragment), fragment->data, fragment->length))
         return NX_ERROR_INVALID;
+#endif
 #else
     if (control_overlap(mac, request, sizeof(*request)) ||
         control_overlap(mac, request->data, request->length) ||
@@ -666,13 +982,19 @@ static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
             return NX_ERROR_INVALID;
     }
 #endif
+#ifdef NX_ETH_NORMAL_TX_SG
+    nx_result_t result = validate_tx_fragments(mac, request);
+#else
     nx_result_t result = domain(mac, request_data(request),
                                 request_length(request), NX_DMA_TO_DEVICE);
+#endif
     if (result != NX_SUCCESS)
         return result;
 #ifdef NX_ETH_NORMAL_VLAN
+#ifndef NX_ETH_NORMAL_TX_SG
     if (!nx_eth_frames_valid(fragment, 1U, NULL, NULL))
         return NX_ERROR_INVALID;
+#endif
     if (request->checksum == NX_ETH_FRAMES_CHECKSUM_IP_HEADER) {
         result = validate_ipv4_checksum(fragment);
         if (result != NX_SUCCESS)
@@ -684,7 +1006,8 @@ static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
     }
 #endif
     nx_arch_irq_state_t guard = nx_arch_irq_save();
-    if (nx_deadline_expired(request->base.deadline, nx_time_now_us())) {
+    const nx_time_us_t now = nx_time_now_us();
+    if (nx_deadline_expired(request->base.deadline, now)) {
         nx_arch_irq_restore(guard);
         return NX_ERROR_TIMEOUT;
     }
@@ -693,12 +1016,28 @@ static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
         return NX_ERROR_STATE;
     }
     size_t index = mac->tx_producer;
-    nx_eth_descriptor_t* d = &mac->tx_descriptors[index];
     nx_eth_tx_slot_t* slot = &mac->tx_slots[index];
+#ifdef NX_ETH_NORMAL_TX_SG
+    const size_t fragments = request->fragment_count;
+    if (fragments > mac->tx_count - mac->tx_descriptors_used) {
+        nx_arch_irq_restore(guard);
+        return NX_ERROR_BUSY;
+    }
+    for (size_t i = 0U; i < fragments; ++i) {
+        const size_t candidate = tx_index(mac, index, i);
+        if (mac->tx_slots[candidate].request != NULL ||
+            (mac->tx_descriptors[candidate].status & OWN) != 0U) {
+            nx_arch_irq_restore(guard);
+            return NX_ERROR_BUSY;
+        }
+    }
+#else
+    nx_eth_descriptor_t* d = &mac->tx_descriptors[index];
     if (slot->request != NULL || (d->status & OWN) != 0U) {
         nx_arch_irq_restore(guard);
         return NX_ERROR_BUSY;
     }
+#endif
     result = nx_request_admit(&request->base, NX_REQUEST_ACTIVE);
     if (result == NX_SUCCESS) {
 #ifdef NX_ETH_NORMAL_VLAN
@@ -707,12 +1046,42 @@ static nx_result_t submit(void* context, nx_eth_mac_request_t* request) {
 #endif
         slot->request = request;
         slot->terminal = NX_SUCCESS;
+#ifdef NX_ETH_NORMAL_PTP
+        slot->admitted_us = now;
+#endif
         mac->snapshot.pending_tx++;
+#ifdef NX_ETH_NORMAL_TX_SG
+        mac->tx_descriptors_used += fragments;
+        mac->tx_producer = tx_index(mac, index, fragments);
+        /* Publish from the last descriptor toward the head. The first OWN
+         * exposes an already complete frame to the running DMA engine. */
+        for (size_t i = fragments; i != 0U; --i) {
+            const size_t candidate = tx_index(mac, index, i - 1U);
+            nx_eth_descriptor_t* d = &mac->tx_descriptors[candidate];
+            uint32_t status =
+                i == 1U ? tx_status & ~(TX_LAST | TX_IRQ) : TX_CHAIN | OWN;
+            if (i == fragments)
+                status |= TX_LAST | TX_IRQ;
+#ifdef NX_ETH_NORMAL_PTP
+            status &= ~TX_CHAIN;
+            if (candidate + 1U == mac->tx_count)
+                status |= TX_RING_END;
+            if (i == 1U && request->timestamp_requested)
+                status |= TX_STAMP_ENABLE;
+            d->next = 0U;
+#endif
+            d->control = (uint32_t)fragment[i - 1U].length;
+            d->buffer = address(fragment[i - 1U].data);
+            nx_arch_dmb();
+            NX_ETH_DESCRIPTOR_STATUS(d, status);
+        }
+#else
         mac->tx_producer = ring_next(index, mac->tx_count);
         d->control = (uint32_t)request_length(request);
         d->buffer = address(request_data(request));
         nx_arch_dmb();
         NX_ETH_DESCRIPTOR_STATUS(d, tx_status);
+#endif
         nx_arch_dsb();
         write_reg(mac, DMA_TX_POLL, 0U);
     }
@@ -806,6 +1175,10 @@ static nx_result_t acquire(void* context, nx_eth_rx_frame_t* frame) {
         .acquired_us = slot->timestamp_us,
         .acquired_source = NX_IO_TIMESTAMP_ACQUIRE_OBSERVATION,
         .vlan = slot->vlan,
+#ifdef NX_ETH_NORMAL_PTP
+        .stamp = slot->stamp,
+        .capture_flags = slot->capture_flags,
+#endif
     };
     fragments[0] = (nx_eth_fragment_t){slot->data, slot->length};
 #else
@@ -828,13 +1201,24 @@ static bool exact_loan(const nx_eth_rx_slot_t* slot,
            frame->acquired_us == slot->timestamp_us &&
            frame->acquired_source == NX_IO_TIMESTAMP_ACQUIRE_OBSERVATION &&
            frame->vlan.present == slot->vlan.present &&
-           frame->vlan.tci == slot->vlan.tci && frame->capture_flags == 0U &&
-           frame->checksum_flags == 0U &&
+           frame->vlan.tci == slot->vlan.tci && frame->checksum_flags == 0U &&
+#ifdef NX_ETH_NORMAL_PTP
+           frame->capture_flags == slot->capture_flags &&
+           frame->stamp.source == slot->stamp.source &&
+           frame->stamp.ticks == slot->stamp.ticks &&
+           frame->stamp.ticks_per_second == slot->stamp.ticks_per_second &&
+           frame->stamp.domain == slot->stamp.domain &&
+           frame->stamp.epoch == slot->stamp.epoch &&
+           frame->stamp.uncertainty_ticks == slot->stamp.uncertainty_ticks &&
+           frame->stamp.uncertainty_known == slot->stamp.uncertainty_known;
+#else
+           frame->capture_flags == 0U &&
            frame->stamp.source == NX_IO_TIMESTAMP_UNKNOWN &&
            frame->stamp.ticks == 0U && frame->stamp.ticks_per_second == 0U &&
            frame->stamp.domain == 0U && frame->stamp.epoch == 0U &&
            frame->stamp.uncertainty_ticks == 0U &&
            !frame->stamp.uncertainty_known;
+#endif
 }
 
 #define RX_LOAN_INDEX(frame) ((frame)->first_slot)
@@ -888,14 +1272,37 @@ static nx_result_t state(void* context, nx_eth_state_t* output) {
         return NX_ERROR_INVALID;
     nx_arch_irq_state_t guard = nx_arch_irq_save();
 #ifdef NX_ETH_NORMAL_VLAN
-    *output = (nx_eth_frames_state_t){.mac = mac->snapshot,
-                                      .quarantined = mac->quarantined};
+    *output = (nx_eth_frames_state_t){
+        .mac = mac->snapshot,
+#ifdef NX_ETH_NORMAL_PTP
+        .clock_epoch = mac->clock_epoch,
+        .timestamp_resolution_ns =
+            (uint32_t)((PTP_INCREMENT_BINARY * PTP_NS_PER_SECOND +
+                        PTP_BINARY_SECOND - 1U) >>
+                       31U),
+#endif
+        .quarantined = mac->quarantined};
 #else
     *output = mac->snapshot;
 #endif
     nx_arch_irq_restore(guard);
     return NX_SUCCESS;
 }
+#ifdef NX_ETH_NORMAL_PTP
+static nx_result_t ptp_clock(void* context, nx_io_timestamp_t* output) {
+    nx_eth_mac_t* mac = context;
+    if (!task_context())
+        return NX_ERROR_CONTEXT;
+    if (mac == NULL || output_overlap(mac, output, sizeof(*output)))
+        return NX_ERROR_INVALID;
+    nx_arch_irq_state_t guard = nx_arch_irq_save();
+    nx_result_t result = mac->snapshot.started && !mac->snapshot.closing
+                             ? ptp_observe(mac, nx_time_now_us(), output)
+                             : NX_ERROR_STATE;
+    nx_arch_irq_restore(guard);
+    return result;
+}
+#endif
 static nx_result_t apply_link(void* context, const nx_eth_link_t* link) {
     nx_eth_mac_t* mac = context;
     if (!task_context())
@@ -1015,8 +1422,11 @@ static nx_result_t stop_with_reset(nx_eth_mac_t* mac) {
     if (mac->wake_publishers != 0U)
         return NX_ERROR_BUSY;
     mac->snapshot.started = false;
-    if (read_reg(mac, DMA_RX_TABLE) != 0U ||
-        read_reg(mac, DMA_TX_TABLE) != 0U) {
+    if (read_reg(mac, DMA_RX_TABLE) != 0U || read_reg(mac, DMA_TX_TABLE) != 0U
+#ifdef NX_ETH_NORMAL_PTP
+        || read_reg(mac, PTP_CONTROL) != 0U
+#endif
+    ) {
         /* ES022 §2.14.9: do not flush. Confirm the reset effect on table
          * addresses before touching any borrowed descriptor or TX buffer. */
         write_reg(mac, DMA_BUS, read_reg(mac, DMA_BUS) | 1U);
@@ -1026,12 +1436,26 @@ static nx_result_t stop_with_reset(nx_eth_mac_t* mac) {
     const bool io_fault = !mac->snapshot.link.up ||
                           mac->snapshot.fatal_bus_error ||
                           mac->snapshot.transmit_underflow;
+#ifdef NX_ETH_NORMAL_TX_SG
+    /* Clear every fragment reference before publishing any frame's receipt. */
+    for (size_t index = 0U; index < mac->tx_count; ++index) {
+        mac->tx_descriptors[index].buffer = 0U;
+        mac->tx_descriptors[index].control = 0U;
+#ifdef NX_ETH_NORMAL_PTP
+        mac->tx_descriptors[index].next = 0U;
+#endif
+        NX_ETH_DESCRIPTOR_STATUS(&mac->tx_descriptors[index], 0U);
+    }
+    nx_arch_dsb();
+#endif
     for (size_t index = 0U; index < mac->tx_count; ++index) {
         nx_eth_tx_slot_t* slot = &mac->tx_slots[index];
         nx_eth_mac_request_t* request = slot->request;
+#ifndef NX_ETH_NORMAL_TX_SG
         mac->tx_descriptors[index].buffer = 0U;
         mac->tx_descriptors[index].control = 0U;
         NX_ETH_DESCRIPTOR_STATUS(&mac->tx_descriptors[index], 0U);
+#endif
         slot->request = NULL;
         if (request != NULL) {
             const nx_result_t result =
@@ -1048,6 +1472,9 @@ static nx_result_t stop_with_reset(nx_eth_mac_t* mac) {
     }
     nx_arch_dsb();
     mac->snapshot.pending_tx = 0U;
+#ifdef NX_ETH_NORMAL_TX_SG
+    mac->tx_descriptors_used = 0U;
+#endif
     mac->snapshot.link.up = false;
     mac->rx_consumer = mac->rx_ready_tail = SIZE_MAX;
     mac->wake = NULL;
@@ -1209,15 +1636,23 @@ static nx_result_t mdio_write(void* context, uint8_t phy, uint8_t reg,
     return mdio_transfer(context, phy, reg, &value, true, deadline);
 }
 #ifdef NX_ETH_NORMAL_VLAN
-const nx_eth_frames_ops_t nx_eth_mac_frames_ops = {.submit = submit,
-                                                   .cancel = cancel,
-                                                   .service = service,
-                                                   .acquire = acquire,
-                                                   .release = release,
-                                                   .state = state,
-                                                   .apply_link = apply_link,
-                                                   .stop = stop,
-                                                   .attach_wake = attach_wake};
+const nx_eth_frames_ops_t nx_eth_mac_frames_ops = {
+    submit,
+    cancel,
+    service,
+    acquire,
+    release,
+    state,
+#if defined(NX_ETH_NORMAL_PTP)
+    ptp_clock,
+#else
+    NULL,
+#endif
+    apply_link,
+    stop,
+    NULL,
+    attach_wake
+};
 #else
 const nx_eth_ops_t nx_eth_mac_ops = {submit,     cancel,  service,
                                      acquire,    release, state,

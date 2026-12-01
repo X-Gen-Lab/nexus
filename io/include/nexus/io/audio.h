@@ -48,8 +48,10 @@ typedef struct {
  *       replacement before hardware returns to the old bank. A staged RX
  *       backend captures into private DMA halves and publishes a copied
  *       application block after verifying the source phase through the copy.
+ *       A staged TX backend fills private DMA halves and returns each
+ *       application block after observing consumption of its half.
  *       Published RX and returned TX blocks are free of DMA references.
- *       Both backends report observed gaps when storage or timing fails.
+ *       All modes report observed gaps when storage or timing fails.
  *       Unselected directions are NULL. block_bytes is a positive whole audio
  *       frame count, identical for both directions. No silence, sample repeat,
  *       conversion, allocation or hidden replenishment is provided.

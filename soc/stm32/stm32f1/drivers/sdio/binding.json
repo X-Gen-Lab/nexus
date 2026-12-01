@@ -510,6 +510,68 @@
     },
     {
       "kind": "block",
+      "mode": "sdio-rx-dma-irq",
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_block_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_block_prepare_four_bit_dma_irq",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.irq.priority"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_block_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "irq": [
+          {
+            "name": {
+              "source": "selected.vector_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_stm32f1_sdio_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "block",
       "mode": "sdio-rx-dma-poll",
       "controllers": [
         "SDIO"
@@ -545,6 +607,68 @@
           ]
         },
         "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-tx-dma-irq",
+      "controllers": [
+        "SDIO"
+      ],
+      "implementation": "sdio",
+      "headers": [
+        "drivers/sdio/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_stm32f1_sdio_block_t",
+        "ops": "nx_stm32f1_sdio_block_write_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_stm32f1_sdio_block_prepare_four_bit_dma_irq_write",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.irq.priority"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_stm32f1_sdio_block_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "irq": [
+          {
+            "name": {
+              "source": "selected.vector_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_stm32f1_sdio_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ]
       }
     },
     {

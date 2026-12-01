@@ -46,3 +46,21 @@ stay high until withdrawal. The synchronous `nx_parallel16_endpoint_t`
 uses finite deadlines and returns settled word counts. The fixture
 leaves panel initialization, protocol and timing measurement to the
 actual module integration.
+
+## NAND512W3A2DN6E raw read
+
+`zg-nand-read.toml` selects the D06 U3 population and JP7 in its 1–2
+position. PD6 observes the R/B signal as a GPIO input. FSMC hardware WAIT
+is disabled. NCE2 uses PD7. A16 and A17 select command and address cycles
+at `0x70010000` and `0x70020000`.
+
+Read ID returns the two-byte signature `20 76`. The authored part and JP7
+conditions require confirmation on the actual board. Each raw page has
+512 B of data and 16 B of spare area. The reference reads one page and its
+spare bytes through the typed NAND face. It leaves bit-error correction,
+bad blocks and flash translation to a separate consumer. Program, erase
+and ECC output requests are outside the selected mode.
+
+Verify U3 marking, JP7, VDD, R/B edge timing and the measured bus cycles
+before hardware use. [MB672 D06 sheet 6](https://www.st.com/resource/en/schematic_pack/mb672-f103zgt6-d06_schematic.pdf)
+· [Numonyx Rev7 sections 6.2, 6.8 and Table 21](https://datasheet.octopart.com/NAND512W3A2DZA6E-Numonyx-datasheet-180659020.pdf)

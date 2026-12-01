@@ -51,6 +51,8 @@ bool sdio_irq_pending;
 bool sdio_irq_active;
 bool block_sdio_irq_ack;
 uint32_t sdio_irq_priority;
+nx_stm32f1_sdio_block_t* storage_irq_context;
+bool late_storage_irq;
 uint32_t* dma_target;
 const uint32_t* dma_source;
 unsigned bus_interface_writes;
@@ -114,6 +116,26 @@ void expect_function_result(const nx_sdio_io_request_t& request,
     EXPECT_EQ(bytes, transferred);
 }
 
+bool dispatch_data_irq(nx_stm32f1_sdio_block_t& block) {
+    if (sdio_irq_enabled && (SDIO->STA & SDIO->MASK) != 0U)
+        sdio_irq_pending = true;
+    if (!sdio_irq_enabled || !sdio_irq_pending)
+        return false;
+    sdio_irq_pending = false;
+    sdio_irq_active = true;
+    nx_stm32f1_sdio_irq(&block);
+    sdio_irq_active = false;
+    return true;
+}
+
+void dispatch_storage_data_irq() {
+    if (storage_irq_context == nullptr || (SDIO->STA & SDIO_STA_DBCKEND) == 0U)
+        return;
+    EXPECT_TRUE(dispatch_data_irq(*storage_irq_context));
+    if (late_storage_irq)
+        sdio_irq_pending = true;
+}
+
 std::vector<Command> program;
 size_t command_cursor;
 bool scripted;
@@ -137,6 +159,8 @@ class F1Sdio : public testing::Test {
         sdio_irq_enabled = sdio_irq_pending = sdio_irq_active =
             block_sdio_irq_ack = false;
         sdio_irq_priority = 9U;
+        storage_irq_context = nullptr;
+        late_storage_irq = false;
         dma_card_crc = true;
         dma_target = nullptr;
         dma_source = nullptr;
@@ -510,15 +534,7 @@ class F1SdBlock : public F1Sdio {
     }
 
     bool deliver_data_irq() {
-        if (sdio_irq_enabled && (SDIO->STA & SDIO->MASK) != 0U)
-            sdio_irq_pending = true;
-        if (!sdio_irq_enabled || !sdio_irq_pending)
-            return false;
-        sdio_irq_pending = false;
-        sdio_irq_active = true;
-        nx_stm32f1_sdio_irq(&block);
-        sdio_irq_active = false;
-        return true;
+        return dispatch_data_irq(block);
     }
 
     void expect_function_dma_withdrawn() {
@@ -606,10 +622,13 @@ class F1SdBlock : public F1Sdio {
         program[8].response3 = 0x1fff0000U;
     }
 
-    void init_dma() {
+    void init_dma(bool irq = false) {
         RCC->AHBENR = 0U;
-        ASSERT_EQ(nx_stm32f1_sdio_block_prepare_four_bit_dma(&block),
-                  NX_SUCCESS);
+        const nx_result_t prepared =
+            irq ? nx_stm32f1_sdio_block_prepare_four_bit_dma_irq(
+                      &block, data_irq_priority)
+                : nx_stm32f1_sdio_block_prepare_four_bit_dma(&block);
+        ASSERT_EQ(prepared, NX_SUCCESS);
         EXPECT_NE(RCC->AHBENR & RCC_AHBENR_DMA2EN, 0U);
         scripted = true;
         dma_target = block.dma_sector;
@@ -619,6 +638,13 @@ class F1SdBlock : public F1Sdio {
         width_command(true);
         ready_command(transfer_ready);
         ASSERT_EQ(nx_block_port_activate(&port, 5000U), NX_SUCCESS);
+    }
+
+    void init_dma_irq(bool dispatch_irq = true) {
+        ASSERT_NO_FATAL_FAILURE(init_dma(true));
+        EXPECT_EQ(sdio_irq_priority, data_irq_priority);
+        if (dispatch_irq)
+            storage_irq_context = &block;
     }
 
     void stop_dma_commands() {
@@ -641,10 +667,13 @@ class F1SdBlock : public F1Sdio {
         activate_write(wp, wide);
     }
 
-    void init_dma_write() {
+    void init_dma_write(bool irq = false) {
         RCC->AHBENR = 0U;
-        ASSERT_EQ(nx_stm32f1_sdio_block_prepare_four_bit_dma_write(&block),
-                  NX_SUCCESS);
+        const nx_result_t prepared =
+            irq ? nx_stm32f1_sdio_block_prepare_four_bit_dma_irq_write(
+                      &block, data_irq_priority)
+                : nx_stm32f1_sdio_block_prepare_four_bit_dma_write(&block);
+        ASSERT_EQ(prepared, NX_SUCCESS);
         ASSERT_NE(RCC->AHBENR & RCC_AHBENR_DMA2EN, 0U);
         dma_source = block.dma_sector;
         activate_write(0U, true);
@@ -1846,6 +1875,110 @@ TEST_F(F1SdBlock, FourLineDmaCopiesOnlyAfterWholeBlockAndSafeWithdrawal) {
     EXPECT_EQ(RCC->AHBENR, 0U);
 }
 
+TEST_F(F1SdBlock, FourLineDmaIrqCannotPublishACompletedBlockWithoutItsIrq) {
+    ASSERT_NO_FATAL_FAILURE(init_dma_irq(false));
+    const size_t before = command_cursor;
+    read_commands(17U);
+    output[0] = 0xa5U;
+    output[sizeof(output) - 1U] = 0x5aU;
+
+    const auto read =
+        nx_block_port_read(&port, 17U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(read.result, NX_ERROR_TIMEOUT);
+    EXPECT_EQ(read.completed_blocks, 0U);
+    EXPECT_EQ(command_cursor, before + 1U);
+    EXPECT_EQ(output[0], 0xa5U);
+    EXPECT_EQ(output[sizeof(output) - 1U], 0x5aU);
+    EXPECT_EQ(nx_block_port_state(&port), NX_BLOCK_UNCERTAIN);
+}
+
+TEST_F(F1SdBlock, FourLineDmaIrqRollbackLeavesTheForeignVectorUntouched) {
+    RCC->AHBENR = 0U;
+    sdio_irq_enabled = sdio_irq_pending = true;
+    EXPECT_EQ(nx_stm32f1_sdio_block_prepare_four_bit_dma_irq(&block,
+                                                             data_irq_priority),
+              NX_ERROR_BUSY);
+    ASSERT_EQ(nx_stm32f1_sdio_block_close(&block), NX_SUCCESS);
+    EXPECT_TRUE(sdio_irq_enabled);
+    EXPECT_TRUE(sdio_irq_pending);
+    EXPECT_EQ(sdio_irq_priority, 9U);
+    EXPECT_EQ(RCC->AHBENR, 0U);
+    EXPECT_TRUE(program.empty());
+}
+
+TEST_F(F1SdBlock, FourLineDmaIrqWithdrawsBeforePublishingAndKeepsChannel5) {
+    ASSERT_NO_FATAL_FAILURE(init_dma_irq());
+    constexpr uint32_t adjacent = DMA_ISR_TCIF5 | DMA_ISR_TEIF5;
+    DMA2->ISR = adjacent;
+    read_commands(17U);
+    const auto read =
+        nx_block_port_read(&port, 17U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(read.result, NX_SUCCESS);
+    EXPECT_EQ(read.completed_blocks, 1U);
+    EXPECT_FALSE(sdio_irq_enabled);
+    EXPECT_FALSE(sdio_irq_pending);
+    EXPECT_EQ(DMA2->ISR, adjacent);
+    EXPECT_EQ(words_read, 0U);
+    for (unsigned index = 0U; index < words_per_sector; ++index) {
+        EXPECT_EQ(output[4U * index], index);
+        EXPECT_EQ(output[4U * index + 1U], 0x33U);
+    }
+    expect_function_dma_withdrawn();
+    EXPECT_EQ(command_cursor, program.size());
+
+    stop_dma_commands();
+    ASSERT_EQ(nx_stm32f1_sdio_block_close(&block), NX_SUCCESS);
+    EXPECT_EQ(sdio_irq_priority, 9U);
+    EXPECT_EQ(RCC->AHBENR, 0U);
+}
+
+TEST_F(F1SdBlock, FourLineDmaErrorBeforeIrqDoesNotWaitForCompletion) {
+    ASSERT_NO_FATAL_FAILURE(init_dma_irq());
+    dma_transfer_error = true;
+    program.push_back({17U, 18U, SDIO_STA_CMDREND, transfer_ready, 0U, 0U});
+    output[0] = 0xa5U;
+    const auto read =
+        nx_block_port_read(&port, 18U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(read.result, NX_ERROR_IO);
+    EXPECT_EQ(read.completed_blocks, 0U);
+    EXPECT_EQ(output[0], 0xa5U);
+    EXPECT_EQ(nx_block_port_state(&port), NX_BLOCK_UNCERTAIN);
+    EXPECT_EQ(command_cursor, program.size());
+
+    stop_dma_commands();
+    ASSERT_EQ(nx_stm32f1_sdio_block_close(&block), NX_SUCCESS);
+    EXPECT_EQ(sdio_irq_priority, 9U);
+    expect_function_dma_withdrawn();
+}
+
+TEST_F(F1SdBlock, FourLineDmaIrqRetainsScratchWhenLatePendingCannotDrain) {
+    ASSERT_NO_FATAL_FAILURE(init_dma_irq());
+    late_storage_irq = block_sdio_irq_ack = true;
+    program.push_back({17U, 19U, SDIO_STA_CMDREND, transfer_ready, 0U, 0U});
+    output[0] = 0xa5U;
+    const auto read =
+        nx_block_port_read(&port, 19U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(read.result, NX_ERROR_IO);
+    EXPECT_EQ(read.completed_blocks, 0U);
+    EXPECT_EQ(output[0], 0xa5U);
+    EXPECT_EQ(nx_block_port_state(&port), NX_BLOCK_UNCERTAIN);
+    EXPECT_FALSE(sdio_irq_enabled);
+    EXPECT_TRUE(sdio_irq_pending);
+    EXPECT_EQ(SDIO->MASK, 0U);
+    EXPECT_EQ(nx_block_port_stop(&port, 8000U), NX_ERROR_IO);
+    EXPECT_EQ(DMA2_Channel4->CMAR,
+              static_cast<uint32_t>(reinterpret_cast<uintptr_t>(dma_target)));
+    EXPECT_EQ(command_cursor, program.size());
+
+    block_sdio_irq_ack = false;
+    stop_dma_commands();
+    ASSERT_EQ(nx_stm32f1_sdio_block_close(&block), NX_SUCCESS);
+    EXPECT_FALSE(sdio_irq_pending);
+    EXPECT_EQ(sdio_irq_priority, 9U);
+    expect_function_dma_withdrawn();
+    EXPECT_EQ(output[0], 0xa5U);
+}
+
 TEST_F(F1SdBlock, DmaErrorAndStuckDisableNeverRetainThePublicBuffer) {
     ASSERT_NO_FATAL_FAILURE(init_dma());
     program.push_back({17U, 18U, SDIO_STA_CMDREND, transfer_ready, 0U, 0U});
@@ -1948,6 +2081,69 @@ TEST_F(F1SdBlock, FourLineTxDmaRequiresCardReadyAndUsesPrivateWords) {
     EXPECT_EQ(command_cursor, program.size());
     EXPECT_EQ(nx_stm32f1_sdio_block_close(&block), NX_SUCCESS);
     EXPECT_EQ(RCC->AHBENR, 0U);
+}
+
+TEST_F(F1SdBlock, FourLineTxDmaIrqWaitsForCrcAndCardReadiness) {
+    ASSERT_NO_FATAL_FAILURE(init_dma_write(true));
+    storage_irq_context = &block;
+    constexpr uint32_t adjacent = DMA_ISR_TCIF5 | DMA_ISR_TEIF5;
+    DMA2->ISR = adjacent;
+    write_command(42U);
+    ready_command(7U << 9U);
+    ready_command(transfer_ready);
+    output[0] = 0x5aU;
+    output[508] = 0xa5U;
+
+    const auto done =
+        nx_block_port_write(&writable, 42U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(done.result, NX_SUCCESS);
+    EXPECT_EQ(done.completed_blocks, 1U);
+    ASSERT_EQ(output_words.size(), words_per_sector);
+    EXPECT_EQ(output_words.front(), 0x5aU);
+    EXPECT_EQ(output_words.back(), 0xa5U);
+    EXPECT_EQ(command_cursor, program.size());
+    EXPECT_FALSE(sdio_irq_enabled);
+    EXPECT_FALSE(sdio_irq_pending);
+    EXPECT_EQ(DMA2->ISR, adjacent);
+    expect_function_dma_withdrawn();
+
+    stop_dma_commands();
+    ASSERT_EQ(nx_stm32f1_sdio_block_close(&block), NX_SUCCESS);
+    EXPECT_EQ(sdio_irq_priority, 9U);
+}
+
+TEST_F(F1SdBlock, FourLineTxDmaIrqDoesNotArmOnRejectedCmd24) {
+    ASSERT_NO_FATAL_FAILURE(init_dma_write(true));
+    write_command(7U, 1U << 26U);
+    const auto rejected =
+        nx_block_port_write(&writable, 7U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(rejected.result, NX_ERROR_IO);
+    EXPECT_EQ(rejected.completed_blocks, 0U);
+    EXPECT_FALSE(sdio_irq_enabled);
+    EXPECT_FALSE(sdio_irq_pending);
+    EXPECT_EQ(SDIO->MASK | SDIO->DCTRL | DMA2_Channel4->CCR, 0U);
+    EXPECT_TRUE(output_words.empty());
+    EXPECT_EQ(command_cursor, program.size());
+}
+
+TEST_F(F1SdBlock, FourLineTxDmaIrqMissingReceiptKeepsOnlyPrivateWords) {
+    ASSERT_NO_FATAL_FAILURE(init_dma_write(true));
+    write_command(7U);
+    output[0] = 0x5aU;
+    const auto failed =
+        nx_block_port_write(&writable, 7U, output, sizeof(output), 1U, 7000U);
+    EXPECT_EQ(failed.result, NX_ERROR_TIMEOUT);
+    EXPECT_EQ(failed.completed_blocks, 0U);
+    EXPECT_EQ(command_cursor, program.size());
+    EXPECT_EQ(nx_block_port_state(&writable), NX_BLOCK_UNCERTAIN);
+
+    output[0] = 0xffU;
+    EXPECT_EQ(dma_source[0], 0x5aU);
+    stop_dma_commands();
+    ASSERT_EQ(nx_stm32f1_sdio_block_close(&block), NX_SUCCESS);
+    EXPECT_FALSE(sdio_irq_enabled);
+    EXPECT_FALSE(sdio_irq_pending);
+    expect_function_dma_withdrawn();
 }
 
 TEST_F(F1SdBlock, FourLineTxDmaCounterAndTcCannotPublishWithoutCardCrc) {
@@ -2324,6 +2520,7 @@ extern "C" void nx_sdio_model_write(volatile uint32_t* reg, uint32_t value) {
                 EXPECT_EQ(SDIO->DCTRL, 0U);
                 EXPECT_EQ(SDIO->DLEN, 512U);
                 EXPECT_EQ(DMA2_Channel4->CCR, 0U);
+                EXPECT_FALSE(sdio_irq_enabled);
             }
             SDIO->STA |= pending_flags;
             SDIO->RESPCMD = command + (wrong_index ? 1U : 0U);
@@ -2374,6 +2571,8 @@ extern "C" void nx_sdio_model_write(volatile uint32_t* reg, uint32_t value) {
                         SDIO->STA |= SDIO_STA_DATAEND;
                         if (dma_card_crc)
                             SDIO->STA |= SDIO_STA_DBCKEND;
+                        if (command == 17U)
+                            dispatch_storage_data_irq();
                     }
                 } else {
                     SDIO->STA |= SDIO_STA_RXACT;
@@ -2420,6 +2619,8 @@ extern "C" void nx_sdio_model_write(volatile uint32_t* reg, uint32_t value) {
                 SDIO->STA |= SDIO_STA_DATAEND;
                 if (dma_card_crc)
                     SDIO->STA |= SDIO_STA_DBCKEND;
+                if (!function_tx)
+                    dispatch_storage_data_irq();
             }
         } else {
             EXPECT_EQ(value & SDIO_DCTRL_DMAEN, 0U);

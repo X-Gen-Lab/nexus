@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "stm3210e-eval-mb672-d06-nand",
+  "soc": "STM32F103ZGT6",
+  "soc_family": "stm32f1",
+  "source_revision": "UM0488 Rev7 / MB672 D06 / Numonyx NAND512xxA2D Rev7",
+  "physical_pcb_revision": "MB672-F103ZGT6-D06",
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "fsmc0",
+      "controller": "FSMC",
+      "route": "fsmc-nand-banked"
+    },
+    {
+      "id": "nand0",
+      "controller": "FSMC",
+      "route": "fsmc-nce2-nand512w3a2d",
+      "requires": {
+        "nand_population": "nand512w3a2dn6e",
+        "nand_ready": "jp7-nwait"
+      }
+    }
+  ],
+  "reserved_resources": [],
+  "unknowns": [
+    "Confirm the D06 population at U3 and the PD6 Ready/Busy route on JP7.",
+    "NAND supply, readiness rise time and bus timing are unmeasured."
+  ],
+  "provenance": [
+    "https://www.st.com/resource/en/user_manual/um0488-evaluation-board-with-stm32f103zx-mcu-stmicroelectronics.pdf",
+    {
+      "url": "https://www.st.com/resource/en/schematic_pack/mb672-f103zgt6-d06_schematic.pdf",
+      "file": "mb672-f103zgt6-d06_schematic.pdf",
+      "sha256": "a0a76fb9effe61d09c3ee5231a78f0f912b4ef3d18480dc032e3868bd6ff3d5f",
+      "pages": [6],
+      "components": ["U3", "JP7", "R23"],
+      "scope": "D06 NAND population, signal routing and Ready/Busy pull-up"
+    },
+    {
+      "url": "https://datasheet.octopart.com/NAND512W3A2DZA6E-Numonyx-datasheet-180659020.pdf",
+      "file": "NAND512W3A2DZA6E-Numonyx-datasheet-180659020.pdf",
+      "sha256": "c4bae7c1544539e8b88bd656ef52e75868412920bc2cc50b3066872b9436c6d1",
+      "pages": [22, 28, 37, 51],
+      "scope": "Numonyx Rev7 read protocol, electronic signature, AC timing and ordering"
+    }
+  ],
+  "backend_support": [
+    "baremetal"
+  ],
+  "hardware_options": {
+    "nand_population": [
+      "nand512w3a2dn6e"
+    ],
+    "nand_ready": [
+      "jp7-nwait"
+    ]
+  }
+}

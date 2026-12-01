@@ -934,8 +934,8 @@ msgstr ""
 "MAC/PTP/RX 所有者。"
 
 #: ../../../../../../docs/reference/api/io/network.md:38
-msgid "Bounded task progress; IRQ handles at most one descriptor per side."
-msgstr "有界的任务进展；IRQ 每次在每个方向上最多处理一个描述符。"
+msgid "Bounded progress within the descriptor budget of the selected mode."
+msgstr "在所选模式的描述符预算内执行有界服务。"
 
 #: ../../../../../../docs/reference/api/io/network.md:38
 msgid "Acquire one complete frame with whole-frame capacity admission."

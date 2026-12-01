@@ -27,6 +27,7 @@ typedef struct {
     bool mii;
     bool checksum_offload;
     uint8_t address[6];
+    uint8_t clock_domain;
 } nx_stm32f1_eth_config_t;
 
 /** \brief Retained peripheral, remap and pad effects during retryable close. */

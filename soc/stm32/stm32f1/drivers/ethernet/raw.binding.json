@@ -89,7 +89,6 @@
     },
     {
       "kind": "eth_frames",
-      "mode": "mii-vlan",
       "implementation": "eth",
       "headers": [
         "drivers/ethernet/raw.h"
@@ -168,7 +167,12 @@
           "mdio_binding"
         ],
         "retain_on_failed_init": true
-      }
+      },
+      "modes": [
+        "mii-vlan",
+        "mii-vlan-tx-sg",
+        "mii-vlan-tx-sg-ptp"
+      ]
     }
   ],
   "static_fragments": {
@@ -389,6 +393,13 @@
                 {
                   "source": "item.options.checksum_offload",
                   "default": false
+                }
+              ],
+              [
+                "clock_domain",
+                {
+                  "source": "item.options.clock_domain",
+                  "default": 0
                 }
               ],
               [

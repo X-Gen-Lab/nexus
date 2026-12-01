@@ -1,6 +1,6 @@
 /**
  * \file            main.c
- * \brief           Consume the selected FSMC SRAM or CN16 endpoint.
+ * \brief           Consume the selected FSMC SRAM, CN16 or NAND endpoint.
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-28
@@ -9,7 +9,63 @@
 #include "nexus_bindings.h"
 #include "nexus_factory_strong.h"
 
-#if defined(NX_PARALLEL16_REF_PANEL)
+#if defined(NX_NAND_REF_MEDIA)
+static nx_nand_request_t request;
+static uint8_t page[512];
+static uint8_t spare[16];
+
+/** \brief Observe geometry, identity and one raw page without writing media. */
+static bool read_nand(const nx_nand_port_t* nand) {
+    const nx_nand_geometry_t* geometry = nx_nand_geometry(nand);
+    uint8_t identity[2];
+    if (geometry == NULL || geometry->page_bytes != sizeof(page) ||
+        geometry->oob_bytes != sizeof(spare) ||
+        nx_nand_id(nand, identity, sizeof(identity)) != NX_SUCCESS ||
+        identity[0] != 0x20U || identity[1] != 0x76U) {
+        return false;
+    }
+    nx_time_us_t deadline = nx_deadline_after(nx_time_now_us(), 100000U);
+    nx_request_initialize(&request.base);
+    if (nx_nand_prepare(&request, deadline) != NX_SUCCESS) {
+        return false;
+    }
+    request.operation = NX_NAND_READ_PAGE;
+    request.data = page;
+    request.bytes = sizeof(page);
+    request.oob = spare;
+    request.oob_bytes = sizeof(spare);
+    if (nx_nand_submit(nand, &request) != NX_SUCCESS) {
+        return false;
+    }
+    for (unsigned poll = 0U; poll < 4096U; ++poll) {
+        nx_result_t result;
+        size_t bytes;
+        (void)nx_nand_service(nand);
+        if (nx_request_result(&request.base, &result, &bytes) == NX_SUCCESS) {
+            return result == NX_SUCCESS &&
+                   bytes == sizeof(page) + sizeof(spare);
+        }
+        if (nx_deadline_expired(deadline, nx_time_now_us())) {
+            break;
+        }
+    }
+    (void)nx_nand_cancel(nand, &request);
+    return false;
+}
+
+int main(void) {
+    const nx_platform_start_result_t started = nx_platform_start();
+    if (started.primary != NX_SUCCESS || started.cleanup != NX_SUCCESS) {
+        return 1;
+    }
+    const nx_external_bus_port_t* bus =
+        nx_factory_external_bus_ref(NX_EXTERNAL_BUS_REF_BANKED);
+    const nx_nand_port_t* nand = nx_factory_nand_ref(NX_NAND_REF_MEDIA);
+    bool valid = nx_external_bus_port_state(bus) == NX_EXTERNAL_BUS_PREPARED &&
+                 read_nand(nand);
+    return nx_platform_stop() == NX_SUCCESS && valid ? 0 : 2;
+}
+#elif defined(NX_PARALLEL16_REF_PANEL)
 int main(void) {
     nx_platform_start_result_t started = nx_platform_start();
     if (started.primary != NX_SUCCESS || started.cleanup != NX_SUCCESS)

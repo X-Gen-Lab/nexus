@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: eb93975d92a4ab1cf2761f9b50081c9f8d5389c7b913ef6bcd18606c004385de\n"
+"X-Nexus-Source-SHA256: 1e3017148572615065d55eb6173e35d2712b8212aab390d35eb3bf18881ddda9\n"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:9
 msgid "当前派生能力矩阵"
@@ -5599,3 +5599,58 @@ msgstr ""
 #: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
 msgid "`soc/stm32/stm32f1/drivers/uart/poll.c`"
 msgstr "`soc/stm32/stm32f1/drivers/uart/poll.c`"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "mii-vlan-tx-sg"
+msgstr "mii-vlan-tx-sg"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_eth_mii/f107vc-vlan-tx-sg.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_eth_mii/f107vc-vlan-tx-sg.toml`"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "mii-vlan-tx-sg-ptp"
+msgstr "mii-vlan-tx-sg-ptp"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid ""
+"`tests/integration/assemblies/stm32f1_eth_mii/f107vc-vlan-tx-sg-ptp.toml`"
+msgstr ""
+"`tests/integration/assemblies/stm32f1_eth_mii/f107vc-vlan-tx-sg-ptp.toml`"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`fsmc-nand-banked`"
+msgstr "`fsmc-nand-banked`"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_fsmc/zg-nand-read.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_fsmc/zg-nand-read.toml`"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`soc/stm32/stm32f1/drivers/fsmc/nand.c`"
+msgstr "`soc/stm32/stm32f1/drivers/fsmc/nand.c`"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`fsmc-nce2-nand512w3a2d`"
+msgstr "`fsmc-nce2-nand512w3a2d`"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_i2s2/f103ze-i2s3-tx-blocks.toml`"
+msgstr ""
+"`tests/integration/assemblies/stm32f1_i2s2/f103ze-i2s3-tx-blocks.toml`"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "sdio-rx-dma-irq"
+msgstr "sdio-rx-dma-irq"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_sdio/ze-4bit-rx-dma-irq.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_sdio/ze-4bit-rx-dma-irq.toml`"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "sdio-tx-dma-irq"
+msgstr "sdio-tx-dma-irq"
+
+#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
+msgid "`tests/integration/assemblies/stm32f1_sdio/ze-4bit-tx-dma-irq.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_sdio/ze-4bit-tx-dma-irq.toml`"

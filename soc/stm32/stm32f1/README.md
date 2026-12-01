@@ -127,12 +127,14 @@ Flash-size 签名只用于容量检查。ES096 §2.2.2 的 DBGMCU 寄存器限�
 | F107VC [MB784 USART2 重映射](../../../tests/integration/assemblies/stm32f1_uart_remap/README.md) | PD5／PD6，经板载 RS-232 收发器，关闭归还 AFIO 字段 |
 | F107VC [MII 原始以太网](../../../tests/integration/assemblies/stm32f1_eth_mii/README.md) | MB784 C.1 外部 X1，普通描述符、全双工 10/100 Mb/s，复位确认借用撤回 |
 | F107VC [MII VLAN](../../../tests/integration/assemblies/stm32f1_eth_mii/f107vc-vlan.toml) | MB784 C.1 外部 X1，四字描述符与单个带内 C-tag，RX 借用保留 TCI 和时间。可选 TX IPv4 首部校验和用于无标签帧 |
+| F107VC [MII 多片发送与 PTP](../../../tests/integration/assemblies/stm32f1_eth_mii/README.md) | 发送最多四片，接收使用连续缓冲。PTP 配置使用四字顺序环，捕获 MAC 时钟域的收发时间戳 |
 | F107VC [RMII 原始以太网](../../../tests/integration/assemblies/stm32f1_eth_mii/README.md) | MB784 C.1 选择 U2 或 PA8／PLL3 提供 50 MHz，复用同一普通描述符实现和复位撤回顺序 |
 | F103RB [RTC 接管](../../../tests/integration/assemblies/stm32f1_rtc/README.md) | 只读取由外部预先配置的 LSE RTC 的备份字，与 PVD 装配互斥 |
 | F103RB [RTC 首次初始化](../../../tests/integration/assemblies/stm32f1_rtc/README.md#首次初始化) | 显式选择空备份域和 LSE32768，配置标称一秒分频并保留计数与备份字 |
 | F103RB [私有 RTC 闹钟探针](../../../tests/integration/assemblies/stm32f1_rtc/README.md#私有原始计数闹钟) | 保留 LSE，原始比较器，EXTI17，专用 IRQ 与前台排空 |
 | F103RB [CAN1 外部载板软件参考](../../../tests/integration/assemblies/stm32f1_can_normal/README.md) | 裸机、HSE72，SN65HVD230DR，500 kbit/s，TX/RX 轮询和显式收发器停机 |
 | STM3210E-EVAL MB672 D06 [FSMC SRAM 装配](../../../tests/integration/assemblies/stm32f1_fsmc/README.md) | F103ZG 的 NE3，独占 1 MiB CPU 窗口与安全回收 |
+| STM3210E-EVAL MB672 D06 [FSMC NAND 只读](../../../tests/integration/assemblies/stm32f1_fsmc/zg-nand-read.toml) | NAND512W3A2DN6E 与 JP7 接到 PD6。Bank2 提供 512 B 页及 16 B OOB 的有限读取 |
 | STM3210E-EVAL MB672 D06 [CN16 并口装配](../../../tests/integration/assemblies/stm32f1_fsmc/README.md#cn16-8080-16) | F103ZG 的 NE4 和 A0，16 位命令与数据端口，复用 FSMC 生命周期 |
 | F103RB [SPI2 有限 DMA](../../../tests/integration/assemblies/stm32f1_spi_dma/f103rb-spi-dma.toml) | HSI8，8 位模式 0，1 MHz。DMA1 通道 5 TX 和通道 4 RX，处理完成后排空并撤销片选 |
 | F103RB [SPI2 分段 DMA](../../../tests/integration/assemblies/stm32f1_spi_dma/f103rb-spi-dma-transaction.toml) | 同一硬件所有者和速率，选配强类型 8／16 位事务。DMA 和完成均以帧计数，完整事务保持一次片选，返回后可复用缓冲 |
@@ -140,10 +142,11 @@ Flash-size 签名只用于容量检查。ES096 §2.2.2 的 DBGMCU 寄存器限�
 | F100RB／F103ZE／F103ZG [DAC 直接输出](../../../tests/integration/assemblies/stm32f1_dac/README.md) | PA4 DAC1，F103ZE 另可独占 PA5 DAC2。支持 8 位及两种 12 位数字格式 |
 | F103ZE [DAC1 定时触发](../../../tests/integration/assemblies/stm32f1_dac/README.md#f103ze-tim6-单次触发) | PA4，12 位右对齐。TIM6 Update TRGO 触发单次数字更新，下一次写入前确认完成 |
 | F103ZE [DAC1 有限 DMA](../../../tests/integration/assemblies/stm32f1_dac/README.md#f103ze-tim6-有限-dma) | PA4，12 位右对齐。TIM6 Update TRGO 与 DMA2 通道 3，末帧由独立的定时更新确认 |
-| F103ZE [SDIO 存储](../../../tests/integration/assemblies/stm32f1_sdio/README.md) | HSI8，单线读 SDHC／SDXC，选定单线或四线 SDHC 写入，四线可分别选择 DMA2 通道 4 读或写。一位 eMMC 5.0 软件参考提供用户区单扇区只读 |
+| F103ZE [SDIO 存储](../../../tests/integration/assemblies/stm32f1_sdio/README.md) | HSI8，单线读 SDHC／SDXC，选定单线或四线 SDHC 写入，四线可分别选择 DMA2 通道 4 读或写，数据完成可启用 SDIO IRQ49。一位 eMMC 5.0 软件参考提供用户区单扇区只读 |
 | F103ZE [SDIO 功能卡](../../../tests/integration/assemblies/stm32f1_sdio_io/README.md) | HSI8，一位纯 SD I/O 卡的 CMD52 控制。CMD53 可选字节或有限块轮询，512 B 单块读取可选择 DMA2 通道 4 和 SDIO IRQ49。装配以 `max_blocks` 限定同一条命令的块数 |
 | F103ZE [I2S2 主发送](../../../tests/integration/assemblies/stm32f1_i2s2/README.md) | HSI8、Philips 双声道 16 位、单块 DMA1 Channel 5，名义帧率可精确查询 |
 | F103ZE [I2S3 主发送](../../../tests/integration/assemblies/stm32f1_i2s2/README.md#finite-i2s3-master-tx) | 共用有限发送引擎，PA15／PB3／PB5、DMA2 通道 2，板级显式采用 SWD-only |
+| F103ZE [I2S3 连续主发送](../../../tests/integration/assemblies/stm32f1_i2s2/f103ze-i2s3-tx-blocks.toml) | DMA2 通道 2 循环使用两个 64 B 半区。应用提供三个流槽，欠载、错相或期限用尽后有界退出 |
 | F103ZE [I2S2 主接收](../../../tests/integration/assemblies/stm32f1_i2s2/README.md#finite-master-rx) | HSI8、Philips 双声道，16 位样本、32 位线槽，单块 DMA1 通道 4，名义采样率 25,000/3 Hz |
 | F103ZE [I2S2 连续主接收](../../../tests/integration/assemblies/stm32f1_i2s2/README.md#staged-master-rx-blocks) | 同一线格式和 DMA1 通道 4，循环采样到两个 64 字节私有半区，经 DMA 相位验证后复制到调用者缓冲 |
 

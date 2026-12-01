@@ -20,7 +20,11 @@ get_target_property(fixture_source Nexus::Config NEXUS_SOURCE_DIR)
 include("${fixture_source}/cmake/platform/ControllerModes.cmake")
 nexus_controller_modes(frame_modes eth_frames)
 set(consumer_source main.c)
-if("mii-vlan" IN_LIST frame_modes)
+if(
+    "mii-vlan" IN_LIST frame_modes
+    OR "mii-vlan-tx-sg" IN_LIST frame_modes
+    OR "mii-vlan-tx-sg-ptp" IN_LIST frame_modes
+)
     set(consumer_source vlan.c)
 endif()
 nexus_add_firmware(nexus_f1_eth_mii_consumer SOURCES "${consumer_source}")

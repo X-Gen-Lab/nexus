@@ -1,0 +1,29 @@
+schema = 2
+board_package = "board-nand"
+backend = "baremetal"
+clock = "hsi8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 24576
+static_ram_limit_bytes = 6144
+libc_heap_bytes = 0
+
+[hardware]
+nand_population = "nand512w3a2dn6e"
+nand_ready = "jp7-nwait"
+
+[external_bus.banked]
+binding = "fsmc0"
+mode = "external-memory"
+
+[nand.media]
+controller = "banked"
+binding = "nand0"
+parameters = { bank = 2, width = 8, tclr = 1, tar = 1, ecc_bytes = 512, wait_signal = false, common = { setup = 1, wait = 3, hold = 1, hiz = 1 }, attribute = { setup = 1, wait = 3, hold = 1, hiz = 1 } }
+ready_delay_us = 2
+geometry = { page_bytes = 512, oob_bytes = 16, pages_per_block = 32, blocks = 4096, column_cycles = 1, row_cycles = 3 }
+
+[factory]
+capabilities = true

@@ -284,6 +284,295 @@
       "io_domains": [
         "external_bus"
       ]
+    },
+    {
+      "kind": "external_bus",
+      "mode": "external-memory",
+      "controllers": [
+        "FSMC"
+      ],
+      "implementation": "fsmc",
+      "headers": [
+        "drivers/fsmc/nand.h"
+      ],
+      "profiles": {
+        "parameterized": {
+          "state_type": "nx_stm32f1_fsmc_nand_t",
+          "ops": "nx_stm32f1_fsmc_nand_bus_ops",
+          "declarations": [
+            {
+              "role": "nand_pins",
+              "type": "nx_stm32f1_fsmc_pin_t",
+              "const": true,
+              "count": {
+                "length": "selected.constants.external_bus.pins",
+                "limit": 32
+              },
+              "value": {
+                "map": {
+                  "source": "selected.constants.external_bus.pins",
+                  "limit": 32,
+                  "value": {
+                    "record": [
+                      [
+                        "registers",
+                        {
+                          "source": "entry.pad.registers",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "pin",
+                        {
+                          "source": "entry.pad.number"
+                        }
+                      ],
+                      [
+                        "deselect",
+                        {
+                          "source": "entry.pad.function",
+                          "values": {
+                            "FSMC_D0": false,
+                            "FSMC_D1": false,
+                            "FSMC_D2": false,
+                            "FSMC_D3": false,
+                            "FSMC_D4": false,
+                            "FSMC_D5": false,
+                            "FSMC_D6": false,
+                            "FSMC_D7": false,
+                            "FSMC_NOE": false,
+                            "FSMC_NWE": false,
+                            "FSMC_A16": false,
+                            "FSMC_A17": false,
+                            "FSMC_NCE2": false,
+                            "FSMC_NWAIT": false,
+                            "FSMC_NOR_DISABLED": true,
+                            "FSMC_SRAM_DISABLED": true,
+                            "FSMC_LCD_DISABLED": true
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "role": "nand_config",
+              "type": "nx_stm32f1_fsmc_nand_config_t",
+              "const": true,
+              "value": {
+                "record": [
+                  [
+                    "pins",
+                    {
+                      "ref": "nand_pins",
+                      "as": "symbol"
+                    }
+                  ],
+                  [
+                    "pin_count",
+                    {
+                      "length": "selected.constants.external_bus.pins",
+                      "limit": 32
+                    }
+                  ],
+                  [
+                    "geometry",
+                    {
+                      "record": [
+                        [
+                          "page_bytes",
+                          {
+                            "source": "selected_children.0.options.geometry.page_bytes"
+                          }
+                        ],
+                        [
+                          "oob_bytes",
+                          {
+                            "source": "selected_children.0.options.geometry.oob_bytes"
+                          }
+                        ],
+                        [
+                          "pages_per_block",
+                          {
+                            "source": "selected_children.0.options.geometry.pages_per_block"
+                          }
+                        ],
+                        [
+                          "blocks",
+                          {
+                            "source": "selected_children.0.options.geometry.blocks"
+                          }
+                        ],
+                        [
+                          "column_cycles",
+                          {
+                            "source": "selected_children.0.options.geometry.column_cycles"
+                          }
+                        ],
+                        [
+                          "row_cycles",
+                          {
+                            "source": "selected_children.0.options.geometry.row_cycles"
+                          }
+                        ],
+                        [
+                          "ecc_bytes",
+                          {
+                            "source": "selected_children.0.options.parameters.ecc_bytes"
+                          }
+                        ],
+                        [
+                          "width",
+                          {
+                            "source": "selected_children.0.options.parameters.width"
+                          }
+                        ]
+                      ]
+                    }
+                  ],
+                  [
+                    "ready_delay_us",
+                    {
+                      "source": "selected_children.0.options.ready_delay_us"
+                    }
+                  ],
+                  [
+                    "tclr",
+                    {
+                      "source": "selected_children.0.options.parameters.tclr"
+                    }
+                  ],
+                  [
+                    "tar",
+                    {
+                      "source": "selected_children.0.options.parameters.tar"
+                    }
+                  ],
+                  [
+                    "common",
+                    {
+                      "record": [
+                        [
+                          "setup",
+                          {
+                            "source": "selected_children.0.options.parameters.common.setup"
+                          }
+                        ],
+                        [
+                          "wait",
+                          {
+                            "source": "selected_children.0.options.parameters.common.wait"
+                          }
+                        ],
+                        [
+                          "hold",
+                          {
+                            "source": "selected_children.0.options.parameters.common.hold"
+                          }
+                        ],
+                        [
+                          "hiz",
+                          {
+                            "source": "selected_children.0.options.parameters.common.hiz"
+                          }
+                        ]
+                      ]
+                    }
+                  ],
+                  [
+                    "attribute",
+                    {
+                      "record": [
+                        [
+                          "setup",
+                          {
+                            "source": "selected_children.0.options.parameters.attribute.setup"
+                          }
+                        ],
+                        [
+                          "wait",
+                          {
+                            "source": "selected_children.0.options.parameters.attribute.wait"
+                          }
+                        ],
+                        [
+                          "hold",
+                          {
+                            "source": "selected_children.0.options.parameters.attribute.hold"
+                          }
+                        ],
+                        [
+                          "hiz",
+                          {
+                            "source": "selected_children.0.options.parameters.attribute.hiz"
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                ]
+              }
+            }
+          ],
+          "child_groups": {
+            "limit": 1,
+            "bindings": "selected.constants.external_bus.endpoints",
+            "cases": {
+              "nand-endpoint": {
+                "parents": {
+                  "parent_port": "port"
+                },
+                "calls": {
+                  "prepare": [],
+                  "close": []
+                },
+                "face": {
+                  "type": "nx_nand_port_t",
+                  "ops": "nx_stm32f1_fsmc_nand_ops",
+                  "context": {
+                    "ref": "parent_port",
+                    "as": "address"
+                  }
+                },
+                "declarations": []
+              }
+            }
+          },
+          "calls": {
+            "prepare": {
+              "function": "nx_stm32f1_fsmc_nand_prepare",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "nand_config",
+                  "as": "address"
+                }
+              ]
+            },
+            "close": [
+              {
+                "function": "nx_stm32f1_fsmc_nand_close",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ]
+          },
+          "retain_on_failed_init": true,
+          "pre_c_effects": false
+        }
+      },
+      "io_domains": [
+        "external_bus"
+      ]
     }
   ],
   "domains": {
@@ -293,7 +582,8 @@
         "FSMC": {
           "ip": "async-banked-v1",
           "modes": [
-            "async16"
+            "async16",
+            "external-memory"
           ],
           "max_hclk_hz": 8000000,
           "max_burst_hz": 8000000,
@@ -325,11 +615,65 @@
               "clock_profiles": [
                 "hsi8"
               ]
+            },
+            "external-memory": {
+              "backends": [
+                "baremetal"
+              ],
+              "clock_profiles": [
+                "hsi8"
+              ]
             }
           }
         }
       },
       "endpoints": {
+        "fsmc-nce2-nand512w3a2d": {
+          "controller": "FSMC",
+          "kind": "nand",
+          "modes": [
+            "raw-page"
+          ],
+          "protocol": "raw-nand",
+          "bank": 2,
+          "extra_functions": [
+            "FSMC_NWAIT",
+            "FSMC_NOR_DISABLED",
+            "FSMC_SRAM_DISABLED",
+            "FSMC_LCD_DISABLED"
+          ],
+          "fixed_options": {
+            "parameters": {
+              "bank": 2,
+              "width": 8,
+              "tclr": 1,
+              "tar": 1,
+              "ecc_bytes": 512,
+              "wait_signal": false,
+              "common": {
+                "setup": 1,
+                "wait": 3,
+                "hold": 1,
+                "hiz": 1
+              },
+              "attribute": {
+                "setup": 1,
+                "wait": 3,
+                "hold": 1,
+                "hiz": 1
+              }
+            },
+            "geometry": {
+              "page_bytes": 512,
+              "oob_bytes": 16,
+              "pages_per_block": 32,
+              "blocks": 4096,
+              "column_cycles": 1,
+              "row_cycles": 3
+            },
+            "ready_delay_us": 2
+          }
+        },
         "fsmc-ne3-is61wv51216bll": {
           "controller": "FSMC",
           "kind": "memory_window",

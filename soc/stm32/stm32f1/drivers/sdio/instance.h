@@ -81,11 +81,22 @@ nx_stm32f1_sdio_block_prepare_four_bit_write(nx_stm32f1_sdio_block_t* state);
 nx_result_t
 nx_stm32f1_sdio_block_prepare_four_bit_dma(nx_stm32f1_sdio_block_t* state);
 #endif
+#if defined(NX_STM32F1_SDIO_RX_DMA_IRQ)
+/** \brief Acquire the SDHC receive lane and exclusive SDIO data vector. */
+nx_result_t
+nx_stm32f1_sdio_block_prepare_four_bit_dma_irq(nx_stm32f1_sdio_block_t* state,
+                                               uint8_t priority);
+#endif
 
 #if defined(NX_STM32F1_SDIO_TX_DMA)
 /** \brief Acquire a four-line socket with finite CMD24 DMA admission. */
 nx_result_t nx_stm32f1_sdio_block_prepare_four_bit_dma_write(
     nx_stm32f1_sdio_block_t* state);
+#endif
+#if defined(NX_STM32F1_SDIO_TX_DMA_IRQ)
+/** \brief Acquire the CMD24 transmit lane and exclusive SDIO data vector. */
+nx_result_t nx_stm32f1_sdio_block_prepare_four_bit_dma_irq_write(
+    nx_stm32f1_sdio_block_t* state, uint8_t priority);
 #endif
 
 extern const nx_block_ops_t nx_stm32f1_sdio_block_ops;
@@ -110,7 +121,9 @@ nx_stm32f1_sdio_function_read_dma_prepare(nx_stm32f1_sdio_block_t* state);
 nx_result_t
 nx_stm32f1_sdio_function_read_dma_irq_prepare(nx_stm32f1_sdio_block_t* state,
                                               uint8_t priority);
-/** \brief Bound SDIO vector entry for the selected function owner. */
+#endif
+#if defined(NX_STM32F1_SDIO_DATA_IRQ)
+/** \brief Bound SDIO vector entry for the selected socket owner. */
 void nx_stm32f1_sdio_irq(nx_stm32f1_sdio_block_t* state);
 #endif
 #if defined(NX_STM32F1_SDIO_FUNCTION_WRITE)
