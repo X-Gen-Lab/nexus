@@ -273,13 +273,13 @@ static nx_result_t state(const void* context, nx_dac_state_t* output) {
     if (!control_matches(instance))
         return NX_ERROR_IO;
     const bool enabled = LL_DAC_IsEnabled(DAC, LL_CHANNEL) != 0U;
+    const uint16_t code = enabled ? read_code(instance) : 0U;
     *output = (nx_dac_state_t){
-        .output_codes = {[NX_STM32F1_DAC_CHANNEL - 1] =
-                             enabled ? read_code(instance) : 0U},
         .enabled_channels = enabled ? CHANNEL : 0U,
         .running = (instance->effects & RUNNING) != 0U,
         .faulted = (instance->effects & FAULT) != 0U,
         .code_bits = instance->format == NX_DAC_FORMAT_U8 ? 8U : 12U};
+    output->output_codes[NX_STM32F1_DAC_CHANNEL - 1] = code;
     return NX_SUCCESS;
 }
 

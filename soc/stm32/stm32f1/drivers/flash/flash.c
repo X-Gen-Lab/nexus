@@ -18,7 +18,7 @@ _Static_assert(FLASH_PAGE_SIZE == 1024U || FLASH_PAGE_SIZE == 2048U,
 
 #if defined(FLASH_BANK2_END)
 #define NX_F1_FLASH_BANKS      2U
-#define NX_F1_FLASH_BANK_BYTES (512U * 1024U)
+#define NX_F1_FLASH_BANK_BYTES ((uintptr_t)512U * 1024U)
 #define NX_F1_FLASH_REG(bank2, name)                                           \
     ((bank2) ? &NX_F1_FLASH_REGISTERS->name##2 : &NX_F1_FLASH_REGISTERS->name)
 _Static_assert(FLASH_BANK1_END + 1U - FLASH_BASE == NX_F1_FLASH_BANK_BYTES &&
@@ -270,7 +270,7 @@ maintenance_snapshot(void* context, nx_flash_maintenance_snapshot_t* snapshot) {
     const uintptr_t ram_start = NX_F1_FLASH_SRAM_START;
     /* DS5319: both reviewed medium-density parts have 20 KiB of SRAM. */
     if (address < ram_start ||
-        address - ram_start > 20U * 1024U - sizeof(*snapshot) ||
+        address - ram_start > (size_t)20U * 1024U - sizeof(*snapshot) ||
         address % _Alignof(nx_flash_maintenance_snapshot_t) != 0U ||
         !buffer(port, snapshot, sizeof(*snapshot))) {
         return NX_ERROR_INVALID;

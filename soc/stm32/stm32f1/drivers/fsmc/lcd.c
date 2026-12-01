@@ -51,13 +51,13 @@ static bool internal_storage(const nx_stm32f1_fsmc_t* bus, const void* data,
                              size_t bytes, bool writable) {
     const uintptr_t address = (uintptr_t)data;
     const uintptr_t state = (uintptr_t)bus;
-    bool sram = span(address, bytes, SRAM_BASE, 96U * 1024U);
+    bool sram = span(address, bytes, SRAM_BASE, (size_t)96U * 1024U);
 #if UINTPTR_MAX > UINT32_MAX
     sram = sram || address > UINT32_MAX;
 #endif
     if (sram)
         return address >= state + sizeof(*bus) || address + bytes <= state;
-    return !writable && span(address, bytes, FLASH_BASE, 1024U * 1024U);
+    return !writable && span(address, bytes, FLASH_BASE, (size_t)1024U * 1024U);
 }
 
 /** \brief Confirm hardware and deadline between fixed-size settled prefixes. */

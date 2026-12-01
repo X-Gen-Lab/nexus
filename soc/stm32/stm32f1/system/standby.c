@@ -129,15 +129,20 @@ nx_stm32f1_standby_receipt_t nx_stm32f1_standby_pa0(nx_clock_barrier_t barrier,
      * A flag appearing during withdrawal is still caller-owned evidence. */
     if (!select_pin(0U)) {
         receipt.status = NX_ERROR_IO;
-    } else if (!pin_low() ||
-               ((PWR->CSR & PWR_CSR_WUF) != 0U && !clear_previous)) {
+        goto restore;
+    }
+    if (!pin_low() || ((PWR->CSR & PWR_CSR_WUF) != 0U && !clear_previous)) {
         receipt.status = NX_ERROR_BUSY;
-    } else if (clear_previous && !clear_wake()) {
+        goto restore;
+    }
+    if (clear_previous && !clear_wake()) {
         receipt.status = NX_ERROR_TIMEOUT;
-    } else if (!nx_stm32f1_write_masked(&PWR->CR, PWR_CR_PDDS, PWR_CR_PDDS) ||
-               !nx_stm32f1_write_masked(&SCB->SCR, SCB_SCR_SLEEPDEEP_Msk,
-                                        SCB_SCR_SLEEPDEEP_Msk) ||
-               !select_pin(PWR_CSR_EWUP)) {
+        goto restore;
+    }
+    if (!nx_stm32f1_write_masked(&PWR->CR, PWR_CR_PDDS, PWR_CR_PDDS) ||
+        !nx_stm32f1_write_masked(&SCB->SCR, SCB_SCR_SLEEPDEEP_Msk,
+                                 SCB_SCR_SLEEPDEEP_Msk) ||
+        !select_pin(PWR_CSR_EWUP)) {
         receipt.status = NX_ERROR_IO;
     } else if (!pin_low() || (PWR->CSR & PWR_CSR_WUF) != 0U ||
                !pending_clear()) {
@@ -150,6 +155,7 @@ nx_stm32f1_standby_receipt_t nx_stm32f1_standby_pa0(nx_clock_barrier_t barrier,
         receipt.wait_issued = true;
     }
 
+restore : {
     /* A real Standby reset never reaches here. Withdraw the temporary
      * controls and retain the wake/Standby evidence on a false entry. */
     const bool shallow =
@@ -159,6 +165,7 @@ nx_stm32f1_standby_receipt_t nx_stm32f1_standby_pa0(nx_clock_barrier_t barrier,
     if (!shallow || !normal || !restored)
         receipt.cleanup = NX_ERROR_IO;
     receipt.after_flags = wake_flags();
+}
 done:
     nx_arch_irq_restore(saved);
     return receipt;

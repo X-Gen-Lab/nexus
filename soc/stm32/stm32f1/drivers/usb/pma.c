@@ -203,7 +203,7 @@ bool nx_stm32f1_usb_pma_ep2_layout_valid(
 nx_result_t
 nx_stm32f1_usb_pma_prepare_ep2(volatile uint16_t* pma,
                                const nx_stm32f1_usb_pma_endpoint_t* ep2) {
-    volatile uint16_t* row = &pma[2U * PMA_ROW_BYTES];
+    volatile uint16_t* row = &pma[(size_t)2U * PMA_ROW_BYTES];
     row[PMA_TX_ADDRESS] = ep2->tx_address;
     row[PMA_TX_COUNT] = 0U;
     row[PMA_RX_ADDRESS] = 0U;
