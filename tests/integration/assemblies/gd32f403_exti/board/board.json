@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "gd32f403-pb6-pc9-exti",
+  "soc": "GD32F403ZET6",
+  "soc_family": "gd32f403",
+  "source_revision": "GD32F403xx Datasheet Rev3.5, LQFP144 pad table",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "first",
+      "controller": "EXTI6",
+      "route": "exti-pb6"
+    },
+    {
+      "id": "second",
+      "controller": "EXTI9",
+      "route": "exti-pc9"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Software-only pad reference without an attached board."
+  ],
+  "provenance": []
+}

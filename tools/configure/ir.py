@@ -978,7 +978,7 @@ class DisplayOptions:
 @dataclass(frozen=True)
 class ImageOptions:
     drain_us: int
-    irq: IrqOptions
+    irq: IrqOptions | None
     memory_window: str | None = None
 
 
@@ -1024,7 +1024,7 @@ def mode_options(values):
             raise ValueError("Crypto transport requires an explicit IRQ policy")
         return CryptoOptions(irq)
     if kind in {"display", "image"}:
-        if irq is None:
+        if irq is None and kind == "display":
             raise ValueError("Graphics requires an explicit IRQ policy")
         if kind == "image":
             return ImageOptions(values["drain_us"], irq,
@@ -1252,7 +1252,7 @@ def mode_options(values):
                               values.get("periodic_wakeup", False))
     if kind == "watchdog" and values["mode"] == "window":
         return WindowWatchdogOptions(values.get("window_ticks", 1))
-    if kind in {"watchdog", "rtc", "crc", "entropy", "mdio"}:
+    if kind in {"watchdog", "rtc", "crc", "entropy", "current_ref", "mdio"}:
         return NoOptions()
     raise ValueError(f"Unmaintained controller decision: {kind}")
 
@@ -1550,6 +1550,27 @@ class SdramWindowOptions:
 
 
 @dataclass(frozen=True)
+class SerialPsramParameters:
+    part: str
+    max_sck_hz: int
+    powerup_us: int
+    reset_ns: int
+    page_bytes: int
+    max_cs_low_us: int
+    cs_high_ns: int
+
+
+@dataclass(frozen=True)
+class SerialPsramWindowOptions:
+    parameters: SerialPsramParameters
+    binding: str
+    mode: str
+    address: int
+    bytes: int
+    clock_divisor: int
+
+
+@dataclass(frozen=True)
 class MemoryWindowOptions:
     mode: str
     binding: str
@@ -1608,7 +1629,7 @@ class EndpointIR(Record):
     options: (SpiEndpointOptions | SpiTransactionEndpointOptions |
               SpiDMATransactionEndpointOptions |
               I2cEndpointOptions | UsbEndpointOptions | UsbFifoEndpointOptions |
-              MemoryWindowOptions | SdramWindowOptions | Parallel16Options |
+              MemoryWindowOptions | SdramWindowOptions | SerialPsramWindowOptions | Parallel16Options |
               FlashAsyncOptions | QspiFlashOptions | QspiMappedOptions | NandOptions)
     source_fields: tuple[str, ...]
 
@@ -1662,6 +1683,10 @@ class EndpointIR(Record):
             else:
                 options = QspiFlashOptions(values["binding"], values["mode"],
                     QspiParameters(**values["parameters"]))
+        elif kind == "external_bus" and controller.mode == "sqpi-psram":
+            options = SerialPsramWindowOptions(SerialPsramParameters(**values["parameters"]),
+                values["binding"], values["mode"],
+                values["address"], values["bytes"], values["clock_divisor"])
         elif kind == "external_bus" and controller.mode == "sdram-controller":
             parameters = values["parameters"]
             timing = SdramTiming(**{name: SdramMinimum(**minimum)

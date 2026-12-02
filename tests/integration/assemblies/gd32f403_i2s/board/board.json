@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "gd32f403-i2s-software",
+  "soc": "GD32F403ZET6",
+  "soc_family": "gd32f403",
+  "source_revision": "GD32F403 DS Rev3.5 ZET6 LQFP144 I2S1 pin table",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "audio",
+      "controller": "I2S1",
+      "route": "i2s1-pb12-pb13-pb15"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "External audio sink, clock accuracy, wiring and audio output unobserved."
+  ],
+  "provenance": []
+}

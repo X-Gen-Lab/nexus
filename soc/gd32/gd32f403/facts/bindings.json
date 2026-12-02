@@ -13,15 +13,25 @@
       "counter_bits": 16
     }
   },
-  "mode_exclusions": [],
+  "mode_exclusions": [
+    {
+      "device": "gd32f403",
+      "kind": "flash",
+      "option": "maintenance",
+      "equals": true,
+      "message": "F403 raw Flash does not expose the option-byte maintenance companion"
+    }
+  ],
   "software": {
     "enum_abi": "short-enums",
     "backends": [
-      "baremetal"
+      "baremetal",
+      "freertos"
     ],
     "headers": [
       "system.h",
-      "gpio.h"
+      "gpio.h",
+      "gd_uart.h"
     ],
     "bindings": [
       {
@@ -51,14 +61,57 @@
             "type": "u32"
           }
         ]
+      },
+      {
+        "kind": "gpio",
+        "mode": "input",
+        "implementation": "gpio",
+        "state_type": "nx_gd403_gpio_state_t",
+        "config_type": "nx_gd403_gpio_input_config_t",
+        "ops": "nx_gd403_gpio_input_ops",
+        "admit": "nx_gd403_gpio_input_admit",
+        "prepare": "nx_gd403_gpio_input_prepare",
+        "close": "nx_gd403_gpio_close",
+        "fields": [
+          {
+            "name": "registers",
+            "source": "controller",
+            "type": "symbol"
+          },
+          {
+            "name": "mask",
+            "source": "options.mask",
+            "type": "u32"
+          },
+          {
+            "name": "pull",
+            "source": "options.pull",
+            "type": "symbol",
+            "values": {
+              "none": "GPIO_MODE_IN_FLOATING",
+              "up": "GPIO_MODE_IPU",
+              "down": "GPIO_MODE_IPD"
+            }
+          }
+        ]
       }
     ],
     "platform": {
       "system_start": "nx_gd403_system_start",
       "system_release": "nx_gd403_system_release",
-      "resources_acquire": "nx_gd403_resources",
-      "resources_resume": "nx_gd403_resources",
-      "resources_release": "nx_gd403_resources"
+      "resources_acquire": "nx_gd403_resources_acquire",
+      "resources_resume": "nx_gd403_resources_acquire",
+      "resources_release": "nx_gd403_resources_release"
+    },
+    "freertos_port": "GCC/ARM_CM4F",
+    "freertos_assembly": {
+      "board": "gd32f403z_eval",
+      "part": "GD32F403ZET6",
+      "clock": "irc8",
+      "profile": "minimal",
+      "routes": {
+        "gpio-pf0": "output"
+      }
     }
   },
   "pads": {
@@ -725,6 +778,9 @@
         "I2C1": {
           "tx": "DMA0:channel3",
           "rx": "DMA0:channel4"
+        },
+        "I2S1": {
+          "tx": "DMA0:channel4"
         }
       }
     },
@@ -735,6 +791,59 @@
           "irc8"
         ]
       }
+    },
+    "capabilities": {
+      "flash_program_unit": 4,
+      "flash_input_alignment": 1,
+      "public_formats": [
+        "spi:multiline-poll"
+      ]
+    },
+    "capture_audio": {
+      "mechanism": "i2s-system-clock-v1",
+      "controllers": [
+        "I2S1"
+      ],
+      "source": "hsi",
+      "nominal_hz": 8000000,
+      "source_hz_range": [
+        7832000,
+        8168000
+      ],
+      "sample_rate_hz": [
+        6000,
+        40000
+      ],
+      "prescaler": [
+        4,
+        511
+      ],
+      "format": {
+        "standard": "philips",
+        "sample_bits": 16,
+        "slot_bits": 16,
+        "cpol_high": false
+      },
+      "transmit_block_frames": 16
+    },
+    "shared_irqs": {
+      "exti": [
+        "irq:EXTI5_9",
+        "irq:EXTI10_15"
+      ]
     }
+  },
+  "hardware": {
+    "adc_triggers": {},
+    "adc_channels": [
+      {
+        "controllers": [
+          "ADC0"
+        ],
+        "pins": {
+          "PC0": 10
+        }
+      }
+    ]
   }
 }

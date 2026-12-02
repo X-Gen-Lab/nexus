@@ -77,6 +77,14 @@ class DomainBridge:
             return clock.controller_hz(result, controller)
         return facts.get("clock_hz", result.clock["core_hz"])
 
+    def validate_fixed_clock_scope(self, assembly, board, part, controllers, layout, origin, budget,
+                                   *, package, root):
+        clock = self._clock()
+        if isinstance(clock, clocks.FixedProfilePolicy):
+            clock.validate_scope(assembly.clock_profile, assembly=assembly,
+                                 board=board, package=package, root=root, part=part, controllers=controllers,
+                                 layout=layout, origin=origin, budget=budget)
+
     def validate_clock_consumers(self, plan, selected):
         clock = self._clock()
         if clock is not None:
@@ -175,6 +183,11 @@ class DomainBridge:
         if len(set(physical)) != len(physical):
             common.fail("Selected DMA directions cannot alias one physical lane")
         if expected_count is not None:
+            if self.DMA_TRANSFERS is not None:
+                directions = self.DMA_TRANSFERS.get(route["controller"], {})
+                expected = tuple(directions.get(direction) for direction, enabled in
+                                 (("tx", traits.tx_dma), ("rx", traits.rx_dma)) if enabled)
+                common.validate_dma(route, mode, expected, self.package.family)
             return
         domains = self._domains()
         if kind in {"capture", "audio"}:

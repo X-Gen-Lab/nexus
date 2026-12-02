@@ -1,5 +1,12 @@
 # Optional locked middleware; functions do not prepare unselected suppliers.
 function(nexus_add_st_usb_host)
+    get_target_property(family Nexus::Config NEXUS_SOC_FAMILY)
+    if(family MATCHES "^gd32")
+        message(
+            FATAL_ERROR
+            "ST USB middleware SLA0044 section 4 excludes execution on a GD32 target"
+        )
+    endif()
     if(TARGET nexus_st_usb_host)
         return()
     endif()

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "adc",
+      "mode": "single-shot",
+      "implementation": "adc",
+      "headers": [
+        "drivers/adc/adc.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd470_adc_t",
+        "ops": "nx_gd_adc_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd470_adc_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd470_adc_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

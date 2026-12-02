@@ -58,6 +58,8 @@ def validate_selection(selection, route, provider):
             "USB Host external ULPI clock")
     for key in ("drain_timeout_us", "init_timeout_us"):
         integer(selection[key], 1, context="USB Host " + key)
+    if selection["init_timeout_us"] < capability.get("minimum_init_timeout_us", 1):
+        fail("USB Host initialization budget cannot cover reviewed PHY and role settling")
     if selection["electrical_handover"] != "external-owner":
         fail("USB Host requires an explicit external VBUS/PHY electrical owner")
 

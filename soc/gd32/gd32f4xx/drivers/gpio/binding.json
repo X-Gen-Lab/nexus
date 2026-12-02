@@ -28,6 +28,39 @@
         }
       ],
       "admit": "nx_gd32_gpio_admit"
+    },
+    {
+      "kind": "gpio",
+      "mode": "input",
+      "implementation": "gpio",
+      "state_type": "nx_gd32_gpio_input_t",
+      "config_type": "nx_gd32_gpio_input_config_t",
+      "ops": "nx_gd32_gpio_input_ops",
+      "prepare": "nx_gd32_gpio_input_prepare",
+      "close": "nx_gd32_gpio_input_close",
+      "fields": [
+        {
+          "name": "registers",
+          "source": "controller",
+          "type": "symbol"
+        },
+        {
+          "name": "mask",
+          "source": "options.mask",
+          "type": "u32"
+        },
+        {
+          "name": "pull",
+          "source": "options.pull",
+          "type": "symbol",
+          "values": {
+            "none": "GPIO_PUPD_NONE",
+            "up": "GPIO_PUPD_PULLUP",
+            "down": "GPIO_PUPD_PULLDOWN"
+          }
+        }
+      ],
+      "admit": "nx_gd32_gpio_input_admit"
     }
   ]
 }

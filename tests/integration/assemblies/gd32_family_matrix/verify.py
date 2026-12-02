@@ -21,7 +21,66 @@ def execute(argv, output, stage, environment):
     return result
 
 
-def inspect(case, build):
+def audit_vectors(case, elf, section, selected):
+    """Compare every linked vector with the exact device and its selected owners."""
+    from tools.configure.providers.common import vendor_device_catalog
+    document = ROOT / 'soc/gd32' / case['family'] / 'facts/devices.json'
+    profile = vendor_device_catalog(json.loads(document.read_text()))[case['device']]
+    external = profile.external_irq_count
+    if section['size'] != 4 * (16 + external) or external != case['external_irq_count']:
+        raise ValueError('Linked vector extent differs from the selected device')
+    words = struct.unpack_from(f'<{16 + external}I', elf.data, section['offset'])
+    expected = {1: 'Reset_Handler', 2: 'NMI_Handler', 3: 'HardFault_Handler',
+        4: 'MemManage_Handler', 5: 'BusFault_Handler', 6: 'UsageFault_Handler',
+        11: 'SVC_Handler', 12: 'DebugMon_Handler', 14: 'PendSV_Handler',
+        15: 'SysTick_Handler'}
+    expected.update({16 + binding.number: binding.handler
+                     for binding in profile.irq_bindings.values()})
+    for slot in range(1, len(words)):
+        name = expected.get(slot)
+        if name is None:
+            if words[slot]:
+                raise ValueError(f'Reserved vector slot {slot} must be zero')
+        elif (words[slot] & 1) == 0 or words[slot] != elf.symbol(name):
+            raise ValueError(f'Vector slot {slot} does not reach Thumb handler {name}')
+    strong = {symbol['name'] for symbol in elf.defined_symbols if symbol['binding'] == 1}
+    for handler, number in selected.items():
+        if expected.get(16 + number) != handler or handler not in strong:
+            raise ValueError(f'Selected vector {handler} lacks a strong owner')
+    return {'named_slots': len(expected), 'reserved_slots': len(words) - 1 - len(expected),
+            'strong_selected_irqs': sorted(selected)}
+
+
+def audit_fault(elf, enabled):
+    """Verify optional strong Cortex-M4 entries and their retained RAM layout."""
+    from tools.measurement.retention import linked_object, object_words
+    entry = 'nx_fault_m4_exception_entry'
+    if not enabled:
+        if entry in elf.symbols or any(s['name'] == '.nx_fault_noinit' for s in elf.sections):
+            raise ValueError('Unselected fault capture was linked')
+        return None
+    target = elf.symbol(entry)
+    strong = {symbol['name'] for symbol in elf.defined_symbols if symbol['binding'] == 1}
+    for name in ('HardFault_Handler', 'MemManage_Handler', 'BusFault_Handler', 'UsageFault_Handler'):
+        if name not in strong or elf.symbol(name) != target:
+            raise ValueError(f'Fault profile lacks a strong {name} owner')
+    source = {'path': 'fault_profile.c'}
+    record, region = linked_object(elf, 's_record', 'fault record', writable=True,
+                                   local=True, source=source)
+    stack, _ = linked_object(elf, 's_emergency_stack', 'fault stack', writable=True,
+                             local=True, source=source)
+    pointer, const_section = linked_object(elf, 'nx_fault_m4_emergency_stack_top', 'fault stack top')
+    top, = object_words(elf, pointer, const_section)
+    if (record['size'] != 160 or region['name'] != '.nx_fault_noinit' or region['kind'] != 8
+            or record['value'] < 0x20000000 or record['value'] + record['size'] > elf.symbol('_sbss')
+            or stack['size'] != 1024 or top % 8 or top != stack['value'] + stack['size']
+            or not elf.symbol('_sbss') <= stack['value'] < top <= elf.symbol('_ebss')
+            or elf.symbol('_ebss') > elf.symbol('__nx_msp_start')):
+        raise ValueError('Fault record or emergency stack leaves its reviewed SRAM range')
+    return {'record_bytes': record['size'], 'emergency_stack_bytes': stack['size']}
+
+
+def inspect(case, build, *, fault=False):
     from tools.evidence.common import file_identity
     from tools.measurement.elf import Elf32
     from tools.measurement.resources import validate_elf_configuration
@@ -39,8 +98,7 @@ def inspect(case, build):
     elf = Elf32(image.read_bytes())
     validate_elf_configuration(elf, resolved)
     vector, = [section for section in elf.sections if section['name'] == '.isr_vector']
-    if vector['size'] != (16 + case['external_irq_count']) * 4:
-        raise ValueError('The linked vendor vector extent differs from the selected device')
+    vector_evidence = audit_vectors(case, elf, vector, resolved['cortex_m_irq_vectors'])
     initial_sp, reset = struct.unpack_from('<II', elf.data, vector['offset'])
     if (initial_sp != 0x20000000 + case['linker_sram_bytes']
             or initial_sp != elf.symbol('__nx_msp_end') or reset != elf.entry):
@@ -49,8 +107,12 @@ def inspect(case, build):
         raise ValueError('The real linked MSP reservation differs')
     if elf.symbol('__nx_heap_end') != elf.symbol('__nx_heap_start'):
         raise ValueError('The minimal reference must not reserve a heap')
-    if not 0x08000000 <= (reset & ~1) < 0x08000000 + case['flash_bytes']:
-        raise ValueError('Reset is outside the exact Flash extent')
+    flash_origin = elf.symbol('__nx_flash_start')
+    flash_end = elf.symbol('__nx_flash_end')
+    if flash_origin != 0x08000000 or flash_end - flash_origin != case['code_flash_bytes']:
+        raise ValueError('The linked code Flash extent differs from the exact device')
+    if not flash_origin <= (reset & ~1) < flash_end:
+        raise ValueError('Reset is outside the linked code Flash extent')
     commands = json.loads((build / 'compile_commands.json').read_text())
     startup = [entry for entry in commands if Path(entry['file']).name == case['startup']]
     if len(startup) != 1:
@@ -78,7 +140,8 @@ def inspect(case, build):
     return {'part': case['part'], 'family': case['family'],
         'scope': 'gpio-pa4' if case['gpio'] else 'platform-only',
         'status': 'passed', 'initial_sp': initial_sp, 'reset_vector': reset,
-        'physical_flash_bytes': case['flash_bytes'],
+        'vector_table': vector_evidence, 'fault_capture': audit_fault(elf, fault),
+        'physical_flash_bytes': case['flash_bytes'], 'code_flash_bytes': flash_end - flash_origin,
         'physical_total_sram_bytes': case['sram_bytes'],
         'physical_linker_sram_bytes': case['linker_sram_bytes'],
         'artifacts': [file_identity(path) for path in artifacts],
@@ -87,11 +150,11 @@ def inspect(case, build):
         'metrics': budget['metrics'], 'physical_status': 'not_executed'}
 
 
-def build_case(case, output, environment, *, bss=0, rom=0, reject=False, toolchain=None):
+def build_case(case, output, environment, *, bss=0, rom=0, reject=False, toolchain=None, fault=False):
     from tools.evidence.common import file_identity
     output.mkdir(parents=True, exist_ok=False)
     memory = ({'static_ram_limit_bytes': case['linker_sram_bytes'],
-               'flash_load_limit_bytes': case['flash_bytes']} if bss or rom else {})
+               'flash_load_limit_bytes': case['code_flash_bytes']} if bss or rom else {})
     assembly = inputs(case, output / 'input', memory=memory)
     build = output / 'build'
     configure = ['cmake', '-S', str(HERE), '-B', str(build), '-G', 'Ninja',
@@ -99,6 +162,8 @@ def build_case(case, output, environment, *, bss=0, rom=0, reject=False, toolcha
         '-DCMAKE_TOOLCHAIN_FILE=' + str(toolchain or ROOT / 'cmake/toolchains/arm-gcc.cmake'),
         '-DNEXUS_SOURCE_ROOT=' + str(ROOT), '-DNEXUS_ASSEMBLY_FILE=' + str(assembly),
         '-DNEXUS_GD32_MATRIX_GPIO=' + ('ON' if case['gpio'] else 'OFF')]
+    if fault:
+        configure.append('-DNEXUS_GD32_MATRIX_FAULT=ON')
     for kind, size in [('BSS', bss), ('ROM', rom)]:
         if size:
             configure.append(f'-DNEXUS_GD32_MATRIX_{kind}_BYTES={size}')
@@ -118,12 +183,14 @@ def build_case(case, output, environment, *, bss=0, rom=0, reject=False, toolcha
             'build_command': file_identity(output / 'build.command.json')}
     if linked.returncode:
         raise ValueError('Build failed; see ' + str(output / 'build.command.json'))
-    return inspect(case, build)
+    return inspect(case, build, fault=fault)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--fault', action='store_true',
+                        help='select the M4 exception owner and its dedicated SRAM profile')
     parser.add_argument('--part', action='append', default=[],
                         help='explicit development subset; default builds all 104')
     parser.add_argument('--package', choices=('gd32f403', 'gd32f4xx'),
@@ -154,7 +221,7 @@ def main():
     report = {'schema_version': 1, 'kind': 'gd32_family_compile_matrix',
         'status': 'running', 'scope': ('selected-development' if args.part else
                   'package:' + args.package if args.package else 'all-104'),
-        'toolchain': file_identity(args.toolchain),
+        'toolchain': file_identity(args.toolchain), 'fault_capture_selected': args.fault,
         'source_before': observe_git_source(ROOT), 'images': [], 'failures': [],
         'cross_density_controls': [], 'qualification': False,
         'physical_status': 'not_executed'}
@@ -164,23 +231,25 @@ def main():
     save()
     for index, case in enumerate(selected, 1):
         try:
-            image = build_case(case, output / case['part'], environment, toolchain=args.toolchain)
+            image = build_case(case, output / case['part'], environment, toolchain=args.toolchain, fault=args.fault)
             report['images'].append(image)
             print(f'[{index}/{len(selected)}] {case["part"]}: linked and inspected', flush=True)
         except Exception as error:
             report['failures'].append({'part': case['part'], 'error': str(error)})
             print(f'[{index}/{len(selected)}] {case["part"]}: {error}', flush=True)
         save()
-    if not args.part and args.package in (None, 'gd32f403'):
+    if not args.part:
         by_part = {row['part']: row for row in rows}
         controls = [('ram-large', 'GD32F403CCT7', 81920, 0, False),
                     ('ram-small', 'GD32F403CCT6', 81920, 0, True),
-                    ('flash-large', 'GD32F403CET6', 0, 307200, False),
-                    ('flash-small', 'GD32F403CCT6', 0, 307200, True)]
+                    ('code-small-f403', 'GD32F403CET6', 0, 307200, True),
+                    ('code-large', 'GD32F470ZIT6', 0, 307200, False),
+                    ('code-small', 'GD32F450ZIT6', 0, 307200, True)]
+        controls = [control for control in controls if control[1] in by_part]
         for name, part, bss, rom, reject in controls:
             try:
                 value = build_case(by_part[part], output / 'controls' / name,
-                    environment, bss=bss, rom=rom, reject=reject, toolchain=args.toolchain)
+                    environment, bss=bss, rom=rom, reject=reject, toolchain=args.toolchain, fault=args.fault)
                 report['cross_density_controls'].append({'name': name, **value})
             except Exception as error:
                 report['failures'].append({'control': name, 'part': part, 'error': str(error)})

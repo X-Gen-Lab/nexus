@@ -76,7 +76,7 @@ def classes(result):
     records = [(kind, "port", [item for item in result.controllers
                               if controller_class(item) == kind])
                for kind in KINDS if kind != "mdio"]
-    for kind in ("uart_word", "spi_dma_transaction", "spi_frames", "pin_state",
+    for kind in ("uart_word", "spi_dma_transaction", "spi_frames", "spi_multiline", "pin_state",
                  "pwm_adc_loop", "power_stage"):
         instances = [item for item in result.controllers
                      if controller_class(item) == kind]
@@ -133,6 +133,24 @@ def _dac_tx_factory(result):
                        f'            return &s_nx_dac_tx_{name};']
     source += ['        default:', '            return NULL;', '    }', '}']
     return header, source
+
+
+def _eth_counters_factory(result):
+    """Publish the optional counter view under its already selected MAC ID."""
+    instances = [item for item in result.controllers
+                 if item.kind == "eth" and item.mode == "raw-rmii-msc"]
+    if not instances:
+        return [], []
+    header = ['#include "nexus/io/eth_counters.h"',
+              r'/** \brief Pure optional hardware counter lookup for the same MAC. */',
+              'const nx_eth_counters_port_t* nx_factory_eth_counters(nx_eth_id_t id);']
+    source = ['const nx_eth_counters_port_t* nx_factory_eth_counters(nx_eth_id_t id) {',
+              '    switch (id) {']
+    for item in instances:
+        name = symbol(item.id)
+        source += [f'        case NX_ETH_ID_{name.upper()}:',
+                   f'            return &s_nx_eth_counters_{name};']
+    return header, source + ['        default:', '            return NULL;', '    }', '}']
 
 
 def _flash_maintenance_factory(result):
@@ -386,6 +404,9 @@ def emit(result):
     dac_header, dac_source = _dac_tx_factory(result)
     header.extend(dac_header)
     source.extend(dac_source)
+    counter_header, counter_source = _eth_counters_factory(result)
+    header.extend(counter_header)
+    source.extend(counter_source)
     flash_header, flash_source = _flash_maintenance_factory(result)
     header.extend(flash_header)
     source.extend(flash_source)
@@ -473,6 +494,12 @@ def emit_strong(result):
             'static inline const nx_dac_tx_port_t*',
             'nx_factory_dac_tx_ref(nx_dac_ref_t id) {',
             '    return nx_factory_dac_tx(id.value);', '}']
+    if any(item.kind == "eth" and item.mode == "raw-rmii-msc"
+           for item in result.controllers):
+        header += [r'/** \brief Read-only counter view of this Ethernet controller. */',
+                   'static inline const nx_eth_counters_port_t*',
+                   'nx_factory_eth_counters_ref(nx_eth_ref_t id) {',
+                   '    return nx_factory_eth_counters(id.value);', '}']
     if any(item.kind == "flash" for item in result.controllers):
         header += [
             r'/** \brief Pure optional physical maintenance lookup. */',
@@ -523,7 +550,7 @@ def emit_smbus(result):
                 not 0x08 <= item.options.address <= 0x77):
             continue
         shape = mode_traits("i2c", controllers[item.controller].mode)
-        if shape.irq and not (shape.write_only or shape.read_only):
+        if (shape.irq or controllers[item.controller].mode == "smbus-host-poll") and not (shape.write_only or shape.read_only):
             selected.append(item)
     header = ["/**", " * \\file            nexus_smbus_factory.h",
         " * \\brief           Optional packet PEC bindings on existing I2C IDs.",
@@ -532,7 +559,7 @@ def emit_smbus(result):
         '#include "nexus_factory_strong.h"',
         '#include "nexus/components/smbus.h"',
         '#ifdef __cplusplus', 'extern "C" {', '#endif',
-        '/** \\brief Pure lookup; NULL for polling, write-only, ten-bit or invalid IDs.',
+        '/** \\brief Pure lookup; NULL for ordinary polling, one-way, ten-bit or invalid IDs.',
         ' * \\note Static borrowed metadata; no hardware access or initialization.',
         ' *       Faces and binding remain live through adapter stop. Addresses',
         ' *       derive from the same selected endpoint, without rediscovery.',

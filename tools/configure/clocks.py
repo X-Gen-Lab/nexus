@@ -3,11 +3,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from tools.configure.providers.common import fail, integer
+from tools.configure.providers.common import canonical_relative_path, fail, integer
 from tools.configure.validation import identity, obj, unique
 
 
-_FIXED_DOMAINS = ("core", "apb1", "apb2", "apb1_timer", "apb2_timer", "pll48")
+_FIXED_DOMAINS = ("core", "apb1", "apb2", "apb1_timer", "apb2_timer", "pll48", "pixel")
 
 
 def clock_parameters_schema(record):
@@ -73,10 +73,11 @@ class FixedProfilePolicy:
     """Named paths implemented by System, with explicit nominal frequencies."""
 
     reviews: Mapping
+    scopes: Mapping
 
     @classmethod
     def from_validated(cls, value):
-        obj(value, {"model", "reviews"}, context="Fixed clock policy")
+        obj(value, {"model", "reviews"}, {"scopes"}, "Fixed clock policy")
         reviews = value["reviews"]
         if not isinstance(reviews, Mapping) or not reviews:
             fail("Fixed clock policy requires named device reviews")
@@ -88,7 +89,71 @@ class FixedProfilePolicy:
             names = tuple(identity(profile, "Fixed clock profile") for profile in profiles)
             unique(names, "Fixed clock review")
             validated[name] = names
-        return cls(MappingProxyType(validated))
+        known = {name for names in validated.values() for name in names}
+        scopes = value.get("scopes", {})
+        if not isinstance(scopes, Mapping) or set(scopes) - known:
+            fail("Unknown fixed clock execution scope")
+        immutable = {}
+        for name, scope in scopes.items():
+            obj(scope, {"parts", "boards", "backends"}, {"code_flash_bytes"},
+                context="Fixed clock execution scope")
+            row = {}
+            for field in ("parts", "backends"):
+                values = scope[field]
+                if not isinstance(values, (tuple, list)) or not values:
+                    fail("Fixed clock execution scope requires explicit " + field)
+                for item in values:
+                    identity(item, "Fixed clock scope " + field)
+                unique(values, "Fixed clock scope " + field)
+                row[field] = frozenset(values)
+            boards = scope["boards"]
+            if not isinstance(boards, Mapping) or not boards:
+                fail("Fixed clock execution scope requires explicit Board modes")
+            reviewed = {}
+            for board, declaration in boards.items():
+                identity(board, "Fixed clock Board")
+                obj(declaration, {"package", "routes"}, context="Fixed clock Board")
+                package = canonical_relative_path(declaration["package"], "Fixed clock Board package")
+                routes = declaration["routes"]
+                if not isinstance(routes, Mapping) or not routes:
+                    fail("Fixed clock Board requires explicit routes")
+                allowed = set()
+                for route, entries in routes.items():
+                    identity(route, "Fixed clock route")
+                    if not isinstance(entries, (list, tuple)) or not entries:
+                        fail("Fixed clock route requires an explicit mode list")
+                    for entry in entries:
+                        if not isinstance(entry, str) or entry.count(":") != 1:
+                            fail("Fixed clock scope requires kind:mode")
+                        for segment in entry.split(":"):
+                            identity(segment, "Fixed clock mode")
+                        allowed.add((route, entry))
+                    unique(entries, "Fixed clock route modes")
+                reviewed[board] = (package, frozenset(allowed))
+            row["boards"] = MappingProxyType(reviewed)
+            if "code_flash_bytes" in scope:
+                row["code_flash_bytes"] = integer(scope["code_flash_bytes"], 1,
+                                                  context="Fixed clock code Flash bytes")
+            immutable[name] = MappingProxyType(row)
+        return cls(MappingProxyType(validated), MappingProxyType(immutable))
+
+    def validate_scope(self, profile, *, assembly, board, package, root, part, controllers,
+                       layout, origin, budget):
+        scope = self.scopes.get(profile)
+        if scope is None:
+            return
+        load = budget.flash_load_limit_bytes
+        if load is None:
+            load = layout.size - budget.image_prefix_bytes - budget.image_suffix_bytes
+        end = layout.origin - origin + budget.image_prefix_bytes + load
+        reviewed = scope["boards"].get(board)
+        if (reviewed is None or package.resolve() != (root / reviewed[0]).resolve() or
+                part not in scope["parts"] or
+                assembly.backend not in scope["backends"] or assembly.power is not None or
+                ("code_flash_bytes" in scope and end > scope["code_flash_bytes"]) or
+                any((item.route, f"{item.kind}:{item.mode}") not in reviewed[1]
+                    for item in controllers)):
+            fail("Assembly outside reviewed fixed clock execution scope")
 
     normalize = staticmethod(normalize)
 

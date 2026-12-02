@@ -28,6 +28,10 @@ def _names(values, label):
         fail("External memory " + label + " requires distinct names")
 
 
+def _first_nand_bank(hardware):
+    return min(int(key) for key in hardware["nand_chip_selects"])
+
+
 def _controller(value, *, pinmux):
     common = {"ip", "modes", "max_hclk_hz", "contexts"}
     ip = value.get("ip") if isinstance(value, Mapping) else None
@@ -43,13 +47,17 @@ def _controller(value, *, pinmux):
             fail("Banked IP requires an explicit signal prefix")
         _fields(value["chip_selects"], {"1", "2", "3", "4"})
         _names(tuple(value["chip_selects"].values()), "chip select signals")
-        _fields(value["nand_chip_selects"], {"2", "3"})
+        if not isinstance(value["nand_chip_selects"], Mapping) or set(value["nand_chip_selects"]) not in ({"1", "2"}, {"2", "3"}):
+            fail("NAND requires two contiguous physical bank numbers")
         _names(tuple(value["nand_chip_selects"].values()), "NAND chip select signals")
         _names(value["nand_latches"], "NAND latch signals")
         for name in ("max_burst_hz", "window_origin", "bank_stride", "nand_origin",
                      "nand_stride", "nand_window_bytes"):
             integer(value[name], 1, 0xffffffff, "External memory " + name)
     elif ip == "sdram-v1":
+        _fields(value, common | {"alternate"}, {"max_row_bits"})
+        integer(value.get("max_row_bits", 12), 11, 13, "SDRAM controller row limit")
+    elif ip == "serial-psram-window-v1":
         _fields(value, common | {"alternate"})
     elif ip == "serial-nor-v1":
         _fields(value, common)
@@ -61,6 +69,7 @@ def _controller(value, *, pinmux):
     _names(value["modes"], "controller modes")
     modes = {"async-banked-v1": {"async16", "external-memory"},
              "sdram-v1": {"sdram-controller"},
+             "serial-psram-window-v1": {"sqpi-psram"},
              "serial-nor-v1": {"qspi-indirect-sdr", "qspi-indirect-dma"}}[ip]
     if set(value["modes"]) - modes:
         fail("External controller mode has no reviewed IP policy")
@@ -78,16 +87,39 @@ def _endpoint(value, controllers):
         "parallel16": {"bank", "command_address", "data_address"},
         "psram": set(), "nor-cfi": set(), "raw-nand": {"bank"},
         "sdram": {"address"},
+        "serial-psram": {"address", "bytes", "functions", "fixed_parameters"},
         "serial-nor-read": {"part", "max_read_hz", "cs_high_ns", "functions"},
     }
     protocol = value.get("protocol") if isinstance(value, Mapping) else None
     if protocol not in protocols:
         fail("External endpoint protocol has no reviewed policy")
     _fields(value, common | protocols[protocol],
-            {"extra_functions", "fixed_options"} if protocol == "raw-nand" else ())
+            {"raw-nand": {"extra_functions", "fixed_options"},
+             "sdram": {"bank", "fixed_parameters"}, "fixed-window": {"timing"}}.get(protocol, ()))
+    if protocol == "sdram":
+        integer(value.get("bank", 1), 0, 2, "SDRAM bank")
+        if "fixed_parameters" in value:
+            hardware = controllers.get(value["controller"], {})
+            hclk = hardware.get("max_hclk_hz", 0)
+            sdram.validate(value["fixed_parameters"], hclk_hz=hclk, max_hclk_hz=hclk,
+                           max_row_bits=hardware.get("max_row_bits", 12))
+    if protocol == "serial-psram":
+        _names(value["functions"], "serial PSRAM functions")
+        if len(value["functions"]) != 6:
+            fail("Serial PSRAM requires clock, chip select and four data pads")
+        plan = value["fixed_parameters"]
+        _fields(plan, {"part", "max_sck_hz", "powerup_us", "reset_ns", "page_bytes",
+                       "max_cs_low_us", "cs_high_ns"})
+        if not isinstance(plan["part"], str) or not plan["part"]:
+            fail("Serial PSRAM requires one exact fitted part")
+        for name in set(plan) - {"part"}:
+            integer(plan[name], 1, 0xffffffff, "Serial PSRAM " + name)
+    if "timing" in value:
+        parallel_memory.validate_timing(value["timing"])
     if value["controller"] not in controllers:
         fail("External endpoint references an undeclared controller")
-    expected = ("sdram-v1" if protocol == "sdram" else
+    expected = ("serial-psram-window-v1" if protocol == "serial-psram" else
+                "sdram-v1" if protocol == "sdram" else
                 "serial-nor-v1" if protocol == "serial-nor-read" else "async-banked-v1")
     if controllers[value["controller"]]["ip"] != expected:
         fail("External endpoint protocol differs from its controller IP")
@@ -97,8 +129,9 @@ def _endpoint(value, controllers):
         "parallel16": ({"parallel16"}, {"8080-16"}),
         "psram": ({"memory_window"}, {"psram-window"}),
         "nor-cfi": ({"flash_async"}, {"nor-cfi"}),
-        "raw-nand": ({"nand"}, {"raw-page"}),
-        "sdram": ({"memory_window"}, {"cpu-window", "graphics-owned"}),
+        "raw-nand": ({"nand"}, {"raw-page", "raw-read-page"}),
+        "serial-psram": ({"memory_window"}, {"cpu-window"}),
+        "sdram": ({"memory_window"}, {"cpu-window", "graphics-owned", "cpu-graphics-exclusive"}),
         "serial-nor-read": ({"flash_async", "mapped_storage"},
                             {"nor-indirect", "nor-indirect-quad-read", "nor-mapped-cpu"}),
     }[protocol]
@@ -112,7 +145,7 @@ def _endpoint(value, controllers):
     for name in ("address", "bytes", "command_address", "data_address", "max_read_hz", "cs_high_ns"):
         if name in value:
             integer(value[name], 1, 0xffffffff, "External endpoint " + name)
-    if "bank" in value:
+    if "bank" in value and protocol != "sdram":
         integer(value["bank"], 1, 4, "External endpoint bank")
     if protocol in {"fixed-window", "parallel16"}:
         hardware = controllers[value["controller"]]
@@ -122,7 +155,7 @@ def _endpoint(value, controllers):
             fail("External endpoint window contradicts its physical bank")
         if protocol == "parallel16" and not origin <= value["data_address"] < origin + hardware["bank_stride"]:
             fail("Parallel data address escapes its physical bank")
-    if protocol == "raw-nand" and value["bank"] not in {2, 3}:
+    if protocol == "raw-nand" and (str(value["bank"]) not in controllers[value["controller"]]["nand_chip_selects"] or len(value["modes"]) != 1):
         fail("Raw NAND requires one reviewed NAND bank")
     if "extra_functions" in value:
         _names(value["extra_functions"], "raw NAND auxiliary pad functions")
@@ -132,7 +165,7 @@ def _endpoint(value, controllers):
         hardware = controllers[value["controller"]]
         parallel_memory.validate_parameters(
             fixed["parameters"], True, hclk_hz=hardware["max_hclk_hz"],
-            max_burst_hz=hardware["max_burst_hz"])
+            max_burst_hz=hardware["max_burst_hz"], nand_first=_first_nand_bank(hardware))
         parallel_memory.validate_protocol(fixed, "nand", fixed["parameters"])
         integer(fixed["ready_delay_us"], 1, 1000000, "NAND busy assertion bound")
     if protocol == "serial-nor-read":
@@ -141,25 +174,68 @@ def _endpoint(value, controllers):
         _names(value["functions"], "serial NOR functions")
 
 
+def _rgb_roles(bits):
+    roles = {"hsync", "vsync", "clk", "de"}
+    for channel, count in zip("rgb", bits):
+        roles.update(channel + str(index) for index in range(8 - count, 8))
+    return roles
+
+
 def _graphics(value, controllers, *, pinmux):
-    _fields(value, {"display_controller", "image_controller", "image_route",
-        "display_routes", "alternate", "max_pixel_hz", "clock_path", "memory_producers"})
+    display = {"display_controller", "display_routes", "alternate", "max_pixel_hz", "clock_path"}
+    image = {"image_controller", "image_route"}
+    _fields(value, {"memory_producers"}, display | image | {"image_modes", "alternate_overrides", "fixed_display"})
+    if not (display <= value.keys() or image <= value.keys()):
+        fail("Graphics requires an explicitly selected display or image engine")
+    for fields in (display, image):
+        if fields & value.keys() and not fields <= value.keys():
+            fail("Incomplete graphics engine facts")
     for key in ("display_controller", "image_controller", "image_route"):
-        if not isinstance(value[key], str) or not value[key]:
+        if key in value and (not isinstance(value[key], str) or not value[key]):
             fail("Graphics requires explicit controller and route identities")
-    pinmux.validate(value["alternate"], "Graphics alternate")
-    integer(value["max_pixel_hz"], 1, 0xffffffff, "Graphics pixel clock limit")
-    _names(value["clock_path"], "pixel clock path")
-    if not isinstance(value["display_routes"], Mapping) or not value["display_routes"]:
-        fail("Graphics requires explicit reviewed wire profiles")
-    for bits in value["display_routes"].values():
-        if (not isinstance(bits, (tuple, list)) or len(bits) != 3 or
-                any(type(item) is not int or not 1 <= item <= 8 for item in bits)):
-            fail("Graphics RGB route requires explicit three channel widths")
+    if "image_modes" in value:
+        _names(value["image_modes"], "image modes")
+        if "image_controller" not in value or set(value["image_modes"]) - {"irq-blit", "polled-fill-copy", "polled-compose", "polled-indexed-l8"}:
+            fail("Unknown graphics image mode")
+    if {"alternate_overrides", "fixed_display"} & value.keys() and "display_routes" not in value:
+        fail("Graphics alternates require display routes")
+    if "display_controller" in value:
+        pinmux.validate(value["alternate"], "Graphics alternate")
+        integer(value["max_pixel_hz"], 1, 0xffffffff, "Graphics pixel clock limit")
+        _names(value["clock_path"], "pixel clock path")
+        routes = value["display_routes"]
+        overrides = value.get("alternate_overrides", {})
+        if not isinstance(routes, Mapping) or not routes:
+            fail("Graphics requires explicit reviewed wire profiles")
+        if not isinstance(overrides, Mapping) or set(overrides) - routes.keys():
+            fail("Graphics alternate overrides require reviewed display routes")
+        fixed = value.get("fixed_display", {})
+        if not isinstance(fixed, Mapping) or set(fixed) - routes.keys():
+            fail("Fixed display profiles require reviewed routes")
+        for profile in fixed.values():
+            _fields(profile, {"timing", "layers", "memory_window_required", "drain_us"})
+            integer(profile["drain_us"], 1, (1 << 64) - 2, "Fixed display retirement budget")
+            if type(profile["memory_window_required"]) is not bool:
+                fail("Fixed display requires an explicit memory selection policy")
+            graphics.validate_timing(profile["timing"])
+            graphics.validate_layers(profile["layers"], profile["timing"])
+        for name, bits in routes.items():
+            if (not isinstance(bits, (tuple, list)) or len(bits) != 3 or
+                    any(type(item) is not int or not 1 <= item <= 8 for item in bits)):
+                fail("Graphics RGB route requires explicit three channel widths")
+            signals = overrides.get(name, {})
+            if not isinstance(signals, Mapping) or set(signals) - _rgb_roles(bits):
+                fail("Graphics alternate overrides require exact routed signal roles")
+            for alternate in signals.values():
+                pinmux.validate(alternate, "Graphics signal alternate")
     if not isinstance(value["memory_producers"], (list, tuple)):
         fail("Graphics memory producers require explicit records")
     for producer in value["memory_producers"]:
-        _fields(producer, {"controller", "mode", "endpoint_mode"})
+        _fields(producer, {"controller", "mode", "endpoint_mode"}, {"consumers"})
+        kinds = producer.get("consumers", ("display", "image"))
+        _names(kinds, "graphics memory consumers")
+        if set(kinds) - {"display", "image"}:
+            fail("Graphics memory producers require reviewed consumer kinds")
         controller = controllers.get(producer["controller"])
         if controller is None or producer["mode"] not in controller["modes"]:
             fail("Graphics producer differs from a declared memory controller")
@@ -262,10 +338,10 @@ class ExternalBusPolicy:
             fail("External endpoint differs from its reviewed package route")
         if "alternate" in hardware and any(pin["af"] != hardware["alternate"] for pin in route["pins"]):
             fail("External endpoint alternate differs from its reviewed IP")
-        if profile["protocol"] == "serial-nor-read":
+        if profile["protocol"] in {"serial-psram", "serial-nor-read"}:
             actual = [pin["function"] for pin in route["pins"]]
             if len(actual) != len(profile["functions"]) or set(actual) != set(profile["functions"]):
-                fail("QSPI requires the exact functions of its selected read profile")
+                fail("Serial memory requires the exact functions of its selected profile")
         return binding, route, profile, hardware
 
     @staticmethod
@@ -310,16 +386,19 @@ class ExternalBusPolicy:
                 fail("Legacy SRAM/LCD rejects generic parameters")
             parallel_memory.validate_timing(device["read_timing"])
             parallel_memory.validate_timing(device["write_timing"])
+            if "timing" in profile and any(device[key] != profile["timing"]
+                    for key in ("read_timing", "write_timing")):
+                fail("External SRAM timing differs from the reviewed device and clock")
             for name in ("address", "bytes", "command_address", "data_address"):
                 if name in profile:
                     device[name] = profile[name]
             suffix = "bank" + str(profile["bank"])
         elif protocol in {"psram", "nor-cfi", "raw-nand"}:
-            device["mode"] = {"psram": "psram-window", "nor-cfi": "nor-cfi", "raw-nand": "raw-page"}[protocol]
+            device["mode"] = {"psram": "psram-window", "nor-cfi": "nor-cfi", "raw-nand": profile["modes"][0]}[protocol]
             p = device.get("parameters")
             nand = protocol == "raw-nand"
             parallel_memory.validate_parameters(p, nand, hclk_hz=hclk,
-                                                max_burst_hz=hardware["max_burst_hz"])
+                                                max_burst_hz=hardware["max_burst_hz"], nand_first=_first_nand_bank(hardware))
             self._bank_pins(authored_kind, p, route, hardware, profile)
             parallel_memory.validate_protocol(device, authored_kind, p)
             if nand:
@@ -329,7 +408,7 @@ class ExternalBusPolicy:
                        profile.get("fixed_options", {}).items()):
                     fail("NAND options differ from the exact reviewed device")
                 integer(device["ready_delay_us"], 1, 1000000, "NAND busy assertion bound")
-                device.update(address=hardware["nand_origin"] + (p["bank"] - 2) * hardware["nand_stride"],
+                device.update(address=hardware["nand_origin"] + (p["bank"] - _first_nand_bank(hardware)) * hardware["nand_stride"],
                               bytes=hardware["nand_window_bytes"])
             else:
                 parallel_memory.validate_timing(device["read_timing"])
@@ -344,12 +423,25 @@ class ExternalBusPolicy:
             cs = next(pin["pin"] for pin in route["pins"] if pin["function"] == signal)
             claim("ip:" + controller["controller"] + "/cs-" + cs,
                   device["id"], controller["mode"], route["id"])
+        elif protocol == "serial-psram":
+            if (set(device) != {"id", "controller", "driver", "binding", "mode", "parameters"} or
+                    device["parameters"] != profile["fixed_parameters"]):
+                fail("Serial PSRAM requires the reviewed part, reset and CE timing")
+            timing = device["parameters"]
+            divisor = (hclk + timing["max_sck_hz"] - 1) // timing["max_sck_hz"]
+            if not 2 <= divisor <= 16 or 96 * divisor * 1000000 >= hclk * timing["max_cs_low_us"]:
+                fail("Serial PSRAM ID command exceeds the clock or chip-enable bounds")
+            device.update(address=profile["address"], bytes=profile["bytes"], clock_divisor=divisor)
+            suffix = "bank0-region0"
         elif protocol == "sdram":
             if set(device) != {"id", "controller", "driver", "binding", "mode", "parameters"}:
                 fail("SDRAM requires one explicit parameter-based bank window")
-            sdram.validate(device["parameters"], hclk_hz=hclk, max_hclk_hz=hardware["max_hclk_hz"])
+            if "fixed_parameters" in profile and device["parameters"] != profile["fixed_parameters"]:
+                fail("SDRAM parameters differ from the reviewed fitted device and clock")
+            sdram.validate(device["parameters"], hclk_hz=hclk, max_hclk_hz=hardware["max_hclk_hz"],
+                           max_row_bits=hardware.get("max_row_bits", 12))
             device["address"] = profile["address"]
-            suffix = "bank1/data-window"
+            suffix = "bank" + str(profile.get("bank", 1)) + "/data-window"
         else:
             if set(device) != SERIAL_FLASH_FIELDS | {"id", "driver"}:
                 fail("QSPI requires one explicit indirect Flash endpoint")
@@ -489,28 +581,37 @@ class ExternalBusPolicy:
         if not facts:
             fail("Selected package has no graphics IP policy")
         integer(selection.get("drain_us"), 1, (1 << 64) - 2, "Graphics finite drain_us")
-        if "irq_priority" not in selection:
+        polled = route["kind"] == "image" and selection["mode"] in {"polled-fill-copy", "polled-compose", "polled-indexed-l8"}
+        if polled and "irq_priority" in selection:
+            fail("Polled image mode cannot borrow an interrupt")
+        if not polled and "irq_priority" not in selection:
             fail("Graphics requires an explicit IRQ policy")
         if "memory_window" in selection and (not isinstance(selection["memory_window"], str) or not selection["memory_window"]):
             fail("Graphics memory_window requires one selected endpoint ID")
         if route["kind"] == "image":
-            if (selection["mode"] != "irq-blit" or route["controller"] != facts["image_controller"] or
+            if (selection["mode"] not in facts.get("image_modes", ("irq-blit",)) or
+                    route["controller"] != facts.get("image_controller") or
                     route["pins"] or route["id"] != facts["image_route"]):
                 fail("Image engine requires its exact pinless memory route")
             return
-        bits = facts["display_routes"].get(route["id"])
+        bits = facts.get("display_routes", {}).get(route["id"])
         if (route["kind"] != "display" or selection["mode"] != "rgb-scanout" or
-                route["controller"] != facts["display_controller"] or bits is None):
+                route["controller"] != facts.get("display_controller") or bits is None):
             fail("Display requires a reviewed RGB wire route")
-        roles = {"hsync", "vsync", "clk", "de"}
-        for channel, count in zip("rgb", bits):
-            roles.update(channel + str(index) for index in range(8 - count, 8))
+        roles = _rgb_roles(bits)
+        alternates = facts.get("alternate_overrides", {}).get(route["id"], {})
         actual = [(pin["function"], pin["af"]) for pin in route["pins"]]
         if (len(actual) != len(roles) or {name for name, _ in actual} != roles or
-                any(af != facts["alternate"] for _, af in actual)):
+                any(af != alternates.get(name, facts["alternate"]) for name, af in actual)):
             fail("Display route differs from reviewed color/control roles")
         if "timing" not in selection or "layers" not in selection:
             fail("Display requires explicit timing and physical layers")
+        fixed = facts.get("fixed_display", {}).get(route["id"])
+        if fixed is not None and (freeze(selection["timing"]) != fixed["timing"] or
+                freeze(selection["layers"]) != fixed["layers"] or
+                selection["drain_us"] != fixed["drain_us"] or
+                (fixed["memory_window_required"] and "memory_window" not in selection)):
+            fail("Display selections differ from the fitted panel and memory profile")
         graphics.validate_timing(selection["timing"])
         graphics.validate_layers(selection["layers"], selection["timing"])
 
@@ -535,14 +636,15 @@ class ExternalBusPolicy:
             endpoint = windows.get(endpoint_id)
             owner = owners.get(endpoint["controller"]) if endpoint is not None else None
             if (endpoint is None or endpoint["driver"] != "memory_window-endpoint" or owner is None or
-                    not any(owner.get("controller") == producer["controller"] and
+                    not any(item["kind"] in producer.get("consumers", ("display", "image")) and
+                        owner.get("controller") == producer["controller"] and
                         owner.get("mode") == producer["mode"] and endpoint["mode"] == producer["endpoint_mode"]
                         for producer in self.graphics.get("memory_producers", ()))):
                 fail("Graphics memory_window requires a selected graphics-owned SDRAM endpoint")
             dependencies[item["id"]] = owner["id"]
             used.add(endpoint_id)
         for endpoint in endpoints:
-            if (endpoint["driver"] == "memory_window-endpoint" and endpoint.get("mode") == "graphics-owned" and endpoint["id"] not in used):
+            if (endpoint["driver"] == "memory_window-endpoint" and endpoint.get("mode") in {"graphics-owned", "cpu-graphics-exclusive"} and endpoint["id"] not in used):
                 fail("graphics-owned SDRAM requires an explicit graphics consumer")
         emitted, ordered = set(), []
         for item in controllers:

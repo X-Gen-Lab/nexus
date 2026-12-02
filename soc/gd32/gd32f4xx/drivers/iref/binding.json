@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "current_ref",
+      "mode": "microamp-step",
+      "implementation": "iref",
+      "headers": [
+        "drivers/iref/iref.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd_iref_t",
+        "ops": "nx_gd_iref_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_iref_prepare_low",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_iref_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "current_ref",
+      "mode": "eight-microamp-step",
+      "implementation": "iref",
+      "headers": [
+        "drivers/iref/iref.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd_iref_t",
+        "ops": "nx_gd_iref_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_iref_prepare_high",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_iref_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

@@ -107,6 +107,7 @@ def controller_class(item):
     """Physical controller and nominal public face have separate identities."""
     return ("pin_state" if item.kind == "gpio" and item.mode == "named-states" else
             "uart_word" if item.mode == "irq-words" else
+            "spi_multiline" if item.kind == "spi" and item.mode == "multiline-poll" else
             "spi_frames" if item.kind == "spi" and item.mode == "irq-frames" else
             item.interface_kind or item.kind)
 
@@ -143,8 +144,8 @@ def _format(item, provider, shape):
     fields = {}
     abort = "request" if shape.irq and kind != "adc" else "not_applicable"
     continuity, source = "not_applicable", "unknown"
-    if (kind in FORMAT_KINDS and
-            kind not in getattr(provider, "PUBLIC_FORMATS", ())):
+    formats = getattr(provider, "PUBLIC_FORMATS", ())
+    if kind in FORMAT_KINDS and kind not in formats and f"{kind}:{item.mode}" not in formats:
         fail("I/O traits require an explicit provider format review")
     if kind == "uart":
         frame = options.frame
@@ -325,6 +326,9 @@ def describe(item, endpoint=None, *, public_class=None):
         limits.update(unit="words", unit_bytes=width, buffer_alignment=width,
                       max_transfer_units="UINT16_MAX",
                       word_bits=(item.options.frames.word_bits,))
+    elif kind == "spi" and item.mode == "multiline-poll":
+        limits.update(max_transfer_units=256, max_segments="NX_SPI_MAX_SEGMENTS",
+                      max_segment_units=256, max_total_units=256)
     elif kind == "spi" and not shape.dma and not provider.MODEL:
         limits["max_transfer_units"] = 256
     elif kind == "i2c" and not provider.MODEL:

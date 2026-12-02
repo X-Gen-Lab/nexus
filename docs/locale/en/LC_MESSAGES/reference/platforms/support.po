@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 4c082e6214beab0152c20244170a33a5e6edd2163183e8e92d1e06865f238645\n"
+"X-Nexus-Source-SHA256: 423cc0d90493bbc44765c212a8b4ce0bcdc75e0ba749303b92a1574091607d7e\n"
 
 #: ../../../../../../docs/reference/platforms/support.md:9
 msgid "精确平台支持"
@@ -1256,12 +1256,12 @@ msgstr ""
 
 #: ../../../../workspace/nexus/docs/reference/platforms/support.md:11
 msgid ""
-"生产包包括 STM32F4、STM32F1、GD32F4xx 和 GD32F403。支持范围按精确料号、板卡和模式界定。GD32F470 梁山派的裸机参考使用 IRC16M、PD7 和 USART0。GD32F403 使用独立的厂商库和 IRC8M，GD32403Z-EVAL 的参考输出为 PF0。F403 的专属硅片勘误适用性仍待核实。两块板的实物验收状态均为 `not_executed`。"
+"生产包包括 STM32F4、STM32F1、GD32F4xx 和 GD32F403。支持范围按精确料号、板卡和模式界定。GD32F470 梁山派的裸机参考使用 IRC16M、PD7 和 USART0。GD32F403 使用独立的厂商库和 IRC8M，GD32403Z-EVAL 提供 PF0 输出和经 MAX3232 连接 COM0 的 USART0 双向中断装配，启用串口要求 JP5、JP6 均接 1–2。F403 的专属硅片勘误适用性仍待核实。两块板的实物验收状态均为 `not_executed`。"
 msgstr ""
 "Production packages include STM32F4, STM32F1, GD32F4xx and GD32F403. "
 "Support is defined per order code, board and mode. The bare-metal GD32F470 "
 "Liangshan reference uses IRC16M, PD7 and USART0. GD32F403 uses its own "
-"vendor library and IRC8M. PF0 is the reference output on GD32403Z-EVAL. "
+"vendor library and IRC8M. GD32403Z-EVAL provides PF0 output and a duplex USART0 interrupt assembly for COM0 through the MAX3232, with both JP5 and JP6 at 1–2. "
 "Device-specific errata applicability for F403 remains under review. Physical "
 "acceptance on both boards is currently `not_executed`."
 

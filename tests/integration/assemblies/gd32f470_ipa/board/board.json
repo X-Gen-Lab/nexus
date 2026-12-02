@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470zg-ipa-sram0-software",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "software-reference-v1",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "pixels",
+      "controller": "IPA",
+      "route": "ipa-internal"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Source-level SRAM0 memory coverage; no physical frame transfer has been measured."
+  ],
+  "provenance": []
+}

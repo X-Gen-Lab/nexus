@@ -19,6 +19,10 @@ target_include_directories(
 )
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")
 nexus_use_cmsis_core(nexus_gd32f403_gpio_test)
+target_compile_definitions(
+    nexus_gd32f403_gpio_test
+    PRIVATE NX_GD403_GPIO_PORT_MASK=132U
+)
 target_compile_options(
     nexus_gd32f403_gpio_test
     PRIVATE "-include${CMAKE_CURRENT_LIST_DIR}/gpio_model.h"

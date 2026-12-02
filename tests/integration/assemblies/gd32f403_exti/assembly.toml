@@ -1,0 +1,25 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 65536
+static_ram_limit_bytes = 16384
+
+[exti.first]
+binding = "first"
+mode = "edge-event"
+edge = "both"
+event_capacity = 4
+irq.priority = 5
+
+[exti.second]
+binding = "second"
+mode = "edge-event"
+edge = "both"
+event_capacity = 4
+irq.priority = 5

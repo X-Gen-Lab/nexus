@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: bf13ee80c4eda6e910004a56191088c78cd17bfb496374a1c6e5a7480d6fb5fb\n"
+"X-Nexus-Source-SHA256: 9378154247a56ac31f8bfd661d8374f12ff1c179cec13e0b51dfab83414cf60b\n"
 
 #: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:9
 msgid "SoC execution budgets"
@@ -369,12 +369,12 @@ msgstr ""
 #: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:65
 msgid ""
 "CAN/USB/Ethernet: "
-"`soc/stm32/common/bxcan/can_controller.c`, "
+"`io/private/bxcan/can_controller.c`, "
 "`usb_device_controller.c` and `eth_mac.c`; poll/drain limits and selected "
 "capacities are validated at cold admission. IRQ notification remains a hint,"
 " never a replacement for predicates."
 msgstr ""
-"CAN/USB/Ethernet：`soc/stm32/common/bxcan/can_controller.c`、`usb_device_controller.c`"
+"CAN/USB/Ethernet：`io/private/bxcan/can_controller.c`、`usb_device_controller.c`"
 " 与 `eth_mac.c`；轮询/排空上限和所选容量在冷态接纳时验证。IRQ 通知始终只是提示，不能替代谓词判断。"
 
 #: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:69

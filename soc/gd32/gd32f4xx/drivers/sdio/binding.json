@@ -1,0 +1,837 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "block",
+      "mode": "sdio-poll",
+      "implementation": "sdio",
+      "controllers": [
+        "SDIO"
+      ],
+      "headers": [
+        "drivers/sdio/sdio.h"
+      ],
+      "limits": {
+        "bus_width": [
+          1,
+          1
+        ],
+        "max_blocks": [
+          1,
+          32
+        ],
+        "poll_budget": [
+          128,
+          65535
+        ],
+        "stop_timeout_us": [
+          1,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_sdio_t",
+        "ops": "nx_gd32_sdio_ops",
+        "declarations": [
+          {
+            "role": "sd_config",
+            "type": "nx_gd32_sdio_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "poll_budget",
+                  {
+                    "source": "item.options.poll_budget"
+                  }
+                ],
+                [
+                  "stop_timeout_us",
+                  {
+                    "source": "item.options.stop_timeout_us"
+                  }
+                ],
+                [
+                  "max_blocks",
+                  {
+                    "source": "item.options.max_blocks"
+                  }
+                ],
+                [
+                  "bus_width",
+                  {
+                    "source": "item.options.bus_width"
+                  }
+                ],
+                [
+                  "writable",
+                  false
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_sdio_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "sd_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_sdio_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-poll-write",
+      "implementation": "sdio",
+      "controllers": [
+        "SDIO"
+      ],
+      "headers": [
+        "drivers/sdio/sdio.h"
+      ],
+      "limits": {
+        "bus_width": [
+          1,
+          1
+        ],
+        "max_blocks": [
+          1,
+          32
+        ],
+        "poll_budget": [
+          128,
+          65535
+        ],
+        "stop_timeout_us": [
+          1,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_sdio_t",
+        "ops": "nx_gd32_sdio_rw_ops",
+        "declarations": [
+          {
+            "role": "sd_config",
+            "type": "nx_gd32_sdio_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "poll_budget",
+                  {
+                    "source": "item.options.poll_budget"
+                  }
+                ],
+                [
+                  "stop_timeout_us",
+                  {
+                    "source": "item.options.stop_timeout_us"
+                  }
+                ],
+                [
+                  "max_blocks",
+                  {
+                    "source": "item.options.max_blocks"
+                  }
+                ],
+                [
+                  "bus_width",
+                  {
+                    "source": "item.options.bus_width"
+                  }
+                ],
+                [
+                  "writable",
+                  true
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_sdio_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "sd_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_sdio_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-poll-4bit",
+      "implementation": "sdio",
+      "controllers": [
+        "SDIO"
+      ],
+      "headers": [
+        "drivers/sdio/sdio.h"
+      ],
+      "limits": {
+        "bus_width": [
+          4,
+          4
+        ],
+        "max_blocks": [
+          1,
+          32
+        ],
+        "poll_budget": [
+          128,
+          65535
+        ],
+        "stop_timeout_us": [
+          1,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_sdio_t",
+        "ops": "nx_gd32_sdio_ops",
+        "declarations": [
+          {
+            "role": "sd_config",
+            "type": "nx_gd32_sdio_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "poll_budget",
+                  {
+                    "source": "item.options.poll_budget"
+                  }
+                ],
+                [
+                  "stop_timeout_us",
+                  {
+                    "source": "item.options.stop_timeout_us"
+                  }
+                ],
+                [
+                  "max_blocks",
+                  {
+                    "source": "item.options.max_blocks"
+                  }
+                ],
+                [
+                  "bus_width",
+                  {
+                    "source": "item.options.bus_width"
+                  }
+                ],
+                [
+                  "writable",
+                  false
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_sdio_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "sd_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_sdio_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-poll-4bit-write",
+      "implementation": "sdio",
+      "controllers": [
+        "SDIO"
+      ],
+      "headers": [
+        "drivers/sdio/sdio.h"
+      ],
+      "limits": {
+        "bus_width": [
+          4,
+          4
+        ],
+        "max_blocks": [
+          1,
+          32
+        ],
+        "poll_budget": [
+          128,
+          65535
+        ],
+        "stop_timeout_us": [
+          1,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_sdio_t",
+        "ops": "nx_gd32_sdio_rw_ops",
+        "declarations": [
+          {
+            "role": "sd_config",
+            "type": "nx_gd32_sdio_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "poll_budget",
+                  {
+                    "source": "item.options.poll_budget"
+                  }
+                ],
+                [
+                  "stop_timeout_us",
+                  {
+                    "source": "item.options.stop_timeout_us"
+                  }
+                ],
+                [
+                  "max_blocks",
+                  {
+                    "source": "item.options.max_blocks"
+                  }
+                ],
+                [
+                  "bus_width",
+                  {
+                    "source": "item.options.bus_width"
+                  }
+                ],
+                [
+                  "writable",
+                  true
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_sdio_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "sd_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_sdio_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-cmd52-poll",
+      "implementation": "sdio",
+      "controllers": [
+        "SDIO"
+      ],
+      "headers": [
+        "drivers/sdio/sdio_function.h"
+      ],
+      "limits": {
+        "bus_width": [
+          1,
+          1
+        ],
+        "max_blocks": [
+          1,
+          1
+        ],
+        "poll_budget": [
+          128,
+          65535
+        ],
+        "stop_timeout_us": [
+          1,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_sdio_function_t",
+        "ops": "nx_gd32_sdio_function_block_ops",
+        "declarations": [
+          {
+            "role": "sdio_config",
+            "type": "nx_gd32_sdio_function_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "host",
+                  {
+                    "record": [
+                      [
+                        "poll_budget",
+                        {
+                          "source": "item.options.poll_budget"
+                        }
+                      ],
+                      [
+                        "stop_timeout_us",
+                        {
+                          "source": "item.options.stop_timeout_us"
+                        }
+                      ],
+                      [
+                        "max_blocks",
+                        1
+                      ],
+                      [
+                        "bus_width",
+                        1
+                      ],
+                      [
+                        "writable",
+                        false
+                      ]
+                    ]
+                  }
+                ],
+                [
+                  "payload",
+                  null
+                ],
+                [
+                  "max_blocks",
+                  0
+                ],
+                [
+                  "max_unit_bytes",
+                  0
+                ],
+                [
+                  "write",
+                  false
+                ]
+              ]
+            }
+          },
+          {
+            "role": "sdio_io",
+            "type": "nx_sdio_io_port_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "ops",
+                  {
+                    "address": "nx_gd32_sdio_function_ops"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_sdio_function_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "sdio_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_sdio_function_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-cmd53-read-poll",
+      "implementation": "sdio",
+      "controllers": [
+        "SDIO"
+      ],
+      "headers": [
+        "drivers/sdio/sdio_function.h"
+      ],
+      "limits": {
+        "bus_width": [
+          1,
+          1
+        ],
+        "max_blocks": [
+          1,
+          1
+        ],
+        "poll_budget": [
+          128,
+          65535
+        ],
+        "stop_timeout_us": [
+          1,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_sdio_function_t",
+        "ops": "nx_gd32_sdio_function_payload_block_ops",
+        "declarations": [
+          {
+            "role": "sdio_payload",
+            "type": "nx_gd32_sdio_payload_t",
+            "const": false
+          },
+          {
+            "role": "sdio_config",
+            "type": "nx_gd32_sdio_function_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "host",
+                  {
+                    "record": [
+                      [
+                        "poll_budget",
+                        {
+                          "source": "item.options.poll_budget"
+                        }
+                      ],
+                      [
+                        "stop_timeout_us",
+                        {
+                          "source": "item.options.stop_timeout_us"
+                        }
+                      ],
+                      [
+                        "max_blocks",
+                        1
+                      ],
+                      [
+                        "bus_width",
+                        1
+                      ],
+                      [
+                        "writable",
+                        false
+                      ]
+                    ]
+                  }
+                ],
+                [
+                  "payload",
+                  {
+                    "ref": "sdio_payload",
+                    "as": "address"
+                  }
+                ],
+                [
+                  "max_blocks",
+                  1
+                ],
+                [
+                  "max_unit_bytes",
+                  512
+                ],
+                [
+                  "write",
+                  false
+                ]
+              ]
+            }
+          },
+          {
+            "role": "sdio_io",
+            "type": "nx_sdio_io_port_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "ops",
+                  {
+                    "address": "nx_gd32_sdio_function_payload_ops"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_sdio_function_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "sdio_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_sdio_function_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "mode": "sdio-cmd53-write-poll",
+      "implementation": "sdio",
+      "controllers": [
+        "SDIO"
+      ],
+      "headers": [
+        "drivers/sdio/sdio_function.h"
+      ],
+      "limits": {
+        "bus_width": [
+          1,
+          1
+        ],
+        "max_blocks": [
+          1,
+          1
+        ],
+        "poll_budget": [
+          128,
+          65535
+        ],
+        "stop_timeout_us": [
+          1,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_sdio_function_t",
+        "ops": "nx_gd32_sdio_function_payload_block_ops",
+        "declarations": [
+          {
+            "role": "sdio_payload",
+            "type": "nx_gd32_sdio_payload_t",
+            "const": false
+          },
+          {
+            "role": "sdio_config",
+            "type": "nx_gd32_sdio_function_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "host",
+                  {
+                    "record": [
+                      [
+                        "poll_budget",
+                        {
+                          "source": "item.options.poll_budget"
+                        }
+                      ],
+                      [
+                        "stop_timeout_us",
+                        {
+                          "source": "item.options.stop_timeout_us"
+                        }
+                      ],
+                      [
+                        "max_blocks",
+                        1
+                      ],
+                      [
+                        "bus_width",
+                        1
+                      ],
+                      [
+                        "writable",
+                        false
+                      ]
+                    ]
+                  }
+                ],
+                [
+                  "payload",
+                  {
+                    "ref": "sdio_payload",
+                    "as": "address"
+                  }
+                ],
+                [
+                  "max_blocks",
+                  1
+                ],
+                [
+                  "max_unit_bytes",
+                  32
+                ],
+                [
+                  "write",
+                  true
+                ]
+              ]
+            }
+          },
+          {
+            "role": "sdio_io",
+            "type": "nx_sdio_io_port_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "ops",
+                  {
+                    "address": "nx_gd32_sdio_function_payload_ops"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_sdio_function_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "sdio_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_sdio_function_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

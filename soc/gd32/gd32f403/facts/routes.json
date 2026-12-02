@@ -56,6 +56,347 @@
         "crc32-words"
       ],
       "source": "GD32F403xx Datasheet Rev3.5 Tables 2-1 to 2-4 and GD32F403 User Manual Rev3.3 Chapter 9 pp167-170, internal CRC over 32-bit words."
+    },
+    {
+      "id": "usart0-pa9-pa10",
+      "variants": [
+        "GD32F403ZET6"
+      ],
+      "controller": "USART0",
+      "kind": "uart",
+      "pins": [
+        {
+          "pin": "PA9",
+          "function": "tx",
+          "af": 0
+        },
+        {
+          "pin": "PA10",
+          "function": "rx",
+          "af": 0
+        }
+      ],
+      "modes": [
+        "irq-byte-event"
+      ],
+      "source": "GD32F403xx Datasheet Rev3.5 Table 2-5, LQFP144. GD32F403 User Manual Rev3.3 Section 8.4.6 p144 defines the reset, unremapped USART0 path."
+    },
+    {
+      "id": "fmc-read",
+      "variants": [
+        "GD32F403ZKT6",
+        "GD32F403ZIT6",
+        "GD32F403ZGT6",
+        "GD32F403ZET6",
+        "GD32F403ZCT6",
+        "GD32F403VKT6",
+        "GD32F403VIT6",
+        "GD32F403VGT6",
+        "GD32F403VET6",
+        "GD32F403VCT6",
+        "GD32F403VKH6",
+        "GD32F403VIH6",
+        "GD32F403VGH6",
+        "GD32F403VEH6",
+        "GD32F403VCH6",
+        "GD32F403RKT6",
+        "GD32F403RIT6",
+        "GD32F403RGT6",
+        "GD32F403RET6",
+        "GD32F403RCT6",
+        "GD32F403RCT7",
+        "GD32F403CGT6",
+        "GD32F403CET6",
+        "GD32F403CCT6",
+        "GD32F403CCT7"
+      ],
+      "controller": "FMC",
+      "kind": "flash",
+      "pins": [],
+      "modes": [
+        "read-only"
+      ],
+      "source": "GD32F403xx Datasheet Rev3.5 Tables 2-1 through 2-4, Table 4-23 p75; User Manual Rev3.3 Ch2 pp39-56, two page sizes, independent bank keys and status flags."
+    },
+    {
+      "id": "fmc-data",
+      "variants": [
+        "GD32F403ZKT6",
+        "GD32F403ZIT6",
+        "GD32F403ZGT6",
+        "GD32F403ZET6",
+        "GD32F403VKT6",
+        "GD32F403VIT6",
+        "GD32F403VGT6",
+        "GD32F403VET6",
+        "GD32F403VKH6",
+        "GD32F403VIH6",
+        "GD32F403VGH6",
+        "GD32F403VEH6",
+        "GD32F403RKT6",
+        "GD32F403RIT6",
+        "GD32F403RGT6",
+        "GD32F403RET6",
+        "GD32F403CGT6",
+        "GD32F403CET6"
+      ],
+      "controller": "FMC",
+      "kind": "flash",
+      "pins": [],
+      "modes": [
+        "poll-word"
+      ],
+      "source": "GD32F403xx Datasheet Rev3.5 Tables 2-1 through 2-4, Table 4-23 p75; User Manual Rev3.3 Ch2 pp39-56, two page sizes, independent bank keys and status flags."
+    },
+    {
+      "id": "i2c0-pb6-pb7",
+      "variants": [
+        "GD32F403ZET6"
+      ],
+      "controller": "I2C0",
+      "kind": "i2c",
+      "pins": [
+        {
+          "pin": "PB6",
+          "function": "scl",
+          "af": 0
+        },
+        {
+          "pin": "PB7",
+          "function": "sda",
+          "af": 0
+        }
+      ],
+      "modes": [
+        "poll-messages"
+      ],
+      "source": "GD32F403xx DS Rev3.5 Table 2-5 LQFP144 pins 136/137, UM Rev3.3 8.4 I2C0_REMAP=0 and Chapter 18."
+    },
+    {
+      "id": "adc0-pc0-in10",
+      "variants": [
+        "GD32F403ZET6"
+      ],
+      "controller": "ADC0",
+      "kind": "adc",
+      "pins": [
+        {
+          "pin": "PC0",
+          "function": "in10",
+          "af": 0
+        }
+      ],
+      "modes": [
+        "single-shot"
+      ],
+      "clock_profiles": [
+        "irc8"
+      ],
+      "required_options": {
+        "channels": [
+          10
+        ],
+        "sample_times": [
+          7
+        ],
+        "resolution_bits": 12,
+        "reference_mv": 3300
+      },
+      "source": "GD32F403xx DS Rev3.5 Table 2-5 LQFP144 pin 26 PC0 ADC012_IN10. UM Rev3.3 chapter 12: independent software trigger with one CK_ADC guard following EOC."
+    },
+    {
+      "id": "i2s1-pb12-pb13-pb15",
+      "variants": [
+        "GD32F403ZET6"
+      ],
+      "controller": "I2S1",
+      "kind": "audio",
+      "pins": [
+        {
+          "pin": "PB12",
+          "function": "ws",
+          "af": 0
+        },
+        {
+          "pin": "PB13",
+          "function": "ck",
+          "af": 0
+        },
+        {
+          "pin": "PB15",
+          "function": "sd",
+          "af": 0
+        }
+      ],
+      "modes": [
+        "master-tx-blocks"
+      ],
+      "mode_dma": {
+        "master-tx-blocks": [
+          "DMA0:channel4"
+        ]
+      },
+      "clock_profiles": [
+        "irc8"
+      ],
+      "source": "F403 DS Rev3.5 Table 2-5, UM Rev3.3 Chapters 10 and 19. SPI1/I2S1 transmitter shares DMA0 channel 4; external sink supplies its own master clock."
+    },
+    {
+      "id": "i2c0-smbus-pb5-pb6-pb7",
+      "variants": [
+        "GD32F403ZET6"
+      ],
+      "controller": "I2C0",
+      "kind": "i2c",
+      "pins": [
+        {
+          "pin": "PB6",
+          "function": "scl",
+          "af": 0
+        },
+        {
+          "pin": "PB7",
+          "function": "sda",
+          "af": 0
+        },
+        {
+          "pin": "PB5",
+          "function": "smba",
+          "af": 0
+        }
+      ],
+      "modes": [
+        "smbus-host-poll"
+      ],
+      "source": "GD32F403xx DS Rev3.5 Table 2-5 LQFP144 pins135/136/137. UM Rev3.3 Ch8 I2C0_REMAP=0, sections 18.3.10–12. External pull-ups on PB5 SMBA, PB6 SCL and PB7 SDA."
+    },
+    {
+      "id": "spi0-pa-quad",
+      "controller": "SPI0",
+      "kind": "spi",
+      "pins": [
+        {
+          "pin": "PA5",
+          "function": "sck",
+          "af": 0
+        },
+        {
+          "pin": "PA7",
+          "function": "io0",
+          "af": 0
+        },
+        {
+          "pin": "PA6",
+          "function": "io1",
+          "af": 0
+        },
+        {
+          "pin": "PA2",
+          "function": "io2",
+          "af": 0
+        },
+        {
+          "pin": "PA3",
+          "function": "io3",
+          "af": 0
+        },
+        {
+          "pin": "PA4",
+          "function": "cs",
+          "af": 0
+        }
+      ],
+      "modes": [
+        "multiline-poll"
+      ],
+      "variants": [
+        "GD32F403ZKT6",
+        "GD32F403ZIT6",
+        "GD32F403ZGT6",
+        "GD32F403ZET6",
+        "GD32F403ZCT6",
+        "GD32F403VKT6",
+        "GD32F403VIT6",
+        "GD32F403VGT6",
+        "GD32F403VET6",
+        "GD32F403VCT6",
+        "GD32F403VKH6",
+        "GD32F403VIH6",
+        "GD32F403VGH6",
+        "GD32F403VEH6",
+        "GD32F403VCH6",
+        "GD32F403RKT6",
+        "GD32F403RIT6",
+        "GD32F403RGT6",
+        "GD32F403RET6",
+        "GD32F403RCT6",
+        "GD32F403RCT7",
+        "GD32F403CGT6",
+        "GD32F403CET6",
+        "GD32F403CCT6",
+        "GD32F403CCT7"
+      ],
+      "clock_profiles": [
+        "irc8"
+      ],
+      "required_options": {
+        "max_hz": 1000000
+      },
+      "source": "GD32F403 UM Rev3.3 Table 8-9 p146 default SPI0 remap, Table 19-2 and SPI_QCTL section 19.5.10. DS Rev3.5 pin definition tables for each package."
     }
-  ]
+  ],
+  "gpio_pads": {
+    "modes": [
+      "input",
+      "output"
+    ],
+    "pinmux": {
+      "af": 0
+    },
+    "source": "GD32F403xx DS Rev3.5 package pin tables 2-5 through 2-9, RM Rev3.3 chapter 8 GPIO/AFIO. Each physical package admits its bonded default-function GPIOs; conditional PD0/PD1 oscillator remap is excluded on C/R packages.",
+    "exclude": [
+      {
+        "pins": [
+          "PA13",
+          "PA14",
+          "PA15",
+          "PB3",
+          "PB4"
+        ],
+        "reason": "Reset SWD/JTAG pins require a separate debug-port policy."
+      },
+      {
+        "pins": [
+          "PB2"
+        ],
+        "reason": "BOOT1 is sampled during reset."
+      },
+      {
+        "pins": [
+          "PC13",
+          "PC14",
+          "PC15"
+        ],
+        "reason": "Backup-domain current and speed limits apply to PC13–15; PC14/15 can also drive LXTAL."
+      }
+    ],
+    "interrupt_lines": [
+      "EXTI0",
+      "EXTI1",
+      "EXTI2",
+      "EXTI3",
+      "EXTI4",
+      "EXTI5",
+      "EXTI6",
+      "EXTI7",
+      "EXTI8",
+      "EXTI9",
+      "EXTI10",
+      "EXTI11",
+      "EXTI12",
+      "EXTI13",
+      "EXTI14",
+      "EXTI15"
+    ]
+  }
 }

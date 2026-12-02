@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "advanced_pwm",
+      "mode": "complementary-pwm",
+      "controllers": [
+        "TIMER0"
+      ],
+      "implementation": "advanced_pwm",
+      "headers": [
+        "drivers/advanced_pwm/advanced_pwm.h"
+      ],
+      "io_domains": [
+        "advanced_pwm"
+      ],
+      "limits": {
+        "tick_hz": [
+          1,
+          16000000
+        ],
+        "period_ticks": [
+          2,
+          65535
+        ],
+        "deadtime_ticks": [
+          0,
+          1008
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd_pair_t",
+        "ops": "nx_gd_pair_ops",
+        "declarations": [
+          {
+            "role": "timer_config",
+            "type": "nx_gd_pair_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "period_ticks",
+                  {
+                    "source": "item.options.period_ticks"
+                  }
+                ],
+                [
+                  "tick_hz",
+                  {
+                    "source": "item.options.tick_hz"
+                  }
+                ],
+                [
+                  "deadtime_ticks",
+                  {
+                    "source": "item.options.deadtime_ticks"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ],
+                [
+                  "active_high",
+                  {
+                    "source": "item.options.break_active_high"
+                  }
+                ],
+                [
+                  "idle_high",
+                  {
+                    "source": "item.options.idle_high"
+                  }
+                ],
+                [
+                  "idle_complement_high",
+                  {
+                    "source": "item.options.idle_complement_high"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_pair_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "timer_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_pair_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 1,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_gd_pair_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ],
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

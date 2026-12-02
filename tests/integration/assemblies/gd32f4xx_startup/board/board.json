@@ -23,6 +23,30 @@
       "id": "signature",
       "controller": "CRC",
       "route": "crc-internal"
+    },
+    {
+      "id": "spi0",
+      "controller": "SPI0",
+      "route": "spi0-pa5-pa6-pa7"
+    },
+    {
+      "id": "spi0-cs",
+      "controller": "GPIOA",
+      "route": "gpio-pa4",
+      "mask": 16,
+      "initial": 16
+    },
+    {
+      "id": "sense",
+      "controller": "GPIOA",
+      "route": "gpio-pa4-input",
+      "mask": 16,
+      "initial": 0
+    },
+    {
+      "id": "i2c0",
+      "controller": "I2C0",
+      "route": "i2c0-pb6-pb7"
     }
   ],
   "reserved_resources": [

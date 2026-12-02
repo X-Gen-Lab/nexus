@@ -25,6 +25,7 @@ class GeneratorScopeTests(unittest.TestCase):
                 "Unselected family metadata was loaded")):
             names = dependencies.source_names("platform", None, sdk=True)
         self.assertIn("tools/configure/data_provider.py", names)
+        self.assertIn("tools/configure/hardware_assemblies.py", names)
         self.assertFalse(any(name.startswith("tools/configure/stm32f4/")
                              for name in names))
 
@@ -37,6 +38,7 @@ class GeneratorScopeTests(unittest.TestCase):
             resolved = configure.resolve_ir(path)
         names = {row["path"] for row in identity["files"]}
         self.assertIn("tools/configure/data_provider.py", names)
+        self.assertIn("tools/configure/hardware_assemblies.py", names)
         self.assertFalse(any(name.startswith("tools/configure/stm32f4")
                              for name in names))
         inputs = {row["path"] for row in resolved.inputs}

@@ -22,7 +22,12 @@ add_executable(
 )
 target_include_directories(
     gd32f403_system_test
-    PRIVATE "${soc}" "${root}/core/include" "${root}/arch/include" "${model}"
+    PRIVATE
+        "${soc}"
+        "${root}/core/include"
+        "${root}/io/include"
+        "${root}/arch/include"
+        "${model}"
 )
 target_include_directories(
     gd32f403_system_test

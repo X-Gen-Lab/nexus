@@ -11,7 +11,11 @@
       "sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
       "anchors": {
         "capacity": "Tables 2-1 to 2-3, per ordering code",
-        "package_gpio": "Tables 2-5 to 2-9, package-specific pin descriptions; Table 6-1 ordering information"
+        "package_gpio": "Tables 2-5 to 2-9, package-specific pin descriptions; Table 6-1 ordering information",
+        "adc": "Table 2-5 LQFP144 pin 26 PC0 ADC012_IN10, ADC characteristics include 1 us maximum startup time.",
+        "audio": "Table 2-5 LQFP144 PB12/13/15 (pins 73/74/76); Table 4-17 factory IRC8M at 3.3 V, -40 to +105 °C.",
+        "exti": "GD32F403xx DS Rev3.5 chapter 2 package-specific port pins, including the PD0/PD1 oscillator restrictions.",
+        "smbus_scope": "GD32F403xx DS Rev3.5 LQFP144 Table 2-5 lists PB5 pin 135 as I2C0_SMBA, PB6 pin 136 as SCL and PB7 pin 137 as SDA under default I2C0 routing."
       }
     },
     "rm403": {
@@ -27,7 +31,15 @@
         "gpio": "Chapter 8 pp136-166: GPIO / AFIO, port control, BOP, output latch and lock",
         "flash": "Section 2.3: the 512 KiB bank boundary separates 2 KiB and 4 KiB pages",
         "crc": "Chapter 9 pp167-170: fixed polynomial, 32-bit data input, reset and result.",
-        "identity": "Section 1.5.2, p36: three 32-bit UID words in the electronic signature, starting at 0x1FFFF7E8."
+        "identity": "Section 1.5.2, p36: three 32-bit UID words in the electronic signature, starting at 0x1FFFF7E8.",
+        "usart": "Section 8.4.6 p144 for PA9/PA10; Chapter 17 pp399-426 for asynchronous frame format, baud generation, RX status/data clearing and TX complete.",
+        "fmc": "Chapter 2 pp39-56, bank-local key, status, halfword/word program and page erase; protected bank1 erase also uses ADDR0.",
+        "i2c": "Section 8.4 I2C remapping: reset PB6/SCL and PB7/SDA. Chapter 18, pp439–440, Figure 18-13: master receive Solution B.",
+        "adc": "Chapter 12, pp195–197 and table 12-5. Warm up 14 clocks, calibrate, select software trigger and wait at least one ADC clock after EOC. 12-bit conversion needs 12.5 clocks in addition to the sample window.",
+        "audio": "Section 19.4 I2S master transmit and stop, Sections 19.5.8–19.5.9 I2SCTL/I2SPSC, Chapter 5 RCU_CFG1.I2S1SEL direct system source, Chapter 10 DMA0 channel 4 SPI1_TX.",
+        "exti": "GD32F403 UM Rev3.3 chapter 7, Table 7-2 vector IRQ6–10/23/40; section 7.6.6 W1C pending. Chapter 8 Table 8-1 GPIO nibble and OCTL pull, sections 8.5.11–14 AFIO_EXTISS mux.",
+        "smbus_scope": "GD32F403 UM Rev3.3 sections 18.3.10–18.3.12 separately document CRC-8 PEC, SMBus host/device and timeout. Section 18.4 describes slave dual addressing, SMBALT/SMBTO/PECERR. The separate ZET6 three-pin host profile uses the hardware SMBus host role and hardware 25 ms clock timeout, polls the physical and latched alert, and validates wire PEC in software.",
+        "spi0_quad": "Table 8-9 (p146), PA2–PA7 default mapping; Table 19-2 (p459), sections 19.4 and 19.5.10 (pp467–469,497), single/quad phases, GPIO directions and IO23_DRV."
       }
     }
   },
@@ -74,11 +86,22 @@
       "status": "errata_not_assessed",
       "identification": "The GD32F403 product documentation and device ID are recorded. No dedicated, revision-applicable F403 errata sheet has been verified.",
       "maintained_modes": [
+        "adc:single-shot",
+        "audio:master-tx-blocks",
         "crc:crc32-words",
-        "gpio:output"
+        "exti:edge-event",
+        "flash:poll-word",
+        "flash:read-only",
+        "gpio:input",
+        "gpio:output",
+        "i2c:poll-messages",
+        "i2c:smbus-host-poll",
+        "spi:multiline-poll",
+        "uart:irq-byte-event"
       ],
       "backends": [
-        "baremetal"
+        "baremetal",
+        "freertos"
       ],
       "clock_policies": [
         "irc8"
@@ -86,6 +109,10 @@
     }
   ],
   "limitations": [
-    "Physical board revision, oscillator accuracy and operation have not been observed. Runtime scope is the bare-metal reset IRC8M timer, the selected GPIO route and internal CRC over 32-bit words."
+    "Physical board revision, oscillator accuracy and operation have not been observed. Software coverage includes the reset IRC8M timebase, the published GPIO and USART0 routes and internal CRC.",
+    "FreeRTOS software review is limited to the named-board minimal GPIO assembly, reset internal clock, and Cortex-M4F SysTick; the exact scope is in facts/bindings.json. Board scheduling and LED edges have not been measured.",
+    "The F403 I2C0 100 kHz polling master selects only GD32F403ZET6 PB6/PB7 on its default AFIO route. The EVAL EEPROM wiring is documented; physical ACK, timing and data have not been observed.",
+    "I2S1 PB12/PB13/PB15 is a GD32F403ZET6 software reference. No codec setup, MCLK, analog playback or physical timing observation is qualified.",
+    "GD32F403ZET6 offers a separate I2C0 SMBus host route at 100 kHz with explicit PB5. The two-wire I2C0 route keeps PB6/PB7 only. Device mode, second own address, general call, PMBus device commands, automatic PEC and physical qualification remain outside the host profile. Neither GD32F4xx errata applicability table includes F403."
   ]
 }

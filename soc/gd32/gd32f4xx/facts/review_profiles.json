@@ -133,15 +133,71 @@
       "reference_manual": "GD32F4xx User Manual",
       "reviewed_revision_ids": [],
       "mode_scope": [
+        "adc:single-shot",
+        "advanced_pwm:complementary-pwm",
+        "block:cf-pio-read",
+        "block:sdio-cmd52-poll",
+        "block:sdio-cmd53-read-poll",
+        "block:sdio-cmd53-write-poll",
+        "block:sdio-poll",
+        "block:sdio-poll-4bit",
+        "block:sdio-poll-4bit-write",
+        "block:sdio-poll-write",
+        "can:classic-irq",
+        "capture:frames-jpeg",
+        "capture:frames-raw",
+        "capture:jpeg-blocks",
+        "capture:raw-blocks",
+        "capture:snapshot-jpeg",
+        "capture:snapshot-raw",
         "crc:crc32-words",
+        "current_ref:eight-microamp-step",
+        "current_ref:microamp-step",
+        "dac:direct",
+        "display:rgb-scanout",
+        "encoder:quadrature",
+        "entropy:rng-words",
+        "eth:raw-rmii",
+        "eth:raw-rmii-msc",
+        "eth:raw-rmii-wum",
+        "eth_frames:rmii-vlan-sg-ptp",
+        "external_bus:async16",
+        "external_bus:external-memory",
+        "external_bus:sdram-controller",
+        "external_bus:sqpi-psram",
+        "exti:edge-event",
+        "flash:read-only",
+        "gpio:input",
         "gpio:output",
-        "uart:irq-byte-event"
+        "i2c:poll-messages",
+        "i2c:smbus-host-poll",
+        "image:polled-compose",
+        "image:polled-fill-copy",
+        "image:polled-indexed-l8",
+        "pwm:fixed-pwm",
+        "pwm_group:coherent-pwm",
+        "rtc:adopt-retained",
+        "spi:multiline-poll",
+        "spi:short-poll",
+        "timer_capture:edge-capture",
+        "uart:dma-tx",
+        "uart:irq-byte-event",
+        "uart:irq-wire",
+        "usb_device:device-fs",
+        "usb_device:device-hs-fs",
+        "usb_device:device-hs-ulpi",
+        "usb_host:host-fs",
+        "usb_host:host-hs-fs",
+        "usb_host:host-hs-ulpi",
+        "watchdog:independent"
       ],
       "backends": [
-        "baremetal"
+        "baremetal",
+        "freertos"
       ],
       "clock_policies": [
-        "irc16"
+        "irc16",
+        "f470-run"
       ]
     },
     "gd32f42x-irc16-baremetal-gpio-crc": {
@@ -219,8 +275,22 @@
       "reference_manual": "GD32F4xx User Manual",
       "reviewed_revision_ids": [],
       "mode_scope": [
+        "advanced_pwm:complementary-pwm",
+        "can:classic-irq",
         "crc:crc32-words",
-        "gpio:output"
+        "current_ref:eight-microamp-step",
+        "current_ref:microamp-step",
+        "dac:direct",
+        "encoder:quadrature",
+        "entropy:rng-words",
+        "external_bus:async16",
+        "exti:edge-event",
+        "flash:read-only",
+        "gpio:input",
+        "gpio:output",
+        "pwm:fixed-pwm",
+        "pwm_group:coherent-pwm",
+        "timer_capture:edge-capture"
       ],
       "backends": [
         "baremetal"
@@ -301,8 +371,23 @@
       "reference_manual": "GD32F4xx User Manual",
       "reviewed_revision_ids": [],
       "mode_scope": [
+        "advanced_pwm:complementary-pwm",
+        "can:classic-irq",
         "crc:crc32-words",
-        "gpio:output"
+        "current_ref:eight-microamp-step",
+        "current_ref:microamp-step",
+        "dac:direct",
+        "encoder:quadrature",
+        "entropy:rng-words",
+        "external_bus:async16",
+        "exti:edge-event",
+        "flash:read-only",
+        "gpio:input",
+        "gpio:output",
+        "pwm:fixed-pwm",
+        "pwm_group:coherent-pwm",
+        "spi:multiline-poll",
+        "timer_capture:edge-capture"
       ],
       "backends": [
         "baremetal"

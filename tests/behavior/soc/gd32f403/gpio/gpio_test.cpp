@@ -13,7 +13,9 @@
 #include <gtest/gtest.h>
 
 namespace {
-std::array<uint32_t, 16> port;
+std::array<std::array<uint32_t, 16>, 7> banks;
+auto& port = banks[5];
+uint32_t resets;
 uint32_t gate;
 uint32_t sink;
 bool deny_bop;
@@ -27,13 +29,20 @@ uint32_t mode_at_first_command;
 unsigned commands;
 
 void settle() {
-    if (port[4] != 0U) {
-        if (commands++ == 0U)
-            mode_at_first_command = port[0];
-        if (!deny_bop) {
-            port[3] = (port[3] | (port[4] & 0xffffU)) & ~(port[4] >> 16U);
+    for (auto& data : banks) {
+        if (data[4] != 0U) {
+            if (commands++ == 0U)
+                mode_at_first_command = data[0];
+            if (!deny_bop) {
+                data[3] = (data[3] | (data[4] & 0xffffU)) & ~(data[4] >> 16U);
+            }
+            data[4] = 0U;
         }
-        port[4] = 0U;
+        if (data[5]) {
+            if (!deny_bop)
+                data[3] &= ~data[5];
+            data[5] = 0U;
+        }
     }
     if (block_release)
         gate |= RCU_APB2EN_PFEN;
@@ -48,7 +57,8 @@ class Gd403Gpio : public ::testing::Test {
     nx_gpio_port_t face{&nx_gd403_gpio_ops, &state};
 
     void SetUp() override {
-        port = {};
+        banks = {};
+        resets = 0;
         port[0] = 0x12345674U;
         port[3] = 0x20U;
         gate = 0x08U;
@@ -65,10 +75,16 @@ extern "C" volatile uint32_t* nx_gd403_test_register(uint32_t address) {
     settle();
     if (address == RCU + 0x18U)
         return &gate;
-    if (address >= GPIOF && address < GPIOF + 64U && address % 4U == 0U) {
-        ++port_reads;
-        EXPECT_NE(gate & RCU_APB2EN_PFEN, 0U);
-        return &port[(address - GPIOF) / 4U];
+    if (address == RCU + 0x0cU)
+        return &resets;
+    if (address >= GPIOA && address < GPIOG + 64U) {
+        const auto idx = (address - GPIOA) / (GPIOB - GPIOA);
+        const auto offset = (address - GPIOA) % (GPIOB - GPIOA);
+        if (offset < 64U && offset % 4 == 0) {
+            ++port_reads;
+            EXPECT_NE(gate & (RCU_APB2EN_PAEN << idx), 0U);
+            return &banks[idx][offset / 4];
+        }
     }
     ADD_FAILURE() << "Unexpected MMIO " << address;
     return &sink;
@@ -94,10 +110,10 @@ extern "C" void nx_arch_dsb(void) {
 }
 
 TEST_F(Gd403Gpio, AdmissionRejectsInvalidRoutesAndCallingContextsWithoutMmio) {
-    conf.registers = GPIOA;
+    conf.registers = GPIOA + 4U;
     EXPECT_EQ(nx_gd403_gpio_prepare(&state, &conf), NX_ERROR_INVALID);
     conf.registers = GPIOF;
-    conf.mask = GPIO_PIN_1;
+    conf.mask = GPIO_PIN_1 | GPIO_PIN_0;
     EXPECT_EQ(nx_gd403_gpio_admit(&state, &conf), NX_ERROR_INVALID);
     conf.mask = GPIO_PIN_0;
     conf.initial = GPIO_PIN_1;
@@ -181,4 +197,73 @@ TEST_F(Gd403Gpio, FailedReadbackRetainsReceiptButDeniesPortUntilCloseSucceeds) {
     EXPECT_EQ(state.config, nullptr);
     EXPECT_EQ(port[0], 0x12345674U);
     EXPECT_EQ(gate, 0x08U);
+}
+
+TEST_F(Gd403Gpio, TwoPadsShareOneGateUntilLastOwnerRestoresBothHalves) {
+    nx_gd403_gpio_state_t other{}, collision{};
+    nx_gd403_gpio_input_config_t input{GPIOF, GPIO_PIN_13, GPIO_MODE_IPU};
+    nx_gpio_port_t in{&nx_gd403_gpio_input_ops, &other};
+    port[1] = 0x47653210U;
+    ASSERT_EQ(nx_gd403_gpio_prepare(&state, &conf), NX_SUCCESS);
+    ASSERT_EQ(nx_gd403_gpio_input_prepare(&other, &input), NX_SUCCESS);
+    EXPECT_EQ(nx_gd403_gpio_input_prepare(&collision, &input), NX_ERROR_BUSY);
+    EXPECT_EQ(port[1], 0x47853210U);
+    EXPECT_EQ(port[3] & GPIO_PIN_13, GPIO_PIN_13);
+    uint32_t value = 0;
+    port[2] = 0xffff;
+    ASSERT_EQ(nx_gpio_port_read(&in, &value), NX_SUCCESS);
+    EXPECT_EQ(value, GPIO_PIN_13);
+    EXPECT_EQ(nx_gpio_port_write(&in, GPIO_PIN_13, 0), NX_ERROR_UNSUPPORTED);
+    ASSERT_EQ(nx_gd403_gpio_close(&state), NX_SUCCESS);
+    EXPECT_NE(gate & RCU_APB2EN_PFEN, 0U);
+    ASSERT_EQ(nx_gd403_gpio_close(&other), NX_SUCCESS);
+    EXPECT_EQ(gate, 0x08U);
+    EXPECT_EQ(port[1], 0x47653210U);
+    EXPECT_EQ(port[3], 0x20U);
+}
+TEST_F(Gd403Gpio,
+       PulldownAndFloatingInputsRetainNeighborLatchAndRestoreTheirOwnBit) {
+    for (auto pull : {GPIO_MODE_IPD, GPIO_MODE_IN_FLOATING}) {
+        nx_gd403_gpio_input_config_t input{GPIOD, GPIO_PIN_15, pull};
+        banks[3][1] = 0xaf123456;
+        banks[3][3] = 0xc000;
+        ASSERT_EQ(nx_gd403_gpio_input_prepare(&state, &input), NX_SUCCESS);
+        EXPECT_EQ(banks[3][1] >> 28, static_cast<uint32_t>(pull & 15U));
+        EXPECT_EQ(banks[3][3], pull == GPIO_MODE_IPD ? 0x4000U : 0xc000U);
+        ASSERT_EQ(nx_gd403_gpio_close(&state), NX_SUCCESS);
+        EXPECT_EQ(banks[3][1], 0xaf123456U);
+        EXPECT_EQ(banks[3][3], 0xc000U);
+    }
+}
+TEST_F(Gd403Gpio, RejectsResetBeforePinAccessAndSupportsAllSevenBanks) {
+    resets = RCU_APB2RST_PFRST;
+    EXPECT_EQ(nx_gd403_gpio_prepare(&state, &conf), NX_ERROR_BUSY);
+    EXPECT_EQ(port_reads, 0U);
+    resets = 0;
+    for (unsigned i = 0; i < 7; ++i) {
+        nx_gd403_gpio_config_t c{GPIOA + (GPIOB - GPIOA) * i, GPIO_PIN_15,
+                                 GPIO_PIN_15};
+        ASSERT_EQ(nx_gd403_gpio_prepare(&state, &c), NX_SUCCESS);
+        EXPECT_NE(gate & (RCU_APB2EN_PAEN << i), 0U);
+        EXPECT_EQ(banks[i][1] >> 28, GPIO_OSPEED_2MHZ);
+        EXPECT_EQ(nx_gd403_gpio_close(&state), NX_SUCCESS);
+    }
+}
+
+TEST_F(Gd403Gpio, PlatformHoldsOnlySelectedBanksUntilLivePadClaimsClose) {
+    gate |= RCU_APB2EN_PAEN;
+    ASSERT_EQ(nx_gd403_gpio_banks_acquire(), NX_SUCCESS);
+    EXPECT_TRUE(nx_gd403_gpio_banks_held());
+    EXPECT_EQ(gate, RCU_APB2EN_PAEN | RCU_APB2EN_PBEN | RCU_APB2EN_PFEN);
+    ASSERT_EQ(nx_gd403_gpio_prepare(&state, &conf), NX_SUCCESS);
+    EXPECT_EQ(nx_gd403_gpio_banks_release(), NX_ERROR_BUSY);
+    EXPECT_EQ(nx_gd403_gpio_close(&state), NX_SUCCESS);
+    EXPECT_NE(gate & RCU_APB2EN_PFEN, 0U);
+    block_release = true;
+    EXPECT_EQ(nx_gd403_gpio_banks_release(), NX_ERROR_IO);
+    EXPECT_TRUE(nx_gd403_gpio_banks_held());
+    block_release = false;
+    EXPECT_EQ(nx_gd403_gpio_banks_release(), NX_SUCCESS);
+    EXPECT_FALSE(nx_gd403_gpio_banks_held());
+    EXPECT_EQ(gate, RCU_APB2EN_PAEN | RCU_APB2EN_PBEN);
 }

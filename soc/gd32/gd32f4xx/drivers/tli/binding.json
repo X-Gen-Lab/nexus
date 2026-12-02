@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "display",
+      "mode": "rgb-scanout",
+      "controllers": [
+        "TLI"
+      ],
+      "implementation": "tli",
+      "headers": [
+        "drivers/tli/tli.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd_tli_t",
+        "ops": "nx_gd_tli_ops",
+        "declarations": [
+          {
+            "role": "tli_pins",
+            "type": "nx_gd_tli_pin_t",
+            "const": true,
+            "count": {
+              "length": "selected.pads",
+              "limit": 20
+            },
+            "value": {
+              "map": {
+                "source": "selected.pads",
+                "limit": 20,
+                "value": {
+                  "record": [
+                    [
+                      "registers",
+                      {
+                        "source": "entry.registers",
+                        "as": "symbol"
+                      }
+                    ],
+                    [
+                      "pin",
+                      {
+                        "source": "entry.number"
+                      }
+                    ],
+                    [
+                      "af",
+                      {
+                        "source": "entry.alternate"
+                      }
+                    ]
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "role": "config",
+            "type": "nx_gd_tli_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "pins",
+                  {
+                    "ref": "tli_pins",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "pin_count",
+                  {
+                    "length": "selected.pads",
+                    "limit": 20
+                  }
+                ],
+                [
+                  "memory",
+                  {
+                    "owner": {
+                      "source": "selected.constants.external_bus.graphics_owner",
+                      "role": "sdram_graphics"
+                    }
+                  }
+                ],
+                [
+                  "drain_us",
+                  {
+                    "source": "item.options.drain_us"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_gd_tli_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "config",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_gd_tli_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_tli_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 2,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_gd_tli_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

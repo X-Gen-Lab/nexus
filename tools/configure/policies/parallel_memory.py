@@ -24,9 +24,9 @@ def _exact(value, fields, label):
     if not isinstance(value, dict) or set(value) != fields:
         fail(label + ' requires exact explicit fields ' + str(sorted(fields)))
 
-def validate_parameters(p, nand, *, hclk_hz, max_burst_hz):
+def validate_parameters(p, nand, *, hclk_hz, max_burst_hz, nand_first=2):
     _exact(p, _NAND_FIELDS if nand else _NS_FIELDS, 'FSMC parameters')
-    integer(p['bank'], 2 if nand else 1, 3 if nand else 4, 'FSMC bank')
+    integer(p['bank'], nand_first if nand else 1, nand_first + 1 if nand else 4, 'External memory bank')
     if type(p['width']) is not int or p['width'] not in (8,16):
         fail('FSMC width must be 8 or 16')
     flags = {'multiplexed','extended_mode','byte_lanes','burst_read','burst_write','wait_signal',

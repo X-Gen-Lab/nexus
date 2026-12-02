@@ -903,6 +903,7 @@ TEST_F(F1SdBlock, SdioFunctionReadKeepsBorrowUntilCrcAndControllerWithdrawal) {
     EXPECT_EQ(limits.max_block_bytes, 512U);
     EXPECT_EQ(limits.unit_bytes_multiple, 4U);
     EXPECT_TRUE(limits.power_of_two_block_bytes);
+    EXPECT_TRUE(limits.power_of_two_byte_bytes);
 
     const unsigned before = writes;
     request.write = true;
@@ -910,6 +911,8 @@ TEST_F(F1SdBlock, SdioFunctionReadKeepsBorrowUntilCrcAndControllerWithdrawal) {
               NX_ERROR_UNSUPPORTED);
     request.write = false;
     request.unit_bytes = 6U;
+    EXPECT_EQ(nx_sdio_io_submit(&function_read, &request), NX_ERROR_INVALID);
+    request.unit_bytes = 12U;
     EXPECT_EQ(nx_sdio_io_submit(&function_read, &request), NX_ERROR_INVALID);
     request.unit_bytes = 8U;
     request.blocks = 2U;

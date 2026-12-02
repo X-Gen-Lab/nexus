@@ -10,23 +10,42 @@
 #include "gd32f4xx_timer.h"
 #include "nexus/arch/arch.h"
 #include "nexus/core/fault.h"
+#include "nexus/io/watchdog.h"
 
-#if !defined(NX_GD32_GPIOA_SELECTED) || !defined(NX_GD32_GPIOD_SELECTED) ||    \
-    !defined(NX_GD32_UART_SELECTED)
-#error "The selected assembly must declare its GPIO and UART resource users"
+#if !defined(NX_GD32_GPIO_GATES) || !defined(NX_GD32_UART_SELECTED)
+#error "The selected assembly must declare its GPIO gates and UART users"
 #endif
+
+static uint32_t s_boot_reset_flags;
+
+#ifndef NX_GD32_DMA1_SELECTED
+#define NX_GD32_DMA1_SELECTED 0
+#endif
+_Static_assert((NX_GD32_GPIO_GATES & ~UINT32_C(0x1ff)) == 0U,
+               "Only the nine AHB1 GPIO bank gates may be selected");
 
 static volatile uint64_t s_overflow_us;
 static volatile bool s_clock_live;
-static bool s_timer_owned;
+/* Keep the last acknowledged state so failed withdrawal can be retried. */
+static enum { TIMER_FREE, TIMER_GATE, TIMER_RUNNING, TIMER_IN_RESET } s_timer;
+static uint32_t s_irq_priority;
 static bool s_resources;
-static uint32_t s_owned_gpio_gates;
+static uint32_t s_owned_ahb_gates;
 static bool s_uart_route;
 static uint32_t s_gpio_mode;
 static uint32_t s_gpio_type;
 static uint32_t s_gpio_speed;
 static uint32_t s_gpio_pull;
 static uint32_t s_gpio_af;
+
+#if defined(NX_GD32_PLL240)
+#include "pll240.h"
+#define TIMER1_PRESCALER   119U
+#define system_clock_ready nx_gd32_pll240_ready
+#else
+#define TIMER1_PRESCALER   15U
+#define system_clock_ready reset_clock
+#endif
 
 uint32_t SystemCoreClock = IRC16M_VALUE;
 
@@ -54,19 +73,84 @@ static bool reset_clock(void) {
                         RCU_CFG0_APB1PSC | RCU_CFG0_APB2PSC)) == 0U;
 }
 
-/** \brief Reset startup owns only CPU access and the selected Flash vector. */
+#if defined(NX_GD32_OPTIONAL_RAM)
+#include "nexus_config.h"
+
+/* The linker emits word-aligned DATA and BSS ranges for each selected bank.
+ * NOINIT has a separate range. Volatile accesses keep reset independent of
+ * libc. */
+static void initialize_ram(uintptr_t data, uintptr_t data_end,
+                           const uint32_t* load, uintptr_t bss,
+                           uintptr_t bss_end) {
+    for (; data < data_end; data += sizeof(uint32_t))
+        *(volatile uint32_t*)data = *load++;
+    for (; bss < bss_end; bss += sizeof(uint32_t))
+        *(volatile uint32_t*)bss = 0U;
+}
+
+static void initialize_optional_ram(void) {
+#if NEXUS_MEMORY_TCM
+    extern uint32_t __nx_tcm_data_start[], __nx_tcm_data_end[],
+        __nx_tcm_data_load[], __nx_tcm_bss_start[], __nx_tcm_bss_end[];
+    RCU_AHB1EN |= RCU_AHB1EN_TCMSRAMEN;
+    nx_arch_dsb();
+    if (!(RCU_AHB1EN & RCU_AHB1EN_TCMSRAMEN)) {
+        /* A retained clock state may differ from the reset default. Never
+         * enter constructors with unreachable or uninitialized objects. */
+        __disable_irq();
+        for (;;)
+            __WFI();
+    }
+    initialize_ram((uintptr_t)__nx_tcm_data_start, (uintptr_t)__nx_tcm_data_end,
+                   __nx_tcm_data_load, (uintptr_t)__nx_tcm_bss_start,
+                   (uintptr_t)__nx_tcm_bss_end);
+#endif
+#if NEXUS_MEMORY_ADDSRAM
+    extern uint32_t __nx_addsram_data_start[], __nx_addsram_data_end[],
+        __nx_addsram_data_load[], __nx_addsram_bss_start[],
+        __nx_addsram_bss_end[];
+    initialize_ram((uintptr_t)__nx_addsram_data_start,
+                   (uintptr_t)__nx_addsram_data_end, __nx_addsram_data_load,
+                   (uintptr_t)__nx_addsram_bss_start,
+                   (uintptr_t)__nx_addsram_bss_end);
+#endif
+    nx_arch_dsb();
+}
+#endif
+
+/** \brief Sample reset evidence before constructors or application code. */
 void SystemInit(void) {
+    s_boot_reset_flags = RCU_RSTSCK;
     SCB->CPACR |= UINT32_C(0x00f00000);
     SCB->VTOR = (uint32_t)(uintptr_t)__gVectors;
     nx_arch_dsb();
     nx_arch_isb();
+#if defined(NX_GD32_OPTIONAL_RAM)
+    initialize_optional_ram();
+#endif
+}
+
+/** \brief Report each captured reset flag without clearing shared RCU state. */
+uint32_t nx_reset_cause(void) {
+    const uint32_t raw = s_boot_reset_flags;
+    return ((raw & RCU_RSTSCK_PORRSTF) ? NX_RESET_POWER_ON : 0U) |
+           ((raw & RCU_RSTSCK_EPRSTF) ? NX_RESET_PIN : 0U) |
+           ((raw & RCU_RSTSCK_SWRSTF) ? NX_RESET_SOFTWARE : 0U) |
+           ((raw & RCU_RSTSCK_FWDGTRSTF) ? NX_RESET_IWDG : 0U) |
+           ((raw & RCU_RSTSCK_WWDGTRSTF) ? NX_RESET_WWDG : 0U) |
+           ((raw & RCU_RSTSCK_LPRSTF) ? NX_RESET_LOW_POWER : 0U) |
+           ((raw & RCU_RSTSCK_BORRSTF) ? NX_RESET_BROWNOUT : 0U);
 }
 
 /** \brief Query readiness without treating numeric zero as a clock proof. */
 bool nx_gd32_system_ready(void) {
-    return s_clock_live && reset_clock() &&
+    return s_clock_live && system_clock_ready() &&
            (RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U &&
-           (TIMER_CTL0(TIMER1) & TIMER_CTL0_CEN) != 0U;
+           (TIMER_CTL0(TIMER1) & TIMER_CTL0_CEN) != 0U &&
+           (TIMER_DMAINTEN(TIMER1) & TIMER_DMAINTEN_UPIE) != 0U &&
+           TIMER_PSC(TIMER1) == TIMER1_PRESCALER &&
+           TIMER_CAR(TIMER1) == UINT32_MAX &&
+           NVIC_GetEnableIRQ(TIMER1_IRQn) != 0U;
 }
 
 /** \brief Start one reset-only timer source; no scheduler or external crystal.
@@ -78,33 +162,53 @@ nx_platform_start_result_t nx_gd32_system_start(void) {
         result.primary = NX_ERROR_CONTEXT;
         return result;
     }
-    if (s_timer_owned) {
+    if (s_timer != TIMER_FREE
+#if defined(NX_GD32_PLL240)
+        || nx_gd32_pll240_claimed()
+#endif
+    ) {
         result.primary = NX_ERROR_BUSY;
         result.remaining_effects = 1U;
         return result;
     }
     if (!reset_clock() || (RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U ||
+        (RCU_APB1RST & RCU_APB1RST_TIMER1RST) != 0U ||
         NVIC_GetEnableIRQ(TIMER1_IRQn) != 0U ||
         NVIC_GetPendingIRQ(TIMER1_IRQn) != 0U ||
         NVIC_GetActive(TIMER1_IRQn) != 0U) {
         result.primary = NX_ERROR_BUSY;
         return result;
     }
+#if defined(NX_GD32_PLL240)
+    result = nx_gd32_pll240_start();
+    if (result.primary != NX_SUCCESS)
+        return result;
+#endif
     rcu_periph_clock_enable(RCU_TIMER1);
+    nx_arch_dsb();
+    if ((RCU_APB1EN & RCU_APB1EN_TIMER1EN) == 0U) {
+        result.primary = NX_ERROR_IO;
+        result.cleanup = nx_gd32_system_release(true);
+        result.remaining_effects = result.cleanup == NX_SUCCESS ? 0U : 1U;
+        return result;
+    }
+    s_timer = TIMER_GATE;
     /* A gated register block could have hidden a foreign configuration. The
      * gate receipt never grants permission to reset that foreign controller. */
     if (TIMER_CTL0(TIMER1) != 0U || TIMER_CTL1(TIMER1) != 0U ||
         TIMER_SMCFG(TIMER1) != 0U || TIMER_DMAINTEN(TIMER1) != 0U ||
         TIMER_CHCTL0(TIMER1) != 0U || TIMER_CHCTL1(TIMER1) != 0U ||
         TIMER_CHCTL2(TIMER1) != 0U || TIMER_PSC(TIMER1) != 0U) {
-        rcu_periph_clock_disable(RCU_TIMER1);
         result.primary = NX_ERROR_BUSY;
+        result.cleanup = nx_gd32_system_release(true);
+        result.remaining_effects = result.cleanup == NX_SUCCESS ? 0U : 1U;
         return result;
     }
-    s_timer_owned = true;
+    s_irq_priority = NVIC_GetPriority(TIMER1_IRQn);
+    s_timer = TIMER_RUNNING;
     timer_parameter_struct timer;
     timer_struct_para_init(&timer);
-    timer.prescaler = 15U;
+    timer.prescaler = TIMER1_PRESCALER;
     timer.period = UINT32_MAX;
     timer_init(TIMER1, &timer);
     timer_counter_value_config(TIMER1, 0U);
@@ -118,13 +222,11 @@ nx_platform_start_result_t nx_gd32_system_start(void) {
     nx_arch_dsb();
     nx_arch_isb();
     s_clock_live = true;
-    if (!nx_gd32_system_ready() || TIMER_PSC(TIMER1) != 15U ||
-        TIMER_CAR(TIMER1) != UINT32_MAX ||
-        NVIC_GetEnableIRQ(TIMER1_IRQn) == 0U) {
+    if (!nx_gd32_system_ready() || NVIC_GetPriority(TIMER1_IRQn) != 0U) {
         s_clock_live = false;
         result.primary = NX_ERROR_IO;
         result.cleanup = nx_gd32_system_release(true);
-        result.remaining_effects = s_timer_owned ? 1U : 0U;
+        result.remaining_effects = result.cleanup == NX_SUCCESS ? 0U : 1U;
     }
     return result;
 }
@@ -171,13 +273,15 @@ nx_time_us_t nx_time_now_us(void) {
 }
 
 /** \brief Restore only bank gates acquired by this cold transaction. */
-static bool release_gpio_gates(void) {
-    if ((s_owned_gpio_gates & RCU_AHB1EN_PDEN) != 0U)
-        rcu_periph_clock_disable(RCU_GPIOD);
-    if ((s_owned_gpio_gates & RCU_AHB1EN_PAEN) != 0U)
-        rcu_periph_clock_disable(RCU_GPIOA);
+static bool release_ahb_gates(void) {
+    const nx_arch_irq_state_t mask = nx_arch_irq_save();
+    RCU_AHB1EN &= ~s_owned_ahb_gates;
     nx_arch_dsb();
-    return (RCU_AHB1EN & s_owned_gpio_gates) == 0U;
+    /* Drop each acknowledged bit before another owner can reacquire its bank.
+     */
+    s_owned_ahb_gates &= RCU_AHB1EN;
+    nx_arch_irq_restore(mask);
+    return s_owned_ahb_gates == 0U;
 }
 
 /** \brief Acquire shared bank/UART clocks and the reviewed silicon AF route. */
@@ -186,33 +290,34 @@ nx_result_t nx_gd32_resources_acquire(void) {
         return NX_ERROR_BUSY;
     if (!nx_gd32_system_ready())
         return NX_ERROR_STATE;
-    const uint32_t banks =
-        ((NX_GD32_GPIOA_SELECTED || NX_GD32_UART_SELECTED)
-             ? (uint32_t)RCU_AHB1EN_PAEN
-             : 0U) |
-        (NX_GD32_GPIOD_SELECTED ? (uint32_t)RCU_AHB1EN_PDEN : 0U);
-    if (banks == 0U)
+    const uint32_t gates =
+        (uint32_t)NX_GD32_GPIO_GATES |
+        (NX_GD32_DMA1_SELECTED ? (uint32_t)RCU_AHB1EN_DMA1EN : 0U);
+    if (gates == 0U)
         return NX_SUCCESS;
+    if ((RCU_AHB1RST & gates) != 0U)
+        return NX_ERROR_BUSY;
     if (NX_GD32_UART_SELECTED && ((RCU_APB2EN & RCU_APB2EN_USART0EN) != 0U ||
                                   NVIC_GetEnableIRQ(USART0_IRQn) != 0U ||
                                   NVIC_GetPendingIRQ(USART0_IRQn) != 0U ||
                                   NVIC_GetActive(USART0_IRQn) != 0U))
         return NX_ERROR_BUSY;
-    s_owned_gpio_gates = banks & ~RCU_AHB1EN;
+    const nx_arch_irq_state_t mask = nx_arch_irq_save();
+    s_owned_ahb_gates = gates & ~RCU_AHB1EN;
     s_resources = true;
     s_uart_route = false;
-    if ((s_owned_gpio_gates & RCU_AHB1EN_PAEN) != 0U)
-        rcu_periph_clock_enable(RCU_GPIOA);
-    if ((s_owned_gpio_gates & RCU_AHB1EN_PDEN) != 0U)
-        rcu_periph_clock_enable(RCU_GPIOD);
+    RCU_AHB1EN |= s_owned_ahb_gates;
     nx_arch_dsb();
-    if ((RCU_AHB1EN & banks) != banks)
+    const bool powered =
+        (RCU_AHB1EN & gates) == gates && (RCU_AHB1RST & gates) == 0U;
+    nx_arch_irq_restore(mask);
+    if (!powered)
         return NX_ERROR_IO;
     /* The gate can hide a previously locked pad. Do not touch AF or output
      * fields until the selected route has passed this live-bank check. */
     if (NX_GD32_UART_SELECTED && (GPIO_LOCK(GPIOA) & GPIO_LOCK_LKK) != 0U &&
         (GPIO_LOCK(GPIOA) & NX_UART_PADS) != 0U) {
-        if (!release_gpio_gates())
+        if (!release_ahb_gates())
             return NX_ERROR_IO;
         s_resources = false;
         return NX_ERROR_BUSY;
@@ -274,34 +379,71 @@ nx_result_t nx_gd32_resources_release(void) {
          (GPIO_PUD(GPIOA) & NX_UART_FIELDS) != s_gpio_pull ||
          (GPIO_CTL(GPIOA) & NX_UART_FIELDS) != s_gpio_mode))
         return NX_ERROR_IO;
-    if (!release_gpio_gates())
+    s_uart_route = false;
+    if (!release_ahb_gates())
         return NX_ERROR_IO;
     s_resources = false;
-    s_uart_route = false;
     return NX_SUCCESS;
 }
 
 /** \brief End this clock domain only after every consumer has quiesced. */
 nx_result_t nx_gd32_system_release(bool started) {
     (void)started;
+#if defined(NX_GD32_CTC_SELECTED)
+    if ((RCU_ADDAPB1EN & RCU_ADDAPB1EN_CTCEN) ||
+        (RCU_ADDCTL & RCU_ADDCTL_IRC48MEN))
+        return NX_ERROR_BUSY;
+#endif
     if (s_resources)
         return NX_ERROR_BUSY;
-    if (!s_timer_owned)
+    if (s_timer == TIMER_FREE)
+#if defined(NX_GD32_PLL240)
+        return nx_gd32_pll240_release();
+#else
         return NX_SUCCESS;
+#endif
     s_clock_live = false;
-    timer_interrupt_disable(TIMER1, TIMER_INT_UP);
-    timer_disable(TIMER1);
-    NVIC_DisableIRQ(TIMER1_IRQn);
-    NVIC_ClearPendingIRQ(TIMER1_IRQn);
-    nx_arch_dsb();
-    nx_arch_isb();
-    if (NVIC_GetEnableIRQ(TIMER1_IRQn) != 0U ||
-        NVIC_GetPendingIRQ(TIMER1_IRQn) != 0U ||
-        NVIC_GetActive(TIMER1_IRQn) != 0U)
-        return NX_ERROR_IO;
-    rcu_periph_reset_enable(RCU_TIMER1RST);
-    rcu_periph_reset_disable(RCU_TIMER1RST);
+    if (s_timer == TIMER_RUNNING) {
+        if ((RCU_APB1EN & RCU_APB1EN_TIMER1EN) == 0U)
+            return NX_ERROR_IO;
+        timer_interrupt_disable(TIMER1, TIMER_INT_UP);
+        timer_disable(TIMER1);
+        timer_interrupt_flag_clear(TIMER1, TIMER_INT_UP);
+        NVIC_DisableIRQ(TIMER1_IRQn);
+        NVIC_ClearPendingIRQ(TIMER1_IRQn);
+        nx_arch_dsb();
+        nx_arch_isb();
+        if ((TIMER_CTL0(TIMER1) & TIMER_CTL0_CEN) != 0U ||
+            (TIMER_DMAINTEN(TIMER1) & TIMER_DMAINTEN_UPIE) != 0U ||
+            (TIMER_INTF(TIMER1) & TIMER_INTF_UPIF) != 0U ||
+            NVIC_GetEnableIRQ(TIMER1_IRQn) != 0U ||
+            NVIC_GetPendingIRQ(TIMER1_IRQn) != 0U ||
+            NVIC_GetActive(TIMER1_IRQn) != 0U)
+            return NX_ERROR_IO;
+        NVIC_SetPriority(TIMER1_IRQn, s_irq_priority);
+        if (NVIC_GetPriority(TIMER1_IRQn) != s_irq_priority)
+            return NX_ERROR_IO;
+        rcu_periph_reset_enable(RCU_TIMER1RST);
+        nx_arch_dsb();
+        if ((RCU_APB1RST & RCU_APB1RST_TIMER1RST) == 0U)
+            return NX_ERROR_IO;
+        s_timer = TIMER_IN_RESET;
+    }
+    if (s_timer == TIMER_IN_RESET) {
+        rcu_periph_reset_disable(RCU_TIMER1RST);
+        nx_arch_dsb();
+        if ((RCU_APB1RST & RCU_APB1RST_TIMER1RST) != 0U)
+            return NX_ERROR_IO;
+        s_timer = TIMER_GATE;
+    }
     rcu_periph_clock_disable(RCU_TIMER1);
-    s_timer_owned = false;
+    nx_arch_dsb();
+    if ((RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U)
+        return NX_ERROR_IO;
+    s_timer = TIMER_FREE;
+#if defined(NX_GD32_PLL240)
+    return nx_gd32_pll240_release();
+#else
     return NX_SUCCESS;
+#endif
 }

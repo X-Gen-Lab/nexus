@@ -46,15 +46,18 @@ def validate_selection(selection, route, provider, ram_size, *, clock=None,
     unknown = selection.keys() - {"id", "binding", "mode"} - fields
     if contract is None or unknown:
         fail(f"Unsupported {kind} configuration fields: {sorted(unknown)}")
-    if kind == "block" and "max_blocks" not in selection:
-        fail("Block configuration requires explicit max_blocks")
+    if kind == "block":
+        from tools.configure.policies.selection import validate_block_options
+        validate_block_options(selection)
     electrical = {"pull", "output_type"} & selection.keys()
     if kind != "block" and "speed" in selection:
         electrical.add("speed")
     if electrical:
-        if (kind not in {"gpio", "exti"} or
-                not getattr(provider, "PIN_ELECTRICAL", False) or
-                selection["mode"] == "named-states"):
+        consumed = getattr(provider, "pin_option_fields", None)
+        maintained = (getattr(provider, "PIN_ELECTRICAL", False) or
+                      (consumed is not None and
+                       electrical <= consumed(kind, selection["mode"], route["controller"], selection)))
+        if kind not in {"gpio", "exti"} or not maintained or selection["mode"] == "named-states":
             fail("Selected provider does not maintain these electrical options")
         for field, choices in (("pull", {"none", "up", "down"}),
                                ("output_type", {"push-pull", "open-drain"})):
@@ -144,7 +147,7 @@ def validate_controller_execution(selection, route, hardware, *, irq_profile,
     if "irq_priority" in selection:
         integer(selection["irq_priority"], 0,
                 irq_profile.maximum_priority, "IRQ priority")
-    if (route["kind"] == "spi" and mode == "short-poll" and
+    if (route["kind"] == "spi" and mode in {"short-poll", "multiline-poll"} and
             ({"irq_priority", "calls_os"} & selection.keys())):
         fail("Polling SPI has no IRQ options")
     if (route["kind"] == "spi" and mode_traits("spi", mode).dma and

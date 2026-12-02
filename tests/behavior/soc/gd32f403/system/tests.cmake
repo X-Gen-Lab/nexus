@@ -10,7 +10,7 @@ nexus_google_test(
         "${gd403_soc}/system.c"
         "${gd403_spl}/Source/gd32f403_rcu.c"
         "${gd403_spl}/Source/gd32f403_timer.c"
-    INCLUDES "${gd403_soc}" "${NEXUS_SOURCE_DIR}/arch/include"
+    INCLUDES "${gd403_soc}" "${NEXUS_SOURCE_DIR}/arch/include" "${NEXUS_SOURCE_DIR}/io/include"
     LIBRARIES Nexus::Core
 )
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")

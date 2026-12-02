@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.31)
+project(nexus_gd32f470_ipa LANGUAGES C ASM)
+if(NEXUS_IPA_L8_EXAMPLE)
+    set(ipa_assembly l8.toml)
+elseif(NEXUS_IPA_COMPOSE_EXAMPLE)
+    set(ipa_assembly compose.toml)
+else()
+    set(ipa_assembly assembly.toml)
+endif()
+set(NEXUS_ASSEMBLY_FILE
+    "${CMAKE_CURRENT_LIST_DIR}/${ipa_assembly}"
+    CACHE FILEPATH
+    "Selected GD32F4xx assembly"
+)
+find_package(Nexus CONFIG REQUIRED)
+nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
+if(NEXUS_IPA_L8_EXAMPLE)
+    nexus_add_firmware(nexus_gd32f470_ipa SOURCES l8.c)
+    target_link_libraries(nexus_gd32f470_ipa PRIVATE Nexus::GD32IpaL8)
+elseif(NEXUS_IPA_COMPOSE_EXAMPLE)
+    nexus_add_firmware(nexus_gd32f470_ipa SOURCES compose.c)
+else()
+    nexus_add_firmware(nexus_gd32f470_ipa SOURCES main.c)
+endif()
+target_link_libraries(nexus_gd32f470_ipa PRIVATE Nexus::IOImage)
+nexus_target_warnings(nexus_gd32f470_ipa STRICT)

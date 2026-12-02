@@ -53,6 +53,273 @@
           1000000
         ]
       }
+    },
+    {
+      "kind": "uart",
+      "mode": "dma-tx",
+      "implementation": "uart_dma",
+      "headers": [
+        "gd32f4xx_dma_tx.h"
+      ],
+      "validator": "nx_gd32_uart_dma_validate",
+      "limits": {
+        "baud": [
+          1200,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_uart_dma_state_t",
+        "ops": "nx_gd32_uart_dma_ops",
+        "declarations": [
+          {
+            "role": "rx",
+            "type": "nx_uart_rx_event_t",
+            "const": false,
+            "count": {
+              "source": "item.options.rx_capacity"
+            }
+          },
+          {
+            "role": "dma_regions",
+            "type": "nx_dma_memory_region_t",
+            "const": true,
+            "value": {
+              "map": {
+                "source": "selected.readable_regions",
+                "limit": 16,
+                "value": {
+                  "record": [
+                    [
+                      "begin",
+                      {
+                        "source": "entry.begin"
+                      }
+                    ],
+                    [
+                      "size",
+                      {
+                        "source": "entry.size"
+                      }
+                    ],
+                    [
+                      "permissions",
+                      {
+                        "source": "entry.permissions",
+                        "as": "static"
+                      }
+                    ]
+                  ]
+                }
+              }
+            },
+            "count": {
+              "length": "selected.readable_regions",
+              "limit": 16
+            }
+          },
+          {
+            "role": "uart_config",
+            "type": "nx_gd32_uart_dma_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "uart",
+                  {
+                    "record": [
+                      [
+                        "registers",
+                        {
+                          "source": "item.controller",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "baud",
+                        {
+                          "source": "item.options.baud"
+                        }
+                      ],
+                      [
+                        "rx_storage",
+                        {
+                          "ref": "rx",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "rx_capacity",
+                        {
+                          "source": "item.options.rx_capacity"
+                        }
+                      ],
+                      [
+                        "priority",
+                        {
+                          "source": "item.options.irq.priority"
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                [
+                  "regions",
+                  {
+                    "ref": "dma_regions",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "region_count",
+                  {
+                    "length": "selected.readable_regions",
+                    "limit": 16
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_gd32_uart_dma_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "uart_config",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_gd32_uart_dma_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "uart_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_uart_dma_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "name": {
+              "source": "selected.vector_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd32_uart_dma_usart_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          },
+          {
+            "name": {
+              "source": "selected.dma_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd32_uart_dma_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ],
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "uart",
+      "mode": "irq-wire",
+      "implementation": "uart",
+      "state_type": "nx_gd32_uart_state_t",
+      "config_type": "nx_gd32_uart_config_t",
+      "ops": "nx_gd32_uart_ops",
+      "prepare": "nx_gd32_uart_prepare",
+      "close": "nx_gd32_uart_close",
+      "irq": "nx_gd32_uart_irq",
+      "validator": "nx_gd32_uart_validate",
+      "storage": [
+        {
+          "name": "rx",
+          "type": "nx_uart_rx_event_t",
+          "count": "options.rx_capacity"
+        }
+      ],
+      "fields": [
+        {
+          "name": "registers",
+          "source": "controller",
+          "type": "symbol"
+        },
+        {
+          "name": "baud",
+          "source": "options.baud",
+          "type": "u32"
+        },
+        {
+          "name": "rx_storage",
+          "source": "storage.rx",
+          "type": "symbol"
+        },
+        {
+          "name": "rx_capacity",
+          "source": "options.rx_capacity",
+          "type": "u32"
+        },
+        {
+          "name": "priority",
+          "source": "options.irq.priority",
+          "type": "u32"
+        },
+        {
+          "name": "lin_break_bits",
+          "source": "options.wire.lin_break_bits",
+          "type": "u32"
+        }
+      ],
+      "admit": "nx_gd32_uart_admit",
+      "limits": {
+        "baud": [
+          1200,
+          20000
+        ]
+      }
     }
   ]
 }

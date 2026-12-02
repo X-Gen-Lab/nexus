@@ -8,6 +8,25 @@ from tools.configure import configure
 
 
 class GD32BoardRoutesTests(unittest.TestCase):
+    def test_eval_eeprom_has_default_i2c_pads_and_a_real_seven_bit_peer(self):
+        source = configure.ROOT / "boards/gd32f403z_eval/assemblies/eeprom-read.toml"
+        selected = configure.resolve_ir(source)
+        bus, = selected.controllers
+        peer, = selected.devices
+        self.assertEqual((selected.part, bus.mode, bus.options.max_hz),
+                         ("GD32F403ZET6", "poll-messages", 100000))
+        self.assertEqual([(p["pin"],p["function"],p["af"]) for p in bus.pins],
+                         [("PB6", "scl", 0), ("PB7", "sda", 0)])
+        self.assertEqual((peer.options.address, peer.options.address_bits), (0x50, 7))
+        self.assertFalse(selected.physical_qualified)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "unreviewed.toml"
+            for old, new in [("100000", "400000"), ("poll-messages", "dma-messages"),
+                             ("0x50", "0x230\naddress_bits = 10")]:
+                with self.subTest(new=new), self.assertRaises(ValueError):
+                    path.write_text(source.read_text().replace(old,new))
+                    configure.resolve_ir(path)
+
     def test_status_signals_resolve_to_distinct_active_high_leds(self):
         cases = (
             ("gd32f403z_eval", "user-led.toml", "GPIOF", "PF0", 1),
@@ -43,24 +62,20 @@ class GD32BoardRoutesTests(unittest.TestCase):
                 configure.resolve_ir(assembly)
 
     def test_f403_serial_requires_reviewed_board_path(self):
-        source = configure.ROOT / "boards/gd32f403z_eval/assemblies/user-led.toml"
+        source = configure.ROOT / "boards/gd32f403z_eval/assemblies/com0.toml"
+        serial, = configure.resolve_ir(source).controllers
+        self.assertEqual((serial.controller, [pin["pin"] for pin in serial.pins]),
+                         ("USART0", ["PA9", "PA10"]))
         with tempfile.TemporaryDirectory() as directory:
             assembly = Path(directory) / "serial.toml"
-            assembly.write_text(source.read_text() + """
-[uart.console]
-binding = "console"
-mode = "irq-byte-event"
-baud = 115200
-[uart.console.rx]
-format = "events"
-capacity = 4
-[uart.console.irq]
-priority = 5
-calls_os = false
-""")
-            with self.assertRaisesRegex(configure.ConfigurationError,
-                                        "Unknown Board binding: console"):
-                configure.resolve_ir(assembly)
+            for choice in ("unknown", "usbfs", None):
+                with self.subTest(choice=choice):
+                    option = 'jp5_jp6 = "com0-rs232"'
+                    replacement = f'jp5_jp6 = "{choice}"' if choice else ""
+                    assembly.write_text(source.read_text().replace(option, replacement))
+                    with self.assertRaisesRegex(configure.ConfigurationError,
+                                                "Board hardware requirement"):
+                        configure.resolve_ir(assembly)
 
     def test_liangshan_rejects_second_owner_for_console(self):
         source = configure.ROOT / "boards/gd32f470_liangshan/assemblies/led-console.toml"

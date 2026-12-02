@@ -18,16 +18,17 @@ is created.
 | Target | Public header under `nexus/components/` | Contract |
 | --- | --- | --- |
 | `Nexus::SoftwareI2C`, `Nexus::SoftwareSCCB` | `software_i2c.h`, `software_sccb.h` | [Separate GPIO I2C and SCCB protocols](../../../../components/buses/software_i2c/README.md) |
-| `Nexus::SMBus` | `smbus.h` | [Bounded packet PEC over an existing asynchronous I2C endpoint](../../../../components/buses/smbus/README.md) |
+| `Nexus::SMBus` | `smbus.h` | [Packet PEC over a selected I2C endpoint](../../../../components/buses/smbus/README.md) |
 | `Nexus::SoftwareSPI` | `software_spi.h` | [Bounded GPIO mode-zero SPI](../../../../components/buses/software_spi/README.md) |
 | `Nexus::OneWire` | `onewire.h` | [Bounded GPIO slots and failed-withdrawal ownership](../../../../components/buses/onewire/README.md) |
 | `Nexus::I3CController` | `i3c_controller.h`, `i3c_controller_storage.h` | [Explicit SDR controller core and whole-bus reset proof](../../../../components/buses/i3c_controller/README.md) |
 
-SMBus frames bounded packets over an already configured
-asynchronous I2C endpoint. Its generated companion reuses existing endpoint IDs;
-it does not qualify hardware SMBTYPE, timeout or ALERT operation. See the
-[component contract](../../../../components/buses/smbus/README.md) for
-`nexus_smbus_factory.h`, static binding and borrowing lifetimes.
+SMBus frames packets over the selected I2C endpoint. A caller can submit an
+asynchronous request or call `nx_smbus_transaction` with a blocking binding and
+a finite deadline. A verified read returns `NX_SMBUS_PEC_VALID`. A transport
+failure leaves received bytes untrusted. The generated companion reuses the
+endpoint ID. The [component contract](../../../../components/buses/smbus/README.md)
+describes static binding and buffer lifetimes.
 
 ## Select the electrical and execution profile
 
@@ -42,8 +43,10 @@ serialized execution and physical timing measurements.
 Strict I2C checks ACK, arbitration and clock stretching. SCCB is a separate
 register8/data8 API with documented Don't-Care bits and STOP-separated reads;
 it is not an ignore-NACK setting on an I2C endpoint. OneWire selects standard
-speed without ROM search, overdrive or parasite-power support. SMBus provides
-packet PEC, not hardware timeout, ALERT/ARA or a complete SMBus controller.
+speed without ROM search, overdrive or parasite-power support. The SMBus component calculates packet PEC. The GD32F403ZET6 and GD32F470ZGT6
+100 kHz host profiles add hardware timeout and an open-drain alert input on PB5
+alongside SCL on PB6 and SDA on PB7. The application owns alert-response
+transactions and any physical timing measurements.
 
 ## Close the component before releasing its ports
 

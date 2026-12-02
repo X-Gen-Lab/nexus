@@ -2,13 +2,13 @@
 nexus_google_test(nexus_usb_device_test SOURCES "${nexus_google_root}/io/usb_device_test.cpp"
     LIBRARIES Nexus::NativeModel Nexus::Arch
     INCLUDES
-        "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+        "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
         "${NEXUS_SOURCE_DIR}/io/private"
 )
 nexus_google_test(nexus_usb_device_dma_test SOURCES "${nexus_google_root}/io/usb_device_dma_test.cpp"
     LIBRARIES Nexus::NativeModel Nexus::Arch
     INCLUDES
-        "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+        "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
         "${NEXUS_SOURCE_DIR}/io/private"
 )
 foreach(usb_family stm32f4)
@@ -18,7 +18,7 @@ foreach(usb_family stm32f4)
         "${NEXUS_SOC_SOURCE_${usb_family}}/drivers/usb/usb_clock.c"
         LIBRARIES Nexus::NativeModel Nexus::Arch
         INCLUDES
-        "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+        "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
             "${NEXUS_SOURCE_DIR}/io/private"
             "${NEXUS_SOC_SOURCE_${usb_family}}"
     )
@@ -86,7 +86,7 @@ nexus_google_test(nexus_stm32_usb_hs_cold_test
         "${NEXUS_SOC_SOURCE_stm32f4}/drivers/usb/usb_hs_clock.c"
     LIBRARIES Nexus::NativeModel Nexus::Arch
     INCLUDES
-        "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+        "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
         "${NEXUS_SOC_SOURCE_stm32f4}"
 )
 target_compile_options(

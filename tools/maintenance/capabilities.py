@@ -417,7 +417,7 @@ def ops_definitions(source):
                           c_code(source)))
 
 
-def source_ops(path, root=ROOT):
+def source_ops(path, root=ROOT, *, packages=None, headers=None):
     """Reuse the ELF observer's exact source specialization contract.
 
     This source projection is not execution evidence. Conditional, ambiguous,
@@ -429,7 +429,7 @@ def source_ops(path, root=ROOT):
                     path.read_text(encoding="utf-8"), flags=re.DOTALL)
     return set().union(*(ops_definitions(initializer)
                          for initializer, _ in provider_initializers(
-                             path, source, root)))
+                             path, source, root, packages=packages, headers=headers)))
 
 
 def _checkout(root):
@@ -444,29 +444,68 @@ def _checkout(root):
     return root
 
 
+def _child_operations(typed, provider, item):
+    """Follow routed public child faces to their actual static operations table."""
+    from tools.configure import selected_contracts
+    from tools.configure.generation.calls import Address
+    from tools.configure.generation.factory import symbol
+    from tools.configure.generation.static_ir import Record
+
+    children = [child for child in typed.devices if child.controller == item.id
+                and getattr(child.options, "binding", None) in typed.board_bindings]
+    if not children:
+        return
+    construction = provider.constructor(item, typed, typed.board_bindings,
+                                        typed.routes, typed.devices)
+    declarations = {entry.name: entry.initializer for entry in construction.static_declarations}
+    for child in children:
+        public = "nx_device_" + symbol(child.id)
+        if public not in declarations:
+            continue
+        address = declarations[public]
+        face = declarations.get(address.name) if isinstance(address, Address) else None
+        ops = dict(face.fields).get("ops") if isinstance(face, Record) else None
+        if not isinstance(ops, Address):
+            raise ValueError(f"Public endpoint has no static operations table: {child.id}")
+        contract = selected_contracts.describe(item, child)
+        binding = typed.board_bindings[child.options.binding]
+        route = typed.routes[binding["route"]]
+        if ((route["controller"], route["kind"]) != (contract.controller, contract.kind)
+                or contract.mode not in route["modes"]):
+            raise ValueError(f"Public endpoint contract differs from its selected route: {child.id}")
+        yield contract.controller, contract.kind, contract.mode, ops.name
+
+
 def collect(root=ROOT):
     """Reject failed resolution or missing selected production definitions."""
     root = Path(root).resolve()
     from tools.configure import matrix
     from tools.configure.providers import for_selection
+    from tools.measurement.retention import private_headers
+    owners = []
     facts = {}
-    routes = {}
+    reviewed_routes = defaultdict(set)
     declared = defaultdict(set)
     exports = {}
-    production_sources = set((root / "io/src").rglob("*.c"))
+    production_sources = {source for directory in ("io/src", "io/private")
+                          for source in (root / directory).rglob("*.c")}
     for view in matrix.package_views(root):
+        owners.append(view.package)
         family = view.package.family
-        facts[family] = {part.part: part.facts.device for part in view.parts}
-        route_index = {}
+        facts[family] = {part.part: part for part in view.parts}
         for part in view.parts:
-            route_index.update(part.routes)
-        routes[family] = route_index
+            for route in part.routes.values():
+                if part.part in route["variants"]:
+                    for mode in route["modes"]:
+                        key = family, route["controller"], route["kind"], mode
+                        reviewed_routes[key].add(route["id"])
         production_sources.update(
             source for directory in view.package.export_roots
             for source in directory.rglob("*.c") if view.package.exports(source))
     # Several packages can export one shared provider source. Scan each file once.
+    headers = private_headers(root, packages=owners)
     for source in sorted(production_sources):
-        for symbol in source_ops(source, root):
+        for symbol in source_ops(source, root, packages=owners, headers=headers):
             if symbol in exports:
                 raise ValueError(f"Duplicate ops definition: {symbol}")
             exports[symbol] = source.relative_to(root).as_posix()
@@ -480,7 +519,7 @@ def collect(root=ROOT):
         if family not in facts or board["soc"] not in facts[family]:
             raise ValueError(f"Board has no maintained part: {board_path}")
         for binding in board["bindings"]:
-            route = routes[family].get(binding["route"])
+            route = facts[family][board["soc"]].routes.get(binding["route"])
             if (route is None or route["controller"] != binding["controller"]
                     or board["soc"] not in route["variants"]):
                 raise ValueError("Board binding contradicts route: "
@@ -488,7 +527,8 @@ def collect(root=ROOT):
             for mode in route["modes"]:
                 declared[(family, binding["controller"], route["kind"], mode)].add(board["id"])
     selected = defaultdict(lambda: {"fixtures": set(), "exports": set()})
-    assembly_paths = (root / "tools/configure/assemblies").glob("*.toml")
+    assembly_paths = [*(root / "tools/configure/assemblies").glob("*.toml"),
+                      *(root / "boards").glob("*/assemblies/*.toml")]
     contract_paths = []
     for path in (root / "tests/integration").rglob("*.toml"):
         # Authored inputs carry schema even outside the assembly directories.
@@ -514,19 +554,22 @@ def collect(root=ROOT):
             raise ValueError("Production capability collection requires a production package")
         provider = for_selection(typed)
         for item in typed.controllers:
-            operations = provider.operations(item)
-            if (not isinstance(operations, str)
-                    or not re.fullmatch(r'nx_\w+_ops', operations)
-                    or operations not in exports):
-                raise ValueError("Selected ops has no production definition: "
-                                 + f"{fixture}:{item.id}")
-            key = (typed.soc_family, item.controller, item.kind, item.mode)
-            selected[key]["fixtures"].add(fixture.relative_to(root).as_posix())
-            selected[key]["exports"].add(exports[operations])
+            faces = [(item.controller, item.kind, item.mode, provider.operations(item)),
+                     *_child_operations(typed, provider, item)]
+            for controller, kind, mode, operations in faces:
+                if (not isinstance(operations, str)
+                        or not re.fullmatch(r'nx_\w+_ops', operations)
+                        or operations not in exports):
+                    raise ValueError("Selected ops has no production definition: "
+                                     + f"{fixture}:{item.id}")
+                key = (typed.soc_family, controller, kind, mode)
+                selected[key]["fixtures"].add(fixture.relative_to(root).as_posix())
+                selected[key]["exports"].add(exports[operations])
     rows = []
     for family, parts in sorted(facts.items()):
         personalities = set()
-        for view in parts.values():
+        for part in parts.values():
+            view = part.facts.device
             for controller, hardware in view.controllers.items():
                 policy = view.modes[controller]
                 interfaces = [(hardware.kind, policy.modes)]
@@ -536,12 +579,9 @@ def collect(root=ROOT):
                                      for mode in modes)
         for controller, kind, mode in sorted(personalities):
             key = family, controller, kind, mode
-            reviewed = [route["id"] for route in routes[family].values()
-                        if route["controller"] == controller and
-                        route["kind"] == kind and mode in route["modes"]]
             row = {"family": family, "controller": controller,
                    "kind": kind, "mode": mode,
-                   "routes": sorted(reviewed),
+                   "routes": sorted(reviewed_routes[key]),
                    "boards": sorted(declared[key]),
                    "fixtures": sorted(selected[key]["fixtures"]),
                    "exports": sorted(selected[key]["exports"])}

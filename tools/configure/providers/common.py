@@ -64,7 +64,7 @@ def validate_vendor_device(value):
             set(value) != {"macro", "startup"}):
         fail("Vendor device requires exact macro and startup fields")
     _catalog_symbol(value["macro"], "Vendor device macro")
-    _catalog_path(value["startup"], "Vendor startup basename", basename=True)
+    canonical_relative_path(value["startup"], "Vendor startup basename", basename=True)
 
 
 def _catalog_symbol(value, purpose):
@@ -74,7 +74,7 @@ def _catalog_symbol(value, purpose):
         fail(purpose + " requires an explicit C identifier")
 
 
-def _catalog_path(value, purpose, *, basename=False):
+def canonical_relative_path(value, purpose, *, basename=False):
     """Only canonical relative names can enter a source or SDK path."""
     component = r"[A-Za-z0-9_][A-Za-z0-9_.-]*"
     pattern = component if basename else component + r"(?:/" + component + r")*"
@@ -172,7 +172,7 @@ def vendor_device_catalog(value):
             for name, length in pins.items()):
         fail("Vendor device catalog requires exact source identities")
     for name in ("directory", "core_directory"):
-        _catalog_path(sdk[name], "Catalog SDK directory")
+        canonical_relative_path(sdk[name], "Catalog SDK directory")
     _catalog_identifier(sdk["core_dependency"], "Catalog SDK dependency alias")
     if not archive:
         _catalog_identifier(sdk["dependency"], "Catalog SDK dependency alias")
@@ -186,8 +186,8 @@ def vendor_device_catalog(value):
             fail("Vendor device catalog requires exact entry fields")
         macro, identifier = row["define"], row["id"]
         _catalog_identifier(identifier, "Vendor device catalog ID")
-        _catalog_path(row["header"], "Catalog header")
-        _catalog_path(row["startup"], "Catalog startup")
+        canonical_relative_path(row["header"], "Catalog header")
+        canonical_relative_path(row["startup"], "Catalog startup")
         startup = row["startup"].rsplit("/", 1)[-1]
         validate_vendor_device({"macro": macro, "startup": startup})
         if identifier in entries or macro in macros:
@@ -216,7 +216,7 @@ def vendor_device_catalog(value):
     if not entries or not isinstance(value["inputs"], Mapping) or not value["inputs"]:
         fail("Vendor device catalog entries and input identities are required")
     for name, record in value["inputs"].items():
-        _catalog_path(name, "Catalog input")
+        canonical_relative_path(name, "Catalog input")
         if (not isinstance(record, Mapping) or set(record) != {"bytes", "sha256"} or
                 type(record["bytes"]) is not int or record["bytes"] <= 0 or
                 not isinstance(record["sha256"], str) or
@@ -519,6 +519,9 @@ _MODE_TRAITS = MappingProxyType({
     ("hash", "dma-blocks"): ModeTraits(irq=True, tx_dma=True),
     ("display", "rgb-scanout"): ModeTraits(irq=True, bus_master=True,
                                           continuous=True),
+    ("image", "polled-fill-copy"): ModeTraits(bus_master=True),
+    ("image", "polled-compose"): ModeTraits(bus_master=True),
+    ("image", "polled-indexed-l8"): ModeTraits(bus_master=True),
     ("image", "irq-blit"): ModeTraits(irq=True, bus_master=True),
     ("dac", "triggered"): ModeTraits(polling=True),
     ("dac", "noise"): ModeTraits(polling=True),
@@ -529,6 +532,7 @@ _MODE_TRAITS = MappingProxyType({
     ("memory_window", "startup-memory"): ModeTraits(),
     ("external_bus", "async16"): ModeTraits(polling=True),
     ("external_bus", "external-memory"): ModeTraits(polling=True),
+    ("external_bus", "sqpi-psram"): ModeTraits(polling=True),
     ("external_bus", "sdram-controller"): ModeTraits(polling=True),
     ("external_bus", "qspi-indirect-sdr"): ModeTraits(polling=True),
     ("external_bus", "qspi-indirect-dma"): ModeTraits(polling=True, tx_dma=True),
@@ -538,8 +542,10 @@ _MODE_TRAITS = MappingProxyType({
     ("memory_window", "psram-window"): ModeTraits(),
     ("flash_async", "nor-cfi"): ModeTraits(polling=True),
     ("nand", "raw-page"): ModeTraits(polling=True),
+    ("nand", "raw-read-page"): ModeTraits(polling=True),
     ("memory_window", "cpu-window"): ModeTraits(),
     ("memory_window", "graphics-owned"): ModeTraits(),
+    ("memory_window", "cpu-graphics-exclusive"): ModeTraits(),
     ("parallel16", "8080-16"): ModeTraits(polling=True),
     ("block", "sdio-cmd52-poll"): ModeTraits(polling=True),
     ("block", "sdio-cmd53-read-dma-irq"): ModeTraits(irq=True, rx_dma=True,
@@ -549,6 +555,7 @@ _MODE_TRAITS = MappingProxyType({
     ("block", "sdio-cmd53-read-poll"): ModeTraits(polling=True),
     ("block", "sdio-cmd53-write-poll"): ModeTraits(polling=True),
     ("block", "sdio-mmc-poll"): ModeTraits(polling=True),
+    ("block", "cf-pio-read"): ModeTraits(polling=True),
     ("block", "sdio-poll"): ModeTraits(polling=True),
     ("block", "sdio-poll-write"): ModeTraits(polling=True),
     ("block", "sdio-poll-4bit"): ModeTraits(polling=True),
@@ -588,6 +595,8 @@ _MODE_TRAITS = MappingProxyType({
     ("encoder", "quadrature"): ModeTraits(),
     ("timer_capture", "edge-capture"): ModeTraits(irq=True),
     ("advanced_pwm", "complementary-pwm"): ModeTraits(irq=True),
+    ("eth", "raw-rmii-msc"): ModeTraits(irq=True, bus_master=True),
+    ("eth", "raw-rmii-wum"): ModeTraits(irq=True, bus_master=True),
     ("eth", "raw-rmii"): ModeTraits(irq=True, bus_master=True),
     ("eth", "raw-mii"): ModeTraits(irq=True, bus_master=True),
     ("mdio", "clause22"): ModeTraits(polling=True),
@@ -638,8 +647,11 @@ _MODE_TRAITS = MappingProxyType({
         staged_block_units=32),
     ("uart", "dma-duplex-continuous"): ModeTraits(
         irq=True, block_stream=True, tx_dma=True, rx_dma=True, continuous=True),
+    ("current_ref", "microamp-step"): ModeTraits(),
+    ("current_ref", "eight-microamp-step"): ModeTraits(),
     ("entropy", "rng-words"): ModeTraits(polling=True),
     ("spi", "short-poll"): ModeTraits(polling=True),
+    ("spi", "multiline-poll"): ModeTraits(polling=True),
     ("spi", "irq-transfer"): ModeTraits(irq=True),
     ("spi", "irq-frames"): ModeTraits(irq=True),
     ("spi", "async-model"): ModeTraits(irq=True),
@@ -652,6 +664,7 @@ _MODE_TRAITS = MappingProxyType({
     ("i2c_target", "target-write-read-irq"): ModeTraits(irq=True),
     ("i2c_target", "smbus-device"): ModeTraits(irq=True),
     ("i2c", "poll-messages"): ModeTraits(polling=True),
+    ("i2c", "smbus-host-poll"): ModeTraits(polling=True),
     ("i2c", "poll-exclusive-recovery"): ModeTraits(polling=True),
     ("i2c", "irq-messages"): ModeTraits(irq=True),
     ("i2c", "irq-write-messages"): ModeTraits(irq=True, write_only=True),

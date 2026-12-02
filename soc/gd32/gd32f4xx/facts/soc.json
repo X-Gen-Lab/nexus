@@ -8,6 +8,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -185,6 +186,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -342,6 +344,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -486,6 +489,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -610,6 +614,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -755,6 +760,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -880,6 +886,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -994,6 +1001,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -1088,6 +1096,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -1182,6 +1191,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -1385,6 +1395,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -1568,6 +1579,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -1751,6 +1763,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -1928,6 +1941,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -2085,6 +2099,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -2242,6 +2257,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -2386,6 +2402,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -2510,6 +2527,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -2634,6 +2652,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -2779,6 +2798,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -2904,6 +2924,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -3029,6 +3050,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -3143,6 +3165,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -3237,6 +3260,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -3331,6 +3355,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -3478,6 +3503,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -3625,6 +3651,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -3739,6 +3766,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -3853,6 +3881,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -3968,6 +3997,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -4083,6 +4113,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -4167,6 +4198,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -4251,6 +4283,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -4335,6 +4368,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -4419,6 +4453,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -4592,6 +4627,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -4765,6 +4801,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -4938,6 +4975,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -5085,6 +5123,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -5232,6 +5271,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -5379,6 +5419,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -5493,6 +5534,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -5607,6 +5649,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -5721,6 +5764,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -5836,6 +5880,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -5951,6 +5996,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -6066,6 +6112,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -6150,6 +6197,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -6234,6 +6282,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -6318,6 +6367,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -6521,6 +6571,7 @@
       "flash": {
         "origin": 134217728,
         "size": 2097152,
+        "code_bytes": 262144,
         "erase_spans": [
           {
             "offset": 0,
@@ -6726,6 +6777,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -6909,6 +6961,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -7086,6 +7139,7 @@
       "flash": {
         "origin": 134217728,
         "size": 2097152,
+        "code_bytes": 262144,
         "erase_spans": [
           {
             "offset": 0,
@@ -7265,6 +7319,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -7422,6 +7477,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -7579,6 +7635,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -7724,6 +7781,7 @@
       "flash": {
         "origin": 134217728,
         "size": 2097152,
+        "code_bytes": 262144,
         "erase_spans": [
           {
             "offset": 0,
@@ -7871,6 +7929,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -7996,6 +8055,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -8121,6 +8181,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -8246,6 +8307,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 1048576,
         "erase_spans": [
           {
             "offset": 0,
@@ -8419,6 +8481,7 @@
       "flash": {
         "origin": 134217728,
         "size": 2097152,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -8599,6 +8662,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 786432,
         "erase_spans": [
           {
             "offset": 0,
@@ -8779,6 +8843,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 1048576,
         "erase_spans": [
           {
             "offset": 0,
@@ -8926,6 +8991,7 @@
       "flash": {
         "origin": 134217728,
         "size": 2097152,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -9080,6 +9146,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 786432,
         "erase_spans": [
           {
             "offset": 0,
@@ -9234,6 +9301,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 786432,
         "erase_spans": [
           {
             "offset": 0,
@@ -9388,6 +9456,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -9535,6 +9604,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 1048576,
         "erase_spans": [
           {
             "offset": 0,
@@ -9649,6 +9719,7 @@
       "flash": {
         "origin": 134217728,
         "size": 2097152,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -9770,6 +9841,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 786432,
         "erase_spans": [
           {
             "offset": 0,
@@ -9891,6 +9963,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 786432,
         "erase_spans": [
           {
             "offset": 0,
@@ -10012,6 +10085,7 @@
       "flash": {
         "origin": 134217728,
         "size": 3145728,
+        "code_bytes": 1048576,
         "erase_spans": [
           {
             "offset": 0,
@@ -10127,6 +10201,7 @@
       "flash": {
         "origin": 134217728,
         "size": 2097152,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -10249,6 +10324,7 @@
       "flash": {
         "origin": 134217728,
         "size": 2097152,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -10371,6 +10447,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 786432,
         "erase_spans": [
           {
             "offset": 0,
@@ -10493,6 +10570,7 @@
       "flash": {
         "origin": 134217728,
         "size": 1048576,
+        "code_bytes": 786432,
         "erase_spans": [
           {
             "offset": 0,
@@ -10615,6 +10693,7 @@
       "flash": {
         "origin": 134217728,
         "size": 524288,
+        "code_bytes": 524288,
         "erase_spans": [
           {
             "offset": 0,
@@ -10749,7 +10828,16 @@
       "part_prefix": "GD32F405",
       "controller_groups": [
         "common-gpio",
-        "crc-fixed-polynomial"
+        "crc-fixed-polynomial",
+        "classic-can0",
+        "timer2-pwm",
+        "programmable-current-reference",
+        "direct-dac",
+        "timer0-complementary",
+        "main-flash",
+        "internal-trng",
+        "timer3-pb6-capture",
+        "timer4-pa0-pa1-quadrature"
       ],
       "clock_policy": "irc16"
     },
@@ -10757,7 +10845,18 @@
       "part_prefix": "GD32F407",
       "controller_groups": [
         "common-gpio",
-        "crc-fixed-polynomial"
+        "gpio-bank-i",
+        "crc-fixed-polynomial",
+        "classic-can0",
+        "timer2-pwm",
+        "programmable-current-reference",
+        "direct-dac",
+        "async-sram-exmc",
+        "timer0-complementary",
+        "main-flash",
+        "internal-trng",
+        "timer3-pb6-capture",
+        "timer4-pa0-pa1-quadrature"
       ],
       "clock_policy": "irc16"
     },
@@ -10765,7 +10864,16 @@
       "part_prefix": "GD32F425",
       "controller_groups": [
         "common-gpio",
-        "crc-fixed-polynomial"
+        "crc-fixed-polynomial",
+        "classic-can0",
+        "timer2-pwm",
+        "programmable-current-reference",
+        "direct-dac",
+        "timer0-complementary",
+        "main-flash",
+        "internal-trng",
+        "timer3-pb6-capture",
+        "timer4-pa0-pa1-quadrature"
       ],
       "clock_policy": "irc16"
     },
@@ -10773,7 +10881,18 @@
       "part_prefix": "GD32F427",
       "controller_groups": [
         "common-gpio",
-        "crc-fixed-polynomial"
+        "gpio-bank-i",
+        "crc-fixed-polynomial",
+        "classic-can0",
+        "timer2-pwm",
+        "programmable-current-reference",
+        "direct-dac",
+        "async-sram-exmc",
+        "timer0-complementary",
+        "main-flash",
+        "internal-trng",
+        "timer3-pb6-capture",
+        "timer4-pa0-pa1-quadrature"
       ],
       "clock_policy": "irc16"
     },
@@ -10781,7 +10900,19 @@
       "part_prefix": "GD32F450",
       "controller_groups": [
         "common-gpio",
-        "crc-fixed-polynomial"
+        "gpio-bank-i",
+        "crc-fixed-polynomial",
+        "classic-can0",
+        "timer2-pwm",
+        "programmable-current-reference",
+        "direct-dac",
+        "async-sram-exmc",
+        "timer0-complementary",
+        "main-flash",
+        "internal-trng",
+        "timer3-pb6-capture",
+        "timer4-pa0-pa1-quadrature",
+        "spi5-quad"
       ],
       "clock_policy": "irc16"
     },
@@ -10789,10 +10920,35 @@
       "part_prefix": "GD32F470",
       "controller_groups": [
         "common-gpio",
+        "gpio-bank-i",
         "f470-console",
-        "crc-fixed-polynomial"
+        "crc-fixed-polynomial",
+        "f470-retained-calendar",
+        "f470-watchdog",
+        "classic-can0",
+        "timer2-pwm",
+        "f470-adc",
+        "programmable-current-reference",
+        "direct-dac",
+        "f470-rmii",
+        "f470-usbfs",
+        "f470-sd-readonly",
+        "async-sram-exmc",
+        "timer0-complementary",
+        "main-flash",
+        "internal-trng",
+        "timer3-pb6-capture",
+        "timer4-pa0-pa1-quadrature",
+        "f470-sdram",
+        "f470-ipa",
+        "f470-dci",
+        "f470-tli",
+        "spi5-quad",
+        "f470-nand",
+        "f470-sqpi",
+        "f470-pccard"
       ],
-      "clock_policy": "irc16"
+      "clock_policy": "f470-run"
     }
   }
 }

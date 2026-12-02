@@ -105,6 +105,12 @@ def package_files(root, suffix, *, packages=None):
             if path.is_file() and package.exports(path)}
 
 
+def io_implementations(root):
+    """Public mechanisms and private, cross-SoC controller engines."""
+    return {path for directory in ("src", "private")
+            for path in (root / "io" / directory).rglob("*.c")}
+
+
 def private_headers(root, *, packages=None):
     paths = package_files(root, ".h", packages=packages)
     for directory in (root / "io/private", root / "tests/support/native"):
@@ -360,7 +366,8 @@ def source_contracts(root=ROOT):
     headers = private_headers(root, packages=packages)
     provider_sources = package_files(root, ".c", packages=packages)
     provider_sources.update((root / "tests/support/native/drivers").rglob("*.c"))
-    provider_sources.update((root / "io/src").rglob("*.c"))
+    provider_sources.update(io_implementations(root))
+    provider_sources.update((root / "io/private").rglob("*.c"))
     definitions, private_globals = {}, set()
     for path in sorted(provider_sources):
         source = re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(),
@@ -891,8 +898,9 @@ def component_owner_input_paths(root):
     paths.update(package_files(root, ".c", packages=packages))
     paths.update(private_headers(root, packages=packages))
     paths.update((root / "tests/support/native/drivers").rglob("*.c"))
-    paths.update((root / "io/src").rglob("*.c"))
-    paths.update((root / "io/private").glob("*.h"))
+    paths.update(io_implementations(root))
+    paths.update((root / "io/private").rglob("*.c"))
+    paths.update((root / "io/private").rglob("*.h"))
     return {path.resolve() for path in paths}
 
 

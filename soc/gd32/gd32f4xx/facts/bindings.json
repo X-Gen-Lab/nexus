@@ -2,7 +2,12 @@
   "schema_version": 1,
   "custom_clock_profile": "custom",
   "system": {
-    "oscillator_resources": {},
+    "oscillator_resources": {
+      "hse": [
+        "pin:PH0",
+        "pin:PH1"
+      ]
+    },
     "timebase": {
       "timer": "TIMER1",
       "irq": "TIMER1_IRQn",
@@ -13,11 +18,75 @@
       "counter_bits": 32
     }
   },
-  "mode_exclusions": [],
+  "mode_exclusions": [
+    {
+      "device": "gd32f470",
+      "part": "GD32F470ZGT6",
+      "kind": "rtc",
+      "option": "lse_bypass",
+      "equals": true,
+      "message": "The retained GD32F470 profile excludes lse_bypass"
+    },
+    {
+      "device": "gd32f470",
+      "part": "GD32F470ZGT6",
+      "kind": "rtc",
+      "option": "periodic_wakeup",
+      "equals": true,
+      "message": "The retained GD32F470 profile excludes periodic_wakeup"
+    },
+    {
+      "device": "gd32f470",
+      "kind": "block",
+      "option": "protocol",
+      "equals": "mmc",
+      "message": "F470 memory profiles admit only explicit default-speed SDHC polling; MMC and unselected widths or engines are refused"
+    },
+    {
+      "device": "gd32f470",
+      "kind": "block",
+      "option": "protocol",
+      "equals": "sdio",
+      "message": "F470 memory profiles admit only explicit default-speed SDHC polling; MMC and unselected widths or engines are refused",
+      "modes": [
+        "sdio-poll",
+        "sdio-poll-write",
+        "sdio-poll-4bit",
+        "sdio-poll-4bit-write"
+      ]
+    },
+    {
+      "device": "gd32f470",
+      "kind": "block",
+      "option": "speed",
+      "equals": "high-speed",
+      "message": "F470 memory profiles admit only explicit default-speed SDHC polling; MMC and unselected widths or engines are refused"
+    },
+    {
+      "device": "gd32f470",
+      "kind": "block",
+      "option": "bus_width",
+      "equals": 8,
+      "message": "F470 memory profiles admit only explicit default-speed SDHC polling; MMC and unselected widths or engines are refused"
+    },
+    {
+      "device": "gd32f470",
+      "kind": "block",
+      "modes": [
+        "sdio-cmd52-poll",
+        "sdio-cmd53-read-poll",
+        "sdio-cmd53-write-poll"
+      ],
+      "option": "protocol",
+      "equals": "sd-memory",
+      "message": "Function modes require a pure SDIO I/O card; no memory fallback is selected"
+    }
+  ],
   "software": {
     "enum_abi": "short-enums",
     "backends": [
-      "baremetal"
+      "baremetal",
+      "freertos"
     ],
     "headers": [
       "gd32f4xx_provider.h"
@@ -29,7 +98,49 @@
       "resources_release": "nx_gd32_resources_release",
       "system_release": "nx_gd32_system_release"
     },
-    "bindings": []
+    "bindings": [],
+    "freertos_port": "GCC/ARM_CM4F",
+    "freertos_assembly": {
+      "board": "gd32f470_liangshan",
+      "part": "GD32F470ZGT6",
+      "clock": "irc16",
+      "profile": "minimal",
+      "routes": {
+        "gpio-pd7": "output"
+      }
+    },
+    "hardware_assemblies": {
+      "stop_wakeup": {
+        "key-up-pa0": {
+          "board": "gd32f470_liangshan",
+          "part": "GD32F470ZGT6",
+          "backend": "baremetal",
+          "clock": "irc16",
+          "board_clocks": {},
+          "routes": {},
+          "reservations": {
+            "pin:PA0": "key-up"
+          }
+        }
+      },
+      "ctc_reference": {
+        "running-lxtal32768": {
+          "board": "gd32f470_liangshan",
+          "part": "GD32F470ZGT6",
+          "backend": "baremetal",
+          "clock": "irc16",
+          "board_clocks": {
+            "lse_hz": 32768,
+            "lse_bypass": false
+          },
+          "routes": {},
+          "reservations": {
+            "pin:PC14": "lxtal",
+            "pin:PC15": "lxtal"
+          }
+        }
+      }
+    }
   },
   "pads": {
     "PA0": {
@@ -761,8 +872,723 @@
       "reviews": {
         "irc16": [
           "irc16"
+        ],
+        "f470-run": [
+          "irc16",
+          "hxtal25-pll240",
+          "hxtal25-pll240-rgb32"
+        ]
+      },
+      "scopes": {
+        "hxtal25-pll240": {
+          "parts": [
+            "GD32F470ZGT6"
+          ],
+          "boards": {
+            "gd32f470-liangshan": {
+              "package": "boards/gd32f470_liangshan",
+              "routes": {
+                "gpio-pd7": [
+                  "gpio:output"
+                ],
+                "exmc-sdram-device0": [
+                  "external_bus:sdram-controller"
+                ],
+                "usart0-pa9-pa10": [
+                  "uart:irq-byte-event"
+                ]
+              }
+            },
+            "gd32f470zgt6-dp83848-software": {
+              "package": "tests/integration/assemblies/gd32f470_rmii/board",
+              "routes": {
+                "enet-rmii-a-c-g": [
+                  "eth:raw-rmii",
+                  "eth:raw-rmii-msc",
+                  "eth:raw-rmii-wum"
+                ],
+                "enet-ptp-rmii-a-c-g": [
+                  "eth_frames:rmii-vlan-sg-ptp"
+                ]
+              }
+            },
+            "gd32f470-usbfs-reference": {
+              "package": "tests/integration/assemblies/gd32f470_usbfs/board",
+              "routes": {
+                "usbfs-pa11-pa12": [
+                  "usb_device:device-fs"
+                ]
+              }
+            },
+            "gd32f470-usbhs-internal": {
+              "package": "tests/integration/assemblies/gd32f470_usbhs/internal-board",
+              "routes": {
+                "usbhs-pb14-pb15": [
+                  "usb_device:device-hs-fs"
+                ]
+              }
+            },
+            "gd32f470-usbhs-ulpi": {
+              "package": "tests/integration/assemblies/gd32f470_usbhs/ulpi-board",
+              "routes": {
+                "usbhs-ulpi-abc": [
+                  "usb_device:device-hs-ulpi"
+                ]
+              }
+            },
+            "gd32f470-usbhost-internal": {
+              "package": "tests/integration/assemblies/gd32f470_usbhost/internal-board",
+              "routes": {
+                "usbhs-pb14-pb15-host": [
+                  "usb_host:host-hs-fs"
+                ]
+              }
+            },
+            "gd32f470-usbhost-ulpi": {
+              "package": "tests/integration/assemblies/gd32f470_usbhost/ulpi-board",
+              "routes": {
+                "usbhs-ulpi-abc-host": [
+                  "usb_host:host-hs-ulpi"
+                ]
+              }
+            },
+            "gd32f470zgt6-aps6404l-sqpi-software": {
+              "package": "tests/integration/assemblies/gd32f470_sqpi/board",
+              "routes": {
+                "exmc-sqpi-bank0": [
+                  "external_bus:sqpi-psram"
+                ]
+              }
+            },
+            "gd32f470-usbfs-host": {
+              "package": "tests/integration/assemblies/gd32f470_usbhost/fs-board",
+              "routes": {
+                "usbfs-pa11-pa12-host": [
+                  "usb_host:host-fs"
+                ]
+              }
+            }
+          },
+          "backends": [
+            "baremetal"
+          ]
+        },
+        "hxtal25-pll240-rgb32": {
+          "parts": [
+            "GD32F470ZGT6"
+          ],
+          "boards": {
+            "gd32f470-liangshan": {
+              "package": "boards/gd32f470_liangshan",
+              "routes": {
+                "exmc-sdram-device0": [
+                  "external_bus:sdram-controller"
+                ],
+                "tli-fpc2-rgb565": [
+                  "display:rgb-scanout"
+                ],
+                "pad-pd13": [
+                  "gpio:output"
+                ]
+              }
+            }
+          },
+          "backends": [
+            "baremetal"
+          ],
+          "code_flash_bytes": 786432
+        }
+      }
+    },
+    "endpoints": {
+      "spi_lsb_first": true
+    },
+    "capabilities": {
+      "spi_requires_endpoint": true,
+      "public_formats": [
+        "eth",
+        "eth_frames",
+        "spi:multiline-poll"
+      ]
+    },
+    "dma": {
+      "vector": "Channel",
+      "engines": [
+        1
+      ],
+      "lanes": [
+        1,
+        7
+      ],
+      "requests": [
+        1,
+        4
+      ],
+      "transfers": {
+        "USART0": {
+          "tx": "DMA1:stream7:channel4"
+        },
+        "DCI": {
+          "rx": "DMA1:stream1:channel1"
+        }
+      }
+    },
+    "can": {
+      "model": "bxcan",
+      "operations": [
+        "silent-loopback"
+      ],
+      "fifo_order_supported": false,
+      "transport": {
+        "CAN0": {
+          "clock_domain": "apb1",
+          "irq_sources": {
+            "tx": "CAN0_TX_IRQn",
+            "rx0": "CAN0_RX0_IRQn",
+            "rx1": "CAN0_RX1_IRQn",
+            "error": "CAN0_EWMC_IRQn"
+          }
+        }
+      }
+    },
+    "limits": {
+      "pwm_period": 65535
+    },
+    "dac_triggers": {
+      "none": {
+        "kind": "none"
+      }
+    },
+    "ethernet": {
+      "controller": "ENET",
+      "irq": 61,
+      "interrupt": "ENET_IRQn",
+      "clock_hz": 240000000,
+      "pins": [
+        [
+          "PC1",
+          "mdc"
+        ],
+        [
+          "PA2",
+          "mdio"
+        ],
+        [
+          "PA1",
+          "ref-clk"
+        ],
+        [
+          "PA7",
+          "crs-dv"
+        ],
+        [
+          "PC4",
+          "rxd0"
+        ],
+        [
+          "PC5",
+          "rxd1"
+        ],
+        [
+          "PG11",
+          "tx-en"
+        ],
+        [
+          "PG13",
+          "txd0"
+        ],
+        [
+          "PG14",
+          "txd1"
+        ]
+      ],
+      "resources": [
+        "peripheral:ENET",
+        "clock:ENET_AHB1",
+        "irq:ENET_IRQn"
+      ],
+      "alternate": 11,
+      "memory_region": "sram",
+      "modes": [
+        "raw-rmii",
+        "raw-rmii-msc",
+        "raw-rmii-wum"
+      ],
+      "checksum_offload": false
+    },
+    "packet": {
+      "schema_version": 1,
+      "ethernet_memory": "sram",
+      "dma_alignment": 4,
+      "setup_slots": 3,
+      "setup_bytes": 8,
+      "usb_modes": {
+        "device-fs": {
+          "high_speed": false,
+          "managed": false,
+          "phy": "NX_USB_CORE_FS"
+        },
+        "device-hs-fs": {
+          "high_speed": true,
+          "managed": false,
+          "phy": "NX_USB_CORE_HS_INTERNAL_FS"
+        },
+        "device-hs-ulpi": {
+          "high_speed": true,
+          "managed": false,
+          "phy": "NX_USB_CORE_HS_ULPI"
+        }
+      },
+      "host_modes": {
+        "host-hs-fs": "NX_USB_CORE_HS_INTERNAL_FS",
+        "host-hs-ulpi": "NX_USB_CORE_HS_ULPI",
+        "host-fs": "NX_USB_CORE_FS"
+      },
+      "admission": {
+        "device": {
+          "device-fs": {
+            "controller": "USBFS",
+            "pins": [
+              [
+                "PA11",
+                "dm",
+                10
+              ],
+              [
+                "PA12",
+                "dp",
+                10
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "remote_wakeup": false,
+            "rx_fifo_words": [
+              48,
+              256
+            ],
+            "ulpi_clock_hz": 0,
+            "minimum_core_hz": 16000000,
+            "minimum_clock_timeout_us": 46000
+          },
+          "device-hs-fs": {
+            "controller": "USBHS",
+            "pins": [
+              [
+                "PB14",
+                "dm",
+                12
+              ],
+              [
+                "PB15",
+                "dp",
+                12
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "remote_wakeup": false,
+            "rx_fifo_words": [
+              48,
+              1280
+            ],
+            "ulpi_clock_hz": 0,
+            "minimum_core_hz": 30000000,
+            "minimum_clock_timeout_us": 46000,
+            "vbus_sensing": false
+          },
+          "device-hs-ulpi": {
+            "controller": "USBHS",
+            "pins": [
+              [
+                "PA5",
+                "ck",
+                10
+              ],
+              [
+                "PA3",
+                "d0",
+                10
+              ],
+              [
+                "PB0",
+                "d1",
+                10
+              ],
+              [
+                "PB1",
+                "d2",
+                10
+              ],
+              [
+                "PB10",
+                "d3",
+                10
+              ],
+              [
+                "PB11",
+                "d4",
+                10
+              ],
+              [
+                "PB12",
+                "d5",
+                10
+              ],
+              [
+                "PB13",
+                "d6",
+                10
+              ],
+              [
+                "PB5",
+                "d7",
+                10
+              ],
+              [
+                "PC0",
+                "stp",
+                10
+              ],
+              [
+                "PC2",
+                "dir",
+                10
+              ],
+              [
+                "PC3",
+                "nxt",
+                10
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "remote_wakeup": false,
+            "rx_fifo_words": [
+              48,
+              1280
+            ],
+            "ulpi_clock_hz": 60000000,
+            "minimum_core_hz": 30000000,
+            "minimum_clock_timeout_us": 46000,
+            "vbus_sensing": true
+          }
+        },
+        "host": {
+          "host-hs-fs": {
+            "controller": "USBHS",
+            "pins": [
+              [
+                "PB14",
+                "dm",
+                12
+              ],
+              [
+                "PB15",
+                "dp",
+                12
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "channel_count": 2,
+            "fifo_words": 1280,
+            "fifo_minima": {
+              "rx": 48,
+              "nonperiodic": 16,
+              "periodic": 16
+            },
+            "dma_reserved_words": 0,
+            "ulpi_clock_hz": 0,
+            "minimum_core_hz": 30000000,
+            "minimum_init_timeout_us": 46000
+          },
+          "host-hs-ulpi": {
+            "controller": "USBHS",
+            "pins": [
+              [
+                "PA5",
+                "ck",
+                10
+              ],
+              [
+                "PA3",
+                "d0",
+                10
+              ],
+              [
+                "PB0",
+                "d1",
+                10
+              ],
+              [
+                "PB1",
+                "d2",
+                10
+              ],
+              [
+                "PB10",
+                "d3",
+                10
+              ],
+              [
+                "PB11",
+                "d4",
+                10
+              ],
+              [
+                "PB12",
+                "d5",
+                10
+              ],
+              [
+                "PB13",
+                "d6",
+                10
+              ],
+              [
+                "PB5",
+                "d7",
+                10
+              ],
+              [
+                "PC0",
+                "stp",
+                10
+              ],
+              [
+                "PC2",
+                "dir",
+                10
+              ],
+              [
+                "PC3",
+                "nxt",
+                10
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "channel_count": 2,
+            "fifo_words": 1280,
+            "fifo_minima": {
+              "rx": 48,
+              "nonperiodic": 16,
+              "periodic": 16
+            },
+            "dma_reserved_words": 0,
+            "ulpi_clock_hz": 60000000,
+            "minimum_core_hz": 30000000,
+            "minimum_init_timeout_us": 46000
+          },
+          "host-fs": {
+            "controller": "USBFS",
+            "pins": [
+              [
+                "PA11",
+                "dm",
+                10
+              ],
+              [
+                "PA12",
+                "dp",
+                10
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "channel_count": 2,
+            "fifo_words": 320,
+            "fifo_minima": {
+              "rx": 48,
+              "nonperiodic": 16,
+              "periodic": 16
+            },
+            "dma_reserved_words": 0,
+            "ulpi_clock_hz": 0,
+            "minimum_core_hz": 30000000,
+            "minimum_init_timeout_us": 46000
+          }
+        }
+      },
+      "faces": {
+        "device": {
+          "setup_ops": "nx_usb_fs_setup_decision_ops",
+          "activation_ops": "nx_usb_fs_activation_ops"
+        }
+      }
+    },
+    "shared_irqs": {
+      "exti": [
+        "irq:EXTI5_9",
+        "irq:EXTI10_15"
+      ]
+    },
+    "timers": [
+      {
+        "kind": "advanced_pwm",
+        "controller": "TIMER0",
+        "vector": "TIMER0_BRK_TIMER8_IRQn",
+        "irq": 24,
+        "clock_hz": 16000000,
+        "clock_profiles": [
+          "irc16"
+        ],
+        "routes": [
+          {
+            "channel": 1,
+            "pins": [
+              [
+                "PA8",
+                "output",
+                1
+              ],
+              [
+                "PA7",
+                "complement",
+                1
+              ],
+              [
+                "PA6",
+                "break",
+                1
+              ]
+            ]
+          }
+        ],
+        "resources": [
+          "timer:TIMER0"
+        ]
+      },
+      {
+        "kind": "timer_capture",
+        "controller": "TIMER3",
+        "vector": "TIMER3_IRQn",
+        "irq": 30,
+        "clock_hz": 16000000,
+        "clock_profiles": [
+          "irc16"
+        ],
+        "routes": [
+          {
+            "channel": 1,
+            "pins": [
+              [
+                "PB6",
+                "capture",
+                2
+              ]
+            ]
+          }
+        ],
+        "resources": [
+          "timer:TIMER3"
         ]
       }
+    ],
+    "capture_audio": {
+      "mechanism": "parallel-capture-v1",
+      "capture": {
+        "controllers": [
+          "DCI"
+        ],
+        "alternates": [
+          13
+        ],
+        "widths": [
+          8
+        ],
+        "embedded_widths": [
+          8
+        ],
+        "jpeg_widths": [
+          8
+        ],
+        "pixel_clock_max_hz": 1000000,
+        "pixel_core_ratio": [
+          2,
+          5
+        ],
+        "frame_divisors": [
+          1,
+          2,
+          4
+        ],
+        "crop_limits": {
+          "x_clocks": 16383,
+          "y_lines": 8191,
+          "width_clocks": 16383,
+          "height_lines": 16383
+        }
+      }
+    },
+    "uart_wire": {
+      "controllers": {
+        "USART0": {
+          "protocols": [
+            "lin"
+          ],
+          "flows": [
+            "none"
+          ]
+        }
+      },
+      "lin_max_baud": 20000,
+      "receive_profiles": {
+        "lin": "events"
+      },
+      "irda_max_baud": 115200,
+      "smartcard_prescaler_max": 255
     }
+  },
+  "dma_lanes": {
+    "dma:DMA1:stream7": {
+      "registers": "DMA1",
+      "stream": "DMA_CH7",
+      "irq": "DMA1_Channel7_IRQn",
+      "handler": "DMA1_Channel7_IRQHandler",
+      "flag_bank": "H",
+      "flag_shift": 22,
+      "status_member": "DMA_INTF1",
+      "clear_member": "DMA_INTC1"
+    },
+    "dma:DMA1:stream1": {
+      "registers": "DMA1",
+      "stream": "DMA_CH1",
+      "irq": "DMA1_Channel1_IRQn",
+      "handler": "DMA1_Channel1_IRQHandler",
+      "flag_bank": "L",
+      "flag_shift": 6,
+      "status_member": "DMA_INTF0",
+      "clear_member": "DMA_INTC0"
+    }
+  },
+  "hardware": {
+    "pwm_timers": {
+      "TIMER2": {
+        "apb": 1
+      }
+    },
+    "pwm_channel_bounds": [
+      0,
+      3
+    ],
+    "adc_triggers": {},
+    "adc_channels": [
+      {
+        "controllers": [
+          "ADC0"
+        ],
+        "pins": {
+          "PC0": 10
+        }
+      }
+    ]
   }
 }

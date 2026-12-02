@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "i2c",
+      "controllers": [
+        "I2C0"
+      ],
+      "implementation": "i2c",
+      "headers": [
+        "drivers/i2c/instance.h"
+      ],
+      "limits": {
+        "max_hz": [
+          100000,
+          100000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_i2c_t",
+        "ops": "nx_gd32_i2c_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_i2c_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "selected.clock_inputs.apb1_hz",
+                "as": "u32"
+              },
+              {
+                "source": "item.options.max_hz",
+                "as": "u32"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_i2c_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "admit": [
+            {
+              "function": "nx_gd32_i2c_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "source": "selected.clock_inputs.apb1_hz",
+                  "as": "u32"
+                },
+                {
+                  "source": "item.options.max_hz",
+                  "as": "u32"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "child_groups": {
+          "limit": 64,
+          "cases": {
+            "i2c-endpoint": {
+              "parents": {
+                "parent_port": "port"
+              },
+              "declarations": [
+                {
+                  "role": "endpoint",
+                  "type": "nx_gd32_i2c_endpoint_t",
+                  "const": false,
+                  "value": {
+                    "record": [
+                      [
+                        "port",
+                        {
+                          "ref": "parent_port",
+                          "as": "address"
+                        }
+                      ],
+                      [
+                        "address",
+                        {
+                          "source": "item.child.options.address",
+                          "as": "u32"
+                        }
+                      ],
+                      [
+                        "address_bits",
+                        {
+                          "source": "item.child.options.address_bits",
+                          "as": "u32"
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "calls": {
+                "prepare": [],
+                "close": []
+              },
+              "face": {
+                "type": "nx_i2c_endpoint_t",
+                "ops": "nx_gd32_i2c_endpoint_ops",
+                "context": {
+                  "ref": "endpoint",
+                  "as": "address"
+                }
+              }
+            }
+          }
+        }
+      },
+      "modes": [
+        "poll-messages",
+        "smbus-host-poll"
+      ]
+    }
+  ]
+}

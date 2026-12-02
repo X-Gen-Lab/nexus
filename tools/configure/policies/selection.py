@@ -33,6 +33,31 @@ def _mapping(value, label):
     return value
 
 
+def validate_block_options(selection):
+    """Validate explicit media protocol and finite host bounds."""
+    required = {"bus_width", "max_blocks", "poll_budget", "stop_timeout_us"}
+    if selection.get("mode") == "cf-pio-read":
+        if (not required.issubset(selection) or selection.get("protocol") != "compactflash" or
+                selection.get("speed", "default") != "default" or selection["bus_width"] != 16 or
+                selection["max_blocks"] != 1 or "irq_priority" in selection or selection.get("calls_os")):
+            fail("CompactFlash polling requires explicit x16 single-sector PC Card I/O")
+        for key in required:
+            integer(selection[key], 1, 0xffffffff, "CompactFlash " + key)
+        return
+    if not required.issubset(selection):
+        fail("SDIO requires explicit bus_width and finite transfer/stop bounds")
+    speed = selection.get("speed", "default")
+    if not isinstance(speed, str) or speed not in {"default", "high-speed"}:
+        fail("SDIO speed must be explicit default or high-speed")
+    width, protocol = selection["bus_width"], selection.get("protocol", "sd-memory")
+    if not isinstance(protocol, str) or protocol not in {"sd-memory", "mmc", "sdio"}:
+        fail("SDIO protocol must be explicit sd-memory, mmc or sdio")
+    if type(width) is not int or width not in {1, 4, 8} or width == 8 and protocol != "mmc":
+        fail("SDIO bus_width must be 1 or 4; 8 requires explicit MMC")
+    for field in ("max_blocks", "poll_budget", "stop_timeout_us"):
+        integer(selection[field], 1, 0xffffffff, "SDIO " + field)
+
+
 @dataclass(frozen=True)
 class ClockContext:
     """Finite execution constraints for one package-owned clock profile."""
@@ -251,16 +276,8 @@ class SelectionPolicy:
 
     def _block(self, selection, route):
         value = self.data["block"]
-        required = {"bus_width", "max_blocks", "poll_budget", "stop_timeout_us"}
-        if not required.issubset(selection):
-            fail("SDIO requires explicit bus_width and finite transfer/stop bounds")
-        if selection.get("speed", "default") not in {"default", "high-speed"}:
-            fail("SDIO speed must be explicit default or high-speed")
-        width, protocol = selection["bus_width"], selection.get("protocol", "sd-memory")
-        if protocol not in {"sd-memory", "mmc", "sdio"}:
-            fail("SDIO protocol must be explicit sd-memory, mmc or sdio")
-        if type(width) is not int or width not in {1, 4, 8} or width == 8 and protocol != "mmc":
-            fail("SDIO bus_width must be 1 or 4; 8 requires explicit MMC")
+        validate_block_options(selection)
+        width = selection["bus_width"]
         if (route["controller"] != value["controller"] or
                 tuple(pin["pin"] for pin in route["pins"]) != value["pins"][str(width)] or
                 any(pin["af"] != value["alternate"] for pin in route["pins"])):

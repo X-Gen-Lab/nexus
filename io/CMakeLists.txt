@@ -153,6 +153,7 @@ nexus_io_domain(adc_group ALIAS IOADCGroup SOURCES src/api/adc_group.c
 )
 nexus_io_domain(rtc ALIAS IORTC SOURCES src/api/rtc.c DEPENDS nexus_io_wake)
 nexus_io_domain(lptim ALIAS IOLPTIM SOURCES src/api/lptim.c DEPENDS nexus_io_wake)
+nexus_io_domain(current_ref ALIAS IOCurrentRef SOURCES src/api/current_ref.c)
 nexus_io_domain(entropy ALIAS IOEntropy SOURCES src/api/entropy.c)
 nexus_io_domain(audio ALIAS IOAudio SOURCES src/api/audio.c
     DEPENDS nexus_io_stream
@@ -226,6 +227,7 @@ if(
         adc_group
         rtc
         lptim
+        current_ref
         entropy
         block
         external_bus

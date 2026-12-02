@@ -166,9 +166,9 @@ def complete_controller(controller, children, provider):
         controller["interface_kind"] = "spi_dma_transaction"
     if controller["kind"] == "i2c" and not children:
         fail("I2C requires at least one explicit address endpoint")
-    if controller["kind"] == "spi" and controller["mode"] == "irq-frames":
+    if controller["kind"] == "spi" and controller["mode"] in {"irq-frames", "multiline-poll"}:
         if children:
-            fail("SPI frame owners expose no legacy CS endpoint")
+            fail("SPI frame owners or multiline CS routes expose no legacy CS endpoint")
         return
     if (controller["kind"] == "spi" and provider.SPI_REQUIRES_ENDPOINT and
             not children):
@@ -212,6 +212,9 @@ def resolve_device(device, controller, provider, *, soc, clock_plan,
             if (len(cs_pins) != 1 or mask == 0 or mask & (mask - 1) or
                     binding.get("initial") != mask):
                 fail("Active-low SPI CS must be one reviewed pin initially high")
+            permitted = routes.get(controller.get("route"), {}).get("chip_select_pins")
+            if permitted is not None and cs_pins[0]["pin"] not in permitted:
+                fail("SPI endpoint GPIO lacks a reviewed chip-select pin on this route")
             for pin in cs_pins:
                 if pin["pin"] in chip_selects:
                     fail("Duplicate SPI chip select")

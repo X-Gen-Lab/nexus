@@ -1,0 +1,31 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc16"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 24576
+static_ram_limit_bytes = 6144
+libc_heap_bytes = 0
+
+[timer_capture.input]
+binding = "signal"
+mode = "edge-capture"
+tick_hz = 1000000
+edge = "both"
+filter = 2
+exclusive = true
+irq.priority = 5
+irq.calls_os = false
+
+[encoder.position]
+binding = "shaft"
+mode = "quadrature"
+counting = "x4"
+filter_a = 2
+filter_b = 3
+invert_a = false
+invert_b = false
+exclusive = true

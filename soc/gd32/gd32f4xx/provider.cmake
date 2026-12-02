@@ -9,36 +9,332 @@ set(gd_vendor_sources
     "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_timer.c"
 )
 set(gd_sources ${gd_identity})
-nexus_controller_names(gd_gpio_ports gpio)
-set(gd_gpio_a 0)
-set(gd_gpio_d 0)
-if("GPIOA" IN_LIST gd_gpio_ports)
-    set(gd_gpio_a 1)
+if(
+    "eth" IN_LIST NEXUS_SELECTED_KINDS
+    OR "eth_frames" IN_LIST NEXUS_SELECTED_KINDS
+)
+    nexus_controller_modes(gd_eth_modes eth)
+    if("raw-rmii-wum" IN_LIST gd_eth_modes)
+        list(APPEND gd_sources "${gd_engine}/drivers/ethernet/wake.c")
+    endif()
+    if("raw-rmii-msc" IN_LIST gd_eth_modes)
+        list(APPEND gd_sources "${gd_engine}/drivers/ethernet/msc.c")
+    endif()
+    set(gd_dwmac "${NEXUS_SOURCE_DIR}/io/private/dwmac")
+    list(APPEND gd_sources "${gd_engine}/drivers/ethernet/raw.c")
+    if("eth_frames" IN_LIST NEXUS_SELECTED_KINDS)
+        list(APPEND gd_sources "${gd_dwmac}/eth_frames_mac.c")
+    else()
+        list(APPEND gd_sources "${gd_dwmac}/eth_mac.c")
+    endif()
 endif()
-if("GPIOD" IN_LIST gd_gpio_ports)
-    set(gd_gpio_d 1)
+if("usb_device" IN_LIST NEXUS_SELECTED_KINDS)
+    set(gd_dwc "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device")
+    nexus_controller_modes(gd_usb_modes usb_device)
+    if(
+        "device-hs-fs" IN_LIST gd_usb_modes
+        OR "device-hs-ulpi" IN_LIST gd_usb_modes
+    )
+        set(gd_usb_cold "hs_device.c")
+        list(APPEND gd_sources "${gd_engine}/drivers/usb/hs_io.c")
+        set(gd_usb_define NX_DWC_GD32F470_HS=1)
+    else()
+        set(gd_usb_cold "device.c")
+        set(gd_usb_define NX_DWC_GD32F470_FS=1)
+    endif()
+    list(
+        APPEND gd_sources
+        "${gd_engine}/drivers/usb/${gd_usb_cold}"
+        "${gd_dwc}/usb_device_controller.c"
+    )
+    list(
+        APPEND gd_vendor_includes
+        "${gd_sdk}/GD32F4xx_usb_library/driver/Include"
+    )
+endif()
+if("usb_host" IN_LIST NEXUS_SELECTED_KINDS)
+    set(gd_dwc "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device")
+    list(
+        APPEND gd_sources
+        "${gd_engine}/drivers/usb/host.c"
+        "${gd_engine}/drivers/usb/hs_io.c"
+    )
+    list(
+        APPEND gd_vendor_includes
+        "${gd_sdk}/GD32F4xx_usb_library/driver/Include"
+    )
+endif()
+nexus_controller_names(gd_gpio_ports gpio)
+if(
+    "timer_capture" IN_LIST NEXUS_SELECTED_KINDS
+    OR "encoder" IN_LIST NEXUS_SELECTED_KINDS
+)
+    list(APPEND gd_sources "${gd_engine}/drivers/timer_input/timer_input.c")
+endif()
+if("timer_capture" IN_LIST NEXUS_SELECTED_KINDS)
+    nexus_controller_pad_banks(gd_capture_ports timer_capture)
+    list(APPEND gd_gpio_ports ${gd_capture_ports})
+    list(APPEND gd_sources "${gd_engine}/drivers/timer_capture/capture.c")
+endif()
+if("encoder" IN_LIST NEXUS_SELECTED_KINDS)
+    nexus_controller_pad_banks(gd_encoder_ports encoder)
+    list(APPEND gd_gpio_ports ${gd_encoder_ports})
+    list(APPEND gd_sources "${gd_engine}/drivers/encoder/encoder.c")
+endif()
+if("pwm_group" IN_LIST NEXUS_SELECTED_KINDS)
+    nexus_controller_pad_banks(gd_group_ports pwm_group)
+    list(APPEND gd_gpio_ports ${gd_group_ports})
+    list(
+        APPEND gd_sources
+        "${gd_engine}/drivers/pwm_group/group.c"
+        "${gd_engine}/drivers/advanced_pwm/advanced_pwm.c"
+    )
+endif()
+if("advanced_pwm" IN_LIST NEXUS_SELECTED_KINDS)
+    nexus_controller_pad_banks(gd_pair_ports advanced_pwm)
+    list(APPEND gd_gpio_ports ${gd_pair_ports})
+    list(APPEND gd_sources "${gd_engine}/drivers/advanced_pwm/advanced_pwm.c")
+endif()
+if("exti" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_vendor_includes "${gd_engine}/../common/exti")
+    nexus_controller_pad_banks(gd_exti_ports exti)
+    list(APPEND gd_gpio_ports ${gd_exti_ports})
+    list(
+        APPEND gd_sources
+        "${gd_engine}/drivers/exti/exti.c"
+        "${gd_engine}/../common/exti/gd_exti_ops.c"
+    )
 endif()
 set(gd_uart_selected 0)
-if("gpio" IN_LIST NEXUS_SELECTED_KINDS)
+set(gd_dma1_selected 0)
+if("capture" IN_LIST NEXUS_SELECTED_KINDS)
+    set(gd_dma1_selected 1)
+    list(APPEND gd_gpio_ports GPIOA GPIOB GPIOC)
+    list(APPEND gd_sources "${gd_engine}/drivers/dci/dci.c")
+    nexus_controller_modes(gd_capture_modes capture)
+    if(
+        "raw-blocks" IN_LIST gd_capture_modes
+        OR "jpeg-blocks" IN_LIST gd_capture_modes
+    )
+        list(APPEND gd_sources "${gd_engine}/drivers/dci/blocks.c")
+    endif()
+endif()
+nexus_controller_modes(gd_uart_modes uart)
+if("dma-tx" IN_LIST gd_uart_modes)
+    set(gd_dma1_selected 1)
+    list(APPEND gd_sources "${gd_engine}/drivers/uart/dma_tx.c")
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_dma.c"
+    )
+endif()
+if("gpio" IN_LIST NEXUS_SELECTED_KINDS OR "pwm" IN_LIST NEXUS_SELECTED_KINDS)
     list(APPEND gd_sources "${gd_engine}/drivers/gpio/gpio.c")
 endif()
 if("uart" IN_LIST NEXUS_SELECTED_KINDS)
     set(gd_uart_selected 1)
-    list(APPEND gd_sources "${gd_engine}/drivers/uart/uart.c")
+    list(APPEND gd_gpio_ports GPIOA)
+    list(APPEND gd_sources "${gd_engine}/../common/uart/uart.c")
     list(
         APPEND gd_vendor_sources
         "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_usart.c"
     )
 endif()
+if("display" IN_LIST NEXUS_SELECTED_KINDS)
+    list(
+        APPEND gd_gpio_ports
+        GPIOA
+        GPIOB
+        GPIOC
+        GPIOD
+        GPIOF
+        GPIOG
+    )
+    list(APPEND gd_sources "${gd_engine}/drivers/tli/tli.c")
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_tli.c"
+    )
+endif()
+if("external_bus" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_gpio_ports GPIOD)
+    nexus_controller_modes(gd_exmc_modes external_bus)
+    if("sdram-controller" IN_LIST gd_exmc_modes)
+        list(APPEND gd_gpio_ports GPIOC GPIOE GPIOF GPIOG)
+        list(APPEND gd_sources "${gd_engine}/drivers/exmc/sdram.c")
+    elseif("external-memory" IN_LIST gd_exmc_modes)
+        list(APPEND gd_gpio_ports GPIOE GPIOG)
+        list(APPEND gd_sources "${gd_engine}/drivers/exmc/nand.c")
+    elseif("sqpi-psram" IN_LIST gd_exmc_modes)
+        list(APPEND gd_sources "${gd_engine}/drivers/exmc/sqpi.c")
+    else()
+        list(APPEND gd_gpio_ports GPIOE GPIOF GPIOG)
+        list(APPEND gd_sources "${gd_engine}/drivers/exmc/exmc.c")
+    endif()
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_exmc.c"
+    )
+endif()
+if("adc" IN_LIST NEXUS_SELECTED_KINDS)
+    list(
+        APPEND gd_sources
+        "${gd_engine}/drivers/adc/adc.c"
+        "${gd_engine}/../common/adc/single.c"
+    )
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_adc.c"
+    )
+endif()
+if("rtc" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_sources "${gd_engine}/drivers/rtc/rtc.c")
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_rtc.c"
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_pmu.c"
+    )
+endif()
+if("watchdog" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_sources "${gd_engine}/drivers/watchdog/watchdog.c")
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_fwdgt.c"
+    )
+endif()
+if("can" IN_LIST NEXUS_SELECTED_KINDS)
+    set(gd_bxcan "${NEXUS_SOURCE_DIR}/io/private/bxcan")
+    list(
+        APPEND gd_sources
+        "${gd_engine}/drivers/can/can.c"
+        "${gd_bxcan}/can_controller.c"
+    )
+endif()
+if("current_ref" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_gpio_ports GPIOB)
+    list(APPEND gd_sources "${gd_engine}/drivers/iref/iref.c")
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_iref.c"
+    )
+endif()
+if("dac" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_gpio_ports GPIOA)
+    list(APPEND gd_sources "${gd_engine}/drivers/dac/dac.c")
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_dac.c"
+    )
+endif()
+if("block" IN_LIST NEXUS_SELECTED_KINDS)
+    nexus_controller_modes(gd_block_modes block)
+    if("cf-pio-read" IN_LIST gd_block_modes)
+        list(APPEND gd_gpio_ports GPIOD GPIOE GPIOF GPIOG)
+        list(APPEND gd_sources "${gd_engine}/drivers/pccard/pccard.c")
+        list(
+            APPEND gd_vendor_sources
+            "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_exmc.c"
+        )
+        list(REMOVE_ITEM gd_block_modes "cf-pio-read")
+    endif()
+    if(gd_block_modes)
+        list(APPEND gd_gpio_ports GPIOC GPIOD)
+        list(APPEND gd_sources "${gd_engine}/drivers/sdio/sdio.c")
+        list(
+            APPEND gd_vendor_sources
+            "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_sdio.c"
+        )
+        if(
+            "sdio-cmd52-poll" IN_LIST gd_block_modes
+            OR "sdio-cmd53-read-poll" IN_LIST gd_block_modes
+            OR "sdio-cmd53-write-poll" IN_LIST gd_block_modes
+        )
+            list(APPEND gd_sources "${gd_engine}/drivers/sdio/sdio_function.c")
+        endif()
+    endif()
+endif()
 if("crc" IN_LIST NEXUS_SELECTED_KINDS)
     set(gd_crc "${NEXUS_SOURCE_DIR}/soc/gd32/common/crc")
+    add_library(nexus_gd32_crc_blocks INTERFACE)
+    target_include_directories(
+        nexus_gd32_crc_blocks
+        INTERFACE "${gd_crc}/include"
+    )
+    target_link_libraries(nexus_gd32_crc_blocks INTERFACE ${gd_target})
+    add_library(Nexus::GD32CrcBlocks ALIAS nexus_gd32_crc_blocks)
     list(APPEND gd_sources "${gd_crc}/crc.c")
     list(
         APPEND gd_vendor_sources
         "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_crc.c"
     )
 endif()
-if(gd_gpio_ports OR gd_uart_selected)
+if("flash" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_sources "${gd_engine}/drivers/flash/flash.c")
+endif()
+if("image" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_sources "${gd_engine}/drivers/ipa/ipa.c")
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_ipa.c"
+    )
+endif()
+if("entropy" IN_LIST NEXUS_SELECTED_KINDS)
+    list(
+        APPEND gd_sources
+        "${gd_engine}/drivers/entropy/entropy.c"
+        "${gd_engine}/drivers/entropy/ack.c"
+    )
+    add_library(nexus_gd32_trng_recovery INTERFACE)
+    target_include_directories(
+        nexus_gd32_trng_recovery
+        INTERFACE "${gd_engine}/include"
+    )
+    target_link_libraries(nexus_gd32_trng_recovery INTERFACE ${gd_target})
+    add_library(Nexus::GD32TrngRecovery ALIAS nexus_gd32_trng_recovery)
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_trng.c"
+    )
+endif()
+if("i2c" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_gpio_ports GPIOB)
+    set(gd_i2c "${NEXUS_SOURCE_DIR}/soc/gd32/common/i2c")
+    list(
+        APPEND gd_sources
+        "${gd_i2c}/master.c"
+        "${gd_engine}/drivers/i2c/pins.c"
+    )
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_i2c.c"
+    )
+endif()
+if("pwm" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_gpio_ports GPIOA)
+    list(APPEND gd_sources "${gd_engine}/drivers/pwm/pwm.c")
+endif()
+if("spi" IN_LIST NEXUS_SELECTED_KINDS)
+    nexus_controller_modes(gd_spi_modes spi)
+    if("short-poll" IN_LIST gd_spi_modes)
+        list(APPEND gd_gpio_ports GPIOA)
+        list(APPEND gd_sources "${gd_engine}/drivers/spi/spi.c")
+    endif()
+    if("multiline-poll" IN_LIST gd_spi_modes)
+        nexus_controller_pad_banks(gd_quad_ports spi)
+        list(APPEND gd_gpio_ports ${gd_quad_ports})
+        list(
+            APPEND gd_sources
+            "${gd_engine}/drivers/spi_quad/quad.c"
+            "${gd_engine}/../common/spi_quad/gd_quad_ops.c"
+        )
+        list(APPEND gd_vendor_includes "${gd_engine}/../common/spi_quad")
+    endif()
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_spi.c"
+    )
+endif()
+if(gd_gpio_ports OR "adc" IN_LIST NEXUS_SELECTED_KINDS)
     list(
         APPEND gd_vendor_sources
         "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_gpio.c"
@@ -61,7 +357,20 @@ if(gd_sources)
         PUBLIC Nexus::IO Nexus::Arch
         PRIVATE ${gd_target}_spl nexus_build_options nexus_owned_warnings
     )
-    target_include_directories(${gd_target} PRIVATE "${gd_private}")
+    target_include_directories(
+        ${gd_target}
+        PRIVATE "${gd_private}" "${gd_engine}"
+    )
+
+    if("pwm_group" IN_LIST NEXUS_SELECTED_KINDS)
+        target_compile_definitions(${gd_target} PRIVATE NX_GD32_TIMER0_GROUP=1)
+    endif()
+    if("capture" IN_LIST NEXUS_SELECTED_KINDS)
+        target_link_libraries(${gd_target} PRIVATE Nexus::IOCapture)
+    endif()
+    if(gd_dma1_selected)
+        target_link_libraries(${gd_target} PRIVATE Nexus::IODMA)
+    endif()
     if(gd_identity)
         target_include_directories(
             ${gd_target}
@@ -69,7 +378,10 @@ if(gd_sources)
         )
         target_compile_definitions(
             ${gd_target}
-            PRIVATE NX_GD32_UID_ADDRESS=0x1FFF7A10U
+            PRIVATE
+                NX_GD32_UID_ADDRESS=0x1FFF7A10U
+                NX_GD32_DENSITY_ADDRESS=0x1FFF7A20U
+                NX_GD32_DENSITY_SHIFT=16U
         )
     endif()
     target_include_directories(
@@ -86,13 +398,74 @@ else()
         INTERFACE Nexus::IO Nexus::Arch ${gd_target}_spl
     )
 endif()
+if("irq-wire" IN_LIST gd_uart_modes)
+    target_compile_definitions(${gd_target} PRIVATE NX_GD32_USART0_LIN=1)
+endif()
 add_library(${gd_target}_startup_usage INTERFACE)
-target_include_directories(${gd_target}_startup_usage INTERFACE "${gd_private}")
+if("usb_host" IN_LIST NEXUS_SELECTED_KINDS)
+    target_include_directories(
+        ${gd_target}
+        PRIVATE "${gd_dwc}" "${gd_engine}/drivers/usb"
+    )
+    target_include_directories(${gd_target}_startup_usage INTERFACE "${gd_dwc}")
+endif()
+if("usb_device" IN_LIST NEXUS_SELECTED_KINDS)
+    target_include_directories(
+        ${gd_target}
+        PRIVATE "${gd_dwc}" "${gd_engine}/drivers/usb"
+    )
+    target_include_directories(${gd_target}_startup_usage INTERFACE "${gd_dwc}")
+    target_compile_definitions(${gd_target} PRIVATE ${gd_usb_define})
+    target_link_libraries(${gd_target} PRIVATE Nexus::IODMA)
+endif()
+set(gd_system_sources "${gd_engine}/system/system.c")
+if(NEXUS_MEMORY_TCM OR NEXUS_MEMORY_ADDSRAM)
+    target_compile_definitions(
+        ${gd_target}_startup_usage
+        INTERFACE NX_GD32_OPTIONAL_RAM
+    )
+endif()
+if(
+    NEXUS_SELECTED_CLOCK_PROFILE STREQUAL "hxtal25-pll240"
+    AND "uart" IN_LIST NEXUS_SELECTED_KINDS
+)
+    target_compile_definitions(${gd_target} PRIVATE NX_GD32_USART0_PLL240=1)
+endif()
+if(NEXUS_SELECTED_CLOCK_PROFILE STREQUAL "hxtal25-pll240-rgb32")
+    target_compile_definitions(
+        ${gd_target}_startup_usage
+        INTERFACE NX_GD_PIXEL32=1
+    )
+endif()
+if(
+    NEXUS_SELECTED_CLOCK_PROFILE STREQUAL "hxtal25-pll240"
+    OR NEXUS_SELECTED_CLOCK_PROFILE STREQUAL "hxtal25-pll240-rgb32"
+)
+    list(APPEND gd_system_sources "${gd_engine}/system/pll240.c")
+    target_compile_definitions(
+        ${gd_target}_startup_usage
+        INTERFACE NX_GD32_PLL240=1
+    )
+endif()
+target_include_directories(
+    ${gd_target}_startup_usage
+    INTERFACE "${gd_private}" "${gd_engine}"
+)
 target_include_directories(
     ${gd_target}_startup_usage
     SYSTEM
     INTERFACE ${gd_vendor_includes}
 )
+if("can" IN_LIST NEXUS_SELECTED_KINDS)
+    target_include_directories(
+        ${gd_target}
+        PRIVATE "${gd_bxcan}" "${NEXUS_SOURCE_DIR}/io/private"
+    )
+    target_include_directories(
+        ${gd_target}_startup_usage
+        INTERFACE "${gd_bxcan}" "${NEXUS_SOURCE_DIR}/io/private"
+    )
+endif()
 if("crc" IN_LIST NEXUS_SELECTED_KINDS)
     target_include_directories(
         ${gd_target}
@@ -100,18 +473,176 @@ if("crc" IN_LIST NEXUS_SELECTED_KINDS)
     )
     target_include_directories(${gd_target}_startup_usage INTERFACE "${gd_crc}")
 endif()
+if("rtc" IN_LIST NEXUS_SELECTED_KINDS)
+    target_include_directories(
+        ${gd_target}
+        PRIVATE "${NEXUS_SOURCE_DIR}/io/private"
+    )
+    target_include_directories(
+        ${gd_target}_startup_usage
+        INTERFACE "${gd_engine}"
+    )
+endif()
+if("entropy" IN_LIST NEXUS_SELECTED_KINDS)
+    target_include_directories(
+        ${gd_target}_startup_usage
+        INTERFACE "${gd_engine}"
+    )
+endif()
+if(gd_i2c)
+    if("i2c/I2C0/smbus-host-poll" IN_LIST NEXUS_SELECTED_CONTROLLERS)
+        include("${gd_i2c}/host.cmake")
+        nexus_gd32_smbus_host(${gd_target})
+    endif()
+    target_include_directories(
+        ${gd_target}
+        PRIVATE "${gd_i2c}" "${NEXUS_SOURCE_DIR}/io/private"
+    )
+    target_include_directories(${gd_target}_startup_usage INTERFACE "${gd_i2c}")
+endif()
+if("adc" IN_LIST NEXUS_SELECTED_KINDS)
+    target_include_directories(
+        ${gd_target}
+        PRIVATE "${gd_engine}/../common/adc" "${gd_engine}/drivers/adc"
+    )
+    target_include_directories(
+        ${gd_target}_startup_usage
+        INTERFACE "${gd_engine}/../common/adc"
+    )
+endif()
+if(
+    "eth" IN_LIST NEXUS_SELECTED_KINDS
+    OR "eth_frames" IN_LIST NEXUS_SELECTED_KINDS
+)
+    if("raw-rmii-wum" IN_LIST gd_eth_modes)
+        target_compile_definitions(
+            ${gd_target}
+            PRIVATE NX_GD32_ETH_MAGIC_WAKE=1
+        )
+        target_include_directories(${gd_target} PUBLIC "${gd_engine}/include")
+    endif()
+    if("raw-rmii-msc" IN_LIST gd_eth_modes)
+        target_compile_definitions(
+            ${gd_target}
+            PRIVATE NX_ETH_HARDWARE_COUNTERS=1
+        )
+        target_compile_definitions(
+            ${gd_target}_startup_usage
+            INTERFACE NX_ETH_HARDWARE_COUNTERS=1
+        )
+    endif()
+    if("eth_frames" IN_LIST NEXUS_SELECTED_KINDS)
+        target_compile_definitions(
+            ${gd_target}
+            PRIVATE
+                NX_GD32_ETH_PTP=1
+                NX_ETH_FRAMES_VERIFY_CLOCK=nx_gd32_eth_ptp_clock_ready
+        )
+        target_compile_definitions(
+            ${gd_target}_startup_usage
+            INTERFACE NX_GD32_ETH_PTP=1
+        )
+        target_link_libraries(${gd_target} PRIVATE Nexus::IOEthernetFrames)
+    endif()
+    target_compile_definitions(
+        ${gd_target}
+        PRIVATE NX_ETH_SINGLE_FRAME=1 NX_ETH_STANDARD_IFG=1
+    )
+    target_link_libraries(
+        ${gd_target}
+        PRIVATE Nexus::IOEthernet Nexus::IOMDIO Nexus::IODMA
+    )
+    target_include_directories(
+        ${gd_target}
+        PRIVATE "${gd_dwmac}" "${NEXUS_SOURCE_DIR}/io/private"
+    )
+    target_include_directories(
+        ${gd_target}_startup_usage
+        INTERFACE "${gd_dwmac}" "${NEXUS_SOURCE_DIR}/io/private"
+    )
+endif()
+# RM chapter 4 assigns AHB1EN bits 0 through 8 to banks A through I.
+set(gd_gpio_banks
+    GPIOA
+    GPIOB
+    GPIOC
+    GPIOD
+    GPIOE
+    GPIOF
+    GPIOG
+    GPIOH
+    GPIOI
+)
+set(gd_gpio_gates 0)
+foreach(port IN LISTS gd_gpio_ports)
+    list(FIND gd_gpio_banks "${port}" bank)
+    if(bank LESS 0)
+        message(FATAL_ERROR "Unsupported GPIO clock bank: ${port}")
+    endif()
+    math(EXPR gd_gpio_gates "${gd_gpio_gates} | (1 << ${bank})")
+endforeach()
+if("exti" IN_LIST NEXUS_SELECTED_KINDS)
+    target_include_directories(
+        ${gd_target}
+        PRIVATE "${gd_engine}" "${NEXUS_SOURCE_DIR}/io/private"
+    )
+    target_include_directories(
+        ${gd_target}_startup_usage
+        INTERFACE "${gd_engine}" "${NEXUS_SOURCE_DIR}/io/private"
+    )
+endif()
 nexus_use_cmsis_core(${gd_target}_startup_usage)
 target_compile_definitions(
     ${gd_target}_startup_usage
     INTERFACE
         ${gd_define}
-        "NX_GD32_GPIOA_SELECTED=${gd_gpio_a}"
-        "NX_GD32_GPIOD_SELECTED=${gd_gpio_d}"
+        "NX_GD32_GPIO_GATES=${gd_gpio_gates}"
         "NX_GD32_UART_SELECTED=${gd_uart_selected}"
+        "NX_GD32_DMA1_SELECTED=${gd_dma1_selected}"
 )
 set_target_properties(
     ${gd_target}
     PROPERTIES
         NEXUS_STARTUP_USAGE_TARGET ${gd_target}_startup_usage
-        NEXUS_STARTUP_SOURCES "${gd_startup};${gd_engine}/system/system.c"
+        NEXUS_STARTUP_SOURCES "${gd_startup};${gd_system_sources}"
 )
+
+if("watchdog" IN_LIST NEXUS_SELECTED_KINDS)
+    target_include_directories(
+        ${gd_target}_startup_usage
+        INTERFACE "${gd_engine}"
+    )
+endif()
+
+if("image" IN_LIST NEXUS_SELECTED_KINDS)
+    target_include_directories(
+        ${gd_target}_startup_usage
+        INTERFACE "${gd_engine}"
+    )
+    target_include_directories(
+        ${gd_target}
+        PRIVATE "${NEXUS_SOURCE_DIR}/io/private"
+    )
+    if(
+        "image/IPA/polled-compose" IN_LIST NEXUS_SELECTED_CONTROLLERS
+        OR "image/IPA/polled-indexed-l8" IN_LIST NEXUS_SELECTED_CONTROLLERS
+    )
+        target_compile_definitions(${gd_target} PRIVATE NX_GD_IPA_COMPOSE=1)
+    endif()
+    if("image/IPA/polled-indexed-l8" IN_LIST NEXUS_SELECTED_CONTROLLERS)
+        target_compile_definitions(${gd_target} PRIVATE NX_GD_IPA_LOOKUP=1)
+        target_include_directories(${gd_target} PRIVATE "${gd_engine}/include")
+        target_sources(${gd_target} PRIVATE "${gd_engine}/drivers/ipa/ipa_l8.c")
+        add_library(nexus_gd32_ipa_l8 INTERFACE)
+        target_include_directories(
+            nexus_gd32_ipa_l8
+            INTERFACE "${gd_engine}/include"
+        )
+        target_link_libraries(
+            nexus_gd32_ipa_l8
+            INTERFACE ${gd_target} Nexus::IOImage
+        )
+        add_library(Nexus::GD32IpaL8 ALIAS nexus_gd32_ipa_l8)
+    endif()
+    target_link_libraries(${gd_target} PRIVATE Nexus::IOImage)
+endif()

@@ -274,8 +274,11 @@ msgid "[in] Started owner with no active/quarantined TX slots."
 msgstr "[in] 已启动的所有者，且不存在 active 或 quarantined TX slot。"
 
 #: ../../../../../../docs/reference/api/io/network.md:20
-msgid "Success after bounded hardware acknowledgement, BUSY while borrowed."
-msgstr "有界硬件确认后成功；借用期间返回 BUSY。"
+msgid ""
+"Success after hardware recovery, BUSY while storage is borrowed or the "
+"acknowledged recovery sequence is pending. Repeated calls observe that "
+"sequence without restarting it."
+msgstr "硬件恢复后返回 SUCCESS，存储仍在借用或已确认的恢复流程尚未结束时返回 BUSY。重复调用观察同一流程的进展，不重新开始。"
 
 #: ../../../../../../docs/reference/api/io/network.md:20
 msgid "Borrow an optional wake target after checking all four actual IRQs."

@@ -13,8 +13,11 @@
 extern "C" {
 #endif
 extern uint32_t gd32_test_uid[3];
+extern uint32_t gd32_test_dbg_id, gd32_test_density;
 #ifdef __cplusplus
 }
 #endif
-#define NX_GD32_UID_ADDRESS ((uintptr_t)gd32_test_uid)
+#define NX_GD32_DBG_ADDRESS     ((uintptr_t)&gd32_test_dbg_id)
+#define NX_GD32_DENSITY_ADDRESS ((uintptr_t)&gd32_test_density)
+#define NX_GD32_UID_ADDRESS     ((uintptr_t)gd32_test_uid)
 #endif

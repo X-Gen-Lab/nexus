@@ -42,7 +42,10 @@ enum nx_flash_brownout_profiles {
     NX_FLASH_BROWNOUT_DISABLED,
     NX_FLASH_BROWNOUT_SUPPLY_2V1,
     NX_FLASH_BROWNOUT_SUPPLY_2V4,
-    NX_FLASH_BROWNOUT_SUPPLY_2V7
+    NX_FLASH_BROWNOUT_SUPPLY_2V7,
+    NX_FLASH_BROWNOUT_SUPPLY_2V2,
+    NX_FLASH_BROWNOUT_SUPPLY_2V5,
+    NX_FLASH_BROWNOUT_SUPPLY_2V8
 };
 
 /** \brief Complete desired physical options; no product layout is implied. */

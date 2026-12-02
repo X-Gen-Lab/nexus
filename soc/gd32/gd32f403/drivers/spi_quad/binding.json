@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "spi",
+      "mode": "multiline-poll",
+      "implementation": "spi_multiline",
+      "controllers": [
+        "SPI0"
+      ],
+      "headers": [
+        "drivers/spi_quad/quad.h"
+      ],
+      "io_domains": [
+        "spi"
+      ],
+      "limits": {
+        "max_hz": [
+          1000000,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd_quad_t",
+        "ops": "nx_gd_quad_ops",
+        "declarations": [
+          {
+            "role": "quad_config",
+            "type": "nx_gd_quad_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "registers",
+                  {
+                    "source": "item.controller",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "gpio",
+                  {
+                    "source": "selected.named_pads.cs.registers",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "clock_hz",
+                  {
+                    "source": "selected.clock_inputs.apb2_hz",
+                    "as": "u32"
+                  }
+                ],
+                [
+                  "max_hz",
+                  {
+                    "source": "item.options.max_hz",
+                    "as": "u32"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_quad_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "quad_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_quad_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

@@ -67,7 +67,7 @@ add_executable(
     nexus_gd32_reference_test
     driver_test.cpp
     "${gd_engine}/drivers/gpio/gpio.c"
-    "${gd_engine}/drivers/uart/uart.c"
+    "${gd_engine}/../common/uart/uart.c"
     "${NEXUS_SOURCE_ROOT}/core/src/request.c"
     "${NEXUS_SOURCE_ROOT}/core/src/time.c"
     "${NEXUS_SOURCE_ROOT}/io/src/api/gpio.c"
@@ -140,9 +140,8 @@ target_compile_definitions(
     PRIVATE
         GD32F470
         NEXUS_CMSIS_HOST_MODEL=1
-        NX_GD32_GPIOA_SELECTED=1
+        NX_GD32_GPIO_GATES=9
         NX_GD32_UART_SELECTED=1
-        NX_GD32_GPIOD_SELECTED=1
 )
 target_include_directories(
     nexus_gd32_system_test

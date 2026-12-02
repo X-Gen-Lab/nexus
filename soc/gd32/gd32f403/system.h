@@ -15,9 +15,14 @@ nx_platform_start_result_t nx_gd403_system_start(void);
 nx_result_t nx_gd403_system_release(bool started);
 /** \brief Validate that the selected time domain is currently running. */
 bool nx_gd403_system_ready(void);
-/** \brief No shared peripheral gates are required by this reset-only profile.
- */
-nx_result_t nx_gd403_resources(void);
+/** \brief Query the handoff receipt for the selected USART clock and pads. */
+bool nx_gd403_uart_resources_held(void);
+/** \brief Acquire the selected route after the reset timebase starts. */
+nx_result_t nx_gd403_resources_acquire(void);
+/** \brief Restore the selected route after the USART publisher stops. */
+nx_result_t nx_gd403_resources_release(void);
+/** \brief Commit TIMER1 wraps acknowledged by the masked SRAM Flash pulse. */
+void nx_gd403_flash_account_wraps(uint32_t count);
 /** \brief Account one latched TIMER1 overflow before the next 65536 us wrap. */
 void TIMER1_IRQHandler(void);
 #ifdef __cplusplus

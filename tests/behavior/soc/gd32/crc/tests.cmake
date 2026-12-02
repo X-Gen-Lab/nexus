@@ -21,7 +21,7 @@ foreach(gd_crc_part IN ITEMS GD32F403 GD32F470)
         SOURCES "${CMAKE_CURRENT_LIST_DIR}/crc_test.cpp"
             "${gd_crc_common}/crc.c" "${gd_crc_vendor}" "${gd_crc_rcu}"
         LIBRARIES Nexus::IO Nexus::Arch
-        INCLUDES "${gd_crc_soc}" "${gd_crc_soc}/private" "${gd_crc_common}"
+        INCLUDES "${gd_crc_soc}" "${gd_crc_soc}/private" "${gd_crc_common}" "${gd_crc_common}/include"
             "${NEXUS_SOURCE_DIR}/io/private"
     )
     nexus_use_cmsis_core(${gd_crc_test})

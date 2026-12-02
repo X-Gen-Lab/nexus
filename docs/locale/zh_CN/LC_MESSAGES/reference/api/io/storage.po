@@ -1697,14 +1697,15 @@ msgstr "所选 ECC step 与输出容器，不包含纠错策略。"
 
 #: ../../../../../../docs/reference/api/io/storage.md:75
 msgid ""
-"step_bytes is main data covered by one code. code_bytes describes storage, "
-"not meaningful parity bits. STM32_FSMC_RAW32 is one numeric uint32_t per "
-"step, not a serialized byte sequence or a standard codec. Placement, "
+"step_bytes is main data covered by one code. code_bytes describes storage,"
+" not meaningful parity bits. STM32_FSMC_RAW32 is one numeric uint32_t per "
+"step. GD32_EXMC_RAW32 holds the numeric EXMC_NECCx value for that step; "
+"both encodings keep the provider-specific bit packing. Placement, "
 "comparison, correction and bad-block policy stay external."
 msgstr ""
-"step_bytes 是一个 code 覆盖的主数据量。code_bytes 描述存储，不表示有效 parity bit "
-"数。STM32_FSMC_RAW32 是每 step 一个数值 uint32_t，不是序列化字节序列或标准 "
-"codec。放置、比较、纠错与坏块策略留在外部。"
+"step_bytes 表示一个码覆盖的主数据字节数。code_bytes 表示存储字节数，与有效校验位数无关。STM32_FSMC_RAW32 "
+"每步保存一个数值型 uint32_t。GD32_EXMC_RAW32 保存该步的 EXMC_NECCx 数值。两种编码均保留 provider "
+"特有的位布局。位置、比对、纠错和坏块策略由外部维护。"
 
 #: ../../../../../../docs/reference/api/io/storage.md:75
 msgid "Finite raw request, no implicit bad-block or OOB interpretation."
@@ -2063,14 +2064,8 @@ msgid "Copied selected-host transfer limits, independent of card readiness."
 msgstr "复制的所选主机传输限制，与卡片就绪状态无关。"
 
 #: ../../../../../../docs/reference/api/io/storage.md:81
-msgid ""
-"Positive alignment and unit_bytes_multiple apply to every payload and unit. "
-"max_blocks bounds block mode; byte mode contains one unit of at most 512 "
-"bytes. The function's configured FBR size must also match. These facts grant"
-" neither memory access nor initialization authority."
-msgstr ""
-"正的对齐值与 unit_bytes_multiple 分别约束所有 payload 和单元。max_blocks 限制块模式；字节模式只有一个至多 "
-"512 字节的单元。还必须匹配该 function 配置的 FBR 大小。这些事实不授予内存访问或初始化权限。"
+msgid "Positive alignment and unit_bytes_multiple apply to every payload and unit. max_blocks bounds block mode; byte mode contains one unit of at most 512 bytes. The function's configured FBR size must also match. power_of_two_block_bytes applies only to block-mode units; power_of_two_byte_bytes applies only to byte-mode units. Both combine with unit_bytes_multiple; a byte transfer may therefore reject 12 bytes even when its multiple is four. Source SDK consumers rebuild against this complete descriptor; no binary ABI is promised. These facts grant neither memory access nor initialization authority."
+msgstr "正的对齐值和 unit_bytes_multiple 约束每个数据缓冲区和传输单元。max_blocks 限制块模式的块数。字节模式只传输一个单元，最多 512 字节。块大小还须匹配该功能已配置的 FBR。power_of_two_block_bytes 只适用于块模式的单元，power_of_two_byte_bytes 只适用于字节模式的单元。两者分别与 unit_bytes_multiple 同时生效。例如，即使规定长度是 4 的倍数，字节传输仍可能拒绝 12 字节。源代码 SDK 的使用者须按完整描述符重新编译。此接口未承诺二进制 ABI，也不授予内存访问或初始化权限。"
 
 #: ../../../../../../docs/reference/api/io/storage.md:81
 msgid "One finite function-addressed SDIO byte or block request."

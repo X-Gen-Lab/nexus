@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "f470-retained-rtc-software",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "software-reference-v1",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "lse_hz": 32768
+  },
+  "bindings": [
+    {
+      "id": "calendar",
+      "controller": "RTC",
+      "route": "retained-lxtal-bkp0"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Fixture assumes a commissioned 32768 Hz crystal, good VBAT, and exclusive RTC_BKP0 ownership. No PCB observed."
+  ],
+  "provenance": []
+}

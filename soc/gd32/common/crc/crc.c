@@ -8,6 +8,7 @@
  */
 #include "dispatch_checks.h"
 #include "gd_crc.h"
+#include "include/nexus/soc/gd32_crc_blocks.h"
 #include "nexus/arch/arch.h"
 #if defined(GD32F403)
 #include "gd32f403_crc.h"
@@ -101,6 +102,35 @@ static nx_result_t reset(nx_time_us_t deadline) {
     return NX_ERROR_IO;
 }
 
+static nx_result_t begin(nx_time_us_t deadline) {
+    nx_result_t status = progress(deadline);
+    return status == NX_SUCCESS ? reset(deadline) : status;
+}
+
+static nx_result_t feed(const uint32_t* words, size_t count,
+                        nx_time_us_t deadline, uint32_t* value) {
+    nx_result_t status = NX_SUCCESS;
+    for (size_t i = 0U; i < count && status == NX_SUCCESS; ++i) {
+        /* The unit takes four AHB clocks per word and buffers its input. The
+         * SPL word write already reads DATA once. Three more ordered peripheral
+         * reads cover the remaining clocks before sampling or feeding again. */
+        (void)crc_single_data_calculate(words[i]);
+        (void)crc_data_register_read();
+        (void)crc_data_register_read();
+        *value = crc_data_register_read();
+        status = progress(deadline);
+    }
+    return status;
+}
+
+static nx_result_t publish(nx_time_us_t deadline, uint32_t value,
+                           uint32_t* output) {
+    nx_result_t status = progress(deadline);
+    if (status == NX_SUCCESS)
+        *output = value;
+    return status;
+}
+
 /** \brief The public dispatcher has checked each caller extent and its size. */
 static nx_result_t compute(void* context, const uint32_t* words, size_t count,
                            nx_time_us_t deadline, uint32_t* output) {
@@ -112,27 +142,59 @@ static nx_result_t compute(void* context, const uint32_t* words, size_t count,
     if (!independent(state, output, sizeof(*output)) ||
         !independent(state, words, count * sizeof(*words)))
         return NX_ERROR_INVALID;
-    nx_result_t status = progress(deadline);
-    if (status != NX_SUCCESS)
-        return status;
-    status = reset(deadline);
+    nx_result_t status = begin(deadline);
     uint32_t value = UINT32_MAX;
-    for (size_t i = 0U; i < count && status == NX_SUCCESS; ++i) {
-        /* The unit takes four AHB clocks per word and buffers its input. The
-         * SPL word write already reads DATA once. Three more ordered peripheral
-         * reads cover the remaining clocks before sampling or feeding again. */
-        (void)crc_single_data_calculate(words[i]);
-        (void)crc_data_register_read();
-        (void)crc_data_register_read();
-        value = crc_data_register_read();
-        status = progress(deadline);
+    if (status == NX_SUCCESS)
+        status = feed(words, count, deadline, &value);
+    return status == NX_SUCCESS ? publish(deadline, value, output) : status;
+}
+
+nx_result_t nx_gd_crc_compute_blocks(const nx_crc_port_t* port,
+                                     const nx_gd_crc_block_t* blocks,
+                                     size_t count, nx_time_us_t deadline,
+                                     uint32_t* output) {
+    if (!nx_io_dispatch_span(port, sizeof(*port), _Alignof(nx_crc_port_t)) ||
+        !port->ops || !port->context || count > SIZE_MAX / sizeof(*blocks) ||
+        !nx_io_dispatch_span(output, sizeof(*output), _Alignof(uint32_t)))
+        return NX_ERROR_INVALID;
+    if (port->ops != &nx_gd_crc_ops)
+        return NX_ERROR_UNSUPPORTED;
+    const nx_gd_crc_state_t* state = port->context;
+    if (!nx_io_dispatch_span(state, sizeof(*state),
+                             _Alignof(nx_gd_crc_state_t)))
+        return NX_ERROR_INVALID;
+    if (!task())
+        return NX_ERROR_CONTEXT;
+    if (!state->live)
+        return NX_ERROR_STATE;
+    const size_t metadata = count * sizeof(*blocks);
+    if (!independent(state, output, sizeof(*output)) ||
+        nx_io_dispatch_overlap(output, sizeof(*output), port, sizeof(*port)) ||
+        nx_io_dispatch_overlap(output, sizeof(*output), port->ops,
+                               sizeof(*port->ops)) ||
+        (count &&
+         (!nx_io_dispatch_span(blocks, metadata, _Alignof(nx_gd_crc_block_t)) ||
+          !independent(state, blocks, metadata) ||
+          nx_io_dispatch_overlap(blocks, metadata, output, sizeof(*output)))))
+        return NX_ERROR_INVALID;
+    for (size_t i = 0; i < count; ++i) {
+        const nx_gd_crc_block_t block = blocks[i];
+        if (block.bytes && (block.bytes % sizeof(uint32_t) ||
+                            !nx_io_dispatch_span(block.words, block.bytes,
+                                                 _Alignof(uint32_t)) ||
+                            !independent(state, block.words, block.bytes) ||
+                            nx_io_dispatch_overlap(block.words, block.bytes,
+                                                   output, sizeof(*output))))
+            return NX_ERROR_INVALID;
+        if (nx_deadline_expired(deadline, nx_time_now_us()))
+            return NX_ERROR_TIMEOUT;
     }
-    if (status == NX_SUCCESS) {
-        status = progress(deadline);
-        if (status == NX_SUCCESS)
-            *output = value;
-    }
-    return status;
+    nx_result_t status = begin(deadline);
+    uint32_t value = UINT32_MAX;
+    for (size_t i = 0; i < count && status == NX_SUCCESS; ++i)
+        status = feed(blocks[i].words, blocks[i].bytes / sizeof(uint32_t),
+                      deadline, &value);
+    return status == NX_SUCCESS ? publish(deadline, value, output) : status;
 }
 
 const nx_crc_ops_t nx_gd_crc_ops = {.compute = compute};

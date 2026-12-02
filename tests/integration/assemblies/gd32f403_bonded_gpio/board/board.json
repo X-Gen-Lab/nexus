@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "gd32f403-bonded-port-pair",
+  "soc": "GD32F403ZET6",
+  "soc_family": "gd32f403",
+  "source_revision": "GD32F403xx Datasheet Rev3.5, five package pin definition tables",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "sense",
+      "controller": "GPIOA",
+      "route": "pad-pa0"
+    },
+    {
+      "id": "indicator",
+      "controller": "GPIOA",
+      "route": "pad-pa1"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Package pad routes only. No external switch, LED or voltage is qualified."
+  ],
+  "provenance": []
+}

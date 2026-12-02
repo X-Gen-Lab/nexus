@@ -2590,7 +2590,7 @@
             "handling": "The common bxCAN engine clears TTCM. This internal-only fixture keeps SILM/LBKM enabled and uses IRQ observation timestamps.",
             "implementation": [
               "soc/stm32/stm32f1/drivers/can/connectivity.c",
-              "soc/stm32/common/bxcan/can_controller.c"
+              "io/private/bxcan/can_controller.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/can/connectivity_test.cpp"
@@ -2646,7 +2646,7 @@
             "condition": "Reading DCFG immediately after adjusting DAD or PFIVL can report invalid data.",
             "handling": "The common DWC engine inserts the ordered AHB read interval before observing DAD.",
             "implementation": [
-              "soc/stm32/common/dwc_otg_device/usb_device_controller.c",
+              "io/private/dwc_otg_device/usb_device_controller.c",
               "soc/stm32/stm32f1/drivers/usb/connectivity_device.c"
             ],
             "regressions": [
@@ -2661,7 +2661,7 @@
             "condition": "OTG FS peripheral operation requires HCLK at or above 14.2 MHz.",
             "handling": "Only the reviewed HCLK72/PLL48 System profile is admitted. The cold adapter verifies live RCC before enabling OTG FS.",
             "implementation": [
-              "soc/stm32/common/dwc_otg_device/usb_device_controller.c",
+              "io/private/dwc_otg_device/usb_device_controller.c",
               "soc/stm32/stm32f1/drivers/usb/connectivity_device.c"
             ],
             "regressions": [
@@ -2818,7 +2818,7 @@
             "handling": "The common bxCAN engine clears TTCM. This internal-only fixture keeps SILM/LBKM enabled and uses IRQ observation timestamps.",
             "implementation": [
               "soc/stm32/stm32f1/drivers/can/connectivity.c",
-              "soc/stm32/common/bxcan/can_controller.c"
+              "io/private/bxcan/can_controller.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/can/connectivity_test.cpp"
@@ -2874,7 +2874,7 @@
             "condition": "Reading DCFG immediately after adjusting DAD or PFIVL can report invalid data.",
             "handling": "The common DWC engine inserts the ordered AHB read interval before observing DAD.",
             "implementation": [
-              "soc/stm32/common/dwc_otg_device/usb_device_controller.c",
+              "io/private/dwc_otg_device/usb_device_controller.c",
               "soc/stm32/stm32f1/drivers/usb/connectivity_device.c"
             ],
             "regressions": [
@@ -2889,7 +2889,7 @@
             "condition": "OTG FS peripheral operation requires HCLK at or above 14.2 MHz.",
             "handling": "Only the reviewed HCLK72/PLL48 System profile is admitted. The cold adapter verifies live RCC before enabling OTG FS.",
             "implementation": [
-              "soc/stm32/common/dwc_otg_device/usb_device_controller.c",
+              "io/private/dwc_otg_device/usb_device_controller.c",
               "soc/stm32/stm32f1/drivers/usb/connectivity_device.c"
             ],
             "regressions": [
@@ -2905,7 +2905,7 @@
             "assessment": "workaround",
             "implementation": [
               "soc/stm32/stm32f1/drivers/ethernet/raw.c",
-              "soc/stm32/common/dwmac/eth_mac.c"
+              "io/private/dwmac/eth_mac.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f4/ethernet/ethernet_mac_test.cpp"
@@ -2919,7 +2919,7 @@
             "handling": "Apply-link requires full duplex before the MAC can accept any frame.",
             "assessment": "workaround",
             "implementation": [
-              "soc/stm32/common/dwmac/eth_mac.c"
+              "io/private/dwmac/eth_mac.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f4/ethernet/ethernet_mac_test.cpp",
@@ -2934,7 +2934,7 @@
             "handling": "Initialize the MAC in Store-and-Forward before starting TX and keep the setting for its lifetime.",
             "assessment": "workaround",
             "implementation": [
-              "soc/stm32/common/dwmac/eth_mac.c"
+              "io/private/dwmac/eth_mac.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/ethernet/vlan_test.cpp"
@@ -2948,7 +2948,7 @@
             "handling": "Admission limits all frames to 1522 bytes on the wire. Jumbo frames cannot precede checksum insertions.",
             "assessment": "workaround",
             "implementation": [
-              "soc/stm32/common/dwmac/eth_mac.c",
+              "io/private/dwmac/eth_mac.c",
               "io/private/eth_frames_validation.h"
             ],
             "regressions": [
@@ -2964,7 +2964,7 @@
             "assessment": "workaround",
             "implementation": [
               "soc/stm32/stm32f1/drivers/ethernet/raw.c",
-              "soc/stm32/common/dwmac/eth_mac.c"
+              "io/private/dwmac/eth_mac.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f4/ethernet/ethernet_mac_test.cpp"
@@ -2978,7 +2978,7 @@
             "handling": "The only supported insertion is the header checksum on an untagged IPv4 frame.",
             "assessment": "excluded_mode",
             "implementation": [
-              "soc/stm32/common/dwmac/eth_mac.c"
+              "io/private/dwmac/eth_mac.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f1/ethernet/vlan_test.cpp"
@@ -2993,7 +2993,7 @@
             "assessment": "workaround",
             "implementation": [
               "soc/stm32/stm32f1/drivers/ethernet/raw.c",
-              "soc/stm32/common/dwmac/eth_mac.c"
+              "io/private/dwmac/eth_mac.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f4/ethernet/ethernet_mac_test.cpp"
@@ -3008,7 +3008,7 @@
             "assessment": "workaround",
             "implementation": [
               "soc/stm32/stm32f1/drivers/ethernet/raw.c",
-              "soc/stm32/common/dwmac/eth_mac.c"
+              "io/private/dwmac/eth_mac.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f4/ethernet/ethernet_mac_test.cpp"
@@ -3023,7 +3023,7 @@
             "assessment": "workaround",
             "implementation": [
               "soc/stm32/stm32f1/drivers/ethernet/raw.c",
-              "soc/stm32/common/dwmac/eth_mac.c"
+              "io/private/dwmac/eth_mac.c"
             ],
             "regressions": [
               "tests/behavior/soc/stm32/stm32f4/ethernet/ethernet_mac_test.cpp"

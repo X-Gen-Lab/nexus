@@ -35,4 +35,4 @@
      (RCC->CFGR & RCC_CFGR_PPRE1) == (NEXUS_CLOCK_CFGR & RCC_CFGR_PPRE1) &&    \
      nx_stm32_capture_pins_ready(TIM5, (channel)))
 #define NX_CAPTURE_ACCESS_READY() ((RCC->APB1ENR & RCC_APB1ENR_TIM5EN) != 0U)
-#include "timer_capture_impl.h"
+#include "timer_capture/timer_capture_impl.h"

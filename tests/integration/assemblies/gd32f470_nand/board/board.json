@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470zgt6-w29n01hvsina-software",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "package-reference-v1",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "bank",
+      "controller": "EXMC_NAND",
+      "route": "exmc-nand-bank1"
+    },
+    {
+      "id": "media",
+      "controller": "EXMC_NAND",
+      "route": "exmc-nce1-w29n01hvsina"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Software reference only. No NAND on a named production board is claimed. Connect the fourteen reviewed AF12 signals, decoupled 3.3 V and a pull-up on open-drain RY/BY, and strap WP# low for this read-only consumer."
+  ],
+  "provenance": [
+    "https://www.winbond.com/hq/product/code-storage-flash/onfi-nand/w29n-hv/index.html",
+    "https://robu-prod-media.s3.ap-south-1.amazonaws.com/uploads/2025/02/153-W29N01HVSINA.pdf"
+  ],
+  "backend_support": [
+    "baremetal"
+  ]
+}

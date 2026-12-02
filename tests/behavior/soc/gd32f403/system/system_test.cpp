@@ -11,6 +11,7 @@ extern "C" {
 #include "gd32f403_timer.h"
 #include "nexus/arch/arch.h"
 #include "nexus/core/time.h"
+#include "nexus/io/watchdog.h"
 #include "system.h"
 }
 #include <array>
@@ -51,6 +52,34 @@ TEST_F(F403Timer, ResetSelectsTheLinkedVectorAndEnablesFpu) {
     EXPECT_EQ(gd403_scb.VTOR,
               static_cast<uint32_t>(reinterpret_cast<uintptr_t>(__gVectors)));
     EXPECT_EQ(RCU_APB1EN, 0U);
+}
+
+TEST_F(F403Timer, ResetCausesAreLatchedBeforeAnyConsumerCanClearTheFlags) {
+    const uint32_t all = RCU_RSTSCK_EPRSTF | RCU_RSTSCK_PORRSTF |
+                         RCU_RSTSCK_SWRSTF | RCU_RSTSCK_FWDGTRSTF |
+                         RCU_RSTSCK_WWDGTRSTF | RCU_RSTSCK_LPRSTF;
+    RCU_RSTSCK = all | RCU_RSTSCK_IRC40KEN;
+    SystemInit();
+    EXPECT_EQ(RCU_RSTSCK, all | RCU_RSTSCK_IRC40KEN);
+    RCU_RSTSCK = 0U;
+    EXPECT_EQ(nx_reset_cause(), NX_RESET_PIN | NX_RESET_POWER_ON |
+                                    NX_RESET_SOFTWARE | NX_RESET_IWDG |
+                                    NX_RESET_WWDG | NX_RESET_LOW_POWER);
+    SystemInit();
+    EXPECT_EQ(nx_reset_cause(), 0U);
+    const std::array<std::array<uint32_t, 2>, 6> sources{{
+        {RCU_RSTSCK_EPRSTF, NX_RESET_PIN},
+        {RCU_RSTSCK_PORRSTF, NX_RESET_POWER_ON},
+        {RCU_RSTSCK_SWRSTF, NX_RESET_SOFTWARE},
+        {RCU_RSTSCK_FWDGTRSTF, NX_RESET_IWDG},
+        {RCU_RSTSCK_WWDGTRSTF, NX_RESET_WWDG},
+        {RCU_RSTSCK_LPRSTF, NX_RESET_LOW_POWER},
+    }};
+    for (const auto& source : sources) {
+        RCU_RSTSCK = source[0];
+        SystemInit();
+        EXPECT_EQ(nx_reset_cause(), source[1]);
+    }
 }
 
 TEST_F(F403Timer, ForeignPrescalerAndPendingIrqKeepTheirOwner) {

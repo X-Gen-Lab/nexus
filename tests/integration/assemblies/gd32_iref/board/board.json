@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "f407-iref-pb0-software",
+  "soc": "GD32F407ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "software-reference-v1",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "bias",
+      "controller": "IREF",
+      "route": "iref-pb0"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "PB0 is a package pad. Output compliance, load, polarity, noise and actual current have not been measured."
+  ],
+  "provenance": []
+}

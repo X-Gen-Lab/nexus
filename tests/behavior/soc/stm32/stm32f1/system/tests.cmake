@@ -168,7 +168,10 @@ target_compile_definitions(
 get_target_property(f1_stop_config Nexus::Config NEXUS_CONFIG_DIR)
 target_include_directories(
     nexus_stm32f103_stop_test
-    PRIVATE "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1/include" "${f1_stop_config}"
+    PRIVATE
+        "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1/include"
+        "${NEXUS_SOURCE_DIR}/io/private"
+        "${f1_stop_config}"
 )
 
 nexus_f1_system_contract(nexus_stm32f103_standby_test STM32F103xB TEST_F1_STANDBY=1)

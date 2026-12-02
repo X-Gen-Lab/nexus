@@ -8,6 +8,7 @@
  */
 #include "nexus/io/chip.h"
 #include "nexus/arch/arch.h"
+#include "nexus/io/chip_silicon.h"
 #include "stm32f4xx_ll_system.h"
 #include "stm32f4xx_ll_utils.h"
 
@@ -27,6 +28,12 @@ static bool output_valid(const void* output, size_t capacity,
            !overlaps(address, capacity, FLASHSIZE_BASE, sizeof(uint16_t)) &&
            !overlaps(address, capacity, (uintptr_t)DBGMCU, sizeof(*DBGMCU));
 }
+/** \brief Read the documented halfword even with unaligned access trapping. */
+static uint16_t flash_size_kib(void) {
+    /* The pinned LL helper uses a uint32_t lvalue at F407's halfword-aligned
+     * factory field. A documented halfword load also works with UNALIGN_TRP. */
+    return *(const volatile uint16_t*)FLASHSIZE_BASE;
+}
 /** \brief No initialization, cached identity or clock side effect is required.
  */
 nx_result_t nx_chip_info_read(nx_chip_info_t* info) {
@@ -36,14 +43,11 @@ nx_result_t nx_chip_info_read(nx_chip_info_t* info) {
     if (!nx_arch_is_privileged()) {
         return NX_ERROR_CONTEXT;
     }
-    /* The pinned LL helper uses a uint32_t lvalue at F407's halfword-aligned
-     * factory field. A documented halfword load also works with UNALIGN_TRP. */
-    uint16_t flash_size = *(const volatile uint16_t*)FLASHSIZE_BASE;
     *info = (nx_chip_info_t){
         .uid = {LL_GetUID_Word0(), LL_GetUID_Word1(), LL_GetUID_Word2()},
         .device_id = (uint16_t)LL_DBGMCU_GetDeviceID(),
         .revision_id = (uint16_t)LL_DBGMCU_GetRevisionID(),
-        .flash_size_kib = flash_size};
+        .flash_size_kib = flash_size_kib()};
     return NX_SUCCESS;
 }
 /** \brief Read official UID words once, then serialize into opaque bytes. */
@@ -77,3 +81,24 @@ nx_result_t nx_chip_uid_read(void* output, size_t capacity, size_t* bytes) {
     *bytes = sizeof(words);
     return NX_SUCCESS;
 }
+
+static nx_result_t read_silicon(const void* context,
+                                nx_silicon_identity_t* out) {
+    if (context != NULL ||
+        !output_valid(out, sizeof(*out), _Alignof(nx_silicon_identity_t)))
+        return NX_ERROR_INVALID;
+    if (!nx_arch_is_privileged() || nx_arch_in_isr())
+        return NX_ERROR_CONTEXT;
+    uint16_t kib = flash_size_kib();
+    if (kib == 0U || kib == UINT16_MAX)
+        return NX_ERROR_IO;
+    *out = (nx_silicon_identity_t){
+        .device_id = LL_DBGMCU_GetDeviceID(),
+        .revision_id = LL_DBGMCU_GetRevisionID(),
+        .flash_bytes = (uint32_t)kib * 1024U,
+        .revision_known = true,
+    };
+    return NX_SUCCESS;
+}
+
+const nx_silicon_source_t nx_chip_silicon_source = {.read = read_silicon};

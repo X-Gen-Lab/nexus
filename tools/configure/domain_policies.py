@@ -132,13 +132,14 @@ def _usb_endpoint_sets(value, endpoint_numbers):
     return tuple(plans)
 
 
-def _usb(value, pinmux):
+def _usb(value, pinmux, *, additional=False):
     _fields(value, {"controller", "irq", "clock_hz", "fifo_words",
                     "endpoint_numbers", "pins", "resources"},
-            {"modes", "irq_name", "vbus_sensing", "endpoint_sets"})
+            {"modes", "irq_name", "vbus_sensing", "endpoint_sets"} | (set() if additional else {"additional"}))
     Symbol(value["controller"])
     modes = _names(value.get("modes", ["device-fs", "otg-fs"]), "USB device modes")
-    if not modes or not set(modes) <= {"device-fs", "otg-fs"}:
+    supported = {"device-hs-fs", "device-hs-ulpi"} if additional else {"device-fs", "otg-fs"}
+    if not modes or not set(modes) <= supported:
         fail("USB FS requires reviewed Device or managed role modes")
     irq_name = value.get("irq_name")
     if irq_name is not None:
@@ -154,7 +155,7 @@ def _usb(value, pinmux):
         endpoint_numbers,
         _pins(value["pins"], 3, pinmux), _names(value["resources"], "USB resources"),
         modes, irq_name, _boolean(value.get("vbus_sensing", False), "USB VBUS sensing"),
-        endpoint_sets)
+        endpoint_sets, tuple(_usb(row, pinmux, additional=True) for row in value.get("additional", ())))
 
 
 def _usb_pma(value, pinmux):
@@ -211,22 +212,25 @@ def _usb_pma(value, pinmux):
 
 def _ethernet(value, pinmux):
     _fields(value, {"controller", "irq", "clock_hz", "pins", "resources",
-                    "alternate", "memory_region"}, {"mii_pins", "modes", "interrupt"})
+                    "alternate", "memory_region"}, {"mii_pins", "modes", "interrupt", "checksum_offload"})
     Symbol(value["controller"])
     Symbol(value["memory_region"])
     modes = _names(value.get("modes", ("raw-rmii", "raw-mii")), "Ethernet modes")
-    if not modes or not set(modes) <= {"raw-rmii", "raw-mii"}:
+    if not modes or not set(modes) <= {"raw-rmii", "raw-rmii-msc", "raw-rmii-wum", "raw-mii"}:
         fail("Ethernet requires its reviewed raw port modes")
     interrupt = value.get("interrupt")
     if interrupt is not None:
         Symbol(interrupt)
+    checksum = value.get("checksum_offload", True)
+    if type(checksum) is not bool:
+        fail("Ethernet checksum_offload policy must be boolean")
     return EthernetPolicy(value["controller"],
         integer(value["irq"], context="Domain Ethernet IRQ"),
         integer(value["clock_hz"], 1, context="Domain Ethernet clock"),
         _pins(value["pins"], 2, pinmux), _names(value["resources"], "Ethernet resources"),
         pinmux.validate(value["alternate"], "Domain Ethernet alternate selector"),
         value["memory_region"], _pins(value.get("mii_pins", ()), 2, pinmux),
-        modes, interrupt)
+        modes, interrupt, checksum)
 
 
 def _timers(values, pinmux):
@@ -326,7 +330,7 @@ def _capabilities(value, soc):
 
 
 def _dma(value):
-    _fields(value, {"vector", "engines", "lanes", "requests"})
+    _fields(value, {"vector", "engines", "lanes", "requests"}, {"transfers"})
     Symbol(value["vector"])
     topology = []
     for name in ("engines", "lanes", "requests"):
@@ -387,6 +391,7 @@ class DomainPolicies:
     DMA_VECTOR: str | None = None
     DMA_TOPOLOGY: tuple = (frozenset(), (), ())
     FIXED_CHANNEL_DMA: object | None = None
+    DMA_TRANSFERS: Mapping | None = None
     shared_irqs: Mapping = field(default_factory=lambda: MappingProxyType({}))
     clock: object | None = None
 
@@ -464,6 +469,23 @@ class DomainPolicies:
                 result["FIXED_CHANNEL_DMA"] = FixedChannelDmaPolicy.from_validated(raw_dma)
             else:
                 result["DMA_VECTOR"], result["DMA_TOPOLOGY"] = _dma(raw_dma)
+                if "transfers" in raw_dma:
+                    from tools.configure.providers.common import validate_dma_resource
+                    routes = raw_dma["transfers"]
+                    if not isinstance(routes, Mapping) or not routes:
+                        fail("Selectable DMA requires a controller-to-request matrix")
+                    validated = {}
+                    for controller, directions in routes.items():
+                        Symbol(controller)
+                        _fields(directions, (), {"tx", "rx"})
+                        if not directions:
+                            fail("Selectable DMA transfer requires a direction")
+                        for path in directions.values():
+                            if not isinstance(path, str) or validate_dma_resource(
+                                    "dma:" + path, result["DMA_TOPOLOGY"])[2] is None:
+                                fail("Selectable DMA transfer requires a physical lane and request")
+                        validated[controller] = MappingProxyType(dict(directions))
+                    result["DMA_TRANSFERS"] = MappingProxyType(validated)
         shared = value.get("shared_irqs", {})
         if not isinstance(shared, Mapping):
             fail("Shared IRQ facts require a domain mapping")
@@ -530,6 +552,13 @@ class DomainPolicies:
             values["controller_index"] = self.CAN_CONTROLLERS.index(item.controller)
             if configuration is not None and configuration.can_domain is not None:
                 values["has_filter_domain"] = True
+                domain = configuration.can_domain
+                values["can_split"] = domain.split
+                values["can_filters"] = domain.filters
+                values["can_filter_count"] = len(domain.filters)
+                values["can_has_filters"] = bool(domain.filters)
+                if domain.filters:
+                    values["can_filters_present"] = True
         if item.kind in {"timer_capture", "advanced_pwm"}:
             binding = (self.TIMER_ADVANCED.binding(item.kind, item.controller)
                        if self.TIMER_ADVANCED is not None else None)
@@ -554,7 +583,12 @@ class DomainPolicies:
             mask = self.GPIO_PHASE.exti_lines.get(item.controller)
             if mask is not None:
                 values["exti_mask"] = mask
-        if item.kind == "spi" and item.mode != "irq-frames":
+        elif item.kind == "exti" and configuration is not None and len(item.pins) == 1:
+            pin, = item.pins
+            if pin["function"] == "exti":
+                pads = configuration.provider_context.provider.PAD_FACTS
+                values["exti_mask"] = 1 << pads[pin["pin"]]["number"]
+        if item.kind == "spi" and item.mode not in {"irq-frames", "multiline-poll"}:
             from tools.configure.spi_connections import binding_values
             values["spi"] = binding_values(item, configuration)
         for name in ("ADC_GROUP", "CAPTURE_AUDIO", "SAI", "WAVEFORM", "EXTERNAL_BUS", "PACKET", "COUPLED_IO"):

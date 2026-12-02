@@ -6,6 +6,7 @@ from tools.configure import configure
 from tools.configure.dma_topology import DmaLaneIR
 from tools.configure.ir import freeze
 from tools.configure.package_policy import BindingPolicy
+from tools.configure.providers.common import vendor_device_catalog
 
 
 class StaticBindingFactsTests(unittest.TestCase):
@@ -20,8 +21,12 @@ class StaticBindingFactsTests(unittest.TestCase):
         pad = pads[0]
         self.assertEqual((pad.identity, pad.registers, pad.port_index,
                           pad.number, pad.alternate), ("PA9", "GPIOA", 0, 9, 7))
-        lanes = policy.dma_bindings((DmaLaneIR("uart1", "USART1", "DMA2", 7, 4,
-                                              "dma:DMA2:stream7"),))
+        selected = (DmaLaneIR("uart1", "USART1", "DMA2", 7, 4, "dma:DMA2:stream7"),)
+        with self.assertRaisesRegex(ValueError, "reviewed IRQ and startup handler"):
+            policy.dma_bindings(selected)
+        devices = vendor_device_catalog(configure.load(
+            configure.ROOT / "soc/stm32/stm32f4/facts/devices.json"))
+        lanes = policy.with_irq_bindings(devices["stm32f407"].irq_bindings, {}).dma_bindings(selected)
         self.assertEqual(len(lanes), 1, "USART1 DMA2 stream 7 must produce exactly one lane")
         dma = lanes[0]
         self.assertEqual((dma.stream, dma.irq, dma.handler, dma.lane, dma.request),

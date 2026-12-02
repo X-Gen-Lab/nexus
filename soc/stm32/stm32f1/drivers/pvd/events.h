@@ -5,8 +5,8 @@
  */
 #ifndef NEXUS_STM32F1_PVD_EVENTS_H
 #define NEXUS_STM32F1_PVD_EVENTS_H
-#include "drivers/exti/ring.h"
 #include "drivers/pvd/instance.h"
+#include "exti_ring.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,7 +22,7 @@ typedef struct {
 
 typedef struct {
     const nx_stm32f1_pvd_events_config_t* config;
-    nx_stm32f1_exti_ring_t ring;
+    nx_exti_ring_t ring;
     nx_stm32f1_pvd_t comparator;
     uint8_t saved_priority;
     bool source_owned;

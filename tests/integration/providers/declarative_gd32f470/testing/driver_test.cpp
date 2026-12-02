@@ -10,6 +10,7 @@ extern "C" {
 #include "gd32f4xx_provider.h"
 #include "nexus/arch/arch.h"
 }
+#include "nexus/io/uart_wire.h"
 #include <cstring>
 #include <gtest/gtest.h>
 #include <new>
@@ -20,7 +21,7 @@ uint64_t now;
 uint32_t masks;
 bool irq_enabled;
 uint32_t irq_priority;
-bool gpio_mode_fault;
+bool gpio_mode_fault, drop_uart_baud;
 uint32_t gpio_mode_value;
 class Gd32Reference : public testing::Test {
   protected:
@@ -28,7 +29,7 @@ class Gd32Reference : public testing::Test {
     nx_gd32_uart_state_t uart{};
     nx_uart_rx_event_t events[2]{};
     nx_gd32_gpio_config_t gpio_config{GPIOA, GPIO_PIN_4, GPIO_PIN_4};
-    nx_gd32_uart_config_t uart_config{USART0, 115200U, events, 2U, 5U};
+    nx_gd32_uart_config_t uart_config{USART0, 115200U, events, 2U, 5U, 0U};
     nx_gpio_port_t gpio_face{&nx_gd32_gpio_ops, &gpio};
     nx_uart_port_t uart_face{&nx_gd32_uart_ops, &uart};
     void* peripherals{MAP_FAILED};
@@ -53,6 +54,7 @@ class Gd32Reference : public testing::Test {
         irq_enabled = false;
         irq_priority = 7U;
         gpio_mode_fault = false;
+        drop_uart_baud = false;
         gpio_mode_value = 0U;
     }
     void TearDown() override {
@@ -72,6 +74,36 @@ class Gd32Reference : public testing::Test {
     }
 };
 } /* namespace */
+
+TEST_F(Gd32Reference,
+       InputSamplingPreservesLatchAndRestoresOnlySelectedFields) {
+    nx_gd32_gpio_input_t input{};
+    const nx_gd32_gpio_input_config_t config{GPIOA, GPIO_PIN_4,
+                                             GPIO_PUPD_PULLDOWN};
+    nx_gpio_port_t face{&nx_gd32_gpio_input_ops, &input};
+    GPIO_CTL(GPIOA) = 0x55555555U;
+    GPIO_PUD(GPIOA) = 0x11111111U;
+    GPIO_OCTL(GPIOA) = GPIO_PIN_4;
+    ASSERT_EQ(nx_gd32_gpio_input_prepare(&input, &config), NX_SUCCESS);
+    EXPECT_EQ(GPIO_CTL(GPIOA), 0x55555455U);
+    EXPECT_EQ(GPIO_PUD(GPIOA), 0x11111211U);
+    uint32_t level = 0U;
+    GPIO_ISTAT(GPIOA) = GPIO_PIN_4 | GPIO_PIN_5;
+    EXPECT_EQ(nx_gpio_port_read(&face, &level), NX_SUCCESS);
+    EXPECT_EQ(level, static_cast<uint32_t>(GPIO_PIN_4));
+    EXPECT_EQ(nx_gpio_port_write(&face, 0U, GPIO_PIN_4), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(nx_gpio_port_toggle(&face, GPIO_PIN_4), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(GPIO_OCTL(GPIOA), static_cast<uint32_t>(GPIO_PIN_4));
+    GPIO_LOCK(GPIOA) = GPIO_LOCK_LKK | GPIO_PIN_4;
+    EXPECT_EQ(nx_gd32_gpio_input_close(&input), NX_ERROR_BUSY);
+    EXPECT_EQ(input.config, &config);
+    GPIO_LOCK(GPIOA) = 0U;
+    GPIO_CTL(GPIOA) ^= 3U;
+    ASSERT_EQ(nx_gd32_gpio_input_close(&input), NX_SUCCESS);
+    EXPECT_EQ(GPIO_CTL(GPIOA), 0x55555556U);
+    EXPECT_EQ(GPIO_PUD(GPIOA), 0x11111111U);
+    EXPECT_EQ(nx_gpio_port_read(&face, &level), NX_ERROR_STATE);
+}
 
 TEST_F(Gd32Reference, GpioMasksInputAndCombinesAtomicSetReset) {
     ASSERT_EQ(nx_gd32_gpio_prepare(&gpio, &gpio_config), NX_SUCCESS);
@@ -114,6 +146,105 @@ TEST_F(Gd32Reference, GpioInstancesDoNotShareMutableState) {
     EXPECT_EQ(nx_gpio_port_write(&face, GPIO_PIN_1, 0U), NX_SUCCESS);
     EXPECT_EQ(GPIO_BOP(GPIOB), static_cast<uint32_t>(GPIO_PIN_1));
     EXPECT_EQ(nx_gd32_gpio_close(&second), NX_SUCCESS);
+}
+
+#ifdef NX_GD32_USART0_LIN
+TEST_F(Gd32Reference, LinBreakRetainsDescriptorUntilCommandAndWireComplete) {
+    uart_config.baud = 19200U;
+    uart_config.lin_break_bits = 11U;
+    ASSERT_NO_FATAL_FAILURE(start_uart());
+    EXPECT_EQ(USART_CTL1(USART0),
+              USART_CTL1_LMEN | USART_CTL1_LBDIE | USART_CTL1_LBLEN);
+    nx_uart_tx_request_t tx{};
+    nx_request_initialize(&tx.base);
+    ASSERT_EQ(nx_uart_lin_break_prepare(&tx, 100U), NX_SUCCESS);
+    ASSERT_EQ(nx_uart_port_submit(&uart_face, &tx), NX_SUCCESS);
+    EXPECT_NE(USART_CTL0(USART0) & USART_CTL0_SBKCMD, 0U);
+    irq(USART_STAT0_TC);
+    nx_uart_port_service(&uart_face);
+    EXPECT_EQ(nx_request_state(&tx.base), NX_REQUEST_ACTIVE);
+    USART_CTL0(USART0) &= ~USART_CTL0_SBKCMD;
+    irq(USART_STAT0_TC);
+    nx_uart_port_service(&uart_face);
+    nx_result_t result{};
+    size_t count = 1U;
+    ASSERT_EQ(nx_request_result(&tx.base, &result, &count), NX_SUCCESS);
+    EXPECT_EQ(result, NX_SUCCESS);
+    EXPECT_EQ(count, 0U);
+}
+TEST_F(Gd32Reference, LinRejectsStaleBreakAndCarriesCancellationToWireIdle) {
+    uart_config.lin_break_bits = 10U;
+    uart_config.baud = 19200U;
+    USART_STAT0(USART0) = USART_STAT0_LBDF;
+    ASSERT_EQ(nx_gd32_uart_prepare(&uart, &uart_config), NX_ERROR_BUSY);
+    EXPECT_EQ(uart.config, nullptr);
+    EXPECT_EQ(USART_BAUD(USART0), 0U);
+    USART_STAT0(USART0) = USART_STAT0_TC | USART_STAT0_TBE;
+    ASSERT_NO_FATAL_FAILURE(start_uart());
+    nx_uart_tx_request_t tx{};
+    nx_request_initialize(&tx.base);
+    ASSERT_EQ(nx_uart_lin_break_prepare(&tx, 100U), NX_SUCCESS);
+    ASSERT_EQ(nx_uart_port_submit(&uart_face, &tx), NX_SUCCESS);
+    ASSERT_EQ(nx_uart_port_cancel(&uart_face, &tx), NX_SUCCESS);
+    irq(USART_STAT0_TC);
+    nx_uart_port_service(&uart_face);
+    EXPECT_EQ(nx_request_state(&tx.base), NX_REQUEST_DRAINING);
+    EXPECT_EQ(nx_gd32_uart_close(&uart), NX_ERROR_BUSY);
+    USART_CTL0(USART0) &= ~USART_CTL0_SBKCMD;
+    irq(USART_STAT0_TC);
+    nx_uart_port_service(&uart_face);
+    nx_result_t result{};
+    size_t count{};
+    ASSERT_EQ(nx_request_result(&tx.base, &result, &count), NX_SUCCESS);
+    EXPECT_EQ(result, NX_ERROR_CANCELLED);
+    EXPECT_EQ(count, 0U);
+    EXPECT_EQ(nx_gd32_uart_close(&uart), NX_SUCCESS);
+}
+TEST_F(Gd32Reference, LinBreakPublishesOneStatusFactAndWithdrawsItsSource) {
+    uart_config.baud = 9600U;
+    uart_config.lin_break_bits = 10U;
+    ASSERT_NO_FATAL_FAILURE(start_uart());
+    irq(USART_STAT0_LBDF);
+    nx_uart_rx_event_t event{};
+    size_t count{};
+    ASSERT_EQ(nx_uart_port_read_events(&uart_face, &event, 1U, &count),
+              NX_SUCCESS);
+    ASSERT_EQ(count, 1U);
+    EXPECT_EQ(event.flags, NX_UART_EVENT_BREAK | NX_UART_EVENT_NO_BYTE);
+    EXPECT_EQ(USART_STAT0(USART0) & USART_STAT0_LBDF, 0U);
+    ASSERT_EQ(nx_gd32_uart_close(&uart), NX_SUCCESS);
+    EXPECT_EQ(USART_CTL1(USART0) & USART_CTL1_LBDIE, 0U);
+}
+#endif
+
+TEST_F(Gd32Reference, ForeignProtocolStateRefusesTakeoverBeforeClockedWrites) {
+    const struct {
+        volatile uint32_t* reg;
+        uint32_t value;
+    } foreign[] = {{&USART_CTL3(USART0), USART_CTL3_RTEN},
+                   {&USART_RT(USART0), 16U},
+                   {&USART_GP(USART0), 1U},
+                   {&USART_STAT1(USART0), USART_STAT1_RTF},
+                   {&USART_CHC(USART0), USART_CHC_BCM}};
+    for (const auto& setting : foreign) {
+        *setting.reg = setting.value;
+        ASSERT_EQ(nx_gd32_uart_prepare(&uart, &uart_config), NX_ERROR_BUSY);
+        EXPECT_EQ(*setting.reg, setting.value);
+        EXPECT_EQ(USART_CTL0(USART0), 0U);
+        EXPECT_EQ(USART_BAUD(USART0), 0U);
+        EXPECT_EQ(uart.config, nullptr);
+        EXPECT_FALSE(irq_enabled);
+        *setting.reg = 0U;
+    }
+}
+
+TEST_F(Gd32Reference, RejectsLostBaudBeforeEnablingTheIrq) {
+    drop_uart_baud = true;
+    EXPECT_EQ(nx_gd32_uart_prepare(&uart, &uart_config), NX_ERROR_IO);
+    EXPECT_FALSE(irq_enabled);
+    EXPECT_EQ(uart.config, &uart_config);
+    drop_uart_baud = false;
+    EXPECT_EQ(nx_gd32_uart_close(&uart), NX_SUCCESS);
 }
 
 TEST_F(Gd32Reference, UartBorrowsUntilObservedWireCompletionAndService) {
@@ -387,6 +518,8 @@ extern "C" void nx_arch_irq_restore(nx_arch_irq_state_t saved) {
     masks = saved.value;
 }
 extern "C" void nx_arch_dsb(void) {
+    if (drop_uart_baud && (USART_CTL0(USART0) & USART_CTL0_UEN))
+        USART_BAUD(USART0) = 0;
     for (uint32_t port : {GPIOA, GPIOB}) {
         const uint32_t command = GPIO_BOP(port);
         GPIO_OCTL(port) =

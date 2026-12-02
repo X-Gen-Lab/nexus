@@ -7,9 +7,13 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "system.h"
+#ifdef NX_GD403_GPIO_PORT_MASK
+#include "gpio.h"
+#endif
 #include "gd32f403_timer.h"
 #include "nexus/arch/arch.h"
 #include "nexus/core/time.h"
+#include "nexus/io/watchdog.h"
 
 #define TIMER_PRESCALER ((IRC8M_VALUE / UINT32_C(1000000)) - 1U)
 #define WRAP_US         (UINT64_C(1) << 16U)
@@ -17,6 +21,7 @@
 typedef enum { IDLE, GATE_ONLY, TIMER_OWNED } timer_ownership_t;
 static timer_ownership_t s_owner;
 static uint32_t s_irq_priority;
+static uint32_t s_boot_reset_flags;
 static volatile bool s_live;
 static volatile uint64_t s_epoch;
 uint32_t SystemCoreClock = IRC8M_VALUE;
@@ -32,10 +37,23 @@ __attribute__((weak)) void _fini(void) {
 
 /** \brief The vendor reset entry calls here before constructors or main. */
 void SystemInit(void) {
+    s_boot_reset_flags = RCU_RSTSCK;
     SCB->CPACR |= UINT32_C(0x00f00000);
     SCB->VTOR = (uint32_t)(uintptr_t)__gVectors;
     nx_arch_dsb();
     nx_arch_isb();
+}
+
+/** \brief Report the F403 reset flags sampled before constructors (RM 5.3.10).
+ */
+uint32_t nx_reset_cause(void) {
+    const uint32_t flags = s_boot_reset_flags;
+    return ((flags & RCU_RSTSCK_PORRSTF) ? NX_RESET_POWER_ON : 0U) |
+           ((flags & RCU_RSTSCK_EPRSTF) ? NX_RESET_PIN : 0U) |
+           ((flags & RCU_RSTSCK_SWRSTF) ? NX_RESET_SOFTWARE : 0U) |
+           ((flags & RCU_RSTSCK_FWDGTRSTF) ? NX_RESET_IWDG : 0U) |
+           ((flags & RCU_RSTSCK_WWDGTRSTF) ? NX_RESET_WWDG : 0U) |
+           ((flags & RCU_RSTSCK_LPRSTF) ? NX_RESET_LOW_POWER : 0U);
 }
 
 static bool reset_clock(void) {
@@ -69,13 +87,35 @@ bool nx_gd403_system_ready(void) {
            TIMER_CAR(TIMER1) == UINT16_MAX && NVIC_GetEnableIRQ(TIMER1_IRQn);
 }
 
-nx_result_t nx_gd403_resources(void) {
-    /* GPIO owns its gate. Even an empty assembly uses only the timer. */
+#ifndef NX_GD403_UART_SELECTED
+nx_result_t nx_gd403_resources_acquire(void) {
+#ifdef NX_GD403_GPIO_PORT_MASK
+    if (!nx_gd403_system_ready())
+        return NX_ERROR_STATE;
+    return nx_gd403_gpio_banks_acquire();
+#else
     return NX_SUCCESS;
+#endif
 }
+nx_result_t nx_gd403_resources_release(void) {
+#ifdef NX_GD403_GPIO_PORT_MASK
+    return nx_gd403_gpio_banks_release();
+#else
+    return NX_SUCCESS;
+#endif
+}
+#endif
 
 nx_result_t nx_gd403_system_release(bool started) {
     (void)started;
+#ifdef NX_GD403_GPIO_PORT_MASK
+    if (nx_gd403_gpio_banks_held())
+        return NX_ERROR_BUSY;
+#endif
+#ifdef NX_GD403_UART_SELECTED
+    if (nx_gd403_uart_resources_held())
+        return NX_ERROR_BUSY;
+#endif
     if (s_owner == IDLE) {
         return NX_SUCCESS;
     }
@@ -173,6 +213,15 @@ nx_platform_start_result_t nx_gd403_system_start(void) {
         result.remaining_effects = s_owner == IDLE ? 0U : 1U;
     }
     return result;
+}
+
+void nx_gd403_flash_account_wraps(uint32_t count) {
+    const uint64_t elapsed = WRAP_US * count;
+    if (s_epoch > UINT64_MAX - elapsed) {
+        s_live = false;
+    } else {
+        s_epoch += elapsed;
+    }
 }
 
 void TIMER1_IRQHandler(void) {

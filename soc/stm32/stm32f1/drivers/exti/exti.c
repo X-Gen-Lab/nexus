@@ -138,7 +138,7 @@ void nx_stm32f1_exti_irq(nx_stm32f1_exti_t* state) {
     }
     NX_STM32F1_EXTI_ACK(EXTI_LINE);
     const nx_stm32f1_exti_config_t* config = state->config;
-    if (!nx_stm32f1_exti_ring_can_push(&state->ring, config->capacity))
+    if (!nx_exti_ring_can_push(&state->ring, config->capacity))
         return;
     nx_exti_edge_t edge = config->edge;
     if (edge == NX_EXTI_BOTH) {
@@ -146,8 +146,7 @@ void nx_stm32f1_exti_irq(nx_stm32f1_exti_t* state) {
                    ? NX_EXTI_RISING
                    : NX_EXTI_FALLING;
     }
-    nx_stm32f1_exti_ring_push(&state->ring, config->storage, config->capacity,
-                              edge);
+    nx_exti_ring_push(&state->ring, config->storage, config->capacity, edge);
 }
 
 /** \brief Outputs may never replace live provider storage or MMIO. */
@@ -185,9 +184,8 @@ static nx_result_t read_events(void* context, nx_exti_event_t* events,
                                sizeof(*count))) {
         return NX_ERROR_INVALID;
     }
-    return nx_stm32f1_exti_ring_read(&state->ring, state->config->storage,
-                                     state->config->capacity, events, capacity,
-                                     count);
+    return nx_exti_ring_read(&state->ring, state->config->storage,
+                             state->config->capacity, events, capacity, count);
 }
 
 /** \brief Sample the same input without touching pending state or the ring. */

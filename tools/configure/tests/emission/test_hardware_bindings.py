@@ -114,6 +114,23 @@ class CommonHardwareBindingTests(unittest.TestCase):
         self.assertEqual(dict(facts.ADC_PIN_CHANNELS), {})
         self.assertEqual(dict(facts.FIXED_DMA), {})
 
+    def test_external_adc_map_requires_an_adc_controller_and_its_package_pad(self):
+        module = importlib.import_module("tools.configure.hardware_bindings")
+        package = packages.find(configure.ROOT, "gd32f4xx")
+        facts = module.load_hardware(package)
+        self.assertEqual(dict(facts.ADC_PIN_CHANNELS), {("ADC0", "PC0"): 10})
+        for controller, pad, channel in (("GPIOA", "PA4", 4), ("ADC0", "PA4", 4),
+                                         ("ADC0", "PC0", 16)):
+            with self.subTest(values=(controller, pad, channel)):
+                reader = SnapshotReader(package)
+                path = package.fact("bindings")
+                document = reader(path)
+                document["hardware"]["adc_channels"] = [
+                    {"controllers": [controller], "pins": {pad: channel}}]
+                reader.raw[path] = json.dumps(document).encode()
+                with self.assertRaises(ValueError):
+                    module.load_hardware(package, read=reader)
+
     def test_numeric_lane_aliases_cannot_replace_an_existing_physical_owner(self):
         module = importlib.import_module("tools.configure.hardware_bindings")
         package = packages.find(configure.ROOT, "stm32f4")

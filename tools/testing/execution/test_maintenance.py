@@ -112,6 +112,33 @@ class CapabilityDocumentationTests(unittest.TestCase):
                 self.assertIn(fixture, selected["fixtures"])
                 self.assertEqual(selected["exports"], [source])
 
+    def test_board_assembly_keeps_exact_part_pad_and_display_source(self):
+        rows = {(row["controller"], row["kind"], row["mode"]): row
+                for row in self.rows if row["family"] == "gd32f4xx"}
+        fixture = "boards/gd32f470_liangshan/assemblies/rgb-panel.toml"
+        backlight = rows[("GPIOD", "gpio", "output")]
+        self.assertIn("pad-pd13", backlight["routes"])
+        self.assertIn("gd32f470-liangshan", backlight["boards"])
+        self.assertIn(fixture, backlight["fixtures"])
+        panel = rows[("TLI", "display", "rgb-scanout")]
+        self.assertIn(fixture, panel["fixtures"])
+        self.assertEqual(panel["exports"], ["soc/gd32/gd32f4xx/drivers/tli/tli.c"])
+
+    def test_child_windows_use_the_bound_public_operations(self):
+        fixtures = {
+            ("gd32f4xx", "EXMC"): ("gd32f470_exmc/assembly.toml",
+                                    "soc/gd32/gd32f4xx/drivers/exmc/exmc.c"),
+            ("stm32f1", "FSMC"): ("stm32f1_fsmc/zg-sram.toml",
+                                   "soc/stm32/stm32f1/drivers/fsmc/fsmc.c"),
+        }
+        for (family, controller), (assembly, source) in fixtures.items():
+            with self.subTest(family=family, controller=controller):
+                row = next(row for row in self.rows
+                           if (row["family"], row["controller"], row["kind"], row["mode"])
+                           == (family, controller, "memory_window", "cpu-window"))
+                self.assertIn("tests/integration/assemblies/" + assembly, row["fixtures"])
+                self.assertEqual(row["exports"], [source])
+
     def test_selected_shared_ip_exports_keep_the_actual_driver_path(self):
         rows = self.rows
         selected = [row for row in rows if row["family"] == "stm32f4"
@@ -127,13 +154,13 @@ class CapabilityDocumentationTests(unittest.TestCase):
     def test_can_exports_match_the_selected_family_controller(self):
         expected = {
             ("stm32f4", "CAN1", "classic-irq"):
-                "soc/stm32/common/bxcan/can_controller.c",
+                "io/private/bxcan/can_controller.c",
             ("stm32f4", "CAN2", "classic-irq"):
-                "soc/stm32/common/bxcan/can_controller.c",
+                "io/private/bxcan/can_controller.c",
             ("stm32f1", "CAN1", "classic-irq"):
-                "soc/stm32/common/bxcan/can_controller.c",
+                "io/private/bxcan/can_controller.c",
             ("stm32f1", "CAN2", "classic-irq"):
-                "soc/stm32/common/bxcan/can_controller.c",
+                "io/private/bxcan/can_controller.c",
             ("stm32f1", "CAN1", "classic-poll"):
                 "soc/stm32/stm32f1/drivers/can/can.c",
             ("stm32f1", "CAN1", "classic-poll-normal"):
@@ -154,6 +181,8 @@ class CapabilityDocumentationTests(unittest.TestCase):
             ("stm32f4", f"TIM{number}", "timer_capture", "edge-capture")
             for number in (1, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14)
         } | {
+            ("gd32f4xx", "TIMER0", "advanced_pwm", "complementary-pwm"),
+            ("gd32f4xx", "TIMER3", "timer_capture", "edge-capture"),
             ("stm32f4", "TIM1", "advanced_pwm", "complementary-pwm"),
             ("stm32f4", "TIM8", "advanced_pwm", "complementary-pwm"),
             ("stm32f1", "TIM1", "advanced_pwm", "complementary-pwm"),
@@ -165,6 +194,11 @@ class CapabilityDocumentationTests(unittest.TestCase):
         for row in selected:
             with self.subTest(controller=row["controller"], kind=row["kind"]):
                 self.assertTrue(row["fixtures"])
+                if row["family"] == "gd32f4xx":
+                    name = ("timer_capture/capture" if row["kind"] == "timer_capture"
+                            else "advanced_pwm/advanced_pwm")
+                    self.assertEqual(row["exports"], [f"soc/gd32/gd32f4xx/drivers/{name}.c"])
+                    continue
                 if row["family"] == "stm32f1":
                     name = ("timer_capture/tim4" if row["kind"] == "timer_capture"
                             else "advanced_pwm/advanced_pwm")

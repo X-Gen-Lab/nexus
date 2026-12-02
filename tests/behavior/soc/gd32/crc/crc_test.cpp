@@ -7,6 +7,7 @@
 #include "crc_model.h"
 #include "gd_crc.h"
 #include "nexus/arch/arch.h"
+#include "nexus/soc/gd32_crc_blocks.h"
 #include <gtest/gtest.h>
 
 namespace {
@@ -20,7 +21,7 @@ constexpr uint32_t bit = 1U << 12U;
 uint32_t gate, ctrl, data, free_data, accumulator;
 uint32_t pending, data_bus;
 bool next_store, stored;
-unsigned feeds, cycles, mask;
+unsigned feeds, cycles, mask, resets;
 bool live, deny_reset, deny_disable, masked_gate, handler;
 nx_time_us_t ticks;
 const uint32_t words[] = {0x01234567U, 0x89abcdefU};
@@ -38,6 +39,7 @@ void tick_ahb() {
     if (masked_gate)
         gate &= ~bit;
     if ((ctrl & 1U) != 0U && !deny_reset) {
+        ++resets;
         ctrl = 0U;
         accumulator = data = UINT32_MAX;
         cycles = 0U;
@@ -62,7 +64,7 @@ class GdWordCrc : public ::testing::Test {
 
     void SetUp() override {
         gate = 0x20U;
-        ctrl = data = accumulator = cycles = feeds = mask = 0U;
+        ctrl = data = accumulator = cycles = feeds = mask = resets = 0U;
         free_data = 0xabU;
         ticks = 10U;
         deny_reset = deny_disable = masked_gate = handler = false;
@@ -203,4 +205,51 @@ TEST_F(GdWordCrc, PreservesBorrowedGateAndRetriesFailedClockWrites) {
     deny_disable = false;
     EXPECT_EQ(nx_gd_crc_close(&state), NX_SUCCESS);
     EXPECT_EQ(gate, 0x20U);
+}
+
+TEST_F(
+    GdWordCrc,
+    BlockBoundariesPreserveOneAccumulatorAndRejectEveryPartialTailBeforeReset) {
+    ASSERT_EQ(nx_gd_crc_prepare(&state), NX_SUCCESS);
+    const uint32_t first = words[0], second = words[1];
+    nx_gd_crc_block_t blocks[] = {
+        {&first, sizeof(first)}, {nullptr, 0U}, {&second, sizeof(second)}};
+    ASSERT_EQ(
+        nx_gd_crc_compute_blocks(&face, blocks, 3U, NX_DEADLINE_NEVER, &output),
+        NX_SUCCESS);
+    EXPECT_EQ(output, 0x09eede06U);
+    EXPECT_EQ(feeds, 2U);
+    EXPECT_EQ(resets, 1U);
+    for (size_t tail : {1U, 2U, 3U}) {
+        blocks[2].bytes = tail;
+        output = 0xabcdU;
+        EXPECT_EQ(nx_gd_crc_compute_blocks(&face, blocks, 3U, NX_DEADLINE_NEVER,
+                                           &output),
+                  NX_ERROR_INVALID);
+        EXPECT_EQ(output, 0xabcdU);
+        EXPECT_EQ(data, 0x09eede06U);
+        EXPECT_EQ(feeds, 2U);
+        EXPECT_EQ(resets, 1U);
+    }
+    EXPECT_EQ(
+        nx_gd_crc_compute_blocks(&face, nullptr, 0, NX_DEADLINE_NEVER, &output),
+        NX_SUCCESS);
+    EXPECT_EQ(output, UINT32_MAX);
+    EXPECT_EQ(resets, 2U);
+}
+TEST_F(GdWordCrc, BlockMetadataAliasesAndFailedDeadlineDoNotPublishAResult) {
+    ASSERT_EQ(nx_gd_crc_prepare(&state), NX_SUCCESS);
+    const nx_gd_crc_block_t block{words, sizeof(words)};
+    EXPECT_EQ(nx_gd_crc_compute_blocks(&face, &block, SIZE_MAX,
+                                       NX_DEADLINE_NEVER, &output),
+              NX_ERROR_INVALID);
+    EXPECT_EQ(
+        nx_gd_crc_compute_blocks(&face, &block, 1U, NX_DEADLINE_NEVER,
+                                 reinterpret_cast<uint32_t*>(
+                                     const_cast<nx_gd_crc_block_t*>(&block))),
+        NX_ERROR_INVALID);
+    EXPECT_EQ(nx_gd_crc_compute_blocks(&face, &block, 1U, ticks, &output),
+              NX_ERROR_TIMEOUT);
+    EXPECT_EQ(output, 0x76543210U);
+    EXPECT_EQ(feeds, 0U);
 }

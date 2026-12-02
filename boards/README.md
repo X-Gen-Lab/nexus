@@ -7,7 +7,7 @@ Board 描述精确 SoC 与 PCB 的连接条件：晶振、已审 route、初始�
 | 当前包 | 精确型号与边界 |
 |---|---|
 | [梁山派](gd32f470_liangshan/README.md) | GD32F470ZGT6，PD7 指示灯与 USART0 |
-| [GD32403Z-EVAL](gd32f403z_eval/README.md) | GD32F403ZET6，PF0 用户指示灯 |
+| [GD32403Z-EVAL](gd32f403z_eval/README.md) | GD32F403ZET6，PF0 用户指示灯与 COM0 RS-232 串口 |
 | [启明 V3.1](stm32f407_qiming_v31/README.md) | F407ZGT6；保留原手册身份 |
 | [启明独立核心板](stm32f407zg_qiming_core/README.md) | F407ZGT6；选装条件独立声明 |
 | [启明 V4.1](stm32f407zg_qiming_v41/README.md) | F407ZGT6；独立高配板与跳线身份 |

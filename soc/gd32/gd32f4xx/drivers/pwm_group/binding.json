@@ -1,0 +1,258 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "pwm_group",
+      "mode": "coherent-pwm",
+      "controllers": [
+        "TIMER0"
+      ],
+      "implementation": "pwm_group",
+      "headers": [
+        "drivers/pwm_group/group.h"
+      ],
+      "io_domains": [
+        "pwm_group"
+      ],
+      "limits": {
+        "tick_hz": [
+          1,
+          16000000
+        ],
+        "period_ticks": [
+          2,
+          65535
+        ],
+        "deadtime_ticks": [
+          0,
+          1008
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd_group_t",
+        "ops": "nx_gd_group_ops",
+        "declarations": [
+          {
+            "role": "timer_config",
+            "type": "nx_gd_pair_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "period_ticks",
+                  {
+                    "source": "item.options.period_ticks"
+                  }
+                ],
+                [
+                  "tick_hz",
+                  {
+                    "source": "item.options.tick_hz"
+                  }
+                ],
+                [
+                  "deadtime_ticks",
+                  {
+                    "source": "item.options.deadtime_ticks"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ],
+                [
+                  "active_high",
+                  {
+                    "source": "item.options.break_active_high"
+                  }
+                ],
+                [
+                  "idle_high",
+                  {
+                    "source": "item.options.idle_high"
+                  }
+                ],
+                [
+                  "idle_complement_high",
+                  {
+                    "source": "item.options.idle_complement_high"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_group_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "timer_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_group_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 1,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_gd_group_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ],
+        "retain_on_failed_init": true
+      }
+    }
+  ],
+  "domains": {
+    "waveform": {
+      "modes": {
+        "pwm_group": "coherent-pwm"
+      },
+      "controllers": {
+        "TIMER0": {
+          "counter_bits": 16,
+          "native_bits": 32,
+          "advanced": true,
+          "master": true,
+          "clock_domain": "apb2_hz",
+          "divided_clock_multiplier": 2,
+          "dma": [],
+          "itr_sources": [],
+          "channel_count": 4
+        }
+      },
+      "routes": [
+        {
+          "id": "timer0-pe-three-phase",
+          "controller": "TIMER0",
+          "kind": "pwm_group",
+          "channels": [
+            1,
+            2,
+            3
+          ],
+          "pins": [
+            [
+              "PE9",
+              "ch1",
+              1
+            ],
+            [
+              "PE8",
+              "ch1n",
+              1
+            ],
+            [
+              "PE11",
+              "ch2",
+              1
+            ],
+            [
+              "PE10",
+              "ch2n",
+              1
+            ],
+            [
+              "PE13",
+              "ch3",
+              1
+            ],
+            [
+              "PE12",
+              "ch3n",
+              1
+            ],
+            [
+              "PE15",
+              "break",
+              1
+            ]
+          ],
+          "complementary": true,
+          "internal_trigger": true,
+          "period_max": 65535,
+          "default_master": "oc4ref",
+          "master_modes": [
+            "oc4ref"
+          ],
+          "sync_modes": [
+            "none"
+          ]
+        }
+      ],
+      "deadtime_ranges": [
+        [
+          0,
+          127,
+          1
+        ],
+        [
+          128,
+          254,
+          2
+        ],
+        [
+          256,
+          504,
+          8
+        ],
+        [
+          512,
+          1008,
+          16
+        ]
+      ],
+      "master_modes": [
+        "none",
+        "oc4ref"
+      ],
+      "sync_modes": [
+        "none"
+      ],
+      "prescaler_max": 65536,
+      "poll_limit_max": 1,
+      "burst_base": 11,
+      "burst_items": 6,
+      "internal_master_modes": [
+        "oc4ref"
+      ]
+    }
+  }
+}

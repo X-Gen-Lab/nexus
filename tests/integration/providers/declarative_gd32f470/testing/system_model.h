@@ -12,6 +12,7 @@ extern "C" {
 uint32_t nx_gd32_system_irq_enabled(IRQn_Type irq);
 uint32_t nx_gd32_system_irq_pending(IRQn_Type irq);
 uint32_t nx_gd32_system_irq_active(IRQn_Type irq);
+uint32_t nx_gd32_system_irq_get_priority(IRQn_Type irq);
 void nx_gd32_system_irq_priority(IRQn_Type irq, uint32_t value);
 void nx_gd32_system_irq_enable(IRQn_Type irq);
 void nx_gd32_system_irq_disable(IRQn_Type irq);
@@ -22,6 +23,7 @@ void nx_gd32_system_irq_clear(IRQn_Type irq);
 #undef NVIC_GetEnableIRQ
 #undef NVIC_GetPendingIRQ
 #undef NVIC_GetActive
+#undef NVIC_GetPriority
 #undef NVIC_SetPriority
 #undef NVIC_EnableIRQ
 #undef NVIC_DisableIRQ
@@ -29,6 +31,7 @@ void nx_gd32_system_irq_clear(IRQn_Type irq);
 #define NVIC_GetEnableIRQ(irq)       nx_gd32_system_irq_enabled(irq)
 #define NVIC_GetPendingIRQ(irq)      nx_gd32_system_irq_pending(irq)
 #define NVIC_GetActive(irq)          nx_gd32_system_irq_active(irq)
+#define NVIC_GetPriority(irq)        nx_gd32_system_irq_get_priority(irq)
 #define NVIC_SetPriority(irq, value) nx_gd32_system_irq_priority(irq, value)
 #define NVIC_EnableIRQ(irq)          nx_gd32_system_irq_enable(irq)
 #define NVIC_DisableIRQ(irq)         nx_gd32_system_irq_disable(irq)

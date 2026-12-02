@@ -105,16 +105,20 @@ FIFO，已撤回的 PIO 执行者不再拥有 caller buffer；下一次 cold cor
 ## 实现位置与验收边界
 
 F4 绑定在 `soc/stm32/stm32f4/drivers/usb/usb_device.c`；PIO 控制器机制在
-`soc/stm32/common/dwc_otg_device/`。厂商寄存器布局与位定义来自锁定的
+`io/private/dwc_otg_device/`。厂商寄存器布局与位定义来自锁定的
 `vendors/st/cmsis_device_f4/`，芯片资料身份由该家族的 `references.json` 固定。
 Native 外部 MMIO 模型位于 `tests/support/native/drivers/usb_device*`，只在测试
 配置中启用，不作为生产 SoC。公共组件与 F4 绑定分别由 `tests/behavior/usb_*`
 测试和精确 ARM 装配验证；用例数与资源结论以当前提交的真实执行报告为准。
 
-当前精确芯片范围为 F407VE／ZG，板卡范围是启明 V3.1、ZG 核心板、V4.1 和
+STM32F4 的精确芯片范围为 F407VE／ZG，板卡范围是启明 V3.1、ZG 核心板、V4.1 和
 天空星青春版；这不表示四板均已取得每项 USB 电气资格。板级必须逐项确认
 USB role、VBUS sensing/power/backfeed、pull-up/ESD、跳帽及共享引脚约束。
 软件装配可以选择 PA11／PA12，pin claim 不证明实际接线或角色正确。
+
+GD32F470ZGT6 的软件参考装配使用 PA11／PA12 和内部全速 PHY。25 MHz 晶体经 PLL 生成 48 MHz USB 时钟。基础装配提供 EP0 的双向 64 字节控制传输。CDC ACM 装配另选 EP1 的双向 64 字节 bulk 端点与 EP2 的 16 字节 interrupt IN 通知端点，使用 Nexus USBControl、USBDescriptors 和 USBACM。驱动回读供电、软断开、强制设备模式、FIFO 和 IRQ 状态。线缆、VBUS 供电和主机枚举仍待实板验证。
+
+GD32F470ZGT6 的 USBHS 控制器提供两种固定设备参考装配。内部全速 PHY 使用 PB14／PB15 和 48 MHz 时钟。外部 ULPI PHY 提供 60 MHz 时钟和有效 B 会话指示，设备按枚举速度选择 64 或 512 字节的 bulk 端点。自供电 ULPI 装配在会话失效时请求软断开。板上的 PHY 供电、VBUS 行为和高速握手仍待测量。
 
 可选官方 Device／Host Core 通过私有桥接接入，见上述独立 owner。产品 class、
 描述符身份和外部配置事务仍由应用提供。物理枚举、主机重试、reset／拔线、

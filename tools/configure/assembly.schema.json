@@ -1345,6 +1345,27 @@
         "additionalProperties": false
       }
     },
+    "current_ref": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "binding": {
+            "type": "string",
+            "description": "Exact reviewed Board binding; no route fallback."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Explicit maintained mode; the product owns service and shutdown."
+          }
+        },
+        "required": [
+          "binding",
+          "mode"
+        ],
+        "additionalProperties": false
+      }
+    },
     "dac": {
       "type": "object",
       "additionalProperties": {
@@ -2625,7 +2646,8 @@
               "cpu-window",
               "startup-memory",
               "psram-window",
-              "graphics-owned"
+              "graphics-owned",
+              "cpu-graphics-exclusive"
             ],
             "description": "Explicit maintained mode; the product owns service and shutdown."
           },

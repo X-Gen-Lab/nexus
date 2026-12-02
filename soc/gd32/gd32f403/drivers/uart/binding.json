@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "uart",
+      "mode": "irq-byte-event",
+      "implementation": "uart",
+      "state_type": "nx_gd32_uart_state_t",
+      "config_type": "nx_gd32_uart_config_t",
+      "ops": "nx_gd32_uart_ops",
+      "prepare": "nx_gd32_uart_prepare",
+      "close": "nx_gd32_uart_close",
+      "irq": "nx_gd32_uart_irq",
+      "validator": "nx_gd32_uart_validate",
+      "storage": [
+        {
+          "name": "rx",
+          "type": "nx_uart_rx_event_t",
+          "count": "options.rx_capacity"
+        }
+      ],
+      "fields": [
+        {
+          "name": "registers",
+          "source": "controller",
+          "type": "symbol"
+        },
+        {
+          "name": "baud",
+          "source": "options.baud",
+          "type": "u32"
+        },
+        {
+          "name": "rx_storage",
+          "source": "storage.rx",
+          "type": "symbol"
+        },
+        {
+          "name": "rx_capacity",
+          "source": "options.rx_capacity",
+          "type": "u32"
+        },
+        {
+          "name": "priority",
+          "source": "options.irq.priority",
+          "type": "u32"
+        }
+      ],
+      "admit": "nx_gd32_uart_admit",
+      "limits": {
+        "baud": [
+          1200,
+          115200
+        ]
+      }
+    }
+  ]
+}

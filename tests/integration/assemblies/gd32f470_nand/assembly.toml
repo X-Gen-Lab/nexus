@@ -1,0 +1,22 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc16"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 24576
+static_ram_limit_bytes = 6144
+libc_heap_bytes = 0
+
+[external_bus.memory]
+binding = "bank"
+mode = "external-memory"
+
+[nand.media]
+controller = "memory"
+binding = "media"
+parameters = { bank = 1, width = 8, tclr = 2, tar = 2, ecc_bytes = 512, wait_signal = false, common = { setup = 1, wait = 3, hold = 1, hiz = 1 }, attribute = { setup = 1, wait = 3, hold = 1, hiz = 1 } }
+ready_delay_us = 1
+geometry = { page_bytes = 2048, oob_bytes = 64, pages_per_block = 64, blocks = 1024, column_cycles = 2, row_cycles = 2 }

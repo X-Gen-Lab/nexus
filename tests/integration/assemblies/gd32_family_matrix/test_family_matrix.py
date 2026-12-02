@@ -22,6 +22,49 @@ def selected_cases():
 
 
 class ExactPartMatrixTests(unittest.TestCase):
+    def test_linker_uses_code_area_and_fmc_keeps_physical_capacity(self):
+        expected = {"GD32F403ZET6": (256, 512), "GD32F450ZIT6": (256, 2048),
+                    "GD32F470ZIT6": (512, 2048), "GD32F470ZGT6": (768, 1024),
+                    "GD32F470ZKT6": (1024, 3072)}
+        with tempfile.TemporaryDirectory() as area:
+            for case in selected_cases():
+                if case["part"] not in expected:
+                    continue
+                with self.subTest(part=case["part"]):
+                    code, total = expected[case["part"]]
+                    cfg = inputs(case, Path(area) / case["part"])
+                    typed = configure.resolve_ir(cfg, ROOT)
+                    self.assertEqual((typed.layout.size, typed.flash["size"]),
+                                     (code * 1024, total * 1024))
+                    cfg = inputs(case, Path(area) / (case["part"] + "-oversize"),
+                                 memory={"flash_load_limit_bytes": code * 1024 + 1})
+                    with self.assertRaisesRegex(ValueError, "Flash"):
+                        configure.resolve_ir(cfg, ROOT)
+
+    def test_data_partition_can_use_capacity_beyond_the_code_area(self):
+        with tempfile.TemporaryDirectory() as area:
+            for case in selected_cases():
+                if case['part'] not in {'GD32F403ZET6', 'GD32F450ZIT6'}:
+                    continue
+                with self.subTest(part=case['part']):
+                    directory = Path(area) / case['part']
+                    assembly = inputs(case, directory)
+                    assembly.write_text('layout="layout.json"\n' + assembly.read_text())
+                    origin = 0x08000000
+                    capacity = case['flash_bytes']
+                    code = case['code_flash_bytes']
+                    regions = [{'id': 'firmware', 'origin': origin, 'size': code,
+                                'kind': 'image'},
+                               {'id': 'storage', 'origin': origin + code,
+                                'size': capacity - code, 'kind': 'data'}]
+                    layout = directory / 'layout.json'
+                    layout.write_text(json.dumps({'schema_version': 1, 'regions': regions}))
+                    self.assertEqual(configure.resolve_ir(assembly, ROOT).layout.size, code)
+                    regions[0]['size'] = capacity
+                    layout.write_text(json.dumps({'schema_version': 1, 'regions': regions[:1]}))
+                    with self.assertRaisesRegex(ValueError, 'code Flash area'):
+                        configure.resolve_ir(assembly, ROOT)
+
     def test_every_ordering_part_has_one_consumable_physical_variant(self):
         rows = selected_cases()
         self.assertEqual(len(rows), {'gd32f403': 25, 'gd32f4xx': 79}.get(SELECTED_PACKAGE, 104))
@@ -51,6 +94,7 @@ class ExactPartMatrixTests(unittest.TestCase):
                     self.assertEqual(resolved['part'], case['part'])
                     self.assertEqual(resolved['package'], case['package'])
                     self.assertEqual(resolved['flash']['size'], case['flash_bytes'])
+                    self.assertEqual(typed.layout.size, case['code_flash_bytes'])
                     self.assertEqual(resolved['irq']['external_count'],
                                      case['external_irq_count'])
                     self.assertEqual(Path(typed.physical_part.device.startup).name,

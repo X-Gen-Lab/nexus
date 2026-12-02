@@ -9,6 +9,7 @@
 #include "nexus/io/chip.h"
 #include "dispatch_checks.h"
 #include "nexus/arch/arch.h"
+#include "nexus/io/chip_silicon.h"
 #include "stm32f1xx_ll_utils.h"
 
 #define UID_BYTES (3U * sizeof(uint32_t))
@@ -70,3 +71,16 @@ nx_result_t nx_chip_uid_read(void* output, size_t capacity, size_t* bytes) {
     return NX_SUCCESS;
 #endif
 }
+
+static nx_result_t read_silicon(const void* context,
+                                nx_silicon_identity_t* out) {
+    if (context != NULL ||
+        !output_valid(out, sizeof(*out), _Alignof(nx_silicon_identity_t)))
+        return NX_ERROR_INVALID;
+    if (!nx_arch_is_privileged() || nx_arch_in_isr())
+        return NX_ERROR_CONTEXT;
+    /* ES096 2.2.2 limits a debugger-independent ID observation. */
+    return NX_ERROR_UNSUPPORTED;
+}
+
+const nx_silicon_source_t nx_chip_silicon_source = {.read = read_silicon};

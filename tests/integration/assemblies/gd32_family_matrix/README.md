@@ -42,6 +42,20 @@ includes optional TCM/ADDSRAM; neither is silently added to the default linker
 domain. The RAM observations must therefore distinguish physical capacity
 from the SRAM used by the minimal image.
 
+Every named core and peripheral vector is checked against the exact device
+catalogue and the linked Thumb symbol. Reserved slots must be zero and each
+selected IRQ must have a strong handler.
+
+Add `--fault` to select the existing Cortex-M4 fault component on any matrix
+part. For example, `--part GD32F403ZET6 --part GD32F470ZGT6 --fault` builds
+both families. The consumer supplies a 1 KiB emergency stack and a 160-byte
+first-fault record in ordinary SRAM outside startup zeroing. The linker checks
+the 2 KiB main stack bound. The observer verifies four strong fault owners,
+the emergency stack pointer, and the NOLOAD record in each ELF. The default
+image omits this storage and the exception dispatcher. Actual SRAM retention
+depends on the reset source and board. Export or acknowledgement of a record
+belongs to the external application.
+
 The full run additionally links 80 KiB of BSS against the two equal-Flash
 F403 CCT6/CCT7 parts, and 300 KiB of ROM against CCT6/CET6. The larger
 memory must link; the smaller memory must fail at the real linker extent.
@@ -57,3 +71,19 @@ These are bounded software configuration/link observations. The report records
 source observations and their stability separately; an uncommitted development
 run is not a clean release candidate. No device execution, HIL, other peripheral
 mode, timing, safety certification or product qualification is established.
+
+### 断点期间的计数器行为
+
+以 `-DNEXUS_GD32_MATRIX_DEBUG_HOLD=ON` 构建诊断程序时，程序通过可选目标
+`Nexus::GD32DebugHold` 设置 TIMER1 的断点保持位，离开会话时恢复原值。
+F4xx 还支持独立的 RTC 保持位。F403 对包含 RTC 的请求返回
+`NX_ERROR_UNSUPPORTED`，整个请求在写寄存器前退出。F470 看门狗继续由其装配的
+`debug_freeze` 配置控制。选择保持 TIMER1 会暂停断点期间的逻辑时间，
+选择保持 RTC 会暂停日历。正常装配使用原来的时基和日历行为。
+
+For optional internal RAM, add `[memory.regions.tcm]` or
+`[memory.regions.addsram]` with an explicit `limit_bytes` to an assembly whose
+exact part has the selected bank. The same consumer uses static initializers
+and checks its zero-initialized sentinels in a constructor. Its NOINIT symbols
+let a reset observer seed RAM before executing the real image and check
+preservation at entry to main. Default assemblies omit these objects.
