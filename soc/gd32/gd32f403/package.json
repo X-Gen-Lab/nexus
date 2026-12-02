@@ -25,6 +25,23 @@
       "."
     ],
     "verification_files": [
+      "tests/integration/assemblies/gd32f403_gpio/test_can.py",
+      "tests/integration/assemblies/gd32_gpio_open_drain/CMakeLists.txt",
+      "tests/integration/assemblies/gd32_gpio_open_drain/main.c",
+      "tests/integration/assemblies/gd32_gpio_open_drain/README.md",
+      "tests/integration/assemblies/gd32_gpio_open_drain/f403.toml",
+      "tests/integration/assemblies/gd32_gpio_open_drain/f403/board.json",
+      "tests/integration/assemblies/gd32f403_stop/CMakeLists.txt",
+      "tests/integration/assemblies/gd32f403_stop/main.c",
+      "tests/integration/assemblies/gd32f403_rtc/CMakeLists.txt",
+      "tests/integration/assemblies/gd32f403_rtc/assembly.toml",
+      "tests/integration/assemblies/gd32f403_rtc/counter.toml",
+      "tests/integration/assemblies/gd32f403_rtc/main.c",
+      "tests/integration/assemblies/gd32f403_rtc/board/board.json",
+      "tests/integration/assemblies/gd32f403_rtc/README.md",
+      "tests/integration/assemblies/gd32f4xx_ctc/CMakeLists.txt",
+      "tests/integration/assemblies/gd32f4xx_ctc/main.c",
+      "tests/integration/assemblies/gd32f4xx_ctc/test_package.py",
       "tests/integration/assemblies/gd32_crc_blocks/CMakeLists.txt",
       "tests/integration/assemblies/gd32_crc_blocks/main.c",
       "tests/integration/assemblies/gd32f403_gpio/CMakeLists.txt",
@@ -75,21 +92,44 @@
       "tests/integration/assemblies/gd32f403_spi0_quad/board/board.json",
       "tests/integration/assemblies/gd32f403_spi0_quad/main.c",
       "tests/integration/assemblies/gd32f403_spi0_quad/test_package.py",
-      "tests/integration/assemblies/gd32f403_spi0_quad/README.md"
+      "tests/integration/assemblies/gd32f403_spi0_quad/README.md",
+      "tests/integration/assemblies/gd32_window_watchdog/CMakeLists.txt",
+      "tests/integration/assemblies/gd32_window_watchdog/main.c",
+      "tests/integration/assemblies/gd32_window_watchdog/f403.toml",
+      "tests/integration/assemblies/gd32_window_watchdog/f403-warning.toml",
+      "tests/integration/assemblies/gd32_window_watchdog/f403-board/board.json",
+      "tests/integration/assemblies/gd32_spi_words/CMakeLists.txt",
+      "tests/integration/assemblies/gd32_spi_words/main.c",
+      "tests/integration/assemblies/gd32_spi_words/test_package.py",
+      "tests/integration/assemblies/gd32_spi_words/README.md",
+      "tests/integration/assemblies/gd32_spi_words/f403.toml",
+      "tests/integration/assemblies/gd32_spi_words/f403/board.json",
+      "tests/integration/assemblies/gd32f403_fwdgt/CMakeLists.txt",
+      "tests/integration/assemblies/gd32f403_fwdgt/main.c",
+      "tests/integration/assemblies/gd32f403_fwdgt/assembly.toml",
+      "tests/integration/assemblies/gd32f403_fwdgt/board/board.json",
+      "tests/integration/assemblies/gd32f403_fwdgt/test_package.py",
+      "tests/integration/assemblies/gd32f403_fwdgt/README.md"
     ],
     "vendor_shared": [
+      "can",
       "crc",
+      "ctc",
       "identity",
       "uart",
       "i2c",
       "adc",
       "debug",
       "exti",
-      "spi_quad"
+      "spi_quad",
+      "wwdgt",
+      "spi_words"
     ],
     "exclude": []
   },
   "binding_files": [
+    "drivers/can/binding.json",
+    "drivers/rtc/binding.json",
     "drivers/crc/binding.json",
     "drivers/uart/binding.json",
     "drivers/flash/binding.json",
@@ -97,6 +137,9 @@
     "drivers/adc/binding.json",
     "drivers/audio/binding.json",
     "drivers/exti/binding.json",
-    "drivers/spi_quad/binding.json"
+    "drivers/spi_quad/binding.json",
+    "drivers/wwdgt/binding.json",
+    "drivers/spi/binding.json",
+    "drivers/fwdgt/binding.json"
   ]
 }

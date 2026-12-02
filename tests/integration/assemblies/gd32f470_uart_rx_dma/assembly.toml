@@ -1,0 +1,23 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc16"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 65536
+static_ram_limit_bytes = 16384
+libc_heap_bytes = 0
+
+[uart.receiver]
+binding = "receiver"
+mode = "rx-dma-idle"
+baud = 115200
+
+[uart.receiver.rx]
+format = "blocks"
+
+[uart.receiver.irq]
+priority = 5
+calls_os = false

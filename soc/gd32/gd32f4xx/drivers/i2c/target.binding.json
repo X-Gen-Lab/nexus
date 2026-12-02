@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "i2c_target",
+      "modes": [
+        "target-rx-irq",
+        "target-tx-irq"
+      ],
+      "implementation": "i2c_target",
+      "controllers": [
+        "I2C0"
+      ],
+      "headers": [
+        "drivers/i2c/target.h"
+      ],
+      "limits": {
+        "address_bits": [
+          7,
+          7
+        ],
+        "second_address": [
+          0,
+          0
+        ],
+        "max_hz": [
+          100000,
+          100000
+        ],
+        "irq_priority": [
+          0,
+          0
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_i2c_target_t",
+        "ops": "nx_gd32_i2c_target_ops",
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_gd32_i2c_target_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "source": "selected.clock_inputs.apb1_hz",
+                  "as": "u32"
+                },
+                {
+                  "source": "item.options.max_hz",
+                  "as": "u32"
+                },
+                {
+                  "source": "item.options.own_address",
+                  "as": "u32"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_gd32_i2c_target_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "selected.clock_inputs.apb1_hz",
+                "as": "u32"
+              },
+              {
+                "source": "item.options.max_hz",
+                "as": "u32"
+              },
+              {
+                "source": "item.options.own_address",
+                "as": "u32"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_i2c_target_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 2,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_gd32_i2c_target_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ],
+        "retain_on_failed_init": true,
+        "declarations": []
+      }
+    }
+  ]
+}

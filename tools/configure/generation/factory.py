@@ -186,12 +186,16 @@ def _block_async_factory(result):
     source = [r'/** \brief Return the selected finite face without effects. */',
         'const nx_block_async_port_t* nx_factory_block_async(nx_block_id_t id) {',
         '    switch (id) {']
+    provider = for_selection(result)
     for item in instances:
-        if (item.mode in {"sdio-irq", "sdio-dma"} and
-                item.options.protocol != "sdio"):
-            name = symbol(item.id)
+        construction = provider.constructor(item, result, result.board_bindings,
+                                            result.routes, result.devices)
+        name = symbol(item.id)
+        face = f"s_nx_block_async_{name}"
+        if any(declaration.name == face and declaration.type_name == "nx_block_async_port_t"
+               for declaration in construction.static_declarations):
             source += [f'        case NX_BLOCK_ID_{name.upper()}:',
-                       f'            return &s_nx_block_async_{name};']
+                       f'            return &{face};']
     source += ['        default:', '            return NULL;', '    }', '}']
     return header, source
 

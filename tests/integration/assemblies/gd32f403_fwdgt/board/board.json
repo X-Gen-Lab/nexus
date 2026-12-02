@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "gd32f403-fwdgt-software",
+  "soc": "GD32F403ZET6",
+  "soc_family": "gd32f403",
+  "source_revision": "GD32F403xx Datasheet Rev3.5 Tables 4-17 and 4-18",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "supervisor",
+      "controller": "FWDGT",
+      "route": "fwdgt-irc40",
+      "requires": {
+        "watchdog_supply": "vdd-vdda-3300"
+      }
+    }
+  ],
+  "hardware_options": {
+    "watchdog_supply": ["vdd-vdda-3300"]
+  },
+  "reserved_resources": [],
+  "backend_support": ["baremetal"],
+  "unknowns": ["Physical watchdog timing and reset behavior have not been measured."],
+  "provenance": []
+}

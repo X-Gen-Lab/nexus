@@ -124,6 +124,8 @@ def emit_bundle(result, output):
              *memory_regions.selection_lines(result),
              f'set(NEXUS_CONFIG_SHA256 "{result.configuration_sha256}")',
              f'set(NEXUS_OPTIMIZATION "{result.optimization}")',
+             'set(NEXUS_SELECTED_DEVICE_DRIVERS "' +
+             ';'.join(sorted({item.driver for item in result.devices})) + '")',
              'set(NEXUS_SELECTED_PAD_BANKS "' + ';'.join(pad_banks) + '")',
              f'set(NEXUS_SELECTED_CONTROLLERS "{controller_selection(result.controllers)}")',
              'set(NEXUS_SELECTED_KINDS "' + ';'.join(sorted(

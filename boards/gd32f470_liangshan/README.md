@@ -48,6 +48,11 @@ deadline，实际睡眠时长、唤醒电流及按键抖动仍需测量。
 温度特性及 IRC48M 绝对精度仍待实测。
 [板厂 RTC 例程](https://wiki.lckfb.com/zh-hans/lspi/beginner/rtc.html)
 
+[CAN0](assemblies/can-loopback.toml) 和 [CAN1](assemblies/can1-loopback.toml)
+各有独立的经典 CAN 内部回环装配。CAN1 装配独占 CAN0 共享过滤器及时钟，
+使用 CAN1 自有的邮箱、FIFO 和中断。两种装配均通过内部路径完成回环，
+无需板级引脚或外部收发器。一个装配只选择一个 CAN 控制器。
+
 ## U2 SDRAM
 
 板厂公布的 JLCPCB-001 core V0.1 图在 U2 标注 W9825G6KH-6I，U1 与 U2 之间的

@@ -1,37 +1,59 @@
 /**
  * \file            exmc.c
- * \brief           GD32F4xx bank 0 region 2, asynchronous 16-bit Mode 1 SRAM
- * \author          Nexus Team
- * \version         1.0.0
- * \date            2026-12-01
+ * \brief           GD32F4xx bank 0 region 2, asynchronous x16 SRAM/LCD bank
+ * owner \author          Nexus Team \version         1.0.0 \date 2026-12-01
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "exmc.h"
 #include "exmc_pads.h"
+#ifdef NX_GD_EXMC_LCD_8080
+#include "lcd8080.h"
+#else
 #include "exmc_window.h"
+#endif
 #include "gd32f4xx_exmc.h"
 #include "gd32f4xx_provider.h"
 #include "gd32f4xx_syscfg.h"
 #include "nexus/arch/arch.h"
 
-#define SRAM_ADDRESS  UINT32_C(0x68000000)
-#define SRAM_BYTES    UINT32_C(1048576)
+#define BANK_ADDRESS  UINT32_C(0x68000000)
 #define REGION        EXMC_BANK0_NORSRAM_REGION2
 #define CONTROL_RESET UINT32_C(0x30da)
 #define TIMING_RESET  UINT32_C(0x0fffffff)
 /* UM 25.4.1 reserves SNCTL bit 7 at its reset value of one. */
-#define CONTROL_ASYNC16                                                        \
+#define ASYNC_BASE                                                             \
     ((CONTROL_RESET & (1U << 7)) | EXMC_SNCTL_WEN | EXMC_NOR_DATABUS_WIDTH_16B)
-#define TIMING_ASYNC16 UINT32_C(0x00010311)
+#ifdef NX_GD_EXMC_LCD_8080
+#define CONTROL_ASYNC16 (ASYNC_BASE | EXMC_SNCTL_EXMODEN)
+#define BANK_BYTES      UINT32_C(0x20002)
+#define TIMING_ASYNC16  UINT32_C(0x00030818)
+#define WRITE_TIMING    UINT32_C(0x00030313)
+#define PIN_COUNT       20U
+#define GPIO_GATES      (RCU_AHB1EN_PDEN | RCU_AHB1EN_PEEN | RCU_AHB1EN_PGEN)
+static const uint16_t masks[] = {0xcf33, 0xff80, 0x0400};
+static const uint32_t ports[] = {GPIOD, GPIOE, GPIOG};
+static const rcu_periph_enum gates[] = {RCU_GPIOD, RCU_GPIOE, RCU_GPIOG};
+#else
+#define CONTROL_ASYNC16 ASYNC_BASE
+#define BANK_BYTES      UINT32_C(1048576)
+#define TIMING_ASYNC16  UINT32_C(0x00010311)
+#define WRITE_TIMING    TIMING_RESET
+#define PIN_COUNT       40U
 #define GPIO_GATES                                                             \
     (RCU_AHB1EN_PDEN | RCU_AHB1EN_PEEN | RCU_AHB1EN_PFEN | RCU_AHB1EN_PGEN)
-
-/* Reviewed F407/F427/F450/F470 Ix and Zx package tables. These masks also bound
- * which snapshot fields restore. */
-static const uint16_t masks[] = {0xff33U, 0xff83U, 0xf03fU, 0x043fU};
+static const uint16_t masks[] = {0xff33, 0xff83, 0xf03f, 0x043f};
 static const uint32_t ports[] = {GPIOD, GPIOE, GPIOF, GPIOG};
 static const rcu_periph_enum gates[] = {RCU_GPIOD, RCU_GPIOE, RCU_GPIOF,
                                         RCU_GPIOG};
+#endif
+#define PORT_COUNT (sizeof(ports) / sizeof(ports[0]))
+static uint32_t gate_bit(unsigned index) {
+    return 1U << ((ports[index] - GPIOA) / (GPIOB - GPIOA));
+}
+static uint32_t timing_word(nx_gd_exmc_timing_t t) {
+    return (uint32_t)t.address_setup | ((uint32_t)t.address_hold << 4U) |
+           ((uint32_t)t.data_setup << 8U) | ((uint32_t)t.bus_turn << 16U);
+}
 static bool task(void) {
     return nx_arch_is_privileged() && !nx_arch_in_isr() &&
            !nx_arch_irq_is_masked();
@@ -41,22 +63,24 @@ static bool clock_ready(void) {
            (RCU_CFG0 & (RCU_CFG0_SCS | RCU_CFG0_SCSS | RCU_CFG0_AHBPSC)) == 0U;
 }
 static bool valid_config(const nx_gd_exmc_config_t* c) {
-    if (!c || !c->pins || c->pin_count != 40U || c->address != SRAM_ADDRESS ||
-        c->bytes != SRAM_BYTES || c->timing.address_setup != 1U ||
-        c->timing.address_hold != 1U || c->timing.data_setup != 3U ||
-        c->timing.bus_turn != 1U)
+    if (!c || c->timing.address_setup > 15 || c->timing.address_hold > 15 ||
+        c->timing.bus_turn > 15 || !c->pins || c->pin_count != PIN_COUNT ||
+        c->address != BANK_ADDRESS || c->bytes != BANK_BYTES ||
+        timing_word(c->timing) != TIMING_ASYNC16)
         return false;
-    uint32_t present[4] = {0};
+    uint32_t present[PORT_COUNT] = {0};
     for (size_t n = 0; n < c->pin_count; ++n) {
         const nx_gd_exmc_pin_t* p = &c->pins[n];
         if (p->registers < GPIOD || p->registers > GPIOG || p->pin >= 16U)
             return false;
-        size_t group = (p->registers - GPIOD) / (GPIOE - GPIOD);
-        if (ports[group] != p->registers)
+        size_t group = 0;
+        while (group < PORT_COUNT && ports[group] != p->registers)
+            ++group;
+        if (group == PORT_COUNT)
             return false;
         present[group] |= 1U << p->pin;
     }
-    for (size_t i = 0; i < 4U; ++i)
+    for (size_t i = 0; i < PORT_COUNT; ++i)
         if (present[i] != masks[i])
             return false;
     return true;
@@ -76,7 +100,7 @@ static bool bank_ready(void) {
            (SYSCFG_CFG0 & SYSCFG_CFG0_EXMC_SWP) == 0U &&
            (MPU->CTRL & MPU_CTRL_ENABLE_Msk) == 0U &&
            EXMC_SNCTL2 == (CONTROL_ASYNC16 | EXMC_SNCTL_NRBKEN) &&
-           EXMC_SNTCFG2 == TIMING_ASYNC16;
+           EXMC_SNTCFG2 == TIMING_ASYNC16 && EXMC_SNWTCFG2 == WRITE_TIMING;
 }
 nx_result_t nx_gd_exmc_prepare(nx_gd_exmc_t* s, const nx_gd_exmc_config_t* c) {
     if (!task())
@@ -106,13 +130,13 @@ nx_result_t nx_gd_exmc_prepare(nx_gd_exmc_t* s, const nx_gd_exmc_config_t* c) {
         EXMC_SNTCFG2 != TIMING_RESET || EXMC_SNWTCFG2 != TIMING_RESET)
         return NX_ERROR_BUSY;
     s->owned_gpio = GPIO_GATES & ~RCU_AHB1EN;
-    for (unsigned g = 0; g < 4U; ++g)
-        if (s->owned_gpio & (RCU_AHB1EN_PDEN << g))
+    for (unsigned g = 0; g < PORT_COUNT; ++g)
+        if (s->owned_gpio & gate_bit(g))
             rcu_periph_clock_enable(gates[g]);
     nx_arch_dsb();
     if ((RCU_AHB1EN & GPIO_GATES) != GPIO_GATES)
         return NX_ERROR_IO;
-    if (!exmc_claim_pads(s->saved, &s->pads, ports, masks, 4U,
+    if (!exmc_claim_pads(s->saved, &s->pads, ports, masks, PORT_COUNT,
                          GPIO_OSPEED_25MHZ, NULL))
         return s->pads ? NX_ERROR_IO : NX_ERROR_BUSY;
     exmc_norsram_timing_parameter_struct t = {
@@ -120,17 +144,29 @@ nx_result_t nx_gd_exmc_prepare(nx_gd_exmc_t* s, const nx_gd_exmc_config_t* c) {
         .asyn_address_holdtime = c->timing.address_hold,
         .asyn_data_setuptime = c->timing.data_setup,
         .bus_latency = c->timing.bus_turn};
+#ifdef NX_GD_EXMC_LCD_8080
+    exmc_norsram_timing_parameter_struct write = {.asyn_address_setuptime = 3,
+                                                  .asyn_address_holdtime = 1,
+                                                  .asyn_data_setuptime = 3,
+                                                  .bus_latency = 3};
+#endif
     exmc_norsram_parameter_struct params = {
         .norsram_region = REGION,
         .databus_width = EXMC_NOR_DATABUS_WIDTH_16B,
         .memory_type = EXMC_MEMORY_TYPE_SRAM,
         .memory_write = ENABLE,
         .read_write_timing = &t,
-        .write_timing = &t};
+#ifdef NX_GD_EXMC_LCD_8080
+        .extended_mode = ENABLE,
+        .write_timing = &write
+#else
+        .write_timing = &t
+#endif
+    };
     s->registers = true;
     exmc_norsram_init(&params);
     if (EXMC_SNCTL2 != CONTROL_ASYNC16 || EXMC_SNTCFG2 != TIMING_ASYNC16 ||
-        EXMC_SNWTCFG2 != TIMING_RESET)
+        EXMC_SNWTCFG2 != WRITE_TIMING)
         return NX_ERROR_IO;
     exmc_norsram_enable(REGION);
     nx_arch_dsb();
@@ -146,6 +182,12 @@ nx_result_t nx_gd_exmc_stop(nx_gd_exmc_t* s) {
         return NX_ERROR_INVALID;
     if (s->loan)
         return NX_ERROR_BUSY;
+#ifdef NX_GD_EXMC_LCD_8080
+    /* Keep the live owner if any address/timing/peer changed after publication.
+     * A consumer's stopped phase alone does not establish bus ownership. */
+    if (s->live && !nx_gd_lcd_live(s))
+        return NX_ERROR_BUSY;
+#endif
     s->live = false;
     if (s->registers) {
         if (!(RCU_AHB3EN & RCU_AHB3EN_EXMCEN))
@@ -164,11 +206,11 @@ nx_result_t nx_gd_exmc_stop(nx_gd_exmc_t* s) {
         s->registers = false;
     }
     if (s->pads && ((RCU_AHB1EN & GPIO_GATES) != GPIO_GATES ||
-                    !exmc_restore_pads(s->saved, ports, masks, 4U)))
+                    !exmc_restore_pads(s->saved, ports, masks, PORT_COUNT)))
         return NX_ERROR_IO;
     s->pads = false;
-    for (unsigned g = 0; g < 4U; ++g)
-        if (s->owned_gpio & (RCU_AHB1EN_PDEN << g))
+    for (unsigned g = 0; g < PORT_COUNT; ++g)
+        if (s->owned_gpio & gate_bit(g))
             rcu_periph_clock_disable(gates[g]);
     if (RCU_AHB1EN & s->owned_gpio)
         return NX_ERROR_IO;
@@ -192,11 +234,31 @@ static nx_external_bus_state_t state(const void* context) {
     const nx_gd_exmc_t* s = context;
     if (!s)
         return NX_EXTERNAL_BUS_UNAVAILABLE;
-    if (s->live)
+    if (s->live) {
+#ifdef NX_GD_EXMC_LCD_8080
+        if (!nx_gd_lcd_live(s))
+            return NX_EXTERNAL_BUS_CLEANUP_PENDING;
+#endif
         return NX_EXTERNAL_BUS_PREPARED;
+    }
     return s->config ? NX_EXTERNAL_BUS_CLEANUP_PENDING
                      : NX_EXTERNAL_BUS_STOPPED;
 }
+static nx_result_t stop(void* context) {
+    return nx_gd_exmc_stop(context);
+}
+const nx_external_bus_ops_t nx_gd_exmc_ops = {state, stop};
+#ifdef NX_GD_EXMC_LCD_8080
+bool nx_gd_lcd_live(const nx_gd_exmc_t* s) {
+    return s && s->live && bank_ready() && !(RCU_AHB1RST & GPIO_GATES) &&
+           !(RCU_AHB3RST & RCU_AHB3RST_EXMCRST) &&
+           !(RCU_APB2RST & RCU_APB2RST_SYSCFGRST) &&
+           !((EXMC_SNCTL0 | EXMC_SNCTL1 | EXMC_SNCTL3) & EXMC_SNCTL_NRBKEN) &&
+           !((EXMC_NPCTL1 | EXMC_NPCTL2 | EXMC_NPCTL3) & EXMC_NPCTL_NDBKEN) &&
+           !((EXMC_SDCTL0 | EXMC_SDCTL1) & EXMC_SDCTL_SDCLK) && !EXMC_SDARI &&
+           !EXMC_SDSTAT;
+}
+#else
 static bool caller_storage(const nx_gd_exmc_t* s, const void* p, size_t bytes,
                            size_t alignment) {
     return s && exmc_storage(
@@ -214,7 +276,7 @@ static nx_result_t acquire(void* context, nx_memory_window_lease_t* loan) {
         return NX_ERROR_INVALID;
     if (!s->live || !bank_ready() || s->epoch == UINT64_MAX)
         return NX_ERROR_STATE;
-    return exmc_borrow(s, &s->loan, &s->epoch, SRAM_ADDRESS, SRAM_BYTES, loan);
+    return exmc_borrow(s, &s->loan, &s->epoch, BANK_ADDRESS, BANK_BYTES, loan);
 }
 static nx_result_t release(void* context, nx_memory_window_lease_t* loan,
                            uint64_t epoch) {
@@ -223,7 +285,7 @@ static nx_result_t release(void* context, nx_memory_window_lease_t* loan,
         return NX_ERROR_CONTEXT;
     if (!s)
         return NX_ERROR_INVALID;
-    return exmc_return(s, &s->loan, s->live, s->epoch, SRAM_ADDRESS, SRAM_BYTES,
+    return exmc_return(s, &s->loan, s->live, s->epoch, BANK_ADDRESS, BANK_BYTES,
                        loan, epoch);
 }
 static nx_result_t geometry(const void* context,
@@ -238,12 +300,10 @@ static nx_result_t geometry(const void* context,
         return NX_ERROR_INVALID;
     if (!s->live)
         return NX_ERROR_STATE;
-    *out = (nx_memory_window_geometry_t){SRAM_ADDRESS, SRAM_BYTES, false};
+    *out = (nx_memory_window_geometry_t){BANK_ADDRESS, BANK_BYTES, false};
     return NX_SUCCESS;
 }
-static nx_result_t stop(void* context) {
-    return nx_gd_exmc_stop(context);
-}
-const nx_external_bus_ops_t nx_gd_exmc_ops = {state, stop};
 const nx_memory_window_ops_t nx_gd_exmc_window_ops = {acquire, release,
                                                       geometry};
+
+#endif

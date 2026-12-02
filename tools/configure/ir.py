@@ -862,6 +862,7 @@ class CanFdOptions:
 @dataclass(frozen=True)
 class WindowWatchdogOptions:
     window_ticks: int
+    irq: IrqOptions | None = None
 
 
 @dataclass(frozen=True)
@@ -1250,8 +1251,8 @@ def mode_options(values):
                               if initial is not None else None,
                               values.get("lse_bypass", False),
                               values.get("periodic_wakeup", False))
-    if kind == "watchdog" and values["mode"] == "window":
-        return WindowWatchdogOptions(values.get("window_ticks", 1))
+    if kind == "watchdog" and values["mode"] in {"window", "window-early-warning"}:
+        return WindowWatchdogOptions(values.get("window_ticks", 1), irq)
     if kind in {"watchdog", "rtc", "crc", "entropy", "current_ref", "mdio"}:
         return NoOptions()
     raise ValueError(f"Unmaintained controller decision: {kind}")

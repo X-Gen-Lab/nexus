@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from tools.configure import configure
+from tools.configure.generation import factory
 
 FIXTURE = Path(__file__).resolve().parent
 ROOT = FIXTURE.parents[3]
@@ -12,9 +13,13 @@ ASSEMBLIES = {"assembly.toml": ("sdio-poll", 1),
               "wide.toml": ("sdio-poll-4bit", 4),
               "wide-write.toml": ("sdio-poll-4bit-write", 4)}
 
+DMA_ASSEMBLIES = {"dma-rx.toml": ("sdio-rx-dma-poll", 1),
+                  "dma-tx.toml": ("sdio-tx-dma-poll", 1)}
+
+
 class SdMemoryPackageTests(unittest.TestCase):
     def resolve(self, assembly="assembly.toml", changes=(), reserved=(), part=None):
-        mode, width = ASSEMBLIES[assembly]
+        mode, width = (ASSEMBLIES | DMA_ASSEMBLIES)[assembly]
         board_name = "board-wide" if width == 4 else "board"
         board = json.loads((FIXTURE / board_name / "board.json").read_text())
         board["reserved_resources"] += list(reserved)
@@ -47,6 +52,35 @@ class SdMemoryPackageTests(unittest.TestCase):
                 self.assertEqual({c.key for c in ir.claims if c.owner == "media"},
                                  pins | {"controller:SDIO", "clock:ck48m"})
                 self.assertFalse(ir.physical_qualified)
+
+    def test_dma_modes_publish_one_borrowing_face_and_exclusive_lane(self):
+        for assembly, (mode, _) in DMA_ASSEMBLIES.items():
+            with self.subTest(mode=mode):
+                ir = self.resolve(assembly)
+                port, = ir.controllers
+                self.assertEqual(port.mode, mode)
+                self.assertEqual(port.options.max_blocks, 1)
+                lanes = {(lane.engine, lane.lane, lane.request)
+                         for lane in ir.dma_topology.lanes if lane.owner == "media"}
+                self.assertEqual(lanes, {("DMA1", 3, 4)})
+                claims = {claim.key for claim in ir.claims if claim.owner == "media"}
+                self.assertFalse(any(key.startswith("irq:") for key in claims))
+                self.assertIn("return &s_nx_block_async_media", factory.emit(ir)[1])
+
+    def test_dma_rejects_other_modes_and_bus_geometries(self):
+        for assembly, (mode, _) in DMA_ASSEMBLIES.items():
+            for old, new in [
+                ("max_blocks=1", "max_blocks=2"), ("bus_width=1", "bus_width=4"),
+                ('protocol="sd-memory"', 'protocol="sdio"'),
+                ('speed="default"', 'speed="high-speed"'),
+                (mode, mode.replace("-poll", "-irq")),
+                ("stop_timeout_us=1000000", "stop_timeout_us=0"),
+                ("stop_timeout_us=1000000", "stop_timeout_us=1000000\n[block.media.irq]\npriority=5"),
+            ]:
+                with self.subTest(mode=mode, value=new), self.assertRaises(ValueError):
+                    self.resolve(assembly, changes=[(old, new)])
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                self.resolve(assembly, reserved=["dma:DMA1:stream3"])
 
     def test_mismatched_widths_and_other_protocols_never_substitute_a_mode(self):
         for assembly, (mode, width) in ASSEMBLIES.items():

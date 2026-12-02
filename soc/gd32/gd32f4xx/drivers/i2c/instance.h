@@ -15,7 +15,10 @@ extern "C" {
 /** \brief Admit a cold controller, selected 16 MHz PCLK1 and 100 kHz bus. */
 nx_result_t nx_gd32_i2c_admit(nx_gd32_i2c_t* port, uint32_t pclk,
                               uint32_t rate);
-/** \brief Acquire I2C0 and install the reviewed GPIO alternative function. */
+/** \brief Claim the passive gate and pads while I2C0 remains reset. */
+nx_result_t nx_gd32_i2c_claim(nx_gd32_i2c_t* port, uint32_t pclk,
+                              uint32_t rate);
+/** \brief Initialize standard master mode on the selected route. */
 nx_result_t nx_gd32_i2c_prepare(nx_gd32_i2c_t* port, uint32_t pclk,
                                 uint32_t rate);
 /** \brief Stop local traffic and restore only the pads acquired by this

@@ -7,10 +7,15 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 extern "C" {
+#if defined(GD32F403)
+#include "gd32f403_ctc.h"
+#include "gd32f403_rcu.h"
+#else
 #include "gd32f4xx_ctc.h"
 #include "gd32f4xx_rcu.h"
+#endif
 #include "nexus/arch/arch.h"
-#include "nexus/soc/gd32f470_ctc.h"
+#include "nexus/soc/gd32_ctc.h"
 }
 #include <gtest/gtest.h>
 #include <sys/mman.h>
@@ -46,7 +51,7 @@ class Gd32Ctc : public testing::Test {
   protected:
     void* peripheral{MAP_FAILED};
     void* cortex{MAP_FAILED};
-    nx_gd32f470_ctc_capture_t sample{123U, 61U, false};
+    nx_gd32_ctc_capture_t sample{123U, 61U, false};
     void SetUp() override {
         peripheral = mmap(reinterpret_cast<void*>(0x40000000U), 0x30000U,
                           PROT_READ | PROT_WRITE,
@@ -68,7 +73,7 @@ class Gd32Ctc : public testing::Test {
     void TearDown() override {
         input = Input::None;
         capturing = false;
-        EXPECT_EQ(nx_gd32f470_ctc_stop(), NX_SUCCESS);
+        EXPECT_EQ(nx_gd32_ctc_stop(), NX_SUCCESS);
         if (peripheral != MAP_FAILED)
             munmap(peripheral, 0x30000U);
         if (cortex != MAP_FAILED)
@@ -78,7 +83,7 @@ class Gd32Ctc : public testing::Test {
         input = scenario;
         capturing = true;
         waits = 0U;
-        const auto result = nx_gd32f470_ctc_capture(now + 100U, &sample);
+        const auto result = nx_gd32_ctc_capture(now + 100U, &sample);
         capturing = false;
         return result;
     }
@@ -89,14 +94,14 @@ TEST_F(Gd32Ctc, RefusesMissingBypassedOrUnstableExternalReference) {
           static_cast<uint32_t>(RCU_BDCTL_LXTALEN | RCU_BDCTL_LXTALSTB |
                                 RCU_BDCTL_LXTALBPS)}) {
         RCU_BDCTL = bits;
-        EXPECT_EQ(nx_gd32f470_ctc_start().primary, NX_ERROR_STATE);
+        EXPECT_EQ(nx_gd32_ctc_start().primary, NX_ERROR_STATE);
         EXPECT_EQ(RCU_ADDAPB1EN, 0U);
         EXPECT_EQ(RCU_ADDCTL, 0U);
         EXPECT_EQ(RCU_BDCTL, bits);
     }
 }
 TEST_F(Gd32Ctc, DividesTheActualCrystalAndRestoresForeignTrimAndConfiguration) {
-    ASSERT_EQ(nx_gd32f470_ctc_start().primary, NX_SUCCESS);
+    ASSERT_EQ(nx_gd32_ctc_start().primary, NX_SUCCESS);
     EXPECT_EQ(CTC_CTL1 & CTC_CTL1_RLVALUE, 46874U);
     EXPECT_EQ((CTC_CTL1 & CTC_CTL1_CKLIM) >> 16U, 28U);
     EXPECT_EQ(CTC_CTL1 & CTC_CTL1_REFPSC, CTC_REFSOURCE_PSC_DIV32);
@@ -109,7 +114,7 @@ TEST_F(Gd32Ctc, DividesTheActualCrystalAndRestoresForeignTrimAndConfiguration) {
     EXPECT_TRUE(sample.counting_up);
     ASSERT_EQ(observe(Input::Down), NX_SUCCESS);
     EXPECT_FALSE(sample.counting_up);
-    ASSERT_EQ(nx_gd32f470_ctc_stop(), NX_SUCCESS);
+    ASSERT_EQ(nx_gd32_ctc_stop(), NX_SUCCESS);
     EXPECT_EQ(CTC_CTL1, original);
     EXPECT_EQ(CTC_CTL0, 32U << 8U);
     EXPECT_EQ(RCU_ADDAPB1EN, 0U);
@@ -117,14 +122,14 @@ TEST_F(Gd32Ctc, DividesTheActualCrystalAndRestoresForeignTrimAndConfiguration) {
     EXPECT_EQ(RCU_BDCTL, RCU_BDCTL_LXTALEN | RCU_BDCTL_LXTALSTB);
 }
 TEST_F(Gd32Ctc, StaleOkAndExpectedReferenceAreNeverAnExternalComparison) {
-    ASSERT_EQ(nx_gd32f470_ctc_start().primary, NX_SUCCESS);
+    ASSERT_EQ(nx_gd32_ctc_start().primary, NX_SUCCESS);
     CTC_STAT = CTC_STAT_CKOKIF;
     EXPECT_EQ(observe(Input::ExpectedOnly), NX_ERROR_TIMEOUT);
     EXPECT_EQ(sample.capture_cycles, 123U);
     EXPECT_EQ(sample.trim, 61U);
 }
 TEST_F(Gd32Ctc, WarningOverrangeOrLateFaultWinsOverAnOkCapture) {
-    ASSERT_EQ(nx_gd32f470_ctc_start().primary, NX_SUCCESS);
+    ASSERT_EQ(nx_gd32_ctc_start().primary, NX_SUCCESS);
     for (auto scenario : {Input::WarnAndGood, Input::Missing, Input::TrimError,
                           Input::LateError, Input::BadCapture}) {
         SCOPED_TRACE(static_cast<unsigned>(scenario));
@@ -134,17 +139,17 @@ TEST_F(Gd32Ctc, WarningOverrangeOrLateFaultWinsOverAnOkCapture) {
     }
 }
 TEST_F(Gd32Ctc, LostLxtalOrForeignClockSubscriberPreventsPublication) {
-    ASSERT_EQ(nx_gd32f470_ctc_start().primary, NX_SUCCESS);
+    ASSERT_EQ(nx_gd32_ctc_start().primary, NX_SUCCESS);
     EXPECT_EQ(observe(Input::LostLxtal), NX_ERROR_STATE);
     EXPECT_EQ(sample.capture_cycles, 123U);
     RCU_BDCTL |= RCU_BDCTL_LXTALSTB;
     EXPECT_EQ(observe(Input::ForeignClock), NX_ERROR_BUSY);
-    EXPECT_EQ(nx_gd32f470_ctc_stop(), NX_ERROR_BUSY);
+    EXPECT_EQ(nx_gd32_ctc_stop(), NX_ERROR_BUSY);
     EXPECT_NE(RCU_ADDCTL & RCU_ADDCTL_IRC48MEN, 0U);
     RCU_ADDCTL &= ~static_cast<uint32_t>(RCU_ADDCTL_CK48MSEL);
 }
 TEST_F(Gd32Ctc, LateBorrowAndDeadlineExpiryLeaveTheCallerSampleUntouched) {
-    ASSERT_EQ(nx_gd32f470_ctc_start().primary, NX_SUCCESS);
+    ASSERT_EQ(nx_gd32_ctc_start().primary, NX_SUCCESS);
     EXPECT_EQ(observe(Input::LateBorrow), NX_ERROR_BUSY);
     EXPECT_EQ(sample.capture_cycles, 123U);
     RCU_ADDCTL &= ~static_cast<uint32_t>(RCU_ADDCTL_CK48MSEL);
@@ -153,7 +158,7 @@ TEST_F(Gd32Ctc, LateBorrowAndDeadlineExpiryLeaveTheCallerSampleUntouched) {
 }
 TEST_F(Gd32Ctc, OscillatorTimeoutWithdrawsClockAndRetainsNoEffect) {
     input = Input::OscillatorTimeout;
-    const auto result = nx_gd32f470_ctc_start();
+    const auto result = nx_gd32_ctc_start();
     EXPECT_EQ(result.primary, NX_ERROR_TIMEOUT);
     EXPECT_EQ(result.cleanup, NX_SUCCESS);
     EXPECT_EQ(result.remaining_effects, 0U);
@@ -162,21 +167,39 @@ TEST_F(Gd32Ctc, OscillatorTimeoutWithdrawsClockAndRetainsNoEffect) {
 }
 TEST_F(Gd32Ctc, HiddenActiveCounterAndForeignOscillatorAreUntouched) {
     CTC_CTL0 |= CTC_CTL0_CNTEN;
-    EXPECT_EQ(nx_gd32f470_ctc_start().primary, NX_ERROR_BUSY);
+    EXPECT_EQ(nx_gd32_ctc_start().primary, NX_ERROR_BUSY);
     EXPECT_NE(CTC_CTL0 & CTC_CTL0_CNTEN, 0U);
     EXPECT_EQ(RCU_ADDAPB1EN, 0U);
     CTC_CTL0 &= ~static_cast<uint32_t>(CTC_CTL0_CNTEN);
     RCU_ADDCTL = RCU_ADDCTL_IRC48MEN | RCU_ADDCTL_IRC48MSTB;
-    EXPECT_EQ(nx_gd32f470_ctc_start().primary, NX_ERROR_BUSY);
+    EXPECT_EQ(nx_gd32_ctc_start().primary, NX_ERROR_BUSY);
     EXPECT_NE(RCU_ADDCTL & RCU_ADDCTL_IRC48MEN, 0U);
 }
+TEST_F(Gd32Ctc, RefusesStartAndStopWithAClockBusSubscriber) {
+#if defined(GD32F403)
+    auto& gate = RCU_AHBEN;
+    constexpr uint32_t usb = RCU_AHBEN_USBFSEN;
+#else
+    auto& gate = RCU_AHB2EN;
+    constexpr uint32_t usb = RCU_AHB2EN_USBFSEN;
+#endif
+    gate = usb;
+    EXPECT_EQ(nx_gd32_ctc_start().primary, NX_ERROR_BUSY);
+    EXPECT_EQ(RCU_ADDCTL, 0U);
+    gate = 0U;
+    ASSERT_EQ(nx_gd32_ctc_start().primary, NX_SUCCESS);
+    gate = usb;
+    EXPECT_EQ(nx_gd32_ctc_stop(), NX_ERROR_BUSY);
+    EXPECT_NE(RCU_ADDCTL & RCU_ADDCTL_IRC48MEN, 0U);
+    gate = 0U;
+}
 TEST_F(Gd32Ctc, FailedGateReleasePreservesReceiptForIdempotentRetry) {
-    ASSERT_EQ(nx_gd32f470_ctc_start().primary, NX_SUCCESS);
+    ASSERT_EQ(nx_gd32_ctc_start().primary, NX_SUCCESS);
     input = Input::StuckGate;
-    EXPECT_EQ(nx_gd32f470_ctc_stop(), NX_ERROR_IO);
-    EXPECT_NE(nx_gd32f470_ctc_start().remaining_effects, 0U);
+    EXPECT_EQ(nx_gd32_ctc_stop(), NX_ERROR_IO);
+    EXPECT_NE(nx_gd32_ctc_start().remaining_effects, 0U);
     input = Input::None;
-    EXPECT_EQ(nx_gd32f470_ctc_stop(), NX_SUCCESS);
+    EXPECT_EQ(nx_gd32_ctc_stop(), NX_SUCCESS);
     EXPECT_EQ(RCU_ADDAPB1EN, 0U);
 }
 } /* namespace */
@@ -189,7 +212,11 @@ extern "C" bool nx_arch_in_isr(void) {
 extern "C" bool nx_arch_irq_is_masked(void) {
     return false;
 }
+#if defined(GD32F403)
+extern "C" bool nx_gd403_system_ready(void) {
+#else
 extern "C" bool nx_gd32_system_ready(void) {
+#endif
     return live;
 }
 extern "C" nx_time_us_t nx_time_now_us(void) {

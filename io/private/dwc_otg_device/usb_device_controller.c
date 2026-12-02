@@ -391,8 +391,9 @@ static bool plan_valid(nx_usb_controller_t* c) {
     const uint8_t minimum_turnaround = 5U;
 #elif defined(NX_DWC_GD32F470_FS)
     if (c == NULL || c->core != NX_USB_CORE_FS || c->turnaround != 5U ||
-        (c->endpoint_count != 2U && c->endpoint_count != 5U) || c->dma ||
-        c->vbus_sensing || c->remote != NULL)
+        (c->endpoint_count != 2U && c->endpoint_count != 4U &&
+         c->endpoint_count != 5U) ||
+        c->dma || c->vbus_sensing || c->remote != NULL)
         return false;
     const uint8_t minimum_turnaround = 5U;
 #else

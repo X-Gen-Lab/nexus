@@ -102,6 +102,105 @@
     },
     {
       "kind": "block",
+      "mode": "sdio-mmc-poll",
+      "implementation": "sdio",
+      "controllers": [
+        "SDIO"
+      ],
+      "headers": [
+        "drivers/sdio/sdio.h"
+      ],
+      "limits": {
+        "bus_width": [
+          1,
+          1
+        ],
+        "max_blocks": [
+          1,
+          1
+        ],
+        "poll_budget": [
+          128,
+          65535
+        ],
+        "stop_timeout_us": [
+          1,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_sdio_t",
+        "ops": "nx_gd32_sdio_mmc_ops",
+        "declarations": [
+          {
+            "role": "sd_config",
+            "type": "nx_gd32_sdio_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "poll_budget",
+                  {
+                    "source": "item.options.poll_budget"
+                  }
+                ],
+                [
+                  "stop_timeout_us",
+                  {
+                    "source": "item.options.stop_timeout_us"
+                  }
+                ],
+                [
+                  "max_blocks",
+                  {
+                    "source": "item.options.max_blocks"
+                  }
+                ],
+                [
+                  "bus_width",
+                  {
+                    "source": "item.options.bus_width"
+                  }
+                ],
+                [
+                  "writable",
+                  false
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_sdio_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "sd_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_sdio_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
       "mode": "sdio-poll-write",
       "implementation": "sdio",
       "controllers": [
@@ -821,6 +920,169 @@
           "close": [
             {
               "function": "nx_gd32_sdio_function_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "block",
+      "modes": [
+        "sdio-rx-dma-poll",
+        "sdio-tx-dma-poll"
+      ],
+      "implementation": "sdio",
+      "controllers": [
+        "SDIO"
+      ],
+      "headers": [
+        "drivers/sdio/sdio_dma.h"
+      ],
+      "limits": {
+        "bus_width": [
+          1,
+          1
+        ],
+        "max_blocks": [
+          1,
+          1
+        ],
+        "poll_budget": [
+          128,
+          65535
+        ],
+        "stop_timeout_us": [
+          1,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_sdio_dma_t",
+        "ops": "nx_gd32_sdio_dma_block_ops",
+        "declarations": [
+          {
+            "role": "sd_config",
+            "type": "nx_gd32_sdio_dma_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "host",
+                  {
+                    "record": [
+                      [
+                        "poll_budget",
+                        {
+                          "source": "item.options.poll_budget"
+                        }
+                      ],
+                      [
+                        "stop_timeout_us",
+                        {
+                          "source": "item.options.stop_timeout_us"
+                        }
+                      ],
+                      [
+                        "max_blocks",
+                        {
+                          "source": "item.options.max_blocks"
+                        }
+                      ],
+                      [
+                        "bus_width",
+                        {
+                          "source": "item.options.bus_width"
+                        }
+                      ],
+                      [
+                        "writable",
+                        {
+                          "source": "item.mode",
+                          "values": {
+                            "sdio-rx-dma-poll": false,
+                            "sdio-tx-dma-poll": true
+                          }
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                [
+                  "primary_sram",
+                  {
+                    "record": [
+                      [
+                        "begin",
+                        {
+                          "source": "selected.memory_regions.0.begin"
+                        }
+                      ],
+                      [
+                        "size",
+                        {
+                          "source": "selected.memory_regions.0.size"
+                        }
+                      ],
+                      [
+                        "permissions",
+                        {
+                          "source": "selected.memory_regions.0.permissions",
+                          "as": "static"
+                        }
+                      ]
+                    ]
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "role": "block_async",
+            "type": "nx_block_async_port_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "ops",
+                  {
+                    "address": "nx_gd32_sdio_dma_ops"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_sdio_dma_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "sd_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_sdio_dma_close",
               "args": [
                 {
                   "ref": "port",

@@ -40,19 +40,32 @@
       "kind": "block",
       "option": "protocol",
       "equals": "mmc",
-      "message": "F470 memory profiles admit only explicit default-speed SDHC polling; MMC and unselected widths or engines are refused"
+      "message": "F470 MMC requires the distinct sdio-mmc-poll mode",
+      "modes": [
+        "sdio-poll",
+        "sdio-poll-write",
+        "sdio-poll-4bit",
+        "sdio-poll-4bit-write",
+        "sdio-rx-dma-poll",
+        "sdio-tx-dma-poll",
+        "sdio-cmd52-poll",
+        "sdio-cmd53-read-poll",
+        "sdio-cmd53-write-poll"
+      ]
     },
     {
       "device": "gd32f470",
       "kind": "block",
       "option": "protocol",
       "equals": "sdio",
-      "message": "F470 memory profiles admit only explicit default-speed SDHC polling; MMC and unselected widths or engines are refused",
+      "message": "F470 SDIO only admits reviewed default-speed protocols, widths and engines",
       "modes": [
         "sdio-poll",
         "sdio-poll-write",
         "sdio-poll-4bit",
-        "sdio-poll-4bit-write"
+        "sdio-poll-4bit-write",
+        "sdio-rx-dma-poll",
+        "sdio-tx-dma-poll"
       ]
     },
     {
@@ -60,14 +73,14 @@
       "kind": "block",
       "option": "speed",
       "equals": "high-speed",
-      "message": "F470 memory profiles admit only explicit default-speed SDHC polling; MMC and unselected widths or engines are refused"
+      "message": "F470 SDIO only admits reviewed default-speed protocols, widths and engines"
     },
     {
       "device": "gd32f470",
       "kind": "block",
       "option": "bus_width",
       "equals": 8,
-      "message": "F470 memory profiles admit only explicit default-speed SDHC polling; MMC and unselected widths or engines are refused"
+      "message": "F470 SDIO only admits reviewed default-speed protocols, widths and engines"
     },
     {
       "device": "gd32f470",
@@ -873,6 +886,10 @@
         "irc16": [
           "irc16"
         ],
+        "f407-run": [
+          "irc16",
+          "hxtal8-pll168"
+        ],
         "f470-run": [
           "irc16",
           "hxtal25-pll240",
@@ -880,6 +897,25 @@
         ]
       },
       "scopes": {
+        "hxtal8-pll168": {
+          "parts": [
+            "GD32F407ZGT6"
+          ],
+          "boards": {
+            "gd32f407zgt6-8mhz-clock-reference": {
+              "package": "tests/integration/assemblies/gd32f407_clock/board",
+              "routes": {
+                "gpio-pa4": [
+                  "gpio:output"
+                ]
+              }
+            }
+          },
+          "backends": [
+            "baremetal"
+          ],
+          "code_flash_bytes": 524288
+        },
         "hxtal25-pll240": {
           "parts": [
             "GD32F470ZGT6"
@@ -1001,14 +1037,17 @@
       }
     },
     "endpoints": {
-      "spi_lsb_first": true
+      "spi_lsb_first": true,
+      "spi_transaction": true,
+      "spi_transaction_ops": "nx_gd32_spi_transaction_ops"
     },
     "capabilities": {
       "spi_requires_endpoint": true,
       "public_formats": [
         "eth",
         "eth_frames",
-        "spi:multiline-poll"
+        "spi:multiline-poll",
+        "spi:short-poll"
       ]
     },
     "dma": {
@@ -1017,19 +1056,37 @@
         1
       ],
       "lanes": [
+        0,
         1,
+        2,
+        3,
+        5,
         7
       ],
       "requests": [
+        0,
         1,
+        3,
         4
       ],
       "transfers": {
         "USART0": {
-          "tx": "DMA1:stream7:channel4"
+          "tx": "DMA1:stream7:channel4",
+          "rx": "DMA1:stream2:channel4"
         },
         "DCI": {
           "rx": "DMA1:stream1:channel1"
+        },
+        "ADC0": {
+          "rx": "DMA1:stream0:channel0"
+        },
+        "SDIO": {
+          "rx": "DMA1:stream3:channel4",
+          "tx": "DMA1:stream3:channel4"
+        },
+        "SPI0": {
+          "rx": "DMA1:stream0:channel3",
+          "tx": "DMA1:stream5:channel3"
         }
       }
     },
@@ -1048,6 +1105,15 @@
             "rx1": "CAN0_RX1_IRQn",
             "error": "CAN0_EWMC_IRQn"
           }
+        },
+        "CAN1": {
+          "clock_domain": "apb1",
+          "irq_sources": {
+            "tx": "CAN1_TX_IRQn",
+            "rx0": "CAN1_RX0_IRQn",
+            "rx1": "CAN1_RX1_IRQn",
+            "error": "CAN1_EWMC_IRQn"
+          }
         }
       }
     },
@@ -1057,6 +1123,10 @@
     "dac_triggers": {
       "none": {
         "kind": "none"
+      },
+      "timer5-trgo": {
+        "kind": "timer",
+        "owner": "TIMER5"
       }
     },
     "ethernet": {
@@ -1567,6 +1637,46 @@
       "flag_shift": 6,
       "status_member": "DMA_INTF0",
       "clear_member": "DMA_INTC0"
+    },
+    "dma:DMA1:stream0": {
+      "registers": "DMA1",
+      "stream": "DMA_CH0",
+      "irq": "DMA1_Channel0_IRQn",
+      "handler": "DMA1_Channel0_IRQHandler",
+      "flag_bank": "L",
+      "flag_shift": 0,
+      "status_member": "DMA_INTF0",
+      "clear_member": "DMA_INTC0"
+    },
+    "dma:DMA1:stream3": {
+      "registers": "DMA1",
+      "stream": "DMA_CH3",
+      "irq": "DMA1_Channel3_IRQn",
+      "handler": "DMA1_Channel3_IRQHandler",
+      "flag_bank": "L",
+      "flag_shift": 22,
+      "status_member": "DMA_INTF0",
+      "clear_member": "DMA_INTC0"
+    },
+    "dma:DMA1:stream2": {
+      "registers": "DMA1",
+      "stream": "DMA_CH2",
+      "irq": "DMA1_Channel2_IRQn",
+      "handler": "DMA1_Channel2_IRQHandler",
+      "flag_bank": "L",
+      "flag_shift": 16,
+      "status_member": "DMA_INTF0",
+      "clear_member": "DMA_INTC0"
+    },
+    "dma:DMA1:stream5": {
+      "registers": "DMA1",
+      "stream": "DMA_CH5",
+      "irq": "DMA1_Channel5_IRQn",
+      "handler": "DMA1_Channel5_IRQHandler",
+      "flag_bank": "H",
+      "flag_shift": 6,
+      "status_member": "DMA_INTF1",
+      "clear_member": "DMA_INTC1"
     }
   },
   "hardware": {
@@ -1579,7 +1689,9 @@
       0,
       3
     ],
-    "adc_triggers": {},
+    "adc_triggers": {
+      "timer0-ch1": "TIMER0"
+    },
     "adc_channels": [
       {
         "controllers": [

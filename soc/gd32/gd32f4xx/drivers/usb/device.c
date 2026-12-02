@@ -186,8 +186,10 @@ nx_result_t nx_gd32_usbfs_configure(nx_usb_controller_t* c,
     if (!task())
         return NX_ERROR_CONTEXT;
     if (!c || !f || !o ||
-        (f->endpoint_count != 2U && f->endpoint_count != 5U) || !f->endpoints ||
-        !f->plan || !f->events || f->clock_timeout_us < 46000U ||
+        (f->endpoint_count != 2U && f->endpoint_count != 4U &&
+         f->endpoint_count != 5U) ||
+        !f->endpoints || !f->plan || !f->events ||
+        f->clock_timeout_us < 46000U ||
         f->irq_policy.external_irq_count != 91U ||
         f->irq_policy.priority_bits != __NVIC_PRIO_BITS ||
         f->irq_policy.kernel != NX_IRQ_KERNEL_NONE)
@@ -215,7 +217,7 @@ nx_result_t nx_gd32_usbfs_configure(nx_usb_controller_t* c,
             return NX_ERROR_INVALID;
         directions |= bit;
     }
-    if (directions != 3U && directions != 0x2fU)
+    if (directions != 0x03U && directions != 0x0fU && directions != 0x2fU)
         return NX_ERROR_INVALID;
     for (size_t i = 0; i < f->endpoint_count; ++i) {
         const nx_usb_endpoint_config_t* ep = &f->plan[i];

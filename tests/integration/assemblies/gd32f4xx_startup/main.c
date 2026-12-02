@@ -42,7 +42,7 @@ static nx_result_t send_signature(void) {
     nx_uart_tx_binding_t channel =
         nx_factory_uart_tx_binding_ref(NX_UART_REF_LIN);
 #else
-    static const uint8_t bytes[] = {0x47U, 0x44U, 0x33U, 0x32U};
+    static uint8_t bytes[] = {0x47U, 0x44U, 0x33U, 0x32U};
     nx_uart_tx_binding_t channel =
         nx_factory_uart_tx_binding_ref(NX_UART_REF_DMA_CONSOLE);
 #endif

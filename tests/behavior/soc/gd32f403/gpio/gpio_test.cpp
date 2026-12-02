@@ -53,7 +53,8 @@ void settle() {
 class Gd403Gpio : public ::testing::Test {
   protected:
     nx_gd403_gpio_state_t state{};
-    nx_gd403_gpio_config_t conf{GPIOF, GPIO_PIN_0, GPIO_PIN_0};
+    nx_gd403_gpio_config_t conf{GPIOF, GPIO_PIN_0, GPIO_PIN_0,
+                                GPIO_MODE_OUT_PP};
     nx_gpio_port_t face{&nx_gd403_gpio_ops, &state};
 
     void SetUp() override {
@@ -235,6 +236,19 @@ TEST_F(Gd403Gpio,
         EXPECT_EQ(banks[3][3], 0xc000U);
     }
 }
+TEST_F(Gd403Gpio, OpenDrainPreloadsReleaseOnlyAfterDisablingPushPull) {
+    conf.output_type = GPIO_MODE_OUT_OD;
+    port[0] = (port[0] & ~15U) | GPIO_OSPEED_50MHZ;
+    const uint32_t prior_mode = port[0];
+    ASSERT_EQ(nx_gd403_gpio_prepare(&state, &conf), NX_SUCCESS);
+    EXPECT_EQ(mode_at_first_command & 15U, GPIO_MODE_IN_FLOATING);
+    EXPECT_EQ(port[0] & 15U, (GPIO_MODE_OUT_OD & 15U) | GPIO_OSPEED_50MHZ);
+    EXPECT_EQ(port[3] & GPIO_PIN_0, GPIO_PIN_0);
+    EXPECT_EQ(nx_gd403_gpio_close(&state), NX_SUCCESS);
+    EXPECT_EQ(port[0], prior_mode);
+    EXPECT_EQ(port[3] & GPIO_PIN_0, 0U);
+}
+
 TEST_F(Gd403Gpio, RejectsResetBeforePinAccessAndSupportsAllSevenBanks) {
     resets = RCU_APB2RST_PFRST;
     EXPECT_EQ(nx_gd403_gpio_prepare(&state, &conf), NX_ERROR_BUSY);
@@ -242,7 +256,7 @@ TEST_F(Gd403Gpio, RejectsResetBeforePinAccessAndSupportsAllSevenBanks) {
     resets = 0;
     for (unsigned i = 0; i < 7; ++i) {
         nx_gd403_gpio_config_t c{GPIOA + (GPIOB - GPIOA) * i, GPIO_PIN_15,
-                                 GPIO_PIN_15};
+                                 GPIO_PIN_15, GPIO_MODE_OUT_PP};
         ASSERT_EQ(nx_gd403_gpio_prepare(&state, &c), NX_SUCCESS);
         EXPECT_NE(gate & (RCU_APB2EN_PAEN << i), 0U);
         EXPECT_EQ(banks[i][1] >> 28, GPIO_OSPEED_2MHZ);

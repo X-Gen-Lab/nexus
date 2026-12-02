@@ -11,6 +11,7 @@
 #include "gd32f4xx_gpio.h"
 #include "gd32f4xx_rcu.h"
 #include "gd32f4xx_spi.h"
+#include "gd_spi_core_ops.h"
 #include "nexus/arch/arch.h"
 
 #define SPI_PADS    (GPIO_PIN_5 | GPIO_PIN_6 | GPIO_PIN_7)
@@ -156,7 +157,7 @@ static nx_result_t wait_flags(uint32_t mask, uint32_t expected,
 
 /** \brief A failed transfer only releases its retained CS once idle is proven.
  */
-static nx_result_t recover(void* context) {
+nx_result_t nx_gd_spi_core_recover(void* context) {
     nx_gd32_spi_t* port = context;
     if (!port || !port->ready)
         return NX_ERROR_STATE;
@@ -173,9 +174,9 @@ static nx_result_t recover(void* context) {
 
 /** \brief Prove rate, GPIO ownership and all buffer extents before admission.
  */
-static nx_result_t transfer(void* context, const uint8_t* tx, uint8_t* rx,
-                            size_t length, nx_time_us_t deadline,
-                            size_t* transferred) {
+nx_result_t nx_gd_spi_core_bytes(void* context, const uint8_t* tx, uint8_t* rx,
+                                 size_t length, nx_time_us_t deadline,
+                                 size_t* transferred) {
     const nx_gd32_spi_endpoint_t* endpoint = context;
     if (!endpoint || !endpoint->port || endpoint->cs_gpio != GPIOA ||
         endpoint->cs_pin != 4U || endpoint->mode > 3U ||
@@ -312,11 +313,8 @@ nx_result_t nx_gd32_spi_close(nx_gd32_spi_t* port) {
 }
 
 /** \brief Match the statically selected endpoint to its exact bus owner. */
-static bool on_port(const void* context, const nx_spi_port_t* bus) {
+bool nx_gd_spi_core_on_port(const void* context, const nx_spi_port_t* bus) {
     const nx_gd32_spi_endpoint_t* endpoint = context;
     return endpoint && bus && bus->ops == &nx_gd32_spi_ops &&
            endpoint->port == bus->context;
 }
-const nx_spi_ops_t nx_gd32_spi_ops = {.recover = recover};
-const nx_spi_endpoint_ops_t nx_gd32_spi_endpoint_ops = {.transfer = transfer,
-                                                        .on_port = on_port};

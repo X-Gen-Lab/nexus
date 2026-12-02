@@ -25,12 +25,27 @@ static bool task(void) {
            !nx_arch_irq_is_masked();
 }
 
+static bool gate_live(uint32_t port) {
+    const uint32_t bank = UINT32_C(1) << ((port - GPIOA) / 0x400U);
+    return (RCU_AHB1EN & bank) != 0U && (RCU_AHB1RST & bank) == 0U;
+}
+
+/** \brief Observe removal of the previous driver before changing its latch. */
+static bool float_pads(uint32_t port, uint32_t mask, uint32_t fields) {
+    gpio_mode_set(port, GPIO_MODE_INPUT, GPIO_PUPD_NONE, mask);
+    nx_arch_dsb();
+    return (GPIO_CTL(port) & fields) == 0U && (GPIO_PUD(port) & fields) == 0U;
+}
+
 nx_result_t nx_gd32_gpio_admit(nx_gd32_gpio_state_t* state,
                                const nx_gd32_gpio_config_t* config) {
     if (state == NULL || config == NULL || config->mask == 0U ||
         (config->mask & ~UINT32_C(0xffff)) != 0U ||
-        (config->initial & ~config->mask) != 0U || config->registers < GPIOA ||
-        config->registers > GPIOI || (config->registers - GPIOA) % 0x400U != 0U)
+        (config->initial & ~config->mask) != 0U ||
+        (config->output_type != GPIO_OTYPE_PP &&
+         config->output_type != GPIO_OTYPE_OD) ||
+        config->registers < GPIOA || config->registers > GPIOI ||
+        (config->registers - GPIOA) % 0x400U != 0U)
         return NX_ERROR_INVALID;
     if (!task())
         return NX_ERROR_CONTEXT;
@@ -45,36 +60,48 @@ nx_result_t nx_gd32_gpio_prepare(nx_gd32_gpio_state_t* state,
     if (result != NX_SUCCESS)
         return result;
     uint32_t port = config->registers;
-    uint32_t bank = (port - GPIOA) / 0x400U;
-    if ((RCU_AHB1EN & (UINT32_C(1) << bank)) == 0U)
+    if (!gate_live(port))
         return NX_ERROR_STATE;
     if ((GPIO_LOCK(port) & GPIO_LOCK_LKK) != 0U &&
         (GPIO_LOCK(port) & config->mask) != 0U)
         return NX_ERROR_BUSY;
     uint32_t fields = mode_mask(config->mask);
     state->saved_mode = GPIO_CTL(port) & fields;
-    state->saved_type = GPIO_OMODE(port) & config->mask;
+    state->saved_type = (uint16_t)(GPIO_OMODE(port) & config->mask);
     state->saved_speed = GPIO_OSPD(port) & fields;
     state->saved_pull = GPIO_PUD(port) & fields;
-    state->saved_output = GPIO_OCTL(port) & config->mask;
+    state->saved_output = (uint16_t)(GPIO_OCTL(port) & config->mask);
     state->config = config;
+    state->ready = false;
+    const bool open_drain = config->output_type == GPIO_OTYPE_OD;
+    if (open_drain && !float_pads(port, config->mask, fields))
+        return NX_ERROR_IO;
+    const uint32_t expected_type = open_drain ? config->mask : 0U;
     /* SPL has separate set/reset writes. This single BOP store preserves the
      * public atomic mixed-mask contract and precedes enabling output mode. */
     GPIO_BOP(port) =
         config->initial | ((config->mask & ~config->initial) << 16U);
-    gpio_output_options_set(port, GPIO_OTYPE_PP, GPIO_OSPEED_2MHZ,
+    gpio_output_options_set(port, config->output_type, GPIO_OSPEED_2MHZ,
                             config->mask);
     /* The public default preserves slew. SPL combines type and speed, so put
      * the captured selected speed fields back before enabling output mode. */
     GPIO_OSPD(port) = (GPIO_OSPD(port) & ~fields) | state->saved_speed;
+    if (open_drain) {
+        /* Release must never be enabled with the previous push-pull type. */
+        nx_arch_dsb();
+        if ((GPIO_OMODE(port) & config->mask) != expected_type ||
+            (GPIO_OCTL(port) & config->mask) != config->initial)
+            return NX_ERROR_IO;
+    }
     gpio_mode_set(port, GPIO_MODE_OUTPUT, GPIO_PUPD_NONE, config->mask);
     nx_arch_dsb();
     if ((GPIO_CTL(port) & fields) != (fields & UINT32_C(0x55555555)) ||
-        (GPIO_OMODE(port) & config->mask) != 0U ||
+        (GPIO_OMODE(port) & config->mask) != expected_type ||
         (GPIO_OSPD(port) & fields) != state->saved_speed ||
         (GPIO_PUD(port) & fields) != 0U ||
         (GPIO_OCTL(port) & config->mask) != config->initial)
         return NX_ERROR_IO;
+    state->ready = true;
     return NX_SUCCESS;
 }
 
@@ -86,17 +113,27 @@ nx_result_t nx_gd32_gpio_close(nx_gd32_gpio_state_t* state) {
     const nx_gd32_gpio_config_t* config = state->config;
     if (config == NULL)
         return NX_SUCCESS;
+    state->ready = false;
     uint32_t port = config->registers;
+    if (!gate_live(port))
+        return NX_ERROR_IO;
     if ((GPIO_LOCK(port) & GPIO_LOCK_LKK) != 0U &&
         (GPIO_LOCK(port) & config->mask) != 0U)
         return NX_ERROR_BUSY;
     uint32_t fields = mode_mask(config->mask);
-    gpio_mode_set(port, GPIO_MODE_INPUT, GPIO_PUPD_NONE, config->mask);
+    if (!float_pads(port, config->mask, fields))
+        return NX_ERROR_IO;
     GPIO_BOP(port) =
         state->saved_output | ((config->mask & ~state->saved_output) << 16U);
     GPIO_OMODE(port) = (GPIO_OMODE(port) & ~config->mask) | state->saved_type;
     GPIO_OSPD(port) = (GPIO_OSPD(port) & ~fields) | state->saved_speed;
     GPIO_PUD(port) = (GPIO_PUD(port) & ~fields) | state->saved_pull;
+    nx_arch_dsb();
+    if ((GPIO_OMODE(port) & config->mask) != state->saved_type ||
+        (GPIO_OCTL(port) & config->mask) != state->saved_output ||
+        (GPIO_OSPD(port) & fields) != state->saved_speed ||
+        (GPIO_PUD(port) & fields) != state->saved_pull)
+        return NX_ERROR_IO;
     GPIO_CTL(port) = (GPIO_CTL(port) & ~fields) | state->saved_mode;
     nx_arch_dsb();
     if ((GPIO_CTL(port) & fields) != state->saved_mode ||
@@ -112,7 +149,7 @@ nx_result_t nx_gd32_gpio_close(nx_gd32_gpio_state_t* state) {
 /** \brief One atomic write constrained to the live immutable view. */
 static nx_result_t write(void* context, uint32_t set, uint32_t reset) {
     nx_gd32_gpio_state_t* state = context;
-    if (state == NULL || state->config == NULL)
+    if (state == NULL || !state->ready)
         return NX_ERROR_STATE;
     if ((set & reset) != 0U)
         return NX_ERROR_INVALID;
@@ -127,7 +164,7 @@ static nx_result_t read(const void* context, uint32_t* value) {
     const nx_gd32_gpio_state_t* state = context;
     if (value == NULL)
         return NX_ERROR_INVALID;
-    if (state == NULL || state->config == NULL)
+    if (state == NULL || !state->ready)
         return NX_ERROR_STATE;
     *value =
         gpio_input_port_get(state->config->registers) & state->config->mask;
@@ -137,7 +174,7 @@ static nx_result_t read(const void* context, uint32_t* value) {
 /** \brief Reuse GD32's dedicated toggle register under the writer contract. */
 static nx_result_t toggle(void* context, uint32_t mask) {
     nx_gd32_gpio_state_t* state = context;
-    if (state == NULL || state->config == NULL)
+    if (state == NULL || !state->ready)
         return NX_ERROR_STATE;
     if ((mask & ~state->config->mask) != 0U)
         return NX_ERROR_PERMISSION;

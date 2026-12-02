@@ -13,93 +13,7 @@
         "ops": "nx_gd32_dac_ops",
         "declarations": [
           {
-            "role": "dac_config",
-            "type": "nx_gd32_dac_config_t",
-            "const": true,
-            "value": {
-              "record": [
-                [
-                  "format",
-                  {
-                    "source": "item.options.format",
-                    "as": "symbol",
-                    "values": {
-                      "u8": "NX_DAC_FORMAT_U8",
-                      "u12-right": "NX_DAC_FORMAT_U12_RIGHT",
-                      "u12-left": "NX_DAC_FORMAT_U12_LEFT"
-                    }
-                  }
-                ],
-                [
-                  "idle_codes",
-                  {
-                    "array": [
-                      {
-                        "macro": "NX_GD32_DAC_IDLE",
-                        "args": [
-                          1,
-                          {
-                            "source": "item.options.channels.0"
-                          },
-                          {
-                            "source": "item.options.channels.1",
-                            "default": 0
-                          },
-                          {
-                            "source": "item.options.idle_codes.0"
-                          },
-                          {
-                            "source": "item.options.idle_codes.1",
-                            "default": 0
-                          }
-                        ]
-                      },
-                      {
-                        "macro": "NX_GD32_DAC_IDLE",
-                        "args": [
-                          2,
-                          {
-                            "source": "item.options.channels.0"
-                          },
-                          {
-                            "source": "item.options.channels.1",
-                            "default": 0
-                          },
-                          {
-                            "source": "item.options.idle_codes.0"
-                          },
-                          {
-                            "source": "item.options.idle_codes.1",
-                            "default": 0
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ],
-                [
-                  "channels",
-                  {
-                    "macro": "NX_GD32_DAC_MASK",
-                    "args": [
-                      {
-                        "source": "item.options.channels.0"
-                      },
-                      {
-                        "source": "item.options.channels.1",
-                        "default": 0
-                      }
-                    ]
-                  }
-                ],
-                [
-                  "output_buffer",
-                  {
-                    "source": "item.options.output_buffer"
-                  }
-                ]
-              ]
-            }
+            "use": "gd32-dac-config"
           }
         ],
         "calls": {
@@ -130,6 +44,145 @@
         },
         "retain_on_failed_init": true
       }
+    },
+    {
+      "kind": "dac",
+      "mode": "triggered",
+      "implementation": "dac",
+      "headers": [
+        "drivers/dac/dac_timer.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd32_dac_timer_t",
+        "ops": "nx_gd32_dac_timer_ops",
+        "declarations": [
+          {
+            "use": "gd32-dac-config"
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_dac_timer_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "dac_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_dac_timer_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
     }
-  ]
+  ],
+  "static_fragments": {
+    "declarations": {
+      "gd32-dac-config": [
+        {
+          "role": "dac_config",
+          "type": "nx_gd32_dac_config_t",
+          "const": true,
+          "value": {
+            "record": [
+              [
+                "format",
+                {
+                  "source": "item.options.format",
+                  "as": "symbol",
+                  "values": {
+                    "u8": "NX_DAC_FORMAT_U8",
+                    "u12-right": "NX_DAC_FORMAT_U12_RIGHT",
+                    "u12-left": "NX_DAC_FORMAT_U12_LEFT"
+                  }
+                }
+              ],
+              [
+                "idle_codes",
+                {
+                  "array": [
+                    {
+                      "macro": "NX_GD32_DAC_IDLE",
+                      "args": [
+                        1,
+                        {
+                          "source": "item.options.channels.0"
+                        },
+                        {
+                          "source": "item.options.channels.1",
+                          "default": 0
+                        },
+                        {
+                          "source": "item.options.idle_codes.0"
+                        },
+                        {
+                          "source": "item.options.idle_codes.1",
+                          "default": 0
+                        }
+                      ]
+                    },
+                    {
+                      "macro": "NX_GD32_DAC_IDLE",
+                      "args": [
+                        2,
+                        {
+                          "source": "item.options.channels.0"
+                        },
+                        {
+                          "source": "item.options.channels.1",
+                          "default": 0
+                        },
+                        {
+                          "source": "item.options.idle_codes.0"
+                        },
+                        {
+                          "source": "item.options.idle_codes.1",
+                          "default": 0
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              [
+                "channels",
+                {
+                  "macro": "NX_GD32_DAC_MASK",
+                  "args": [
+                    {
+                      "source": "item.options.channels.0"
+                    },
+                    {
+                      "source": "item.options.channels.1",
+                      "default": 0
+                    }
+                  ]
+                }
+              ],
+              [
+                "output_buffer",
+                {
+                  "source": "item.options.output_buffer"
+                }
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  }
 }

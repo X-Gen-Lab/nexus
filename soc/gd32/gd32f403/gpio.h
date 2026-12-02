@@ -20,6 +20,7 @@ typedef struct {
     uint32_t registers;
     uint32_t mask;
     uint32_t initial;
+    uint32_t output_type;
 } nx_gd403_gpio_config_t;
 
 typedef struct {

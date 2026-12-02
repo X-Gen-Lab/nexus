@@ -5,14 +5,17 @@ set(gd_usb_dwc "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device")
 set(gd_usb_cdc
     "${NEXUS_SOURCE_DIR}/tests/integration/assemblies/gd32f470_usb_cdc"
 )
+set(gd_usb_msc
+    "${NEXUS_SOURCE_DIR}/tests/integration/assemblies/gd32f470_usb_msc"
+)
 nexus_google_test(gd32f470_usbfs_test
-    SOURCES "${CMAKE_CURRENT_LIST_DIR}/device_test.cpp" "${gd_usb_cdc}/class.c"
+    SOURCES "${CMAKE_CURRENT_LIST_DIR}/device_test.cpp" "${gd_usb_cdc}/class.c" "${gd_usb_msc}/device_class.c"
         "${gd_usb_soc}/drivers/usb/device.c" "${gd_usb_dwc}/usb_device_controller.c"
         "${NEXUS_SOURCE_DIR}/tests/support/native/drivers/usb_device.c"
         "${gd_usb_spl}/Source/gd32f4xx_rcu.c"
-    INCLUDES "${gd_usb_cdc}" "${NEXUS_SOURCE_DIR}/tests/support/native/include" "${gd_usb_soc}" "${gd_usb_soc}/private" "${gd_usb_soc}/drivers/usb" "${gd_usb_dwc}"
+    INCLUDES "${gd_usb_cdc}" "${gd_usb_msc}" "${NEXUS_SOURCE_DIR}/tests/support/native/include" "${gd_usb_soc}" "${gd_usb_soc}/private" "${gd_usb_soc}/drivers/usb" "${gd_usb_dwc}"
         "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
-    LIBRARIES Nexus::USBControl Nexus::USBACM Nexus::USBDescriptors Nexus::IO Nexus::Arch Nexus::IODMA Nexus::IOUSBDevice
+    LIBRARIES Nexus::USBControl Nexus::USBACM Nexus::USBMSC Nexus::USBDescriptors Nexus::IO Nexus::Arch Nexus::IODMA Nexus::IOUSBDevice
 )
 nexus_use_cmsis_core(gd32f470_usbfs_test)
 target_include_directories(

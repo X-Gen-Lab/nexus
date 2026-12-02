@@ -6,11 +6,13 @@
  * \date            2026-12-01
  * \copyright       Copyright (c) 2026 Nexus Team
  */
+#include "gd32f4xx_dma.h"
 #include "gd32f4xx_gpio.h"
 #include "gd32f4xx_rcu.h"
 #include "gd32f4xx_sdio.h"
 #include "nexus/arch/arch.h"
 #include "sdio.h"
+#include "sdio_dma.h"
 #include <algorithm>
 #include <array>
 #include <gtest/gtest.h>
@@ -18,10 +20,22 @@
 #include <vector>
 namespace {
 std::array<uint32_t, 64> regs, port_c, port_d;
+std::array<uint32_t, 256> dma;
+bool dma_hold, dma_refuse_disable, dma_refuse_flags, dma_error, dma_lost_domain;
+bool dma_suppress_ftf, discard_sdio_length, discard_sdio_direction;
+bool dma_wrote_pointer, dma_armed, dma_replace_after_command;
+unsigned dma_pio_accesses;
 std::array<uint32_t, 256> rcu;
 std::vector<unsigned> commands;
 std::vector<uint32_t> arguments, transmitted;
 bool write_transfer, open_transfer, hold_program, hold_tx, card_protected;
+bool mmc_card, extended_transfer, mmc_hold_ready;
+unsigned mmc_not_ready;
+uint32_t mmc_ocr, mmc_revision, mmc_sector_count, mmc_rca_status, mmc_partition;
+uint32_t mmc_csd_structure, mmc_extended_structure;
+/* Synthetic counts exercise the endian and 2 GiB boundaries independently. */
+constexpr uint32_t mmc_model_sectors = UINT32_C(0x00812345);
+constexpr uint32_t mmc_byte_address_sectors = UINT32_C(0x00400000);
 bool write_class, stb_at_end, stb_early;
 unsigned card_state, programming_polls, card_width;
 bool scr_transfer, four_bit_supported, app_command, reject_bus_width;
@@ -45,6 +59,61 @@ bool hold_flags, advance_clock_stop;
 nx_time_us_t ticks;
 constexpr unsigned gate = 0x44U / 4U;
 void hardware() {
+    if (previous) {
+        if (previous_address == SDIO + 0x28U && discard_sdio_length)
+            *previous = previous_value;
+        if (previous_address == SDIO + 0x2cU && discard_sdio_direction)
+            *previous &= ~static_cast<uint32_t>(SDIO_DATACTL_DATADIR);
+        if (previous_address == DMA1 + 0x64U && *previous != previous_value)
+            dma_wrote_pointer |= *previous != 0U;
+        if (previous_address == DMA1 + 0x58U && *previous != previous_value)
+            dma_armed |= (*previous & DMA_CHXCTL_CHEN) != 0U;
+    }
+    if (previous && previous_address == DMA1 + 8U && *previous) {
+        if (!dma_refuse_flags)
+            dma[0] &= ~*previous;
+        *previous = 0U;
+    }
+    if (previous && previous_address == DMA1 + 0x58U && dma_refuse_disable &&
+        (previous_value & DMA_CHXCTL_CHEN) && !(*previous & DMA_CHXCTL_CHEN))
+        *previous |= DMA_CHXCTL_CHEN;
+    if ((dma[0x58U / 4U] & DMA_CHXCTL_CHEN) &&
+        (regs[0x2cU / 4U] & SDIO_DATACTL_DMAEN) && fifo_words && !dma_hold) {
+        auto* words = reinterpret_cast<uint32_t*>(
+            static_cast<uintptr_t>(dma[0x64U / 4U]));
+        for (unsigned i = 0U; i < fifo_words; ++i) {
+            if (write_transfer)
+                transmitted.push_back(words[i]);
+            else
+                words[i] = 0xa5000000U + i;
+        }
+        fifo_index += fifo_words;
+        fifo_words = 0U;
+        dma[0x5cU / 4U] = 0U;
+        if (!dma_suppress_ftf || dma_error)
+            dma[0] |= static_cast<uint32_t>(dma_error ? DMA_INTF_TAEIF
+                                                      : DMA_INTF_FTFIF)
+                      << 22U;
+        dma[0x58U / 4U] &= ~static_cast<uint32_t>(DMA_CHXCTL_CHEN);
+        regs[0x30U / 4U] = 0U;
+        regs[0x34U / 4U] &=
+            ~static_cast<uint32_t>(SDIO_STAT_RXRUN | SDIO_STAT_TXRUN |
+                                   SDIO_STAT_RXDTVAL | SDIO_STAT_TXDTVAL);
+        regs[0x34U / 4U] |= SDIO_STAT_DTEND;
+        if (!missing_block_end)
+            regs[0x34U / 4U] |= SDIO_STAT_DTBLKEND;
+        if (data_crc)
+            regs[0x34U / 4U] |= SDIO_STAT_DTCRCERR;
+        regs[0x2cU / 4U] &= ~static_cast<uint32_t>(SDIO_DATACTL_DATAEN);
+        card_state = write_transfer ? 7U : 4U;
+        programming_polls = 3U;
+        if (write_transfer)
+            port_c[0x10U / 4U] &= ~static_cast<uint32_t>(GPIO_PIN_8);
+        if (dma_lost_domain) {
+            dma_lost_domain = false;
+            rcu[0x30U / 4U] &= ~static_cast<uint32_t>(RCU_AHB1EN_DMA1EN);
+        }
+    }
     if (previous == &regs[0x80U / 4U] && fifo_words) {
         if (write_transfer)
             transmitted.push_back(*previous);
@@ -125,6 +194,8 @@ void hardware() {
             (*previous & SDIO_CMDCTL_CSMEN)) {
             const unsigned cmd = *previous & 63U;
             commands.push_back(cmd);
+            if ((cmd == 17U || cmd == 24U) && dma_replace_after_command)
+                dma[0x64U / 4U] = 0x20008000U;
             const uint32_t arg = regs[2];
             arguments.push_back(arg);
             regs[0x10U / 4U] = cmd;
@@ -134,8 +205,19 @@ void hardware() {
                 card_state = 0U;
                 card_width = 1U;
             }
-            if (cmd == 8U)
-                regs[0x14U / 4U] = version1 ? 0x55U : 0x1aaU;
+            extended_transfer =
+                mmc_card && cmd == 8U && arg == 0U && card_state == 4U;
+            if (cmd == 8U && !extended_transfer)
+                regs[0x14U / 4U] = mmc_card   ? UINT32_C(1) << 22U
+                                   : version1 ? 0x55U
+                                              : 0x1aaU;
+            if (mmc_card && cmd == 1U) {
+                regs[0x14U / 4U] = mmc_ocr;
+                if (mmc_not_ready != 0U) {
+                    regs[0x14U / 4U] = UINT32_C(0x60000080);
+                    --mmc_not_ready;
+                }
+            }
             if (cmd == 55U)
                 regs[0x14U / 4U] = app_command ? 1U << 5U : 0U;
             if (cmd == 6U) {
@@ -149,11 +231,17 @@ void hardware() {
             if (cmd == 41U)
                 regs[0x14U / 4U] = 0x80300000U | (sdsc ? 0U : 1U << 30U);
             if (cmd == 3U) {
-                regs[0x14U / 4U] = 0x12340000U;
+                regs[0x14U / 4U] = mmc_card
+                                       ? (arg == 0x10000U ? mmc_rca_status
+                                                          : UINT32_C(1) << 22U)
+                                       : UINT32_C(0x12340000);
                 card_state = 3U;
             }
             if (cmd == 9U) {
-                regs[0x14U / 4U] = bad_csd ? 0U : 1U << 30U;
+                regs[0x14U / 4U] = bad_csd    ? 0U
+                                   : mmc_card ? (mmc_csd_structure << 30U) |
+                                                    (UINT32_C(4) << 26U)
+                                              : UINT32_C(1) << 30U;
                 regs[0x18U / 4U] = (9U << 16U) | (write_class ? 1U << 24U : 0U);
                 regs[0x1cU / 4U] = 3U << 16U;
                 regs[0x20U / 4U] = card_protected ? 0x3000U : 0U;
@@ -170,7 +258,9 @@ void hardware() {
                         port_c[0x10U / 4U] |= GPIO_PIN_8;
                 }
                 regs[0x14U / 4U] =
-                    ((card_state == 3U || card_state == 4U) ? 1U << 8U : 0U) |
+                    ((card_state == 3U || card_state == 4U) && !mmc_hold_ready
+                         ? 1U << 8U
+                         : 0U) |
                     (card_state << 9U);
                 if (range_seen && range_in_status) {
                     range_in_status = false;
@@ -191,7 +281,7 @@ void hardware() {
                 }
             }
             if (cmd == 17U || cmd == 18U || cmd == 24U || cmd == 25U ||
-                cmd == 51U) {
+                cmd == 51U || extended_transfer) {
                 scr_transfer = cmd == 51U;
                 write_transfer = cmd == 24U || cmd == 25U;
                 open_transfer = cmd == 18U || cmd == 25U;
@@ -204,7 +294,7 @@ void hardware() {
             }
             if (command_timeout || cmd == timeout_command)
                 regs[0x34U / 4U] |= SDIO_STAT_CMDTMOUT;
-            else if (command_crc)
+            else if (command_crc || (mmc_card && cmd == 1U))
                 regs[0x34U / 4U] |= SDIO_STAT_CCRCERR;
             else
                 regs[0x34U / 4U] |= (*previous & SDIO_CMDCTL_CMDRESP)
@@ -243,6 +333,13 @@ class GdSdio : public testing::Test {
     void* cortex{MAP_FAILED};
     void SetUp() override {
         regs = {};
+        dma = {};
+        dma[0x6cU / 4U] = 0x21U;
+        dma_hold = dma_refuse_disable = dma_refuse_flags = dma_error =
+            dma_lost_domain = dma_suppress_ftf = false;
+        discard_sdio_length = discard_sdio_direction = false;
+        dma_wrote_pointer = dma_armed = dma_replace_after_command = false;
+        dma_pio_accesses = 0U;
         port_c = {};
         port_d = {};
         rcu = {};
@@ -253,6 +350,14 @@ class GdSdio : public testing::Test {
             card_protected = false;
         stb_at_end = stb_early = false;
         write_class = true;
+        mmc_card = extended_transfer = mmc_hold_ready = false;
+        mmc_not_ready = 0U;
+        mmc_ocr = UINT32_C(0xc0300000);
+        mmc_revision = 2U;
+        mmc_csd_structure = mmc_extended_structure = 2U;
+        mmc_rca_status = UINT32_C(0x500);
+        mmc_partition = 0U;
+        mmc_sector_count = mmc_model_sectors;
         card_state = 0U;
         programming_polls = 0U;
         card_width = 1U;
@@ -291,6 +396,13 @@ class GdSdio : public testing::Test {
     void Prepare() {
         ASSERT_EQ(nx_gd32_sdio_prepare(&owner, &config), NX_SUCCESS);
     }
+    void PrepareMmc() {
+        mmc_card = true;
+#ifndef NX_GD32_SDIO_MMC_BASELINE
+        port.ops = &nx_gd32_sdio_mmc_ops;
+#endif
+        Prepare();
+    }
     void Activate() {
         Prepare();
         ASSERT_EQ(nx_block_port_activate(&port, ticks + 100000U), NX_SUCCESS);
@@ -300,7 +412,9 @@ class GdSdio : public testing::Test {
 extern "C" volatile uint32_t* nx_gd_sdio_test_register(uint32_t address) {
     hardware();
     previous_address = address;
-    if (address >= SDIO && address < SDIO + sizeof(regs)) {
+    if (address >= DMA1 && address < DMA1 + sizeof(dma)) {
+        previous = &dma[(address - DMA1) / 4U];
+    } else if (address >= SDIO && address < SDIO + sizeof(regs)) {
         if (!(rcu[gate] & RCU_APB2EN_SDIOEN)) {
             ++inaccessible_accesses;
             static uint32_t inaccessible;
@@ -309,6 +423,8 @@ extern "C" volatile uint32_t* nx_gd_sdio_test_register(uint32_t address) {
             return &inaccessible;
         }
         previous = &regs[(address - SDIO) / 4U];
+        if (address == SDIO + 0x80U)
+            ++dma_pio_accesses;
         if (address == SDIO + 4U && misread_width_once &&
             (regs[1] & SDIO_CLKCTL_BUSMODE) == SDIO_BUSMODE_4BIT) {
             misread_width_once = false;
@@ -323,7 +439,13 @@ extern "C" volatile uint32_t* nx_gd_sdio_test_register(uint32_t address) {
         }
         if (address == SDIO + 0x80U && !write_transfer)
             *previous =
-                scr_transfer
+                extended_transfer
+                    ? (fifo_index == 44U ? mmc_partition << 24U
+                       : fifo_index == 48U
+                           ? mmc_revision | (mmc_extended_structure << 16U)
+                       : fifo_index == 53U ? mmc_sector_count
+                                           : 0U)
+                : scr_transfer
                     ? (fifo_index == 0U
                            ? (four_bit_supported ? 0x00000502U : 0x00000102U)
                            : 0U)
@@ -387,6 +509,171 @@ TEST_F(GdSdio, ExplicitSdHCDiscoveryPublishesReadOnlyGeometry) {
     EXPECT_FALSE(g->writable);
     EXPECT_EQ(commands, (std::vector<unsigned>{0, 8, 55, 41, 2, 3, 9, 7, 13}));
 }
+TEST_F(GdSdio, MmcUsesHostRcaAndSectorCountWithoutSendingSdCommands) {
+    PrepareMmc();
+    EXPECT_TRUE(commands.empty());
+    mmc_not_ready = 1U;
+    EXPECT_EQ(nx_block_port_activate(&port, ticks + 100000U), NX_SUCCESS);
+    EXPECT_EQ(commands,
+              (std::vector<unsigned>{0, 1, 1, 2, 3, 9, 7, 13, 8, 13}));
+    const auto* g = nx_block_port_geometry(&port);
+    ASSERT_NE(g, nullptr);
+    EXPECT_EQ(arguments[1], UINT32_C(0x40300000));
+    EXPECT_EQ(arguments[4], 0x10000U);
+    EXPECT_EQ(arguments[8], 0U);
+    EXPECT_EQ(g->block_bytes, 512U);
+    EXPECT_EQ(g->block_count, mmc_sector_count);
+    EXPECT_FALSE(g->writable);
+    for (const uint32_t lba : {0U, mmc_sector_count - 1U}) {
+        const auto received = nx_block_port_read(
+            &port, lba, buffer.data(), sizeof(buffer), 1U, ticks + 100000U);
+        EXPECT_EQ(received.result, NX_SUCCESS);
+        EXPECT_EQ(received.completed_blocks, 1U);
+        EXPECT_EQ(commands[commands.size() - 2U], 17U);
+        EXPECT_EQ(arguments[arguments.size() - 2U], lba);
+        EXPECT_EQ(buffer.front(), 0xa5000000U);
+        EXPECT_EQ(buffer.back(), 0xa500007fU);
+    }
+    const auto before = commands.size();
+    EXPECT_EQ(nx_block_port_read(&port, mmc_sector_count, buffer.data(),
+                                 sizeof(buffer), 1U, ticks + 100000U)
+                  .result,
+              NX_ERROR_INVALID);
+    EXPECT_EQ(nx_block_port_write(&port, 0U, buffer.data(), sizeof(buffer), 1U,
+                                  ticks + 100000U)
+                  .result,
+              NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(nx_block_port_sync(&port, ticks + 100000U), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(nx_block_port_media_removed(&port), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(commands.size(), before);
+    EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_SUCCESS);
+    EXPECT_EQ(commands[commands.size() - 2U], 7U);
+    EXPECT_EQ(arguments[arguments.size() - 2U], 0U);
+}
+
+TEST_F(GdSdio, MmcRejectsSectorOcrWithinTheByteAddressRange) {
+    for (const uint32_t sectors :
+         {1U, mmc_byte_address_sectors - 1U, mmc_byte_address_sectors}) {
+        SCOPED_TRACE(sectors);
+        PrepareMmc();
+        mmc_sector_count = sectors;
+        EXPECT_EQ(nx_block_port_activate(&port, ticks + 100000U),
+                  NX_ERROR_UNSUPPORTED);
+        EXPECT_EQ(nx_block_port_state(&port), NX_BLOCK_UNCERTAIN);
+        EXPECT_EQ(nx_block_port_geometry(&port), nullptr);
+        const auto before = commands.size();
+        EXPECT_EQ(nx_block_port_read(&port, 0U, buffer.data(), sizeof(buffer),
+                                     1U, ticks + 100000U)
+                      .result,
+                  NX_ERROR_STATE);
+        EXPECT_EQ(commands.size(), before);
+        EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_SUCCESS);
+    }
+}
+
+TEST_F(GdSdio, MmcAcceptsTheFirstSectorCountAboveTheByteAddressRange) {
+    PrepareMmc();
+    mmc_sector_count = mmc_byte_address_sectors + 1U;
+    ASSERT_EQ(nx_block_port_activate(&port, ticks + 100000U), NX_SUCCESS);
+    const auto* geometry = nx_block_port_geometry(&port);
+    ASSERT_NE(geometry, nullptr);
+    EXPECT_EQ(geometry->block_count, mmc_byte_address_sectors + 1U);
+    EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_SUCCESS);
+}
+
+TEST_F(GdSdio, MmcRejectsLegacyAndInconsistentDelegatedCsdStructure) {
+    for (const uint32_t structure : {0U, 1U, 3U}) {
+        SCOPED_TRACE(structure);
+        PrepareMmc();
+        mmc_csd_structure = structure;
+        mmc_extended_structure = structure == 3U ? 0U : 2U;
+        EXPECT_EQ(nx_block_port_activate(&port, ticks + 100000U),
+                  NX_ERROR_UNSUPPORTED);
+        EXPECT_EQ(nx_block_port_state(&port), NX_BLOCK_UNCERTAIN);
+        EXPECT_EQ(nx_block_port_geometry(&port), nullptr);
+        EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_SUCCESS);
+    }
+}
+
+TEST_F(GdSdio, MmcUsesExtendedCsdStructureWhenDelegated) {
+    PrepareMmc();
+    mmc_csd_structure = 3U;
+    ASSERT_EQ(nx_block_port_activate(&port, ticks + 100000U), NX_SUCCESS);
+    const auto* geometry = nx_block_port_geometry(&port);
+    ASSERT_NE(geometry, nullptr);
+    EXPECT_EQ(geometry->block_count, mmc_model_sectors);
+    EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_SUCCESS);
+}
+
+TEST_F(GdSdio, MmcRejectsNonSectorOcrBeforeCardIdentification) {
+    PrepareMmc();
+    mmc_ocr = UINT32_C(0xe0300000);
+    EXPECT_EQ(nx_block_port_activate(&port, ticks + 100000U),
+              NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(commands, (std::vector<unsigned>{0, 1}));
+    EXPECT_EQ(nx_block_port_geometry(&port), nullptr);
+    EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_SUCCESS);
+}
+
+TEST_F(GdSdio, MmcRejectsUnsupportedOcrVoltageWindow) {
+    PrepareMmc();
+    mmc_ocr = UINT32_C(0xc0008000);
+    EXPECT_EQ(nx_block_port_activate(&port, ticks + 100000U),
+              NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(commands, (std::vector<unsigned>{0, 1}));
+    EXPECT_EQ(nx_block_port_geometry(&port), nullptr);
+    EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_SUCCESS);
+}
+
+TEST_F(GdSdio, MmcRejectsSdR6InPlaceOfCommand3R1) {
+    PrepareMmc();
+    mmc_rca_status = UINT32_C(0x12340000);
+    EXPECT_EQ(nx_block_port_activate(&port, ticks + 100000U), NX_ERROR_IO);
+    EXPECT_EQ(commands, (std::vector<unsigned>{0, 1, 2, 3}));
+    EXPECT_EQ(nx_block_port_geometry(&port), nullptr);
+    EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_SUCCESS);
+}
+
+TEST_F(GdSdio, MmcDoesNotStartExtCsdWhileTranLacksReadyForData) {
+    PrepareMmc();
+    mmc_hold_ready = true;
+    EXPECT_EQ(nx_block_port_activate(&port, ticks + 100000U), NX_ERROR_TIMEOUT);
+    EXPECT_EQ(commands.back(), 13U);
+    EXPECT_EQ(nx_block_port_geometry(&port), nullptr);
+    mmc_hold_ready = false;
+    EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_SUCCESS);
+}
+
+TEST_F(GdSdio, MmcExtendedCsdDataErrorNeverPublishesGeometry) {
+    PrepareMmc();
+    data_crc = true;
+    EXPECT_EQ(nx_block_port_activate(&port, ticks + 100000U), NX_ERROR_IO);
+    EXPECT_EQ(nx_block_port_geometry(&port), nullptr);
+    EXPECT_EQ(nx_block_port_state(&port), NX_BLOCK_UNCERTAIN);
+    data_crc = false;
+    timeout_command = 13U;
+    EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_ERROR_TIMEOUT);
+    EXPECT_EQ(owner.config, &config);
+    EXPECT_NE(rcu[gate] & RCU_APB2EN_SDIOEN, 0U);
+    EXPECT_EQ(nx_block_port_geometry(&port), nullptr);
+    timeout_command = 64U;
+    EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_SUCCESS);
+    EXPECT_EQ(nx_block_port_state(&port), NX_BLOCK_UNAVAILABLE);
+}
+
+TEST_F(GdSdio, MmcRejectsUnreviewedExtCsdVersionOrEmptyCapacity) {
+    for (const bool reviewed : {false, true}) {
+        PrepareMmc();
+        mmc_revision = reviewed ? 2U : 7U;
+        mmc_partition = reviewed ? 0U : 1U;
+        mmc_sector_count = reviewed ? 0U : mmc_model_sectors;
+        EXPECT_EQ(nx_block_port_activate(&port, ticks + 100000U),
+                  NX_ERROR_UNSUPPORTED);
+        EXPECT_EQ(nx_block_port_geometry(&port), nullptr);
+        EXPECT_EQ(nx_gd32_sdio_close(&owner), NX_SUCCESS);
+    }
+}
+
 TEST_F(GdSdio, OneCmd17ReadsExactlyOneSectorAndConfirmsCardReady) {
     Activate();
     auto result = nx_block_port_read(&port, 3U, buffer.data(), sizeof(buffer),
@@ -1035,4 +1322,286 @@ TEST_F(GdSdio, ReadyStatusDoesNotReplaceDat0ProgrammingBusyWithdrawal) {
     port_c[0x10U / 4U] |= GPIO_PIN_8;
     EXPECT_EQ(nx_block_port_sync(&port, ticks + 100000U), NX_SUCCESS);
     EXPECT_EQ(std::count(commands.begin(), commands.end(), 24U), 1);
+}
+
+namespace {
+class GdSdioDma : public GdSdio {
+  protected:
+    nx_gd32_sdio_dma_t downer{};
+    nx_gd32_sdio_dma_config_t dcfg{
+        {65535U, 100000U, 1U, 1U, false},
+        {0x21000000U, 4096U, NX_DMA_MEMORY_READ | NX_DMA_MEMORY_WRITE}};
+    nx_block_port_t lifecycle{&nx_gd32_sdio_dma_block_ops, &downer};
+    nx_block_async_port_t async{&nx_gd32_sdio_dma_ops, &downer};
+    nx_block_request_t request{};
+    void* storage{MAP_FAILED};
+    void SetUp() override {
+        GdSdio::SetUp();
+        rcu[0x30U / 4U] |= RCU_AHB1EN_DMA1EN;
+        storage = mmap(
+            reinterpret_cast<void*>(0x21000000U), 4096U, PROT_READ | PROT_WRITE,
+            MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+        ASSERT_NE(storage, MAP_FAILED);
+        nx_request_initialize(&request.base);
+    }
+    void TearDown() override {
+        if (storage != MAP_FAILED) {
+            EXPECT_EQ(munmap(storage, 4096U), 0);
+        }
+        GdSdio::TearDown();
+    }
+    void Start(bool write = false) {
+        dcfg.host.writable = write;
+        ASSERT_EQ(nx_gd32_sdio_dma_prepare(&downer, &dcfg), NX_SUCCESS);
+        ASSERT_EQ(nx_block_port_activate(&lifecycle, ticks + 100000U),
+                  NX_SUCCESS);
+        ASSERT_EQ(write ? nx_block_write_prepare(&request, 2U, storage, 512U,
+                                                 1U, ticks + 100000U)
+                        : nx_block_read_prepare(&request, 2U, storage, 512U, 1U,
+                                                ticks + 100000U),
+                  NX_SUCCESS);
+    }
+    void ExpectNoArming() {
+        const auto before = commands.size();
+        nx_block_async_service(&async);
+        EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+        EXPECT_EQ(request.base.result, NX_ERROR_IO);
+        EXPECT_EQ(request.base.transferred, 0U);
+        EXPECT_EQ(commands.size(), before);
+        EXPECT_FALSE(dma_wrote_pointer);
+        EXPECT_FALSE(dma_armed);
+    }
+    void Pump() {
+        for (unsigned i = 0U;
+             i < 128U && nx_request_state(&request.base) != NX_REQUEST_SETTLED;
+             ++i)
+            nx_block_async_service(&async);
+    }
+};
+} /* namespace */
+TEST_F(GdSdioDma, MissingPlatformDmaGateRejectsBeforeAnySdioOrCardEffect) {
+    rcu[0x30U / 4U] &= ~static_cast<uint32_t>(RCU_AHB1EN_DMA1EN);
+    EXPECT_EQ(nx_gd32_sdio_dma_prepare(&downer, &dcfg), NX_ERROR_STATE);
+    EXPECT_TRUE(commands.empty());
+    EXPECT_EQ(rcu[gate] & RCU_APB2EN_SDIOEN, 0U);
+}
+TEST_F(GdSdioDma, DroppedLengthWriteCannotArmAnOversizedTransfer) {
+    Start();
+    regs[0x28U / 4U] = 1024U;
+    discard_sdio_length = dma_hold = true;
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    ExpectNoArming();
+}
+
+TEST_F(GdSdioDma, DroppedDirectionWriteCannotSubmitAReadCommand) {
+    Start();
+    discard_sdio_direction = dma_hold = true;
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    ExpectNoArming();
+}
+
+TEST_F(GdSdioDma, LateForeignLaneIsNotAcknowledgedOrReprogrammed) {
+    Start();
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    dma_hold = true;
+    dma[0x58U / 4U] = DMA_CHXCTL_CHEN;
+    dma[0x5cU / 4U] = 9U;
+    dma[0x64U / 4U] = 0x20004100U;
+    dma[0] |= static_cast<uint32_t>(DMA_INTF_FTFIF) << 22U;
+    const auto foreign = dma;
+    ExpectNoArming();
+    EXPECT_EQ(dma, foreign);
+}
+
+TEST_F(GdSdioDma, LateForeignSdioDataStateIsNotChangedOrArmed) {
+    Start();
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    dma_hold = true;
+    regs[0x2cU / 4U] |= SDIO_DATACTL_DATAEN;
+    regs[0x34U / 4U] |= SDIO_STAT_RXRUN | SDIO_STAT_RXDTVAL;
+    const auto foreign = regs;
+    ExpectNoArming();
+    EXPECT_EQ(regs, foreign);
+}
+
+TEST_F(GdSdioDma, ForeignAddressAfterCommandBlocksEnableAndRetainsBorrow) {
+    Start();
+    dma_replace_after_command = dma_hold = true;
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    nx_block_async_service(&async);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    EXPECT_FALSE(dma_armed);
+    EXPECT_EQ(dma[0x64U / 4U], 0x20008000U);
+    EXPECT_EQ(nx_gd32_sdio_dma_close(&downer), NX_ERROR_BUSY);
+}
+
+TEST_F(GdSdioDma, FailedCommandCannotWithdrawAReplacedDescriptor) {
+    Start();
+    dma_replace_after_command = dma_hold = true;
+    timeout_command = 17U;
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    nx_block_async_service(&async);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    EXPECT_FALSE(dma_armed);
+    EXPECT_EQ(dma[0x64U / 4U], 0x20008000U);
+    EXPECT_EQ(nx_gd32_sdio_dma_close(&downer), NX_ERROR_BUSY);
+}
+
+TEST_F(GdSdioDma, ColdLaneRejectsResidualCountAndNonemptyFifo) {
+    Start();
+    dma[0x5cU / 4U] = 9U;
+    EXPECT_EQ(nx_block_async_submit(&async, &request), NX_ERROR_BUSY);
+    dma[0x5cU / 4U] = 0U;
+    dma[0x6cU / 4U] = 1U;
+    EXPECT_EQ(nx_block_async_submit(&async, &request), NX_ERROR_BUSY);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_READY);
+    EXPECT_FALSE(dma_wrote_pointer);
+    EXPECT_FALSE(dma_armed);
+}
+
+TEST_F(GdSdioDma,
+       AcceptedReadUsesActualDmaWordsAndSettlesOnlyAfterHostAndCardReady) {
+    Start();
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    EXPECT_NE(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    EXPECT_EQ(dma[0x58U / 4U], 0U);
+    Pump();
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    EXPECT_EQ(request.base.result, NX_SUCCESS);
+    EXPECT_EQ(request.base.transferred, 512U);
+    EXPECT_EQ(static_cast<uint32_t*>(storage)[127], 0xa500007fU);
+    EXPECT_EQ(dma_pio_accesses, 0U);
+    EXPECT_EQ(dma[0x58U / 4U] & DMA_CHXCTL_CHEN, 0U);
+    EXPECT_EQ(dma[0x64U / 4U], 0U);
+}
+TEST_F(GdSdioDma, HostEndAndCardReadyDoNotReplaceTheDmaCompletionFence) {
+    Start();
+    dma_suppress_ftf = true;
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    nx_block_async_service(&async);
+    nx_block_async_service(&async);
+    ASSERT_EQ(regs[0x30U / 4U], 0U);
+    ASSERT_EQ(regs[0x34U / 4U] & (SDIO_STAT_DTEND | SDIO_STAT_DTBLKEND),
+              SDIO_STAT_DTEND | SDIO_STAT_DTBLKEND);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_ACTIVE);
+    EXPECT_EQ(dma[0x64U / 4U],
+              static_cast<uint32_t>(reinterpret_cast<uintptr_t>(storage)));
+    EXPECT_EQ(nx_gd32_sdio_dma_close(&downer), NX_ERROR_BUSY);
+    dma[0] |= static_cast<uint32_t>(DMA_INTF_FTFIF) << 22U;
+    Pump();
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    EXPECT_EQ(request.base.result, NX_SUCCESS);
+    EXPECT_EQ(request.base.transferred, 512U);
+    EXPECT_EQ(dma[0x64U / 4U], 0U);
+}
+TEST_F(GdSdioDma, WriteKeepsBorrowWhileCardProgrammingAndNeverUsesCpuFifo) {
+    Start(true);
+    hold_program = true;
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    for (unsigned i = 0U; i < 10U; ++i)
+        nx_block_async_service(&async);
+    EXPECT_NE(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    hold_program = false;
+    Pump();
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    EXPECT_EQ(request.base.result, NX_SUCCESS);
+    EXPECT_EQ(request.base.transferred, 512U);
+    EXPECT_EQ(transmitted.size(), 128U);
+    EXPECT_EQ(dma_pio_accesses, 0U);
+}
+TEST_F(GdSdioDma, DmaCompletionDoesNotReplaceFreshCardDataCrc) {
+    Start();
+    missing_block_end = true;
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    for (unsigned i = 0U; i < 5U; ++i)
+        nx_block_async_service(&async);
+    EXPECT_NE(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    regs[0x34U / 4U] |= SDIO_STAT_DTBLKEND;
+    Pump();
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    EXPECT_EQ(request.base.result, NX_SUCCESS);
+    EXPECT_EQ(request.base.transferred, 512U);
+}
+TEST_F(GdSdioDma, CancelKeepsTheWholeBorrowUntilDmaDisableActuallySucceeds) {
+    Start();
+    dma_hold = true;
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    nx_block_async_service(&async);
+    dma_refuse_disable = true;
+    ASSERT_EQ(nx_block_async_cancel(&async, &request), NX_SUCCESS);
+    nx_block_async_service(&async);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    dma_refuse_disable = false;
+    dma_hold = false;
+    Pump();
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    EXPECT_EQ(request.base.result, NX_ERROR_CANCELLED);
+    EXPECT_EQ(request.base.transferred, 0U);
+}
+TEST_F(GdSdioDma, InvalidFullCapacityAndOwnerAliasesHaveNoAdmissionOrEffects) {
+    Start();
+    const auto before = commands.size();
+    request.data_bytes = 4097U;
+    request.buffer.rx = reinterpret_cast<void*>(UINTPTR_MAX - 4095U);
+    EXPECT_EQ(nx_block_async_submit(&async, &request), NX_ERROR_INVALID);
+    request.buffer.rx = &downer;
+    request.data_bytes = 512U;
+    EXPECT_EQ(nx_block_async_submit(&async, &request), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_READY);
+    EXPECT_EQ(commands.size(), before);
+    EXPECT_EQ(dma[0x58U / 4U], 0U);
+}
+TEST_F(GdSdioDma, DmaErrorWinsBeforeLaterCancelAndConfirmsNoBlock) {
+    Start();
+    dma_error = true;
+    ASSERT_EQ(nx_block_async_submit(&async, &request), NX_SUCCESS);
+    nx_block_async_service(&async);
+    nx_block_async_service(&async);
+    (void)nx_block_async_cancel(&async, &request);
+    Pump();
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    EXPECT_EQ(request.base.result, NX_ERROR_IO);
+    EXPECT_EQ(request.base.transferred, 0U);
+}
+TEST_F(GdSdioDma, ObservedDmaDomainLossNeverReleasesTheOldBorrowAfterReopen) {
+    EXPECT_EXIT(
+        {
+            Start();
+            dma_lost_domain = true;
+            if (nx_block_async_submit(&async, &request) != NX_SUCCESS)
+                _Exit(2);
+            nx_block_async_service(&async);
+            nx_block_async_service(&async);
+            if (nx_request_state(&request.base) != NX_REQUEST_QUARANTINED)
+                _Exit(3);
+            rcu[0x30U / 4U] |= RCU_AHB1EN_DMA1EN;
+            Pump();
+            _Exit(nx_request_state(&request.base) == NX_REQUEST_QUARANTINED &&
+                          nx_gd32_sdio_dma_close(&downer) == NX_ERROR_BUSY
+                      ? 0
+                      : 4);
+        },
+        testing::ExitedWithCode(0), "");
+}
+
+TEST_F(GdSdioDma,
+       EnforcesDirectionAndEntireDeclaredMemoryDomainBeforeAdmission) {
+    Start();
+    const auto before = commands.size();
+    ASSERT_EQ(nx_block_write_prepare(&request, 2U, storage, 512U, 1U,
+                                     ticks + 100000U),
+              NX_SUCCESS);
+    EXPECT_EQ(nx_block_async_submit(&async, &request), NX_ERROR_UNSUPPORTED);
+    ASSERT_EQ(nx_block_read_prepare(&request, 2U, storage, 4097U, 1U,
+                                    ticks + 100000U),
+              NX_SUCCESS);
+    EXPECT_EQ(nx_block_async_submit(&async, &request), NX_ERROR_PERMISSION);
+    dcfg.primary_sram.permissions = NX_DMA_MEMORY_READ;
+    ASSERT_EQ(
+        nx_block_read_prepare(&request, 2U, storage, 512U, 1U, ticks + 100000U),
+        NX_SUCCESS);
+    EXPECT_EQ(nx_block_async_submit(&async, &request), NX_ERROR_PERMISSION);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_READY);
+    EXPECT_EQ(commands.size(), before);
+    EXPECT_EQ(dma[0x58U / 4U], 0U);
 }

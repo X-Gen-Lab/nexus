@@ -353,7 +353,7 @@
         "ops": "nx_classic_can_ops"
       },
       "headers": [
-        "drivers/can/can.h"
+        "gd_classic_can.h"
       ]
     }
   ]

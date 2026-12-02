@@ -191,10 +191,14 @@ def complete_plan(selected, devices, claim, provider=None):
         if len(keys) != len(children) or not {(0, "in"), (0, "out")}.issubset(keys):
             fail("USB endpoint directions must be unique and include EP0 IN/OUT")
         hardware = getattr(provider, "USB_DEVICE", None)
-        if hardware is not None and hardware.endpoint_sets is not None:
+        if hardware is not None:
+            core = next((item for item in hardware.additional
+                             if item.controller == controller["controller"]), hardware)
+            reviewed = (core.endpoint_sets if core.endpoint_sets is not None
+                        else hardware.endpoint_sets)
             selected_data = frozenset((item["number"], item["direction"], item["transfer"])
                                       for item in children if item["number"] != 0)
-            if selected_data and selected_data not in hardware.endpoint_sets:
+            if reviewed is not None and selected_data and selected_data not in reviewed:
                 fail("USB Device requires a complete reviewed data endpoint set")
         cursor = controller["rx_fifo_words"]
         outs = [item for item in children if item["direction"] == "out"]

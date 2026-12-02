@@ -105,6 +105,19 @@ static nx_result_t calibrate(nx_gd_adc_t* s, nx_time_us_t deadline) {
     }
     return NX_ERROR_TIMEOUT;
 }
+nx_result_t nx_gd_adc_recalibrate(nx_gd_adc_t* s) {
+    if (!s || !s->open || !clocks() || s->calibrated || ADC_CTL1(ADC0))
+        return NX_ERROR_STATE;
+    nx_time_us_t deadline;
+    nx_result_t r =
+        nx_deadline_finite_after(nx_time_now_us(), 1000U, &deadline);
+    if (r != NX_SUCCESS)
+        return r;
+    r = calibrate(s, deadline);
+    if (r != NX_SUCCESS && s->converter && power_down(s) != NX_SUCCESS)
+        return NX_ERROR_IO;
+    return r;
+}
 nx_result_t nx_gd_adc_prepare(nx_gd_adc_t* s) {
     if (!s)
         return NX_ERROR_INVALID;

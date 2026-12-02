@@ -21,15 +21,17 @@ typedef struct {
     uint32_t registers;
     uint32_t mask;
     uint32_t initial;
+    uint8_t output_type;
 } nx_gd32_gpio_config_t;
 
 typedef struct {
     const nx_gd32_gpio_config_t* config;
     uint32_t saved_mode;
-    uint32_t saved_type;
     uint32_t saved_speed;
     uint32_t saved_pull;
-    uint32_t saved_output;
+    uint16_t saved_type;
+    uint16_t saved_output;
+    bool ready;
 } nx_gd32_gpio_state_t;
 
 typedef struct {
@@ -77,7 +79,8 @@ nx_result_t nx_gd32_gpio_prepare(nx_gd32_gpio_state_t* state,
 /**
  * \brief Restore only the GPIO fields captured by this static view.
  * \param[in,out] state: Same storage, callers and IRQ users already joined.
- * \return SUCCESS after restoration; BUSY/IO retains the receipt for retry.
+ * \return SUCCESS after restoration; BUSY/IO keeps the I/O face closed
+ *         and retains the receipt for retry.
  * \note Single privileged unmasked task; no hidden owner or allocation.
  */
 nx_result_t nx_gd32_gpio_close(nx_gd32_gpio_state_t* state);

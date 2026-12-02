@@ -7,10 +7,13 @@
  * \copyright Copyright (c) 2026 Nexus Team
  */
 #include "class.h"
+#include "device_class.h"
 #include "drivers/usb/device.h"
 #include "gd32f4xx_provider.h"
 #include "model.h"
+#include "nexus/components/usb_msc.h"
 #include "system/pll240.h"
+#include <array>
 #include <cstring>
 #include <gtest/gtest.h>
 #include <sys/mman.h>
@@ -432,4 +435,357 @@ TEST_F(Gd470Usb, UnsupportedCdcEndpointInventoryIsRejectedBeforeAnyClockClaim) {
     EXPECT_EQ(start(), NX_ERROR_INVALID);
     EXPECT_EQ(RCU_AHB2EN, 0U);
     EXPECT_FALSE(owner.gate);
+}
+
+TEST_F(Gd470Usb, EpOneBulkPairWorksWithoutAnInterruptEndpoint) {
+    config.endpoint_count = 4;
+    ASSERT_EQ(start(), NX_SUCCESS);
+    ASSERT_EQ(nx_usb_activation_set(&activation, m.controller.snapshot.epoch,
+                                    0x81U, true),
+              NX_SUCCESS);
+    ASSERT_EQ(nx_usb_activation_set(&activation, m.controller.snapshot.epoch,
+                                    0x01U, true),
+              NX_SUCCESS);
+    ASSERT_EQ(nx_usb_endpoint_stall(&bulk_in, true), NX_SUCCESS);
+    ASSERT_EQ(nx_usb_endpoint_stall(&bulk_in, false), NX_SUCCESS);
+    ASSERT_EQ(nx_usb_endpoint_stall(&bulk_out, true), NX_SUCCESS);
+    ASSERT_EQ(nx_usb_endpoint_stall(&bulk_out, false), NX_SUCCESS);
+    ASSERT_EQ(stop(), NX_SUCCESS);
+}
+TEST_F(Gd470Usb, IncompleteBulkPairIsRejectedBeforeGateClaim) {
+    config.endpoint_count = 4;
+    plan[3] = plan[4];
+    EXPECT_EQ(start(), NX_ERROR_INVALID);
+    EXPECT_EQ(RCU_AHB2EN, 0U);
+    EXPECT_FALSE(owner.gate);
+}
+
+namespace {
+class Gd470Msc : public Gd470Usb {
+  protected:
+    static const nx_block_geometry_t* geometry(const void*) {
+        static const nx_block_geometry_t g{4U, 512U, 4U, true};
+        return &g;
+    }
+    static nx_block_state_t status(const void*) {
+        return NX_BLOCK_READY;
+    }
+    static nx_block_io_result_t read(void* context, uint64_t lba, void* data,
+                                     size_t bytes, uint32_t blocks,
+                                     nx_time_us_t deadline) {
+        auto* self = static_cast<Gd470Msc*>(context);
+        EXPECT_EQ(bytes, 512U);
+        EXPECT_EQ(blocks, 1U);
+        EXPECT_GT(deadline, tick);
+        ++self->reads;
+        if (self->fail_read)
+            return {NX_ERROR_IO, 0U};
+        memset(data, static_cast<int>(0x31U + lba), bytes);
+        return {NX_SUCCESS, 1U};
+    }
+    static nx_block_io_result_t write(void* context, uint64_t, const void*,
+                                      size_t, uint32_t, nx_time_us_t) {
+        auto* self = static_cast<Gd470Msc*>(context);
+        ++self->writes;
+        return {NX_ERROR_IO, 0U};
+    }
+    const nx_block_ops_t media_ops{geometry, status,  nullptr, read,
+                                   write,    nullptr, nullptr, nullptr};
+    nx_block_port_t medium{&media_ops, this};
+    alignas(4) std::array<uint8_t, 512> sector{};
+    nx_usb_msc_t msc{};
+    size_t reads = 0U, writes = 0U;
+    bool fail_read = false;
+    void initialize() {
+        config.endpoint_count = profile.endpoint_count = 4U;
+        ASSERT_EQ(start(), NX_SUCCESS);
+        ASSERT_EQ(nx_usb_activation_set(
+                      &activation, m.controller.snapshot.epoch, 0x81U, true),
+                  NX_SUCCESS);
+        ASSERT_EQ(nx_usb_activation_set(
+                      &activation, m.controller.snapshot.epoch, 0x01U, true),
+                  NX_SUCCESS);
+        ASSERT_EQ(nx_usb_msc_initialize(&msc, &profile, &medium, sector.data(),
+                                        sector.size(), 8000U),
+                  NX_SUCCESS);
+        advance();
+    }
+    void advance(unsigned count = 1U) {
+        for (unsigned i = 0; i < count; ++i) {
+            ASSERT_EQ(nx_usb_device_service(&port), NX_SUCCESS);
+            const auto result = nx_usb_msc_step(&msc);
+            ASSERT_TRUE(result == NX_SUCCESS || result == NX_ERROR_BUSY)
+                << result << " phase " << msc.phase;
+        }
+    }
+    void cbw(uint8_t operation, uint8_t size, uint16_t length, bool input,
+             uint8_t lba = 0U, uint8_t data = 0U, bool valid = true) {
+        std::array<uint8_t, 31> cmd{'U',
+                                    'S',
+                                    'B',
+                                    valid ? uint8_t{'C'} : uint8_t{'D'},
+                                    0x12U,
+                                    0x34U,
+                                    0x56U,
+                                    0x78U,
+                                    static_cast<uint8_t>(length),
+                                    static_cast<uint8_t>(length >> 8U),
+                                    0U,
+                                    0U,
+                                    input ? uint8_t{0x80U} : uint8_t{0},
+                                    0U,
+                                    size,
+                                    operation};
+        cmd[20] = lba;
+        if (size == 6U)
+            cmd[19] = data;
+        else
+            cmd[23] = data;
+        ASSERT_EQ(nx_native_usb_receive(&m, 1U, cmd.data(), cmd.size(), false),
+                  NX_SUCCESS);
+        irq();
+        ASSERT_EQ(nx_native_usb_complete(&m, 1U, false), NX_SUCCESS);
+        irq();
+        advance(2U);
+    }
+    void ack() {
+        ASSERT_EQ(nx_native_usb_complete(&m, 1U, true), NX_SUCCESS);
+        irq();
+        advance(2U);
+    }
+    void csw(uint32_t residue, uint8_t status) {
+        ASSERT_EQ(m.hardware.tx_count[1], 4U);
+        EXPECT_EQ(m.hardware.tx[1][0], UINT32_C(0x53425355));
+        EXPECT_EQ(m.hardware.tx[1][1], UINT32_C(0x78563412));
+        EXPECT_EQ(m.hardware.tx[1][2], residue);
+        EXPECT_EQ(m.hardware.tx[1][3], status);
+        ack();
+    }
+    void close() {
+        EXPECT_EQ(nx_usb_device_stop(&port), NX_SUCCESS);
+        EXPECT_EQ(nx_usb_msc_quiesce(&msc), NX_SUCCESS);
+        EXPECT_EQ(stop(), NX_SUCCESS);
+    }
+};
+} /* namespace */
+
+TEST_F(Gd470Msc, ReadStreamsSectorsAndOnlyAcknowledgedBytesReduceResidue) {
+    initialize();
+    cbw(0x28U, 10U, 1024U, true, 1U, 2U);
+    for (unsigned i = 0; i < 16U; ++i) {
+        ASSERT_EQ(m.hardware.tx_count[1], 16U) << i;
+        EXPECT_EQ(m.hardware.tx[1][0],
+                  i < 8U ? UINT32_C(0x32323232) : UINT32_C(0x33333333));
+        EXPECT_EQ(msc.residue, 1024U - i * 64U);
+        EXPECT_EQ(reads, i < 8U ? 1U : 2U);
+        ack();
+    }
+    csw(0U, 0U);
+    EXPECT_EQ(reads, 2U);
+    EXPECT_EQ(writes, 0U);
+    close();
+}
+TEST_F(Gd470Msc, WriteRejectsBeforeMediaAndReportsWriteProtectedSense) {
+    initialize();
+    cbw(0x2aU, 10U, 512U, false, 0U, 1U);
+    EXPECT_TRUE(nx_usb_msc_halted(&msc, false));
+    advance();
+    csw(512U, 1U);
+    EXPECT_FALSE(msc.pending);
+    EXPECT_EQ(writes, 0U);
+    ASSERT_EQ(nx_usb_msc_halt(&msc, false, false), NX_SUCCESS);
+    advance();
+    cbw(0x03U, 6U, 18U, true, 0U, 18U);
+    EXPECT_EQ(m.hardware.tx_count[1], 5U);
+    EXPECT_EQ((m.hardware.tx[1][0] >> 16U) & 0xffU, 7U);
+    EXPECT_EQ(m.hardware.tx[1][3] & 0xffU, 0x27U);
+    ack();
+    csw(0U, 0U);
+    EXPECT_EQ(msc.sense_key, 0U);
+    close();
+}
+TEST_F(Gd470Msc, InvalidCbwHaltsBothUntilClassResetAndBothClearRequests) {
+    initialize();
+    cbw(0x00U, 6U, 0U, false, 0U, 0U, false);
+    advance(2U);
+    EXPECT_TRUE(nx_usb_msc_halted(&msc, true));
+    EXPECT_TRUE(nx_usb_msc_halted(&msc, false));
+    EXPECT_EQ(m.hardware.tx_count[1], 0U);
+    EXPECT_EQ(nx_usb_msc_halt(&msc, true, false), NX_ERROR_STATE);
+    ASSERT_EQ(nx_usb_msc_reset(&msc), NX_SUCCESS);
+    EXPECT_TRUE(nx_usb_msc_halted(&msc, true));
+    EXPECT_TRUE(nx_usb_msc_halted(&msc, false));
+    ASSERT_EQ(nx_usb_msc_halt(&msc, true, false), NX_SUCCESS);
+    advance();
+    EXPECT_FALSE(msc.pending);
+    ASSERT_EQ(nx_usb_msc_halt(&msc, false, false), NX_SUCCESS);
+    advance();
+    EXPECT_TRUE(msc.pending);
+    cbw(0x00U, 6U, 0U, false);
+    csw(0U, 0U);
+    close();
+}
+TEST_F(Gd470Msc, InadequateHostExtentReturnsPhaseErrorWithoutReadingMedia) {
+    initialize();
+    cbw(0x28U, 10U, 64U, true, 0U, 1U);
+    EXPECT_EQ(reads, 0U);
+    EXPECT_TRUE(nx_usb_msc_halted(&msc, true));
+    ASSERT_EQ(nx_usb_msc_halt(&msc, true, false), NX_SUCCESS);
+    advance();
+    csw(64U, 2U);
+    EXPECT_EQ(msc.phase, NX_USB_MSC_RECOVERY);
+    EXPECT_FALSE(msc.pending);
+    close();
+}
+TEST_F(Gd470Msc, FailedBlockNeverBecomesDataAndResidueRemainsWhole) {
+    initialize();
+    fail_read = true;
+    cbw(0x28U, 10U, 512U, true, 0U, 1U);
+    advance();
+    EXPECT_TRUE(nx_usb_msc_halted(&msc, true));
+    EXPECT_EQ(m.hardware.tx_count[1], 0U);
+    EXPECT_EQ(reads, 1U);
+    ASSERT_EQ(nx_usb_msc_halt(&msc, true, false), NX_SUCCESS);
+    advance();
+    csw(512U, 1U);
+    close();
+}
+TEST_F(Gd470Msc, RefusedWithdrawalKeepsTheAcceptedCommandStorage) {
+    initialize();
+    m.hardware.hold_disable = true;
+    EXPECT_EQ(nx_usb_msc_reset(&msc), NX_ERROR_BUSY);
+    EXPECT_TRUE(msc.pending);
+    EXPECT_FALSE(msc.reset_seen);
+    EXPECT_NE(nx_request_state(&msc.packet.base), NX_REQUEST_SETTLED);
+    m.hardware.hold_disable = false;
+    close();
+}
+
+TEST_F(Gd470Msc, SetupAcksThenClassQueriesAndResetRecoveryUseRealEpZero) {
+    config.endpoint_count = profile.endpoint_count = 4U;
+    ASSERT_EQ(start(), NX_SUCCESS);
+    nx_gd_msc_reference_t reference{};
+    const uint8_t serial[12]{};
+    ASSERT_EQ(nx_gd_msc_init(&reference, &profile, &activation, &medium,
+                             sector.data(), serial),
+              NX_SUCCESS);
+    const auto service = [&]() {
+        for (unsigned i = 0U; i < 5U; ++i)
+            ASSERT_EQ(nx_gd_msc_step(&reference), NX_SUCCESS) << i;
+    };
+    const auto status = [&]() {
+        ASSERT_EQ(nx_native_usb_complete(&m, 0U, true), NX_SUCCESS);
+        irq();
+        service();
+    };
+    const uint8_t addr[] = {0U, 5U, 7U, 0U, 0U, 0U, 0U, 0U};
+    setup(addr);
+    service();
+    status();
+    EXPECT_EQ(m.controller.snapshot.address, 7U);
+    const uint8_t config1[] = {0U, 9U, 1U, 0U, 0U, 0U, 0U, 0U};
+    setup(config1);
+    service();
+    EXPECT_FALSE(reference.configured);
+    EXPECT_FALSE(reference.bot.pending);
+    status();
+    ASSERT_TRUE(reference.configured);
+    ASSERT_TRUE(reference.bot.pending);
+    const uint8_t lun[] = {0xa1U, 0xfeU, 0U, 0U, 0U, 0U, 1U, 0U};
+    setup(lun);
+    service();
+    ASSERT_EQ(m.hardware.tx_count[0], 1U);
+    EXPECT_EQ(m.hardware.tx[0][0], 0U);
+    status();
+    ASSERT_EQ(nx_native_usb_receive(&m, 0U, nullptr, 0U, false), NX_SUCCESS);
+    irq();
+    ASSERT_EQ(nx_native_usb_complete(&m, 0U, false), NX_SUCCESS);
+    irq();
+    service();
+    const uint8_t malformed[31]{};
+    ASSERT_EQ(
+        nx_native_usb_receive(&m, 1U, malformed, sizeof(malformed), false),
+        NX_SUCCESS);
+    irq();
+    ASSERT_EQ(nx_native_usb_complete(&m, 1U, false), NX_SUCCESS);
+    irq();
+    service();
+    EXPECT_TRUE(nx_usb_msc_halted(&reference.bot, true));
+    EXPECT_TRUE(nx_usb_msc_halted(&reference.bot, false));
+    const uint8_t reset[] = {0x21U, 0xffU, 0U, 0U, 0U, 0U, 0U, 0U};
+    setup(reset);
+    service();
+    status();
+    EXPECT_TRUE(nx_usb_msc_halted(&reference.bot, true));
+    EXPECT_TRUE(nx_usb_msc_halted(&reference.bot, false));
+    const uint8_t clear_in[] = {2U, 1U, 0U, 0U, 0x81U, 0U, 0U, 0U};
+    setup(clear_in);
+    service();
+    status();
+    EXPECT_FALSE(nx_usb_msc_halted(&reference.bot, true));
+    EXPECT_FALSE(reference.bot.pending);
+    const uint8_t clear_out[] = {2U, 1U, 0U, 0U, 1U, 0U, 0U, 0U};
+    setup(clear_out);
+    service();
+    status();
+    EXPECT_FALSE(nx_usb_msc_halted(&reference.bot, false));
+    EXPECT_TRUE(reference.bot.pending);
+
+    /* RESET may retire a packet before the address-clear readback succeeds. */
+    m.hardware.hold_address_clear = true;
+    nx_native_usb_reset(&m);
+    irq();
+    EXPECT_EQ(nx_gd_msc_step(&reference), NX_SUCCESS);
+    EXPECT_EQ(m.controller.snapshot.address, 7U);
+    EXPECT_TRUE(reference.configured);
+    m.hardware.hold_address_clear = false;
+    service();
+    EXPECT_EQ(m.controller.snapshot.address, 0U);
+    EXPECT_FALSE(reference.configured);
+    EXPECT_FALSE(reference.bot.pending);
+    ASSERT_EQ(nx_gd_msc_stop(&reference), NX_SUCCESS);
+    ASSERT_EQ(stop(), NX_SUCCESS);
+}
+
+TEST_F(Gd470Msc, RejectsSectorStorageAliasingTheEndpointProfile) {
+    config.endpoint_count = profile.endpoint_count = 4U;
+    ASSERT_EQ(start(), NX_SUCCESS);
+    struct {
+        nx_usb_endpoint_profile_t endpoints[4];
+        uint8_t padding[512];
+    } shared{};
+    memcpy(shared.endpoints, profiles, sizeof(shared.endpoints));
+    profile.endpoints = shared.endpoints;
+    EXPECT_EQ(nx_usb_msc_initialize(&msc, &profile, &medium,
+                                    reinterpret_cast<uint8_t*>(&shared),
+                                    sizeof(shared), 20000U),
+              NX_ERROR_INVALID);
+    EXPECT_EQ(msc.in, nullptr);
+    EXPECT_EQ(stop(), NX_SUCCESS);
+}
+
+TEST_F(Gd470Msc, FailedWireStatusEntersRecoveryAndNeverReplaysCsw) {
+    initialize();
+    cbw(0x00U, 6U, 0U, false);
+    ASSERT_TRUE(msc.pending);
+    ASSERT_EQ(m.hardware.tx_count[1], 4U);
+    m.hardware.hold_disable = true;
+    tick += 9000U;
+    ASSERT_EQ(nx_usb_device_service(&port), NX_SUCCESS);
+    EXPECT_EQ(nx_usb_msc_step(&msc), NX_SUCCESS);
+    EXPECT_TRUE(msc.pending);
+    m.hardware.hold_disable = false;
+    for (unsigned i = 0; i < 4U; ++i) {
+        ASSERT_EQ(nx_usb_device_service(&port), NX_SUCCESS);
+    }
+    EXPECT_EQ(nx_usb_msc_step(&msc), NX_ERROR_TIMEOUT);
+    EXPECT_FALSE(msc.pending);
+    EXPECT_EQ(msc.phase, NX_USB_MSC_RECOVERY);
+    if (msc.phase == NX_USB_MSC_RECOVERY) {
+        advance(3U);
+        EXPECT_TRUE(nx_usb_msc_halted(&msc, true));
+        EXPECT_TRUE(nx_usb_msc_halted(&msc, false));
+        EXPECT_EQ(m.hardware.tx_count[1], 0U);
+    }
+    close();
 }

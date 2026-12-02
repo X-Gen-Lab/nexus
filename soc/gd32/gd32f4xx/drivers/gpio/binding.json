@@ -25,6 +25,15 @@
           "name": "initial",
           "source": "options.initial",
           "type": "u32"
+        },
+        {
+          "name": "output_type",
+          "source": "options.output_type",
+          "type": "symbol",
+          "values": {
+            "push-pull": "GPIO_OTYPE_PP",
+            "open-drain": "GPIO_OTYPE_OD"
+          }
         }
       ],
       "admit": "nx_gd32_gpio_admit"

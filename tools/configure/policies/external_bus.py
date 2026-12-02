@@ -95,7 +95,8 @@ def _endpoint(value, controllers):
         fail("External endpoint protocol has no reviewed policy")
     _fields(value, common | protocols[protocol],
             {"raw-nand": {"extra_functions", "fixed_options"},
-             "sdram": {"bank", "fixed_parameters"}, "fixed-window": {"timing"}}.get(protocol, ()))
+             "sdram": {"bank", "fixed_parameters"}, "fixed-window": {"timing"},
+             "parallel16": {"bus_review"}}.get(protocol, ()))
     if protocol == "sdram":
         integer(value.get("bank", 1), 0, 2, "SDRAM bank")
         if "fixed_parameters" in value:
@@ -116,6 +117,14 @@ def _endpoint(value, controllers):
             integer(plan[name], 1, 0xffffffff, "Serial PSRAM " + name)
     if "timing" in value:
         parallel_memory.validate_timing(value["timing"])
+    if "bus_review" in value:
+        review = value["bus_review"]
+        _fields(review, {"dc_address_line", "read_timing", "write_timing"})
+        line = integer(review["dc_address_line"], 0, 24, "16-bit panel data/command address line")
+        if value["data_address"] != value["command_address"] + (2 << line):
+            fail("16-bit panel data address must select the exact external D/C address line")
+        for key in ("read_timing", "write_timing"):
+            parallel_memory.validate_timing(review[key])
     if value["controller"] not in controllers:
         fail("External endpoint references an undeclared controller")
     expected = ("serial-psram-window-v1" if protocol == "serial-psram" else
@@ -386,6 +395,12 @@ class ExternalBusPolicy:
                 fail("Legacy SRAM/LCD rejects generic parameters")
             parallel_memory.validate_timing(device["read_timing"])
             parallel_memory.validate_timing(device["write_timing"])
+            if "bus_review" in profile:
+                review = profile["bus_review"]
+                dc = hardware["signal_prefix"] + "A" + str(review["dc_address_line"])
+                if (dc not in {pad["function"] for pad in route["pins"]} or
+                        any(device[key] != review[key] for key in ("read_timing", "write_timing"))):
+                    fail("Panel data/command route and read/write timing must match the reviewed bus")
             if "timing" in profile and any(device[key] != profile["timing"]
                     for key in ("read_timing", "write_timing")):
                 fail("External SRAM timing differs from the reviewed device and clock")

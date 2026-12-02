@@ -1,13 +1,18 @@
 {
   "assemblies": [
+    "boards/gd32f403z_eval/assemblies/can-loopback.toml",
     "boards/gd32f403z_eval/assemblies/checksum.toml",
     "boards/gd32f403z_eval/assemblies/com0.toml",
+    "boards/gd32f403z_eval/assemblies/clock-168.toml",
+    "boards/gd32f403z_eval/assemblies/ctc-lxtal.toml",
     "boards/gd32f403z_eval/assemblies/eeprom-read.toml",
     "boards/gd32f403z_eval/assemblies/flash-data.toml",
     "boards/gd32f403z_eval/assemblies/flash-read.toml",
     "boards/gd32f403z_eval/assemblies/freertos-led.toml",
+    "boards/gd32f403z_eval/assemblies/key-stop.toml",
     "boards/gd32f403z_eval/assemblies/user-led.toml",
     "boards/gd32f470_liangshan/assemblies/can-loopback.toml",
+    "boards/gd32f470_liangshan/assemblies/can1-loopback.toml",
     "boards/gd32f470_liangshan/assemblies/checksum.toml",
     "boards/gd32f470_liangshan/assemblies/clock-240.toml",
     "boards/gd32f470_liangshan/assemblies/freertos-led.toml",

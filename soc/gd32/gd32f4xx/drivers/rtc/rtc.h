@@ -30,6 +30,37 @@ nx_result_t nx_gd470_rtc_prepare(nx_gd470_rtc_t* state, bool allow_set,
                                  bool bypass, bool periodic);
 nx_result_t nx_gd470_rtc_close(nx_gd470_rtc_t* state);
 extern const nx_rtc_ops_t nx_gd470_rtc_ops;
+
+/** \brief Optional polling Alarm B with no retained application request. */
+typedef struct {
+    nx_gd470_rtc_t base;
+    bool owns_alarm;
+    bool faulted;
+} nx_gd470_alarm_rtc_t;
+
+/** \brief Adopt the commissioned date without modifying an inherited alarm. */
+nx_result_t nx_gd470_alarm_prepare(nx_gd470_alarm_rtc_t* state);
+
+/** \brief Disable a comparator acquired by this owner and restore protection.
+ */
+nx_result_t nx_gd470_alarm_close(nx_gd470_alarm_rtc_t* state);
+
+extern const nx_rtc_ops_t nx_gd470_alarm_rtc_ops;
+/** \brief Optional explicit pulse masking within one calibration window. */
+typedef struct {
+    nx_gd470_rtc_t base;
+    uint32_t compensation;
+} nx_gd470_smooth_rtc_t;
+
+/** \brief Read-only adoption of the commissioned calibrated calendar. */
+nx_result_t nx_gd470_smooth_prepare(nx_gd470_smooth_rtc_t* state);
+
+/** \brief Release local backup access while retaining programmed coefficients.
+ */
+nx_result_t nx_gd470_smooth_close(nx_gd470_smooth_rtc_t* state);
+
+extern const nx_rtc_ops_t nx_gd470_smooth_rtc_ops;
+
 #ifdef __cplusplus
 }
 #endif

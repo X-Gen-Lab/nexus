@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "f470-pe2-od-software",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "software-reference-v1",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "line",
+      "controller": "GPIOE",
+      "route": "pad-pe2",
+      "mask": 4,
+      "initial": 4,
+      "electrical": {
+        "mode": "output",
+        "output_type": "open-drain",
+        "initial": 4
+      }
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "External pull-up and physical PCB routing were not tested."
+  ],
+  "provenance": []
+}

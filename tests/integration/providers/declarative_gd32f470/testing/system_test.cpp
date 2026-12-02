@@ -7,6 +7,10 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 extern "C" {
+#include "drivers/exmc/exmc.h"
+#include "drivers/exti/exti.h"
+#include "gd32f4xx_exmc.h"
+#include "gd32f4xx_exti.h"
 #include "gd32f4xx_provider.h"
 #include "gd32f4xx_timer.h"
 #include "nexus/arch/arch.h"
@@ -14,6 +18,7 @@ extern "C" {
 void __real_timer_interrupt_flag_clear(uint32_t timer, uint32_t interrupt);
 void __wrap_timer_interrupt_flag_clear(uint32_t timer, uint32_t interrupt);
 }
+#include <array>
 #include <cstring>
 #include <gtest/gtest.h>
 #include <sys/mman.h>
@@ -23,7 +28,7 @@ uint32_t masks;
 uint32_t enabled[91];
 uint32_t priority[91];
 bool route_fault;
-uint32_t stuck_ahb;
+uint32_t stuck_ahb, stuck_apb2;
 enum class TimerFault {
     None,
     GateDisable,
@@ -46,14 +51,14 @@ class Gd32System : public testing::Test {
         std::memset(priority, 0, sizeof priority);
         masks = 0U;
         timer_fault = TimerFault::None;
-        stuck_ahb = 0U;
+        stuck_ahb = stuck_apb2 = 0U;
         route_fault = false;
         route_value = 0U;
         RCU_CTL = RCU_CTL_IRC16MEN | RCU_CTL_IRC16MSTB;
     }
     void TearDown() override {
         if (mapping != MAP_FAILED) {
-            stuck_ahb = 0U;
+            stuck_ahb = stuck_apb2 = 0U;
             timer_fault = TimerFault::None;
             route_fault = false;
             USART_CTL0(USART0) = 0U;
@@ -250,6 +255,114 @@ TEST_F(Gd32System, RouteReadbackFailuresKeepReceiptAndClocksUntilRetry) {
     EXPECT_EQ(RCU_AHB1EN & RCU_AHB1EN_PAEN, 0U);
 }
 
+namespace {
+class SharedSyscfg : public Gd32System {
+  protected:
+    void* exmc_mmio{MAP_FAILED};
+    void* core_mmio{MAP_FAILED};
+    nx_gd_exmc_t exmc{};
+    nx_gd_exti_state_t exti{};
+    nx_exti_event_t events[2]{};
+    const nx_gd_exti_config_t input{GPIOB, events, 2, NX_EXTI_BOTH, 1, 6, 5, 1};
+    std::array<nx_gd_exmc_pin_t, 40> pins{};
+    const nx_gd_exmc_config_t memory{
+        pins.data(), pins.size(), 0x68000000U, 1048576U, {1, 1, 3, 1}};
+    const nx_external_bus_port_t bus{&nx_gd_exmc_ops, &exmc};
+    const nx_exti_port_t edge{&nx_gd_exti_ops, &exti};
+
+    void SetUp() override {
+        Gd32System::SetUp();
+        ASSERT_NE(mapping, MAP_FAILED);
+        exmc_mmio =
+            mmap(reinterpret_cast<void*>(EXMC), 4096U, PROT_READ | PROT_WRITE,
+                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+        ASSERT_NE(exmc_mmio, MAP_FAILED);
+        core_mmio = mmap(
+            reinterpret_cast<void*>(SCS_BASE), 4096U, PROT_READ | PROT_WRITE,
+            MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+        ASSERT_NE(core_mmio, MAP_FAILED);
+        EXMC_SNCTL2 = 0x30daU;
+        EXMC_SNTCFG2 = 0x0fffffffU;
+        EXMC_SNWTCFG2 = 0x0fffffffU;
+        constexpr uint32_t ports[] = {GPIOD, GPIOE, GPIOF, GPIOG};
+        constexpr uint16_t pad_masks[] = {0xff33, 0xff83, 0xf03f, 0x043f};
+        size_t n = 0U;
+        for (unsigned bank = 0U; bank < 4U; ++bank)
+            for (uint8_t pin = 0U; pin < 16U; ++pin)
+                if (pad_masks[bank] & (1U << pin))
+                    pins[n++] = {ports[bank], pin};
+        ASSERT_EQ(n, pins.size());
+    }
+
+    void TearDown() override {
+        if (exti.config) {
+            /* Let the pre-fix regression release the modeled EXTI owner. */
+            RCU_APB2EN |= RCU_APB2EN_SYSCFGEN;
+            EXPECT_EQ(nx_gd_exti_close(&exti), NX_SUCCESS);
+        }
+        if (exmc.config) {
+            EXPECT_EQ(nx_external_bus_port_stop(&bus), NX_SUCCESS);
+        }
+        if (core_mmio != MAP_FAILED) {
+            EXPECT_EQ(munmap(core_mmio, 4096U), 0);
+        }
+        if (exmc_mmio != MAP_FAILED) {
+            EXPECT_EQ(munmap(exmc_mmio, 4096U), 0);
+        }
+        Gd32System::TearDown();
+    }
+};
+} /* namespace */
+
+TEST_F(SharedSyscfg, StoppingExmcKeepsTheLiveExtiSourceAndAllowsWithdrawal) {
+    ASSERT_EQ(nx_gd32_system_start().primary, NX_SUCCESS);
+    ASSERT_EQ(nx_gd32_resources_acquire(), NX_SUCCESS);
+    ASSERT_EQ(nx_gd_exmc_prepare(&exmc, &memory), NX_SUCCESS);
+    ASSERT_EQ(nx_gd_exti_prepare(&exti, &input), NX_SUCCESS);
+    ASSERT_EQ(nx_external_bus_port_stop(&bus), NX_SUCCESS);
+    GPIO_ISTAT(GPIOB) = 1U << 6U;
+    bool high = false;
+    EXPECT_EQ(nx_exti_port_level(&edge, &high), NX_SUCCESS);
+    EXPECT_TRUE(high);
+    EXPECT_NE(RCU_APB2EN & RCU_APB2EN_SYSCFGEN, 0U);
+    ASSERT_EQ(nx_gd_exti_close(&exti), NX_SUCCESS);
+    ASSERT_EQ(nx_gd32_resources_release(), NX_SUCCESS);
+    EXPECT_EQ(RCU_APB2EN & RCU_APB2EN_SYSCFGEN, 0U);
+    EXPECT_EQ(RCU_AHB3EN & RCU_AHB3EN_EXMCEN, 0U);
+}
+
+TEST_F(Gd32System, ExistingSyscfgClockAndUnrelatedApb2StateSurvive) {
+    ASSERT_EQ(nx_gd32_system_start().primary, NX_SUCCESS);
+    RCU_APB2EN = RCU_APB2EN_SYSCFGEN | RCU_APB2EN_SPI0EN;
+    ASSERT_EQ(nx_gd32_resources_acquire(), NX_SUCCESS);
+    ASSERT_EQ(nx_gd32_resources_release(), NX_SUCCESS);
+    EXPECT_EQ(RCU_APB2EN, RCU_APB2EN_SYSCFGEN | RCU_APB2EN_SPI0EN);
+}
+
+TEST_F(Gd32System, SharedSyscfgResetAndUnacknowledgedGateFailClosed) {
+    ASSERT_EQ(nx_gd32_system_start().primary, NX_SUCCESS);
+    RCU_APB2RST = RCU_APB2RST_SYSCFGRST;
+    EXPECT_EQ(nx_gd32_resources_acquire(), NX_ERROR_BUSY);
+    EXPECT_EQ(RCU_AHB1EN, 0U);
+    EXPECT_EQ(RCU_APB2EN, 0U);
+    EXPECT_EQ(RCU_APB2RST, RCU_APB2RST_SYSCFGRST);
+    ASSERT_EQ(nx_gd32_resources_release(), NX_SUCCESS);
+    RCU_APB2RST = 0U;
+
+    ASSERT_EQ(nx_gd32_resources_acquire(), NX_SUCCESS);
+    stuck_apb2 = RCU_APB2EN_SYSCFGEN;
+    EXPECT_EQ(nx_gd32_resources_release(), NX_ERROR_IO);
+    EXPECT_EQ(nx_gd32_system_release(true), NX_ERROR_BUSY);
+    RCU_APB2EN |= RCU_APB2EN_SPI0EN;
+    stuck_apb2 = 0U;
+    EXPECT_EQ(nx_gd32_resources_release(), NX_SUCCESS);
+    EXPECT_EQ(RCU_APB2EN, RCU_APB2EN_SPI0EN);
+}
+
+extern "C" void nx_gd32_model_exti_ack(uint32_t bits) {
+    EXTI_PD &= ~bits;
+}
+
 extern "C" uint32_t nx_gd32_system_irq_enabled(IRQn_Type irq) {
     return enabled[static_cast<unsigned>(irq)];
 }
@@ -294,6 +407,7 @@ extern "C" void nx_arch_irq_restore(nx_arch_irq_state_t state) {
 }
 extern "C" void nx_arch_dsb(void) {
     RCU_AHB1EN |= stuck_ahb;
+    RCU_APB2EN |= stuck_apb2;
     if (timer_fault == TimerFault::GateDisable)
         RCU_APB1EN |= RCU_APB1EN_TIMER1EN;
     if (timer_fault == TimerFault::ResetRelease)

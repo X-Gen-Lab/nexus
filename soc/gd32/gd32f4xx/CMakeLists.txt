@@ -111,42 +111,8 @@ if("stop_wakeup=key-up-pa0" IN_LIST NEXUS_SELECTED_BOARD_HARDWARE)
 endif()
 
 if("ctc_reference=running-lxtal32768" IN_LIST NEXUS_SELECTED_BOARD_HARDWARE)
-    if(
-        NOT NEXUS_EXACT_PART STREQUAL "GD32F470ZGT6"
-        OR NOT NEXUS_SELECTED_CLOCK_PROFILE STREQUAL "irc16"
-        OR NOT NEXUS_BACKEND STREQUAL "baremetal"
-        OR NEXUS_SELECTED_KINDS
-        OR NOT "pin:PC14=lxtal" IN_LIST NEXUS_BOARD_RESERVED_PINS
-        OR NOT "pin:PC15=lxtal" IN_LIST NEXUS_BOARD_RESERVED_PINS
-    )
-        message(
-            FATAL_ERROR
-            "CTC requires the dedicated IRC16M and 32768 Hz crystal assembly"
-        )
-    endif()
-    target_compile_definitions(
-        ${gd_target}_startup_usage
-        INTERFACE NX_GD32_CTC_SELECTED=1
-    )
-    add_library(nexus_gd32f470_ctc STATIC EXCLUDE_FROM_ALL system/ctc.c)
-    target_include_directories(
-        nexus_gd32f470_ctc
-        PUBLIC "${gd_engine}/include"
-        PRIVATE "${gd_private}"
-    )
-    target_include_directories(
-        nexus_gd32f470_ctc
-        SYSTEM
-        PRIVATE ${gd_vendor_includes}
-    )
-    target_compile_definitions(nexus_gd32f470_ctc PRIVATE ${gd_define})
-    target_link_libraries(
-        nexus_gd32f470_ctc
-        PUBLIC Nexus::Core
-        PRIVATE Nexus::Arch Nexus::IO nexus_build_options nexus_owned_warnings
-    )
-    nexus_use_cmsis_core(nexus_gd32f470_ctc)
-    add_library(Nexus::GD32F470Ctc ALIAS nexus_gd32f470_ctc)
+    include("${gd_engine}/../common/ctc/ctc.cmake")
+    nexus_gd_ctc(${gd_target}_startup_usage GD32F470ZGT6 irc16)
 endif()
 
 set(gd_debug_usage "${gd_target}_startup_usage")

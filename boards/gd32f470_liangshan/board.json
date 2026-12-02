@@ -44,6 +44,11 @@
       "route": "can0-internal-silent"
     },
     {
+      "id": "can1_self_test",
+      "controller": "CAN1",
+      "route": "can1-internal-silent"
+    },
+    {
       "id": "physical_flash",
       "controller": "FMC",
       "route": "fmc-read"

@@ -265,7 +265,10 @@ def describe(item, endpoint=None, *, public_class=None):
         shape = mode_traits(nominal_kind, nominal_mode)
     limits = {}
     if kind == "rtc":
-        if item.mode in {"backup-adopt", "backup-provision"}:
+        if item.mode == "backup-adopt-counter":
+            limits.update(unit="ticks", unit_bytes=4, buffer_alignment=4,
+                          max_transfer_units=1, word_bits=(32,))
+        elif item.mode in {"backup-adopt", "backup-provision"}:
             limits.update(unit="words", unit_bytes=2, buffer_alignment=4,
                           max_transfer_units=1, word_bits=(16,))
         else:

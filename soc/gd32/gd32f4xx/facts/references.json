@@ -56,8 +56,9 @@
         "rtc": "Sections 17.3.2-3, 17.3.6-8 and 17.4 describe clock division, consistent direct samples, initialization, reset and ownership of write protection.",
         "f470_watchdog": "Section 16.1 pp322-328, Table 16-1 and p324 consecutive-reload guard; TIMER4 CH3 capture prescaler pp448-451, internal remap p461.",
         "reset_flags": "Section 4.3.21, pp138–140, RCU_RSTSCK[31:25]. Each flag describes a separate reset source, cleared together by RSTFC or power reset. All three locked GCC startup files call SystemInit after clearing BSS and before C constructors.",
-        "dma": "Table 10-3 pp.206–207 maps USART0_TX to DMA1 channel 7 subperipheral 4. Sections 10.4–10.5 define CHxCTL.CHEN, direct single-data flags, CHxCNT and high-bank channel-7 bits 22–27. The USART final TC is distinct from DMA FTF.",
+        "dma": "Table 10-3 pp.206–207 maps USART0_TX to DMA1 channel 7 subperipheral 4. Sections 10.4–10.5 define CHxCTL.CHEN, direct single-data flags, CHxCNT and high-bank channel-7 bits 22–27. The USART final TC is distinct from DMA FTF. Table 10-3 also maps exact USART0_RX to DMA1 channel 2 request 4; §19.4.1 prescribes STAT0 then DATA to clear idle and receive errors, after DMA withdrawal.",
         "can": "Chapter 26, pp784–819. Section 26.3.2 pp786–787 specifies isolated silent loopback; section 26.3.8 p796 specifies bus-off recovery after initialization and 128 sequences of eleven recessive bits. Section 26.4.17 p815 assigns the 28 shared filter banks using CAN0 FCTL[13:8].",
+        "can1": "Rev3.5 Table 6-2 vectors CAN1 TX/RX0/RX1/EWMC 63–66; RCU_APB1EN and sections 26.4.17–22 separate the two APB1 gates and CAN0-only filter registers. HBC1F divides the 28 filter banks; split zero assigns all banks to CAN1.",
         "entropy": "Sections 4.1–4.3: CK48M is shared with USBFS/USBHS/SDIO; RCU_ADDCTL p145 selects IRC48M. Sections 9.3.1–9.4 pp195–197 require fresh DRDY, current and latched error checks, first-word discard, and comparison with the previous word. The driver keeps the caller output on busy/error and offers explicit recovery under §9.3.2 after checking the fixed clock sources and CECS. Clock-only recovery retains the last good comparison word. A seed fault clears SEIF, disables and re-enables TRNGEN and withholds the first fresh word. Repetition or lost ownership requires stop and prepare.",
         "pwm": "Chapter 18, General purpose timers (TIMERx x=1,2,3,4), section on output compare and edge-aligned PWM mode 0, CH0COMSEN, CAR/PSC/CH0CV and SWEVG.UPG.",
         "adc": "Chapter 14, especially 14.4.1 calibration (14 CK_ADC stability, RSTCLB optional), 14.4.2 clock and 14.4.3 ADCON, pp278-279; routine sample time + 12 CK_ADC.",
@@ -70,6 +71,7 @@
         "ctc": "Sections 5.3.1–5.4.3, pp.152–159, define reference prescaling and the reload count, CKOK/CKWARN/error comparison, signed direction and software trim. RCU_ADDCTL selects the independent 48 MHz source and RCU_BDCTL reports the crystal state.",
         "msc": "§27.4.23–33 pp895–902. CTR self-clears; CTSR stops rollover, RTOR controls reset-on-read. Reading the corresponding counter acknowledges the threshold indication even when RTOR is zero.",
         "sdio": "Chapter24 pp654-716, especially CSM/DSM pp659-661, reception pp691-692, DTEND vs CRC-qualified DTBLKEND p712. CLKCTL/CMDCTL/DATACTL need >=3 SDIOCLK+2 PCLK2 between writes. The selected1-bit nominal200kHz SDHC read-only owner never enables DMA, IRQ, CLKPWRSAV or media writes. Section24.6.1 defines pure-I/O reset via CMD52 CCCR.RES (CMD0 alone does not reset I/O); CMD5/CMD3/CMD7 establish the explicit I/O session. Section24.8.14/15 p716 requires32-bit FIFO access and a ceiling word count for nonaligned DATALEN, but does not specify valid byte lanes for a1/2/3-byte tail; these profiles restrict units to full words and powers of two.",
+        "sdio_memory_dma": "Table 10-3, sections 10.4–10.5 and 24.3.5 cover SDIO using DMA1 channel 3, subperipheral 4, four-word bursts with peripheral flow control. The selected one-sector read or write separately verifies DMA FTF, zero DATACNT, DTEND, CRC-qualified DTBLKEND, FIFO withdrawal and CMD13/DAT0 ready state. CHEN readback precedes clearing caller addresses. No NVIC line is enabled.",
         "gpio_banks": "Section 4.3.10 pp.118–119 maps GPIO A through I to AHB1EN bits 0–8; chapter 7 pp.171 ff. defines GPIO modes, pulls, locks and atomic BOP output.",
         "enet_ptp": "Sections 27.3.4–6 pp846–871 and 27.4.34–45 pp902–912. TDES0.FSG qualifies a TX timestamp request and LSG qualifies the completion stamp. A digital fine-update counter needs ENETPTPEN, acknowledged addend update and a fresh initialization before this session publishes its epoch.",
         "exti": "Sections 1.5.3–6 pp.46–48 select the GPIO bank for each external line. Table 6-2 pp.162–164 maps lines 0–4 and the two shared groups; sections 6.4–6.6 pp.165–170 cover interrupt/event masks, independent rising and falling triggers and the write-one-to-clear pending bits.",
@@ -81,7 +83,9 @@
         "pwm_group": "Chapter 18, edge-aligned PWM and UEV transfers, TIMER_CTL0.UPDIS holds the shadow registers on rollover. TIMER_CTL1.MMC selects O3CPRE; PWM1 compare on channel 3 rises at the trigger tick. TIMER_CCHP pp417–418 controls hardware break.",
         "ipa": "Revision 3.5 sections 1.3.2, 11.3–11.6: SRAM0 accessibility, PFCM=00 direct copy and 11 register fill, line offsets in pixels, full transfer and access errors, TST and final TEN/FLLEN/BLLEN idle. Sections 11.4.3–11.4.5 and 11.5 describe RGB565 MSB replication/truncation, PFCM=01 conversion and PFCM=10 blending with independent source alpha modulation and pixel offsets. Sections 11.4.2 and 11.5 describe foreground LUT storage at IPA+0x400, software AHB table access while idle, automatic loader completion and concurrent-access errors; sections 11.4.3 and 11.6 specify L8 lookup and pixel geometry.",
         "spi5_quad": "Sections 21.4.2, 21.5.3 and 21.11.10 pp581,588–590,618, QMOD, QRD and TBE/TRANS direction and release sequence.",
-        "smbus_host": "Sections 20.3.10–20.3.12 and 20.4.1, 20.4.4, 20.4.6, 20.4.7: host role, PEC coverage, fixed PB5 sampling, SCL-low 25 ms, W0C status and target-only second address."
+        "smbus_host": "Sections 20.3.10–20.3.12 and 20.4.1, 20.4.4, 20.4.6, 20.4.7: host role, PEC coverage, fixed PB5 sampling, SCL-low 25 ms, W0C status and target-only second address.",
+        "wwdgt": "GD32F4xx UM3.5 16.2 describes APB1/(4096 x prescaler), irreversible activation, strict window guard, EWIF at 0x40, W0C, watchdog reset on transition to 0x3f, and independently controlled debug hold.",
+        "spi_poll_words": "Master two-line full-duplex, FF16/PSC/CKPL/CKPH/LF, received word then TBE set and TRANS clear before CS release; chapter 21 sections 21.4–21.5 and 21.11."
       }
     },
     "err47x": {
@@ -372,15 +376,19 @@
         ],
         "maintained_modes": [
           "adc:single-shot",
+          "adc:trigger-dma",
           "advanced_pwm:complementary-pwm",
           "block:cf-pio-read",
           "block:sdio-cmd52-poll",
           "block:sdio-cmd53-read-poll",
           "block:sdio-cmd53-write-poll",
+          "block:sdio-mmc-poll",
           "block:sdio-poll",
           "block:sdio-poll-4bit",
           "block:sdio-poll-4bit-write",
           "block:sdio-poll-write",
+          "block:sdio-rx-dma-poll",
+          "block:sdio-tx-dma-poll",
           "can:classic-irq",
           "capture:frames-jpeg",
           "capture:frames-raw",
@@ -392,6 +400,7 @@
           "current_ref:eight-microamp-step",
           "current_ref:microamp-step",
           "dac:direct",
+          "dac:triggered",
           "display:rgb-scanout",
           "encoder:quadrature",
           "entropy:rng-words",
@@ -404,30 +413,39 @@
           "external_bus:sdram-controller",
           "external_bus:sqpi-psram",
           "exti:edge-event",
+          "flash:poll-word",
           "flash:read-only",
           "gpio:input",
           "gpio:output",
           "i2c:poll-messages",
           "i2c:smbus-host-poll",
+          "i2c_target:target-rx-irq",
+          "i2c_target:target-tx-irq",
           "image:polled-compose",
           "image:polled-fill-copy",
           "image:polled-indexed-l8",
           "pwm:fixed-pwm",
           "pwm_group:coherent-pwm",
           "rtc:adopt-retained",
+          "rtc:retained-calendar-alarm",
+          "rtc:retained-calendar-smooth",
+          "spi:dma",
           "spi:multiline-poll",
           "spi:short-poll",
           "timer_capture:edge-capture",
           "uart:dma-tx",
           "uart:irq-byte-event",
           "uart:irq-wire",
+          "uart:rx-dma-idle",
           "usb_device:device-fs",
           "usb_device:device-hs-fs",
           "usb_device:device-hs-ulpi",
           "usb_host:host-fs",
           "usb_host:host-hs-fs",
           "usb_host:host-hs-ulpi",
-          "watchdog:independent"
+          "watchdog:independent",
+          "watchdog:window",
+          "watchdog:window-early-warning"
         ],
         "items": [
           {
@@ -455,7 +473,7 @@
             "handling": "The retained owner never disables or restarts the crystal. Observe a progressing RTC_SS under the independent TIMER1 timeout. Oscillator restart after physical failure belongs to the board owner. The CTC service also adopts the retained running crystal, requires a fresh hardware comparison and stops publishing on loss of reference.",
             "implementation": [
               "soc/gd32/gd32f4xx/drivers/rtc/rtc.c",
-              "soc/gd32/gd32f4xx/system/ctc.c"
+              "soc/gd32/common/ctc/ctc.c"
             ],
             "regressions": [
               "tests/behavior/soc/gd32f4xx/rtc/rtc_test.cpp",
@@ -482,13 +500,15 @@
             "revisions": "NNN",
             "assessment": "external_constraint",
             "condition": "USB VBUS sensing is disabled on PA9 or PB13 and an external source exceeds VDD.",
-            "handling": "USART0 TX shares PA9. Keep the external circuit at or below the live VDD in every power state, including when the board is off. PB13 is unselected. Board inspection and voltage measurements are required. The USBFS bus-powered reference explicitly leaves PA9 isolated from external VBUS for all power states.",
+            "handling": "USART0 TX uses PA9, and the USBFS bus-powered reference requires PA9 isolated from connector VBUS. USBHS ULPI Device and Host use PB13 as D6. The SPI1 master reference drives PB13 as SCK. If external circuitry can drive either pad, including an external clock in slave wiring, it must stay at or below the instantaneous MCU VDD while the corresponding USB VBUS function is disabled. When an external PHY remains powered during MCU power-off, its D6 output and pull-ups must satisfy this limit through power sequencing or isolation. These are board preconditions. Physical qualification remains not_executed.",
             "implementation": [
               "soc/gd32/gd32f4xx/system/system.c",
-              "tests/integration/assemblies/gd32f470_usbfs/board/board.json"
+              "tests/integration/assemblies/gd32f470_usbfs/board/board.json",
+              "tests/integration/assemblies/gd32f470_usbhs/ulpi-board/board.json"
             ],
             "regressions": [
-              "tests/integration/assemblies/gd32f470_usbfs/test_package.py"
+              "tests/integration/assemblies/gd32f470_usbfs/test_package.py",
+              "tests/integration/assemblies/gd32f470_usbhs/test_package.py"
             ]
           },
           {
@@ -542,14 +562,16 @@
             "revisions": "YYY",
             "assessment": "excluded_mode",
             "condition": "DAC noise amplitude plus holding value exceeds 4095.",
-            "handling": "Only direct CPU writes are admitted. The cold owner requires wave, trigger, DMA and underrun-interrupt fields clear, preserves this direct profile, and never adds a noise amplitude. Noise/triangle modes are rejected.",
+            "handling": "The direct and TIMER5 profiles keep the waveform, DMA and underrun interrupt disabled. The cold DAC owner requires all of these fields clear. CPU-staged codes have no noise amplitude or triangle offset.",
             "implementation": [
               "soc/gd32/gd32f4xx/drivers/dac/dac.c",
+              "soc/gd32/gd32f4xx/drivers/dac/dac_timer.c",
               "soc/gd32/gd32f4xx/facts/controllers.json"
             ],
             "regressions": [
               "tests/behavior/soc/gd32f4xx/dac/dac_test.cpp",
-              "tests/integration/assemblies/gd32f4xx_dac/test_package.py"
+              "tests/integration/assemblies/gd32f4xx_dac/test_package.py",
+              "tests/integration/assemblies/gd32f470_dac_trigger/test_package.py"
             ]
           },
           {
@@ -557,8 +579,8 @@
             "title": "Overlapping RTC calibration methods",
             "revisions": "YYY",
             "assessment": "excluded_mode",
-            "condition": "Smooth RTC calibration and reference-clock adjustment are enabled together.",
-            "handling": "Adoption requires no calibration, frequency input or shift. The owner never programs digital calibration.",
+            "condition": "Smooth pulse masking and HRFC.FREQI pulse insertion are enabled together.",
+            "handling": "The explicit smooth profile requires REFEN, coarse calibration, shift, and FREQI disabled. It writes CMSK only. Other retained profiles keep calibration disabled.",
             "implementation": [
               "soc/gd32/gd32f4xx/drivers/rtc/rtc.c"
             ],
@@ -573,7 +595,7 @@
             "revisions": "YY-",
             "assessment": "excluded_mode",
             "condition": "Smooth digital calibration is expected to persist into later windows.",
-            "handling": "Adoption requires no calibration, frequency input or shift. The owner never programs digital calibration.",
+            "handling": "The explicit CMSK-only profile programs one current window after observing SCPF clear. A/B require the caller to reprogram subsequent windows. Retained HRFC never proves continuing trim.",
             "implementation": [
               "soc/gd32/gd32f4xx/drivers/rtc/rtc.c"
             ],
@@ -627,7 +649,8 @@
             "handling": "USART0 admits a reset-state controller, programs asynchronous 8N1 and never requests mute.",
             "implementation": [
               "soc/gd32/common/uart/uart.c",
-              "soc/gd32/gd32f4xx/drivers/uart/dma_tx.c"
+              "soc/gd32/gd32f4xx/drivers/uart/dma_tx.c",
+              "soc/gd32/gd32f4xx/drivers/uart/dma_rx.c"
             ],
             "regressions": [
               "tests/integration/assemblies/gd32f4xx_startup/test_package.py",
@@ -644,7 +667,8 @@
             "handling": "The byte-event interface has no multiprocessor address, mute or idle-frame wakeup operation.",
             "implementation": [
               "soc/gd32/common/uart/uart.c",
-              "soc/gd32/gd32f4xx/drivers/uart/dma_tx.c"
+              "soc/gd32/gd32f4xx/drivers/uart/dma_tx.c",
+              "soc/gd32/gd32f4xx/drivers/uart/dma_rx.c"
             ],
             "regressions": [
               "tests/integration/assemblies/gd32f4xx_startup/test_package.py",
@@ -658,10 +682,11 @@
             "revisions": "YYY",
             "assessment": "excluded_mode",
             "condition": "An enabled idle interrupt observes the flag left by idle-frame wakeup.",
-            "handling": "The receive source is RBNE. Mute wakeup and IDLE interrupts are outside this USART0 mode.",
+            "handling": "IRQ receive uses RBNE. The reviewed RX DMA route uses idle detection during normal receive and does not enter mute or enable mute wakeup.",
             "implementation": [
               "soc/gd32/common/uart/uart.c",
-              "soc/gd32/gd32f4xx/drivers/uart/dma_tx.c"
+              "soc/gd32/gd32f4xx/drivers/uart/dma_tx.c",
+              "soc/gd32/gd32f4xx/drivers/uart/dma_rx.c"
             ],
             "regressions": [
               "tests/integration/assemblies/gd32f4xx_startup/test_package.py",
@@ -675,7 +700,7 @@
             "revisions": "NNN",
             "assessment": "excluded_mode",
             "condition": "The product is F425 or F427 and software tries to configure I2C_FCTL.",
-            "handling": "The GD32F470ZGT6 I2C0 100 kHz polling profile leaves I2C_FCTL at its reset default. F425 and F427 have no selectable I2C0 route. The selected F470 SMBus host also leaves FCTL at reset. PB5 alert is sampled in host mode irrespective of AF selection; the three-line route owns PB5 and polls with error IRQs disabled.",
+            "handling": "The GD32F470ZGT6 I2C0 100 kHz polling profile leaves I2C_FCTL at its reset default. F425 and F427 have no selectable I2C0 route. The selected F470 SMBus host and finite I2C0 target also leave FCTL at reset. PB5 alert is sampled in host mode irrespective of AF selection; the three-line route owns PB5 and polls with error IRQs disabled.",
             "implementation": [
               "soc/gd32/gd32f4xx/facts/controllers.json",
               "soc/gd32/common/i2c/master.c"
@@ -705,7 +730,7 @@
             "revisions": "NN-",
             "assessment": "excluded_mode",
             "condition": "SDIO clock power saving is requested while the bus is idle.",
-            "handling": "SDHC PIO is limited to IRC16 and nominal200kHz with CLKPWRSAV=0, selected1/4-bit, finite1..32blocks and explicit CMD12 for open multiblock streams. Pure SDIO functions remain one-bit. IRQ, DMA, MMC and physical qualification are excluded.",
+            "handling": "SDHC PIO is limited to IRC16 and nominal200kHz with CLKPWRSAV=0, selected1/4-bit, finite1..32blocks and explicit CMD12 for open multiblock streams. Pure SDIO functions and the single-sector directional SDHC DMA profiles remain one-bit with CLKPWRSAV=0. IRQ, MMC and physical qualification are excluded.",
             "implementation": [
               "soc/gd32/gd32f4xx/drivers/sdio/sdio.c",
               "soc/gd32/gd32f4xx/drivers/sdio/sdio_function.c"
@@ -724,7 +749,7 @@
             "revisions": "YYY",
             "assessment": "workaround",
             "condition": "More data arrives following a four- or eight-bit receive while its FIFO still contains data.",
-            "handling": "For negotiated4-bit receive, polling treats STBITE as fatal only before DTEND, per the vendor polling workaround. DTEND, exact byte count, FIFO empty and fresh CRC receipts for every block remain independently required; trailing FIFO words are drained before STOP/readiness. One-bit function profiles retain their stricter errors. No IRQ workaround or physical result is claimed.",
+            "handling": "For negotiated4-bit receive, polling treats STBITE as fatal only before DTEND, per the vendor polling workaround. DTEND, exact byte count, FIFO empty and fresh CRC receipts for every block remain independently required; trailing FIFO words are drained before STOP/readiness. One-bit function and DMA profiles retain their stricter errors. No IRQ workaround or physical result is claimed.",
             "implementation": [
               "soc/gd32/gd32f4xx/drivers/sdio/sdio.c",
               "soc/gd32/gd32f4xx/drivers/sdio/sdio_function.c"
@@ -761,7 +786,7 @@
             "condition": "Three mailboxes are requested in sequence and the lowest-priority transmission is cancelled with TFO enabled.",
             "handling": "FIFO-order transmission is disabled. Identifier-priority mode prevents the three-pending-transmit abort trigger.",
             "implementation": [
-              "soc/gd32/gd32f4xx/drivers/can/can.c",
+              "soc/gd32/common/can/can.c",
               "io/private/bxcan/can_controller.c"
             ],
             "regressions": [
@@ -776,7 +801,7 @@
             "condition": "Mailbox 1 or 2 sends extended ID 0x1FFFFFFF with TFO clear.",
             "handling": "In identifier-priority mode, extended ID 0x1fffffff is admitted only to mailbox 0. When mailbox 0 is occupied, submit returns BUSY.",
             "implementation": [
-              "soc/gd32/gd32f4xx/drivers/can/can.c",
+              "soc/gd32/common/can/can.c",
               "io/private/bxcan/can_controller.c"
             ],
             "regressions": [
@@ -1204,7 +1229,7 @@
             "condition": "Three mailboxes are requested in sequence and the lowest-priority transmission is cancelled with TFO enabled.",
             "handling": "FIFO-order transmission is disabled. Identifier-priority mode prevents the three-pending-transmit abort trigger.",
             "implementation": [
-              "soc/gd32/gd32f4xx/drivers/can/can.c",
+              "soc/gd32/common/can/can.c",
               "io/private/bxcan/can_controller.c"
             ],
             "regressions": [
@@ -1219,7 +1244,7 @@
             "condition": "Mailbox 1 or 2 sends extended ID 0x1FFFFFFF with TFO clear.",
             "handling": "In identifier-priority mode, extended ID 0x1fffffff is admitted only to mailbox 0. When mailbox 0 is occupied, submit returns BUSY.",
             "implementation": [
-              "soc/gd32/gd32f4xx/drivers/can/can.c",
+              "soc/gd32/common/can/can.c",
               "io/private/bxcan/can_controller.c"
             ],
             "regressions": [
@@ -1339,13 +1364,14 @@
           {
             "title": "High-to-low system frequency transition",
             "condition": "A system above 120 MHz is switched directly to a low-frequency source.",
-            "handling": "The clock owner requires undivided IRC16M before touching TIMER1 and never switches an active PLL clock.",
+            "handling": "The exact F407ZGT6 HXTAL8/PLL168 profile confirms AHB /2 and waits more than 20 HCLK cycles before requesting IRC16M. It retains PLL and high-drive if the divider or source does not acknowledge. IRC16M-only configurations never switch a live PLL.",
             "implementation": [
-              "soc/gd32/gd32f4xx/system/system.c"
+              "soc/gd32/gd32f4xx/system/pll_run.c"
             ],
-            "assessment": "excluded_mode",
+            "assessment": "workaround",
             "regressions": [
-              "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"
+              "tests/behavior/soc/gd32f4xx/clock/clock_test.cpp",
+              "tests/integration/assemblies/gd32f407_clock/test_package.py"
             ],
             "section": "2.1.1",
             "revisions": "Y"
@@ -1620,7 +1646,7 @@
             "condition": "Three mailboxes are requested in sequence and the lowest-priority transmission is cancelled with TFO enabled.",
             "handling": "FIFO-order transmission is disabled. Identifier-priority mode prevents the three-pending-transmit abort trigger.",
             "implementation": [
-              "soc/gd32/gd32f4xx/drivers/can/can.c",
+              "soc/gd32/common/can/can.c",
               "io/private/bxcan/can_controller.c"
             ],
             "regressions": [
@@ -1635,7 +1661,7 @@
             "condition": "Mailbox 1 or 2 sends extended ID 0x1FFFFFFF with TFO clear.",
             "handling": "In identifier-priority mode, extended ID 0x1fffffff is admitted only to mailbox 0. When mailbox 0 is occupied, submit returns BUSY.",
             "implementation": [
-              "soc/gd32/gd32f4xx/drivers/can/can.c",
+              "soc/gd32/common/can/can.c",
               "io/private/bxcan/can_controller.c"
             ],
             "regressions": [
@@ -1718,13 +1744,14 @@
     "Table 1-2 uses Y when a limitation has a vendor workaround, N when a limitation has no vendor workaround and -- when it was fixed. Each single dash in a revision string represents one fixed column.",
     "Observe the actual package marking, board loading and clock tolerance. The PA9 and PB13 pad voltages must remain at or below live VDD when their respective USB VBUS function is disabled on F47x/F42x. Verify the Arm 776924 conditions for every final application image.",
     "The reviewed CRC mode has a fixed polynomial and accepts complete 32-bit input words through soc/gd32/common/crc/crc.c. The host register model and known-answer vectors are in tests/behavior/soc/gd32/crc/crc_test.cpp. The vendor errata documents list no separate CRC limitation for these six devices.",
-    "Only GD32F470ZGT6 admits rtc:adopt-retained with an independently commissioned 32768 Hz LXTAL, an exclusive backup domain and BKP0 marker 0x4E585254. The mode is serialized privileged task-only; alarm, calibration, periodic wakeup, bypass, empty-domain provisioning and physical qualification are not implemented.",
+    "Only GD32F470ZGT6 admits rtc:adopt-retained with an independently commissioned 32768 Hz LXTAL, an exclusive backup domain and BKP0 marker 0x4E585254. The modes run on a serialized privileged task. The separate retained-calendar-alarm reference adds Alarm B polling and explicit acknowledgment with no IRQ, wake routing, or calendar setting. The separate retained-calendar-smooth mode programs CMSK pulse masking explicitly in one calibration window. Periodic wakeup, bypass, empty-domain provisioning and physical qualification have independent boundaries.",
     "F470 FWDGT uses TIMER4/CH3 exclusively to measure eight IRC32K rising edges after reload. Early feeds return STATE and do not reload. Software activation or the hardware option is irreversible until reset. DS470 gives no guaranteed oscillator limits. Deep sleep and standby transitions are outside this mode.",
     "The CAN0 classic-irq implementation uses silent internal loopback at the selected IRC16M/APB1 frequency, exact IRQs 19–22 and the complete shared filter block. It admits no physical bus, CAN1, first-in-first-out transmit order, automatic bus-off recovery, or automatic retransmission. No external transceiver qualification was performed.",
     "FreeRTOS software review is limited to the named-board minimal GPIO assembly, reset internal clock, and Cortex-M4F SysTick; the exact scope is in facts/bindings.json. Board scheduling and LED edges have not been measured.",
     "TIMER2_CH0 is an active-high PA6 AF2 fixed-base PWM. Select a board whose external circuitry admits low idle and a push-pull output. The preload erratum limits edge-exact updates. No Liangshan board wiring or physical waveform is qualified.",
     "Direct CPU DAC0 selects only Board-authorized PA4/PA5 and physical outputs0/1. One serialized privileged task owns the full DAC block. u8/u12-right/u12-left are raw digital units; one concurrent store stages an authorized pair. Only the digital10us startup wait and observed register release are implemented; analog voltage, load, settling, accuracy and all physical execution are unqualified. DMA, external/software triggers and waveform modes are not selected.",
-    "USBFS GD32F470ZGT6 software reference: dedicated 25 MHz crystal, 240 MHz AHB, 48 MHz PLLQ, internal FS PIO EP0 only, PA9 isolated. Physical USB attach, bus timing and interoperability await measurement.",
+    "GD32F470ZGT6 dac:triggered admits PA4, buffered 12-bit right-aligned channel 1, TIMER5 updates at a nominal 1 kHz and single-value CPU staging under bare-metal IRC16. The two-tick software withdrawal guard precedes digital idle observation. DMA and waveform timing are outside this profile; physical execution is not assessed.",
+    "USBFS GD32F470ZGT6 software reference: dedicated 25 MHz crystal, 240 MHz AHB, 48 MHz PLLQ, PA9 isolated, internal FS PIO EP0 with optional EP1 bulk pair and optional EP2 interrupt IN for the CDC profile. Physical USB attach, bus timing and interoperability await measurement.",
     "The F470 CTC service requires a previously commissioned running 32768 Hz LXTAL crystal on the named Liangshan board. Its fresh comparison is relative to this reference. Absolute IRC48M accuracy, sample tolerance and USB operation have not been measured.",
     "All six device profiles can select ordinary GPIO input or low-speed push-pull output on reviewed, bonded pads. The package excludes debug, oscillator, boot strap and backup-supply pins and the affected USB VBUS pads. Board reservations and exact GPIO membership still apply.",
     "Edge events on the reviewed ordinary GPIO pads report a coalesced timestamp at IRQ handling. Both-edge events report the sampled level for direction. IRQ and low-power wake are separate selections. Board input thresholds, pulse timing and physical delivery have not been measured.",
@@ -1733,8 +1760,12 @@
     "Image fill and copy use GD32F470ZGT6 SRAM0, internal polling and RGB565/ARGB8888. GD32F450 is outside this route; the GD32F45x/F40x errata Rev1.5 section 2.4.1 reports an extra pixel in register-to-memory fill. Transfer errors may leave a partially modified destination. The separate polled-compose mode adds RGB565/ARGB8888 conversion and two-source straight-alpha blending. The selected indexed L8 mode manually loads and verifies a 256-entry foreground ARGB8888 palette and converts SRAM0 indices into SRAM0 RGB565 or ARGB8888. External RAM, automatic LUT loading, background LUTs and physical bus or display measurements remain unqualified.",
     "SPI5 multiline polling in the F40x/F45x errata review group applies to GD32F450 BGA176 and LQFP144 parts with the complete bonded port G route.",
     "F470 EXMC physical bank1 is a read-only W29N01HVSINA software reference at 0x70000000. The external ready pin and ECC are observed digitally. No media correction, program/erase, simultaneous SDRAM or physical board qualification is claimed. Physical bank3 is PC Card only (RM §25.3.5).",
+    "GD32F470ZGT6 finite I2C0 target follows UM Rev3.5 sections 20.3.5, 20.3.8, 20.4.1 and 20.4.6. PB6/PB7 AF4 are DS Rev2.3 Tables 2-4 and 2-7. Only one 7-bit RX or TX operation is selected in each IRC16 image; no physical peer, pull-up or timing run is recorded.",
     "GD32F470ZGT6 I2C0 SMBus host uses software-verified PEC over hardware SMBus host mode, with polled PB5 alert. Own second address, general call, ARP, automatic PECTRANS and PMBus device commands are unqualified. No physical peer, pull-up or timing run is recorded.",
     "Only GD32F470ZGT6 admits explicit SDv2 SDHC polling memory profiles:1/4-bit read-only or read/write, finite1..32blocks, CMD17/18/24/25 and CMD12. SCR authorizes4-bit; CSD authorizes writing. Any failed write may already modify media although zero blocks are confirmed. IRC16/IRC48M only, nominal200kHz; Board owns supply, pull-ups and removal. MMC, IRQ, DMA, high-speed, arbitrary cards and physical execution remain unqualified.",
-    "The GD32F470ZGT6 bank3 EXMC PC Card software socket uses a powered, debounced SanDisk SDCFJ-128-388 read-only polled CompactFlash reference. The application supplies the ordering identity; runtime checks the CIS vendor/product, ATA CF signature, LBA capability and sector count. No electrical, card hot-swap or physical qualification."
+    "The GD32F470ZGT6 bank3 EXMC PC Card software socket uses a powered, debounced SanDisk SDCFJ-128-388 read-only polled CompactFlash reference. The application supplies the ordering identity; runtime checks the CIS vendor/product, ATA CF signature, LBA capability and sector count. No electrical, card hot-swap or physical qualification.",
+    "GD32F470ZGT6 WWDGT uses the declared fixed APB1 profile. The selected software leaves RCU_APB1SPEN.WWDGTSPEN unchanged. The system stop entry rejects a held watchdog APB1 gate. Debug-hold selection is read back, while runtime timing bounds and sleep/debug intervals have no physical qualification. Early warning is an optional IRQ0 RAM receipt; the handler never reloads the counter. Reset evidence is sampled separately before constructors.",
+    "The GD32F470ZGT6 software reference uses EXMC region2 NE2, PD11/A16 and a 16-bit ILI9341 8080-I bus at 16 MHz. Different read/write timing has digital software evidence; the reference has no named PCB, optical results or measured electrical timings.",
+    "GD32F470ZGT6 SPI0 finite DMA software reference uses PA5/PA6/PA7 AF5, PA4 CS, mode 0 MSB-first, 8-bit full duplex, 1 MHz nominal IRQ-backed DMA1 channel 0 RX and channel 5 TX, selector 3. Admitted buffers and requests occupy the exact primary SRAM. DMA terminal flags, counts, channel disable, wire idle and CS are independently checked. Physical timing and throughput remain not assessed."
   ]
 }

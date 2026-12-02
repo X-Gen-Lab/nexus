@@ -124,8 +124,13 @@ def validate_selection(selection, route, provider, ram_size, *, clock=None,
         from tools.configure import dac
         dac.validate_selection(selection, route, provider)
     elif kind == "watchdog":
-        if selection["mode"] != "window" and "window_ticks" in selection:
+        if selection["mode"] not in {"window", "window-early-warning"} and "window_ticks" in selection:
             fail("window_ticks requires the window watchdog mode")
+        if selection["mode"] == "window-early-warning":
+            if "irq_priority" not in selection or selection.get("calls_os", False):
+                fail("Window watchdog warning requires an explicit non-OS IRQ priority")
+        elif {"irq_priority", "calls_os"} & selection.keys():
+            fail("Polling watchdog has no IRQ options")
     elif kind == "i2c":
         from tools.configure import i2c_timing_selection
         i2c_timing_selection.validate_selection(selection, provider)

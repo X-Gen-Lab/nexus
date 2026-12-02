@@ -6,11 +6,14 @@ set(gd_dac_spl "${gd_dac_sdk}/GD32F4xx_standard_peripheral")
 nexus_google_test(gd32f4xx_dac_test
     SOURCES "${CMAKE_CURRENT_LIST_DIR}/dac_test.cpp"
         "${gd_dac_soc}/drivers/dac/dac.c"
+        "${gd_dac_soc}/drivers/dac/dac_timer.c"
+        "${gd_dac_spl}/Source/gd32f4xx_timer.c"
         "${gd_dac_spl}/Source/gd32f4xx_dac.c"
         "${gd_dac_spl}/Source/gd32f4xx_gpio.c"
         "${gd_dac_spl}/Source/gd32f4xx_rcu.c"
     LIBRARIES Nexus::IODAC Nexus::Arch
     INCLUDES "${gd_dac_soc}/drivers/dac" "${gd_dac_soc}/private"
+        "${NEXUS_SOURCE_DIR}/io/private"
 )
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")
 nexus_use_cmsis_core(gd32f4xx_dac_test)
@@ -31,6 +34,7 @@ target_link_options(gd32f4xx_dac_test PRIVATE -Wl,--gc-sections)
 # The unchanged supplier targets ILP32; its host-only mask operations are LP64.
 set_property(
     SOURCE
+        "${gd_dac_spl}/Source/gd32f4xx_timer.c"
         "${gd_dac_spl}/Source/gd32f4xx_dac.c"
         "${gd_dac_spl}/Source/gd32f4xx_gpio.c"
         "${gd_dac_spl}/Source/gd32f4xx_rcu.c"

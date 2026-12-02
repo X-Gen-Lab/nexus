@@ -106,6 +106,7 @@ if("exti" IN_LIST NEXUS_SELECTED_KINDS)
     )
 endif()
 set(gd_uart_selected 0)
+set(gd_uart_rx_only FALSE)
 set(gd_dma1_selected 0)
 if("capture" IN_LIST NEXUS_SELECTED_KINDS)
     set(gd_dma1_selected 1)
@@ -120,6 +121,15 @@ if("capture" IN_LIST NEXUS_SELECTED_KINDS)
     endif()
 endif()
 nexus_controller_modes(gd_uart_modes uart)
+if("rx-dma-idle" IN_LIST gd_uart_modes)
+    set(gd_dma1_selected 1)
+    set(gd_uart_rx_only TRUE)
+    list(APPEND gd_sources "${gd_engine}/drivers/uart/dma_rx.c")
+    list(
+        APPEND gd_vendor_sources
+        "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_dma.c"
+    )
+endif()
 if("dma-tx" IN_LIST gd_uart_modes)
     set(gd_dma1_selected 1)
     list(APPEND gd_sources "${gd_engine}/drivers/uart/dma_tx.c")
@@ -134,7 +144,9 @@ endif()
 if("uart" IN_LIST NEXUS_SELECTED_KINDS)
     set(gd_uart_selected 1)
     list(APPEND gd_gpio_ports GPIOA)
-    list(APPEND gd_sources "${gd_engine}/../common/uart/uart.c")
+    if(NOT gd_uart_rx_only)
+        list(APPEND gd_sources "${gd_engine}/../common/uart/uart.c")
+    endif()
     list(
         APPEND gd_vendor_sources
         "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_usart.c"
@@ -156,15 +168,26 @@ if("display" IN_LIST NEXUS_SELECTED_KINDS)
         "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_tli.c"
     )
 endif()
+set(gd_exmc_uses_syscfg FALSE)
 if("external_bus" IN_LIST NEXUS_SELECTED_KINDS)
+    set(gd_exmc_uses_syscfg TRUE)
     list(APPEND gd_gpio_ports GPIOD)
     nexus_controller_modes(gd_exmc_modes external_bus)
+    nexus_controller_names(gd_exmc_names external_bus)
     if("sdram-controller" IN_LIST gd_exmc_modes)
         list(APPEND gd_gpio_ports GPIOC GPIOE GPIOF GPIOG)
         list(APPEND gd_sources "${gd_engine}/drivers/exmc/sdram.c")
     elseif("external-memory" IN_LIST gd_exmc_modes)
         list(APPEND gd_gpio_ports GPIOE GPIOG)
         list(APPEND gd_sources "${gd_engine}/drivers/exmc/nand.c")
+    elseif("EXMC_LCD" IN_LIST gd_exmc_names)
+        list(APPEND gd_gpio_ports GPIOE GPIOG)
+        list(
+            APPEND gd_sources
+            "${gd_engine}/drivers/exmc/exmc.c"
+            "${gd_engine}/drivers/exmc/lcd8080.c"
+        )
+        set(gd_exmc_lcd ON)
     elseif("sqpi-psram" IN_LIST gd_exmc_modes)
         list(APPEND gd_sources "${gd_engine}/drivers/exmc/sqpi.c")
     else()
@@ -177,6 +200,11 @@ if("external_bus" IN_LIST NEXUS_SELECTED_KINDS)
     )
 endif()
 if("adc" IN_LIST NEXUS_SELECTED_KINDS)
+    nexus_controller_modes(gd_adc_modes adc)
+    if("trigger-dma" IN_LIST gd_adc_modes)
+        set(gd_dma1_selected 1)
+        list(APPEND gd_sources "${gd_engine}/drivers/adc/finite.c")
+    endif()
     list(
         APPEND gd_sources
         "${gd_engine}/drivers/adc/adc.c"
@@ -195,7 +223,7 @@ if("rtc" IN_LIST NEXUS_SELECTED_KINDS)
         "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_pmu.c"
     )
 endif()
-if("watchdog" IN_LIST NEXUS_SELECTED_KINDS)
+if("watchdog/FWDGT/independent" IN_LIST NEXUS_SELECTED_CONTROLLERS)
     list(APPEND gd_sources "${gd_engine}/drivers/watchdog/watchdog.c")
     list(
         APPEND gd_vendor_sources
@@ -204,11 +232,8 @@ if("watchdog" IN_LIST NEXUS_SELECTED_KINDS)
 endif()
 if("can" IN_LIST NEXUS_SELECTED_KINDS)
     set(gd_bxcan "${NEXUS_SOURCE_DIR}/io/private/bxcan")
-    list(
-        APPEND gd_sources
-        "${gd_engine}/drivers/can/can.c"
-        "${gd_bxcan}/can_controller.c"
-    )
+    set(gd_can "${gd_engine}/../common/can")
+    list(APPEND gd_sources "${gd_can}/can.c" "${gd_bxcan}/can_controller.c")
 endif()
 if("current_ref" IN_LIST NEXUS_SELECTED_KINDS)
     list(APPEND gd_gpio_ports GPIOB)
@@ -221,6 +246,13 @@ endif()
 if("dac" IN_LIST NEXUS_SELECTED_KINDS)
     list(APPEND gd_gpio_ports GPIOA)
     list(APPEND gd_sources "${gd_engine}/drivers/dac/dac.c")
+    nexus_controller_modes(gd_dac_modes dac)
+    if("triggered" IN_LIST gd_dac_modes)
+        if(NOT NEXUS_BACKEND STREQUAL "baremetal")
+            message(FATAL_ERROR "DAC0 TIMER5 reference requires bare metal")
+        endif()
+        list(APPEND gd_sources "${gd_engine}/drivers/dac/dac_timer.c")
+    endif()
     list(
         APPEND gd_vendor_sources
         "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_dac.c"
@@ -229,6 +261,7 @@ endif()
 if("block" IN_LIST NEXUS_SELECTED_KINDS)
     nexus_controller_modes(gd_block_modes block)
     if("cf-pio-read" IN_LIST gd_block_modes)
+        set(gd_exmc_uses_syscfg TRUE)
         list(APPEND gd_gpio_ports GPIOD GPIOE GPIOF GPIOG)
         list(APPEND gd_sources "${gd_engine}/drivers/pccard/pccard.c")
         list(
@@ -244,6 +277,17 @@ if("block" IN_LIST NEXUS_SELECTED_KINDS)
             APPEND gd_vendor_sources
             "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_sdio.c"
         )
+        if(
+            "sdio-rx-dma-poll" IN_LIST gd_block_modes
+            OR "sdio-tx-dma-poll" IN_LIST gd_block_modes
+        )
+            set(gd_dma1_selected 1)
+            list(APPEND gd_sources "${gd_engine}/drivers/sdio/sdio_dma.c")
+            list(
+                APPEND gd_vendor_sources
+                "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_dma.c"
+            )
+        endif()
         if(
             "sdio-cmd52-poll" IN_LIST gd_block_modes
             OR "sdio-cmd53-read-poll" IN_LIST gd_block_modes
@@ -270,6 +314,20 @@ if("crc" IN_LIST NEXUS_SELECTED_KINDS)
 endif()
 if("flash" IN_LIST NEXUS_SELECTED_KINDS)
     list(APPEND gd_sources "${gd_engine}/drivers/flash/flash.c")
+    nexus_controller_modes(gd_flash_modes flash)
+    if("poll-word" IN_LIST gd_flash_modes)
+        if(NOT NEXUS_BACKEND STREQUAL "baremetal")
+            message(
+                FATAL_ERROR
+                "Selected FMC Flash data mode requires bare metal"
+            )
+        endif()
+        list(APPEND gd_sources "${gd_engine}/drivers/flash/data.c")
+        list(
+            APPEND gd_vendor_sources
+            "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_fmc.c"
+        )
+    endif()
 endif()
 if("image" IN_LIST NEXUS_SELECTED_KINDS)
     list(APPEND gd_sources "${gd_engine}/drivers/ipa/ipa.c")
@@ -296,7 +354,10 @@ if("entropy" IN_LIST NEXUS_SELECTED_KINDS)
         "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_trng.c"
     )
 endif()
-if("i2c" IN_LIST NEXUS_SELECTED_KINDS)
+if(
+    "i2c" IN_LIST NEXUS_SELECTED_KINDS
+    OR "i2c_target" IN_LIST NEXUS_SELECTED_KINDS
+)
     list(APPEND gd_gpio_ports GPIOB)
     set(gd_i2c "${NEXUS_SOURCE_DIR}/soc/gd32/common/i2c")
     list(
@@ -309,15 +370,50 @@ if("i2c" IN_LIST NEXUS_SELECTED_KINDS)
         "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_i2c.c"
     )
 endif()
+if("i2c_target" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_sources "${gd_engine}/drivers/i2c/target.c")
+endif()
 if("pwm" IN_LIST NEXUS_SELECTED_KINDS)
     list(APPEND gd_gpio_ports GPIOA)
     list(APPEND gd_sources "${gd_engine}/drivers/pwm/pwm.c")
 endif()
 if("spi" IN_LIST NEXUS_SELECTED_KINDS)
     nexus_controller_modes(gd_spi_modes spi)
-    if("short-poll" IN_LIST gd_spi_modes)
-        list(APPEND gd_gpio_ports GPIOA)
-        list(APPEND gd_sources "${gd_engine}/drivers/spi/spi.c")
+    if("short-poll" IN_LIST gd_spi_modes OR "dma" IN_LIST gd_spi_modes)
+        list(
+            APPEND gd_sources
+            "${gd_engine}/../common/spi_words/gd_spi_core_ops.c"
+        )
+        list(APPEND gd_vendor_includes "${gd_engine}/../common/spi_words")
+        nexus_controller_names(gd_spi_ports spi)
+        nexus_controller_pad_banks(gd_short_ports spi)
+        list(APPEND gd_gpio_ports ${gd_short_ports})
+        if(
+            "dma" IN_LIST gd_spi_modes
+            OR "SPI1" IN_LIST gd_spi_ports
+            OR "spi-transaction" IN_LIST NEXUS_SELECTED_DEVICE_DRIVERS
+        )
+            set(gd_spi_word_owner TRUE)
+            list(
+                APPEND gd_sources
+                "${gd_engine}/drivers/spi/pads.c"
+                "${gd_engine}/../common/spi_words/spi.c"
+            )
+            list(APPEND gd_vendor_includes "${gd_engine}/drivers/spi")
+        else()
+            list(APPEND gd_sources "${gd_engine}/drivers/spi/spi.c")
+        endif()
+    endif()
+    if("dma" IN_LIST gd_spi_modes)
+        if(NOT NEXUS_BACKEND STREQUAL "baremetal")
+            message(FATAL_ERROR "GD32F470 SPI0 DMA requires bare metal")
+        endif()
+        set(gd_dma1_selected 1)
+        list(APPEND gd_sources "${gd_engine}/drivers/spi/dma.c")
+        list(
+            APPEND gd_vendor_sources
+            "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_dma.c"
+        )
     endif()
     if("multiline-poll" IN_LIST gd_spi_modes)
         nexus_controller_pad_banks(gd_quad_ports spi)
@@ -352,6 +448,29 @@ target_compile_definitions(${gd_target}_spl PRIVATE ${gd_define})
 nexus_use_cmsis_core(${gd_target}_spl)
 if(gd_sources)
     add_library(${gd_target} STATIC ${gd_sources})
+    if(gd_exmc_lcd)
+        target_compile_definitions(${gd_target} PRIVATE NX_GD_EXMC_LCD_8080=1)
+    endif()
+    if("poll-word" IN_LIST gd_flash_modes)
+        set(pulse_check
+            "${NEXUS_SOURCE_DIR}/cmake/platform/VerifySramPulse.cmake"
+        )
+        set_property(
+            TARGET ${gd_target}
+            APPEND
+            PROPERTY LINK_DEPENDS "${pulse_check}"
+        )
+        add_custom_command(
+            TARGET ${gd_target}
+            POST_BUILD
+            COMMAND
+                "${CMAKE_COMMAND}" "-DNM=${CMAKE_NM}"
+                "-DOBJDUMP=${CMAKE_OBJDUMP}"
+                "-DARCHIVE=$<TARGET_FILE:${gd_target}>"
+                "-DNEXUS_FMC_SECTION=gd470_fmc_kernel" -P "${pulse_check}"
+            VERBATIM
+        )
+    endif()
     target_link_libraries(
         ${gd_target}
         PUBLIC Nexus::IO Nexus::Arch
@@ -441,16 +560,37 @@ if(
     NEXUS_SELECTED_CLOCK_PROFILE STREQUAL "hxtal25-pll240"
     OR NEXUS_SELECTED_CLOCK_PROFILE STREQUAL "hxtal25-pll240-rgb32"
 )
-    list(APPEND gd_system_sources "${gd_engine}/system/pll240.c")
+    list(APPEND gd_system_sources "${gd_engine}/system/pll_run.c")
     target_compile_definitions(
         ${gd_target}_startup_usage
         INTERFACE NX_GD32_PLL240=1
+    )
+endif()
+if(NEXUS_SELECTED_CLOCK_PROFILE STREQUAL "hxtal8-pll168")
+    list(APPEND gd_system_sources "${gd_engine}/system/pll_run.c")
+    target_compile_definitions(
+        ${gd_target}_startup_usage
+        INTERFACE NX_GD32_PLL168=1
+    )
+endif()
+if(gd_spi_word_owner)
+    target_compile_definitions(${gd_target} PRIVATE NX_GD_SPI_WORD_OWNER=1)
+    target_compile_definitions(
+        ${gd_target}_startup_usage
+        INTERFACE NX_GD_SPI_WORD_OWNER=1
     )
 endif()
 target_include_directories(
     ${gd_target}_startup_usage
     INTERFACE "${gd_private}" "${gd_engine}"
 )
+if(gd_uart_rx_only)
+    target_compile_definitions(
+        ${gd_target}_startup_usage
+        INTERFACE NX_GD32_UART_RX_ONLY=1
+    )
+    target_link_libraries(${gd_target} PRIVATE Nexus::IOUARTStream Nexus::IODMA)
+endif()
 target_include_directories(
     ${gd_target}_startup_usage
     SYSTEM
@@ -459,11 +599,11 @@ target_include_directories(
 if("can" IN_LIST NEXUS_SELECTED_KINDS)
     target_include_directories(
         ${gd_target}
-        PRIVATE "${gd_bxcan}" "${NEXUS_SOURCE_DIR}/io/private"
+        PRIVATE "${gd_can}" "${gd_bxcan}" "${NEXUS_SOURCE_DIR}/io/private"
     )
     target_include_directories(
         ${gd_target}_startup_usage
-        INTERFACE "${gd_bxcan}" "${NEXUS_SOURCE_DIR}/io/private"
+        INTERFACE "${gd_can}" "${gd_bxcan}" "${NEXUS_SOURCE_DIR}/io/private"
     )
 endif()
 if("crc" IN_LIST NEXUS_SELECTED_KINDS)
@@ -490,6 +630,9 @@ if("entropy" IN_LIST NEXUS_SELECTED_KINDS)
     )
 endif()
 if(gd_i2c)
+    if("i2c_target/I2C0/target-tx-irq" IN_LIST NEXUS_SELECTED_CONTROLLERS)
+        target_compile_definitions(${gd_target} PRIVATE NX_GD32_I2C_TARGET_TX=1)
+    endif()
     if("i2c/I2C0/smbus-host-poll" IN_LIST NEXUS_SELECTED_CONTROLLERS)
         include("${gd_i2c}/host.cmake")
         nexus_gd32_smbus_host(${gd_target})
@@ -591,6 +734,27 @@ if("exti" IN_LIST NEXUS_SELECTED_KINDS)
         INTERFACE "${gd_engine}" "${NEXUS_SOURCE_DIR}/io/private"
     )
 endif()
+# A single driver keeps its own lease. Composed users share the platform lease.
+set(gd_syscfg_users)
+if(gd_exmc_uses_syscfg)
+    list(APPEND gd_syscfg_users exmc)
+endif()
+if("exti" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd_syscfg_users exti)
+endif()
+if(
+    "eth" IN_LIST NEXUS_SELECTED_KINDS
+    OR "eth_frames" IN_LIST NEXUS_SELECTED_KINDS
+)
+    list(APPEND gd_syscfg_users enet)
+endif()
+list(LENGTH gd_syscfg_users gd_syscfg_user_count)
+if(gd_syscfg_user_count GREATER 1)
+    target_compile_definitions(
+        ${gd_target}_startup_usage
+        INTERFACE NX_GD32_SHARED_SYSCFG=1
+    )
+endif()
 nexus_use_cmsis_core(${gd_target}_startup_usage)
 target_compile_definitions(
     ${gd_target}_startup_usage
@@ -607,6 +771,24 @@ set_target_properties(
         NEXUS_STARTUP_SOURCES "${gd_startup};${gd_system_sources}"
 )
 
+if(
+    "watchdog/WWDGT/window" IN_LIST NEXUS_SELECTED_CONTROLLERS
+    OR "watchdog/WWDGT/window-early-warning" IN_LIST NEXUS_SELECTED_CONTROLLERS
+)
+    set(gd_wwdgt "${gd_engine}/../common/wwdgt")
+    target_sources(${gd_target} PRIVATE "${gd_wwdgt}/window.c")
+    target_sources(
+        ${gd_target}_spl
+        PRIVATE "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_wwdgt.c"
+    )
+    target_include_directories(${gd_target} PRIVATE "${gd_wwdgt}")
+    target_include_directories(
+        ${gd_target}_startup_usage
+        INTERFACE "${gd_wwdgt}"
+    )
+    include("${gd_wwdgt}/warning.cmake")
+    nexus_gd_window_warning(${gd_target})
+endif()
 if("watchdog" IN_LIST NEXUS_SELECTED_KINDS)
     target_include_directories(
         ${gd_target}_startup_usage
@@ -645,4 +827,14 @@ if("image" IN_LIST NEXUS_SELECTED_KINDS)
         add_library(Nexus::GD32IpaL8 ALIAS nexus_gd32_ipa_l8)
     endif()
     target_link_libraries(${gd_target} PRIVATE Nexus::IOImage)
+endif()
+
+if("sdio-mmc-poll" IN_LIST gd_block_modes)
+    target_compile_definitions(${gd_target} PRIVATE NX_GD32_SDIO_MMC=1)
+endif()
+if("rtc/RTC/retained-calendar-smooth" IN_LIST NEXUS_SELECTED_CONTROLLERS)
+    target_compile_definitions(${gd_target} PRIVATE NX_GD470_RTC_SMOOTH=1)
+endif()
+if("rtc/RTC/retained-calendar-alarm" IN_LIST NEXUS_SELECTED_CONTROLLERS)
+    target_compile_definitions(${gd_target} PRIVATE NX_GD470_RTC_ALARM_B=1)
 endif()

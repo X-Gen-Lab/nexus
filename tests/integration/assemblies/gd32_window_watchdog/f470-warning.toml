@@ -1,0 +1,17 @@
+schema = 2
+board_package = "f470-board"
+backend = "baremetal"
+clock = "irc16"
+optimization = "Os"
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 24576
+static_ram_limit_bytes = 6144
+[watchdog.window]
+binding = "window"
+mode = "window-early-warning"
+window_ticks = 3
+[watchdog.window.irq]
+priority = 5
+calls_os = false

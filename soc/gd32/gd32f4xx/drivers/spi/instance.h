@@ -6,6 +6,9 @@
 #ifndef NX_GD32_SPI_INSTANCE_H
 #define NX_GD32_SPI_INSTANCE_H
 #include "gd32f4xx_spi.h"
+#if defined(NX_GD_SPI_WORD_OWNER)
+#include "gd_spi.h"
+#else
 #include "nexus/io/spi.h"
 #ifdef __cplusplus
 extern "C" {
@@ -44,4 +47,5 @@ nx_result_t nx_gd32_spi_close(nx_gd32_spi_t* port);
 #ifdef __cplusplus
 }
 #endif
+#endif /* Selected word owner */
 #endif

@@ -244,6 +244,17 @@ nx_result_t nx_rtc_port_wake_route(const nx_rtc_port_t* port, uint32_t events) {
                ? NX_ERROR_UNSUPPORTED
                : ops->wake_route(port->context, events);
 }
+/** \brief Dispatch a raw coherent hardware counter without time conversion. */
+nx_result_t nx_rtc_port_counter_read(const nx_rtc_port_t* port,
+                                     uint32_t* ticks) {
+    if (!aux_argument(port, ticks, sizeof(*ticks), _Alignof(uint32_t)))
+        return NX_ERROR_INVALID;
+    const nx_rtc_aux_ops_t* ops = auxiliary(port);
+    return ops == NULL || ops->counter_read == NULL
+               ? NX_ERROR_UNSUPPORTED
+               : ops->counter_read(port->context, ticks);
+}
+
 /** \brief Protect the output before observing one hardware backup word. */
 nx_result_t nx_rtc_port_backup_read(const nx_rtc_port_t* port, uint8_t index,
                                     uint32_t* value) {

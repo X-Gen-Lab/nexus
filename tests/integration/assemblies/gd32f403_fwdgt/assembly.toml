@@ -1,0 +1,18 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc8"
+optimization = "Os"
+
+[hardware]
+watchdog_supply = "vdd-vdda-3300"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 24576
+static_ram_limit_bytes = 6144
+
+[watchdog.supervisor]
+binding = "supervisor"
+mode = "independent"

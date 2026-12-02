@@ -95,7 +95,10 @@ class BxCanPolicy:
 def domain_topology(soc):
     """One authored filter domain; this bxCAN contract has at most two owners."""
     facts = soc.get("can_domain")
-    fields(facts, {"primary", "controllers", "filter_banks"}, "domain facts")
+    fields(facts, {"primary", "controllers", "filter_banks"}, "domain facts",
+           {"exclusive_owner"})
+    if type(facts.get("exclusive_owner", False)) is not bool:
+        fail("CAN exclusive-owner domain flag must be boolean")
     names = tuple(sequence(facts["controllers"], "CAN domain controllers"))
     if (not 1 <= len(names) <= 2 or any(not isinstance(name, str) for name in names)
             or len(set(names)) != len(names)):
@@ -129,6 +132,11 @@ def resolve_domain(authored, selected, soc, provider, claim, claims):
     split = integer(authored["split"], 0, bank_count, "CAN filter split")
     if len(owners) == 1 and split != bank_count:
         fail("CAN single-owner filter split must include the complete bank domain")
+    if soc["can_domain"].get("exclusive_owner", False):
+        selected_owner = next(iter(ports.values()))["controller"]
+        expected = bank_count if selected_owner == owners[0] else 0
+        if len(ports) != 1 or selected_owner not in owners or split != expected:
+            fail("CAN exclusive single-owner filter split must assign all banks to the selected controller")
     filters = sequence(authored["filters"], "CAN filters")
     if len(filters) > soc["can_domain"]["filter_banks"]:
         fail("CAN filter plan exceeds the physical bank domain")

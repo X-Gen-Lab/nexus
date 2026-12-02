@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "gd32f407zgt6-8mhz-clock-reference",
+  "soc": "GD32F407ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F407xx Datasheet Rev3.1, Fig 2-7 and Table 4-21",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 8000000,
+    "hse_bypass": false
+  },
+  "bindings": [],
+  "reserved_resources": ["PA13", "PA14"],
+  "backend_support": ["baremetal"],
+  "unknowns": ["Physical execution not assessed"],
+  "provenance": []
+}

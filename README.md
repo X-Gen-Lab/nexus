@@ -56,7 +56,7 @@ python tools/dev/dev.py build --preset stm32-qiming-baremetal --parallel 4
 
 ## 支持和维护
 
-生产 SoC 包包含 STM32F4 和 STM32F1，按精确料号、Board、模式和后端核对
+按精确料号、板卡、模式和后端核对生产 SoC 的
 [支持范围](docs/reference/platforms/support.md)。厂商库中存在某模块不代表该模式已完成
 接入。`tests/support/native/` 是显式主机测试模型，不能建立硬件能力或物理资格。
 

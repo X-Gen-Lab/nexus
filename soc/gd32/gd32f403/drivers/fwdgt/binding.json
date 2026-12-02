@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "watchdog",
+      "mode": "independent",
+      "implementation": "watchdog",
+      "headers": ["drivers/fwdgt/fwdgt.h"],
+      "controllers": ["FWDGT"],
+      "static_recipe": {
+        "state_type": "nx_gd403_fwdgt_t",
+        "ops": "nx_gd403_fwdgt_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd403_fwdgt_prepare",
+            "args": [{"ref": "port", "as": "address"}]
+          },
+          "close": [{
+            "function": "nx_gd403_fwdgt_close",
+            "args": [{"ref": "port", "as": "address"}]
+          }]
+        },
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

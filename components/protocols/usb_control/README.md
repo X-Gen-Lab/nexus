@@ -61,3 +61,13 @@ Host 退出后观察实际放电，再允许等待外部 VBUS 并启动 Device�
 调用者在同一特权 task 执行 request／service，继续推进所选 transport 自己的 service，
 并在清理完成前保留 config 和 context。控制器 factory、描述符、class 分派、实际开关
 连接及故障策略仍各有明确 owner；该机制不建立任何 PCB 或物理 OTG 资格。
+
+## 只读 Mass Storage
+
+`Nexus::USBMSC` 的调用者维持一个已激活且处于 READY 的 512 字节块设备会话，提供
+一个对齐的扇区缓冲区。组件通过选定的 64 字节全速 EP1 IN、OUT 处理单 LUN BOT。EP0 描述符、
+SET_CONFIGURATION、类 Reset 和端点启停由调用方接线。每次 READ(10) 逐扇区
+读取，USB ACK 后推进偏移和剩余长度。数据或状态传输出现歧义时，需要执行 BOT Reset
+Recovery。应用在停机前持续提供控制器服务，直到
+`nx_usb_msc_quiesce()` 证明包与扇区缓冲区已结清。F470 软件参考覆盖 RAM
+块设备、拒绝写入、错误状态和 USB Reset Recovery。

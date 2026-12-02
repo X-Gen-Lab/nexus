@@ -170,8 +170,11 @@ class DomainBridge:
         kind = route["kind"]
         paths = tuple(common.route_dma(route, mode))
         traits = common.mode_traits(kind, mode)
+        has_declared_block_dma = (kind == "block" and self.DMA_TRANSFERS is not None
+                                  and route["controller"] in self.DMA_TRANSFERS)
         expected_count = (int(traits.tx_dma) + int(traits.rx_dma)
-                          if kind in {"uart", "spi", "i2c"} else None)
+                          if kind in {"uart", "spi", "i2c"} or has_declared_block_dma
+                          else None)
         if expected_count is not None and len(paths) != expected_count:
             common.fail("DMA route must provide exactly its selected directions")
         physical = []
@@ -194,6 +197,8 @@ class DomainBridge:
             policy = (domains.SAI if domains.SAI is not None and
                       domains.SAI.handles(route["controller"]) else domains.CAPTURE_AUDIO)
             expected = policy.dma_paths(route, mode) if policy is not None else None
+        elif kind == "adc" and self.DMA_TRANSFERS and route["controller"] in self.DMA_TRANSFERS:
+            expected = (self.DMA_TRANSFERS[route["controller"]].get("rx"),)
         elif kind == "timer_sequence":
             expected = (domains.WAVEFORM.dma_paths(route, mode)
                         if domains.WAVEFORM is not None else None)

@@ -759,6 +759,220 @@
       "io_domains": [
         "external_bus"
       ]
+    },
+    {
+      "kind": "external_bus",
+      "mode": "async16",
+      "controllers": [
+        "EXMC_LCD"
+      ],
+      "implementation": "lcd8080",
+      "headers": [
+        "drivers/exmc/lcd8080.h"
+      ],
+      "profiles": {
+        "runtime": {
+          "state_type": "nx_gd_exmc_t",
+          "ops": "nx_gd_exmc_ops",
+          "declarations": [
+            {
+              "role": "exmc_pins",
+              "type": "nx_gd_exmc_pin_t",
+              "const": true,
+              "count": {
+                "length": "selected.constants.external_bus.pins",
+                "limit": 64
+              },
+              "value": {
+                "map": {
+                  "source": "selected.constants.external_bus.pins",
+                  "limit": 64,
+                  "value": {
+                    "record": [
+                      [
+                        "registers",
+                        {
+                          "source": "entry.pad.registers",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "pin",
+                        {
+                          "source": "entry.pad.number"
+                        }
+                      ]
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "role": "exmc_config",
+              "type": "nx_gd_lcd_config_t",
+              "const": true,
+              "value": {
+                "record": [
+                  [
+                    "bank",
+                    {
+                      "record": [
+                        [
+                          "pins",
+                          {
+                            "ref": "exmc_pins",
+                            "as": "symbol"
+                          }
+                        ],
+                        [
+                          "pin_count",
+                          {
+                            "length": "selected.constants.external_bus.pins",
+                            "limit": 64
+                          }
+                        ],
+                        [
+                          "address",
+                          {
+                            "source": "selected_children.0.options.command_address"
+                          }
+                        ],
+                        [
+                          "bytes",
+                          131074
+                        ],
+                        [
+                          "timing",
+                          {
+                            "record": [
+                              [
+                                "address_setup",
+                                {
+                                  "source": "selected_children.0.options.read_timing.address_setup"
+                                }
+                              ],
+                              [
+                                "address_hold",
+                                {
+                                  "source": "selected_children.0.options.read_timing.address_hold"
+                                }
+                              ],
+                              [
+                                "data_setup",
+                                {
+                                  "source": "selected_children.0.options.read_timing.data_setup"
+                                }
+                              ],
+                              [
+                                "bus_turn",
+                                {
+                                  "source": "selected_children.0.options.read_timing.bus_turn"
+                                }
+                              ]
+                            ]
+                          }
+                        ]
+                      ]
+                    }
+                  ],
+                  [
+                    "data_address",
+                    {
+                      "source": "selected_children.0.options.data_address"
+                    }
+                  ],
+                  [
+                    "write",
+                    {
+                      "record": [
+                        [
+                          "address_setup",
+                          {
+                            "source": "selected_children.0.options.write_timing.address_setup"
+                          }
+                        ],
+                        [
+                          "address_hold",
+                          {
+                            "source": "selected_children.0.options.write_timing.address_hold"
+                          }
+                        ],
+                        [
+                          "data_setup",
+                          {
+                            "source": "selected_children.0.options.write_timing.data_setup"
+                          }
+                        ],
+                        [
+                          "bus_turn",
+                          {
+                            "source": "selected_children.0.options.write_timing.bus_turn"
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                ]
+              }
+            }
+          ],
+          "child_groups": {
+            "limit": 1,
+            "bindings": "selected.constants.external_bus.endpoints",
+            "cases": {
+              "parallel16-endpoint": {
+                "parents": {
+                  "parent_port": "port"
+                },
+                "calls": {
+                  "prepare": [],
+                  "close": []
+                },
+                "face": {
+                  "type": "nx_parallel16_endpoint_t",
+                  "ops": "nx_gd_lcd_ops",
+                  "context": {
+                    "ref": "parent_port",
+                    "as": "address"
+                  }
+                },
+                "declarations": []
+              }
+            }
+          },
+          "calls": {
+            "prepare": {
+              "function": "nx_gd_lcd_prepare",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "exmc_config",
+                  "as": "address"
+                }
+              ]
+            },
+            "close": [
+              {
+                "function": "nx_gd_exmc_stop",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ]
+          },
+          "retain_on_failed_init": true,
+          "pre_c_effects": false
+        }
+      },
+      "io_domains": [
+        "external_bus"
+      ]
     }
   ],
   "domains": {
@@ -880,6 +1094,45 @@
               ]
             }
           }
+        },
+        "EXMC_LCD": {
+          "ip": "async-banked-v1",
+          "modes": [
+            "async16"
+          ],
+          "max_hclk_hz": 16000000,
+          "max_burst_hz": 16000000,
+          "signal_prefix": "EXMC_",
+          "chip_selects": {
+            "1": "NE0",
+            "2": "NE1",
+            "3": "NE2",
+            "4": "NE3"
+          },
+          "nand_chip_selects": {
+            "1": "NCE1",
+            "2": "NCE2"
+          },
+          "nand_latches": [
+            "A16",
+            "A17"
+          ],
+          "window_origin": 1610612736,
+          "bank_stride": 67108864,
+          "nand_origin": 1879048192,
+          "nand_stride": 268435456,
+          "nand_window_bytes": 262144,
+          "contexts": {
+            "async16": {
+              "backends": [
+                "baremetal"
+              ],
+              "clock_profiles": [
+                "irc16"
+              ]
+            }
+          },
+          "alternate": 12
         }
       },
       "endpoints": {
@@ -1025,6 +1278,32 @@
             "page_bytes": 1024,
             "max_cs_low_us": 8,
             "cs_high_ns": 18
+          }
+        },
+        "exmc-ne2-a16-ili9341": {
+          "controller": "EXMC_LCD",
+          "kind": "parallel16",
+          "modes": [
+            "8080-16"
+          ],
+          "protocol": "parallel16",
+          "bank": 3,
+          "command_address": 1744830464,
+          "data_address": 1744961536,
+          "bus_review": {
+            "dc_address_line": 16,
+            "read_timing": {
+              "address_setup": 8,
+              "address_hold": 1,
+              "data_setup": 8,
+              "bus_turn": 3
+            },
+            "write_timing": {
+              "address_setup": 3,
+              "address_hold": 1,
+              "data_setup": 3,
+              "bus_turn": 3
+            }
           }
         }
       },

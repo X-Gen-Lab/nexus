@@ -134,15 +134,19 @@
       "reviewed_revision_ids": [],
       "mode_scope": [
         "adc:single-shot",
+        "adc:trigger-dma",
         "advanced_pwm:complementary-pwm",
         "block:cf-pio-read",
         "block:sdio-cmd52-poll",
         "block:sdio-cmd53-read-poll",
         "block:sdio-cmd53-write-poll",
+        "block:sdio-mmc-poll",
         "block:sdio-poll",
         "block:sdio-poll-4bit",
         "block:sdio-poll-4bit-write",
         "block:sdio-poll-write",
+        "block:sdio-rx-dma-poll",
+        "block:sdio-tx-dma-poll",
         "can:classic-irq",
         "capture:frames-jpeg",
         "capture:frames-raw",
@@ -154,6 +158,7 @@
         "current_ref:eight-microamp-step",
         "current_ref:microamp-step",
         "dac:direct",
+        "dac:triggered",
         "display:rgb-scanout",
         "encoder:quadrature",
         "entropy:rng-words",
@@ -166,30 +171,39 @@
         "external_bus:sdram-controller",
         "external_bus:sqpi-psram",
         "exti:edge-event",
+        "flash:poll-word",
         "flash:read-only",
         "gpio:input",
         "gpio:output",
         "i2c:poll-messages",
         "i2c:smbus-host-poll",
+        "i2c_target:target-rx-irq",
+        "i2c_target:target-tx-irq",
         "image:polled-compose",
         "image:polled-fill-copy",
         "image:polled-indexed-l8",
         "pwm:fixed-pwm",
         "pwm_group:coherent-pwm",
         "rtc:adopt-retained",
+        "rtc:retained-calendar-alarm",
+        "rtc:retained-calendar-smooth",
+        "spi:dma",
         "spi:multiline-poll",
         "spi:short-poll",
         "timer_capture:edge-capture",
         "uart:dma-tx",
         "uart:irq-byte-event",
         "uart:irq-wire",
+        "uart:rx-dma-idle",
         "usb_device:device-fs",
         "usb_device:device-hs-fs",
         "usb_device:device-hs-ulpi",
         "usb_host:host-fs",
         "usb_host:host-hs-fs",
         "usb_host:host-hs-ulpi",
-        "watchdog:independent"
+        "watchdog:independent",
+        "watchdog:window",
+        "watchdog:window-early-warning"
       ],
       "backends": [
         "baremetal",
@@ -393,7 +407,8 @@
         "baremetal"
       ],
       "clock_policies": [
-        "irc16"
+        "irc16",
+        "f407-run"
       ]
     }
   }

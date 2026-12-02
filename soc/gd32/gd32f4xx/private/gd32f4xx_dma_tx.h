@@ -25,6 +25,7 @@ typedef struct {
     uint8_t saved_priority;
     bool owns_vector;
     bool memory_complete;
+    bool ownership_lost;
 } nx_gd32_uart_dma_state_t;
 
 #ifdef __cplusplus

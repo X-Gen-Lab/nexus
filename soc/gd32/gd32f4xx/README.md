@@ -24,7 +24,9 @@ Flash 几何、主 SRAM 和可选 SRAM 域。编译宏、IRQ 编号、向量槽�
 | 独立看门狗 FWDGT | GD32F470xx 的 IRC16M 配置 | 独占 TIMER4 的通道 3，从内部捕获每八个 IRC32K 上升沿。距上次重载不足七个完整周期时返回 STATE。 |
 | ENET RMII | GD32F470ZGT6 软件参考与 DP83848CVV | HXTAL 25 MHz 生成 240 MHz HCLK，MDC 使用 /102。MAC 和 PHY 共用独立的 50 MHz RMII 参考。静态描述符环和 DMA 缓冲限于 192 KiB 主 SRAM。 |
 | 保留日历 | GD32F470ZGT6 | 32.768 kHz LXTAL，24 小时制。独立预置程序在 BKP0 确认日期有效后才接管日历。 |
+| RTC 平滑校准 | GD32F470ZGT6 | 独占备份域，预置 LXTAL，显式 CMSK 脉冲屏蔽。A/B 修订限当前窗口。见[软件参考](../../../tests/integration/assemblies/gd32f470_rtc_smooth/README.md)。 |
 | I2C0 主机消息 | GD32F470ZGT6 | PB6/PB7 AF4 分别作 SCL/SDA，开漏并需外部上拉。APB1 为 16 MHz，标准模式名义 100 kHz，七位对端地址。 |
+| I2C0 target | GD32F470ZGT6 | IRC16、PB6/PB7 AF4、单一 7 位地址。每个装配选择有限 RX 或 TX，使用 EV/ER 中断。见[软件参考](../../../tests/integration/assemblies/gd32f470_i2c_target/README.md)。 |
 
 板包可用 `pad-pc0` 等标准路由绑定一个已焊出的普通引脚；控制器必须与
 封装坐标中的 bank 一致。同一 bank 的不同 pad 可分别选择输入与输出。调试、
@@ -32,6 +34,10 @@ BOOT1、晶振和备份电源开关管脚需专用电气合同。F425/F427/F470 
 还受 USB VBUS 禁用时电压上限的约束。板级预留照常参与冲突检查。既有
 `gpio-pa4`、`gpio-pa4-input` 和 `gpio-pd7` 保留原授权范围。
 [九个 bank 的 ARM 软件参考](../../../tests/integration/assemblies/gd32_bonded_gpio/)
+
+GPIO 输出保持原有推挽默认值。经 Board 电气约束授权后，可在既有输出模式中
+选择 `output_type = "open-drain"`。接管前断开原驱动，核对 latch 和输出类型再
+启用。IR、静态对象和厂商寄存器路径见[PE2 软件参考](../../../tests/integration/assemblies/gd32_gpio_open_drain/README.md)。
 
 EXTI 使用 `exti-pb6` 等精确封装路由。上升沿、下降沿与双沿收集都要求显式
 队列容量和逻辑优先级。硬件将多次变化合并到一个 pending 位，报告时间取自 IRQ
@@ -44,11 +50,21 @@ EXTI 使用 `exti-pb6` 等精确封装路由。上升沿、下降沿与双沿收
 超时或故障后，调用者从公开 bus 执行恢复，确认 SPI 停止和 CS 锁存器回到高电平后方可重试。
 此参考只描述 MCU 路由，实际对端、SCK 时序与 CS 电平待台架观察。
 
-GD32F470ZGT6 的 `dma-tx` 模式将 USART0_TX 连接至 DMA1 通道 7 的子外设 4。
+GD32F470ZGT6 的 SPI0 还提供 [有限双向 DMA 软件参考](../../../tests/integration/assemblies/gd32f470_spi_dma/)。
+设备在裸机 IRC16 上以标称 1 MHz 使用模式 0 和 8 位字，由两个 DMA1 通道处理
+主 SRAM 中的缓冲区。服务核对通道撤回和 SPI 线端空闲后才发布完成。
+
+GD32F470ZGT6 的 [有限发送装配](../../../tests/integration/assemblies/gd32f4xx_startup/dma-tx.toml)
+在裸机 IRC16 上以 PA9/PA10 AF7、115200 baud、8N1 运行。
+`dma-tx` 将 USART0_TX 连接至 DMA1 通道 7 的子外设 4。
 16 位计数器单笔最多接受 65,535 字节，缓冲区须属于生成的 DMA 可读域。
 USART0 的接收中断独立工作。DMA 完成后，调用者继续保留请求与缓冲区，
-直到任务服务同时确认 DMA 关闭、请求源撤回和 USART TC。超时、取消和通道
-拒绝关闭都通过同一归还路径；时钟中断或硬件所有权变化时保留借用。
+直到任务服务确认 DMA 关闭、请求源撤回、PA9/PA10 配置保持及 USART TC。
+若确认 DMA 计数仍为
+初值，则撤回后可以直接归还尚未送入 USART 的取消请求。失败与取消报告零确认
+字节。通道拒绝关闭或寄存器回读失败时，保留所有权供重试。观察到时钟、复位
+或路由身份中断时，保留借用，尝试关闭该实例的两个 IRQ，等待设备复位。
+正常停止先确认 USART0 中断已撤回，再释放 DMA 与接收会话。
 
 [I2C0 装配](../../../tests/integration/assemblies/gd32f4xx_startup/i2c-only.toml)通过公开端点发送一字节，再以连续 START 读取两字节，末尾发送 STOP。装配中的 0x52 是测试对端。事务支持多个读写消息，各消息重新寻址；进度计入已确认发送和已读出的字节。地址或数据 NACK、仲裁丢失及超时保留各自的错误；丢失仲裁时由获胜主机完成总线操作。显式恢复要求两根线均为高且控制器空闲。外部上拉、应答器及时序待实物观测。
 
@@ -69,6 +85,14 @@ F470 的看门狗启动后只能通过复位撤回。软件使能接受 157 至 
 效果。当前模式适用于复位启动和运行态，深睡眠与待机未作软件或实板验证。
 
 [CAN0 内部回环装配](../../../boards/gd32f470_liangshan/assemblies/can-loopback.toml)使用两个 32 位标识符掩码规则，分别路由至 FIFO0 和 FIFO1。SCMOD 与 LCMOD 同时生效，RX/TX 与外部网络断开。发送顺序按标识符优先，扩展 ID 0x1fffffff 只用邮箱 0；软件不自动重发。总线离线后须由调用方显式恢复，恢复序列尚未结束时返回 BUSY。此运行模式尚未做实板测试。
+
+梁山派的 [CAN1 内部回环装配](../../../boards/gd32f470_liangshan/assemblies/can1-loopback.toml)
+使用 GD32F470ZGT6、IRC16M 与 500 kbit/s 标称速率。CAN1 处理帧、FIFO 和 IRQ63–66，
+过滤器经 CAN0 FCTL 分区。此装配选择 split 0，两个过滤器位于 bank 0、27。
+平台独占 CAN0 时钟与过滤器域，先检查静置的 CAN0，再取得 CAN1。关闭时先排空
+CAN1 的消息和中断，释放 CAN1 后复位并释放 CAN0 过滤器域。同一装配只选择一个
+CAN transport；高级双控制器运行需要独立的共享生命周期实现。物理回环和实际时序的验收状态为 `not_executed`。
+[GD32F4xx 用户手册 Rev3.5 §§26.3.2、26.4.17–22](https://www.gd32mcu.com/data/documents/userManual/GD32F4xx_User_Manual_Rev3.5.pdf)
 
 F470 的 18 个精确料号提供内部 TRNG 的 `entropy:rng-words`。IRC16M 继续驱动
 CPU 与 TIMER1；选择该控制器时独立取得 IRC48M、CK48M 选择器和 AHB2 TRNG
@@ -118,9 +142,14 @@ HDS 的确认，再切换 SYSCLK。退出时先验证 IRC16M 已成为系统时�
 
 [RMII 软件参考及接线](../../../tests/integration/assemblies/gd32f470_rmii/README.md)列出九个 AF11 管脚、PHY 绑带、收发格式及复位前置条件。测试覆盖 DMA 所有权、缓冲归还、硬件勘误、PHY 身份和协商。该接线尚未经过实板测量。
 
-## USBFS EP0
+## USBFS 设备
 
 GD32F470ZGT6 的 USBFS 软件参考使用 25 MHz 晶体、240 MHz HCLK 和 48 MHz PLLQ。PA11/PA12 接全速内部 PHY，PA9 隔离外部 VBUS，产品必须明确总线供电。设备模式以 PIO 提供两条 EP0 方向；SET_ADDRESS 在状态 IN 获确认后才写入地址。配置、约束和板测状态见[控制端点示例](../../../tests/integration/assemblies/gd32f470_usbfs/README.md)。
+
+设备可只选 EP0、增加 EP1 双向 bulk，或再选 EP2 通知以运行 CDC。EP1 bulk
+参考使用 64 字节 PIO，编译只读单 LUN 的 MSC 和 RAM 块设备。枚举、命令、
+取消与复位恢复走公共 USB／Block 接口。见 [MSC 软件参考](../../../tests/integration/assemblies/gd32f470_usb_msc/README.md)。
+
 
 同一软件板可选硬件计数模式 `raw-rmii-msc`。六个独立的 MSC 寄存器分别统计成功发送、一次或多次碰撞后成功发送、接收 CRC 错误、接收对齐错误和成功接收单播帧。计数值在本次会话内保留并饱和。读取会确认各自的阈值标志。
 
@@ -143,7 +172,7 @@ CTC 从已经起振的 32,768 Hz LXTAL 获取参考。32 分频后每个参考�
 计数方向和当前 trim；这些数值相对于外部晶体，实际频差需要标准仪器测量。
 服务结束时先停计数器，再恢复原 trim、比较配置及所借 IRC48M 和 CTC 时钟。
 实例要求独占的裸机 IRC16M 平台，并保留 PC14/PC15 和现有 RTC 备份域状态。
-[公开消费程序](../../../tests/integration/assemblies/gd32f4xx_ctc/)
+程序链接 `Nexus::GD32Ctc`。[公开消费程序](../../../tests/integration/assemblies/gd32f4xx_ctc/)
 
 ### 内部 Flash 读取
 
@@ -156,3 +185,22 @@ CTC 从已经起振的 32,768 Hz LXTAL 获取参考。32 分频后每个参考�
 ## USART0 LIN
 
 GD32F470ZGT6 的 PA9/PA10 可选择 LIN 模式。使用 8N1、1200–20000 baud，在 TOML 中指定 10 或 11 位接收 break 阈值。应用通过强类型 UART factory 取得接口，用 `nx_uart_lin_break_prepare` 提交 13 位发送 break；取消与超时均等待硬件发完后归还请求。接收端将独立的 break 标记为状态事件。参考配置使用芯片的逻辑电平，接入 LIN 总线需要外部收发器。见[装配示例](../../../tests/integration/assemblies/gd32f4xx_startup/lin.toml)。
+
+### GD32F470ZGT6 数据区 Flash
+
+裸机 IRC16、1 MiB 单 bank 软件参考能够以 32 位字写入数据区，并以 4 KiB 页擦除。
+接口查询仍返回完整物理几何，写擦保护代码区和链接器映像。FMC 活动期间在主 SRAM
+执行。产品提供电源、应用静默、看门狗和分区策略。见[可构建软件参考](../../../tests/integration/assemblies/gd32f470_flash/README.md)。
+
+## GD32F407ZGT6 运行时钟
+
+软件参考采用 8 MHz 晶体、168 MHz HCLK、42 MHz APB1、84 MHz APB2。链接器
+限制映像在 512 KiB 快速 Flash 中。撤回时先确认 HCLK 降至 84 MHz，再按芯片勘误
+等待后切至 IRC16M。见[配置与消费示例](../../../tests/integration/assemblies/gd32f407_clock/README.md)。
+
+## PA4 DAC 定时更新
+
+GD32F470ZGT6 的裸机 `irc16` 软件参考占用 TIMER5。应用通过 `nx_dac_write` 准备
+通道 1 的 12 位数值，下一次标称 1 kHz 定时器更新把已准备值送至 PA4 DAC。
+同一周期的多次写入保留最后一值。停止先撤回定时器触发，再确认数字空闲码。
+[软件参考](../../../tests/integration/assemblies/gd32f470_dac_trigger/)记录电气与验证边界。

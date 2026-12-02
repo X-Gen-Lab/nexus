@@ -25,7 +25,12 @@ enum {
     PWM0 = 6U << 4,
     PAD_MODE_MASK = 3U << 12
 };
-static const nx_gd32_gpio_config_t pad_config = {GPIOA, GPIO_PIN_6, 0U};
+static const nx_gd32_gpio_config_t pad_config = {
+    .registers = GPIOA,
+    .mask = GPIO_PIN_6,
+    .initial = 0U,
+    .output_type = GPIO_OTYPE_PP,
+};
 static bool task(void) {
     return nx_arch_is_privileged() && !nx_arch_in_isr() &&
            !nx_arch_irq_is_masked();

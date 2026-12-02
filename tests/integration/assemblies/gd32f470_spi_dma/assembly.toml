@@ -1,0 +1,27 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc16"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 32768
+static_ram_limit_bytes = 8192
+
+[spi.bus]
+binding = "spi0"
+mode = "dma"
+max_hz = 1000000
+
+[spi.bus.irq]
+priority = 5
+calls_os = false
+
+[spi_device.peer]
+driver = "spi-endpoint"
+controller = "bus"
+cs_binding = "spi0-cs"
+mode = 0
+max_hz = 1000000

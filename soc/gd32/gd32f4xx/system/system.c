@@ -1,6 +1,6 @@
 /**
  * \file            system.c
- * \brief           Reset-only IRC16M and an explicitly owned GD32 time domain
+ * \brief           GD32 run clock and owned microsecond timebase
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-14
@@ -21,6 +21,9 @@ static uint32_t s_boot_reset_flags;
 #ifndef NX_GD32_DMA1_SELECTED
 #define NX_GD32_DMA1_SELECTED 0
 #endif
+#ifndef NX_GD32_SHARED_SYSCFG
+#define NX_GD32_SHARED_SYSCFG 0
+#endif
 _Static_assert((NX_GD32_GPIO_GATES & ~UINT32_C(0x1ff)) == 0U,
                "Only the nine AHB1 GPIO bank gates may be selected");
 
@@ -31,6 +34,9 @@ static enum { TIMER_FREE, TIMER_GATE, TIMER_RUNNING, TIMER_IN_RESET } s_timer;
 static uint32_t s_irq_priority;
 static bool s_resources;
 static uint32_t s_owned_ahb_gates;
+#if NX_GD32_SHARED_SYSCFG
+static uint32_t s_owned_apb2_gates;
+#endif
 static bool s_uart_route;
 static uint32_t s_gpio_mode;
 static uint32_t s_gpio_type;
@@ -38,10 +44,10 @@ static uint32_t s_gpio_speed;
 static uint32_t s_gpio_pull;
 static uint32_t s_gpio_af;
 
-#if defined(NX_GD32_PLL240)
-#include "pll240.h"
-#define TIMER1_PRESCALER   119U
-#define system_clock_ready nx_gd32_pll240_ready
+#if defined(NX_GD32_PLL240) || defined(NX_GD32_PLL168)
+#include "pll_run.h"
+#define TIMER1_PRESCALER   ((NX_GD32_PLL_RUN_TIMER_HZ / 1000000U) - 1U)
+#define system_clock_ready nx_gd32_pll_run_ready
 #else
 #define TIMER1_PRESCALER   15U
 #define system_clock_ready reset_clock
@@ -60,9 +66,15 @@ __attribute__((weak)) void _fini(void) {
 
 extern const uint32_t __gVectors[];
 
+#if defined(NX_GD32_UART_RX_ONLY)
+#define NX_UART_PADS      GPIO_PIN_10
+#define NX_UART_FIELDS    (UINT32_C(3) << 20U)
+#define NX_UART_AF_FIELDS UINT32_C(0x00000f00)
+#else
 #define NX_UART_PADS      (GPIO_PIN_9 | GPIO_PIN_10)
 #define NX_UART_FIELDS    ((UINT32_C(3) << 18U) | (UINT32_C(3) << 20U))
 #define NX_UART_AF_FIELDS UINT32_C(0x00000ff0)
+#endif
 
 /** \brief The reference never changes a foreign oscillator or divider. */
 static bool reset_clock(void) {
@@ -153,7 +165,7 @@ bool nx_gd32_system_ready(void) {
            NVIC_GetEnableIRQ(TIMER1_IRQn) != 0U;
 }
 
-/** \brief Start one reset-only timer source; no scheduler or external crystal.
+/** \brief Enter the selected clock and start its private microsecond timer.
  */
 nx_platform_start_result_t nx_gd32_system_start(void) {
     nx_platform_start_result_t result = {NX_SUCCESS, NX_SUCCESS, 0U};
@@ -163,8 +175,8 @@ nx_platform_start_result_t nx_gd32_system_start(void) {
         return result;
     }
     if (s_timer != TIMER_FREE
-#if defined(NX_GD32_PLL240)
-        || nx_gd32_pll240_claimed()
+#if defined(NX_GD32_PLL240) || defined(NX_GD32_PLL168)
+        || nx_gd32_pll_run_claimed()
 #endif
     ) {
         result.primary = NX_ERROR_BUSY;
@@ -179,8 +191,8 @@ nx_platform_start_result_t nx_gd32_system_start(void) {
         result.primary = NX_ERROR_BUSY;
         return result;
     }
-#if defined(NX_GD32_PLL240)
-    result = nx_gd32_pll240_start();
+#if defined(NX_GD32_PLL240) || defined(NX_GD32_PLL168)
+    result = nx_gd32_pll_run_start();
     if (result.primary != NX_SUCCESS)
         return result;
 #endif
@@ -272,19 +284,28 @@ nx_time_us_t nx_time_now_us(void) {
     return result;
 }
 
-/** \brief Restore only bank gates acquired by this cold transaction. */
-static bool release_ahb_gates(void) {
+/** \brief Restore only gates acquired by this cold transaction. */
+static bool release_shared_gates(void) {
     const nx_arch_irq_state_t mask = nx_arch_irq_save();
     RCU_AHB1EN &= ~s_owned_ahb_gates;
+#if NX_GD32_SHARED_SYSCFG
+    if (s_owned_apb2_gates != 0U)
+        RCU_APB2EN &= ~s_owned_apb2_gates;
+#endif
     nx_arch_dsb();
-    /* Drop each acknowledged bit before another owner can reacquire its bank.
+    /* Drop each acknowledged bit before another owner can reacquire its gate.
      */
     s_owned_ahb_gates &= RCU_AHB1EN;
+    bool released = s_owned_ahb_gates == 0U;
+#if NX_GD32_SHARED_SYSCFG
+    s_owned_apb2_gates &= RCU_APB2EN;
+    released = released && s_owned_apb2_gates == 0U;
+#endif
     nx_arch_irq_restore(mask);
-    return s_owned_ahb_gates == 0U;
+    return released;
 }
 
-/** \brief Acquire shared bank/UART clocks and the reviewed silicon AF route. */
+/** \brief Acquire shared clocks and the reviewed UART route. */
 nx_result_t nx_gd32_resources_acquire(void) {
     if (s_resources)
         return NX_ERROR_BUSY;
@@ -293,9 +314,10 @@ nx_result_t nx_gd32_resources_acquire(void) {
     const uint32_t gates =
         (uint32_t)NX_GD32_GPIO_GATES |
         (NX_GD32_DMA1_SELECTED ? (uint32_t)RCU_AHB1EN_DMA1EN : 0U);
-    if (gates == 0U)
+    if (gates == 0U && !NX_GD32_SHARED_SYSCFG)
         return NX_SUCCESS;
-    if ((RCU_AHB1RST & gates) != 0U)
+    if ((RCU_AHB1RST & gates) != 0U ||
+        (NX_GD32_SHARED_SYSCFG && (RCU_APB2RST & RCU_APB2RST_SYSCFGRST) != 0U))
         return NX_ERROR_BUSY;
     if (NX_GD32_UART_SELECTED && ((RCU_APB2EN & RCU_APB2EN_USART0EN) != 0U ||
                                   NVIC_GetEnableIRQ(USART0_IRQn) != 0U ||
@@ -307,9 +329,18 @@ nx_result_t nx_gd32_resources_acquire(void) {
     s_resources = true;
     s_uart_route = false;
     RCU_AHB1EN |= s_owned_ahb_gates;
+#if NX_GD32_SHARED_SYSCFG
+    /* Controllers borrow this gate until their independent stop has settled. */
+    s_owned_apb2_gates = RCU_APB2EN_SYSCFGEN & ~RCU_APB2EN;
+    if (s_owned_apb2_gates != 0U)
+        RCU_APB2EN |= s_owned_apb2_gates;
+#endif
     nx_arch_dsb();
-    const bool powered =
-        (RCU_AHB1EN & gates) == gates && (RCU_AHB1RST & gates) == 0U;
+    const bool powered = (RCU_AHB1EN & gates) == gates &&
+                         (RCU_AHB1RST & gates) == 0U &&
+                         (!NX_GD32_SHARED_SYSCFG ||
+                          ((RCU_APB2EN & RCU_APB2EN_SYSCFGEN) != 0U &&
+                           (RCU_APB2RST & RCU_APB2RST_SYSCFGRST) == 0U));
     nx_arch_irq_restore(mask);
     if (!powered)
         return NX_ERROR_IO;
@@ -317,7 +348,7 @@ nx_result_t nx_gd32_resources_acquire(void) {
      * fields until the selected route has passed this live-bank check. */
     if (NX_GD32_UART_SELECTED && (GPIO_LOCK(GPIOA) & GPIO_LOCK_LKK) != 0U &&
         (GPIO_LOCK(GPIOA) & NX_UART_PADS) != 0U) {
-        if (!release_ahb_gates())
+        if (!release_shared_gates())
             return NX_ERROR_IO;
         s_resources = false;
         return NX_ERROR_BUSY;
@@ -338,20 +369,20 @@ nx_result_t nx_gd32_resources_acquire(void) {
         rcu_periph_clock_enable(RCU_USART0);
     }
     nx_arch_dsb();
-    if (NX_GD32_UART_SELECTED &&
-        ((GPIO_CTL(GPIOA) & NX_UART_FIELDS) !=
-             (NX_UART_FIELDS & UINT32_C(0xaaaaaaaa)) ||
-         (GPIO_OMODE(GPIOA) & NX_UART_PADS) != 0U ||
-         (GPIO_OSPD(GPIOA) & NX_UART_FIELDS) !=
-             (NX_UART_FIELDS & UINT32_C(0xaaaaaaaa)) ||
-         (GPIO_PUD(GPIOA) & NX_UART_FIELDS) != 0U ||
-         (GPIO_AFSEL1(GPIOA) & NX_UART_AF_FIELDS) != UINT32_C(0x770) ||
-         (RCU_APB2EN & RCU_APB2EN_USART0EN) == 0U))
+    if (NX_GD32_UART_SELECTED && ((GPIO_CTL(GPIOA) & NX_UART_FIELDS) !=
+                                      (NX_UART_FIELDS & UINT32_C(0xaaaaaaaa)) ||
+                                  (GPIO_OMODE(GPIOA) & NX_UART_PADS) != 0U ||
+                                  (GPIO_OSPD(GPIOA) & NX_UART_FIELDS) !=
+                                      (NX_UART_FIELDS & UINT32_C(0xaaaaaaaa)) ||
+                                  (GPIO_PUD(GPIOA) & NX_UART_FIELDS) != 0U ||
+                                  (GPIO_AFSEL1(GPIOA) & NX_UART_AF_FIELDS) !=
+                                      (NX_UART_AF_FIELDS & UINT32_C(0x770)) ||
+                                  (RCU_APB2EN & RCU_APB2EN_USART0EN) == 0U))
         return NX_ERROR_IO;
     return NX_SUCCESS;
 }
 
-/** \brief Release only after UART and all GPIO-view users have joined. */
+/** \brief Release after all controllers have joined. */
 nx_result_t nx_gd32_resources_release(void) {
     if (!s_resources)
         return NX_SUCCESS;
@@ -380,7 +411,7 @@ nx_result_t nx_gd32_resources_release(void) {
          (GPIO_CTL(GPIOA) & NX_UART_FIELDS) != s_gpio_mode))
         return NX_ERROR_IO;
     s_uart_route = false;
-    if (!release_ahb_gates())
+    if (!release_shared_gates())
         return NX_ERROR_IO;
     s_resources = false;
     return NX_SUCCESS;
@@ -397,8 +428,8 @@ nx_result_t nx_gd32_system_release(bool started) {
     if (s_resources)
         return NX_ERROR_BUSY;
     if (s_timer == TIMER_FREE)
-#if defined(NX_GD32_PLL240)
-        return nx_gd32_pll240_release();
+#if defined(NX_GD32_PLL240) || defined(NX_GD32_PLL168)
+        return nx_gd32_pll_run_release();
 #else
         return NX_SUCCESS;
 #endif
@@ -441,8 +472,8 @@ nx_result_t nx_gd32_system_release(bool started) {
     if ((RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U)
         return NX_ERROR_IO;
     s_timer = TIMER_FREE;
-#if defined(NX_GD32_PLL240)
-    return nx_gd32_pll240_release();
+#if defined(NX_GD32_PLL240) || defined(NX_GD32_PLL168)
+    return nx_gd32_pll_run_release();
 #else
     return NX_SUCCESS;
 #endif

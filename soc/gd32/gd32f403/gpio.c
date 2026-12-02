@@ -1,6 +1,6 @@
 /**
  * \file            gpio.c
- * \brief           Bonded GD32F403 GPIO inputs and push-pull outputs
+ * \brief           Bonded GD32F403 GPIO inputs and outputs
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-12-01
@@ -37,7 +37,9 @@ static nx_result_t admit(const nx_gd403_gpio_state_t* s, uint32_t port,
 }
 nx_result_t nx_gd403_gpio_admit(nx_gd403_gpio_state_t* s,
                                 const nx_gd403_gpio_config_t* c) {
-    if (!c || (c->initial & ~c->mask))
+    if (!c || (c->initial & ~c->mask) ||
+        (c->output_type != GPIO_MODE_OUT_PP &&
+         c->output_type != GPIO_MODE_OUT_OD))
         return NX_ERROR_INVALID;
     return admit(s, c->registers, c->mask);
 }
@@ -78,8 +80,8 @@ static nx_result_t drop(nx_gd403_gpio_state_t* s) {
     return NX_SUCCESS;
 }
 static nx_result_t prepare(nx_gd403_gpio_state_t* s, const void* c,
-                           uint32_t port, uint32_t mask, uint32_t value,
-                           bool input) {
+                           uint32_t port, uint32_t mask, uint32_t init_mode,
+                           uint32_t initial, bool input) {
     const uint8_t index = (uint8_t)((port - GPIOA) / (GPIOB - GPIOA));
     const uint32_t bit = (uint32_t)RCU_APB2EN_PAEN << index;
     const nx_arch_irq_state_t irq = nx_arch_irq_save();
@@ -115,29 +117,35 @@ static nx_result_t prepare(nx_gd403_gpio_state_t* s, const void* c,
             s->saved_mode = mode(s);
             s->saved_output = GPIO_OCTL(port) & mask;
             s->pins_saved = true;
-            const uint32_t init_mode = input ? value : GPIO_MODE_OUT_PP;
-            uint32_t desired = input ? (value & 15U) : (s->saved_mode & 3U);
-            /* Select an input before the SPL changes the OCTL pull polarity.
-             * Output activation instead preloads BOP before changing MD/CTL. */
-            if (input && (s->saved_mode & 3U)) {
+            uint32_t speed = s->saved_mode & 3U;
+            if (input || !speed)
+                speed = GPIO_OSPEED_2MHZ;
+            const bool open_drain = init_mode == GPIO_MODE_OUT_OD;
+            if ((input || open_drain) && (s->saved_mode & 3U)) {
                 gpio_init(port, GPIO_MODE_IN_FLOATING, GPIO_OSPEED_2MHZ, mask);
+                nx_arch_dsb();
                 if (mode(s) != GPIO_MODE_IN_FLOATING) {
                     nx_arch_irq_restore(irq);
                     return NX_ERROR_IO;
                 }
             }
             if (!input) {
-                if (!desired)
-                    desired = GPIO_OSPEED_2MHZ;
-                GPIO_BOP(port) = value | ((mask & ~value) << 16U);
+                GPIO_BOP(port) = initial | ((mask & ~initial) << 16U);
+                if (open_drain) {
+                    nx_arch_dsb();
+                    if ((GPIO_OCTL(port) & mask) != initial) {
+                        nx_arch_irq_restore(irq);
+                        return NX_ERROR_IO;
+                    }
+                }
             }
-            gpio_init(port, init_mode, input ? GPIO_OSPEED_2MHZ : desired,
-                      mask);
+            gpio_init(port, init_mode, speed, mask);
             nx_arch_dsb();
+            const uint32_t desired = (init_mode & 15U) | (input ? 0U : speed);
             const uint32_t latch =
-                input ? (value == GPIO_MODE_IPU ? mask : 0U) : value;
+                input ? (init_mode == GPIO_MODE_IPU ? mask : 0U) : initial;
             if (mode(s) != desired ||
-                ((!input || value != GPIO_MODE_IN_FLOATING) &&
+                ((!input || init_mode != GPIO_MODE_IN_FLOATING) &&
                  (GPIO_OCTL(port) & mask) != latch))
                 r = NX_ERROR_IO;
             else
@@ -150,15 +158,15 @@ static nx_result_t prepare(nx_gd403_gpio_state_t* s, const void* c,
 nx_result_t nx_gd403_gpio_prepare(nx_gd403_gpio_state_t* s,
                                   const nx_gd403_gpio_config_t* c) {
     nx_result_t result = nx_gd403_gpio_admit(s, c);
-    return result == NX_SUCCESS
-               ? prepare(s, c, c->registers, c->mask, c->initial, false)
-               : result;
+    return result == NX_SUCCESS ? prepare(s, c, c->registers, c->mask,
+                                          c->output_type, c->initial, false)
+                                : result;
 }
 nx_result_t nx_gd403_gpio_input_prepare(nx_gd403_gpio_state_t* s,
                                         const nx_gd403_gpio_input_config_t* c) {
     nx_result_t result = nx_gd403_gpio_input_admit(s, c);
     return result == NX_SUCCESS
-               ? prepare(s, c, c->registers, c->mask, c->pull, true)
+               ? prepare(s, c, c->registers, c->mask, c->pull, 0U, true)
                : result;
 }
 nx_result_t nx_gd403_gpio_close(nx_gd403_gpio_state_t* s) {

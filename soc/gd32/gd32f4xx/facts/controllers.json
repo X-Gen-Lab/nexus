@@ -700,18 +700,35 @@
             "PA7"
           ],
           "max_hz": 8000000,
-          "clock_hz": 16000000
+          "clock_hz": 16000000,
+          "clock_domain": "apb2"
         },
         "I2C0": {
           "kind": "i2c",
-          "irq": [],
+          "irq": [
+            "I2C0_EV_IRQn",
+            "I2C0_ER_IRQn"
+          ],
           "pins": [
             "PB6",
             "PB7",
             "PB5"
           ],
           "max_hz": 100000,
-          "clock_hz": 16000000
+          "clock_hz": 16000000,
+          "clock_domain": "apb1"
+        },
+        "SPI1": {
+          "kind": "spi",
+          "irq": [],
+          "pins": [
+            "PB13",
+            "PB14",
+            "PB15"
+          ],
+          "max_hz": 8000000,
+          "clock_hz": 16000000,
+          "clock_domain": "apb1"
         }
       },
       "modes": {
@@ -719,18 +736,31 @@
           "modes": [
             "irq-byte-event",
             "dma-tx",
-            "irq-wire"
+            "irq-wire",
+            "rx-dma-idle"
           ]
         },
         "SPI0": {
           "modes": [
-            "short-poll"
+            "short-poll",
+            "dma"
           ]
         },
         "I2C0": {
           "modes": [
             "poll-messages",
             "smbus-host-poll"
+          ],
+          "interfaces": {
+            "i2c_target": [
+              "target-rx-irq",
+              "target-tx-irq"
+            ]
+          }
+        },
+        "SPI1": {
+          "modes": [
+            "short-poll"
           ]
         }
       }
@@ -762,7 +792,9 @@
       "modes": {
         "RTC": {
           "modes": [
-            "adopt-retained"
+            "adopt-retained",
+            "retained-calendar-alarm",
+            "retained-calendar-smooth"
           ]
         }
       }
@@ -773,6 +805,16 @@
           "kind": "watchdog",
           "irq": [],
           "pins": []
+        },
+        "WWDGT": {
+          "kind": "watchdog",
+          "irq": [
+            "WWDGT"
+          ],
+          "irq_numbers": [
+            0
+          ],
+          "pins": []
         }
       },
       "modes": {
@@ -780,10 +822,16 @@
           "modes": [
             "independent"
           ]
+        },
+        "WWDGT": {
+          "modes": [
+            "window",
+            "window-early-warning"
+          ]
         }
       }
     },
-    "classic-can0": {
+    "classic-can": {
       "controllers": {
         "CAN0": {
           "kind": "can",
@@ -807,10 +855,38 @@
           },
           "pins": [],
           "clock_domain": "apb1"
+        },
+        "CAN1": {
+          "kind": "can",
+          "irq": [
+            "CAN1_TX_IRQn",
+            "CAN1_RX0_IRQn",
+            "CAN1_RX1_IRQn",
+            "CAN1_EWMC_IRQn"
+          ],
+          "irq_numbers": [
+            63,
+            64,
+            65,
+            66
+          ],
+          "irq_sources": {
+            "tx": "CAN1_TX_IRQn",
+            "rx0": "CAN1_RX0_IRQn",
+            "rx1": "CAN1_RX1_IRQn",
+            "error": "CAN1_EWMC_IRQn"
+          },
+          "pins": [],
+          "clock_domain": "apb1"
         }
       },
       "modes": {
         "CAN0": {
+          "modes": [
+            "classic-irq"
+          ]
+        },
+        "CAN1": {
           "modes": [
             "classic-irq"
           ]
@@ -851,7 +927,8 @@
       "modes": {
         "ADC0": {
           "modes": [
-            "single-shot"
+            "single-shot",
+            "trigger-dma"
           ]
         }
       }
@@ -889,7 +966,8 @@
       "modes": {
         "DAC0": {
           "modes": [
-            "direct"
+            "direct",
+            "triggered"
           ]
         }
       }
@@ -1042,13 +1120,16 @@
       "modes": {
         "SDIO": {
           "modes": [
+            "sdio-mmc-poll",
             "sdio-poll",
             "sdio-cmd52-poll",
             "sdio-cmd53-read-poll",
             "sdio-cmd53-write-poll",
             "sdio-poll-write",
             "sdio-poll-4bit",
-            "sdio-poll-4bit-write"
+            "sdio-poll-4bit-write",
+            "sdio-rx-dma-poll",
+            "sdio-tx-dma-poll"
           ]
         }
       }
@@ -1198,7 +1279,8 @@
       "modes": {
         "FMC": {
           "modes": [
-            "read-only"
+            "read-only",
+            "poll-word"
           ]
         }
       }
@@ -1572,13 +1654,57 @@
           ]
         }
       }
+    },
+    "f470-lcd8080": {
+      "controllers": {
+        "EXMC_LCD": {
+          "kind": "external_bus",
+          "irq": [],
+          "pins": [
+            "PD14",
+            "PD15",
+            "PD0",
+            "PD1",
+            "PE7",
+            "PE8",
+            "PE9",
+            "PE10",
+            "PE11",
+            "PE12",
+            "PE13",
+            "PE14",
+            "PE15",
+            "PD8",
+            "PD9",
+            "PD10",
+            "PD4",
+            "PD5",
+            "PG10",
+            "PD11"
+          ]
+        }
+      },
+      "modes": {
+        "EXMC_LCD": {
+          "modes": [
+            "async16"
+          ],
+          "interfaces": {
+            "parallel16": [
+              "8080-16"
+            ]
+          }
+        }
+      }
     }
   },
   "can_domain": {
     "primary": "CAN0",
     "controllers": [
-      "CAN0"
+      "CAN0",
+      "CAN1"
     ],
-    "filter_banks": 28
+    "filter_banks": 28,
+    "exclusive_owner": true
   }
 }

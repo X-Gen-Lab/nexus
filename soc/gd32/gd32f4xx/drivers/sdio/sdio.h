@@ -1,6 +1,6 @@
 /**
  * \file            sdio.h
- * \brief           Private F470 finite SDHC polling owner
+ * \brief           Private F470 finite card memory polling owner
  * \author          Nexus Team
  * \note            One serialized privileged task owns the selected socket.
  *                  Board owns stable power, pull-ups and debounced removal.
@@ -44,6 +44,7 @@ nx_result_t nx_gd32_sdio_prepare(nx_gd32_sdio_t* state,
 nx_result_t nx_gd32_sdio_close(nx_gd32_sdio_t* state);
 extern const nx_block_ops_t nx_gd32_sdio_ops;
 extern const nx_block_ops_t nx_gd32_sdio_rw_ops;
+extern const nx_block_ops_t nx_gd32_sdio_mmc_ops;
 #ifdef __cplusplus
 }
 #endif

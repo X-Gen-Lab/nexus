@@ -24,6 +24,7 @@ typedef struct {
 } nx_gd_adc_t;
 extern const nx_adc_ops_t nx_gd_adc_ops;
 nx_result_t nx_gd_adc_prepare(nx_gd_adc_t* state);
+nx_result_t nx_gd_adc_recalibrate(nx_gd_adc_t* state);
 nx_result_t nx_gd_adc_close(nx_gd_adc_t* state);
 #ifdef __cplusplus
 }

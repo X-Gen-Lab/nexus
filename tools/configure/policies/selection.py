@@ -46,6 +46,11 @@ def validate_block_options(selection):
         return
     if not required.issubset(selection):
         fail("SDIO requires explicit bus_width and finite transfer/stop bounds")
+    if selection.get("mode") == "sdio-mmc-poll" and selection.get("protocol") != "mmc":
+        fail("MMC polling requires explicit protocol = \"mmc\"")
+    if (selection.get("mode") in {"sdio-rx-dma-poll", "sdio-tx-dma-poll"} and
+            {"irq_priority", "calls_os"} & selection.keys()):
+        fail("Polling SDIO DMA has no IRQ options")
     speed = selection.get("speed", "default")
     if not isinstance(speed, str) or speed not in {"default", "high-speed"}:
         fail("SDIO speed must be explicit default or high-speed")

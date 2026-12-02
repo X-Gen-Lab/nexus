@@ -91,7 +91,7 @@ static bool pads_valid(const nx_gd32_sdio_t* s) {
            (GPIO_OMODE(GPIOD) & GPIO_PIN_2) == 0U &&
            (GPIO_AFSEL0(GPIOD) & (15U << 8U)) == (12U << 8U);
 }
-bool nx_gd32_sdio_transport_live(nx_gd32_sdio_t* s) {
+bool nx_gd32_sdio_domain_live(nx_gd32_sdio_t* s) {
     if (!s || !s->config || s->history_lost)
         return false;
     if (!accessible()) {
@@ -105,7 +105,10 @@ bool nx_gd32_sdio_transport_live(nx_gd32_sdio_t* s) {
         return false;
     const uint32_t width = s->width == 4U ? SDIO_BUSMODE_4BIT : 0U;
     return pads_valid(s) && SDIO_CLKCTL == (IDENT_CLOCK | width) &&
-           SDIO_PWRCTL == SDIO_POWER_ON && SDIO_INTEN == 0U &&
+           SDIO_PWRCTL == SDIO_POWER_ON;
+}
+bool nx_gd32_sdio_transport_live(nx_gd32_sdio_t* s) {
+    return nx_gd32_sdio_domain_live(s) && SDIO_INTEN == 0U &&
            !(SDIO_DATACTL & SDIO_DATACTL_DMAEN) &&
            !NVIC_GetEnableIRQ(SDIO_IRQn) && !NVIC_GetPendingIRQ(SDIO_IRQn) &&
            !NVIC_GetActive(SDIO_IRQn);
@@ -799,7 +802,98 @@ static nx_result_t identify(nx_gd32_sdio_t* s, nx_time_us_t end) {
                                   .writable = writable};
     return result;
 }
-static nx_result_t activate(void* context, nx_time_us_t end) {
+#ifdef NX_GD32_SDIO_MMC
+#define MMC_ACCESS_MASK UINT32_C(0x60000000)
+#define MMC_SECTOR_MODE UINT32_C(0x40000000)
+#define MMC_RCA         UINT32_C(0x00010000)
+
+static nx_result_t mmc_ready(nx_gd32_sdio_t* s, nx_time_us_t end) {
+    uint32_t words[4];
+    for (unsigned n = 0U; n < 4096U; ++n) {
+        const nx_result_t result =
+            nx_gd32_sdio_command(s, 1U, MMC_SECTOR_MODE | OCR_VOLTAGE,
+                                 SDIO_RESPONSETYPE_SHORT, true, words, end);
+        if (result != NX_SUCCESS)
+            return result;
+        if ((words[0] & UINT32_C(0x80000000)) != 0U)
+            return (words[0] & MMC_ACCESS_MASK) == MMC_SECTOR_MODE &&
+                           (words[0] & OCR_VOLTAGE) != 0U
+                       ? NX_SUCCESS
+                       : NX_ERROR_UNSUPPORTED;
+    }
+    return NX_ERROR_TIMEOUT;
+}
+
+static nx_result_t mmc_addressed(nx_gd32_sdio_t* s, uint8_t command,
+                                 nx_time_us_t end) {
+    uint32_t status;
+    const nx_result_t result = short_reply(s, command, MMC_RCA, &status, end);
+    if (result != NX_SUCCESS)
+        return result;
+    return (status & R1_ERRORS) == 0U ? NX_SUCCESS : NX_ERROR_IO;
+}
+
+static nx_result_t identify_mmc(nx_gd32_sdio_t* s, nx_time_us_t end) {
+    if (s->config->bus_width != 1U || s->config->max_blocks != 1U ||
+        s->config->writable || s->width != 1U)
+        return NX_ERROR_UNSUPPORTED;
+    nx_result_t result = nx_gd32_sdio_delay(end, 1000U);
+    if (result == NX_SUCCESS)
+        result = nx_gd32_sdio_command(s, 0U, 0U, SDIO_RESPONSETYPE_NO, false,
+                                      NULL, end);
+    if (result == NX_SUCCESS)
+        result = mmc_ready(s, end);
+    uint32_t words[4];
+    if (result == NX_SUCCESS)
+        result = nx_gd32_sdio_command(s, 2U, 0U, SDIO_RESPONSETYPE_LONG, false,
+                                      words, end);
+    if (result == NX_SUCCESS)
+        result = mmc_addressed(s, 3U, end);
+    if (result != NX_SUCCESS)
+        return result;
+    /* MMC SET_RELATIVE_ADDR is R1 and uses the host's assigned address. */
+    s->rca = 1U;
+    result = nx_gd32_sdio_command(s, 9U, MMC_RCA, SDIO_RESPONSETYPE_LONG, false,
+                                  words, end);
+    if (result != NX_SUCCESS)
+        return result;
+    const uint32_t csd_structure = words[0] >> 30U;
+    if (csd_structure < 2U || ((words[0] >> 26U) & 15U) != 4U ||
+        ((words[1] >> 16U) & 15U) != 9U)
+        return NX_ERROR_UNSUPPORTED;
+    result = mmc_addressed(s, 7U, end);
+    if (result == NX_SUCCESS)
+        result = ready_card(s, 1U << 4U, NULL, end);
+    if (result != NX_SUCCESS)
+        return result;
+
+    /* MMC SEND_EXT_CSD delivers a 512-byte data block, including its CRC.
+     * The FIFO path combines bytes in their wire order on this Cortex-M4. */
+    uint8_t extended[512];
+    result = payload_transfer(s, 8U, 0U, extended, sizeof(extended), 9U, false,
+                              false, end);
+    if (result != NX_SUCCESS)
+        return result;
+    const uint32_t sectors =
+        (uint32_t)extended[212] | ((uint32_t)extended[213] << 8U) |
+        ((uint32_t)extended[214] << 16U) | ((uint32_t)extended[215] << 24U);
+    /* Through 2 GiB, MMC 4.2 uses byte addressing despite a sector OCR claim.
+     */
+    if (extended[192] != 2U || (csd_structure == 3U && extended[194] != 2U) ||
+        sectors <= UINT32_C(0x00400000))
+        return NX_ERROR_UNSUPPORTED;
+    s->geometry = (nx_block_geometry_t){.block_count = sectors,
+                                        .block_bytes = sizeof(extended),
+                                        .buffer_alignment = 4U,
+                                        .writable = false};
+    return NX_SUCCESS;
+}
+#endif
+
+typedef nx_result_t (*identify_card_t)(nx_gd32_sdio_t*, nx_time_us_t);
+
+static nx_result_t activate_card(void* context, nx_time_us_t end,
+                                 identify_card_t identify_media) {
     nx_gd32_sdio_t* s = context;
     nx_result_t result = check(s, end);
     if (result != NX_SUCCESS)
@@ -809,10 +903,20 @@ static nx_result_t activate(void* context, nx_time_us_t end) {
     s->geometry.block_count = 0U;
     s->transfer_pending = s->stop_pending = s->stop_at_end = false;
     s->state = NX_BLOCK_ACTIVE;
-    result = identify(s, end);
+    result = identify_media(s, end);
     s->state = result == NX_SUCCESS ? NX_BLOCK_READY : NX_BLOCK_UNCERTAIN;
     return result;
 }
+static nx_result_t activate(void* context, nx_time_us_t end) {
+    return activate_card(context, end, identify);
+}
+
+#ifdef NX_GD32_SDIO_MMC
+static nx_result_t activate_mmc(void* context, nx_time_us_t end) {
+    return activate_card(context, end, identify_mmc);
+}
+#endif
+
 static bool buffer_valid(nx_gd32_sdio_t* s, void* data, size_t bytes) {
     if (bytes < 512U || !nx_io_dispatch_span(data, bytes, 4U) ||
         !nx_gd32_sdio_external(data, bytes) ||
@@ -1065,3 +1169,11 @@ const nx_block_ops_t nx_gd32_sdio_rw_ops = {.geometry = geometry,
                                             .sync = sync,
                                             .stop = stop,
                                             .media_removed = removed};
+
+#ifdef NX_GD32_SDIO_MMC
+const nx_block_ops_t nx_gd32_sdio_mmc_ops = {.geometry = geometry,
+                                             .state = state,
+                                             .activate = activate_mmc,
+                                             .read = read_sector,
+                                             .stop = stop};
+#endif

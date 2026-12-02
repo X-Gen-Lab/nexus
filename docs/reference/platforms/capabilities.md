@@ -45,7 +45,8 @@ PCB、供电、跳线、波形、吞吐与时序需要真实 station 原件，�
 | SoC | 控制器 | 类别 | 模式 | 已审查 SoC 路线 | 已声明参考板卡 | 解析器夹具 | 所选生产源码 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | gd32f403 | ADC0 | adc | single-shot | `adc0-pc0-in10` | — | `tests/integration/assemblies/gd32f403_adc/assembly.toml` | `soc/gd32/common/adc/single.c` |
-| gd32f403 | CRC | crc | crc32-words | `crc-words` | `gd32f403z-eval` | `boards/gd32f403z_eval/assemblies/checksum.toml` | `soc/gd32/common/crc/crc.c` |
+| gd32f403 | CAN0 | can | classic-irq | `can0-internal-silent` | `gd32f403z-eval` | `boards/gd32f403z_eval/assemblies/can-loopback.toml` | `io/private/bxcan/can_controller.c` |
+| gd32f403 | CRC | crc | crc32-words | `crc-words` | `gd32f403z-eval` | `boards/gd32f403z_eval/assemblies/checksum.toml`, `boards/gd32f403z_eval/assemblies/clock-168.toml` | `soc/gd32/common/crc/crc.c` |
 | gd32f403 | EXTI0 | exti | edge-event | `exti-pa0`, `exti-pb0`, `exti-pc0`, `exti-pd0`, `exti-pe0`, `exti-pf0`, `exti-pg0` | — | — | — |
 | gd32f403 | EXTI1 | exti | edge-event | `exti-pa1`, `exti-pb1`, `exti-pc1`, `exti-pd1`, `exti-pe1`, `exti-pf1`, `exti-pg1` | — | — | — |
 | gd32f403 | EXTI10 | exti | edge-event | `exti-pa10`, `exti-pb10`, `exti-pc10`, `exti-pd10`, `exti-pe10`, `exti-pf10`, `exti-pg10` | — | — | — |
@@ -64,6 +65,7 @@ PCB、供电、跳线、波形、吞吐与时序需要真实 station 原件，�
 | gd32f403 | EXTI9 | exti | edge-event | `exti-pa9`, `exti-pb9`, `exti-pc9`, `exti-pd9`, `exti-pe9`, `exti-pf9`, `exti-pg9` | — | `tests/integration/assemblies/gd32f403_exti/assembly.toml` | `soc/gd32/common/exti/gd_exti_ops.c` |
 | gd32f403 | FMC | flash | poll-word | `fmc-data` | `gd32f403z-eval` | `boards/gd32f403z_eval/assemblies/flash-data.toml` | `soc/gd32/gd32f403/drivers/flash/flash.c` |
 | gd32f403 | FMC | flash | read-only | `fmc-read` | `gd32f403z-eval` | `boards/gd32f403z_eval/assemblies/flash-read.toml` | `soc/gd32/gd32f403/drivers/flash/flash.c` |
+| gd32f403 | FWDGT | watchdog | independent | `fwdgt-irc40` | — | `tests/integration/assemblies/gd32f403_fwdgt/assembly.toml` | `soc/gd32/gd32f403/drivers/fwdgt/fwdgt.c` |
 | gd32f403 | GPIOA | gpio | input | `pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9` | — | `tests/integration/assemblies/gd32f403_bonded_gpio/assembly.toml` | `soc/gd32/gd32f403/gpio.c` |
 | gd32f403 | GPIOA | gpio | output | `pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9` | — | `tests/integration/assemblies/gd32f403_bonded_gpio/assembly.toml` | `soc/gd32/gd32f403/gpio.c` |
 | gd32f403 | GPIOB | gpio | input | `pad-pb0`, `pad-pb1`, `pad-pb10`, `pad-pb11`, `pad-pb12`, `pad-pb13`, `pad-pb14`, `pad-pb15`, `pad-pb5`, `pad-pb6`, `pad-pb7`, `pad-pb8`, `pad-pb9` | — | — | — |
@@ -73,20 +75,29 @@ PCB、供电、跳线、波形、吞吐与时序需要真实 station 原件，�
 | gd32f403 | GPIOD | gpio | input | `pad-pd0`, `pad-pd1`, `pad-pd10`, `pad-pd11`, `pad-pd12`, `pad-pd13`, `pad-pd14`, `pad-pd15`, `pad-pd2`, `pad-pd3`, `pad-pd4`, `pad-pd5`, `pad-pd6`, `pad-pd7`, `pad-pd8`, `pad-pd9` | — | — | — |
 | gd32f403 | GPIOD | gpio | output | `pad-pd0`, `pad-pd1`, `pad-pd10`, `pad-pd11`, `pad-pd12`, `pad-pd13`, `pad-pd14`, `pad-pd15`, `pad-pd2`, `pad-pd3`, `pad-pd4`, `pad-pd5`, `pad-pd6`, `pad-pd7`, `pad-pd8`, `pad-pd9` | — | — | — |
 | gd32f403 | GPIOE | gpio | input | `pad-pe0`, `pad-pe1`, `pad-pe10`, `pad-pe11`, `pad-pe12`, `pad-pe13`, `pad-pe14`, `pad-pe15`, `pad-pe2`, `pad-pe3`, `pad-pe4`, `pad-pe5`, `pad-pe6`, `pad-pe7`, `pad-pe8`, `pad-pe9` | — | — | — |
-| gd32f403 | GPIOE | gpio | output | `pad-pe0`, `pad-pe1`, `pad-pe10`, `pad-pe11`, `pad-pe12`, `pad-pe13`, `pad-pe14`, `pad-pe15`, `pad-pe2`, `pad-pe3`, `pad-pe4`, `pad-pe5`, `pad-pe6`, `pad-pe7`, `pad-pe8`, `pad-pe9` | — | — | — |
+| gd32f403 | GPIOE | gpio | output | `pad-pe0`, `pad-pe1`, `pad-pe10`, `pad-pe11`, `pad-pe12`, `pad-pe13`, `pad-pe14`, `pad-pe15`, `pad-pe2`, `pad-pe3`, `pad-pe4`, `pad-pe5`, `pad-pe6`, `pad-pe7`, `pad-pe8`, `pad-pe9` | — | `tests/integration/assemblies/gd32_gpio_open_drain/f403.toml` | `soc/gd32/gd32f403/gpio.c` |
 | gd32f403 | GPIOF | gpio | input | `pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9` | — | — | — |
-| gd32f403 | GPIOF | gpio | output | `gpio-pf0`, `pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9` | `gd32f403z-eval` | `boards/gd32f403z_eval/assemblies/freertos-led.toml`, `boards/gd32f403z_eval/assemblies/user-led.toml`, `tests/integration/assemblies/gd32f403_gpio/app.toml` | `soc/gd32/gd32f403/gpio.c` |
+| gd32f403 | GPIOF | gpio | output | `gpio-pf0`, `pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9` | `gd32f403z-eval` | `boards/gd32f403z_eval/assemblies/clock-168.toml`, `boards/gd32f403z_eval/assemblies/freertos-led.toml`, `boards/gd32f403z_eval/assemblies/user-led.toml`, `tests/integration/assemblies/gd32f403_gpio/app.toml` | `soc/gd32/gd32f403/gpio.c` |
 | gd32f403 | GPIOG | gpio | input | `pad-pg0`, `pad-pg1`, `pad-pg10`, `pad-pg11`, `pad-pg12`, `pad-pg13`, `pad-pg14`, `pad-pg15`, `pad-pg2`, `pad-pg3`, `pad-pg4`, `pad-pg5`, `pad-pg6`, `pad-pg7`, `pad-pg8`, `pad-pg9` | — | — | — |
 | gd32f403 | GPIOG | gpio | output | `pad-pg0`, `pad-pg1`, `pad-pg10`, `pad-pg11`, `pad-pg12`, `pad-pg13`, `pad-pg14`, `pad-pg15`, `pad-pg2`, `pad-pg3`, `pad-pg4`, `pad-pg5`, `pad-pg6`, `pad-pg7`, `pad-pg8`, `pad-pg9` | — | — | — |
 | gd32f403 | I2C0 | i2c | poll-messages | `i2c0-pb6-pb7` | `gd32f403z-eval` | `boards/gd32f403z_eval/assemblies/eeprom-read.toml` | `soc/gd32/common/i2c/master.c` |
 | gd32f403 | I2C0 | i2c | smbus-host-poll | `i2c0-smbus-pb5-pb6-pb7` | — | `tests/integration/assemblies/gd32f403_smbus/assembly.toml` | `soc/gd32/common/i2c/master.c` |
 | gd32f403 | I2S1 | audio | master-tx-blocks | `i2s1-pb12-pb13-pb15` | — | `tests/integration/assemblies/gd32f403_i2s/assembly.toml` | `soc/gd32/gd32f403/drivers/audio/tx.c` |
+| gd32f403 | RTC | rtc | backup-adopt | `rtc-lxtal-crystal-backup` | — | `tests/integration/assemblies/gd32f403_rtc/assembly.toml` | `soc/gd32/gd32f403/drivers/rtc/counter.c` |
+| gd32f403 | RTC | rtc | backup-adopt-counter | `rtc-lxtal-crystal-backup` | — | `tests/integration/assemblies/gd32f403_rtc/counter.toml` | `soc/gd32/gd32f403/drivers/rtc/counter.c` |
 | gd32f403 | SPI0 | spi | multiline-poll | `spi0-pa-quad` | — | `tests/integration/assemblies/gd32f403_spi0_quad/assembly.toml` | `soc/gd32/common/spi_quad/gd_quad_ops.c` |
+| gd32f403 | SPI0 | spi | short-poll | `spi0-pa5-pa6-pa7` | — | `tests/integration/assemblies/gd32_spi_words/f403.toml` | `soc/gd32/common/spi_words/gd_spi_core_ops.c` |
+| gd32f403 | SPI1 | spi | short-poll | `spi1-pb13-pb14-pb15` | — | `tests/integration/assemblies/gd32_spi_words/f403.toml` | `soc/gd32/common/spi_words/gd_spi_core_ops.c` |
 | gd32f403 | USART0 | uart | irq-byte-event | `usart0-pa9-pa10` | `gd32f403z-eval` | `boards/gd32f403z_eval/assemblies/com0.toml` | `soc/gd32/common/uart/uart.c` |
+| gd32f403 | WWDGT | watchdog | window | `wwdgt-apb1` | — | `tests/integration/assemblies/gd32_window_watchdog/f403.toml` | `soc/gd32/common/wwdgt/window.c` |
+| gd32f403 | WWDGT | watchdog | window-early-warning | `wwdgt-apb1` | — | `tests/integration/assemblies/gd32_window_watchdog/f403-warning.toml` | `soc/gd32/common/wwdgt/window.c` |
 | gd32f4xx | ADC0 | adc | single-shot | `adc0-pc0-in10` | — | `tests/integration/assemblies/gd32f470_adc/assembly.toml`, `tests/integration/assemblies/gd32f470_sdio/combined.toml` | `soc/gd32/common/adc/single.c` |
+| gd32f4xx | ADC0 | adc | trigger-dma | `adc0-pc0-timer0-ch1-dma1-ch0` | — | `tests/integration/assemblies/gd32f470_adc_finite/assembly.toml` | `soc/gd32/gd32f4xx/drivers/adc/finite.c` |
 | gd32f4xx | CAN0 | can | classic-irq | `can0-internal-silent` | `gd32f470-liangshan` | `boards/gd32f470_liangshan/assemblies/can-loopback.toml` | `io/private/bxcan/can_controller.c` |
+| gd32f4xx | CAN1 | can | classic-irq | `can1-internal-silent` | `gd32f470-liangshan` | `boards/gd32f470_liangshan/assemblies/can1-loopback.toml` | `io/private/bxcan/can_controller.c` |
 | gd32f4xx | CRC | crc | crc32-words | `crc-internal` | `gd32f470-liangshan` | `boards/gd32f470_liangshan/assemblies/checksum.toml`, `tests/integration/assemblies/gd32f4xx_startup/crc-only.toml` | `soc/gd32/common/crc/crc.c` |
 | gd32f4xx | DAC0 | dac | direct | `dac-pa4`, `dac-pa4-pa5`, `dac-pa5` | — | `tests/integration/assemblies/gd32f4xx_dac/assembly.toml` | `soc/gd32/gd32f4xx/drivers/dac/dac.c` |
+| gd32f4xx | DAC0 | dac | triggered | `dac-pa4-timer5` | — | `tests/integration/assemblies/gd32f470_dac_trigger/assembly.toml` | `soc/gd32/gd32f4xx/drivers/dac/dac_timer.c` |
 | gd32f4xx | DCI | capture | frames-jpeg | `dci8-jpeg-external-sync-dma1-ch1` | — | `tests/integration/assemblies/gd32f470_dci/frames-jpeg.toml` | `soc/gd32/gd32f4xx/drivers/dci/dci.c` |
 | gd32f4xx | DCI | capture | frames-raw | `dci8-external-sync-dma1-ch1` | — | `tests/integration/assemblies/gd32f470_dci/frames-raw.toml` | `soc/gd32/gd32f4xx/drivers/dci/dci.c` |
 | gd32f4xx | DCI | capture | jpeg-blocks | `dci8-jpeg-external-sync-dma1-ch1` | — | `tests/integration/assemblies/gd32f470_dci/jpeg-blocks.toml` | `soc/gd32/gd32f4xx/drivers/dci/blocks.c` |
@@ -99,6 +110,8 @@ PCB、供电、跳线、波形、吞吐与时序需要真实 station 原件，�
 | gd32f4xx | ENET | eth_frames | rmii-vlan-sg-ptp | `enet-ptp-rmii-a-c-g` | — | `tests/integration/assemblies/gd32f470_rmii/timestamp.toml` | `io/private/dwmac/eth_frames_mac.c` |
 | gd32f4xx | EXMC | external_bus | async16 | `exmc-async16` | — | `tests/integration/assemblies/gd32f470_exmc/assembly.toml`, `tests/integration/assemblies/gd32f470_sdio/combined.toml` | `soc/gd32/gd32f4xx/drivers/exmc/exmc.c` |
 | gd32f4xx | EXMC | memory_window | cpu-window | `exmc-ne2-is61wv51216bll` | — | `tests/integration/assemblies/gd32f470_exmc/assembly.toml`, `tests/integration/assemblies/gd32f470_sdio/combined.toml` | `soc/gd32/gd32f4xx/drivers/exmc/exmc.c` |
+| gd32f4xx | EXMC_LCD | external_bus | async16 | `exmc-ili9341-8080-bank2` | — | `tests/integration/assemblies/gd32f470_8080/assembly.toml` | `soc/gd32/gd32f4xx/drivers/exmc/exmc.c` |
+| gd32f4xx | EXMC_LCD | parallel16 | 8080-16 | `exmc-ne2-a16-ili9341` | — | `tests/integration/assemblies/gd32f470_8080/assembly.toml` | `soc/gd32/gd32f4xx/drivers/exmc/lcd8080.c` |
 | gd32f4xx | EXMC_NAND | external_bus | external-memory | `exmc-nand-bank1` | — | `tests/integration/assemblies/gd32f470_nand/assembly.toml` | `soc/gd32/gd32f4xx/drivers/exmc/nand.c` |
 | gd32f4xx | EXMC_NAND | nand | raw-read-page | `exmc-nce1-w29n01hvsina` | — | `tests/integration/assemblies/gd32f470_nand/assembly.toml` | `soc/gd32/gd32f4xx/drivers/exmc/nand.c` |
 | gd32f4xx | EXMC_PCCARD | block | cf-pio-read | `exmc-pccard3-sdcfj128` | — | `tests/integration/assemblies/gd32f470_pccard/assembly.toml` | `soc/gd32/gd32f4xx/drivers/pccard/pccard.c` |
@@ -123,6 +136,7 @@ PCB、供电、跳线、波形、吞吐与时序需要真实 station 原件，�
 | gd32f4xx | EXTI7 | exti | edge-event | `exti-pa7`, `exti-pb7`, `exti-pc7`, `exti-pd7`, `exti-pe7`, `exti-pf7`, `exti-pg7`, `exti-ph7`, `exti-pi7` | — | — | — |
 | gd32f4xx | EXTI8 | exti | edge-event | `exti-pa8`, `exti-pb8`, `exti-pc8`, `exti-pd8`, `exti-pe8`, `exti-pf8`, `exti-pg8`, `exti-ph8` | — | — | — |
 | gd32f4xx | EXTI9 | exti | edge-event | `exti-pa9`, `exti-pb9`, `exti-pc9`, `exti-pd9`, `exti-pe9`, `exti-pf9`, `exti-pg9`, `exti-ph9`, `exti-pi9` | — | `tests/integration/assemblies/gd32_exti/assembly.toml` | `soc/gd32/common/exti/gd_exti_ops.c` |
+| gd32f4xx | FMC | flash | poll-word | `fmc-data` | — | `tests/integration/assemblies/gd32f470_flash/assembly.toml` | `soc/gd32/gd32f4xx/drivers/flash/data.c` |
 | gd32f4xx | FMC | flash | read-only | `fmc-read` | `gd32f470-liangshan` | `boards/gd32f470_liangshan/assemblies/flash-inspect.toml`, `boards/gd32f470_liangshan/assemblies/flash-read.toml` | `soc/gd32/gd32f4xx/drivers/flash/flash.c` |
 | gd32f4xx | FWDGT | watchdog | independent | `fwdgt-irc32k` | `gd32f470-liangshan` | `boards/gd32f470_liangshan/assemblies/watchdog.toml` | `soc/gd32/gd32f4xx/drivers/watchdog/watchdog.c` |
 | gd32f4xx | GPIOA | gpio | input | `gpio-pa4-input`, `pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9` | — | `tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/input.toml` | `soc/gd32/gd32f4xx/drivers/gpio/gpio.c` |
@@ -134,7 +148,7 @@ PCB、供电、跳线、波形、吞吐与时序需要真实 station 原件，�
 | gd32f4xx | GPIOD | gpio | input | `pad-pd0`, `pad-pd1`, `pad-pd10`, `pad-pd11`, `pad-pd12`, `pad-pd13`, `pad-pd14`, `pad-pd15`, `pad-pd2`, `pad-pd3`, `pad-pd4`, `pad-pd5`, `pad-pd6`, `pad-pd7`, `pad-pd8`, `pad-pd9` | `gd32f470-liangshan` | — | — |
 | gd32f4xx | GPIOD | gpio | output | `gpio-pd7`, `pad-pd0`, `pad-pd1`, `pad-pd10`, `pad-pd11`, `pad-pd12`, `pad-pd13`, `pad-pd14`, `pad-pd15`, `pad-pd2`, `pad-pd3`, `pad-pd4`, `pad-pd5`, `pad-pd6`, `pad-pd7`, `pad-pd8`, `pad-pd9` | `gd32f470-liangshan` | `boards/gd32f470_liangshan/assemblies/clock-240.toml`, `boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/freertos-led.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `boards/gd32f470_liangshan/assemblies/rgb-panel.toml`, `tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/dma-tx.toml`, `tests/integration/assemblies/gd32f4xx_startup/gpio-only.toml`, `tests/integration/assemblies/gd32f4xx_startup/lin.toml` | `soc/gd32/gd32f4xx/drivers/gpio/gpio.c` |
 | gd32f4xx | GPIOE | gpio | input | `pad-pe0`, `pad-pe1`, `pad-pe10`, `pad-pe11`, `pad-pe12`, `pad-pe13`, `pad-pe14`, `pad-pe15`, `pad-pe2`, `pad-pe3`, `pad-pe4`, `pad-pe5`, `pad-pe6`, `pad-pe7`, `pad-pe8`, `pad-pe9` | — | `tests/integration/assemblies/gd32_bonded_gpio/assembly.toml` | `soc/gd32/gd32f4xx/drivers/gpio/gpio.c` |
-| gd32f4xx | GPIOE | gpio | output | `pad-pe0`, `pad-pe1`, `pad-pe10`, `pad-pe11`, `pad-pe12`, `pad-pe13`, `pad-pe14`, `pad-pe15`, `pad-pe2`, `pad-pe3`, `pad-pe4`, `pad-pe5`, `pad-pe6`, `pad-pe7`, `pad-pe8`, `pad-pe9` | — | — | — |
+| gd32f4xx | GPIOE | gpio | output | `pad-pe0`, `pad-pe1`, `pad-pe10`, `pad-pe11`, `pad-pe12`, `pad-pe13`, `pad-pe14`, `pad-pe15`, `pad-pe2`, `pad-pe3`, `pad-pe4`, `pad-pe5`, `pad-pe6`, `pad-pe7`, `pad-pe8`, `pad-pe9` | — | `tests/integration/assemblies/gd32_gpio_open_drain/f470.toml` | `soc/gd32/gd32f4xx/drivers/gpio/gpio.c` |
 | gd32f4xx | GPIOF | gpio | input | `pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9` | — | — | — |
 | gd32f4xx | GPIOF | gpio | output | `pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9` | — | `tests/integration/assemblies/gd32_bonded_gpio/assembly.toml` | `soc/gd32/gd32f4xx/drivers/gpio/gpio.c` |
 | gd32f4xx | GPIOG | gpio | input | `pad-pg0`, `pad-pg1`, `pad-pg10`, `pad-pg11`, `pad-pg12`, `pad-pg13`, `pad-pg14`, `pad-pg15`, `pad-pg2`, `pad-pg3`, `pad-pg4`, `pad-pg5`, `pad-pg6`, `pad-pg7`, `pad-pg8`, `pad-pg9` | — | `tests/integration/assemblies/gd32_bonded_gpio/assembly.toml` | `soc/gd32/gd32f4xx/drivers/gpio/gpio.c` |
@@ -145,20 +159,29 @@ PCB、供电、跳线、波形、吞吐与时序需要真实 station 原件，�
 | gd32f4xx | GPIOI | gpio | output | `pad-pi0`, `pad-pi1`, `pad-pi10`, `pad-pi11`, `pad-pi2`, `pad-pi3`, `pad-pi4`, `pad-pi5`, `pad-pi6`, `pad-pi7`, `pad-pi9` | — | — | — |
 | gd32f4xx | I2C0 | i2c | poll-messages | `i2c0-pb6-pb7` | — | `tests/integration/assemblies/gd32f4xx_startup/i2c-only.toml` | `soc/gd32/common/i2c/master.c` |
 | gd32f4xx | I2C0 | i2c | smbus-host-poll | `i2c0-smbus-pb5-pb6-pb7` | — | `tests/integration/assemblies/gd32f470_smbus/assembly.toml` | `soc/gd32/common/i2c/master.c` |
+| gd32f4xx | I2C0 | i2c_target | target-rx-irq | `i2c0-target-pb6-pb7` | — | `tests/integration/assemblies/gd32f470_i2c_target/assembly.toml` | `soc/gd32/gd32f4xx/drivers/i2c/target.c` |
+| gd32f4xx | I2C0 | i2c_target | target-tx-irq | `i2c0-target-pb6-pb7` | — | `tests/integration/assemblies/gd32f470_i2c_target/transmit.toml` | `soc/gd32/gd32f4xx/drivers/i2c/target.c` |
 | gd32f4xx | IPA | image | polled-compose | `ipa-internal` | — | `tests/integration/assemblies/gd32f470_ipa/compose.toml` | `soc/gd32/gd32f4xx/drivers/ipa/ipa.c` |
 | gd32f4xx | IPA | image | polled-fill-copy | `ipa-internal` | — | `tests/integration/assemblies/gd32f470_ipa/assembly.toml` | `soc/gd32/gd32f4xx/drivers/ipa/ipa.c` |
 | gd32f4xx | IPA | image | polled-indexed-l8 | `ipa-internal` | — | `tests/integration/assemblies/gd32f470_ipa/l8.toml` | `soc/gd32/gd32f4xx/drivers/ipa/ipa.c` |
 | gd32f4xx | IREF | current_ref | eight-microamp-step | `iref-pb0` | — | `tests/integration/assemblies/gd32_iref/high.toml` | `soc/gd32/gd32f4xx/drivers/iref/iref.c` |
 | gd32f4xx | IREF | current_ref | microamp-step | `iref-pb0` | — | `tests/integration/assemblies/gd32_iref/low.toml` | `soc/gd32/gd32f4xx/drivers/iref/iref.c` |
 | gd32f4xx | RTC | rtc | adopt-retained | `retained-lxtal-bkp0` | — | `tests/integration/assemblies/gd32f4xx_rtc/assembly.toml` | `soc/gd32/gd32f4xx/drivers/rtc/rtc.c` |
+| gd32f4xx | RTC | rtc | retained-calendar-alarm | `retained-alarm-b-bkp0` | — | `tests/integration/assemblies/gd32f470_alarm_b/assembly.toml` | `soc/gd32/gd32f4xx/drivers/rtc/rtc.c` |
+| gd32f4xx | RTC | rtc | retained-calendar-smooth | `retained-smooth-bkp0` | — | `tests/integration/assemblies/gd32f470_rtc_smooth/assembly.toml` | `soc/gd32/gd32f4xx/drivers/rtc/rtc.c` |
 | gd32f4xx | SDIO | block | sdio-cmd52-poll | `sdio-pc8-pc12-pd2` | — | `tests/integration/assemblies/gd32f470_sdio_functions/assembly.toml` | `soc/gd32/gd32f4xx/drivers/sdio/sdio_function.c` |
 | gd32f4xx | SDIO | block | sdio-cmd53-read-poll | `sdio-pc8-pc12-pd2` | — | `tests/integration/assemblies/gd32f470_sdio_functions/read.toml` | `soc/gd32/gd32f4xx/drivers/sdio/sdio_function.c` |
 | gd32f4xx | SDIO | block | sdio-cmd53-write-poll | `sdio-pc8-pc12-pd2` | — | `tests/integration/assemblies/gd32f470_sdio_functions/write.toml` | `soc/gd32/gd32f4xx/drivers/sdio/sdio_function.c` |
+| gd32f4xx | SDIO | block | sdio-mmc-poll | `mmc-pc8-pc12-pd2` | — | `tests/integration/assemblies/gd32f470_mmc/assembly.toml` | `soc/gd32/gd32f4xx/drivers/sdio/sdio.c` |
 | gd32f4xx | SDIO | block | sdio-poll | `sdio-pc8-pc12-pd2` | — | `tests/integration/assemblies/gd32f470_sdio/assembly.toml`, `tests/integration/assemblies/gd32f470_sdio/combined.toml`, `tests/integration/assemblies/gd32f470_sdio_memory/assembly.toml` | `soc/gd32/gd32f4xx/drivers/sdio/sdio.c` |
 | gd32f4xx | SDIO | block | sdio-poll-4bit | `sdio-pc8-pc9-pc10-pc11-pc12-pd2` | — | `tests/integration/assemblies/gd32f470_sdio_memory/wide.toml` | `soc/gd32/gd32f4xx/drivers/sdio/sdio.c` |
 | gd32f4xx | SDIO | block | sdio-poll-4bit-write | `sdio-pc8-pc9-pc10-pc11-pc12-pd2` | — | `tests/integration/assemblies/gd32f470_sdio_memory/wide-write.toml` | `soc/gd32/gd32f4xx/drivers/sdio/sdio.c` |
 | gd32f4xx | SDIO | block | sdio-poll-write | `sdio-pc8-pc12-pd2` | — | `tests/integration/assemblies/gd32f470_sdio_memory/write.toml` | `soc/gd32/gd32f4xx/drivers/sdio/sdio.c` |
-| gd32f4xx | SPI0 | spi | short-poll | `spi0-pa5-pa6-pa7` | — | `tests/integration/assemblies/gd32f4xx_startup/spi-only.toml` | `soc/gd32/gd32f4xx/drivers/spi/spi.c` |
+| gd32f4xx | SDIO | block | sdio-rx-dma-poll | `sdio-pc8-pc12-pd2` | — | `tests/integration/assemblies/gd32f470_sdio_memory/dma-rx.toml` | `soc/gd32/gd32f4xx/drivers/sdio/sdio_dma.c` |
+| gd32f4xx | SDIO | block | sdio-tx-dma-poll | `sdio-pc8-pc12-pd2` | — | `tests/integration/assemblies/gd32f470_sdio_memory/dma-tx.toml` | `soc/gd32/gd32f4xx/drivers/sdio/sdio_dma.c` |
+| gd32f4xx | SPI0 | spi | dma | `spi0-pa5-pa6-pa7-dma` | — | `tests/integration/assemblies/gd32f470_spi_dma/assembly.toml` | `soc/gd32/gd32f4xx/drivers/spi/dma.c` |
+| gd32f4xx | SPI0 | spi | short-poll | `spi0-pa5-pa6-pa7` | — | `tests/integration/assemblies/gd32_spi_words/f470.toml`, `tests/integration/assemblies/gd32f4xx_startup/spi-only.toml` | `soc/gd32/common/spi_words/gd_spi_core_ops.c` |
+| gd32f4xx | SPI1 | spi | short-poll | `spi1-pb13-pb14-pb15` | — | `tests/integration/assemblies/gd32_spi_words/f470.toml` | `soc/gd32/common/spi_words/gd_spi_core_ops.c` |
 | gd32f4xx | SPI5 | spi | multiline-poll | `spi5-pg-quad` | — | `tests/integration/assemblies/gd32_spi5_quad/assembly.toml` | `soc/gd32/common/spi_quad/gd_quad_ops.c` |
 | gd32f4xx | TIMER0 | advanced_pwm | complementary-pwm | `timer0-pa8-pa7-pa6` | — | `tests/integration/assemblies/gd32_advanced_pwm/assembly.toml` | `soc/gd32/gd32f4xx/drivers/advanced_pwm/advanced_pwm.c` |
 | gd32f4xx | TIMER0 | pwm_group | coherent-pwm | `timer0-pe-three-phase` | — | `tests/integration/assemblies/gd32_pwm_group/assembly.toml` | `soc/gd32/gd32f4xx/drivers/pwm_group/group.c` |
@@ -170,12 +193,15 @@ PCB、供电、跳线、波形、吞吐与时序需要真实 station 原件，�
 | gd32f4xx | USART0 | uart | dma-tx | `usart0-pa9-pa10` | `gd32f470-liangshan` | `tests/integration/assemblies/gd32f4xx_startup/dma-tx.toml` | `soc/gd32/gd32f4xx/drivers/uart/dma_tx.c` |
 | gd32f4xx | USART0 | uart | irq-byte-event | `usart0-pa9-pa10` | `gd32f470-liangshan` | `boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml` | `soc/gd32/common/uart/uart.c` |
 | gd32f4xx | USART0 | uart | irq-wire | `usart0-pa9-pa10` | `gd32f470-liangshan` | `tests/integration/assemblies/gd32f4xx_startup/lin.toml` | `soc/gd32/common/uart/uart.c` |
-| gd32f4xx | USBFS | usb_device | device-fs | `usbfs-pa11-pa12` | — | `tests/integration/assemblies/gd32f470_usb_cdc/assembly.toml`, `tests/integration/assemblies/gd32f470_usbfs/assembly.toml` | `io/private/dwc_otg_device/usb_device_controller.c` |
+| gd32f4xx | USART0 | uart | rx-dma-idle | `usart0-pa10-rx-dma` | — | `tests/integration/assemblies/gd32f470_uart_rx_dma/assembly.toml` | `soc/gd32/gd32f4xx/drivers/uart/dma_rx.c` |
+| gd32f4xx | USBFS | usb_device | device-fs | `usbfs-pa11-pa12` | — | `tests/integration/assemblies/gd32f470_usb_cdc/assembly.toml`, `tests/integration/assemblies/gd32f470_usb_msc/assembly.toml`, `tests/integration/assemblies/gd32f470_usbfs/assembly.toml` | `io/private/dwc_otg_device/usb_device_controller.c` |
 | gd32f4xx | USBFS | usb_host | host-fs | `usbfs-pa11-pa12-host` | — | `tests/integration/assemblies/gd32f470_usbhost/fs.toml` | `soc/gd32/gd32f4xx/drivers/usb/host.c` |
 | gd32f4xx | USBHS | usb_device | device-hs-fs | `usbhs-pb14-pb15` | — | `tests/integration/assemblies/gd32f470_usbhs/internal.toml` | `io/private/dwc_otg_device/usb_device_controller.c` |
 | gd32f4xx | USBHS | usb_device | device-hs-ulpi | `usbhs-ulpi-abc` | — | `tests/integration/assemblies/gd32f470_usbhs/ulpi.toml` | `io/private/dwc_otg_device/usb_device_controller.c` |
 | gd32f4xx | USBHS | usb_host | host-hs-fs | `usbhs-pb14-pb15-host` | — | `tests/integration/assemblies/gd32f470_usbhost/internal.toml` | `soc/gd32/gd32f4xx/drivers/usb/host.c` |
 | gd32f4xx | USBHS | usb_host | host-hs-ulpi | `usbhs-ulpi-abc-host` | — | `tests/integration/assemblies/gd32f470_usbhost/ulpi.toml` | `soc/gd32/gd32f4xx/drivers/usb/host.c` |
+| gd32f4xx | WWDGT | watchdog | window | `wwdgt-apb1` | — | `tests/integration/assemblies/gd32_window_watchdog/f470.toml` | `soc/gd32/common/wwdgt/window.c` |
+| gd32f4xx | WWDGT | watchdog | window-early-warning | `wwdgt-apb1` | — | `tests/integration/assemblies/gd32_window_watchdog/f470-warning.toml` | `soc/gd32/common/wwdgt/window.c` |
 | stm32f1 | ADC1 | adc | circular-trigger-dma | `adc1-pa0-pa1-tim3` | — | `tests/integration/assemblies/stm32f1_adc/f103rb-continuous.toml` | `soc/stm32/stm32f1/drivers/adc/continuous.c` |
 | stm32f1 | ADC1 | adc | injected-shot | `adc1-pa0-pa1-injected` | — | `tests/integration/assemblies/stm32f1_adc/f103rb-injected.toml` | `soc/stm32/stm32f1/drivers/adc/injected.c` |
 | stm32f1 | ADC1 | adc | internal-scan | `adc1-temp-vrefint` | — | `tests/integration/assemblies/stm32f1_adc/f103rb-internal.toml` | `soc/stm32/stm32f1/drivers/adc/internal.c` |

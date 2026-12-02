@@ -1,6 +1,6 @@
 /**
  * \file            clock_test.cpp
- * \brief           GD32F470 PLL240 clock transition tests
+ * \brief           GD32F407 and GD32F470 fixed PLL clock transitions
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-12-01
@@ -26,7 +26,11 @@ enum class Fault {
     Drive,
     DriveSwitch,
     MuxUp,
+    MuxUpLate,
     MuxDown,
+    DividerDown,
+    PllDisable,
+    PostSwitchUsers,
     TimerGate,
     ForeignGate
 };
@@ -34,6 +38,23 @@ Fault fault;
 bool irq;
 uint32_t priority;
 bool unsafe;
+uint32_t descent_barriers;
+bool posted_pll;
+#if defined(NX_GD32_PLL168)
+constexpr bool step_down = true;
+constexpr uint32_t run_hz = 168000000U;
+constexpr uint32_t pll_psc = 8U;
+constexpr uint32_t pll_n = 336U;
+constexpr uint32_t pll_q = 7U;
+constexpr uint16_t time_psc = 83U;
+#else
+constexpr bool step_down = false;
+constexpr uint32_t run_hz = 240000000U;
+constexpr uint32_t pll_psc = 25U;
+constexpr uint32_t pll_n = 480U;
+constexpr uint32_t pll_q = 10U;
+constexpr uint16_t time_psc = 119U;
+#endif
 constexpr uint32_t initial_pll = 0x24003010U;
 constexpr uint32_t initial_ldo = 0x4000U;
 constexpr uint32_t crystal = RCU_CTL_HXTALEN;
@@ -60,6 +81,8 @@ class Gd32PllClock : public testing::Test {
         irq = false;
         priority = 6U;
         unsafe = false;
+        descent_barriers = 0U;
+        posted_pll = false;
         RCU_CTL = RCU_CTL_IRC16MEN | RCU_CTL_IRC16MSTB;
         RCU_AHB1EN = RCU_AHB1EN_TCMSRAMEN;
         RCU_PLL = initial_pll;
@@ -75,8 +98,8 @@ class Gd32PllClock : public testing::Test {
     }
     void expect_cold() {
         EXPECT_EQ(SystemCoreClock, IRC16M_VALUE);
-        EXPECT_EQ(RCU_CFG0 & (RCU_CFG0_SCS | RCU_CFG0_SCSS | RCU_CFG0_APB1PSC |
-                              RCU_CFG0_APB2PSC),
+        EXPECT_EQ(RCU_CFG0 & (RCU_CFG0_SCS | RCU_CFG0_SCSS | RCU_CFG0_AHBPSC |
+                              RCU_CFG0_APB1PSC | RCU_CFG0_APB2PSC),
                   0U);
         EXPECT_EQ(RCU_CTL & (crystal | pll), 0U);
         EXPECT_EQ(RCU_APB1EN, 0U);
@@ -91,12 +114,12 @@ TEST_F(Gd32PllClock,
        PublishesOnlyAfterDriveMuxAndOneMicrosecondTimerAreProven) {
     ASSERT_EQ(nx_gd32_system_start().primary, NX_SUCCESS);
     EXPECT_TRUE(nx_gd32_system_ready());
-    EXPECT_EQ(SystemCoreClock, 240000000U);
-    EXPECT_EQ(RCU_PLL & RCU_PLL_PLLPSC, 25U);
-    EXPECT_EQ((RCU_PLL & RCU_PLL_PLLN) >> 6U, 480U);
+    EXPECT_EQ(SystemCoreClock, run_hz);
+    EXPECT_EQ(RCU_PLL & RCU_PLL_PLLPSC, pll_psc);
+    EXPECT_EQ((RCU_PLL & RCU_PLL_PLLN) >> 6U, pll_n);
     EXPECT_EQ(RCU_PLL & RCU_PLL_PLLP, 0U);
-    EXPECT_EQ((RCU_PLL & RCU_PLL_PLLQ) >> 24U, 10U);
-    EXPECT_EQ(TIMER_PSC(TIMER1), 119U);
+    EXPECT_EQ((RCU_PLL & RCU_PLL_PLLQ) >> 24U, pll_q);
+    EXPECT_EQ(TIMER_PSC(TIMER1), time_psc);
     TIMER_CNT(TIMER1) = 37U;
     EXPECT_EQ(nx_time_now_us(), 37U);
     ASSERT_EQ(nx_gd32_system_release(true), NX_SUCCESS);
@@ -142,7 +165,7 @@ TEST_F(Gd32PllClock, TimerGateFailurePreservesRunningPllUntilTimerRetires) {
     ASSERT_EQ(nx_gd32_system_start().primary, NX_SUCCESS);
     fault = Fault::TimerGate;
     EXPECT_EQ(nx_gd32_system_release(true), NX_ERROR_IO);
-    EXPECT_EQ(SystemCoreClock, 240000000U);
+    EXPECT_EQ(SystemCoreClock, run_hz);
     EXPECT_EQ(RCU_CTL & (pll | crystal), pll | crystal);
     fault = Fault::None;
     EXPECT_EQ(nx_gd32_system_release(true), NX_SUCCESS);
@@ -155,10 +178,66 @@ TEST_F(Gd32PllClock, StuckSourceFallbackRetainsHighDriveAndLivePllForRetry) {
     EXPECT_EQ(nx_gd32_system_release(true), NX_ERROR_IO);
     EXPECT_EQ(RCU_CTL & (pll | crystal), pll | crystal);
     EXPECT_EQ(PMU_CTL & drive, drive);
-    EXPECT_EQ(SystemCoreClock, 240000000U);
+    EXPECT_EQ(SystemCoreClock, step_down ? run_hz / 2U : run_hz);
     EXPECT_FALSE(nx_gd32_system_ready());
     EXPECT_NE(nx_gd32_system_start().remaining_effects, 0U);
     fault = Fault::None;
+    ASSERT_EQ(nx_gd32_system_release(true), NX_SUCCESS);
+    expect_cold();
+}
+
+#if defined(NX_GD32_PLL168)
+TEST_F(Gd32PllClock, AbortedPllRequestStillStepsDownBeforeIrc) {
+    fault = Fault::MuxUpLate;
+    const auto result = nx_gd32_system_start();
+    EXPECT_EQ(result.primary, NX_ERROR_TIMEOUT);
+    EXPECT_EQ(result.cleanup, NX_SUCCESS);
+    EXPECT_EQ(result.remaining_effects, 0U);
+    EXPECT_GT(descent_barriers, 20U);
+    expect_cold();
+}
+
+TEST_F(Gd32PllClock, DividerReadbackFailureKeepsPllDriveAndCannotRequestIrc) {
+    ASSERT_EQ(nx_gd32_system_start().primary, NX_SUCCESS);
+    fault = Fault::DividerDown;
+    EXPECT_EQ(nx_gd32_system_release(true), NX_ERROR_IO);
+    EXPECT_EQ(RCU_CFG0 & RCU_CFG0_SCS, RCU_CKSYSSRC_PLLP);
+    EXPECT_EQ(SystemCoreClock, run_hz);
+    EXPECT_EQ(descent_barriers, 0U);
+    EXPECT_EQ(RCU_CTL & (pll | crystal), pll | crystal);
+    EXPECT_EQ(PMU_CTL & drive, drive);
+    EXPECT_FALSE(nx_gd32_system_ready());
+    fault = Fault::None;
+    EXPECT_EQ(nx_gd32_system_release(true), NX_SUCCESS);
+    EXPECT_GT(descent_barriers, 20U);
+    expect_cold();
+}
+#endif
+
+TEST_F(Gd32PllClock, FailedPllDisableKeepsAcknowledgedIrcDividerRate) {
+    ASSERT_EQ(nx_gd32_system_start().primary, NX_SUCCESS);
+    fault = Fault::PllDisable;
+    ASSERT_EQ(nx_gd32_system_release(true), NX_ERROR_IO);
+    EXPECT_EQ(RCU_CFG0 & RCU_CFG0_SCSS, RCU_SCSS_IRC16M);
+    EXPECT_EQ(SystemCoreClock, step_down ? IRC16M_VALUE / 2U : IRC16M_VALUE);
+    EXPECT_FALSE(nx_gd32_system_ready());
+    fault = Fault::None;
+    ASSERT_EQ(nx_gd32_system_release(true), NX_SUCCESS);
+    expect_cold();
+}
+
+TEST_F(Gd32PllClock, PostSwitchFailureKeepsAcknowledgedPllRateUntilRetry) {
+    fault = Fault::PostSwitchUsers;
+    const auto result = nx_gd32_system_start();
+    EXPECT_EQ(result.primary, NX_ERROR_IO);
+    EXPECT_EQ(result.cleanup, NX_ERROR_BUSY);
+    EXPECT_NE(result.remaining_effects, 0U);
+    EXPECT_EQ(SystemCoreClock, run_hz);
+    EXPECT_EQ(RCU_CFG0 & RCU_CFG0_SCSS, RCU_SCSS_PLLP);
+    EXPECT_FALSE(nx_gd32_system_ready());
+    fault = Fault::None;
+    RCU_AHB2EN = 0U;
+    FMC_WSEN = 0U;
     ASSERT_EQ(nx_gd32_system_release(true), NX_SUCCESS);
     expect_cold();
 }
@@ -237,6 +316,11 @@ extern "C" nx_arch_irq_state_t nx_arch_irq_save(void) {
 extern "C" void nx_arch_irq_restore(nx_arch_irq_state_t) {
 }
 extern "C" void nx_arch_isb(void) {
+    if (fault == Fault::PostSwitchUsers &&
+        (RCU_CFG0 & RCU_CFG0_SCSS) == RCU_SCSS_PLLP) {
+        RCU_AHB2EN |= RCU_AHB2EN_USBFSEN;
+        FMC_WSEN |= FMC_WSEN_WSEN;
+    }
 }
 extern "C" uint32_t nx_gd32_system_irq_enabled(IRQn_Type) {
     return irq ? 1U : 0U;
@@ -269,13 +353,36 @@ extern "C" void nx_arch_dsb(void) {
         RCU_APB1EN |= RCU_APB1EN_PMUEN;
     ack(RCU_CTL, RCU_CTL_HXTALSTB,
         (RCU_CTL & crystal) && fault != Fault::Crystal);
-    ack(RCU_CTL, RCU_CTL_PLLSTB, (RCU_CTL & pll) && fault != Fault::Pll);
+    ack(RCU_CTL, RCU_CTL_PLLSTB,
+        ((RCU_CTL & pll) && fault != Fault::Pll) || fault == Fault::PllDisable);
     ack(PMU_CS, PMU_CS_LDOVSRF, (RCU_CTL & pll) && fault != Fault::Ldo);
     ack(PMU_CS, PMU_CS_HDRF, (PMU_CTL & PMU_CTL_HDEN) && fault != Fault::Drive);
     ack(PMU_CS, PMU_CS_HDSRF,
         (PMU_CTL & PMU_CTL_HDS) && fault != Fault::DriveSwitch);
     const uint32_t requested = RCU_CFG0 & RCU_CFG0_SCS;
-    if (requested == RCU_CKSYSSRC_PLLP && fault != Fault::MuxUp) {
+    if (fault == Fault::MuxUpLate) {
+        if (requested == RCU_CKSYSSRC_PLLP) {
+            posted_pll = true;
+        } else if (posted_pll) {
+            /* A posted switch can become visible during cleanup. */
+            RCU_CFG0 = (RCU_CFG0 & ~static_cast<uint32_t>(RCU_CFG0_SCSS)) |
+                       RCU_SCSS_PLLP;
+            posted_pll = false;
+        }
+    }
+    if (step_down &&
+        ((RCU_CFG0 & RCU_CFG0_SCSS) == RCU_SCSS_PLLP || posted_pll)) {
+        if (fault == Fault::DividerDown)
+            RCU_CFG0 &= ~static_cast<uint32_t>(RCU_CFG0_AHBPSC);
+        const bool divided = (RCU_CFG0 & RCU_CFG0_AHBPSC) == RCU_AHB_CKSYS_DIV2;
+        if (requested == RCU_CKSYSSRC_PLLP && divided)
+            ++descent_barriers;
+        else if (requested == RCU_CKSYSSRC_IRC16M &&
+                 (!divided || descent_barriers <= 20U))
+            unsafe = true;
+    }
+    if (requested == RCU_CKSYSSRC_PLLP && fault != Fault::MuxUp &&
+        fault != Fault::MuxUpLate) {
         if ((RCU_CFG0 & (RCU_CFG0_APB1PSC | RCU_CFG0_APB2PSC)) != buses ||
             (PMU_CS & (PMU_CS_HDSRF | PMU_CS_HDRF)) !=
                 (PMU_CS_HDSRF | PMU_CS_HDRF) ||

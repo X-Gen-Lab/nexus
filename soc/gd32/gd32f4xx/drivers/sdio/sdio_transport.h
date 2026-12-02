@@ -13,6 +13,7 @@ extern "C" {
 #endif
 bool nx_gd32_sdio_task_context(void);
 bool nx_gd32_sdio_external(const void* data, size_t bytes);
+bool nx_gd32_sdio_domain_live(nx_gd32_sdio_t* host);
 bool nx_gd32_sdio_transport_live(nx_gd32_sdio_t* host);
 nx_result_t nx_gd32_sdio_delay(nx_time_us_t deadline, uint32_t microseconds);
 nx_result_t nx_gd32_sdio_command(nx_gd32_sdio_t* host, uint8_t index,

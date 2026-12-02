@@ -1,0 +1,26 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc16"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 32768
+static_ram_limit_bytes = 8192
+
+[i2c_target.bus]
+binding = "target"
+mode = "target-rx-irq"
+own_address = 0x52
+address_bits = 7
+second_address = 0
+max_hz = 100000
+irq_latency_us = 4
+pec = false
+alert = false
+
+[i2c_target.bus.irq]
+priority = 0
+calls_os = false

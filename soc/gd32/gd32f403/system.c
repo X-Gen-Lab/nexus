@@ -1,12 +1,15 @@
 /**
  * \file            system.c
- * \brief           Reset IRC8M time domain on the F403 16-bit TIMER1
+ * \brief           Microsecond time domain on the F403 16-bit TIMER1
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-12-01
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "system.h"
+#ifdef NX_GD403_PLL168
+#include "clock_168.h"
+#endif
 #ifdef NX_GD403_GPIO_PORT_MASK
 #include "gpio.h"
 #endif
@@ -15,7 +18,12 @@
 #include "nexus/core/time.h"
 #include "nexus/io/watchdog.h"
 
-#define TIMER_PRESCALER ((IRC8M_VALUE / UINT32_C(1000000)) - 1U)
+#ifdef NX_GD403_PLL168
+#define TIMER_HZ NX_GD403_PLL168_HZ
+#else
+#define TIMER_HZ IRC8M_VALUE
+#endif
+#define TIMER_PRESCALER ((TIMER_HZ / UINT32_C(1000000)) - 1U)
 #define WRAP_US         (UINT64_C(1) << 16U)
 
 typedef enum { IDLE, GATE_ONLY, TIMER_OWNED } timer_ownership_t;
@@ -79,8 +87,12 @@ static bool timer_at_reset(void) {
 }
 
 bool nx_gd403_system_ready(void) {
-    return s_live && reset_clock() &&
-           (RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U &&
+#ifdef NX_GD403_PLL168
+    const bool clock_ready = s_live && nx_gd403_clock_168_ready();
+#else
+    const bool clock_ready = s_live && reset_clock();
+#endif
+    return clock_ready && (RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U &&
            (TIMER_CTL0(TIMER1) & TIMER_CTL0_CEN) != 0U &&
            (TIMER_DMAINTEN(TIMER1) & TIMER_DMAINTEN_UPIE) != 0U &&
            TIMER_PSC(TIMER1) == TIMER_PRESCALER &&
@@ -106,8 +118,12 @@ nx_result_t nx_gd403_resources_release(void) {
 }
 #endif
 
-nx_result_t nx_gd403_system_release(bool started) {
-    (void)started;
+static nx_result_t timebase_release(void) {
+#ifdef NX_GD32_CTC_SELECTED
+    if ((RCU_ADDAPB1EN & RCU_ADDAPB1EN_CTCEN) != 0U ||
+        (RCU_ADDCTL & RCU_ADDCTL_IRC48MEN) != 0U)
+        return NX_ERROR_BUSY;
+#endif
 #ifdef NX_GD403_GPIO_PORT_MASK
     if (nx_gd403_gpio_banks_held())
         return NX_ERROR_BUSY;
@@ -160,6 +176,25 @@ nx_result_t nx_gd403_system_release(bool started) {
     return NX_SUCCESS;
 }
 
+nx_result_t nx_gd403_system_release(bool started) {
+    (void)started;
+    nx_result_t result = timebase_release();
+#ifdef NX_GD403_PLL168
+    if (result == NX_SUCCESS) {
+        result = nx_gd403_clock_168_release();
+    }
+#endif
+    return result;
+}
+
+static bool system_held(void) {
+#ifdef NX_GD403_PLL168
+    return s_owner != IDLE || nx_gd403_clock_168_held();
+#else
+    return s_owner != IDLE;
+#endif
+}
+
 nx_platform_start_result_t nx_gd403_system_start(void) {
     nx_platform_start_result_t result = {NX_SUCCESS, NX_SUCCESS, 0U};
     if (!nx_arch_is_privileged() || nx_arch_in_isr() ||
@@ -167,7 +202,7 @@ nx_platform_start_result_t nx_gd403_system_start(void) {
         result.primary = NX_ERROR_CONTEXT;
         return result;
     }
-    if (s_owner != IDLE) {
+    if (system_held()) {
         result.primary = NX_ERROR_BUSY;
         result.remaining_effects = 1U;
         return result;
@@ -179,6 +214,14 @@ nx_platform_start_result_t nx_gd403_system_start(void) {
         result.primary = NX_ERROR_BUSY;
         return result;
     }
+#ifdef NX_GD403_PLL168
+    result.primary = nx_gd403_clock_168_start();
+    if (result.primary != NX_SUCCESS) {
+        result.cleanup = nx_gd403_clock_168_release();
+        result.remaining_effects = system_held() ? 1U : 0U;
+        return result;
+    }
+#endif
     rcu_periph_clock_enable(RCU_TIMER1);
     s_owner = GATE_ONLY;
     nx_arch_dsb();
@@ -210,7 +253,7 @@ nx_platform_start_result_t nx_gd403_system_start(void) {
     }
     if (result.primary != NX_SUCCESS) {
         result.cleanup = nx_gd403_system_release(true);
-        result.remaining_effects = s_owner == IDLE ? 0U : 1U;
+        result.remaining_effects = system_held() ? 1U : 0U;
     }
     return result;
 }

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-usart0-rx-dma",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F470xx Datasheet Rev2.3, GD32F4xx User Manual Rev3.5",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "receiver",
+      "controller": "USART0",
+      "route": "usart0-pa10-rx-dma"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "PA10 is an authorized package pin. Board connection, electrical signal and oscillator tolerance are unmeasured."
+  ],
+  "provenance": [
+    "https://www.gd32mcu.com/data/documents/userManual/GD32F4xx_User_Manual_Rev3.5.pdf"
+  ]
+}

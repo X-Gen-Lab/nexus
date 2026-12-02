@@ -2,7 +2,12 @@
   "schema_version": 1,
   "custom_clock_profile": "custom",
   "system": {
-    "oscillator_resources": {},
+    "oscillator_resources": {
+      "hse": [
+        "pin:PD0",
+        "pin:PD1"
+      ]
+    },
     "timebase": {
       "timer": "TIMER1",
       "irq": "TIMER1_IRQn",
@@ -23,6 +28,38 @@
     }
   ],
   "software": {
+    "hardware_assemblies": {
+      "stop_wakeup": {
+        "key-k2-pa0": {
+          "board": "gd32f403z_eval",
+          "part": "GD32F403ZET6",
+          "backend": "baremetal",
+          "clock": "irc8",
+          "board_clocks": {},
+          "routes": {},
+          "reservations": {
+            "pin:PA0": "wake-k2"
+          }
+        }
+      },
+      "ctc_reference": {
+        "running-lxtal32768": {
+          "board": "gd32f403z_eval",
+          "part": "GD32F403ZET6",
+          "backend": "baremetal",
+          "clock": "irc8",
+          "board_clocks": {
+            "lse_hz": 32768,
+            "lse_bypass": false
+          },
+          "routes": {},
+          "reservations": {
+            "pin:PC14": "lxtal",
+            "pin:PC15": "lxtal"
+          }
+        }
+      }
+    },
     "enum_abi": "short-enums",
     "backends": [
       "baremetal",
@@ -59,6 +96,15 @@
             "name": "initial",
             "source": "options.initial",
             "type": "u32"
+          },
+          {
+            "name": "output_type",
+            "source": "options.output_type",
+            "type": "symbol",
+            "values": {
+              "push-pull": "GPIO_MODE_OUT_PP",
+              "open-drain": "GPIO_MODE_OUT_OD"
+            }
           }
         ]
       },
@@ -684,6 +730,24 @@
   },
   "domains": {
     "schema_version": 1,
+    "can": {
+      "model": "bxcan",
+      "operations": [
+        "silent-loopback"
+      ],
+      "fifo_order_supported": false,
+      "transport": {
+        "CAN0": {
+          "clock_domain": "apb1",
+          "irq_sources": {
+            "tx": "CAN0_TX_IRQn",
+            "rx0": "CAN0_RX0_IRQn",
+            "rx1": "CAN0_RX1_IRQn",
+            "error": "CAN0_EWMC_IRQn"
+          }
+        }
+      }
+    },
     "dma": {
       "encoding": "fixed-channel",
       "lanes": {
@@ -788,15 +852,41 @@
       "model": "fixed-profile",
       "reviews": {
         "irc8": [
-          "irc8"
+          "irc8",
+          "hxtal25-pll168"
         ]
+      },
+      "scopes": {
+        "hxtal25-pll168": {
+          "parts": [
+            "GD32F403ZET6"
+          ],
+          "boards": {
+            "gd32f403z-eval": {
+              "package": "boards/gd32f403z_eval",
+              "routes": {
+                "gpio-pf0": [
+                  "gpio:output"
+                ],
+                "crc-words": [
+                  "crc:crc32-words"
+                ]
+              }
+            }
+          },
+          "backends": [
+            "baremetal"
+          ],
+          "code_flash_bytes": 262144
+        }
       }
     },
     "capabilities": {
       "flash_program_unit": 4,
       "flash_input_alignment": 1,
       "public_formats": [
-        "spi:multiline-poll"
+        "spi:multiline-poll",
+        "spi:short-poll"
       ]
     },
     "capture_audio": {
@@ -831,6 +921,11 @@
         "irq:EXTI5_9",
         "irq:EXTI10_15"
       ]
+    },
+    "endpoints": {
+      "spi_lsb_first": true,
+      "spi_transaction": true,
+      "spi_transaction_ops": "nx_gd32_spi_transaction_ops"
     }
   },
   "hardware": {

@@ -88,16 +88,36 @@ if(
         nexus_controller_pad_banks(gd403_spi_ports spi)
         list(APPEND gd403_gpio_ports ${gd403_spi_ports})
         # AFIO supplies the readable default remap selection on this route.
-        set(gd403_gpio_mask 1)
-        list(
-            APPEND gd403_sources
-            drivers/spi_quad/quad.c
-            "${gd_root}/../common/spi_quad/gd_quad_ops.c"
-        )
-        target_include_directories(
-            nexus_gd403_usage
-            INTERFACE "${gd_root}/../common/spi_quad"
-        )
+        nexus_controller_names(gd403_spi_devices spi)
+        if("SPI0" IN_LIST gd403_spi_devices)
+            set(gd403_gpio_mask 1)
+        endif()
+        nexus_controller_modes(gd403_spi_modes spi)
+        if("multiline-poll" IN_LIST gd403_spi_modes)
+            list(
+                APPEND gd403_sources
+                drivers/spi_quad/quad.c
+                "${gd_root}/../common/spi_quad/gd_quad_ops.c"
+            )
+            target_include_directories(
+                nexus_gd403_usage
+                INTERFACE "${gd_root}/../common/spi_quad"
+            )
+        endif()
+        if("short-poll" IN_LIST gd403_spi_modes)
+            list(
+                APPEND gd403_sources
+                drivers/spi/pads.c
+                "${gd_root}/../common/spi_words/spi.c"
+                "${gd_root}/../common/spi_words/gd_spi_core_ops.c"
+            )
+            target_include_directories(
+                nexus_gd403_usage
+                INTERFACE
+                    "${gd_root}/drivers/spi"
+                    "${gd_root}/../common/spi_words"
+            )
+        endif()
     endif()
     foreach(port IN LISTS gd403_gpio_ports)
         list(FIND gd403_banks "${port}" index)
@@ -133,6 +153,10 @@ if("uart" IN_LIST NEXUS_SELECTED_KINDS)
         INTERFACE NX_GD403_UART_SELECTED=1
     )
 endif()
+if("rtc" IN_LIST NEXUS_SELECTED_KINDS)
+    list(APPEND gd403_sources drivers/rtc/counter.c)
+    target_sources(nexus_gd403_spl PRIVATE "${spl}/Source/gd32f403_bkp.c")
+endif()
 if("flash" IN_LIST NEXUS_SELECTED_KINDS)
     list(APPEND gd403_sources drivers/flash/flash.c)
     target_sources(nexus_gd403_spl PRIVATE "${spl}/Source/gd32f403_fmc.c")
@@ -151,15 +175,59 @@ if("crc" IN_LIST NEXUS_SELECTED_KINDS)
     target_include_directories(nexus_gd403_usage INTERFACE "${gd403_crc}")
 endif()
 add_library(nexus_soc_gd32f403 STATIC ${gd403_sources})
+if("can" IN_LIST NEXUS_SELECTED_KINDS)
+    set(gd403_can "${gd_root}/../common/can")
+    set(gd403_bxcan "${NEXUS_SOURCE_DIR}/io/private/bxcan")
+    target_sources(
+        nexus_soc_gd32f403
+        PRIVATE "${gd403_can}/can.c" "${gd403_bxcan}/can_controller.c"
+    )
+    target_include_directories(
+        nexus_gd403_usage
+        INTERFACE
+            "${gd403_can}"
+            "${gd403_bxcan}"
+            "${NEXUS_SOURCE_DIR}/io/private"
+    )
+    target_link_libraries(nexus_soc_gd32f403 PRIVATE Nexus::IOCAN Nexus::IOWake)
+endif()
+
+if("rtc/RTC/backup-adopt-counter" IN_LIST NEXUS_SELECTED_CONTROLLERS)
+    target_compile_definitions(
+        nexus_soc_gd32f403
+        PRIVATE NX_GD403_RTC_RAW_COUNTER=1
+    )
+endif()
+
 if("i2c/I2C0/smbus-host-poll" IN_LIST NEXUS_SELECTED_CONTROLLERS)
     include("${gd403_i2c}/host.cmake")
     nexus_gd32_smbus_host(nexus_soc_gd32f403)
+endif()
+if("watchdog/FWDGT/independent" IN_LIST NEXUS_SELECTED_CONTROLLERS)
+    if(NOT NEXUS_BACKEND STREQUAL "baremetal")
+        message(FATAL_ERROR "F403 independent watchdog requires bare metal")
+    endif()
+    target_sources(nexus_soc_gd32f403 PRIVATE drivers/fwdgt/fwdgt.c)
+    target_sources(nexus_gd403_spl PRIVATE "${spl}/Source/gd32f403_fwdgt.c")
+endif()
+if(
+    "watchdog/WWDGT/window" IN_LIST NEXUS_SELECTED_CONTROLLERS
+    OR "watchdog/WWDGT/window-early-warning" IN_LIST NEXUS_SELECTED_CONTROLLERS
+)
+    set(gd_wwdgt "${gd_root}/../common/wwdgt")
+    target_sources(nexus_soc_gd32f403 PRIVATE "${gd_wwdgt}/window.c")
+    target_sources(nexus_gd403_spl PRIVATE "${spl}/Source/gd32f403_wwdgt.c")
+    target_include_directories(nexus_gd403_usage INTERFACE "${gd_wwdgt}")
+    include("${gd_wwdgt}/warning.cmake")
+    nexus_gd_window_warning(nexus_soc_gd32f403)
 endif()
 if("flash" IN_LIST NEXUS_SELECTED_KINDS)
     include("${NEXUS_SOURCE_DIR}/cmake/platform/ControllerModes.cmake")
     nexus_controller_modes(gd403_flash_modes flash)
     if("poll-word" IN_LIST gd403_flash_modes)
-        set(pulse_check "${gd_root}/drivers/flash/verify_pulse.cmake")
+        set(pulse_check
+            "${NEXUS_SOURCE_DIR}/cmake/platform/VerifySramPulse.cmake"
+        )
         set_property(
             TARGET nexus_soc_gd32f403
             APPEND
@@ -171,8 +239,8 @@ if("flash" IN_LIST NEXUS_SELECTED_KINDS)
             COMMAND
                 "${CMAKE_COMMAND}" "-DNM=${CMAKE_NM}"
                 "-DOBJDUMP=${CMAKE_OBJDUMP}"
-                "-DARCHIVE=$<TARGET_FILE:nexus_soc_gd32f403>" -P
-                "${pulse_check}"
+                "-DARCHIVE=$<TARGET_FILE:nexus_soc_gd32f403>"
+                "-DNEXUS_FMC_SECTION=gd403_fmc_kernel" -P "${pulse_check}"
             VERBATIM
         )
     endif()
@@ -197,13 +265,54 @@ target_link_libraries(
         nexus_build_options
         nexus_owned_warnings
 )
+# ---------------------------------------------------------------------------
+# Cold startup sources
+# ---------------------------------------------------------------------------
+set(gd403_system_sources "${gd_root}/system.c")
+if(NEXUS_SELECTED_CLOCK_PROFILE STREQUAL "hxtal25-pll168")
+    list(APPEND gd403_system_sources "${gd_root}/clock_168.c")
+    target_compile_definitions(nexus_gd403_usage INTERFACE NX_GD403_PLL168=1)
+endif()
 set_target_properties(
     nexus_soc_gd32f403
     PROPERTIES
         NEXUS_STARTUP_USAGE_TARGET nexus_gd403_usage
         NEXUS_STARTUP_SOURCES
-            "${supplier}/${NEXUS_VENDOR_DEVICE_STARTUP};${gd_root}/system.c"
+            "${supplier}/${NEXUS_VENDOR_DEVICE_STARTUP};${gd403_system_sources}"
 )
+
+if("ctc_reference=running-lxtal32768" IN_LIST NEXUS_SELECTED_BOARD_HARDWARE)
+    include("${gd_root}/../common/ctc/ctc.cmake")
+    nexus_gd_ctc(nexus_gd403_usage GD32F403ZET6 irc8)
+endif()
 
 set(gd_debug_usage nexus_gd403_usage)
 add_subdirectory("${gd_root}/../common/debug" gd32_debug_hold)
+
+if("stop_wakeup=key-k2-pa0" IN_LIST NEXUS_SELECTED_BOARD_HARDWARE)
+    if(
+        NOT NEXUS_EXACT_PART STREQUAL "GD32F403ZET6"
+        OR NOT NEXUS_SELECTED_CLOCK_PROFILE STREQUAL "irc8"
+        OR NOT NEXUS_BACKEND STREQUAL "baremetal"
+        OR NEXUS_SELECTED_KINDS
+        OR NOT "pin:PA0=wake-k2" IN_LIST NEXUS_BOARD_RESERVED_PINS
+    )
+        message(
+            FATAL_ERROR
+            "K2 Deep-sleep requires the dedicated IRC8M PA0 assembly"
+        )
+    endif()
+    add_library(nexus_gd32f403_stop STATIC EXCLUDE_FROM_ALL stop.c)
+    target_include_directories(nexus_gd32f403_stop PUBLIC "${gd_root}/include")
+    target_link_libraries(
+        nexus_gd32f403_stop
+        PUBLIC Nexus::ClockDomain
+        PRIVATE
+            Nexus::Platform
+            Nexus::Arch
+            nexus_gd403_usage
+            nexus_build_options
+            nexus_owned_warnings
+    )
+    add_library(Nexus::GD32F403Stop ALIAS nexus_gd32f403_stop)
+endif()

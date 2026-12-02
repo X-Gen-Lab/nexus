@@ -15,7 +15,10 @@ nexus_google_test(gd32f4xx_rtc_test
 )
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")
 nexus_use_cmsis_core(gd32f4xx_rtc_test)
-target_compile_definitions(gd32f4xx_rtc_test PRIVATE GD32F470)
+target_compile_definitions(
+    gd32f4xx_rtc_test
+    PRIVATE GD32F470 NX_GD470_RTC_ALARM_B=1 NX_GD470_RTC_SMOOTH=1
+)
 target_include_directories(
     gd32f4xx_rtc_test
     SYSTEM

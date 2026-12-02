@@ -9,6 +9,7 @@
 #include "dispatch_checks.h"
 #include "gd32f4xx_dma.h"
 #include "gd32f4xx_dma_tx.h"
+#include "gd32f4xx_gpio.h"
 #include "nexus/arch/arch.h"
 
 #define DMA_FLAGS                                                              \
@@ -25,45 +26,97 @@ static bool task(void) {
            !nx_arch_irq_is_masked();
 }
 
-/** \brief Registers can establish transfer state only in the unchanged
- * clock/reset domain. */
-static bool clocks_live(void) {
+/** \brief TX completion requires the original clock and physical UART route. */
+static bool uart_path_live(void) {
+    const uint32_t pins = GPIO_PIN_9 | GPIO_PIN_10;
+    const uint32_t fields = (3U << 18U) | (3U << 20U);
     return (RCU_CTL & (RCU_CTL_IRC16MEN | RCU_CTL_IRC16MSTB)) ==
                (RCU_CTL_IRC16MEN | RCU_CTL_IRC16MSTB) &&
            (RCU_CFG0 & (RCU_CFG0_SCS | RCU_CFG0_SCSS | RCU_CFG0_AHBPSC |
                         RCU_CFG0_APB1PSC | RCU_CFG0_APB2PSC)) == 0U &&
-           (RCU_AHB1EN & RCU_AHB1EN_DMA1EN) != 0U &&
+           (RCU_AHB1EN & RCU_AHB1EN_PAEN) != 0U &&
            (RCU_APB2EN & RCU_APB2EN_USART0EN) != 0U &&
-           (RCU_AHB1RST & RCU_AHB1RST_DMA1RST) == 0U &&
-           (RCU_APB2RST & RCU_APB2RST_USART0RST) == 0U;
+           (RCU_AHB1RST & RCU_AHB1RST_PARST) == 0U &&
+           (RCU_APB2RST & RCU_APB2RST_USART0RST) == 0U &&
+           (GPIO_CTL(GPIOA) & fields) ==
+               ((GPIO_MODE_AF << 18U) | (GPIO_MODE_AF << 20U)) &&
+           (GPIO_OSPD(GPIOA) & fields) ==
+               ((GPIO_OSPEED_50MHZ << 18U) | (GPIO_OSPEED_50MHZ << 20U)) &&
+           (GPIO_OMODE(GPIOA) & pins) == 0U &&
+           (GPIO_PUD(GPIOA) & fields) == 0U &&
+           (GPIO_AFSEL1(GPIOA) & 0xff0U) ==
+               ((GPIO_AF_7 << 4U) | (GPIO_AF_7 << 8U));
 }
 
-/** \brief Keep a borrow when inaccessible or reassigned registers cannot prove
- * detachment. */
-static bool observable(nx_gd32_uart_dma_state_t* state) {
+/** \brief The selected DMA lane also requires its unchanged clock/reset domain.
+ */
+static bool clocks_live(void) {
+    return (RCU_AHB1EN & RCU_AHB1EN_DMA1EN) != 0U &&
+           (RCU_AHB1RST & RCU_AHB1RST_DMA1RST) == 0U && uart_path_live();
+}
+
+static bool route_live(const nx_gd32_uart_dma_state_t* state) {
+    const nx_uart_tx_request_t* request = state->uart.active;
+    return clocks_live() &&
+           (USART_CTL0(USART0) & (USART_CTL0_UEN | USART_CTL0_TEN)) ==
+               (USART_CTL0_UEN | USART_CTL0_TEN) &&
+           (request == NULL ||
+            (DMA_CH7PADDR(DMA1) == (uint32_t)(uintptr_t)&USART_DATA(USART0) &&
+             DMA_CH7M0ADDR(DMA1) == (uint32_t)(uintptr_t)request->data &&
+             (DMA_CH7CTL(DMA1) & DMA_CHXCTL_PERIEN) ==
+                 ((uint32_t)DMA_SUBPERI4 << 25U)));
+}
+
+/** \brief Withdraw owned core vectors without writing untrusted peripherals. */
+static void lose_ownership(nx_gd32_uart_dma_state_t* state) {
     nx_uart_tx_request_t* request = state->uart.active;
-    if (clocks_live() &&
-        (USART_CTL0(USART0) & (USART_CTL0_UEN | USART_CTL0_TEN)) ==
-            (USART_CTL0_UEN | USART_CTL0_TEN) &&
-        (request == NULL ||
-         (DMA_CH7PADDR(DMA1) == (uint32_t)(uintptr_t)&USART_DATA(USART0) &&
-          DMA_CH7M0ADDR(DMA1) == (uint32_t)(uintptr_t)request->data &&
-          (DMA_CH7CTL(DMA1) & DMA_CHXCTL_PERIEN) ==
-              ((uint32_t)DMA_SUBPERI4 << 25U)))) {
-        return true;
-    }
+    /* Matching values after an interruption cannot establish continuity. */
+    __atomic_store_n(&state->ownership_lost, true, __ATOMIC_RELAXED);
+    if (state->owns_vector)
+        NVIC_DisableIRQ(DMA1_Channel7_IRQn);
+    if (state->uart.config != NULL)
+        NVIC_DisableIRQ(USART0_IRQn);
+    nx_arch_dsb();
     if (request != NULL) {
         state->uart.draining = true;
         state->uart.terminal = false;
         state->uart.terminal_result = NX_ERROR_IO;
         (void)nx_request_transition(&request->base, NX_REQUEST_QUARANTINED);
     }
+}
+
+/** \brief Keep a borrow when inaccessible or reassigned registers cannot prove
+ * detachment. The caller excludes the two ordinary IRQ publishers. */
+static bool observable(nx_gd32_uart_dma_state_t* state) {
+    if (__atomic_load_n(&state->ownership_lost, __ATOMIC_RELAXED))
+        return false;
+    if (route_live(state))
+        return true;
+    lose_ownership(state);
+    return false;
+}
+
+/** \brief The common IRQ can publish RX before the DMA vector is acquired. */
+static bool uart_observable(nx_gd32_uart_dma_state_t* state) {
+    if (__atomic_load_n(&state->ownership_lost, __ATOMIC_RELAXED))
+        return false;
+    if (uart_path_live())
+        return true;
+    lose_ownership(state);
     return false;
 }
 
 /** \brief Snapshot the high-bank flags of the single reviewed physical lane. */
 static uint32_t flags(void) {
     return (DMA_INTF1(DMA1) >> 22U) & DMA_FLAGS;
+}
+
+/** \brief Require a detached lane with no retained DMA addresses. */
+static bool lane_cold(void) {
+    return DMA_CH7CTL(DMA1) == 0U && DMA_CH7CNT(DMA1) == 0U &&
+           DMA_CH7PADDR(DMA1) == 0U && DMA_CH7M0ADDR(DMA1) == 0U &&
+           DMA_CH7M1ADDR(DMA1) == 0U && flags() == 0U &&
+           (DMA_CH7FCTL(DMA1) & (DMA_CHXFCTL_MDMEN | DMA_CHXFCTL_FEEIE)) == 0U;
 }
 
 /** \brief W1C only this lane's observed bits, independently of other DMA
@@ -124,10 +177,7 @@ nx_result_t nx_gd32_uart_dma_prepare(nx_gd32_uart_dma_state_t* state,
         return result;
     if (!clocks_live())
         return NX_ERROR_STATE;
-    if (DMA_CH7CTL(DMA1) != 0U || DMA_CH7CNT(DMA1) != 0U ||
-        DMA_CH7PADDR(DMA1) != 0U || DMA_CH7M0ADDR(DMA1) != 0U ||
-        DMA_CH7M1ADDR(DMA1) != 0U || flags() != 0U ||
-        (DMA_CH7FCTL(DMA1) & (DMA_CHXFCTL_MDMEN | DMA_CHXFCTL_FEEIE)) != 0U)
+    if (!lane_cold())
         return NX_ERROR_BUSY;
     state->config = config;
     state->saved_priority = (uint8_t)NVIC_GetPriority(DMA1_Channel7_IRQn);
@@ -151,7 +201,8 @@ nx_result_t nx_gd32_uart_dma_validate(void* context,
         return NX_ERROR_INVALID;
     if (!task())
         return NX_ERROR_CONTEXT;
-    if (state->config == NULL || !state->owns_vector)
+    if (state->config == NULL || !state->owns_vector ||
+        __atomic_load_n(&state->ownership_lost, __ATOMIC_RELAXED))
         return NX_ERROR_STATE;
     if (!disjoint(state, request, sizeof(*request)))
         return NX_ERROR_INVALID;
@@ -161,7 +212,7 @@ nx_result_t nx_gd32_uart_dma_validate(void* context,
     if (request->length > UINT16_MAX ||
         !disjoint(state, request->data, request->length))
         return NX_ERROR_INVALID;
-    if (!observable(state))
+    if (!route_live(state))
         return NX_ERROR_STATE;
     if ((DMA_CH7CTL(DMA1) & DMA_CHXCTL_CHEN) != 0U)
         return NX_ERROR_BUSY;
@@ -209,6 +260,14 @@ static nx_result_t start(void* context, nx_uart_tx_request_t* request,
         return NX_ERROR_STATE;
     nx_gd32_uart_dma_state_t* state = context;
     nx_arch_irq_state_t saved = nx_arch_irq_save();
+    if (!observable(state)) {
+        nx_arch_irq_restore(saved);
+        return NX_ERROR_STATE;
+    }
+    if ((DMA_CH7CTL(DMA1) & DMA_CHXCTL_CHEN) != 0U) {
+        nx_arch_irq_restore(saved);
+        return NX_ERROR_BUSY;
+    }
     result = queued ? nx_request_transition(&request->base, NX_REQUEST_ACTIVE)
                     : nx_request_admit(&request->base, NX_REQUEST_ACTIVE);
     if (result == NX_SUCCESS) {
@@ -273,7 +332,8 @@ void nx_gd32_uart_dma_irq(nx_gd32_uart_dma_state_t* state) {
 }
 
 void nx_gd32_uart_dma_usart_irq(nx_gd32_uart_dma_state_t* state) {
-    if (state != NULL && state->owns_vector && observable(state))
+    if (state != NULL && state->uart.config != NULL &&
+        (state->owns_vector ? observable(state) : uart_observable(state)))
         nx_gd32_uart_irq(&state->uart);
 }
 
@@ -344,9 +404,14 @@ static void service(void* context) {
             usart_interrupt_disable(USART0, USART_INT_TC);
             NVIC_ClearPendingIRQ(DMA1_Channel7_IRQn);
             nx_arch_dsb();
-            if (!observable(state) || (flags() & DMA_ERRORS) != 0U ||
+            if (!observable(state) ||
+                (USART_CTL0(USART0) & USART_CTL0_TCIE) != 0U ||
+                (flags() & DMA_ERRORS) != 0U ||
                 NVIC_GetPendingIRQ(DMA1_Channel7_IRQn)) {
                 state->uart.terminal_result = NX_ERROR_IO;
+                if (nx_deadline_expired(state->drain_deadline, now))
+                    (void)nx_request_transition(&request->base,
+                                                NX_REQUEST_QUARANTINED);
                 nx_arch_irq_restore(saved);
                 return;
             }
@@ -367,6 +432,47 @@ static void service(void* context) {
     nx_arch_irq_restore(saved);
 }
 
+static nx_result_t close_lane(nx_gd32_uart_dma_state_t* state) {
+    if (!observable(state))
+        return NX_ERROR_IO;
+    detach();
+    if ((DMA_CH7CTL(DMA1) & (DMA_CHXCTL_CHEN | DMA_INTERRUPTS)) != 0U ||
+        (USART_CTL2(USART0) & USART_CTL2_DENT) != 0U)
+        return NX_ERROR_BUSY;
+    NVIC_DisableIRQ(DMA1_Channel7_IRQn);
+    ack(flags());
+    NVIC_ClearPendingIRQ(DMA1_Channel7_IRQn);
+    nx_arch_dsb();
+    nx_arch_isb();
+    if (NVIC_GetEnableIRQ(DMA1_Channel7_IRQn) ||
+        NVIC_GetActive(DMA1_Channel7_IRQn) ||
+        NVIC_GetPendingIRQ(DMA1_Channel7_IRQn))
+        return NX_ERROR_IO;
+    NVIC_SetPriority(DMA1_Channel7_IRQn, state->saved_priority);
+    DMA_CH7CTL(DMA1) = 0U;
+    DMA_CH7CNT(DMA1) = 0U;
+    DMA_CH7PADDR(DMA1) = 0U;
+    DMA_CH7M0ADDR(DMA1) = 0U;
+    nx_arch_dsb();
+    if (!observable(state) || !lane_cold() ||
+        NVIC_GetPriority(DMA1_Channel7_IRQn) != state->saved_priority)
+        return NX_ERROR_IO;
+    return NX_SUCCESS;
+}
+
+/** \brief Verify the common RX vector before handing off to the UART close. */
+static nx_result_t close_uart_vector(nx_gd32_uart_dma_state_t* state) {
+    if (!uart_observable(state))
+        return NX_ERROR_IO;
+    NVIC_DisableIRQ(USART0_IRQn);
+    nx_arch_dsb();
+    nx_arch_isb();
+    return NVIC_GetEnableIRQ(USART0_IRQn) || NVIC_GetActive(USART0_IRQn) ||
+                   !uart_observable(state)
+               ? NX_ERROR_IO
+               : NX_SUCCESS;
+}
+
 nx_result_t nx_gd32_uart_dma_close(nx_gd32_uart_dma_state_t* state) {
     if (state == NULL)
         return NX_ERROR_INVALID;
@@ -374,35 +480,21 @@ nx_result_t nx_gd32_uart_dma_close(nx_gd32_uart_dma_state_t* state) {
         return NX_ERROR_CONTEXT;
     if (state->config == NULL)
         return NX_SUCCESS;
+    state->uart.closing = true;
     if (state->uart.active != NULL) {
-        state->uart.closing = true;
         (void)cancel(state, state->uart.active);
         return NX_ERROR_BUSY;
     }
-    if (state->owns_vector) {
-        if (!observable(state))
-            return NX_ERROR_IO;
-        detach();
-        if ((DMA_CH7CTL(DMA1) & (DMA_CHXCTL_CHEN | DMA_INTERRUPTS)) != 0U)
-            return NX_ERROR_BUSY;
-        NVIC_DisableIRQ(DMA1_Channel7_IRQn);
-        ack(flags());
-        NVIC_ClearPendingIRQ(DMA1_Channel7_IRQn);
-        nx_arch_dsb();
-        nx_arch_isb();
-        if (NVIC_GetEnableIRQ(DMA1_Channel7_IRQn) ||
-            NVIC_GetActive(DMA1_Channel7_IRQn) ||
-            NVIC_GetPendingIRQ(DMA1_Channel7_IRQn))
-            return NX_ERROR_IO;
-        NVIC_SetPriority(DMA1_Channel7_IRQn, state->saved_priority);
-        DMA_CH7CTL(DMA1) = 0U;
-        DMA_CH7CNT(DMA1) = 0U;
-        DMA_CH7PADDR(DMA1) = 0U;
-        DMA_CH7M0ADDR(DMA1) = 0U;
-        nx_arch_dsb();
+    const nx_arch_irq_state_t saved = nx_arch_irq_save();
+    nx_result_t result = state->owns_vector ? close_lane(state) : NX_SUCCESS;
+    if (result == NX_SUCCESS && state->uart.config != NULL)
+        result = close_uart_vector(state);
+    if (result == NX_SUCCESS)
         state->owns_vector = false;
-    }
-    nx_result_t result = nx_gd32_uart_close(&state->uart);
+    nx_arch_irq_restore(saved);
+    if (result != NX_SUCCESS)
+        return result;
+    result = nx_gd32_uart_close(&state->uart);
     if (result == NX_SUCCESS)
         state->config = NULL;
     return result;

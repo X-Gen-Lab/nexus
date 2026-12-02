@@ -10829,7 +10829,7 @@
       "controller_groups": [
         "common-gpio",
         "crc-fixed-polynomial",
-        "classic-can0",
+        "classic-can",
         "timer2-pwm",
         "programmable-current-reference",
         "direct-dac",
@@ -10847,7 +10847,7 @@
         "common-gpio",
         "gpio-bank-i",
         "crc-fixed-polynomial",
-        "classic-can0",
+        "classic-can",
         "timer2-pwm",
         "programmable-current-reference",
         "direct-dac",
@@ -10858,14 +10858,14 @@
         "timer3-pb6-capture",
         "timer4-pa0-pa1-quadrature"
       ],
-      "clock_policy": "irc16"
+      "clock_policy": "f407-run"
     },
     "gd32f425": {
       "part_prefix": "GD32F425",
       "controller_groups": [
         "common-gpio",
         "crc-fixed-polynomial",
-        "classic-can0",
+        "classic-can",
         "timer2-pwm",
         "programmable-current-reference",
         "direct-dac",
@@ -10883,7 +10883,7 @@
         "common-gpio",
         "gpio-bank-i",
         "crc-fixed-polynomial",
-        "classic-can0",
+        "classic-can",
         "timer2-pwm",
         "programmable-current-reference",
         "direct-dac",
@@ -10902,7 +10902,7 @@
         "common-gpio",
         "gpio-bank-i",
         "crc-fixed-polynomial",
-        "classic-can0",
+        "classic-can",
         "timer2-pwm",
         "programmable-current-reference",
         "direct-dac",
@@ -10925,7 +10925,7 @@
         "crc-fixed-polynomial",
         "f470-retained-calendar",
         "f470-watchdog",
-        "classic-can0",
+        "classic-can",
         "timer2-pwm",
         "f470-adc",
         "programmable-current-reference",
@@ -10946,7 +10946,8 @@
         "spi5-quad",
         "f470-nand",
         "f470-sqpi",
-        "f470-pccard"
+        "f470-pccard",
+        "f470-lcd8080"
       ],
       "clock_policy": "f470-run"
     }

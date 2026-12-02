@@ -47,8 +47,8 @@ CONTROLLER_CONTRACTS = MappingProxyType({
         frozenset(('binding', 'mode', 'maintenance')),
         frozenset(('maintenance',)), 'flash'),
     'watchdog': ControllerContract(
-        frozenset(('binding', 'mode', 'window_ticks')),
-        frozenset(('window_ticks',)), 'watchdog'),
+        frozenset(('binding', 'mode', 'window_ticks', 'irq')),
+        frozenset(('window_ticks', 'irq_priority', 'calls_os')), 'watchdog'),
     'exti': ControllerContract(
         frozenset(('binding', 'edge', 'event_capacity', 'irq', 'mode', 'pull',
                    'threshold_code')),

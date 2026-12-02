@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-adc0-timer0-finite",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "F470 DS Rev2.3; F4xx UM Rev3.5; F47x/F42x limitations Rev1.7",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "input",
+      "controller": "ADC0",
+      "route": "adc0-pc0-timer0-ch1-dma1-ch0"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Package-level PC0 input, nominal 3300 mV reference. Analog supply, source impedance, PCB access and sample accuracy are unmeasured."
+  ],
+  "provenance": [
+    "https://www.gd32mcu.com/data/documents/userManual/GD32F4xx_User_Manual_Rev3.5.pdf"
+  ]
+}

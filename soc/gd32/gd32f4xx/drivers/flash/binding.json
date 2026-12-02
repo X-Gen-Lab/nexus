@@ -3,6 +3,62 @@
   "bindings": [
     {
       "kind": "flash",
+      "mode": "poll-word",
+      "implementation": "flash",
+      "headers": [
+        "drivers/flash/data.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd_fmc_data_t",
+        "ops": "nx_gd_fmc_data_ops",
+        "declarations": [
+          {
+            "use": "gdf4-flash-geometry"
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_fmc_data_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "flash_geometry",
+                "as": "address"
+              },
+              {
+                "source": "selected.physical_flash.code_bytes"
+              },
+              {
+                "source": "item.route_supply_mv"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_fmc_data_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": false
+      },
+      "limits": {
+        "route_supply_mv": [
+          2600,
+          3600
+        ]
+      }
+    },
+    {
+      "kind": "flash",
       "mode": "read-only",
       "implementation": "flash",
       "headers": [

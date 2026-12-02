@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-dac-timer5-reference",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F4xx User Manual Rev3.5, Table 15-3 and §15.4.3",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "dac_out",
+      "controller": "DAC0",
+      "route": "dac-pa4-timer5"
+    }
+  ],
+  "reserved_resources": ["PA13", "PA14"],
+  "backend_support": ["baremetal"],
+  "unknowns": ["Analog execution and load not assessed"],
+  "provenance": []
+}

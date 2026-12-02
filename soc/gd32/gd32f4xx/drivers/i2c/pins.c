@@ -77,8 +77,8 @@ nx_result_t nx_gd32_i2c_admit(nx_gd32_i2c_t* port, uint32_t pclk,
         return NX_ERROR_BUSY;
     return NX_SUCCESS;
 }
-nx_result_t nx_gd32_i2c_prepare(nx_gd32_i2c_t* port, uint32_t pclk,
-                                uint32_t rate) {
+nx_result_t nx_gd32_i2c_claim(nx_gd32_i2c_t* port, uint32_t pclk,
+                              uint32_t rate) {
     nx_result_t result = nx_gd32_i2c_admit(port, pclk, rate);
     if (result != NX_SUCCESS)
         return result;
@@ -102,7 +102,14 @@ nx_result_t nx_gd32_i2c_prepare(nx_gd32_i2c_t* port, uint32_t pclk,
     gpio_af_set(GPIOB, GPIO_AF_4, PADS);
     gpio_mode_set(GPIOB, GPIO_MODE_AF, GPIO_PUPD_NONE, PADS);
     nx_arch_dsb();
-    if (!nx_gd32_i2c_route_ready() || !nx_gd32_i2c_configure(pclk))
+    return nx_gd32_i2c_route_ready() ? NX_SUCCESS : NX_ERROR_IO;
+}
+nx_result_t nx_gd32_i2c_prepare(nx_gd32_i2c_t* port, uint32_t pclk,
+                                uint32_t rate) {
+    const nx_result_t claimed = nx_gd32_i2c_claim(port, pclk, rate);
+    if (claimed != NX_SUCCESS)
+        return claimed;
+    if (!nx_gd32_i2c_configure(pclk))
         return NX_ERROR_IO;
     port->ready = true;
     port->fault = false;

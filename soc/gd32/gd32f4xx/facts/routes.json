@@ -130,6 +130,33 @@
       }
     },
     {
+      "id": "usart0-pa10-rx-dma",
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "USART0",
+      "kind": "uart",
+      "pins": [
+        {
+          "pin": "PA10",
+          "function": "rx",
+          "af": 7
+        }
+      ],
+      "modes": [
+        "rx-dma-idle"
+      ],
+      "clock_profiles": [
+        "irc16"
+      ],
+      "mode_dma": {
+        "rx-dma-idle": [
+          "DMA1:stream2:channel4"
+        ]
+      },
+      "source": "GD32F470xx Datasheet Rev2.3 Tables 2-4 and 2-7, PA10 AF7. GD32F4xx User Manual Rev3.5 Table 10-3, DMA1 channel 2 request 4 USART0_RX. §§10.4.8, 19.4.1."
+    },
+    {
       "id": "gpio-pd7",
       "variants": [
         "GD32F470ZGT6"
@@ -242,7 +269,24 @@
     {
       "id": "spi0-pa5-pa6-pa7",
       "variants": [
-        "GD32F470ZGT6"
+        "GD32F470IKH6",
+        "GD32F470IIH6",
+        "GD32F470IGH6",
+        "GD32F470ZKT6",
+        "GD32F470ZIT6",
+        "GD32F470ZGT6",
+        "GD32F470ZGT7",
+        "GD32F470ZET6",
+        "GD32F470VKH6",
+        "GD32F470VIH6",
+        "GD32F470VGH6",
+        "GD32F470VGH7",
+        "GD32F470VKT6",
+        "GD32F470VIT6",
+        "GD32F470VIT7",
+        "GD32F470VGT6",
+        "GD32F470VGT7",
+        "GD32F470VET6"
       ],
       "controller": "SPI0",
       "kind": "spi",
@@ -266,10 +310,57 @@
       "modes": [
         "short-poll"
       ],
-      "source": "GD32F470xx Datasheet Rev2.3 Tables 2-4 and 2-7 (PA5/PA6/PA7 AF5); GD32F4xx User Manual Rev3.5 sections 21.5 and 21.11.",
+      "source": "GD32F470xx DS Rev2.3 Tables 2-3 through 2-7 and 2-13 AF5; UM Rev3.5 chapter 21. GPIO PA4 active-low, two data lines, 8/16-bit frames.",
       "chip_select_pins": [
         "PA4"
+      ],
+      "clock_profiles": [
+        "irc16"
       ]
+    },
+    {
+      "id": "spi0-pa5-pa6-pa7-dma",
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "SPI0",
+      "kind": "spi",
+      "pins": [
+        {
+          "pin": "PA5",
+          "function": "sck",
+          "af": 5
+        },
+        {
+          "pin": "PA6",
+          "function": "miso",
+          "af": 5
+        },
+        {
+          "pin": "PA7",
+          "function": "mosi",
+          "af": 5
+        }
+      ],
+      "modes": [
+        "dma"
+      ],
+      "source": "GD32F470 DS Rev2.3 LQFP144 AF5, RM Rev3.5 Table 10-3 and §§10.4.8,21.5.4,21.6.1.",
+      "chip_select_pins": [
+        "PA4"
+      ],
+      "clock_profiles": [
+        "irc16"
+      ],
+      "required_options": {
+        "max_hz": 1000000
+      },
+      "mode_dma": {
+        "dma": [
+          "DMA1:stream5:channel3",
+          "DMA1:stream0:channel3"
+        ]
+      }
     },
     {
       "id": "gpio-pa4-input",
@@ -369,6 +460,53 @@
       "source": "PA4 in the package pin definitions of each datasheet in facts/references.json; GPIO output, no PCB routing inferred."
     },
     {
+      "id": "retained-alarm-b-bkp0",
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "RTC",
+      "kind": "rtc",
+      "pins": [],
+      "modes": [
+        "retained-calendar-alarm"
+      ],
+      "resources": [
+        "pin:PC14",
+        "pin:PC15",
+        "clock:LXTAL",
+        "clock:RTC",
+        "domain:backup",
+        "backup:BKP0",
+        "pwr:control"
+      ],
+      "source": "GD32F4xx User Manual Rev3.5 §17.3.6, §17.4.4, §17.4.9 and §17.4.19. Retained LXTAL calendar and polling Alarm B."
+    },
+    {
+      "id": "retained-smooth-bkp0",
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "RTC",
+      "kind": "rtc",
+      "pins": [],
+      "modes": [
+        "retained-calendar-smooth"
+      ],
+      "resources": [
+        "pin:PC14",
+        "pin:PC15",
+        "clock:LXTAL",
+        "clock:RTC",
+        "domain:backup",
+        "backup:BKP0",
+        "pwr:control"
+      ],
+      "source": "GD32F4xx User Manual Rev3.5 \u00a7\u00a717.3.6, 17.3.12 and 17.4.16; GD32F47x/F42x errata Rev1.7 \u00a7\u00a72.6.1\u20132.6.2. Commissioned LXTAL; CMSK-only explicit write.",
+      "clock_profiles": [
+        "irc16"
+      ]
+    },
+    {
       "id": "retained-lxtal-bkp0",
       "variants": [
         "GD32F470ZGT6"
@@ -446,6 +584,34 @@
         "poll-messages"
       ],
       "source": "GD32F470xx Rev2.3 Tables 2-4, 2-7 (LQFP144 PB6/PB7 AF4). GD32F4xx UM Rev3.5 Ch20 master Solution B. External SCL/SDA pull-ups required."
+    },
+    {
+      "id": "i2c0-target-pb6-pb7",
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "I2C0",
+      "kind": "i2c_target",
+      "pins": [
+        {
+          "pin": "PB6",
+          "function": "scl",
+          "af": 4
+        },
+        {
+          "pin": "PB7",
+          "function": "sda",
+          "af": 4
+        }
+      ],
+      "modes": [
+        "target-rx-irq",
+        "target-tx-irq"
+      ],
+      "source": "GD32F470xx DS Rev2.3 Tables 2-4 and 2-7 (LQFP144 PB6/PB7 AF4). GD32F4xx UM Rev3.5 sections 20.3.5, 20.3.8, 20.4.1 and 20.4.6. External pull-ups required.",
+      "clock_profiles": [
+        "irc16"
+      ]
     },
     {
       "id": "can0-internal-silent",
@@ -540,6 +706,25 @@
         "controller:CAN1"
       ],
       "source": "GD32F4xx UM Rev3.5 section 26.3.2, pp786-787. Silent plus loopback disconnects TX and RX from the external network. CAN0 owns all 28 shared banks and the CAN1 peer must remain idle."
+    },
+    {
+      "id": "can1-internal-silent",
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "CAN1",
+      "kind": "can",
+      "modes": [
+        "classic-irq"
+      ],
+      "pins": [],
+      "clock_profiles": [
+        "irc16"
+      ],
+      "resources": [
+        "controller:CAN0"
+      ],
+      "source": "GD32F4xx UM Rev3.5 sections 26.3.2 and 26.4.17–22; GD32F470 DS Rev2.3 address map. Silent loopback uses only CAN1 transport. Its shared filter owner is CAN0 and remains exclusive."
     },
     {
       "id": "trng-internal",
@@ -768,6 +953,42 @@
       "source": "GD32F470xx DS Rev2.3 Table 2-4, LQFP144 pin 26 PC0 ADC012_IN10; Table 4-28 and UM Rev3.5 chapter 14. ADC0 independent, PCLK2/2."
     },
     {
+      "id": "adc0-pc0-timer0-ch1-dma1-ch0",
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "ADC0",
+      "kind": "adc",
+      "pins": [
+        {
+          "pin": "PC0",
+          "function": "in10",
+          "af": 0
+        }
+      ],
+      "modes": [
+        "trigger-dma"
+      ],
+      "clock_profiles": [
+        "irc16"
+      ],
+      "required_options": {
+        "channels": [
+          10
+        ],
+        "sample_times": [
+          7
+        ],
+        "resolution_bits": 12,
+        "reference_mv": 3300,
+        "trigger": "timer0-ch1"
+      },
+      "source": "GD32F470 DS Rev2.3 Table 2-4, LQFP144 PC0 pin 26; F4xx UM Rev3.5 Tables 10-3, 14-4 and advanced TIMER0/7 chapter 18. ADC0: TIMER0_CH1 (ETSRC 1); DMA1 CH0 PERIEN 0.",
+      "dma": [
+        "DMA1:stream0:channel0"
+      ]
+    },
+    {
       "id": "iref-pb0",
       "variants": [
         "GD32F405ZKT6",
@@ -969,6 +1190,36 @@
         "direct"
       ],
       "source": "Each selected-series DS section2.6 package pin definitions gives PA4 DAC0_OUT0 and PA5 DAC0_OUT1; section3.7 gives two12-bit outputs. RM3.5 chapter15 defines direct and concurrent holding registers. No PCB, voltage, loading or analog accuracy qualified."
+    },
+    {
+      "id": "dac-pa4-timer5",
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "DAC0",
+      "kind": "dac",
+      "pins": [
+        {
+          "pin": "PA4",
+          "function": "out1",
+          "af": 0
+        }
+      ],
+      "modes": [
+        "triggered"
+      ],
+      "clock_profiles": [
+        "irc16"
+      ],
+      "required_options": {
+        "format": "u12-right",
+        "channels": [
+          1
+        ],
+        "output_buffer": true,
+        "trigger": "timer5-trgo"
+      },
+      "source": "RM Rev3.5 Table 15-2 and Table 15-3 select PA4 OUT0 and TIMER5_TRGO. Datasheet Rev2.3 Table 4-33 describes load and settling limits. No physical measurements."
     },
     {
       "id": "dac-pa4",
@@ -1330,18 +1581,14 @@
       "source": "GD32F470 DS Rev2.3 Tables 2-4, 2-7: PA11/PA12 USBFS_DM/DP AF10, LQFP144 pins 103/104. Errata Rev1.7 §2.3.2 requires an isolated PA9 when VBUS sensing is disabled."
     },
     {
-      "id": "sdio-pc8-pc12-pd2",
+      "id": "mmc-pc8-pc12-pd2",
       "controller": "SDIO",
       "kind": "block",
       "variants": [
         "GD32F470ZGT6"
       ],
       "modes": [
-        "sdio-poll",
-        "sdio-cmd52-poll",
-        "sdio-cmd53-read-poll",
-        "sdio-cmd53-write-poll",
-        "sdio-poll-write"
+        "sdio-mmc-poll"
       ],
       "pins": [
         {
@@ -1363,10 +1610,59 @@
       "resources": [
         "clock:ck48m"
       ],
-      "source": "GD32F470xx Datasheet Rev2.3 LQFP144 pp35-36, AF12 Tables2-9/2-10 pp55-56. Three-pad software socket at IRC16 only; external supply, pull-ups and removal belong to the product. Explicit SDHC polling read/write and pure SDIO function selections do not imply card or PCB qualification.",
+      "source": "GD32F470xx DS Rev2.3 pp35–36 and 55–56 AF12, §3.21 p72; UM Rev3.5 §§24.2, 24.4.1, 24.5.1, 24.6.4. Exact MMC 4.2, 1-bit fixed-card software reference; independent stable VCC/VCCQ and external pull-ups.",
       "clock_profiles": [
         "irc16"
       ]
+    },
+    {
+      "id": "sdio-pc8-pc12-pd2",
+      "controller": "SDIO",
+      "kind": "block",
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "modes": [
+        "sdio-poll",
+        "sdio-cmd52-poll",
+        "sdio-cmd53-read-poll",
+        "sdio-cmd53-write-poll",
+        "sdio-poll-write",
+        "sdio-rx-dma-poll",
+        "sdio-tx-dma-poll"
+      ],
+      "pins": [
+        {
+          "pin": "PC8",
+          "function": "d0",
+          "af": 12
+        },
+        {
+          "pin": "PC12",
+          "function": "ck",
+          "af": 12
+        },
+        {
+          "pin": "PD2",
+          "function": "cmd",
+          "af": 12
+        }
+      ],
+      "resources": [
+        "clock:ck48m"
+      ],
+      "source": "GD32F470xx Datasheet Rev2.3 LQFP144 pp35-36, AF12 Tables2-9/2-10 pp55-56. Three-pad software socket at IRC16 only; external supply, pull-ups and removal belong to the product. Explicit SDHC polling read/write and pure SDIO function selections do not imply card or PCB qualification. User Manual Rev3.5 Table 10-3 and §24.3.5 authorize SDIO DMA1 channel 3, subperipheral 4, four-word bursts.",
+      "clock_profiles": [
+        "irc16"
+      ],
+      "mode_dma": {
+        "sdio-rx-dma-poll": [
+          "DMA1:stream3:channel4"
+        ],
+        "sdio-tx-dma-poll": [
+          "DMA1:stream3:channel4"
+        ]
+      }
     },
     {
       "id": "exmc-async16",
@@ -1860,6 +2156,25 @@
         "irc16"
       ],
       "source": "Port A AF1 table in the six exact datasheets identifies PA8 CH0, PA7 CH0_ON and PA6 BRKIN. GD32F4xx UM Rev3.5 chapter 18, pp417–418 describes asynchronous break, deadtime and off-state levels."
+    },
+    {
+      "id": "fmc-data",
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "FMC",
+      "kind": "flash",
+      "pins": [],
+      "modes": [
+        "poll-word"
+      ],
+      "clock_profiles": [
+        "irc16"
+      ],
+      "required_options": {
+        "maintenance": false
+      },
+      "source": "GD32F4xx User Manual Rev3.5 sections 2.3.4, 2.3.7 and 2.3.10; GD32F470xx Datasheet Rev2.3 Table 4-24. Single-bank data-area access only."
     },
     {
       "id": "fmc-read",
@@ -3430,6 +3745,208 @@
         "irc16"
       ],
       "source": "GD32F470xx DS Rev2.3 LQFP144 AF12; GD32F4xx UM Rev3.5 Fig.25-4, Table25-18, section 25.3.5 p749. SanDisk OEM Rev12 Tables 3-4, 4-3, 4-4, 5-8 and 6-1; Appendix A SDCFJ-128-388. Software-only debounced, powered 3.3 V socket."
+    },
+    {
+      "id": "wwdgt-apb1",
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "WWDGT",
+      "kind": "watchdog",
+      "pins": [],
+      "modes": [
+        "window",
+        "window-early-warning"
+      ],
+      "source": "GD32F4xx UM3.5 §16.2; APB1/4096 watchdog, CNT[6:0] and EWIF at 0x40. Exact fixed IRC profile."
+    },
+    {
+      "id": "spi1-pb13-pb14-pb15",
+      "controller": "SPI1",
+      "kind": "spi",
+      "pins": [
+        {
+          "pin": "PB13",
+          "function": "sck",
+          "af": 5
+        },
+        {
+          "pin": "PB14",
+          "function": "miso",
+          "af": 5
+        },
+        {
+          "pin": "PB15",
+          "function": "mosi",
+          "af": 5
+        }
+      ],
+      "variants": [
+        "GD32F470IKH6",
+        "GD32F470IIH6",
+        "GD32F470IGH6",
+        "GD32F470ZKT6",
+        "GD32F470ZIT6",
+        "GD32F470ZGT6",
+        "GD32F470ZGT7",
+        "GD32F470ZET6",
+        "GD32F470VKH6",
+        "GD32F470VIH6",
+        "GD32F470VGH6",
+        "GD32F470VGH7",
+        "GD32F470VKT6",
+        "GD32F470VIT6",
+        "GD32F470VIT7",
+        "GD32F470VGT6",
+        "GD32F470VGT7",
+        "GD32F470VET6"
+      ],
+      "modes": [
+        "short-poll"
+      ],
+      "clock_profiles": [
+        "irc16"
+      ],
+      "chip_select_pins": [
+        "PB12"
+      ],
+      "source": "GD32F470xx DS Rev2.3 Tables 2-3 through 2-7 and 2-13 AF5; UM Rev3.5 chapter 21. GPIO PB12 active-low, two data lines, 8/16-bit frames."
+    },
+    {
+      "id": "exmc-ili9341-8080-bank2",
+      "kind": "external_bus",
+      "modes": [
+        "async16"
+      ],
+      "pins": [],
+      "resources": [
+        "controller:EXMC"
+      ],
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "EXMC_LCD",
+      "clock_profiles": [
+        "irc16"
+      ],
+      "source": "GD32F470 DS Rev2.3 LQFP144 AF12; GD32F4xx UM Rev3.5 bank0 Fig.25-3, 16-bit HADDR[25:1], Mode A Figs.25-9/10 and Table25-9. ILITEK ILI9341 v1.11, 7.1, 7.4 and 18.3.1. Software-only 8080-I x16 display."
+    },
+    {
+      "id": "exmc-ne2-a16-ili9341",
+      "kind": "parallel16",
+      "modes": [
+        "8080-16"
+      ],
+      "pins": [
+        {
+          "pin": "PD14",
+          "function": "EXMC_D0",
+          "af": 12
+        },
+        {
+          "pin": "PD15",
+          "function": "EXMC_D1",
+          "af": 12
+        },
+        {
+          "pin": "PD0",
+          "function": "EXMC_D2",
+          "af": 12
+        },
+        {
+          "pin": "PD1",
+          "function": "EXMC_D3",
+          "af": 12
+        },
+        {
+          "pin": "PE7",
+          "function": "EXMC_D4",
+          "af": 12
+        },
+        {
+          "pin": "PE8",
+          "function": "EXMC_D5",
+          "af": 12
+        },
+        {
+          "pin": "PE9",
+          "function": "EXMC_D6",
+          "af": 12
+        },
+        {
+          "pin": "PE10",
+          "function": "EXMC_D7",
+          "af": 12
+        },
+        {
+          "pin": "PE11",
+          "function": "EXMC_D8",
+          "af": 12
+        },
+        {
+          "pin": "PE12",
+          "function": "EXMC_D9",
+          "af": 12
+        },
+        {
+          "pin": "PE13",
+          "function": "EXMC_D10",
+          "af": 12
+        },
+        {
+          "pin": "PE14",
+          "function": "EXMC_D11",
+          "af": 12
+        },
+        {
+          "pin": "PE15",
+          "function": "EXMC_D12",
+          "af": 12
+        },
+        {
+          "pin": "PD8",
+          "function": "EXMC_D13",
+          "af": 12
+        },
+        {
+          "pin": "PD9",
+          "function": "EXMC_D14",
+          "af": 12
+        },
+        {
+          "pin": "PD10",
+          "function": "EXMC_D15",
+          "af": 12
+        },
+        {
+          "pin": "PD4",
+          "function": "EXMC_NOE",
+          "af": 12
+        },
+        {
+          "pin": "PD5",
+          "function": "EXMC_NWE",
+          "af": 12
+        },
+        {
+          "pin": "PG10",
+          "function": "EXMC_NE2",
+          "af": 12
+        },
+        {
+          "pin": "PD11",
+          "function": "EXMC_A16",
+          "af": 12
+        }
+      ],
+      "variants": [
+        "GD32F470ZGT6"
+      ],
+      "controller": "EXMC_LCD",
+      "clock_profiles": [
+        "irc16"
+      ],
+      "source": "GD32F470 DS Rev2.3 LQFP144 AF12; GD32F4xx UM Rev3.5 bank0 Fig.25-3, 16-bit HADDR[25:1], Mode A Figs.25-9/10 and Table25-9. ILITEK ILI9341 v1.11, 7.1, 7.4 and 18.3.1. Software-only 8080-I x16 display."
     }
   ],
   "gpio_pads": {

@@ -1,4 +1,4 @@
-"""Resolve the GD CAN0 silent transport for every exact production part."""
+"""Resolve GD CAN0 and the exact single-owner F470 CAN1 route."""
 import json
 from pathlib import Path
 import tempfile
@@ -9,6 +9,7 @@ from tools.configure import configure
 ROOT = Path(__file__).resolve().parents[4]
 BOARD = ROOT / "boards/gd32f470_liangshan"
 PACKAGE = ROOT / "soc/gd32/gd32f4xx"
+CAN1 = BOARD / "assemblies/can1-loopback.toml"
 
 
 def write_assembly(path, part):
@@ -72,3 +73,59 @@ class Gd32SilentCan(unittest.TestCase):
                     assembly.write_text(original.replace(old, new))
                     with self.assertRaises(ValueError):
                         configure.resolve_ir(assembly)
+
+    def test_can1_exact_route_owns_the_can0_filter_resource(self):
+        result = configure.resolve_ir(CAN1)
+        port, = result.controllers
+        self.assertEqual((port.controller, port.mode), ("CAN1", "classic-irq"))
+        self.assertEqual([vector.number for vector in port.integration.vector_bindings],
+                         [63, 64, 65, 66])
+        self.assertEqual(result.can_domain.split, 0)
+        self.assertEqual([(item.controller_index, item.bank, item.match_index)
+                          for item in result.can_domain.filters], [(1, 0, 0), (1, 27, 0)])
+        self.assertTrue({"controller:CAN0", "controller:CAN1", "can:filter-domain",
+                         "can:filter-bank:0", "can:filter-bank:27"} <=
+                        {item.key for item in result.claims})
+        self.assertFalse(result.physical_qualified)
+
+    def test_can1_no_dual_owner_or_foreign_filter_bank(self):
+        source = CAN1.read_text()
+        peer = source[source.index("[can.diagnostic]"):].replace(
+            "can.diagnostic", "can.peer").replace('"can1_self_test"', '"can_self_test"')
+        for case in (source + "\n" + peer, source.replace("split = 0", "split = 14")):
+            with self.subTest(source=case), tempfile.TemporaryDirectory() as area:
+                path = Path(area) / "app.toml"
+                path.write_text(case)
+                with self.assertRaisesRegex(ValueError, "Conflict|conflict|filter bank|exclusive"):
+                    configure.resolve_ir(path)
+
+    def test_can1_route_is_rejected_on_an_unreviewed_ordering_code(self):
+        with tempfile.TemporaryDirectory() as area:
+            path = Path(area)
+            board = json.loads((BOARD / "board.json").read_text())
+            board.update(id="can1-other-part", soc="GD32F470ZET6",
+                         bindings=[{"id": "can1_self_test", "controller": "CAN1",
+                                    "route": "can1-internal-silent"}])
+            (path / "board.json").write_text(json.dumps(board))
+            app = path / "app.toml"
+            app.write_text(CAN1.read_text().replace('board = "gd32f470_liangshan"',
+                                                    'board_package = "."'))
+            with self.assertRaisesRegex(ValueError, "CAN1|can1"):
+                configure.resolve_ir(app)
+
+    def test_exclusive_split_requires_the_whole_bank_domain_even_when_empty(self):
+        for assembly in (BOARD / "assemblies/can-loopback.toml", CAN1):
+            source = assembly.read_text()
+            start = source.index("filters = [")
+            end = source.index("]", start)
+            source = source[:start] + "filters = []" + source[end + 1:]
+            for valid in (True, False):
+                with self.subTest(assembly=assembly.name, valid=valid), tempfile.TemporaryDirectory() as area:
+                    active = Path(area) / "can.toml"
+                    active.write_text(source if valid else source.replace(
+                        "split = 28" if assembly != CAN1 else "split = 0", "split = 14"))
+                    if valid:
+                        self.assertEqual(configure.resolve_ir(active).can_domain.filters, ())
+                    else:
+                        with self.assertRaisesRegex(ValueError, "single-owner|exclusive"):
+                            configure.resolve_ir(active)

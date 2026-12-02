@@ -6,6 +6,7 @@
  * \date            2026-12-01
  * \copyright       Copyright (c) 2026 Nexus Team
  */
+#include "nexus/io/can.h"
 #include "nexus/io/chip_silicon.h"
 #include "nexus/io/crc.h"
 #include "nexus/io/flash.h"
@@ -81,6 +82,13 @@ static nx_result_t exercise_ports(void) {
     result = nx_uart_port_read_events(console.transport, &event, 1U, &received);
     if (result == NX_ERROR_EMPTY)
         result = NX_SUCCESS;
+#endif
+#ifdef NX_CAN_REF_DIAGNOSTIC
+    nx_can_state_t can_state;
+    result = nx_can_port_state(nx_factory_can_ref(NX_CAN_REF_DIAGNOSTIC),
+                               &can_state);
+    if (result == NX_SUCCESS && (!can_state.started || can_state.bus_off))
+        return NX_ERROR_STATE;
 #endif
     return result;
 }

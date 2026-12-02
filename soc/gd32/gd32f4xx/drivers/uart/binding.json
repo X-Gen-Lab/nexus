@@ -320,6 +320,179 @@
           20000
         ]
       }
+    },
+    {
+      "kind": "uart",
+      "mode": "rx-dma-idle",
+      "implementation": "uart_receive",
+      "headers": [
+        "drivers/uart/dma_rx.h"
+      ],
+      "limits": {
+        "baud": [
+          1200,
+          115200
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd32_uart_rx_dma_t",
+        "ops": "nx_gd32_uart_rx_dma_ops",
+        "declarations": [
+          {
+            "role": "regions",
+            "type": "nx_dma_memory_region_t",
+            "const": true,
+            "value": {
+              "map": {
+                "source": "selected.memory_regions",
+                "limit": 16,
+                "value": {
+                  "record": [
+                    [
+                      "begin",
+                      {
+                        "source": "entry.begin"
+                      }
+                    ],
+                    [
+                      "size",
+                      {
+                        "source": "entry.size"
+                      }
+                    ],
+                    [
+                      "permissions",
+                      {
+                        "source": "entry.permissions",
+                        "as": "static"
+                      }
+                    ]
+                  ]
+                }
+              }
+            },
+            "count": {
+              "length": "selected.memory_regions",
+              "limit": 16
+            }
+          },
+          {
+            "role": "config",
+            "type": "nx_gd32_uart_rx_dma_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "regions",
+                  {
+                    "ref": "regions",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "region_count",
+                  {
+                    "length": "selected.memory_regions",
+                    "limit": 16
+                  }
+                ],
+                [
+                  "baud",
+                  {
+                    "source": "item.options.baud"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_gd32_uart_rx_dma_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "config",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_gd32_uart_rx_dma_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_uart_rx_dma_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "name": {
+              "source": "selected.vector_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd32_uart_rx_dma_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          },
+          {
+            "name": {
+              "source": "selected.dma_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd32_uart_rx_dma_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ],
+        "retain_on_failed_init": true
+      }
     }
   ]
 }

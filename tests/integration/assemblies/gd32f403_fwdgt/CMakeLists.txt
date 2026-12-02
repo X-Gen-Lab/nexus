@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.31)
+project(gd403_fwdgt LANGUAGES C ASM)
+find_package(Nexus CONFIG REQUIRED)
+nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
+nexus_add_firmware(gd403_fwdgt SOURCES main.c)
+target_link_libraries(gd403_fwdgt PRIVATE Nexus::IOWatchdog)
+nexus_target_warnings(gd403_fwdgt STRICT)

@@ -2,6 +2,51 @@
   "schema_version": 1,
   "routes": [
     {
+      "id": "can0-internal-silent",
+      "variants": [
+        "GD32F403ZET6"
+      ],
+      "controller": "CAN0",
+      "kind": "can",
+      "pins": [],
+      "modes": [
+        "classic-irq"
+      ],
+      "clock_profiles": [
+        "irc8"
+      ],
+      "resources": [
+        "controller:CAN1"
+      ],
+      "source": "GD32F403xx UM Rev3.3 §§22.3.2 and 22.4.17–22. CAN0 isolated silent loopback, all 28 shared filter banks, idle CAN1 peer."
+    },
+    {
+      "id": "rtc-lxtal-crystal-backup",
+      "variants": [
+        "GD32F403ZET6"
+      ],
+      "controller": "RTC",
+      "kind": "rtc",
+      "pins": [],
+      "modes": [
+        "backup-adopt",
+        "backup-adopt-counter"
+      ],
+      "resources": [
+        "pin:PC13",
+        "pin:PC14",
+        "pin:PC15",
+        "clock:LXTAL",
+        "clock:RTC",
+        "domain:backup",
+        "pwr:control"
+      ],
+      "clock_profiles": [
+        "irc8"
+      ],
+      "source": "GD32F403xx Datasheet Rev3.5 Table 2-5 PC14/PC15; User Manual Rev3.3 Sections 4.4.1–4.4.3, 5.3.8, 5.3.9 and 15.3.2. Read-only backup words and exclusive PC13 for retained alarm, clock output or tamper."
+    },
+    {
       "id": "gpio-pf0",
       "variants": [
         "GD32F403ZET6"
@@ -343,6 +388,157 @@
         "max_hz": 1000000
       },
       "source": "GD32F403 UM Rev3.3 Table 8-9 p146 default SPI0 remap, Table 19-2 and SPI_QCTL section 19.5.10. DS Rev3.5 pin definition tables for each package."
+    },
+    {
+      "id": "wwdgt-apb1",
+      "variants": [
+        "GD32F403ZET6"
+      ],
+      "controller": "WWDGT",
+      "kind": "watchdog",
+      "pins": [],
+      "modes": [
+        "window",
+        "window-early-warning"
+      ],
+      "source": "GD32F403 UM3.3 §14.2; APB1/4096 watchdog, CNT[6:0] and EWIF at 0x40. Exact fixed IRC profile."
+    },
+    {
+      "id": "spi0-pa5-pa6-pa7",
+      "controller": "SPI0",
+      "kind": "spi",
+      "pins": [
+        {
+          "pin": "PA5",
+          "function": "sck",
+          "af": 0
+        },
+        {
+          "pin": "PA6",
+          "function": "miso",
+          "af": 0
+        },
+        {
+          "pin": "PA7",
+          "function": "mosi",
+          "af": 0
+        }
+      ],
+      "variants": [
+        "GD32F403ZKT6",
+        "GD32F403ZIT6",
+        "GD32F403ZGT6",
+        "GD32F403ZET6",
+        "GD32F403ZCT6",
+        "GD32F403VKT6",
+        "GD32F403VIT6",
+        "GD32F403VGT6",
+        "GD32F403VET6",
+        "GD32F403VCT6",
+        "GD32F403VKH6",
+        "GD32F403VIH6",
+        "GD32F403VGH6",
+        "GD32F403VEH6",
+        "GD32F403VCH6",
+        "GD32F403RKT6",
+        "GD32F403RIT6",
+        "GD32F403RGT6",
+        "GD32F403RET6",
+        "GD32F403RCT6",
+        "GD32F403RCT7",
+        "GD32F403CGT6",
+        "GD32F403CET6",
+        "GD32F403CCT6",
+        "GD32F403CCT7"
+      ],
+      "modes": [
+        "short-poll"
+      ],
+      "clock_profiles": [
+        "irc8"
+      ],
+      "chip_select_pins": [
+        "PA4"
+      ],
+      "source": "GD32F403xx DS Rev3.5 Tables 2-5 through 2-9, UM Rev3.3 Table 8-9 and chapter 19. GPIO PA4 active-low, two data lines, 8/16-bit frames."
+    },
+    {
+      "id": "spi1-pb13-pb14-pb15",
+      "controller": "SPI1",
+      "kind": "spi",
+      "pins": [
+        {
+          "pin": "PB13",
+          "function": "sck",
+          "af": 0
+        },
+        {
+          "pin": "PB14",
+          "function": "miso",
+          "af": 0
+        },
+        {
+          "pin": "PB15",
+          "function": "mosi",
+          "af": 0
+        }
+      ],
+      "variants": [
+        "GD32F403ZKT6",
+        "GD32F403ZIT6",
+        "GD32F403ZGT6",
+        "GD32F403ZET6",
+        "GD32F403ZCT6",
+        "GD32F403VKT6",
+        "GD32F403VIT6",
+        "GD32F403VGT6",
+        "GD32F403VET6",
+        "GD32F403VCT6",
+        "GD32F403VKH6",
+        "GD32F403VIH6",
+        "GD32F403VGH6",
+        "GD32F403VEH6",
+        "GD32F403VCH6",
+        "GD32F403RKT6",
+        "GD32F403RIT6",
+        "GD32F403RGT6",
+        "GD32F403RET6",
+        "GD32F403RCT6",
+        "GD32F403RCT7",
+        "GD32F403CGT6",
+        "GD32F403CET6",
+        "GD32F403CCT6",
+        "GD32F403CCT7"
+      ],
+      "modes": [
+        "short-poll"
+      ],
+      "clock_profiles": [
+        "irc8"
+      ],
+      "chip_select_pins": [
+        "PB12"
+      ],
+      "source": "GD32F403xx DS Rev3.5 Tables 2-5 through 2-9, UM Rev3.3 Table 8-9 and chapter 19. GPIO PB12 active-low, two data lines, 8/16-bit frames."
+    },
+    {
+      "id": "fwdgt-irc40",
+      "variants": [
+        "GD32F403ZET6"
+      ],
+      "controller": "FWDGT",
+      "kind": "watchdog",
+      "pins": [],
+      "modes": [
+        "independent"
+      ],
+      "clock_profiles": [
+        "irc8"
+      ],
+      "requires": {
+        "watchdog_supply": "vdd-vdda-3300"
+      },
+      "source": "GD32F403xx UM Rev3.3 §14.1.3–4; DS Rev3.5 Tables 4-17, 4-18 and 4-51 prove the declared clock envelope."
     }
   ],
   "gpio_pads": {

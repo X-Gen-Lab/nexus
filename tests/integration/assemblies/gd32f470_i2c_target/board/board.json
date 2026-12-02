@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470zg-i2c-target-software",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "software-reference-v1",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "target",
+      "controller": "I2C0",
+      "route": "i2c0-target-pb6-pb7"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "External wiring, oscillator accuracy and PCB revision are unobserved."
+  ],
+  "provenance": []
+}
