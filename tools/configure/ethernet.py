@@ -22,6 +22,7 @@ class EthernetPolicy:
     mii_pins: tuple = ()
     modes: tuple[str, ...] = ("raw-rmii", "raw-mii")
     interrupt: str | None = None
+    checksum_offload: bool = True
 
 
 NORMAL_PTP_MODE = "mii-vlan-tx-sg-ptp"
@@ -83,7 +84,8 @@ def validate_selection(selection, route, provider, ram_size):
     checksum = selection.get("checksum_offload", False)
     if type(checksum) is not bool:
         fail("Ethernet checksum_offload must be boolean")
-    if checksum and route["kind"] != "eth_frames":
+    if checksum and (route["kind"] != "eth_frames" or
+                     not provider.ETHERNET.checksum_offload):
         fail("Ethernet checksum_offload requires an offload-capable mode")
     for key in ("tx_count", "rx_count"):
         # Linked budgets also account for slots, buffers and provider state.

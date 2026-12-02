@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "id": "gd32f403z-eval",
+  "soc": "GD32F403ZET6",
+  "soc_family": "gd32f403",
+  "source_revision": "GD32403Z-EVAL schematic V1.1 and user guide V2.0",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false,
+    "lse_hz": 32768,
+    "lse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "can_self_test",
+      "controller": "CAN0",
+      "route": "can0-internal-silent"
+    },
+    {
+      "id": "status",
+      "controller": "GPIOF",
+      "route": "gpio-pf0",
+      "mask": 1,
+      "initial": 0,
+      "electrical": {
+        "mode": "output",
+        "initial": 0
+      }
+    },
+    {
+      "id": "checksum",
+      "controller": "CRC",
+      "route": "crc-words"
+    },
+    {
+      "id": "console",
+      "controller": "USART0",
+      "route": "usart0-pa9-pa10",
+      "requires": {
+        "jp5_jp6": "com0-rs232"
+      }
+    },
+    {
+      "id": "fmc-read",
+      "controller": "FMC",
+      "route": "fmc-read"
+    },
+    {
+      "id": "fmc-data",
+      "controller": "FMC",
+      "route": "fmc-data",
+      "supply_mv": 3300
+    },
+    {
+      "id": "eeprom_bus",
+      "controller": "I2C0",
+      "route": "i2c0-pb6-pb7"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14",
+    {"key": "pin:PA0", "owner": "wake-k2"},
+    {"key": "pin:PC14", "owner": "lxtal"},
+    {"key": "pin:PC15", "owner": "lxtal"}
+  ],
+  "backend_support": [
+    "baremetal",
+    "freertos"
+  ],
+  "hardware_options": {
+    "stop_wakeup": [
+      "key-k2-pa0"
+    ],
+    "ctc_reference": [
+      "running-lxtal32768"
+    ],
+    "jp5_jp6": [
+      "unknown",
+      "com0-rs232",
+      "usbfs"
+    ]
+  },
+  "unknowns": [
+    "The as-built PCB revision, fitted jumpers, supply and clock tolerance have not been physically observed.",
+    "JP5 and JP6 at 1-2 select COM0 through the RS-232 transceiver. Pins 2-3 select USBFS. The GPIO assembly claims neither interface."
+  ],
+  "provenance": [
+    {
+      "scope": "Controller, PF0 LED2 and Table 2-1 PA0 K2 assignments, Figure 4-3 LED polarity and Figure 4-5 USART jumper wiring; Figure 4-9 PB6/PB7 and U4 AT24C02C, R10/R11 4.7 kΩ to +3V3, A0–A2 and WP grounded",
+      "url": "https://www.gd32mcu.com/download/down/document_id/270/path_type/1",
+      "file": "GD32403Z-EVAL_User_Guide_V2.0.pdf",
+      "sha256": "e5872a246d884b78bcb7ee2b0f67970e37af26bef4b2e47b1a3978815dc9169b",
+      "pages": [
+        7,
+        11,
+        12
+      ]
+    },
+    {
+      "scope": "LED2 R13 to PF0, R17 10 kΩ pull-up and K2 switch to ground on PA0, MAX3232 and jumpers, GD-Link debug wiring; sheet 6 I2C0_SCL/SDA and U4 address straps; target Y2 DT-26-C06N-32.768KHz on PC14/PC15",
+      "url": "https://www.gd32mcu.com/download/down/document_id/270/path_type/1",
+      "file": "GD32403Z_EVAL_Schematic_V1.1.PDF",
+      "sha256": "b5aaaa2195e234b2003264ec21ca83bc9aa3c85c9114dbf9d9506d5efbb302fc",
+      "pages": [
+        4,
+        5,
+        6,
+        8,
+        12,
+        14
+      ]
+    }
+  ]
+}

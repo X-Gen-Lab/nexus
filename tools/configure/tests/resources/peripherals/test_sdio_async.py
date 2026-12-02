@@ -55,6 +55,25 @@ class SdioAsyncConfigurationTests(unittest.TestCase):
         origins = {dict(record.fields)["begin"] for record in regions.initializer.values}
         self.assertEqual(origins, {0x20000000, 0x08000000})
 
+    def test_dma_lookup_exists_only_when_the_provider_declares_the_face(self):
+        assemblies = Path(__file__).resolve().parents[5] / "tests/integration/assemblies"
+        for family, fixture, modes, asynchronous in (
+            ("stm32f1", "stm32f1_sdio",
+             ("ze-4bit-rx-dma", "ze-4bit-tx-dma",
+              "ze-4bit-rx-dma-irq", "ze-4bit-tx-dma-irq"), False),
+            ("gd32f4xx", "gd32f470_sdio_memory", ("dma-rx", "dma-tx"), True),
+        ):
+            for mode in modes:
+                with self.subTest(family=family, mode=mode):
+                    result = configure.resolve_ir(assemblies / fixture / (mode + ".toml"))
+                    item, = result.controllers
+                    self.assertEqual(family, result.soc_family)
+                    face = "s_nx_block_async_" + item.id.replace("-", "_")
+                    _, construction = bindings.emit(result)
+                    _, lookup = factory.emit(result)
+                    self.assertEqual(asynchronous, f" {face} = " in construction)
+                    self.assertEqual(asynchronous, f"return &{face};" in lookup)
+
     def test_async_requires_explicit_irq_priority(self):
         for mode in ("sdio-irq", "sdio-dma"):
             with self.subTest(mode=mode), self.assertRaises(ValueError):

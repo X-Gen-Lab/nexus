@@ -38,7 +38,7 @@ class FixedChannelDmaPolicy:
             for symbol in row.values():
                 Symbol(symbol)
             engine, lane = physical
-            integer(lane, 1, 65535, "Fixed DMA channel number")
+            integer(lane, 0, 65535, "Fixed DMA channel number")
             lanes["dma:" + path] = FixedChannel(engine, lane, row["channel"], row["irq"])
         transfers = {}
         for controller, wires in value["transfers"].items():

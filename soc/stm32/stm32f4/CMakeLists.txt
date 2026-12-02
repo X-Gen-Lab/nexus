@@ -49,10 +49,10 @@ target_include_directories(
 set(stm32_ip_includes
     "${CMAKE_CURRENT_LIST_DIR}/../common/i2c_v1_async"
     "${CMAKE_CURRENT_LIST_DIR}/../common/bxcan"
-    "${CMAKE_CURRENT_LIST_DIR}/../common/dwc_otg_device"
+    "${NEXUS_SOURCE_DIR}/io/private/bxcan"
+    "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device"
     "${CMAKE_CURRENT_LIST_DIR}/../common/dwc_otg_host"
-    "${CMAKE_CURRENT_LIST_DIR}/../common/dwmac"
-    "${CMAKE_CURRENT_LIST_DIR}/drivers/ip/legacy_mac"
+    "${NEXUS_SOURCE_DIR}/io/private/dwmac"
     "${CMAKE_CURRENT_LIST_DIR}/drivers/ip/advanced_timer"
 )
 target_include_directories(nexus_soc_stm32f4 PRIVATE ${stm32_ip_includes})

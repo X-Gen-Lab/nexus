@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "gd32f403-window-software",
+  "soc": "GD32F403ZET6",
+  "soc_family": "gd32f403",
+  "source_revision": "software-reference-v1",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "window",
+      "controller": "WWDGT",
+      "route": "wwdgt-apb1"
+    }
+  ],
+  "reserved_resources": [],
+  "unknowns": [
+    "Physical timing and reset behavior have not been measured."
+  ],
+  "provenance": []
+}

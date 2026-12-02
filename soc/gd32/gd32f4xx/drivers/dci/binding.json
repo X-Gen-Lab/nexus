@@ -1,0 +1,590 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "capture",
+      "implementation": "capture",
+      "headers": [
+        "drivers/dci/dci.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd_dci_t",
+        "ops": "nx_gd_dci_ops",
+        "declarations": [
+          {
+            "role": "dma_regions",
+            "type": "nx_dma_memory_region_t",
+            "const": true,
+            "value": {
+              "map": {
+                "source": "selected.readable_regions",
+                "limit": 16,
+                "value": {
+                  "record": [
+                    [
+                      "begin",
+                      {
+                        "source": "entry.begin"
+                      }
+                    ],
+                    [
+                      "size",
+                      {
+                        "source": "entry.size"
+                      }
+                    ],
+                    [
+                      "permissions",
+                      {
+                        "source": "entry.permissions",
+                        "as": "static"
+                      }
+                    ]
+                  ]
+                }
+              }
+            },
+            "count": {
+              "length": "selected.readable_regions",
+              "limit": 16
+            }
+          },
+          {
+            "role": "config",
+            "type": "nx_gd_dci_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "regions",
+                  {
+                    "ref": "dma_regions",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "region_count",
+                  {
+                    "length": "selected.memory_regions",
+                    "limit": 16
+                  }
+                ],
+                [
+                  "poll_limit",
+                  {
+                    "source": "item.options.poll_limit"
+                  }
+                ],
+                [
+                  "pixel_clock_hz",
+                  {
+                    "source": "item.options.pixel_clock_hz"
+                  }
+                ],
+                [
+                  "pclk_falling",
+                  {
+                    "source": "item.options.pclk_falling"
+                  }
+                ],
+                [
+                  "hsync_high",
+                  {
+                    "source": "item.options.hsync_high"
+                  }
+                ],
+                [
+                  "vsync_high",
+                  {
+                    "source": "item.options.vsync_high"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ],
+                [
+                  "jpeg",
+                  {
+                    "source": "item.mode",
+                    "values": {
+                      "snapshot-raw": false,
+                      "snapshot-jpeg": true
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_dci_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_dci_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "name": {
+              "source": "selected.vector_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd_dci_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          },
+          {
+            "name": {
+              "source": "selected.dma_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd_dci_dma_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ],
+        "retain_on_failed_init": true
+      },
+      "modes": [
+        "snapshot-raw",
+        "snapshot-jpeg"
+      ]
+    },
+    {
+      "kind": "capture",
+      "implementation": "capture",
+      "headers": [
+        "drivers/dci/dci.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd_dci_frames_t",
+        "ops": "nx_gd_dci_frames_ops",
+        "declarations": [
+          {
+            "role": "dma_regions",
+            "type": "nx_dma_memory_region_t",
+            "const": true,
+            "value": {
+              "map": {
+                "source": "selected.readable_regions",
+                "limit": 16,
+                "value": {
+                  "record": [
+                    [
+                      "begin",
+                      {
+                        "source": "entry.begin"
+                      }
+                    ],
+                    [
+                      "size",
+                      {
+                        "source": "entry.size"
+                      }
+                    ],
+                    [
+                      "permissions",
+                      {
+                        "source": "entry.permissions",
+                        "as": "static"
+                      }
+                    ]
+                  ]
+                }
+              }
+            },
+            "count": {
+              "length": "selected.readable_regions",
+              "limit": 16
+            }
+          },
+          {
+            "role": "config",
+            "type": "nx_gd_dci_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "regions",
+                  {
+                    "ref": "dma_regions",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "region_count",
+                  {
+                    "length": "selected.memory_regions",
+                    "limit": 16
+                  }
+                ],
+                [
+                  "poll_limit",
+                  {
+                    "source": "item.options.poll_limit"
+                  }
+                ],
+                [
+                  "pixel_clock_hz",
+                  {
+                    "source": "item.options.pixel_clock_hz"
+                  }
+                ],
+                [
+                  "pclk_falling",
+                  {
+                    "source": "item.options.pclk_falling"
+                  }
+                ],
+                [
+                  "hsync_high",
+                  {
+                    "source": "item.options.hsync_high"
+                  }
+                ],
+                [
+                  "vsync_high",
+                  {
+                    "source": "item.options.vsync_high"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ],
+                [
+                  "jpeg",
+                  {
+                    "source": "item.mode",
+                    "values": {
+                      "frames-jpeg": true,
+                      "frames-raw": false
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_dci_frames_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_dci_frames_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "name": {
+              "source": "selected.vector_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd_dci_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address",
+                    "member": "base"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          },
+          {
+            "name": {
+              "source": "selected.dma_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd_dci_dma_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address",
+                    "member": "base"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ],
+        "retain_on_failed_init": true
+      },
+      "modes": [
+        "frames-raw",
+        "frames-jpeg"
+      ]
+    },
+    {
+      "kind": "capture",
+      "implementation": "capture",
+      "headers": [
+        "drivers/dci/dci.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd_dci_blocks_t",
+        "ops": "nx_gd_dci_blocks_ops",
+        "declarations": [
+          {
+            "role": "dma_regions",
+            "type": "nx_dma_memory_region_t",
+            "const": true,
+            "value": {
+              "map": {
+                "source": "selected.readable_regions",
+                "limit": 16,
+                "value": {
+                  "record": [
+                    [
+                      "begin",
+                      {
+                        "source": "entry.begin"
+                      }
+                    ],
+                    [
+                      "size",
+                      {
+                        "source": "entry.size"
+                      }
+                    ],
+                    [
+                      "permissions",
+                      {
+                        "source": "entry.permissions",
+                        "as": "static"
+                      }
+                    ]
+                  ]
+                }
+              }
+            },
+            "count": {
+              "length": "selected.readable_regions",
+              "limit": 16
+            }
+          },
+          {
+            "role": "config",
+            "type": "nx_gd_dci_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "regions",
+                  {
+                    "ref": "dma_regions",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "region_count",
+                  {
+                    "length": "selected.memory_regions",
+                    "limit": 16
+                  }
+                ],
+                [
+                  "poll_limit",
+                  {
+                    "source": "item.options.poll_limit"
+                  }
+                ],
+                [
+                  "pixel_clock_hz",
+                  {
+                    "source": "item.options.pixel_clock_hz"
+                  }
+                ],
+                [
+                  "pclk_falling",
+                  {
+                    "source": "item.options.pclk_falling"
+                  }
+                ],
+                [
+                  "hsync_high",
+                  {
+                    "source": "item.options.hsync_high"
+                  }
+                ],
+                [
+                  "vsync_high",
+                  {
+                    "source": "item.options.vsync_high"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ],
+                [
+                  "jpeg",
+                  {
+                    "source": "item.mode",
+                    "values": {
+                      "raw-blocks": false,
+                      "jpeg-blocks": true
+                    }
+                  }
+                ],
+                [
+                  "continuous",
+                  true
+                ],
+                [
+                  "max_gap_us",
+                  {
+                    "source": "item.options.max_service_gap_us"
+                  }
+                ],
+                [
+                  "frame_divisor",
+                  {
+                    "source": "item.options.frame_divisor"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_dci_blocks_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_dci_blocks_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "name": {
+              "source": "selected.vector_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd_dci_blocks_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          },
+          {
+            "name": {
+              "source": "selected.dma_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd_dci_blocks_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ],
+        "retain_on_failed_init": true
+      },
+      "modes": [
+        "raw-blocks",
+        "jpeg-blocks"
+      ]
+    }
+  ]
+}

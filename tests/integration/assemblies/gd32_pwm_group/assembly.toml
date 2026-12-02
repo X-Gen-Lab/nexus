@@ -1,0 +1,28 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc16"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 24576
+static_ram_limit_bytes = 6144
+libc_heap_bytes = 0
+
+[pwm_group.phases]
+binding = "bridge"
+mode = "coherent-pwm"
+period_ticks = 1000
+tick_hz = 1000000
+deadtime_ticks = 16
+break_active_high = false
+idle_high = false
+idle_complement_high = false
+exclusive = true
+poll_limit = 1
+master_trigger = "oc4ref"
+
+[pwm_group.phases.irq]
+priority = 5
+calls_os = false

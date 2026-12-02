@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "encoder",
+      "mode": "quadrature",
+      "implementation": "encoder",
+      "static_recipe": {
+        "state_type": "nx_gd_encoder_t",
+        "ops": "nx_gd_encoder_ops",
+        "declarations": [
+          {
+            "role": "timer_config",
+            "type": "nx_gd_encoder_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "mode",
+                  {
+                    "source": "item.options.counting",
+                    "as": "symbol",
+                    "values": {
+                      "x2-a": "NX_ENCODER_MODE_X2_A",
+                      "x2-b": "NX_ENCODER_MODE_X2_B",
+                      "x4": "NX_ENCODER_MODE_X4"
+                    }
+                  }
+                ],
+                [
+                  "filter_a",
+                  {
+                    "source": "item.options.filter_a"
+                  }
+                ],
+                [
+                  "filter_b",
+                  {
+                    "source": "item.options.filter_b"
+                  }
+                ],
+                [
+                  "invert_a",
+                  {
+                    "source": "item.options.invert_a"
+                  }
+                ],
+                [
+                  "invert_b",
+                  {
+                    "source": "item.options.invert_b"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_encoder_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "timer_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_encoder_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      },
+      "headers": [
+        "drivers/encoder/encoder.h"
+      ],
+      "controllers": [
+        "TIMER4"
+      ],
+      "io_domains": [
+        "encoder"
+      ]
+    }
+  ]
+}

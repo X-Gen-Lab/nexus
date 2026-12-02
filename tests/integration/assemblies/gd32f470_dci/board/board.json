@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-dci-reference",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F470 DS Rev2.3 / GD32F4xx UM Rev3.5 / F47x errata Rev1.7 §2.3.2",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "sensor",
+      "controller": "DCI",
+      "route": "dci8-external-sync-dma1-ch1",
+      "requires": {
+        "source": "external-raw-8bit"
+      }
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "External source provides PIXCLK and both sync signals at CMOS levels matched to MCU VDD. No sensor, sensor clock, power sequencing, package board or physical frame observed."
+  ],
+  "provenance": [],
+  "hardware_options": {
+    "source": [
+      "unknown",
+      "external-raw-8bit"
+    ]
+  }
+}

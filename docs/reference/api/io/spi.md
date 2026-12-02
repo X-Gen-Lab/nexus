@@ -45,3 +45,14 @@ access.
 ```{doxygenfile} io/include/nexus/io/spi_frames.h
 :project: nexus
 ```
+
+### spi_multiline.h
+
+A multiline port changes the number and direction of data lanes between byte
+segments while the same chip select stays asserted. The selected controller
+defines the supported lane counts and the peer supplies any required external
+bias and turnaround time.
+
+```{doxygenfile} io/include/nexus/io/spi_multiline.h
+:project: nexus
+```

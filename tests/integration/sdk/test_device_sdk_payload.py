@@ -37,14 +37,16 @@ class DeviceSDKPayloadTests(unittest.TestCase):
     def test_shared_driver_sources_are_transportable_and_mandatory(self):
         root = "soc/stm32/stm32f4/drivers/ip/"
         required = {root + name for name in (
-            "legacy_mac/eth_frames_mac.c",
             "advanced_timer/timer_capture_impl.h", "advanced_timer/advanced_pwm_impl.h")}
         required.update("soc/stm32/common/" + name for name in (
-            "bxcan/can_controller.c", "bxcan/can_controller.h",
-            "i2c_v1_async/i2c_v1_async.c", "i2c_v1_async/i2c_v1_async.h",
-            "dwc_otg_device/usb_device_controller.c",
-            "dwc_otg_device/usb_device_controller.h",
-            "dwmac/eth_mac.c", "dwmac/eth_mac.h", "dwmac/eth_clock.h"))
+            "bxcan/cmsis_layout.h",
+            "i2c_v1_async/i2c_v1_async.c", "i2c_v1_async/i2c_v1_async.h"))
+        required.update("io/private/dwc_otg_device/" + name for name in (
+            "usb_device_controller.c", "usb_device_controller.h"))
+        required.update("io/private/dwmac/" + name for name in (
+            "eth_mac.c", "eth_mac.h", "eth_clock.h", "eth_frames_mac.c", "eth_frames_mac.h"))
+        required.update("io/private/bxcan/" + name for name in (
+            "can_controller.c", "can_controller.h", "cortex_m_port.h"))
         self.assertLessEqual(required, set(sdk.REQUIRED_FILES))
         self.assertTrue(all(sdk.selected(name) for name in required))
 

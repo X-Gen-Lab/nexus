@@ -456,7 +456,7 @@ def editor_schema():
                                     {"required": ["write_timing"]}]}}]
             endpoint["properties"]["mode"] = {
                 "enum": ["cpu-window", "startup-memory", "psram-window",
-                         "graphics-owned"]}
+                         "graphics-owned", "cpu-graphics-exclusive"]}
         for field in ("read_timing", "write_timing"):
             if field not in fields:
                 continue

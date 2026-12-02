@@ -1,0 +1,9 @@
+# GD32F470ZGT6 USBFS control device
+
+The standalone firmware consumes the generated USB device profile and the public USBControl packetizer. It serves device and configuration descriptors, standard address/configuration requests and a single vendor-specific interface with no data endpoints. The shared test identity 1209:0001 is reserved for non-distributed test devices. [pid.codes test identity](https://pid.codes/1209/0001/)
+
+The software board describes a bus-powered FS-only peripheral. Its 25 MHz crystal supplies the existing 240 MHz HCLK profile and 48 MHz PLLQ. PA11/PA12 carry DM/DP (AF10, LQFP144 pins 103/104). The selected electrical design isolates PA9 from external VBUS in every power state. F47x/F42x limitations Rev1.7 §2.3.2 documents leakage if VBUS sensing is disabled and PA9 exceeds VDD. Host power switching, OTG role changes, high speed, DMA and nonzero endpoints are outside this assembly.
+
+GD32F4xx User Manual Rev3.5 §28 and the pinned GigaDevice V3.3.3 USB driver define the register layout, force-device settling and EP0 events. The GD cold adapter uses a 20 ms PHY wait and at least 25 ms after forcing the role, and selects full-speed turnaround 5. The shared packet engine handles SETUP epochs, RX FIFO, endpoint retirement and address commit after the real status-IN transfer completion. STM32 HAL and ST USB middleware are absent from the GD build. The physical connector, crystal accuracy, enumeration and traffic timing await hardware observation.
+
+The reset core must already report device mode before the adapter accesses device-only registers. A host-mode core or pre-existing global interrupt/DMA owner is rejected. Loss of the selected pads or source closes new packet admission. If a reset or refused interrupt withdrawal prevents retirement, the application retains outstanding storage and retries stop after the domain is accessible.

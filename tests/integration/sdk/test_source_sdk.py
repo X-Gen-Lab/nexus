@@ -1002,6 +1002,18 @@ class SourceSDKTests(unittest.TestCase):
         }
 
     @_isolated_sdk_prefix
+    def test_checkout_resolver_leaves_relocated_sdk_read_only(self):
+        # A product tool may import the resolver under ordinary Python.
+        self.run_ok([sys.executable, "-E", "-c",
+            "from pathlib import Path; import sys; from tools.configure import sdk; "
+            "root = Path(sys.argv[1]); before = list(sys.path); "
+            "manifest = sdk.verify(root); "
+            "assert manifest['files_sha256']; assert sys.path == before; "
+            "assert not sys.dont_write_bytecode",
+            str(self.sdk)], cwd=ROOT)
+        self.assertEqual(self.verify().returncode, 0)
+
+    @_isolated_sdk_prefix
     def test_standalone_resolvers_reject_source_byte_tamper(self):
         commands = self.standalone_resolver_commands()
         for command in commands.values():
@@ -1497,17 +1509,17 @@ class SourceSDKTests(unittest.TestCase):
             'core/src/fault.c',
             'core/include/nexus/core/fault.h',
             'io/include/nexus/io/usb_device.h',
-            'soc/stm32/common/dwc_otg_device/usb_device_controller.c',
-            'soc/stm32/common/dwc_otg_device/usb_device_controller.h',
+            'io/private/dwc_otg_device/usb_device_controller.c',
+            'io/private/dwc_otg_device/usb_device_controller.h',
             'tests/support/native/drivers/usb_device_access.h',
             'io/include/nexus/io/ethernet.h',
-            'soc/stm32/common/dwmac/eth_mac.c',
-            'soc/stm32/common/dwmac/eth_mac.h',
+            'io/private/dwmac/eth_mac.c',
+            'io/private/dwmac/eth_mac.h',
             'io/include/nexus/io/mdio.h',
             'soc/stm32/stm32f4/drivers/usb/usb_device.c',
             'soc/stm32/stm32f4/drivers/can/stm32f407_can.h',
-            'soc/stm32/common/bxcan/can_controller.c',
-            'soc/stm32/common/bxcan/can_controller.h',
+            'io/private/bxcan/can_controller.c',
+            'io/private/bxcan/can_controller.h',
             'io/include/nexus/io/advanced_pwm.h',
             'soc/stm32/stm32f4/drivers/ip/advanced_timer/timer_advanced_controller.h',
             'os/freertos/timebase_lowpower.c',

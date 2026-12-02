@@ -1,0 +1,47 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc16"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 65536
+static_ram_limit_bytes = 16384
+
+[gpio.bank_a]
+binding = "bank-a"
+mode = "input"
+
+[gpio.bank_b]
+binding = "bank-b"
+mode = "output"
+
+[gpio.bank_c]
+binding = "bank-c"
+mode = "input"
+
+[gpio.bank_d]
+binding = "bank-d"
+mode = "output"
+
+[gpio.bank_e]
+binding = "bank-e"
+mode = "input"
+
+[gpio.bank_f]
+binding = "bank-f"
+mode = "output"
+
+[gpio.bank_g]
+binding = "bank-g"
+mode = "input"
+
+[gpio.bank_h]
+binding = "bank-h"
+mode = "output"
+
+[gpio.bank_i]
+binding = "bank-i"
+mode = "input"

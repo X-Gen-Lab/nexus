@@ -64,8 +64,6 @@ def package_views(root):
         provider = DataProvider.from_package(package, soc,
             reader(package.fact("bindings")), read=reader)
         route_doc = reader(package.fact("routes"))
-        configure.obj(route_doc, {"schema_version", "routes"}, (), "routes")
-        configure.integer(route_doc["schema_version"], 1, 1, "routes schema")
         catalog = (reader(package.fact("device_catalog"))
                    if "device_catalog" in package.facts else None)
         parts = []

@@ -1,7 +1,7 @@
 # Test real F103xB CAN1 through an exact CMSIS register model.
 # Author: Nexus Team
 set(f1_can_dir "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1")
-set(bxcan_dir "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan")
+set(bxcan_dir "${NEXUS_SOURCE_DIR}/io/private/bxcan")
 nexus_google_test(
     stm32f103_can_contracts
     SOURCES
@@ -70,6 +70,7 @@ foreach(selector STM32F105xC STM32F107xC)
         INCLUDES
             "${f1_can_dir}"
             "${bxcan_dir}"
+            "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan"
             "${model_dir}"
             "${NEXUS_SOURCE_DIR}/io/private"
             "${NEXUS_SOURCE_DIR}/arch/include"

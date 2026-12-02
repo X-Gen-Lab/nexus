@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-usbhs-ulpi",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F470 DS Rev2.3 / GD32F4xx UM Rev3.5 / F47x errata Rev1.7 §2.3.2",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "usb",
+      "controller": "USBHS",
+      "route": "usbhs-ulpi-abc",
+      "requires": {
+        "usb_power": "self-powered-ulpi-session"
+      }
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Dedicated software reference for a 3.3 V MCU, 25 MHz crystal and externally powered 60 MHz ULPI PHY reporting VBUS; PB13 carries D6. Hardware not observed."
+  ],
+  "provenance": [],
+  "hardware_options": {
+    "usb_power": [
+      "unknown",
+      "self-powered-ulpi-session"
+    ]
+  }
+}

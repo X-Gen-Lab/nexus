@@ -1518,21 +1518,36 @@ static nx_result_t standby_restore(void* raw, nx_rtc_standby_t* receipt) {
     return NX_SUCCESS;
 }
 static const nx_rtc_aux_ops_t auxiliary_ops = {
-    alarm_b,         wakeup,          capture_configure, capture_read,
-    events,          acknowledge,     calibrate,         wake_route,
-    backup_read,     backup_write,
+    alarm_b,
+    wakeup,
+    capture_configure,
+    capture_read,
+    events,
+    acknowledge,
+    calibrate,
+    wake_route,
+    backup_read,
+    backup_write,
 #if NX_RTC_BACKUP_SRAM
-    sram_prepare,    sram_acquire,    sram_release,
+    sram_prepare,
+    sram_acquire,
+    sram_release,
 #else
-    NULL,           NULL,            NULL,
+    NULL,
+    NULL,
+    NULL,
 #endif
-    handoff,         standby_prepare, standby_validate,  standby_commit,
+    handoff,
+    standby_prepare,
+    standby_validate,
+    standby_commit,
     standby_restore,
 #if defined(NX_STM32_RTC_PERIODIC_WAKEUP)
-    periodic_wakeup
+    periodic_wakeup,
 #else
-    NULL
+    NULL,
 #endif
+    NULL,
 };
 const nx_rtc_ops_t nx_stm32_rtc_ops = {
     read_calendar, set_calendar, submit, cancel, service, stop, &auxiliary_ops};

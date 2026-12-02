@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-shared-exti",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F470xx Datasheet Rev2.3 LQFP144",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "first",
+      "controller": "EXTI6",
+      "route": "exti-pb6"
+    },
+    {
+      "id": "second",
+      "controller": "EXTI9",
+      "route": "exti-pc9"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Software-only pad reference without an attached board."
+  ],
+  "provenance": []
+}

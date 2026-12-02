@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-flash-data-reference",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F4xx User Manual Rev3.5, Chapter 2; GD32F470xx Datasheet Rev2.3, Table 4-24",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "fmc-data",
+      "controller": "FMC",
+      "route": "fmc-data",
+      "supply_mv": 3300
+    }
+  ],
+  "unknowns": ["Physical execution not assessed"],
+  "reserved_resources": [],
+  "backend_support": ["baremetal"],
+  "provenance": []
+}

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "gd32f403-spi0-quad-reference",
+  "soc": "GD32F403ZET6",
+  "soc_family": "gd32f403",
+  "source_revision": "GD32F403xx Datasheet Rev3.5 Tables 2-5 through 2-9; GD32F403 User Manual Rev3.3 Table 8-9",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "quad",
+      "controller": "SPI0",
+      "route": "spi0-pa-quad"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "The software peer accepts MSB first, mode 0, active-low CS, and IO2/IO3 high when in single-lane operation. No PCB, fitted device or measured bus timing."
+  ],
+  "provenance": []
+}

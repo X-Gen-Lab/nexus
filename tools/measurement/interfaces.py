@@ -26,11 +26,11 @@ def shared_operation_symbols(root=None):
     actually owned by declared SoC packages or I/O directories. This observes
     source; it does not become a provider selection or software-build authority.
     """
-    from tools.measurement.retention import package_files, source_contracts
+    from tools.measurement.retention import io_implementations, package_files, source_contracts
     root = Path(root or Path(__file__).resolve().parents[2]).resolve()
     _, _, providers, _ = source_contracts(root)
     sources = package_files(root, ".c")
-    sources.update((root / "io/src").rglob("*.c"))
+    sources.update(io_implementations(root))
     return frozenset(name for name, provider in providers.items()
                      if Path(provider["source"]["path"]) in sources)
 

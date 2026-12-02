@@ -110,6 +110,8 @@ def emit_bundle(result, output):
     modules = (tuple(path.as_posix() for path in context.inputs
                      if path.suffix == ".py") if context is not None and
                context.external else selected.configuration_modules)
+    pad_banks = sorted({item.kind + "/" + pad.registers for item in result.controllers
+                        if item.integration is not None for pad in item.integration.pads})
     cmake = [f'set(NEXUS_SOC_FAMILY "{result.soc_family}")',
              'set(NEXUS_SOC_SOURCE_DIRECTORY "' +
              source + '")',
@@ -122,6 +124,9 @@ def emit_bundle(result, output):
              *memory_regions.selection_lines(result),
              f'set(NEXUS_CONFIG_SHA256 "{result.configuration_sha256}")',
              f'set(NEXUS_OPTIMIZATION "{result.optimization}")',
+             'set(NEXUS_SELECTED_DEVICE_DRIVERS "' +
+             ';'.join(sorted({item.driver for item in result.devices})) + '")',
+             'set(NEXUS_SELECTED_PAD_BANKS "' + ';'.join(pad_banks) + '")',
              f'set(NEXUS_SELECTED_CONTROLLERS "{controller_selection(result.controllers)}")',
              'set(NEXUS_SELECTED_KINDS "' + ';'.join(sorted(
                  {item.kind for item in result.controllers} |
@@ -131,18 +136,18 @@ def emit_bundle(result, output):
              'set(NEXUS_REQUIRED_IO_DOMAINS "' +
              ';'.join(result.required_io_domains) + '")',
              'set(NEXUS_SELECTED_COMPONENTS "' + ';'.join(result.components) + '")']
-    choices, reserved_pins, clock = "", "", ""
+    choices, reserved_pins = "", ""
+    clock = result.clock_profile
+    safe_owner = re.compile(r"[A-Za-z0-9_.-]+")
+    if not safe_owner.fullmatch(clock):
+        raise ValueError("Invalid selected clock profile identity")
     if result.hardware is not None and result.hardware.selected:
         choices = ";".join(f"{item.option}={item.value}"
                            for item in result.hardware.selected)
         safe_pin = re.compile(r"pin:[A-Za-z0-9_.-]+")
-        safe_owner = re.compile(r"[A-Za-z0-9_.-]+")
         reserved_pins = ";".join(f"{claim.key}={claim.owner}" for claim in result.claims
             if claim.mode == "reserved" and safe_pin.fullmatch(claim.key)
             and safe_owner.fullmatch(claim.owner))
-        clock = result.clock_profile
-        if not safe_owner.fullmatch(clock):
-            raise ValueError("Invalid selected clock profile identity")
     cmake.extend((f'set(NEXUS_SELECTED_BOARD_HARDWARE "{choices}")',
                   f'set(NEXUS_BOARD_RESERVED_PINS "{reserved_pins}")',
                   f'set(NEXUS_SELECTED_CLOCK_PROFILE "{clock}")'))

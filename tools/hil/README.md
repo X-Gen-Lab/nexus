@@ -7,7 +7,7 @@
 ## 工具关系与准备
 
 `prepare.py` 将生成的 `resolved.json` 和维护 fixture 转为未绑定计划，验证精确
-part 与 smoke console pins，保留 selected controller modes。每个物理 case 均为
+part、所选 LED 管脚与极性、串口收发管脚与帧格式，保留 selected controller modes。每个物理 case 均为
 `not_executed`，不建立 station readiness 或 hardware qualification。
 
 `admit.py` 在设备操作前检查 observed station、精确 ELF、配置和重算资源预算，
@@ -78,11 +78,33 @@ hash 都不能升级资格；未审核的 revision、器件实装、跳线、电
 ILI9341／XPT2046 型号确认不代表模块安装、电气时序或实物操作已观察。
 
 HIL 的原始 trace、测量和 OS 记录分别准入。某个 packet／timer／DMA 模型通过，
-不提供设备 ready、PHY／cache coherence、波形、唤醒或掉电证明。已退出生产选择的
-GD32、G474、H743 和 U575 历史记录按原固定源码读取，不用于当前 F407 工装。
+不提供设备 ready、PHY／cache coherence、波形、唤醒或掉电证明。历史 GD32、G474、H743 和 U575 记录按原固定源码读取。
 
 STM32F103RB 另有离线准备 fixture。STM32F103RB、STM32F103ZE 和 STM32F107 的
 镜像、接线、复位、断电和通过条件见 [STM32F1 实板交接](stm32f1-handoff.md)。
+
+### GD32 板级离线准备
+
+用 `nexus-examples/recipes/gd32-board-bringup` 构建各自的 ELF 后，在 SDK 仓库执行。
+`examples_build` 指向示例说明中包含两个板卡子目录的 `build` 目录。
+
+```sh
+examples_build=/absolute/path/to/nexus-examples/recipes/gd32-board-bringup/build
+for board in gd32f403z_eval gd32f470_liangshan; do
+    python tools/hil/prepare.py --fixture "tools/hil/fixtures/$board.json" \
+        --resolved "$examples_build/$board/nexus/generated/resolved.json" \
+        --report "$examples_build/$board/hil-preparation.json" || exit 1
+done
+```
+
+| Fixture | 待采集的信号和接线 |
+| --- | --- |
+| [GD32403Z-EVAL](fixtures/gd32f403z_eval.json) | 冷启动采集 NRST 与 PF0，LED2 高亮，预期每 500 ms 翻转。此固件无 UART。记录 JP5/JP6；1–2 接 MAX3232 的 DB9 RS-232，2–3 接 USBFS。 |
+| [立创梁山派 F470](fixtures/gd32f470_liangshan.json) | 冷启动采集 NRST、PD7 与 USART0 的启动行。外部串口接 3.3 V TTL 和公共地，PA9 发、PA10 收。启动行结束后核对独立的 32 字节二进制挑战和 IRQ 回显，保留原始收发字节及最后停止位。 |
+
+JSON 报告包含灯的极性、串口接线或 `null`、原始输入文件摘要和待测项目。
+两份 fixture 的 scope 均为 `software_reference`，准备结果为 `prepared_unbound`，
+实测状态为 `not_executed`。台架观测还需核对样板顶标、版号、供电、探针及固件摘要。
 
 ## 通用测量与前后比较
 
@@ -400,8 +422,7 @@ wrong／incomplete echo、output 超限、device replacement、admission 失败�
 recipe 的 serial step 须 pin Python executable 和 `serial_echo.py` inputs，传
 `--admission {admission}`、`--session {session}`、`--record {record}`，placeholder
 为独立整参数。审核 `--timeout-s`／`--quiet-s`，默认是 host I/O 上界，不是产品性能
-预算。`platform_reference` firmware 才提供 byte echo，UART owner workload 是另一
-应用，不能拿来当 echo fixture。
+预算。`platform_reference` 和上述梁山派固件都提供 byte echo。UART owner workload 需要自己的测试对端。
 
 host arrival／close timestamps 不证明 MCU cycles、IRQ latency 或 UART TC。waveform、
 clock、Flash power-loss、OS context 需要真实 station instrument 与 reviewed workload。

@@ -1,0 +1,22 @@
+# GD32F470ZGT6 EXMC serial PSRAM
+
+This software reference connects one AP Memory APS6404L-3SQR-SN, standard −40 to +85 °C grade, to bank 0 region 0 of the GD32F470ZGT6 LQFP144. The part holds 8 MiB at 0x60000000–0x607fffff. The fixture requires 3.3 V, a 25 MHz MCU crystal, 240 MHz HCLK, common ground and a shared power-up arrangement that guarantees CE# tracks VDD high and CLK/D0–D3 stay low through the power ramp and the first 150 µs. Provide passive bias while the MCU pads are inputs. The MCU publishes access only after initial reset and identification. [AP Memory Rev2.7, pp. 5, 7–11, 18, 21, 25–26](https://cdn-shop.adafruit.com/product-files/6130/APM_PSRAM_E3_QSPI%20%28APS6404L-3SQR%20KGD_PKG%29%20v2.7.pdf)
+
+| EXMC signal | MCU pad / LQFP144 pin | PSRAM SOP8 pin |
+| --- | --- | --- |
+| NE0 | PD7 / 123 | CE# / 1 |
+| CLK | PD3 / 117 | CLK / 6 |
+| D0 | PD14 / 85 | SI/SIO0 / 5 |
+| D1 | PD15 / 86 | SO/SIO1 / 2 |
+| D2 | PD0 / 114 | SIO2 / 3 |
+| D3 | PD1 / 115 | SIO3 / 7 |
+
+The pads select AF12. The dedicated EXMC serial block has SINIT, SRCMD, SWCMD and SIDL/SIDH at offsets 0x310, 0x320, 0x330, 0x340 and 0x350. SRCMD.RDID sends Read ID. SWCMD.SC sends commands without address or payload. The detailed register descriptions and GD32F4xx SPL separate these bits. In §25.3.4 the short Read ID paragraph instead names SC. The software follows §25.4.4 and verifies the operation-specific bit before reuse. [F470 datasheet Rev2.3 pp. 32–38 and AF tables](https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf#page=32) [GD32F4xx UM Rev3.5 pp. 720, 724, 742–744, 763–764, 779–783](https://www.gd32mcu.com/data/documents/userManual/GD32F4xx_User_Manual_Rev3.5.pdf#page=780)
+
+The 33 MHz ID limit and 240 MHz HCLK require a divisor of at least eight, giving 30 MHz with CKDIV=7. Each ID command follows serial 0x66 and 0x99 and a timer-checked idle period longer than 50 ns. The 8-bit reply identifies the manufacturer. The 16-bit reply confirms its KGD byte and establishes byte order for the 32-bit reply, which checks the 64-Mbit density field. MFID must be 0x0d, KGD 0x5d and EID[47:45] 010. The manufacturer diagram gives byte order on the wire. The GD manual describes which SIDL bits are valid at each ID length. The three readings occur during initialization, each immediately after its own reset. [AP Memory Rev2.7, figs. 12–13 and table 3](https://cdn-shop.adafruit.com/product-files/6130/APM_PSRAM_E3_QSPI%20%28APS6404L-3SQR%20KGD_PKG%29%20v2.7.pdf#page=18)
+
+Data reads use 0xeb, one command lane, four address and data lanes, 24 address bits and six dummy clocks. Writes use 0x38 with zero dummy clocks. The memory powers up in linear mode with 1 KiB pages. The public consumer saves, writes, reads back and restores distinctive byte patterns around the 32-byte boundary, 1 KiB page boundary and last valid byte. The reference issues one volatile byte access at a time, drains it with a DSB and uses the microsecond timer to provide more than 1 µs between accesses. A scalar read occupies 22 serial clocks (0.74 µs nominal). The AP part requires CE# high for at least 18 ns between transactions and low for at most 8 µs. The software window exposes a raw CPU address, so products issuing other transfer widths or DMA bursts must establish their own CE timing. The grant is a CPU data window. [AP Memory Rev2.7, §§9.1–9.5 and table 10](https://cdn-shop.adafruit.com/product-files/6130/APM_PSRAM_E3_QSPI%20%28APS6404L-3SQR%20KGD_PKG%29%20v2.7.pdf#page=26)
+
+The assembly claims the shared EXMC and refuses an existing SDRAM, NAND or parallel SRAM bank. The F47x/F42x erratum on SDRAM auto-refresh during other EXMC activity makes this exclusion relevant. The Liangshan board has its own parallel SDRAM binding. F403 has a different EXMC register map. Only this F470ZGT6 software reference admits the six serial signals. [F47x/F42x errata Rev1.7 §2.12.1](https://www.gd32mcu.com/data/documents/errataSheet/Device%20limitations%20of%20GD32F47x.F42x_Rev1.7.pdf#page=16) [F403 user manual Rev2.6, EXMC chapter](https://www.gd32mcu.com/data/documents/userManual/GD32F403_User_Manual_Rev2.6.pdf#page=560)
+
+Physical fixture execution remains pending. Hardware qualification requires checking the actual package marking, voltage ramp, clock, CE# high/low intervals, data turnaround and readback at supply and temperature limits. The host tests exercise command and identity registers against a modeled external device.

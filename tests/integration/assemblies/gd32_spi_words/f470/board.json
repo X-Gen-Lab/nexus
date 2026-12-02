@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "gd32-f470-spi-words-reference",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F470xx DS Rev2.3 pin and AF5 tables, UM Rev3.5 chapter 21",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "first",
+      "controller": "SPI0",
+      "route": "spi0-pa5-pa6-pa7"
+    },
+    {
+      "id": "first-cs",
+      "controller": "GPIOA",
+      "route": "pad-pa4",
+      "mask": 16,
+      "initial": 16
+    },
+    {
+      "id": "second",
+      "controller": "SPI1",
+      "route": "spi1-pb13-pb14-pb15"
+    },
+    {
+      "id": "second-cs",
+      "controller": "GPIOB",
+      "route": "pad-pb12",
+      "mask": 4096,
+      "initial": 4096
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "No populated peer, wire timing or PCB measurement."
+  ],
+  "provenance": []
+}

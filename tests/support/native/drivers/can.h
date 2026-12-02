@@ -14,6 +14,7 @@ extern "C" {
 typedef struct {
     uint32_t registers[200];
     uint32_t clock_enable;
+    uint32_t init_entries;
     uint32_t receive[2][3][4];
     uint8_t receive_head[2];
     uint8_t receive_count[2];
@@ -21,6 +22,7 @@ typedef struct {
     bool hold_abort;
     bool hold_enter;
     bool hold_exit;
+    bool hold_bus_off_recovery;
     bool hold_irq_disable;
     bool hold_irq_enable;
     bool hold_fifo_release;

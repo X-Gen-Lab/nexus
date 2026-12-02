@@ -366,6 +366,13 @@ add_subdirectory(drivers/usb)
 
 # Only the image's startup and generated bindings consume these requirements.
 add_library(nexus_stm32f1_startup_usage INTERFACE)
+if("exti" IN_LIST NEXUS_SELECTED_KINDS)
+    target_include_directories(
+        nexus_stm32f1_startup_usage
+        INTERFACE "${NEXUS_SOURCE_DIR}/io/private"
+    )
+endif()
+
 if("rx-dma-circular" IN_LIST f1_uart)
     target_compile_definitions(
         nexus_stm32f1_startup_usage
@@ -437,7 +444,7 @@ target_compile_definitions(
 if(f1_eth OR f1_eth_frames)
     target_include_directories(
         nexus_stm32f1_startup_usage
-        INTERFACE "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwmac"
+        INTERFACE "${NEXUS_SOURCE_DIR}/io/private/dwmac"
     )
 endif()
 if(f1_eth_frames)
@@ -472,7 +479,7 @@ if("classic-irq" IN_LIST f1_can OR f1_can_filters)
     target_include_directories(
         nexus_stm32f1_startup_usage
         INTERFACE
-            "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan"
+            "${NEXUS_SOURCE_DIR}/io/private/bxcan"
             "${NEXUS_SOURCE_DIR}/io/private"
     )
 endif()
@@ -485,7 +492,7 @@ endif()
 if("device-fs" IN_LIST f1_usb)
     target_include_directories(
         nexus_stm32f1_startup_usage
-        INTERFACE "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_device"
+        INTERFACE "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device"
     )
 endif()
 nexus_use_cmsis_core(nexus_stm32f1_startup_usage)

@@ -24,6 +24,7 @@ class UsbDevicePolicy:
     irq_name: str | None = None
     vbus_sensing: bool = False
     endpoint_sets: tuple[frozenset[tuple[int, str, str]], ...] | None = None
+    additional: tuple = ()
 
 
 FIELDS = {"event_capacity", "rx_fifo_words", "vbus_sensing", "poll_limit",
@@ -45,8 +46,18 @@ def validate_soc(soc, provider):
         return
     hardware = getattr(provider, "USB_DEVICE", None)
     expected = hardware.controller if hardware is not None else None
+    for extra in hardware.additional if hardware is not None else ():
+        if extra.controller not in actual:
+            fail("USB additional controller is missing from its physical inventory")
+        _validate_hardware(soc, extra)
+        actual.remove(extra.controller)
     if actual != {expected}:
         fail("USB controller differs from the maintained internal FS PHY")
+    _validate_hardware(soc, hardware)
+
+
+def _validate_hardware(soc, hardware):
+    expected = hardware.controller
     item = soc["controllers"][expected]
     if (tuple(item["modes"]) != hardware.modes or
             item["irq"] != [hardware.irq_name or expected] or
@@ -91,10 +102,14 @@ def validate_selection(selection, route, provider, ram_size):
             "USB RX FIFO words")
     for key in ("poll_limit", "drain_timeout_us", "clock_timeout_us"):
         integer(selection[key], 1, context="USB " + key)
+    if capability is not None and selection["clock_timeout_us"] < capability.get("minimum_clock_timeout_us", 1):
+        fail("USB clock timeout cannot cover the reviewed PHY and device role settling time")
     if type(selection["vbus_sensing"]) is not bool:
         fail("USB vbus_sensing requires an explicit boolean")
     hardware = getattr(provider, "USB_DEVICE", None)
     sensed = hardware is not None and route["controller"] == hardware.controller and hardware.vbus_sensing
+    if capability is not None and "vbus_sensing" in capability:
+        sensed = capability["vbus_sensing"]
     if selection["vbus_sensing"] != sensed:
         fail("USB VBUS sensing must match its reviewed electrical route")
     if hs:
@@ -176,10 +191,14 @@ def complete_plan(selected, devices, claim, provider=None):
         if len(keys) != len(children) or not {(0, "in"), (0, "out")}.issubset(keys):
             fail("USB endpoint directions must be unique and include EP0 IN/OUT")
         hardware = getattr(provider, "USB_DEVICE", None)
-        if hardware is not None and hardware.endpoint_sets is not None:
+        if hardware is not None:
+            core = next((item for item in hardware.additional
+                             if item.controller == controller["controller"]), hardware)
+            reviewed = (core.endpoint_sets if core.endpoint_sets is not None
+                        else hardware.endpoint_sets)
             selected_data = frozenset((item["number"], item["direction"], item["transfer"])
                                       for item in children if item["number"] != 0)
-            if selected_data and selected_data not in hardware.endpoint_sets:
+            if reviewed is not None and selected_data and selected_data not in reviewed:
                 fail("USB Device requires a complete reviewed data endpoint set")
         cursor = controller["rx_fifo_words"]
         outs = [item for item in children if item["direction"] == "out"]
@@ -196,7 +215,12 @@ def complete_plan(selected, devices, claim, provider=None):
         cursor += 16 * len(set(range(max(ins))) - ins)
         if controller.get("engine", "pio") == "dma":
             cursor += 32
-        if cursor > (1024 if hs else 320):
+        limit = 1024 if hs else 320
+        if hardware is not None:
+            for extra in hardware.additional:
+                if extra.controller == controller["controller"]:
+                    limit = extra.fifo_words
+        if cursor > limit:
             fail("USB RX and selected IN FIFOs exhaust the physical core domain")
         for index, item in enumerate(children):
             item["endpoint_index"] = index

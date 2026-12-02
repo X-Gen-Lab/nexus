@@ -38,4 +38,4 @@
 #define NX_CAPTURE_CHANNELS       1U
 #define NX_CAPTURE_HAS_CR2        0
 #define NX_CAPTURE_HAS_SMCR       0
-#include "timer_capture_impl.h"
+#include "timer_capture/timer_capture_impl.h"

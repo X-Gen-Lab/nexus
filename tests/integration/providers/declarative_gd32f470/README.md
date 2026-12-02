@@ -1,8 +1,7 @@
 # GD32F470 声明式接入软件参考
 
 本目录用于验证第二家厂商通过 `package.json`、事实和 binding 数据接入同一配置工具、
-静态 factory 与公共接口。它属于显式 `reference` 范围，不是生产 SoC；当前生产范围
-仍为 STM32F4。包内没有 Python 插件，没有应用任务、动态对象池或隐藏 worker。
+静态 factory 与公共接口。它属于显式 `reference` 范围，不是生产 SoC；其独立 reference 准入需要显式 test support。包内没有 Python 插件，没有应用任务、动态对象池或隐藏 worker。
 
 ## 完整链路
 
@@ -16,7 +15,7 @@ assembly.toml + board/board.json
     → ARM ELF / BIN / MAP / 资源报告
 ```
 
-`gpio.c` 与 `uart.c` 实现实际 C 操作，factory 只返回静态 face。`system.c` 建立内部
+源码树的 `soc/gd32/gd32f4xx/drivers/` 提供 GPIO 与 UART 的 C 实现，factory 只返回静态 face。`system.c` 建立内部
 IRC16M 的固定运行域和 TIMER1 的 1 MHz 时间基准，保留 RTC、PLL、外部晶振和 RTOS
 范围之外的责任。UART 的 PA9／PA10 AF7、GPIO 的 PA4 仅为数据手册中的硅片路线，
 不表示梁山派或其他 PCB 已审核此接线。`physical_pcb_revision` 保持空值，物理 HIL

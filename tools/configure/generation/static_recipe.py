@@ -151,6 +151,18 @@ class StaticRecipe:
     pre_c_effects: bool
     exports_from: tuple[str, ...]
 
+    def pin_option_fields(self, selection):
+        """Expose only direct electrical fields of the unconditional control config."""
+        from tools.configure.generation.static_terms import _Record, _Source
+
+        return {name for decl in self.declarations
+                if decl.role == "control_config" and decl.enabled is None
+                and isinstance(decl.value, _Record)
+                for name, source in decl.value.fields
+                if name in {"pull", "speed", "output_type"} and isinstance(source, _Source)
+                and source.path == "item.options." + name
+                and any(selection.get(name) == key for key, _ in source.choices)}
+
     @classmethod
     def from_validated(cls, value):
         """Freeze author JSON, rejecting executable or unnamed value forms."""

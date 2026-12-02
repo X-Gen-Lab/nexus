@@ -1,0 +1,25 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 65536
+static_ram_limit_bytes = 16384
+
+[audio.sound]
+binding = "audio"
+mode = "master-tx-blocks"
+standard = "philips"
+sample_bits = 16
+slot_bits = 16
+mclk = false
+cpol_high = false
+sample_rate_hz = 16000
+max_error_ppm = 25000
+max_sample_rate_hz = 17000
+max_service_gap_us = 300
+irq = {priority = 5, calls_os = false}

@@ -238,16 +238,14 @@ class CaptureAudioPolicy:
             return SystemClockI2sPolicy.from_validated(value)
         if not isinstance(pinmux, NumericPinMuxPolicy):
             fail("Capture/audio requires its selected numeric pinmux policy")
-        _fields(value, {"mechanism", "capture", "audio"})
-        if value["mechanism"] != "capture-i2s-v1":
+        capture_only = isinstance(value, Mapping) and value.get("mechanism") == "parallel-capture-v1"
+        _fields(value, {"mechanism", "capture"} if capture_only else {"mechanism", "capture", "audio"})
+        if not capture_only and value["mechanism"] != "capture-i2s-v1":
             fail("Capture/audio mechanism is not reviewed")
-        capture, audio = value["capture"], value["audio"]
+        capture, audio = value["capture"], value.get("audio")
         _fields(capture, {"controllers", "alternates", "widths", "embedded_widths",
             "jpeg_widths", "pixel_clock_max_hz", "pixel_core_ratio",
             "frame_divisors", "crop_limits"})
-        _fields(audio, {"controllers", "sample_bits", "slot_bits", "sample_rate_hz",
-            "pll_n", "pll_r", "pll_input_hz", "pll_vco_hz", "pll_output_max_hz",
-            "prescaler", "mclk_channel_factor", "external_sources", "clock_groups"})
         if (not isinstance(capture["controllers"], (list, tuple)) or
                 not capture["controllers"] or
                 len(set(capture["controllers"])) != len(capture["controllers"])):
@@ -265,6 +263,11 @@ class CaptureAudioPolicy:
         _fields(capture["crop_limits"], CROP_FIELDS)
         for item in capture["crop_limits"].values():
             integer(item, 1, context="Capture crop bound")
+        if capture_only:
+            return cls(freeze(capture), freeze({"clock_groups": {}}))
+        _fields(audio, {"controllers", "sample_bits", "slot_bits", "sample_rate_hz",
+            "pll_n", "pll_r", "pll_input_hz", "pll_vco_hz", "pll_output_max_hz",
+            "prescaler", "mclk_channel_factor", "external_sources", "clock_groups"})
         if not isinstance(audio["controllers"], Mapping) or not audio["controllers"]:
             fail("I2S requires explicit controller/signal facts")
         for name, roles in audio["controllers"].items():
@@ -339,6 +342,10 @@ class CaptureAudioPolicy:
         integer(selection["poll_limit"], 1, 10000000, kind + " poll_limit")
         if selection.get("calls_os", False):
             fail(kind + " IRQs only latch hardware; calls_os must be false")
+        if not self.audio.get("controllers") and (
+                kind != "capture" or mode not in CAPTURE_MODES or
+                any(name in selection for name in ("crop", "codes"))):
+            fail("Parallel capture requires external synchronization and an uncropped transfer")
         if kind == "capture":
             self._validate_capture(selection, route)
         else:

@@ -9,7 +9,7 @@ import subprocess
 
 
 PACKAGE = Path(__file__).resolve().parents[1]
-REPOSITORY = PACKAGE.parents[3]
+REPOSITORY = (PACKAGE / '../../../..').resolve()
 
 
 def copy_tree(source, destination):
@@ -45,7 +45,25 @@ def prepare(output):
     lock = json.loads(lock_bytes)
     output.mkdir(parents=True)
     copy_tree(PACKAGE, output / 'provider')
+    engine = REPOSITORY / 'soc/gd32/gd32f4xx'
+    implementation = output / 'provider/implementation'
+    groups = (
+        (engine, implementation,
+         ('provider.cmake', 'private/gd32f4xx_provider.h', 'private/gd32f4xx_libopt.h',
+          'drivers/gpio/gpio.c', 'system/system.c')),
+        (engine.parent / 'common/uart', output / 'provider/common/uart',
+         ('gd_uart.h', 'uart.c')),
+    )
+    for source_root, target_root, names in groups:
+        for name in names:
+            source = source_root / name
+            if not source.is_file() or source.is_symlink():
+                raise ValueError('Missing private GD32 implementation: ' + name)
+            destination = target_root / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
     target = output / 'suppliers/gd32f4xx'
+    copy_tree(supplier / 'LICENSES', target / 'LICENSES')
     for name in ['source.lock.json', 'README.md', *(row['path'] for row in lock['files'])]:
         source = supplier / name
         if source.is_symlink() or not source.is_file():

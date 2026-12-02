@@ -1,0 +1,37 @@
+schema = 2
+board_package = "f403"
+backend = "baremetal"
+clock = "irc8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 24576
+static_ram_limit_bytes = 6144
+libc_heap_bytes = 0
+
+[spi.first]
+binding = "first"
+mode = "short-poll"
+max_hz = 2000000
+
+[spi_device.reader]
+driver = "spi-transaction"
+controller = "first"
+cs_binding = "first-cs"
+mode = 0
+max_hz = 1000000
+lsb_first = false
+
+[spi.second]
+binding = "second"
+mode = "short-poll"
+max_hz = 2000000
+
+[spi_device.writer]
+driver = "spi-transaction"
+controller = "second"
+cs_binding = "second-cs"
+mode = 3
+max_hz = 1000000
+lsb_first = true

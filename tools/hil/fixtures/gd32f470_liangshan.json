@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "kind": "hil_fixture",
+  "board": "gd32f470-liangshan",
+  "part": "GD32F470ZGT6",
+  "scope": "software_reference",
+  "transport": "swd",
+  "probe_interfaces": ["cmsis-dap"],
+  "status_gpio": {"controller": "GPIOD", "pin": "PD7", "active_high": true},
+  "serial": {"controller": "USART0", "tx": "PA9", "rx": "PA10", "baudrate": 115200, "electrical_mode": "ttl_3v3"},
+  "required_tests": ["probe_identity", "flash_readback", "reset", "uart_echo"],
+  "physical_status": "not_executed",
+  "pending_qualification": [
+    {
+      "id": "cold_boot_led",
+      "fixture": "Record the GD32F470ZGT6 top mark, actual PCB revision, probe ID, chip UID, VTref and image digest. Capture NRST, the first USART0 greeting and PD7 LED2 at startup and through two complete heartbeat periods.",
+      "budget": null,
+      "unit": "us"
+    },
+    {
+      "id": "uart_irq_echo",
+      "fixture": "Cross PA9 TX and PA10 RX to a verified 3.3 V TTL peer and common ground. After greeting and quiet drain, send a fresh 32-byte binary challenge at 115200 8N1 and retain both raw streams, IRQ load, baud and final stop bit.",
+      "budget": null,
+      "unit": "us"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-usbfs-host",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F470 DS Rev2.3; GD32F4xx UM Rev3.5 ch.28; TI TPS2553 and TPS3700 data sheets",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "host",
+      "controller": "USBFS",
+      "route": "usbfs-pa11-pa12-host",
+      "requires": {
+        "usb_power": "tps2553-tps3700-pd0-pd1-pd2-pd3"
+      }
+    }
+  ],
+  "reserved_resources": [
+    "PA9",
+    "PA10",
+    "PA13",
+    "PA14",
+    "PD0",
+    "PD1",
+    "PD2",
+    "PD3"
+  ],
+  "unknowns": [
+    "LQFP144 dedicated software circuit. Post-switch power-good and discharged levels use an independently powered window comparator. The physical build, thresholds, VBUS timing and wire enumeration remain unmeasured."
+  ],
+  "provenance": [
+    "https://www.gd32mcu.com/data/documents/userManual/GD32F4xx_User_Manual_Rev3.5.pdf",
+    "https://www.ti.com/lit/ds/symlink/tps2553.pdf",
+    "https://www.ti.com/lit/ds/symlink/tps3700.pdf"
+  ],
+  "hardware_options": {
+    "usb_power": [
+      "unknown",
+      "tps2553-tps3700-pd0-pd1-pd2-pd3"
+    ]
+  },
+  "backend_support": [
+    "baremetal"
+  ]
+}

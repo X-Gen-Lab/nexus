@@ -1,0 +1,23 @@
+schema = 2
+components = ["smbus"]
+board_package = "board"
+backend = "baremetal"
+clock = "irc8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 32768
+static_ram_limit_bytes = 8192
+
+[i2c.sensor_bus]
+binding = "host"
+mode = "smbus-host-poll"
+max_hz = 100000
+
+[i2c_device.sensor]
+driver = "i2c-endpoint"
+controller = "sensor_bus"
+# Fixture peer address. A bench run requires an explicitly wired 100 kHz responder.
+address = 0x52

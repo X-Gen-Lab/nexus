@@ -1,0 +1,415 @@
+{
+  "schema_version": 1,
+  "datasheets": {
+    "GD32F470xx Datasheet": {
+      "revision": "2.3",
+      "sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+      "devices": [
+        "gd32f470"
+      ]
+    },
+    "GD32F405xx Datasheet": {
+      "revision": "2.9",
+      "sha256": "0f919aa115863acae10d813ef087eb803599e1c457c3214a1baaf91e1f6c23a0",
+      "devices": [
+        "gd32f405"
+      ]
+    },
+    "GD32F407xx Datasheet": {
+      "revision": "3.1",
+      "sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+      "devices": [
+        "gd32f407"
+      ]
+    },
+    "GD32F425xx Datasheet": {
+      "revision": "1.9",
+      "sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+      "devices": [
+        "gd32f425"
+      ]
+    },
+    "GD32F427xx Datasheet": {
+      "revision": "2.0",
+      "sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+      "devices": [
+        "gd32f427"
+      ]
+    },
+    "GD32F450xx Datasheet": {
+      "revision": "3.0",
+      "sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+      "devices": [
+        "gd32f450"
+      ]
+    }
+  },
+  "manuals": {
+    "GD32F4xx User Manual": {
+      "revision": "3.5",
+      "sha256": "79811c2cd9b34fc78f93b198b27f0c2ff5496c6c9405b0038abcdf71d3e3e552",
+      "devices": [
+        "gd32f405",
+        "gd32f407",
+        "gd32f425",
+        "gd32f427",
+        "gd32f450",
+        "gd32f470"
+      ]
+    }
+  },
+  "errata": {
+    "gd32f470-irc16-baremetal-io-crc": {
+      "document_id": "Device limitations of GD32F47x/F42x",
+      "revision": "1.7",
+      "sha256": "b2aec40604a87cd0b752f688e2491fb65e2abd8370ebdc968b7b97f320385b49",
+      "revision_identification": "package_marking",
+      "revision_order": [
+        "A",
+        "B",
+        "C"
+      ],
+      "sections": [
+        "2.1.1",
+        "2.2.1",
+        "2.3.1",
+        "2.3.2",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.5.1",
+        "2.6.1",
+        "2.6.2",
+        "2.7.1",
+        "2.7.2",
+        "2.8.1",
+        "2.8.2",
+        "2.8.3",
+        "2.9.1",
+        "2.10.1",
+        "2.11.1",
+        "2.11.2",
+        "2.12.1",
+        "2.13.1",
+        "2.13.2",
+        "2.14.1",
+        "2.14.2",
+        "2.14.3",
+        "2.14.4",
+        "2.15.1"
+      ],
+      "applicability": {
+        "2.1.1": "NN-",
+        "2.2.1": "YYY",
+        "2.3.1": "N--",
+        "2.3.2": "NNN",
+        "2.4.1": "YYY",
+        "2.4.2": "YYY",
+        "2.4.3": "YYY",
+        "2.5.1": "YYY",
+        "2.6.1": "YYY",
+        "2.6.2": "YY-",
+        "2.7.1": "NNN",
+        "2.7.2": "YYY",
+        "2.8.1": "YYY",
+        "2.8.2": "YYY",
+        "2.8.3": "YYY",
+        "2.9.1": "NNN",
+        "2.10.1": "YYY",
+        "2.11.1": "NN-",
+        "2.11.2": "YYY",
+        "2.12.1": "YY-",
+        "2.13.1": "YYY",
+        "2.13.2": "YYY",
+        "2.14.1": "YYY",
+        "2.14.2": "YY-",
+        "2.14.3": "NNN",
+        "2.14.4": "YYY",
+        "2.15.1": "YYY"
+      },
+      "devices": [
+        "gd32f470"
+      ],
+      "reference_manual": "GD32F4xx User Manual",
+      "reviewed_revision_ids": [],
+      "mode_scope": [
+        "adc:single-shot",
+        "adc:trigger-dma",
+        "advanced_pwm:complementary-pwm",
+        "block:cf-pio-read",
+        "block:sdio-cmd52-poll",
+        "block:sdio-cmd53-read-poll",
+        "block:sdio-cmd53-write-poll",
+        "block:sdio-mmc-poll",
+        "block:sdio-poll",
+        "block:sdio-poll-4bit",
+        "block:sdio-poll-4bit-write",
+        "block:sdio-poll-write",
+        "block:sdio-rx-dma-poll",
+        "block:sdio-tx-dma-poll",
+        "can:classic-irq",
+        "capture:frames-jpeg",
+        "capture:frames-raw",
+        "capture:jpeg-blocks",
+        "capture:raw-blocks",
+        "capture:snapshot-jpeg",
+        "capture:snapshot-raw",
+        "crc:crc32-words",
+        "current_ref:eight-microamp-step",
+        "current_ref:microamp-step",
+        "dac:direct",
+        "dac:triggered",
+        "display:rgb-scanout",
+        "encoder:quadrature",
+        "entropy:rng-words",
+        "eth:raw-rmii",
+        "eth:raw-rmii-msc",
+        "eth:raw-rmii-wum",
+        "eth_frames:rmii-vlan-sg-ptp",
+        "external_bus:async16",
+        "external_bus:external-memory",
+        "external_bus:sdram-controller",
+        "external_bus:sqpi-psram",
+        "exti:edge-event",
+        "flash:poll-word",
+        "flash:read-only",
+        "gpio:input",
+        "gpio:output",
+        "i2c:poll-messages",
+        "i2c:smbus-host-poll",
+        "i2c_target:target-rx-irq",
+        "i2c_target:target-tx-irq",
+        "image:polled-compose",
+        "image:polled-fill-copy",
+        "image:polled-indexed-l8",
+        "pwm:fixed-pwm",
+        "pwm_group:coherent-pwm",
+        "rtc:adopt-retained",
+        "rtc:retained-calendar-alarm",
+        "rtc:retained-calendar-smooth",
+        "spi:dma",
+        "spi:multiline-poll",
+        "spi:short-poll",
+        "timer_capture:edge-capture",
+        "uart:dma-tx",
+        "uart:irq-byte-event",
+        "uart:irq-wire",
+        "uart:rx-dma-idle",
+        "usb_device:device-fs",
+        "usb_device:device-hs-fs",
+        "usb_device:device-hs-ulpi",
+        "usb_host:host-fs",
+        "usb_host:host-hs-fs",
+        "usb_host:host-hs-ulpi",
+        "watchdog:independent",
+        "watchdog:window",
+        "watchdog:window-early-warning"
+      ],
+      "backends": [
+        "baremetal",
+        "freertos"
+      ],
+      "clock_policies": [
+        "irc16",
+        "f470-run"
+      ]
+    },
+    "gd32f42x-irc16-baremetal-gpio-crc": {
+      "document_id": "Device limitations of GD32F47x/F42x",
+      "revision": "1.7",
+      "sha256": "b2aec40604a87cd0b752f688e2491fb65e2abd8370ebdc968b7b97f320385b49",
+      "revision_identification": "package_marking",
+      "revision_order": [
+        "A",
+        "B",
+        "C"
+      ],
+      "sections": [
+        "2.1.1",
+        "2.2.1",
+        "2.3.1",
+        "2.3.2",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.5.1",
+        "2.6.1",
+        "2.6.2",
+        "2.7.1",
+        "2.7.2",
+        "2.8.1",
+        "2.8.2",
+        "2.8.3",
+        "2.9.1",
+        "2.10.1",
+        "2.11.1",
+        "2.11.2",
+        "2.12.1",
+        "2.13.1",
+        "2.13.2",
+        "2.14.1",
+        "2.14.2",
+        "2.14.3",
+        "2.14.4",
+        "2.15.1"
+      ],
+      "applicability": {
+        "2.1.1": "NN-",
+        "2.2.1": "YYY",
+        "2.3.1": "N--",
+        "2.3.2": "NNN",
+        "2.4.1": "YYY",
+        "2.4.2": "YYY",
+        "2.4.3": "YYY",
+        "2.5.1": "YYY",
+        "2.6.1": "YYY",
+        "2.6.2": "YY-",
+        "2.7.1": "NNN",
+        "2.7.2": "YYY",
+        "2.8.1": "YYY",
+        "2.8.2": "YYY",
+        "2.8.3": "YYY",
+        "2.9.1": "NNN",
+        "2.10.1": "YYY",
+        "2.11.1": "NN-",
+        "2.11.2": "YYY",
+        "2.12.1": "YY-",
+        "2.13.1": "YYY",
+        "2.13.2": "YYY",
+        "2.14.1": "YYY",
+        "2.14.2": "YY-",
+        "2.14.3": "NNN",
+        "2.14.4": "YYY",
+        "2.15.1": "YYY"
+      },
+      "devices": [
+        "gd32f425",
+        "gd32f427"
+      ],
+      "reference_manual": "GD32F4xx User Manual",
+      "reviewed_revision_ids": [],
+      "mode_scope": [
+        "advanced_pwm:complementary-pwm",
+        "can:classic-irq",
+        "crc:crc32-words",
+        "current_ref:eight-microamp-step",
+        "current_ref:microamp-step",
+        "dac:direct",
+        "encoder:quadrature",
+        "entropy:rng-words",
+        "external_bus:async16",
+        "exti:edge-event",
+        "flash:read-only",
+        "gpio:input",
+        "gpio:output",
+        "pwm:fixed-pwm",
+        "pwm_group:coherent-pwm",
+        "timer_capture:edge-capture"
+      ],
+      "backends": [
+        "baremetal"
+      ],
+      "clock_policies": [
+        "irc16"
+      ]
+    },
+    "gd32f40x-f45x-irc16-baremetal-gpio-crc": {
+      "document_id": "Device limitations of GD32F45x/F40x",
+      "revision": "1.5",
+      "sha256": "e33760b7f7083a6fce7986f2718af10ba6a04bc3730c9695d77f369264d2d0c7",
+      "revision_identification": "package_marking",
+      "revision_order": [
+        "B"
+      ],
+      "sections": [
+        "2.1.1",
+        "2.2.1",
+        "2.3.1",
+        "2.3.2",
+        "2.4.1",
+        "2.5.1",
+        "2.5.2",
+        "2.5.3",
+        "2.6.1",
+        "2.7.1",
+        "2.8.1",
+        "2.8.2",
+        "2.9.1",
+        "2.9.2",
+        "2.9.3",
+        "2.10.1",
+        "2.11.1",
+        "2.12.1",
+        "2.12.2",
+        "2.13.1",
+        "2.13.2",
+        "2.14.1",
+        "2.14.2",
+        "2.14.3",
+        "2.14.4",
+        "2.15.1"
+      ],
+      "applicability": {
+        "2.1.1": "Y",
+        "2.2.1": "Y",
+        "2.3.1": "Y",
+        "2.3.2": "N",
+        "2.4.1": "Y",
+        "2.5.1": "Y",
+        "2.5.2": "Y",
+        "2.5.3": "Y",
+        "2.6.1": "Y",
+        "2.7.1": "Y",
+        "2.8.1": "N",
+        "2.8.2": "Y",
+        "2.9.1": "Y",
+        "2.9.2": "Y",
+        "2.9.3": "Y",
+        "2.10.1": "N",
+        "2.11.1": "Y",
+        "2.12.1": "N",
+        "2.12.2": "N",
+        "2.13.1": "Y",
+        "2.13.2": "Y",
+        "2.14.1": "Y",
+        "2.14.2": "Y",
+        "2.14.3": "N",
+        "2.14.4": "Y",
+        "2.15.1": "Y"
+      },
+      "devices": [
+        "gd32f405",
+        "gd32f407",
+        "gd32f450"
+      ],
+      "reference_manual": "GD32F4xx User Manual",
+      "reviewed_revision_ids": [],
+      "mode_scope": [
+        "advanced_pwm:complementary-pwm",
+        "can:classic-irq",
+        "crc:crc32-words",
+        "current_ref:eight-microamp-step",
+        "current_ref:microamp-step",
+        "dac:direct",
+        "encoder:quadrature",
+        "entropy:rng-words",
+        "external_bus:async16",
+        "exti:edge-event",
+        "flash:read-only",
+        "gpio:input",
+        "gpio:output",
+        "pwm:fixed-pwm",
+        "pwm_group:coherent-pwm",
+        "spi:multiline-poll",
+        "timer_capture:edge-capture"
+      ],
+      "backends": [
+        "baremetal"
+      ],
+      "clock_policies": [
+        "irc16",
+        "f407-run"
+      ]
+    }
+  }
+}

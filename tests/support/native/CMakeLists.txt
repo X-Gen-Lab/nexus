@@ -34,12 +34,10 @@ target_include_directories(
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
         "${NEXUS_SOURCE_DIR}/io/private"
 )
-set(native_ip "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip")
 set(native_ip_includes
-    "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan"
-    "${native_ip}/legacy_mac"
-    "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwmac"
-    "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_device"
+    "${NEXUS_SOURCE_DIR}/io/private/bxcan"
+    "${NEXUS_SOURCE_DIR}/io/private/dwmac"
+    "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device"
 )
 add_library(nexus_native_startup_usage INTERFACE)
 target_include_directories(
@@ -57,7 +55,7 @@ target_include_directories(nexus_io_native PRIVATE ${native_ip_includes})
 add_library(
     nexus_can_native_engine
     OBJECT
-    "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan/can_controller.c"
+    "${NEXUS_SOURCE_DIR}/io/private/bxcan/can_controller.c"
 )
 target_include_directories(
     nexus_can_native_engine
@@ -84,7 +82,7 @@ target_sources(
 add_library(
     nexus_eth_native_engine
     OBJECT
-    "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwmac/eth_mac.c"
+    "${NEXUS_SOURCE_DIR}/io/private/dwmac/eth_mac.c"
 )
 target_include_directories(
     nexus_eth_native_engine
@@ -108,7 +106,7 @@ target_sources(
 add_library(
     nexus_eth_frames_native_engine
     OBJECT
-    "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/legacy_mac/eth_frames_mac.c"
+    "${NEXUS_SOURCE_DIR}/io/private/dwmac/eth_frames_mac.c"
 )
 target_include_directories(
     nexus_eth_frames_native_engine
@@ -135,7 +133,7 @@ target_sources(
 add_library(
     nexus_usb_native_engine
     OBJECT
-    "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_device/usb_device_controller.c"
+    "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device/usb_device_controller.c"
 )
 target_include_directories(
     nexus_usb_native_engine

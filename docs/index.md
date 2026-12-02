@@ -20,7 +20,7 @@ Nexus 提供可复用的 C11 平台机制：Core、Arch、类型化 I/O、静态
 | 为新 PCB 或芯片接入实现 | [Board 接入](guides/board-porting.md)、[Provider 接入](guides/provider-porting.md) |
 | 修改平台代码或文档 | [维护流程](development/workflow.md)、[文档维护](development/documentation.md) |
 
-当前生产 SoC 包包含 STM32F4 和 STM32F1。板卡、精确料号、模式与限制由[支持参考](reference/platforms/support.md)维护。Native 是显式主机测试模型。软件行为、ARM 链接、SDK 消费和物理 HIL 分别记录，当前物理 HIL 为 `not_executed`。
+生产 SoC 的板卡、精确料号、模式与限制由[支持参考](reference/platforms/support.md)维护。Native 是显式主机测试模型。软件行为、ARM 链接、SDK 消费和物理 HIL 分别记录，当前物理 HIL 为 `not_executed`。
 
 ```{toctree}
 :maxdepth: 2

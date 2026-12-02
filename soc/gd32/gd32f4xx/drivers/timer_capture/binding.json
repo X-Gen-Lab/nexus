@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "timer_capture",
+      "mode": "edge-capture",
+      "implementation": "timer_capture",
+      "static_recipe": {
+        "state_type": "nx_gd_capture_t",
+        "ops": "nx_gd_capture_ops",
+        "declarations": [
+          {
+            "role": "timer_config",
+            "type": "nx_timer_capture_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "timer_hz",
+                  16000000
+                ],
+                [
+                  "tick_hz",
+                  {
+                    "source": "item.options.tick_hz"
+                  }
+                ],
+                [
+                  "edge",
+                  {
+                    "source": "item.options.edge",
+                    "as": "symbol",
+                    "values": {
+                      "rising": "NX_TIMER_EDGE_RISING",
+                      "falling": "NX_TIMER_EDGE_FALLING",
+                      "both": "NX_TIMER_EDGE_BOTH"
+                    }
+                  }
+                ],
+                [
+                  "filter",
+                  {
+                    "source": "item.options.filter"
+                  }
+                ],
+                [
+                  "exclusive",
+                  {
+                    "source": "item.options.exclusive"
+                  }
+                ],
+                [
+                  "channel",
+                  1
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_capture_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "timer_config",
+                "as": "address"
+              },
+              {
+                "source": "item.options.irq.priority"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_capture_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "irq": [
+          {
+            "name": {
+              "source": "selected.vector_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd_capture_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ]
+      },
+      "headers": [
+        "drivers/timer_capture/capture.h"
+      ],
+      "controllers": [
+        "TIMER3"
+      ],
+      "limits": {
+        "tick_hz": [
+          1,
+          16000000
+        ],
+        "filter": [
+          0,
+          15
+        ]
+      },
+      "io_domains": [
+        "timer_capture"
+      ]
+    }
+  ]
+}

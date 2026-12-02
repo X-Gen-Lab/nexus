@@ -1,0 +1,24 @@
+schema = 2
+board = "gd32f470_liangshan"
+backend = "baremetal"
+clock = "hxtal25-pll240"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 65536
+static_ram_limit_bytes = 16384
+
+[hardware]
+sdram_u2 = "w9825g6kh-6i-v01"
+
+[external_bus.memory]
+binding = "sdram_controller"
+mode = "sdram-controller"
+
+[memory_window.ram]
+controller = "memory"
+binding = "sdram_u2"
+mode = "cpu-window"
+parameters = { bytes = 33554432, row_bits = 13, column_bits = 9, internal_banks = 4, width_bits = 16, cas = 3, sdclk_div = 3, read_pipe = 1, initial_refreshes = 8, max_sdclk_hz = 80000000, refresh_window_us = 64000, powerup_us = 200, prepare_budget_us = 1000, stop_budget_us = 1000, timing = { mrd = { nanoseconds = 0, cycles = 2 }, xsr = { nanoseconds = 72, cycles = 1 }, ras = { nanoseconds = 42, cycles = 1 }, rc = { nanoseconds = 60, cycles = 1 }, wr = { nanoseconds = 0, cycles = 2 }, rp = { nanoseconds = 18, cycles = 1 }, rcd = { nanoseconds = 18, cycles = 1 } } }

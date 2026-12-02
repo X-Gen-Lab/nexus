@@ -16,7 +16,7 @@ COMMON = (
     "usb_host", "usb_otg",
 )
 PLATFORM = (
-    "device_graph", "pinmux", "policies/bxcan",
+    "device_graph", "gpio_pad_routes", "pinmux", "policies/bxcan",
     "providers/descriptor", "packages", "package_policy", "generation/static_ir",
     "data_provider", "generation/static_terms", "generation/static_recipe",
     "generation/static_endpoints", "generation/static_fragments",
@@ -27,7 +27,7 @@ PLATFORM = (
     "coupled_assembly",
     "fact_references", "reference_profiles", "device_view", "clocks", "physical_facts", "gpio_phase",
     "i2c_timing", "i2c_timing_selection", "pin_states", "runtime_power",
-    "adc", "dac", "exti", "board_hardware", "gpio_electrical", "rtc",
+    "adc", "dac", "exti", "board_hardware", "hardware_assemblies", "gpio_electrical", "rtc",
     "providers/hardware", "hardware_bindings", "generation/platform_bindings", "startup_memory",
     "i2c_target", "spi_frames", "spi_connections", "uart_wires", "media_schema",
     "domains/__init__", "domains/fixed_channel_dma", "domains/pll_mnpq",

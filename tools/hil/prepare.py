@@ -50,10 +50,14 @@ def preparation_plan(fixture: dict, resolved: dict) -> dict:
             "station_prerequisites": [
                 "observed exact part, PCB revision and chip UID",
                 "observed probe serial and content-hashed tool/configuration",
-                "stable serial path and reviewed 3.3V wiring/ground",
+                *(["stable serial path and reviewed 3.3V wiring/ground"]
+                  if fixture["serial"] is not None else []),
                 "observed supply and disconnected product outputs",
                 "reviewed measurement fixtures and numeric budgets",
                 "passing linked ELF/configuration/resource admission"]}
+    if "status_gpio" in fixture:
+        report["status_gpio"] = copy.deepcopy(fixture["status_gpio"])
+        report["serial"] = copy.deepcopy(fixture["serial"])
     if "hardware" in resolved:
         report["hardware"] = _declared_hardware(resolved)
         report["station_prerequisites"].append(

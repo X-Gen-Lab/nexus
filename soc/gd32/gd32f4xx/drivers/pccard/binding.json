@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "block",
+      "mode": "cf-pio-read",
+      "implementation": "pccard",
+      "controllers": [
+        "EXMC_PCCARD"
+      ],
+      "headers": [
+        "drivers/pccard/pccard.h"
+      ],
+      "limits": {
+        "bus_width": [
+          16,
+          16
+        ],
+        "max_blocks": [
+          1,
+          1
+        ],
+        "poll_budget": [
+          128,
+          65535
+        ],
+        "stop_timeout_us": [
+          1,
+          1000000
+        ]
+      },
+      "static_recipe": {
+        "state_type": "nx_gd_cf_t",
+        "ops": "nx_gd_cf_ops",
+        "declarations": [
+          {
+            "role": "cf_config",
+            "type": "nx_gd_cf_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "poll_budget",
+                  {
+                    "source": "item.options.poll_budget"
+                  }
+                ],
+                [
+                  "stop_timeout_us",
+                  {
+                    "source": "item.options.stop_timeout_us"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_cf_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "cf_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_cf_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

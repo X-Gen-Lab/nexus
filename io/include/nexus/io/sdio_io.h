@@ -35,6 +35,11 @@ typedef struct {
  * \note Positive alignment and unit_bytes_multiple apply to every payload and
  *       unit. max_blocks bounds block mode; byte mode contains one unit of at
  *       most 512 bytes. The function's configured FBR size must also match.
+ *       power_of_two_block_bytes applies only to block-mode units;
+ *       power_of_two_byte_bytes applies only to byte-mode units. Both combine
+ *       with unit_bytes_multiple; a byte transfer may therefore reject 12
+ *       bytes even when its multiple is four. Source SDK consumers rebuild
+ *       against this complete descriptor; no binary ABI is promised.
  *       These facts grant neither memory access nor initialization authority.
  */
 typedef struct {
@@ -43,6 +48,7 @@ typedef struct {
     uint16_t buffer_alignment;
     uint16_t unit_bytes_multiple;
     bool power_of_two_block_bytes;
+    bool power_of_two_byte_bytes;
 } nx_sdio_io_limits_t;
 
 /**

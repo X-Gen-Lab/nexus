@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-spi0-dma-software",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F4xx User Manual Rev3.5 Table 10-3",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {"id": "spi0", "controller": "SPI0", "route": "spi0-pa5-pa6-pa7-dma"},
+    {
+      "id": "spi0-cs",
+      "controller": "GPIOA",
+      "route": "gpio-pa4",
+      "mask": 16,
+      "initial": 16
+    }
+  ],
+  "backend_support": ["baremetal"],
+  "reserved_resources": ["PA13", "PA14"],
+  "unknowns": ["Target timing, electrical load and attached peer remain unmeasured."],
+  "provenance": []
+}

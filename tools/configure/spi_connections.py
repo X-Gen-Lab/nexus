@@ -27,7 +27,7 @@ class SpiBindingIR:
 
 def binding_values(item, configuration):
     """Reference exact CS pads; ordinary SPI owns one active-low CS per child."""
-    if item.kind != "spi" or item.mode == "irq-frames" or configuration is None:
+    if item.kind != "spi" or item.mode in {"irq-frames", "multiline-poll"} or configuration is None:
         fail("SPI endpoint wiring requires its selected controller configuration")
     policy = configuration.provider_context.binding_policy
     if policy is None:

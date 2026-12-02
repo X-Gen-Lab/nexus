@@ -46,17 +46,18 @@ class ProviderTemplateTests(unittest.TestCase):
             path.write_text(contents)
         return root, source, header
 
-    def test_actual_f4_timer_tables_are_projected_from_family_sources(self):
+    def test_actual_f4_timer_tables_follow_provider_and_template_sources(self):
         _, _, providers, _ = source_contracts(ROOT)
-        for family, stem in (("stm32f4", "stm32"),):
-            for name, template in (("timer_capture", "timer_capture_impl.h"),
-                                   ("advanced_pwm", "advanced_pwm_impl.h")):
-                with self.subTest(family=family, name=name):
-                    provider = providers[f"nx_{stem}_{name}_ops"]
-                    self.assertEqual(provider["source"], file_identity(
-                        owned_file(family, name + ".c")))
-                    self.assertEqual(provider["template_source"], file_identity(
-                        owned_file(family, template)))
+        templates = {
+            "timer_capture": ROOT / "io/private/timer_capture/timer_capture_impl.h",
+            "advanced_pwm": owned_file("stm32f4", "advanced_pwm_impl.h"),
+        }
+        for name, template in templates.items():
+            with self.subTest(name=name):
+                provider = providers[f"nx_stm32_{name}_ops"]
+                self.assertEqual(provider["source"], file_identity(
+                    owned_file("stm32f4", name + ".c")))
+                self.assertEqual(provider["template_source"], file_identity(template))
 
     def test_direct_projection_keeps_actual_translation_unit_identity(self):
         with tempfile.TemporaryDirectory() as directory:

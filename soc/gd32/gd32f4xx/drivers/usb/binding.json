@@ -1,0 +1,922 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "usb_device",
+      "modes": [
+        "device-fs"
+      ],
+      "implementation": "usb_device",
+      "headers": [
+        "drivers/usb/device.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_usb_controller_t",
+        "ops": "nx_usb_fs_device_ops",
+        "declarations": [
+          {
+            "role": "usb_owner",
+            "type": "nx_gd32_usbfs_owner_t",
+            "const": false
+          },
+          {
+            "use": "packet-device-queues"
+          },
+          {
+            "use": "packet-endpoint-plan"
+          },
+          {
+            "use": "packet-device-fs-config"
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_usbfs_configure",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "usb_config",
+                "as": "address"
+              },
+              {
+                "ref": "usb_owner",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_usbfs_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "usb_owner",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 2,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_usb_controller_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ],
+        "child_groups": {
+          "limit": 12,
+          "bindings": "selected.constants.packet.endpoints",
+          "cases": {
+            "usb-fs-endpoint": {
+              "parents": {
+                "endpoints": "usb_endpoints",
+                "controller": "port"
+              },
+              "declarations": [],
+              "calls": {
+                "prepare": [],
+                "close": []
+              },
+              "face": {
+                "type": "nx_usb_endpoint_port_t",
+                "ops": "nx_usb_fs_endpoint_ops",
+                "context": {
+                  "ref": "endpoints",
+                  "as": "address",
+                  "index": {
+                    "source": "item.child.options.index",
+                    "as": "u32"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "usb_device",
+      "modes": [
+        "device-hs-fs",
+        "device-hs-ulpi"
+      ],
+      "implementation": "usb_device",
+      "headers": [
+        "drivers/usb/hs_device.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_usb_controller_t",
+        "ops": "nx_usb_fs_device_ops",
+        "declarations": [
+          {
+            "role": "usb_owner",
+            "type": "nx_gd32_usbhs_owner_t",
+            "const": false
+          },
+          {
+            "use": "packet-device-queues"
+          },
+          {
+            "use": "packet-endpoint-plan"
+          },
+          {
+            "use": "packet-device-hs-config"
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_usbhs_configure",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "usb_config",
+                "as": "address"
+              },
+              {
+                "ref": "usb_owner",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_usbhs_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "usb_owner",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 2,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_usb_controller_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ],
+        "child_groups": {
+          "limit": 12,
+          "bindings": "selected.constants.packet.endpoints",
+          "cases": {
+            "usb-fs-endpoint": {
+              "parents": {
+                "endpoints": "usb_endpoints",
+                "controller": "port"
+              },
+              "declarations": [],
+              "calls": {
+                "prepare": [],
+                "close": []
+              },
+              "face": {
+                "type": "nx_usb_endpoint_port_t",
+                "ops": "nx_usb_fs_endpoint_ops",
+                "context": {
+                  "ref": "endpoints",
+                  "as": "address",
+                  "index": {
+                    "source": "item.child.options.index",
+                    "as": "u32"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "usb_host",
+      "modes": [
+        "host-fs",
+        "host-hs-fs",
+        "host-hs-ulpi"
+      ],
+      "implementation": "usb_host",
+      "headers": [
+        "drivers/usb/host.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd32_usb_host_t",
+        "ops": "nx_gd32_usb_host_ops",
+        "declarations": [
+          {
+            "role": "usb_pipe_channels",
+            "type": "uint8_t",
+            "const": true,
+            "value": {
+              "map": {
+                "source": "selected.constants.packet.host.pipe_channels",
+                "limit": 16,
+                "value": {
+                  "source": "entry"
+                }
+              }
+            },
+            "count": {
+              "length": "selected.constants.packet.host.pipe_channels",
+              "limit": 16
+            },
+            "enabled": {
+              "source": "selected.constants.packet.host_has_pipes"
+            }
+          },
+          {
+            "role": "usb_host_config",
+            "type": "nx_gd32_usb_host_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "init_timeout_us",
+                  {
+                    "source": "item.options.init_timeout_us"
+                  }
+                ],
+                [
+                  "drain_timeout_us",
+                  {
+                    "source": "item.options.drain_timeout_us"
+                  }
+                ],
+                [
+                  "ulpi_clock_hz",
+                  {
+                    "source": "item.options.ulpi_clock_hz"
+                  }
+                ],
+                [
+                  "rx_fifo_words",
+                  {
+                    "source": "item.options.rx_fifo_words"
+                  }
+                ],
+                [
+                  "nonperiodic_fifo_words",
+                  {
+                    "source": "item.options.nonperiodic_fifo_words"
+                  }
+                ],
+                [
+                  "periodic_fifo_words",
+                  {
+                    "source": "item.options.periodic_fifo_words"
+                  }
+                ],
+                [
+                  "channel_count",
+                  {
+                    "source": "item.options.channel_count"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ],
+                [
+                  "core",
+                  {
+                    "source": "selected.constants.packet.host_phy",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "pipe_channels",
+                  {
+                    "optional": "selected.constants.packet.host_pipes",
+                    "value": {
+                      "ref": "usb_pipe_channels",
+                      "as": "symbol"
+                    },
+                    "default": null
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_usb_host_configure",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "usb_host_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_usb_host_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 2,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_gd32_usb_host_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ],
+        "retain_on_failed_init": true
+      }
+    }
+  ],
+  "domains": {
+    "usb_device": {
+      "controller": "USBFS",
+      "irq": 67,
+      "irq_name": "USBFS_IRQn",
+      "clock_hz": 48000000,
+      "fifo_words": 320,
+      "endpoint_numbers": 4,
+      "pins": [
+        [
+          "PA11",
+          "dm",
+          10
+        ],
+        [
+          "PA12",
+          "dp",
+          10
+        ]
+      ],
+      "resources": [
+        "clock:USBFS48"
+      ],
+      "modes": [
+        "device-fs"
+      ],
+      "vbus_sensing": false,
+      "endpoint_sets": [
+        [
+          [
+            1,
+            "out",
+            "bulk"
+          ],
+          [
+            1,
+            "in",
+            "bulk"
+          ],
+          [
+            2,
+            "in",
+            "interrupt"
+          ]
+        ],
+        [
+          [
+            1,
+            "out",
+            "bulk"
+          ],
+          [
+            1,
+            "in",
+            "bulk"
+          ]
+        ]
+      ],
+      "additional": [
+        {
+          "controller": "USBHS",
+          "irq": 77,
+          "irq_name": "USBHS_IRQn",
+          "pins": [
+            [
+              "PB14",
+              "dm",
+              12
+            ],
+            [
+              "PB15",
+              "dp",
+              12
+            ],
+            [
+              "PA5",
+              "ck",
+              10
+            ],
+            [
+              "PA3",
+              "d0",
+              10
+            ],
+            [
+              "PB0",
+              "d1",
+              10
+            ],
+            [
+              "PB1",
+              "d2",
+              10
+            ],
+            [
+              "PB10",
+              "d3",
+              10
+            ],
+            [
+              "PB11",
+              "d4",
+              10
+            ],
+            [
+              "PB12",
+              "d5",
+              10
+            ],
+            [
+              "PB13",
+              "d6",
+              10
+            ],
+            [
+              "PB5",
+              "d7",
+              10
+            ],
+            [
+              "PC0",
+              "stp",
+              10
+            ],
+            [
+              "PC2",
+              "dir",
+              10
+            ],
+            [
+              "PC3",
+              "nxt",
+              10
+            ]
+          ],
+          "resources": [
+            "clock:USBHS"
+          ],
+          "clock_hz": 48000000,
+          "fifo_words": 1280,
+          "endpoint_numbers": 6,
+          "modes": [
+            "device-hs-fs",
+            "device-hs-ulpi"
+          ],
+          "endpoint_sets": [
+            [
+              [
+                1,
+                "out",
+                "bulk"
+              ],
+              [
+                1,
+                "in",
+                "bulk"
+              ],
+              [
+                2,
+                "in",
+                "interrupt"
+              ]
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "static_fragments": {
+    "declarations": {
+      "packet-device-queues": [
+        {
+          "role": "usb_endpoints",
+          "type": "nx_usb_endpoint_t",
+          "const": false,
+          "count": {
+            "length": "selected_children",
+            "limit": 12
+          }
+        },
+        {
+          "role": "usb_events",
+          "type": "nx_usb_event_t",
+          "const": false,
+          "count": {
+            "source": "item.options.event_capacity"
+          }
+        }
+      ],
+      "packet-endpoint-plan": [
+        {
+          "role": "usb_plan",
+          "type": "nx_usb_endpoint_config_t",
+          "const": true,
+          "value": {
+            "map": {
+              "source": "selected_children",
+              "limit": 12,
+              "value": {
+                "record": [
+                  [
+                    "number",
+                    {
+                      "source": "entry.options.number"
+                    }
+                  ],
+                  [
+                    "in",
+                    {
+                      "source": "entry.options.direction",
+                      "values": {
+                        "in": true,
+                        "out": false
+                      }
+                    }
+                  ],
+                  [
+                    "transfer",
+                    {
+                      "source": "entry.options.transfer",
+                      "values": {
+                        "control": {
+                          "symbol": "NX_USB_PROFILE_CONTROL"
+                        },
+                        "bulk": {
+                          "symbol": "NX_USB_PROFILE_BULK"
+                        },
+                        "interrupt": {
+                          "symbol": "NX_USB_PROFILE_INTERRUPT"
+                        },
+                        "isochronous": {
+                          "symbol": "NX_USB_PROFILE_ISOCHRONOUS"
+                        }
+                      },
+                      "as": "symbol"
+                    }
+                  ],
+                  [
+                    "max_packet",
+                    {
+                      "source": "entry.options.max_packet"
+                    }
+                  ],
+                  [
+                    "fifo_start",
+                    {
+                      "source": "entry.options.fifo_start"
+                    }
+                  ],
+                  [
+                    "fifo_words",
+                    {
+                      "source": "entry.options.fifo_words"
+                    }
+                  ]
+                ]
+              }
+            }
+          },
+          "count": {
+            "length": "selected_children",
+            "limit": 12
+          }
+        }
+      ],
+      "packet-device-fs-config": [
+        {
+          "role": "usb_config",
+          "type": "nx_gd32_usbfs_config_t",
+          "const": true,
+          "value": {
+            "record": [
+              [
+                "endpoints",
+                {
+                  "ref": "usb_endpoints",
+                  "as": "symbol"
+                }
+              ],
+              [
+                "plan",
+                {
+                  "ref": "usb_plan",
+                  "as": "symbol"
+                }
+              ],
+              [
+                "events",
+                {
+                  "ref": "usb_events",
+                  "as": "symbol"
+                }
+              ],
+              [
+                "endpoint_count",
+                {
+                  "length": "selected_children",
+                  "limit": 12
+                }
+              ],
+              [
+                "capacity",
+                {
+                  "source": "item.options.event_capacity"
+                }
+              ],
+              [
+                "irq_policy",
+                {
+                  "record": [
+                    [
+                      "kernel",
+                      {
+                        "source": "selected.kernel_policy",
+                        "as": "symbol"
+                      }
+                    ],
+                    [
+                      "external_irq_count",
+                      {
+                        "source": "selected.irq_profile.external_count"
+                      }
+                    ],
+                    [
+                      "priority_bits",
+                      {
+                        "source": "selected.irq_profile.priority_bits"
+                      }
+                    ],
+                    [
+                      "syscall_ceiling",
+                      {
+                        "source": "selected.irq_profile.syscall_priority",
+                        "default": 0
+                      }
+                    ]
+                  ]
+                }
+              ],
+              [
+                "poll_limit",
+                {
+                  "source": "item.options.poll_limit"
+                }
+              ],
+              [
+                "drain_timeout_us",
+                {
+                  "source": "item.options.drain_timeout_us"
+                }
+              ],
+              [
+                "clock_timeout_us",
+                {
+                  "source": "item.options.clock_timeout_us"
+                }
+              ],
+              [
+                "rx_fifo_words",
+                {
+                  "source": "item.options.rx_fifo_words"
+                }
+              ],
+              [
+                "priority",
+                {
+                  "source": "item.options.irq.priority"
+                }
+              ]
+            ]
+          }
+        }
+      ],
+      "packet-device-hs-config": [
+        {
+          "role": "usb_config",
+          "type": "nx_gd32_usbhs_config_t",
+          "const": true,
+          "value": {
+            "record": [
+              [
+                "packets",
+                {
+                  "record": [
+                    [
+                      "endpoints",
+                      {
+                        "ref": "usb_endpoints",
+                        "as": "symbol"
+                      }
+                    ],
+                    [
+                      "plan",
+                      {
+                        "ref": "usb_plan",
+                        "as": "symbol"
+                      }
+                    ],
+                    [
+                      "events",
+                      {
+                        "ref": "usb_events",
+                        "as": "symbol"
+                      }
+                    ],
+                    [
+                      "endpoint_count",
+                      {
+                        "length": "selected_children",
+                        "limit": 12
+                      }
+                    ],
+                    [
+                      "capacity",
+                      {
+                        "source": "item.options.event_capacity"
+                      }
+                    ],
+                    [
+                      "irq_policy",
+                      {
+                        "record": [
+                          [
+                            "kernel",
+                            {
+                              "source": "selected.kernel_policy",
+                              "as": "symbol"
+                            }
+                          ],
+                          [
+                            "external_irq_count",
+                            {
+                              "source": "selected.irq_profile.external_count"
+                            }
+                          ],
+                          [
+                            "priority_bits",
+                            {
+                              "source": "selected.irq_profile.priority_bits"
+                            }
+                          ],
+                          [
+                            "syscall_ceiling",
+                            {
+                              "source": "selected.irq_profile.syscall_priority",
+                              "default": 0
+                            }
+                          ]
+                        ]
+                      }
+                    ],
+                    [
+                      "poll_limit",
+                      {
+                        "source": "item.options.poll_limit"
+                      }
+                    ],
+                    [
+                      "drain_timeout_us",
+                      {
+                        "source": "item.options.drain_timeout_us"
+                      }
+                    ],
+                    [
+                      "clock_timeout_us",
+                      {
+                        "source": "item.options.clock_timeout_us"
+                      }
+                    ],
+                    [
+                      "rx_fifo_words",
+                      {
+                        "source": "item.options.rx_fifo_words"
+                      }
+                    ],
+                    [
+                      "priority",
+                      {
+                        "source": "item.options.irq.priority"
+                      }
+                    ]
+                  ]
+                }
+              ],
+              [
+                "core",
+                {
+                  "source": "selected.constants.packet.phy",
+                  "as": "symbol"
+                }
+              ],
+              [
+                "ulpi_clock_hz",
+                {
+                  "source": "item.options.ulpi_clock_hz"
+                }
+              ],
+              [
+                "vbus_sensing",
+                {
+                  "source": "item.options.vbus_sensing"
+                }
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

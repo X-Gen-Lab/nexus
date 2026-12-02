@@ -1,0 +1,18 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+flash_load_limit_bytes = 16384
+static_ram_limit_bytes = 6144
+libc_heap_bytes = 0
+
+[rtc.counter]
+binding = "rtc0"
+mode = "backup-adopt-counter"
+
+[factory]
+capabilities = true

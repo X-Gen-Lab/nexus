@@ -26,6 +26,8 @@ class ConstructionContractTests(unittest.TestCase):
         for relative in (
                 "tests/support/native/assemblies/native.toml",
                 "tools/configure/assemblies/qiming-baremetal.toml",
+                "boards/gd32f403z_eval/assemblies/user-led.toml",
+                "boards/gd32f470_liangshan/assemblies/led-console.toml",
                 "tests/integration/assemblies/stm32f1_family/f103rb-baremetal.toml"):
             with self.subTest(relative=relative):
                 result = self.resolve(relative)

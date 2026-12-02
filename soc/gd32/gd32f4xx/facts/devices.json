@@ -1,0 +1,2127 @@
+{
+  "schema_version": 1,
+  "scope": "sdk_device_compile",
+  "sdk": {
+    "directory": "vendors/gigadevice/gd32f4xx",
+    "source_lock_sha256": "f0ebc062ec85d04d4fa0a00bb7b33719f2dc6020b64d92407c0cad0ea732c065",
+    "core_directory": "vendors/arm/CMSIS_6",
+    "core_dependency": "cmsis_core",
+    "core_commit": "af1b110e46a1720349f6f125e386e126767699bd"
+  },
+  "devices": [
+    {
+      "id": "gd32f405",
+      "define": "GD32F405",
+      "header": "Firmware/CMSIS/GD/GD32F4xx/Include/gd32f4xx.h",
+      "startup": "Firmware/CMSIS/GD/GD32F4xx/Source/GCC/startup_gd32f405_425.S",
+      "external_irq_count": 82,
+      "last_external_irq": {
+        "name": "FPU_IRQn",
+        "number": 81
+      },
+      "nvic_priority_bits": 4,
+      "timebase_presence": {
+        "TIMER1": true,
+        "TIMER4": true
+      },
+      "irq_bindings": {
+        "WWDGT_IRQn": {
+          "number": 0,
+          "handler": "WWDGT_IRQHandler"
+        },
+        "LVD_IRQn": {
+          "number": 1,
+          "handler": "LVD_IRQHandler"
+        },
+        "TAMPER_STAMP_IRQn": {
+          "number": 2,
+          "handler": "TAMPER_STAMP_IRQHandler"
+        },
+        "RTC_WKUP_IRQn": {
+          "number": 3,
+          "handler": "RTC_WKUP_IRQHandler"
+        },
+        "FMC_IRQn": {
+          "number": 4,
+          "handler": "FMC_IRQHandler"
+        },
+        "RCU_CTC_IRQn": {
+          "number": 5,
+          "handler": "RCU_CTC_IRQHandler"
+        },
+        "EXTI0_IRQn": {
+          "number": 6,
+          "handler": "EXTI0_IRQHandler"
+        },
+        "EXTI1_IRQn": {
+          "number": 7,
+          "handler": "EXTI1_IRQHandler"
+        },
+        "EXTI2_IRQn": {
+          "number": 8,
+          "handler": "EXTI2_IRQHandler"
+        },
+        "EXTI3_IRQn": {
+          "number": 9,
+          "handler": "EXTI3_IRQHandler"
+        },
+        "EXTI4_IRQn": {
+          "number": 10,
+          "handler": "EXTI4_IRQHandler"
+        },
+        "DMA0_Channel0_IRQn": {
+          "number": 11,
+          "handler": "DMA0_Channel0_IRQHandler"
+        },
+        "DMA0_Channel1_IRQn": {
+          "number": 12,
+          "handler": "DMA0_Channel1_IRQHandler"
+        },
+        "DMA0_Channel2_IRQn": {
+          "number": 13,
+          "handler": "DMA0_Channel2_IRQHandler"
+        },
+        "DMA0_Channel3_IRQn": {
+          "number": 14,
+          "handler": "DMA0_Channel3_IRQHandler"
+        },
+        "DMA0_Channel4_IRQn": {
+          "number": 15,
+          "handler": "DMA0_Channel4_IRQHandler"
+        },
+        "DMA0_Channel5_IRQn": {
+          "number": 16,
+          "handler": "DMA0_Channel5_IRQHandler"
+        },
+        "DMA0_Channel6_IRQn": {
+          "number": 17,
+          "handler": "DMA0_Channel6_IRQHandler"
+        },
+        "ADC_IRQn": {
+          "number": 18,
+          "handler": "ADC_IRQHandler"
+        },
+        "CAN0_TX_IRQn": {
+          "number": 19,
+          "handler": "CAN0_TX_IRQHandler"
+        },
+        "CAN0_RX0_IRQn": {
+          "number": 20,
+          "handler": "CAN0_RX0_IRQHandler"
+        },
+        "CAN0_RX1_IRQn": {
+          "number": 21,
+          "handler": "CAN0_RX1_IRQHandler"
+        },
+        "CAN0_EWMC_IRQn": {
+          "number": 22,
+          "handler": "CAN0_EWMC_IRQHandler"
+        },
+        "EXTI5_9_IRQn": {
+          "number": 23,
+          "handler": "EXTI5_9_IRQHandler"
+        },
+        "TIMER0_BRK_TIMER8_IRQn": {
+          "number": 24,
+          "handler": "TIMER0_BRK_TIMER8_IRQHandler"
+        },
+        "TIMER0_UP_TIMER9_IRQn": {
+          "number": 25,
+          "handler": "TIMER0_UP_TIMER9_IRQHandler"
+        },
+        "TIMER0_TRG_CMT_TIMER10_IRQn": {
+          "number": 26,
+          "handler": "TIMER0_TRG_CMT_TIMER10_IRQHandler"
+        },
+        "TIMER0_Channel_IRQn": {
+          "number": 27,
+          "handler": "TIMER0_Channel_IRQHandler"
+        },
+        "TIMER1_IRQn": {
+          "number": 28,
+          "handler": "TIMER1_IRQHandler"
+        },
+        "TIMER2_IRQn": {
+          "number": 29,
+          "handler": "TIMER2_IRQHandler"
+        },
+        "TIMER3_IRQn": {
+          "number": 30,
+          "handler": "TIMER3_IRQHandler"
+        },
+        "I2C0_EV_IRQn": {
+          "number": 31,
+          "handler": "I2C0_EV_IRQHandler"
+        },
+        "I2C0_ER_IRQn": {
+          "number": 32,
+          "handler": "I2C0_ER_IRQHandler"
+        },
+        "I2C1_EV_IRQn": {
+          "number": 33,
+          "handler": "I2C1_EV_IRQHandler"
+        },
+        "I2C1_ER_IRQn": {
+          "number": 34,
+          "handler": "I2C1_ER_IRQHandler"
+        },
+        "SPI0_IRQn": {
+          "number": 35,
+          "handler": "SPI0_IRQHandler"
+        },
+        "SPI1_IRQn": {
+          "number": 36,
+          "handler": "SPI1_IRQHandler"
+        },
+        "USART0_IRQn": {
+          "number": 37,
+          "handler": "USART0_IRQHandler"
+        },
+        "USART1_IRQn": {
+          "number": 38,
+          "handler": "USART1_IRQHandler"
+        },
+        "USART2_IRQn": {
+          "number": 39,
+          "handler": "USART2_IRQHandler"
+        },
+        "EXTI10_15_IRQn": {
+          "number": 40,
+          "handler": "EXTI10_15_IRQHandler"
+        },
+        "RTC_Alarm_IRQn": {
+          "number": 41,
+          "handler": "RTC_Alarm_IRQHandler"
+        },
+        "USBFS_WKUP_IRQn": {
+          "number": 42,
+          "handler": "USBFS_WKUP_IRQHandler"
+        },
+        "TIMER7_BRK_TIMER11_IRQn": {
+          "number": 43,
+          "handler": "TIMER7_BRK_TIMER11_IRQHandler"
+        },
+        "TIMER7_UP_TIMER12_IRQn": {
+          "number": 44,
+          "handler": "TIMER7_UP_TIMER12_IRQHandler"
+        },
+        "TIMER7_TRG_CMT_TIMER13_IRQn": {
+          "number": 45,
+          "handler": "TIMER7_TRG_CMT_TIMER13_IRQHandler"
+        },
+        "TIMER7_Channel_IRQn": {
+          "number": 46,
+          "handler": "TIMER7_Channel_IRQHandler"
+        },
+        "DMA0_Channel7_IRQn": {
+          "number": 47,
+          "handler": "DMA0_Channel7_IRQHandler"
+        },
+        "SDIO_IRQn": {
+          "number": 49,
+          "handler": "SDIO_IRQHandler"
+        },
+        "TIMER4_IRQn": {
+          "number": 50,
+          "handler": "TIMER4_IRQHandler"
+        },
+        "SPI2_IRQn": {
+          "number": 51,
+          "handler": "SPI2_IRQHandler"
+        },
+        "UART3_IRQn": {
+          "number": 52,
+          "handler": "UART3_IRQHandler"
+        },
+        "UART4_IRQn": {
+          "number": 53,
+          "handler": "UART4_IRQHandler"
+        },
+        "TIMER5_DAC_IRQn": {
+          "number": 54,
+          "handler": "TIMER5_DAC_IRQHandler"
+        },
+        "TIMER6_IRQn": {
+          "number": 55,
+          "handler": "TIMER6_IRQHandler"
+        },
+        "DMA1_Channel0_IRQn": {
+          "number": 56,
+          "handler": "DMA1_Channel0_IRQHandler"
+        },
+        "DMA1_Channel1_IRQn": {
+          "number": 57,
+          "handler": "DMA1_Channel1_IRQHandler"
+        },
+        "DMA1_Channel2_IRQn": {
+          "number": 58,
+          "handler": "DMA1_Channel2_IRQHandler"
+        },
+        "DMA1_Channel3_IRQn": {
+          "number": 59,
+          "handler": "DMA1_Channel3_IRQHandler"
+        },
+        "DMA1_Channel4_IRQn": {
+          "number": 60,
+          "handler": "DMA1_Channel4_IRQHandler"
+        },
+        "CAN1_TX_IRQn": {
+          "number": 63,
+          "handler": "CAN1_TX_IRQHandler"
+        },
+        "CAN1_RX0_IRQn": {
+          "number": 64,
+          "handler": "CAN1_RX0_IRQHandler"
+        },
+        "CAN1_RX1_IRQn": {
+          "number": 65,
+          "handler": "CAN1_RX1_IRQHandler"
+        },
+        "CAN1_EWMC_IRQn": {
+          "number": 66,
+          "handler": "CAN1_EWMC_IRQHandler"
+        },
+        "USBFS_IRQn": {
+          "number": 67,
+          "handler": "USBFS_IRQHandler"
+        },
+        "DMA1_Channel5_IRQn": {
+          "number": 68,
+          "handler": "DMA1_Channel5_IRQHandler"
+        },
+        "DMA1_Channel6_IRQn": {
+          "number": 69,
+          "handler": "DMA1_Channel6_IRQHandler"
+        },
+        "DMA1_Channel7_IRQn": {
+          "number": 70,
+          "handler": "DMA1_Channel7_IRQHandler"
+        },
+        "USART5_IRQn": {
+          "number": 71,
+          "handler": "USART5_IRQHandler"
+        },
+        "I2C2_EV_IRQn": {
+          "number": 72,
+          "handler": "I2C2_EV_IRQHandler"
+        },
+        "I2C2_ER_IRQn": {
+          "number": 73,
+          "handler": "I2C2_ER_IRQHandler"
+        },
+        "USBHS_EP1_Out_IRQn": {
+          "number": 74,
+          "handler": "USBHS_EP1_Out_IRQHandler"
+        },
+        "USBHS_EP1_In_IRQn": {
+          "number": 75,
+          "handler": "USBHS_EP1_In_IRQHandler"
+        },
+        "USBHS_WKUP_IRQn": {
+          "number": 76,
+          "handler": "USBHS_WKUP_IRQHandler"
+        },
+        "USBHS_IRQn": {
+          "number": 77,
+          "handler": "USBHS_IRQHandler"
+        },
+        "DCI_IRQn": {
+          "number": 78,
+          "handler": "DCI_IRQHandler"
+        },
+        "TRNG_IRQn": {
+          "number": 80,
+          "handler": "TRNG_IRQHandler"
+        },
+        "FPU_IRQn": {
+          "number": 81,
+          "handler": "FPU_IRQHandler"
+        }
+      }
+    },
+    {
+      "id": "gd32f407",
+      "define": "GD32F407",
+      "header": "Firmware/CMSIS/GD/GD32F4xx/Include/gd32f4xx.h",
+      "startup": "Firmware/CMSIS/GD/GD32F4xx/Source/GCC/startup_gd32f407_427.S",
+      "external_irq_count": 82,
+      "last_external_irq": {
+        "name": "FPU_IRQn",
+        "number": 81
+      },
+      "nvic_priority_bits": 4,
+      "timebase_presence": {
+        "TIMER1": true,
+        "TIMER4": true
+      },
+      "irq_bindings": {
+        "WWDGT_IRQn": {
+          "number": 0,
+          "handler": "WWDGT_IRQHandler"
+        },
+        "LVD_IRQn": {
+          "number": 1,
+          "handler": "LVD_IRQHandler"
+        },
+        "TAMPER_STAMP_IRQn": {
+          "number": 2,
+          "handler": "TAMPER_STAMP_IRQHandler"
+        },
+        "RTC_WKUP_IRQn": {
+          "number": 3,
+          "handler": "RTC_WKUP_IRQHandler"
+        },
+        "FMC_IRQn": {
+          "number": 4,
+          "handler": "FMC_IRQHandler"
+        },
+        "RCU_CTC_IRQn": {
+          "number": 5,
+          "handler": "RCU_CTC_IRQHandler"
+        },
+        "EXTI0_IRQn": {
+          "number": 6,
+          "handler": "EXTI0_IRQHandler"
+        },
+        "EXTI1_IRQn": {
+          "number": 7,
+          "handler": "EXTI1_IRQHandler"
+        },
+        "EXTI2_IRQn": {
+          "number": 8,
+          "handler": "EXTI2_IRQHandler"
+        },
+        "EXTI3_IRQn": {
+          "number": 9,
+          "handler": "EXTI3_IRQHandler"
+        },
+        "EXTI4_IRQn": {
+          "number": 10,
+          "handler": "EXTI4_IRQHandler"
+        },
+        "DMA0_Channel0_IRQn": {
+          "number": 11,
+          "handler": "DMA0_Channel0_IRQHandler"
+        },
+        "DMA0_Channel1_IRQn": {
+          "number": 12,
+          "handler": "DMA0_Channel1_IRQHandler"
+        },
+        "DMA0_Channel2_IRQn": {
+          "number": 13,
+          "handler": "DMA0_Channel2_IRQHandler"
+        },
+        "DMA0_Channel3_IRQn": {
+          "number": 14,
+          "handler": "DMA0_Channel3_IRQHandler"
+        },
+        "DMA0_Channel4_IRQn": {
+          "number": 15,
+          "handler": "DMA0_Channel4_IRQHandler"
+        },
+        "DMA0_Channel5_IRQn": {
+          "number": 16,
+          "handler": "DMA0_Channel5_IRQHandler"
+        },
+        "DMA0_Channel6_IRQn": {
+          "number": 17,
+          "handler": "DMA0_Channel6_IRQHandler"
+        },
+        "ADC_IRQn": {
+          "number": 18,
+          "handler": "ADC_IRQHandler"
+        },
+        "CAN0_TX_IRQn": {
+          "number": 19,
+          "handler": "CAN0_TX_IRQHandler"
+        },
+        "CAN0_RX0_IRQn": {
+          "number": 20,
+          "handler": "CAN0_RX0_IRQHandler"
+        },
+        "CAN0_RX1_IRQn": {
+          "number": 21,
+          "handler": "CAN0_RX1_IRQHandler"
+        },
+        "CAN0_EWMC_IRQn": {
+          "number": 22,
+          "handler": "CAN0_EWMC_IRQHandler"
+        },
+        "EXTI5_9_IRQn": {
+          "number": 23,
+          "handler": "EXTI5_9_IRQHandler"
+        },
+        "TIMER0_BRK_TIMER8_IRQn": {
+          "number": 24,
+          "handler": "TIMER0_BRK_TIMER8_IRQHandler"
+        },
+        "TIMER0_UP_TIMER9_IRQn": {
+          "number": 25,
+          "handler": "TIMER0_UP_TIMER9_IRQHandler"
+        },
+        "TIMER0_TRG_CMT_TIMER10_IRQn": {
+          "number": 26,
+          "handler": "TIMER0_TRG_CMT_TIMER10_IRQHandler"
+        },
+        "TIMER0_Channel_IRQn": {
+          "number": 27,
+          "handler": "TIMER0_Channel_IRQHandler"
+        },
+        "TIMER1_IRQn": {
+          "number": 28,
+          "handler": "TIMER1_IRQHandler"
+        },
+        "TIMER2_IRQn": {
+          "number": 29,
+          "handler": "TIMER2_IRQHandler"
+        },
+        "TIMER3_IRQn": {
+          "number": 30,
+          "handler": "TIMER3_IRQHandler"
+        },
+        "I2C0_EV_IRQn": {
+          "number": 31,
+          "handler": "I2C0_EV_IRQHandler"
+        },
+        "I2C0_ER_IRQn": {
+          "number": 32,
+          "handler": "I2C0_ER_IRQHandler"
+        },
+        "I2C1_EV_IRQn": {
+          "number": 33,
+          "handler": "I2C1_EV_IRQHandler"
+        },
+        "I2C1_ER_IRQn": {
+          "number": 34,
+          "handler": "I2C1_ER_IRQHandler"
+        },
+        "SPI0_IRQn": {
+          "number": 35,
+          "handler": "SPI0_IRQHandler"
+        },
+        "SPI1_IRQn": {
+          "number": 36,
+          "handler": "SPI1_IRQHandler"
+        },
+        "USART0_IRQn": {
+          "number": 37,
+          "handler": "USART0_IRQHandler"
+        },
+        "USART1_IRQn": {
+          "number": 38,
+          "handler": "USART1_IRQHandler"
+        },
+        "USART2_IRQn": {
+          "number": 39,
+          "handler": "USART2_IRQHandler"
+        },
+        "EXTI10_15_IRQn": {
+          "number": 40,
+          "handler": "EXTI10_15_IRQHandler"
+        },
+        "RTC_Alarm_IRQn": {
+          "number": 41,
+          "handler": "RTC_Alarm_IRQHandler"
+        },
+        "USBFS_WKUP_IRQn": {
+          "number": 42,
+          "handler": "USBFS_WKUP_IRQHandler"
+        },
+        "TIMER7_BRK_TIMER11_IRQn": {
+          "number": 43,
+          "handler": "TIMER7_BRK_TIMER11_IRQHandler"
+        },
+        "TIMER7_UP_TIMER12_IRQn": {
+          "number": 44,
+          "handler": "TIMER7_UP_TIMER12_IRQHandler"
+        },
+        "TIMER7_TRG_CMT_TIMER13_IRQn": {
+          "number": 45,
+          "handler": "TIMER7_TRG_CMT_TIMER13_IRQHandler"
+        },
+        "TIMER7_Channel_IRQn": {
+          "number": 46,
+          "handler": "TIMER7_Channel_IRQHandler"
+        },
+        "DMA0_Channel7_IRQn": {
+          "number": 47,
+          "handler": "DMA0_Channel7_IRQHandler"
+        },
+        "EXMC_IRQn": {
+          "number": 48,
+          "handler": "EXMC_IRQHandler"
+        },
+        "SDIO_IRQn": {
+          "number": 49,
+          "handler": "SDIO_IRQHandler"
+        },
+        "TIMER4_IRQn": {
+          "number": 50,
+          "handler": "TIMER4_IRQHandler"
+        },
+        "SPI2_IRQn": {
+          "number": 51,
+          "handler": "SPI2_IRQHandler"
+        },
+        "UART3_IRQn": {
+          "number": 52,
+          "handler": "UART3_IRQHandler"
+        },
+        "UART4_IRQn": {
+          "number": 53,
+          "handler": "UART4_IRQHandler"
+        },
+        "TIMER5_DAC_IRQn": {
+          "number": 54,
+          "handler": "TIMER5_DAC_IRQHandler"
+        },
+        "TIMER6_IRQn": {
+          "number": 55,
+          "handler": "TIMER6_IRQHandler"
+        },
+        "DMA1_Channel0_IRQn": {
+          "number": 56,
+          "handler": "DMA1_Channel0_IRQHandler"
+        },
+        "DMA1_Channel1_IRQn": {
+          "number": 57,
+          "handler": "DMA1_Channel1_IRQHandler"
+        },
+        "DMA1_Channel2_IRQn": {
+          "number": 58,
+          "handler": "DMA1_Channel2_IRQHandler"
+        },
+        "DMA1_Channel3_IRQn": {
+          "number": 59,
+          "handler": "DMA1_Channel3_IRQHandler"
+        },
+        "DMA1_Channel4_IRQn": {
+          "number": 60,
+          "handler": "DMA1_Channel4_IRQHandler"
+        },
+        "ENET_IRQn": {
+          "number": 61,
+          "handler": "ENET_IRQHandler"
+        },
+        "ENET_WKUP_IRQn": {
+          "number": 62,
+          "handler": "ENET_WKUP_IRQHandler"
+        },
+        "CAN1_TX_IRQn": {
+          "number": 63,
+          "handler": "CAN1_TX_IRQHandler"
+        },
+        "CAN1_RX0_IRQn": {
+          "number": 64,
+          "handler": "CAN1_RX0_IRQHandler"
+        },
+        "CAN1_RX1_IRQn": {
+          "number": 65,
+          "handler": "CAN1_RX1_IRQHandler"
+        },
+        "CAN1_EWMC_IRQn": {
+          "number": 66,
+          "handler": "CAN1_EWMC_IRQHandler"
+        },
+        "USBFS_IRQn": {
+          "number": 67,
+          "handler": "USBFS_IRQHandler"
+        },
+        "DMA1_Channel5_IRQn": {
+          "number": 68,
+          "handler": "DMA1_Channel5_IRQHandler"
+        },
+        "DMA1_Channel6_IRQn": {
+          "number": 69,
+          "handler": "DMA1_Channel6_IRQHandler"
+        },
+        "DMA1_Channel7_IRQn": {
+          "number": 70,
+          "handler": "DMA1_Channel7_IRQHandler"
+        },
+        "USART5_IRQn": {
+          "number": 71,
+          "handler": "USART5_IRQHandler"
+        },
+        "I2C2_EV_IRQn": {
+          "number": 72,
+          "handler": "I2C2_EV_IRQHandler"
+        },
+        "I2C2_ER_IRQn": {
+          "number": 73,
+          "handler": "I2C2_ER_IRQHandler"
+        },
+        "USBHS_EP1_Out_IRQn": {
+          "number": 74,
+          "handler": "USBHS_EP1_Out_IRQHandler"
+        },
+        "USBHS_EP1_In_IRQn": {
+          "number": 75,
+          "handler": "USBHS_EP1_In_IRQHandler"
+        },
+        "USBHS_WKUP_IRQn": {
+          "number": 76,
+          "handler": "USBHS_WKUP_IRQHandler"
+        },
+        "USBHS_IRQn": {
+          "number": 77,
+          "handler": "USBHS_IRQHandler"
+        },
+        "DCI_IRQn": {
+          "number": 78,
+          "handler": "DCI_IRQHandler"
+        },
+        "TRNG_IRQn": {
+          "number": 80,
+          "handler": "TRNG_IRQHandler"
+        },
+        "FPU_IRQn": {
+          "number": 81,
+          "handler": "FPU_IRQHandler"
+        }
+      }
+    },
+    {
+      "id": "gd32f425",
+      "define": "GD32F425",
+      "header": "Firmware/CMSIS/GD/GD32F4xx/Include/gd32f4xx.h",
+      "startup": "Firmware/CMSIS/GD/GD32F4xx/Source/GCC/startup_gd32f405_425.S",
+      "external_irq_count": 82,
+      "last_external_irq": {
+        "name": "FPU_IRQn",
+        "number": 81
+      },
+      "nvic_priority_bits": 4,
+      "timebase_presence": {
+        "TIMER1": true,
+        "TIMER4": true
+      },
+      "irq_bindings": {
+        "WWDGT_IRQn": {
+          "number": 0,
+          "handler": "WWDGT_IRQHandler"
+        },
+        "LVD_IRQn": {
+          "number": 1,
+          "handler": "LVD_IRQHandler"
+        },
+        "TAMPER_STAMP_IRQn": {
+          "number": 2,
+          "handler": "TAMPER_STAMP_IRQHandler"
+        },
+        "RTC_WKUP_IRQn": {
+          "number": 3,
+          "handler": "RTC_WKUP_IRQHandler"
+        },
+        "FMC_IRQn": {
+          "number": 4,
+          "handler": "FMC_IRQHandler"
+        },
+        "RCU_CTC_IRQn": {
+          "number": 5,
+          "handler": "RCU_CTC_IRQHandler"
+        },
+        "EXTI0_IRQn": {
+          "number": 6,
+          "handler": "EXTI0_IRQHandler"
+        },
+        "EXTI1_IRQn": {
+          "number": 7,
+          "handler": "EXTI1_IRQHandler"
+        },
+        "EXTI2_IRQn": {
+          "number": 8,
+          "handler": "EXTI2_IRQHandler"
+        },
+        "EXTI3_IRQn": {
+          "number": 9,
+          "handler": "EXTI3_IRQHandler"
+        },
+        "EXTI4_IRQn": {
+          "number": 10,
+          "handler": "EXTI4_IRQHandler"
+        },
+        "DMA0_Channel0_IRQn": {
+          "number": 11,
+          "handler": "DMA0_Channel0_IRQHandler"
+        },
+        "DMA0_Channel1_IRQn": {
+          "number": 12,
+          "handler": "DMA0_Channel1_IRQHandler"
+        },
+        "DMA0_Channel2_IRQn": {
+          "number": 13,
+          "handler": "DMA0_Channel2_IRQHandler"
+        },
+        "DMA0_Channel3_IRQn": {
+          "number": 14,
+          "handler": "DMA0_Channel3_IRQHandler"
+        },
+        "DMA0_Channel4_IRQn": {
+          "number": 15,
+          "handler": "DMA0_Channel4_IRQHandler"
+        },
+        "DMA0_Channel5_IRQn": {
+          "number": 16,
+          "handler": "DMA0_Channel5_IRQHandler"
+        },
+        "DMA0_Channel6_IRQn": {
+          "number": 17,
+          "handler": "DMA0_Channel6_IRQHandler"
+        },
+        "ADC_IRQn": {
+          "number": 18,
+          "handler": "ADC_IRQHandler"
+        },
+        "CAN0_TX_IRQn": {
+          "number": 19,
+          "handler": "CAN0_TX_IRQHandler"
+        },
+        "CAN0_RX0_IRQn": {
+          "number": 20,
+          "handler": "CAN0_RX0_IRQHandler"
+        },
+        "CAN0_RX1_IRQn": {
+          "number": 21,
+          "handler": "CAN0_RX1_IRQHandler"
+        },
+        "CAN0_EWMC_IRQn": {
+          "number": 22,
+          "handler": "CAN0_EWMC_IRQHandler"
+        },
+        "EXTI5_9_IRQn": {
+          "number": 23,
+          "handler": "EXTI5_9_IRQHandler"
+        },
+        "TIMER0_BRK_TIMER8_IRQn": {
+          "number": 24,
+          "handler": "TIMER0_BRK_TIMER8_IRQHandler"
+        },
+        "TIMER0_UP_TIMER9_IRQn": {
+          "number": 25,
+          "handler": "TIMER0_UP_TIMER9_IRQHandler"
+        },
+        "TIMER0_TRG_CMT_TIMER10_IRQn": {
+          "number": 26,
+          "handler": "TIMER0_TRG_CMT_TIMER10_IRQHandler"
+        },
+        "TIMER0_Channel_IRQn": {
+          "number": 27,
+          "handler": "TIMER0_Channel_IRQHandler"
+        },
+        "TIMER1_IRQn": {
+          "number": 28,
+          "handler": "TIMER1_IRQHandler"
+        },
+        "TIMER2_IRQn": {
+          "number": 29,
+          "handler": "TIMER2_IRQHandler"
+        },
+        "TIMER3_IRQn": {
+          "number": 30,
+          "handler": "TIMER3_IRQHandler"
+        },
+        "I2C0_EV_IRQn": {
+          "number": 31,
+          "handler": "I2C0_EV_IRQHandler"
+        },
+        "I2C0_ER_IRQn": {
+          "number": 32,
+          "handler": "I2C0_ER_IRQHandler"
+        },
+        "I2C1_EV_IRQn": {
+          "number": 33,
+          "handler": "I2C1_EV_IRQHandler"
+        },
+        "I2C1_ER_IRQn": {
+          "number": 34,
+          "handler": "I2C1_ER_IRQHandler"
+        },
+        "SPI0_IRQn": {
+          "number": 35,
+          "handler": "SPI0_IRQHandler"
+        },
+        "SPI1_IRQn": {
+          "number": 36,
+          "handler": "SPI1_IRQHandler"
+        },
+        "USART0_IRQn": {
+          "number": 37,
+          "handler": "USART0_IRQHandler"
+        },
+        "USART1_IRQn": {
+          "number": 38,
+          "handler": "USART1_IRQHandler"
+        },
+        "USART2_IRQn": {
+          "number": 39,
+          "handler": "USART2_IRQHandler"
+        },
+        "EXTI10_15_IRQn": {
+          "number": 40,
+          "handler": "EXTI10_15_IRQHandler"
+        },
+        "RTC_Alarm_IRQn": {
+          "number": 41,
+          "handler": "RTC_Alarm_IRQHandler"
+        },
+        "USBFS_WKUP_IRQn": {
+          "number": 42,
+          "handler": "USBFS_WKUP_IRQHandler"
+        },
+        "TIMER7_BRK_TIMER11_IRQn": {
+          "number": 43,
+          "handler": "TIMER7_BRK_TIMER11_IRQHandler"
+        },
+        "TIMER7_UP_TIMER12_IRQn": {
+          "number": 44,
+          "handler": "TIMER7_UP_TIMER12_IRQHandler"
+        },
+        "TIMER7_TRG_CMT_TIMER13_IRQn": {
+          "number": 45,
+          "handler": "TIMER7_TRG_CMT_TIMER13_IRQHandler"
+        },
+        "TIMER7_Channel_IRQn": {
+          "number": 46,
+          "handler": "TIMER7_Channel_IRQHandler"
+        },
+        "DMA0_Channel7_IRQn": {
+          "number": 47,
+          "handler": "DMA0_Channel7_IRQHandler"
+        },
+        "SDIO_IRQn": {
+          "number": 49,
+          "handler": "SDIO_IRQHandler"
+        },
+        "TIMER4_IRQn": {
+          "number": 50,
+          "handler": "TIMER4_IRQHandler"
+        },
+        "SPI2_IRQn": {
+          "number": 51,
+          "handler": "SPI2_IRQHandler"
+        },
+        "UART3_IRQn": {
+          "number": 52,
+          "handler": "UART3_IRQHandler"
+        },
+        "UART4_IRQn": {
+          "number": 53,
+          "handler": "UART4_IRQHandler"
+        },
+        "TIMER5_DAC_IRQn": {
+          "number": 54,
+          "handler": "TIMER5_DAC_IRQHandler"
+        },
+        "TIMER6_IRQn": {
+          "number": 55,
+          "handler": "TIMER6_IRQHandler"
+        },
+        "DMA1_Channel0_IRQn": {
+          "number": 56,
+          "handler": "DMA1_Channel0_IRQHandler"
+        },
+        "DMA1_Channel1_IRQn": {
+          "number": 57,
+          "handler": "DMA1_Channel1_IRQHandler"
+        },
+        "DMA1_Channel2_IRQn": {
+          "number": 58,
+          "handler": "DMA1_Channel2_IRQHandler"
+        },
+        "DMA1_Channel3_IRQn": {
+          "number": 59,
+          "handler": "DMA1_Channel3_IRQHandler"
+        },
+        "DMA1_Channel4_IRQn": {
+          "number": 60,
+          "handler": "DMA1_Channel4_IRQHandler"
+        },
+        "CAN1_TX_IRQn": {
+          "number": 63,
+          "handler": "CAN1_TX_IRQHandler"
+        },
+        "CAN1_RX0_IRQn": {
+          "number": 64,
+          "handler": "CAN1_RX0_IRQHandler"
+        },
+        "CAN1_RX1_IRQn": {
+          "number": 65,
+          "handler": "CAN1_RX1_IRQHandler"
+        },
+        "CAN1_EWMC_IRQn": {
+          "number": 66,
+          "handler": "CAN1_EWMC_IRQHandler"
+        },
+        "USBFS_IRQn": {
+          "number": 67,
+          "handler": "USBFS_IRQHandler"
+        },
+        "DMA1_Channel5_IRQn": {
+          "number": 68,
+          "handler": "DMA1_Channel5_IRQHandler"
+        },
+        "DMA1_Channel6_IRQn": {
+          "number": 69,
+          "handler": "DMA1_Channel6_IRQHandler"
+        },
+        "DMA1_Channel7_IRQn": {
+          "number": 70,
+          "handler": "DMA1_Channel7_IRQHandler"
+        },
+        "USART5_IRQn": {
+          "number": 71,
+          "handler": "USART5_IRQHandler"
+        },
+        "I2C2_EV_IRQn": {
+          "number": 72,
+          "handler": "I2C2_EV_IRQHandler"
+        },
+        "I2C2_ER_IRQn": {
+          "number": 73,
+          "handler": "I2C2_ER_IRQHandler"
+        },
+        "USBHS_EP1_Out_IRQn": {
+          "number": 74,
+          "handler": "USBHS_EP1_Out_IRQHandler"
+        },
+        "USBHS_EP1_In_IRQn": {
+          "number": 75,
+          "handler": "USBHS_EP1_In_IRQHandler"
+        },
+        "USBHS_WKUP_IRQn": {
+          "number": 76,
+          "handler": "USBHS_WKUP_IRQHandler"
+        },
+        "USBHS_IRQn": {
+          "number": 77,
+          "handler": "USBHS_IRQHandler"
+        },
+        "DCI_IRQn": {
+          "number": 78,
+          "handler": "DCI_IRQHandler"
+        },
+        "TRNG_IRQn": {
+          "number": 80,
+          "handler": "TRNG_IRQHandler"
+        },
+        "FPU_IRQn": {
+          "number": 81,
+          "handler": "FPU_IRQHandler"
+        }
+      }
+    },
+    {
+      "id": "gd32f427",
+      "define": "GD32F427",
+      "header": "Firmware/CMSIS/GD/GD32F4xx/Include/gd32f4xx.h",
+      "startup": "Firmware/CMSIS/GD/GD32F4xx/Source/GCC/startup_gd32f407_427.S",
+      "external_irq_count": 82,
+      "last_external_irq": {
+        "name": "FPU_IRQn",
+        "number": 81
+      },
+      "nvic_priority_bits": 4,
+      "timebase_presence": {
+        "TIMER1": true,
+        "TIMER4": true
+      },
+      "irq_bindings": {
+        "WWDGT_IRQn": {
+          "number": 0,
+          "handler": "WWDGT_IRQHandler"
+        },
+        "LVD_IRQn": {
+          "number": 1,
+          "handler": "LVD_IRQHandler"
+        },
+        "TAMPER_STAMP_IRQn": {
+          "number": 2,
+          "handler": "TAMPER_STAMP_IRQHandler"
+        },
+        "RTC_WKUP_IRQn": {
+          "number": 3,
+          "handler": "RTC_WKUP_IRQHandler"
+        },
+        "FMC_IRQn": {
+          "number": 4,
+          "handler": "FMC_IRQHandler"
+        },
+        "RCU_CTC_IRQn": {
+          "number": 5,
+          "handler": "RCU_CTC_IRQHandler"
+        },
+        "EXTI0_IRQn": {
+          "number": 6,
+          "handler": "EXTI0_IRQHandler"
+        },
+        "EXTI1_IRQn": {
+          "number": 7,
+          "handler": "EXTI1_IRQHandler"
+        },
+        "EXTI2_IRQn": {
+          "number": 8,
+          "handler": "EXTI2_IRQHandler"
+        },
+        "EXTI3_IRQn": {
+          "number": 9,
+          "handler": "EXTI3_IRQHandler"
+        },
+        "EXTI4_IRQn": {
+          "number": 10,
+          "handler": "EXTI4_IRQHandler"
+        },
+        "DMA0_Channel0_IRQn": {
+          "number": 11,
+          "handler": "DMA0_Channel0_IRQHandler"
+        },
+        "DMA0_Channel1_IRQn": {
+          "number": 12,
+          "handler": "DMA0_Channel1_IRQHandler"
+        },
+        "DMA0_Channel2_IRQn": {
+          "number": 13,
+          "handler": "DMA0_Channel2_IRQHandler"
+        },
+        "DMA0_Channel3_IRQn": {
+          "number": 14,
+          "handler": "DMA0_Channel3_IRQHandler"
+        },
+        "DMA0_Channel4_IRQn": {
+          "number": 15,
+          "handler": "DMA0_Channel4_IRQHandler"
+        },
+        "DMA0_Channel5_IRQn": {
+          "number": 16,
+          "handler": "DMA0_Channel5_IRQHandler"
+        },
+        "DMA0_Channel6_IRQn": {
+          "number": 17,
+          "handler": "DMA0_Channel6_IRQHandler"
+        },
+        "ADC_IRQn": {
+          "number": 18,
+          "handler": "ADC_IRQHandler"
+        },
+        "CAN0_TX_IRQn": {
+          "number": 19,
+          "handler": "CAN0_TX_IRQHandler"
+        },
+        "CAN0_RX0_IRQn": {
+          "number": 20,
+          "handler": "CAN0_RX0_IRQHandler"
+        },
+        "CAN0_RX1_IRQn": {
+          "number": 21,
+          "handler": "CAN0_RX1_IRQHandler"
+        },
+        "CAN0_EWMC_IRQn": {
+          "number": 22,
+          "handler": "CAN0_EWMC_IRQHandler"
+        },
+        "EXTI5_9_IRQn": {
+          "number": 23,
+          "handler": "EXTI5_9_IRQHandler"
+        },
+        "TIMER0_BRK_TIMER8_IRQn": {
+          "number": 24,
+          "handler": "TIMER0_BRK_TIMER8_IRQHandler"
+        },
+        "TIMER0_UP_TIMER9_IRQn": {
+          "number": 25,
+          "handler": "TIMER0_UP_TIMER9_IRQHandler"
+        },
+        "TIMER0_TRG_CMT_TIMER10_IRQn": {
+          "number": 26,
+          "handler": "TIMER0_TRG_CMT_TIMER10_IRQHandler"
+        },
+        "TIMER0_Channel_IRQn": {
+          "number": 27,
+          "handler": "TIMER0_Channel_IRQHandler"
+        },
+        "TIMER1_IRQn": {
+          "number": 28,
+          "handler": "TIMER1_IRQHandler"
+        },
+        "TIMER2_IRQn": {
+          "number": 29,
+          "handler": "TIMER2_IRQHandler"
+        },
+        "TIMER3_IRQn": {
+          "number": 30,
+          "handler": "TIMER3_IRQHandler"
+        },
+        "I2C0_EV_IRQn": {
+          "number": 31,
+          "handler": "I2C0_EV_IRQHandler"
+        },
+        "I2C0_ER_IRQn": {
+          "number": 32,
+          "handler": "I2C0_ER_IRQHandler"
+        },
+        "I2C1_EV_IRQn": {
+          "number": 33,
+          "handler": "I2C1_EV_IRQHandler"
+        },
+        "I2C1_ER_IRQn": {
+          "number": 34,
+          "handler": "I2C1_ER_IRQHandler"
+        },
+        "SPI0_IRQn": {
+          "number": 35,
+          "handler": "SPI0_IRQHandler"
+        },
+        "SPI1_IRQn": {
+          "number": 36,
+          "handler": "SPI1_IRQHandler"
+        },
+        "USART0_IRQn": {
+          "number": 37,
+          "handler": "USART0_IRQHandler"
+        },
+        "USART1_IRQn": {
+          "number": 38,
+          "handler": "USART1_IRQHandler"
+        },
+        "USART2_IRQn": {
+          "number": 39,
+          "handler": "USART2_IRQHandler"
+        },
+        "EXTI10_15_IRQn": {
+          "number": 40,
+          "handler": "EXTI10_15_IRQHandler"
+        },
+        "RTC_Alarm_IRQn": {
+          "number": 41,
+          "handler": "RTC_Alarm_IRQHandler"
+        },
+        "USBFS_WKUP_IRQn": {
+          "number": 42,
+          "handler": "USBFS_WKUP_IRQHandler"
+        },
+        "TIMER7_BRK_TIMER11_IRQn": {
+          "number": 43,
+          "handler": "TIMER7_BRK_TIMER11_IRQHandler"
+        },
+        "TIMER7_UP_TIMER12_IRQn": {
+          "number": 44,
+          "handler": "TIMER7_UP_TIMER12_IRQHandler"
+        },
+        "TIMER7_TRG_CMT_TIMER13_IRQn": {
+          "number": 45,
+          "handler": "TIMER7_TRG_CMT_TIMER13_IRQHandler"
+        },
+        "TIMER7_Channel_IRQn": {
+          "number": 46,
+          "handler": "TIMER7_Channel_IRQHandler"
+        },
+        "DMA0_Channel7_IRQn": {
+          "number": 47,
+          "handler": "DMA0_Channel7_IRQHandler"
+        },
+        "EXMC_IRQn": {
+          "number": 48,
+          "handler": "EXMC_IRQHandler"
+        },
+        "SDIO_IRQn": {
+          "number": 49,
+          "handler": "SDIO_IRQHandler"
+        },
+        "TIMER4_IRQn": {
+          "number": 50,
+          "handler": "TIMER4_IRQHandler"
+        },
+        "SPI2_IRQn": {
+          "number": 51,
+          "handler": "SPI2_IRQHandler"
+        },
+        "UART3_IRQn": {
+          "number": 52,
+          "handler": "UART3_IRQHandler"
+        },
+        "UART4_IRQn": {
+          "number": 53,
+          "handler": "UART4_IRQHandler"
+        },
+        "TIMER5_DAC_IRQn": {
+          "number": 54,
+          "handler": "TIMER5_DAC_IRQHandler"
+        },
+        "TIMER6_IRQn": {
+          "number": 55,
+          "handler": "TIMER6_IRQHandler"
+        },
+        "DMA1_Channel0_IRQn": {
+          "number": 56,
+          "handler": "DMA1_Channel0_IRQHandler"
+        },
+        "DMA1_Channel1_IRQn": {
+          "number": 57,
+          "handler": "DMA1_Channel1_IRQHandler"
+        },
+        "DMA1_Channel2_IRQn": {
+          "number": 58,
+          "handler": "DMA1_Channel2_IRQHandler"
+        },
+        "DMA1_Channel3_IRQn": {
+          "number": 59,
+          "handler": "DMA1_Channel3_IRQHandler"
+        },
+        "DMA1_Channel4_IRQn": {
+          "number": 60,
+          "handler": "DMA1_Channel4_IRQHandler"
+        },
+        "ENET_IRQn": {
+          "number": 61,
+          "handler": "ENET_IRQHandler"
+        },
+        "ENET_WKUP_IRQn": {
+          "number": 62,
+          "handler": "ENET_WKUP_IRQHandler"
+        },
+        "CAN1_TX_IRQn": {
+          "number": 63,
+          "handler": "CAN1_TX_IRQHandler"
+        },
+        "CAN1_RX0_IRQn": {
+          "number": 64,
+          "handler": "CAN1_RX0_IRQHandler"
+        },
+        "CAN1_RX1_IRQn": {
+          "number": 65,
+          "handler": "CAN1_RX1_IRQHandler"
+        },
+        "CAN1_EWMC_IRQn": {
+          "number": 66,
+          "handler": "CAN1_EWMC_IRQHandler"
+        },
+        "USBFS_IRQn": {
+          "number": 67,
+          "handler": "USBFS_IRQHandler"
+        },
+        "DMA1_Channel5_IRQn": {
+          "number": 68,
+          "handler": "DMA1_Channel5_IRQHandler"
+        },
+        "DMA1_Channel6_IRQn": {
+          "number": 69,
+          "handler": "DMA1_Channel6_IRQHandler"
+        },
+        "DMA1_Channel7_IRQn": {
+          "number": 70,
+          "handler": "DMA1_Channel7_IRQHandler"
+        },
+        "USART5_IRQn": {
+          "number": 71,
+          "handler": "USART5_IRQHandler"
+        },
+        "I2C2_EV_IRQn": {
+          "number": 72,
+          "handler": "I2C2_EV_IRQHandler"
+        },
+        "I2C2_ER_IRQn": {
+          "number": 73,
+          "handler": "I2C2_ER_IRQHandler"
+        },
+        "USBHS_EP1_Out_IRQn": {
+          "number": 74,
+          "handler": "USBHS_EP1_Out_IRQHandler"
+        },
+        "USBHS_EP1_In_IRQn": {
+          "number": 75,
+          "handler": "USBHS_EP1_In_IRQHandler"
+        },
+        "USBHS_WKUP_IRQn": {
+          "number": 76,
+          "handler": "USBHS_WKUP_IRQHandler"
+        },
+        "USBHS_IRQn": {
+          "number": 77,
+          "handler": "USBHS_IRQHandler"
+        },
+        "DCI_IRQn": {
+          "number": 78,
+          "handler": "DCI_IRQHandler"
+        },
+        "TRNG_IRQn": {
+          "number": 80,
+          "handler": "TRNG_IRQHandler"
+        },
+        "FPU_IRQn": {
+          "number": 81,
+          "handler": "FPU_IRQHandler"
+        }
+      }
+    },
+    {
+      "id": "gd32f450",
+      "define": "GD32F450",
+      "header": "Firmware/CMSIS/GD/GD32F4xx/Include/gd32f4xx.h",
+      "startup": "Firmware/CMSIS/GD/GD32F4xx/Source/GCC/startup_gd32f450_470.S",
+      "external_irq_count": 91,
+      "last_external_irq": {
+        "name": "IPA_IRQn",
+        "number": 90
+      },
+      "nvic_priority_bits": 4,
+      "timebase_presence": {
+        "TIMER1": true,
+        "TIMER4": true
+      },
+      "irq_bindings": {
+        "WWDGT_IRQn": {
+          "number": 0,
+          "handler": "WWDGT_IRQHandler"
+        },
+        "LVD_IRQn": {
+          "number": 1,
+          "handler": "LVD_IRQHandler"
+        },
+        "TAMPER_STAMP_IRQn": {
+          "number": 2,
+          "handler": "TAMPER_STAMP_IRQHandler"
+        },
+        "RTC_WKUP_IRQn": {
+          "number": 3,
+          "handler": "RTC_WKUP_IRQHandler"
+        },
+        "FMC_IRQn": {
+          "number": 4,
+          "handler": "FMC_IRQHandler"
+        },
+        "RCU_CTC_IRQn": {
+          "number": 5,
+          "handler": "RCU_CTC_IRQHandler"
+        },
+        "EXTI0_IRQn": {
+          "number": 6,
+          "handler": "EXTI0_IRQHandler"
+        },
+        "EXTI1_IRQn": {
+          "number": 7,
+          "handler": "EXTI1_IRQHandler"
+        },
+        "EXTI2_IRQn": {
+          "number": 8,
+          "handler": "EXTI2_IRQHandler"
+        },
+        "EXTI3_IRQn": {
+          "number": 9,
+          "handler": "EXTI3_IRQHandler"
+        },
+        "EXTI4_IRQn": {
+          "number": 10,
+          "handler": "EXTI4_IRQHandler"
+        },
+        "DMA0_Channel0_IRQn": {
+          "number": 11,
+          "handler": "DMA0_Channel0_IRQHandler"
+        },
+        "DMA0_Channel1_IRQn": {
+          "number": 12,
+          "handler": "DMA0_Channel1_IRQHandler"
+        },
+        "DMA0_Channel2_IRQn": {
+          "number": 13,
+          "handler": "DMA0_Channel2_IRQHandler"
+        },
+        "DMA0_Channel3_IRQn": {
+          "number": 14,
+          "handler": "DMA0_Channel3_IRQHandler"
+        },
+        "DMA0_Channel4_IRQn": {
+          "number": 15,
+          "handler": "DMA0_Channel4_IRQHandler"
+        },
+        "DMA0_Channel5_IRQn": {
+          "number": 16,
+          "handler": "DMA0_Channel5_IRQHandler"
+        },
+        "DMA0_Channel6_IRQn": {
+          "number": 17,
+          "handler": "DMA0_Channel6_IRQHandler"
+        },
+        "ADC_IRQn": {
+          "number": 18,
+          "handler": "ADC_IRQHandler"
+        },
+        "CAN0_TX_IRQn": {
+          "number": 19,
+          "handler": "CAN0_TX_IRQHandler"
+        },
+        "CAN0_RX0_IRQn": {
+          "number": 20,
+          "handler": "CAN0_RX0_IRQHandler"
+        },
+        "CAN0_RX1_IRQn": {
+          "number": 21,
+          "handler": "CAN0_RX1_IRQHandler"
+        },
+        "CAN0_EWMC_IRQn": {
+          "number": 22,
+          "handler": "CAN0_EWMC_IRQHandler"
+        },
+        "EXTI5_9_IRQn": {
+          "number": 23,
+          "handler": "EXTI5_9_IRQHandler"
+        },
+        "TIMER0_BRK_TIMER8_IRQn": {
+          "number": 24,
+          "handler": "TIMER0_BRK_TIMER8_IRQHandler"
+        },
+        "TIMER0_UP_TIMER9_IRQn": {
+          "number": 25,
+          "handler": "TIMER0_UP_TIMER9_IRQHandler"
+        },
+        "TIMER0_TRG_CMT_TIMER10_IRQn": {
+          "number": 26,
+          "handler": "TIMER0_TRG_CMT_TIMER10_IRQHandler"
+        },
+        "TIMER0_Channel_IRQn": {
+          "number": 27,
+          "handler": "TIMER0_Channel_IRQHandler"
+        },
+        "TIMER1_IRQn": {
+          "number": 28,
+          "handler": "TIMER1_IRQHandler"
+        },
+        "TIMER2_IRQn": {
+          "number": 29,
+          "handler": "TIMER2_IRQHandler"
+        },
+        "TIMER3_IRQn": {
+          "number": 30,
+          "handler": "TIMER3_IRQHandler"
+        },
+        "I2C0_EV_IRQn": {
+          "number": 31,
+          "handler": "I2C0_EV_IRQHandler"
+        },
+        "I2C0_ER_IRQn": {
+          "number": 32,
+          "handler": "I2C0_ER_IRQHandler"
+        },
+        "I2C1_EV_IRQn": {
+          "number": 33,
+          "handler": "I2C1_EV_IRQHandler"
+        },
+        "I2C1_ER_IRQn": {
+          "number": 34,
+          "handler": "I2C1_ER_IRQHandler"
+        },
+        "SPI0_IRQn": {
+          "number": 35,
+          "handler": "SPI0_IRQHandler"
+        },
+        "SPI1_IRQn": {
+          "number": 36,
+          "handler": "SPI1_IRQHandler"
+        },
+        "USART0_IRQn": {
+          "number": 37,
+          "handler": "USART0_IRQHandler"
+        },
+        "USART1_IRQn": {
+          "number": 38,
+          "handler": "USART1_IRQHandler"
+        },
+        "USART2_IRQn": {
+          "number": 39,
+          "handler": "USART2_IRQHandler"
+        },
+        "EXTI10_15_IRQn": {
+          "number": 40,
+          "handler": "EXTI10_15_IRQHandler"
+        },
+        "RTC_Alarm_IRQn": {
+          "number": 41,
+          "handler": "RTC_Alarm_IRQHandler"
+        },
+        "USBFS_WKUP_IRQn": {
+          "number": 42,
+          "handler": "USBFS_WKUP_IRQHandler"
+        },
+        "TIMER7_BRK_TIMER11_IRQn": {
+          "number": 43,
+          "handler": "TIMER7_BRK_TIMER11_IRQHandler"
+        },
+        "TIMER7_UP_TIMER12_IRQn": {
+          "number": 44,
+          "handler": "TIMER7_UP_TIMER12_IRQHandler"
+        },
+        "TIMER7_TRG_CMT_TIMER13_IRQn": {
+          "number": 45,
+          "handler": "TIMER7_TRG_CMT_TIMER13_IRQHandler"
+        },
+        "TIMER7_Channel_IRQn": {
+          "number": 46,
+          "handler": "TIMER7_Channel_IRQHandler"
+        },
+        "DMA0_Channel7_IRQn": {
+          "number": 47,
+          "handler": "DMA0_Channel7_IRQHandler"
+        },
+        "EXMC_IRQn": {
+          "number": 48,
+          "handler": "EXMC_IRQHandler"
+        },
+        "SDIO_IRQn": {
+          "number": 49,
+          "handler": "SDIO_IRQHandler"
+        },
+        "TIMER4_IRQn": {
+          "number": 50,
+          "handler": "TIMER4_IRQHandler"
+        },
+        "SPI2_IRQn": {
+          "number": 51,
+          "handler": "SPI2_IRQHandler"
+        },
+        "UART3_IRQn": {
+          "number": 52,
+          "handler": "UART3_IRQHandler"
+        },
+        "UART4_IRQn": {
+          "number": 53,
+          "handler": "UART4_IRQHandler"
+        },
+        "TIMER5_DAC_IRQn": {
+          "number": 54,
+          "handler": "TIMER5_DAC_IRQHandler"
+        },
+        "TIMER6_IRQn": {
+          "number": 55,
+          "handler": "TIMER6_IRQHandler"
+        },
+        "DMA1_Channel0_IRQn": {
+          "number": 56,
+          "handler": "DMA1_Channel0_IRQHandler"
+        },
+        "DMA1_Channel1_IRQn": {
+          "number": 57,
+          "handler": "DMA1_Channel1_IRQHandler"
+        },
+        "DMA1_Channel2_IRQn": {
+          "number": 58,
+          "handler": "DMA1_Channel2_IRQHandler"
+        },
+        "DMA1_Channel3_IRQn": {
+          "number": 59,
+          "handler": "DMA1_Channel3_IRQHandler"
+        },
+        "DMA1_Channel4_IRQn": {
+          "number": 60,
+          "handler": "DMA1_Channel4_IRQHandler"
+        },
+        "ENET_IRQn": {
+          "number": 61,
+          "handler": "ENET_IRQHandler"
+        },
+        "ENET_WKUP_IRQn": {
+          "number": 62,
+          "handler": "ENET_WKUP_IRQHandler"
+        },
+        "CAN1_TX_IRQn": {
+          "number": 63,
+          "handler": "CAN1_TX_IRQHandler"
+        },
+        "CAN1_RX0_IRQn": {
+          "number": 64,
+          "handler": "CAN1_RX0_IRQHandler"
+        },
+        "CAN1_RX1_IRQn": {
+          "number": 65,
+          "handler": "CAN1_RX1_IRQHandler"
+        },
+        "CAN1_EWMC_IRQn": {
+          "number": 66,
+          "handler": "CAN1_EWMC_IRQHandler"
+        },
+        "USBFS_IRQn": {
+          "number": 67,
+          "handler": "USBFS_IRQHandler"
+        },
+        "DMA1_Channel5_IRQn": {
+          "number": 68,
+          "handler": "DMA1_Channel5_IRQHandler"
+        },
+        "DMA1_Channel6_IRQn": {
+          "number": 69,
+          "handler": "DMA1_Channel6_IRQHandler"
+        },
+        "DMA1_Channel7_IRQn": {
+          "number": 70,
+          "handler": "DMA1_Channel7_IRQHandler"
+        },
+        "USART5_IRQn": {
+          "number": 71,
+          "handler": "USART5_IRQHandler"
+        },
+        "I2C2_EV_IRQn": {
+          "number": 72,
+          "handler": "I2C2_EV_IRQHandler"
+        },
+        "I2C2_ER_IRQn": {
+          "number": 73,
+          "handler": "I2C2_ER_IRQHandler"
+        },
+        "USBHS_EP1_Out_IRQn": {
+          "number": 74,
+          "handler": "USBHS_EP1_Out_IRQHandler"
+        },
+        "USBHS_EP1_In_IRQn": {
+          "number": 75,
+          "handler": "USBHS_EP1_In_IRQHandler"
+        },
+        "USBHS_WKUP_IRQn": {
+          "number": 76,
+          "handler": "USBHS_WKUP_IRQHandler"
+        },
+        "USBHS_IRQn": {
+          "number": 77,
+          "handler": "USBHS_IRQHandler"
+        },
+        "DCI_IRQn": {
+          "number": 78,
+          "handler": "DCI_IRQHandler"
+        },
+        "TRNG_IRQn": {
+          "number": 80,
+          "handler": "TRNG_IRQHandler"
+        },
+        "FPU_IRQn": {
+          "number": 81,
+          "handler": "FPU_IRQHandler"
+        },
+        "UART6_IRQn": {
+          "number": 82,
+          "handler": "UART6_IRQHandler"
+        },
+        "UART7_IRQn": {
+          "number": 83,
+          "handler": "UART7_IRQHandler"
+        },
+        "SPI3_IRQn": {
+          "number": 84,
+          "handler": "SPI3_IRQHandler"
+        },
+        "SPI4_IRQn": {
+          "number": 85,
+          "handler": "SPI4_IRQHandler"
+        },
+        "SPI5_IRQn": {
+          "number": 86,
+          "handler": "SPI5_IRQHandler"
+        },
+        "TLI_IRQn": {
+          "number": 88,
+          "handler": "TLI_IRQHandler"
+        },
+        "TLI_ER_IRQn": {
+          "number": 89,
+          "handler": "TLI_ER_IRQHandler"
+        },
+        "IPA_IRQn": {
+          "number": 90,
+          "handler": "IPA_IRQHandler"
+        }
+      }
+    },
+    {
+      "id": "gd32f470",
+      "define": "GD32F470",
+      "header": "Firmware/CMSIS/GD/GD32F4xx/Include/gd32f4xx.h",
+      "startup": "Firmware/CMSIS/GD/GD32F4xx/Source/GCC/startup_gd32f450_470.S",
+      "external_irq_count": 91,
+      "last_external_irq": {
+        "name": "IPA_IRQn",
+        "number": 90
+      },
+      "nvic_priority_bits": 4,
+      "timebase_presence": {
+        "TIMER1": true,
+        "TIMER4": true
+      },
+      "irq_bindings": {
+        "WWDGT_IRQn": {
+          "number": 0,
+          "handler": "WWDGT_IRQHandler"
+        },
+        "LVD_IRQn": {
+          "number": 1,
+          "handler": "LVD_IRQHandler"
+        },
+        "TAMPER_STAMP_IRQn": {
+          "number": 2,
+          "handler": "TAMPER_STAMP_IRQHandler"
+        },
+        "RTC_WKUP_IRQn": {
+          "number": 3,
+          "handler": "RTC_WKUP_IRQHandler"
+        },
+        "FMC_IRQn": {
+          "number": 4,
+          "handler": "FMC_IRQHandler"
+        },
+        "RCU_CTC_IRQn": {
+          "number": 5,
+          "handler": "RCU_CTC_IRQHandler"
+        },
+        "EXTI0_IRQn": {
+          "number": 6,
+          "handler": "EXTI0_IRQHandler"
+        },
+        "EXTI1_IRQn": {
+          "number": 7,
+          "handler": "EXTI1_IRQHandler"
+        },
+        "EXTI2_IRQn": {
+          "number": 8,
+          "handler": "EXTI2_IRQHandler"
+        },
+        "EXTI3_IRQn": {
+          "number": 9,
+          "handler": "EXTI3_IRQHandler"
+        },
+        "EXTI4_IRQn": {
+          "number": 10,
+          "handler": "EXTI4_IRQHandler"
+        },
+        "DMA0_Channel0_IRQn": {
+          "number": 11,
+          "handler": "DMA0_Channel0_IRQHandler"
+        },
+        "DMA0_Channel1_IRQn": {
+          "number": 12,
+          "handler": "DMA0_Channel1_IRQHandler"
+        },
+        "DMA0_Channel2_IRQn": {
+          "number": 13,
+          "handler": "DMA0_Channel2_IRQHandler"
+        },
+        "DMA0_Channel3_IRQn": {
+          "number": 14,
+          "handler": "DMA0_Channel3_IRQHandler"
+        },
+        "DMA0_Channel4_IRQn": {
+          "number": 15,
+          "handler": "DMA0_Channel4_IRQHandler"
+        },
+        "DMA0_Channel5_IRQn": {
+          "number": 16,
+          "handler": "DMA0_Channel5_IRQHandler"
+        },
+        "DMA0_Channel6_IRQn": {
+          "number": 17,
+          "handler": "DMA0_Channel6_IRQHandler"
+        },
+        "ADC_IRQn": {
+          "number": 18,
+          "handler": "ADC_IRQHandler"
+        },
+        "CAN0_TX_IRQn": {
+          "number": 19,
+          "handler": "CAN0_TX_IRQHandler"
+        },
+        "CAN0_RX0_IRQn": {
+          "number": 20,
+          "handler": "CAN0_RX0_IRQHandler"
+        },
+        "CAN0_RX1_IRQn": {
+          "number": 21,
+          "handler": "CAN0_RX1_IRQHandler"
+        },
+        "CAN0_EWMC_IRQn": {
+          "number": 22,
+          "handler": "CAN0_EWMC_IRQHandler"
+        },
+        "EXTI5_9_IRQn": {
+          "number": 23,
+          "handler": "EXTI5_9_IRQHandler"
+        },
+        "TIMER0_BRK_TIMER8_IRQn": {
+          "number": 24,
+          "handler": "TIMER0_BRK_TIMER8_IRQHandler"
+        },
+        "TIMER0_UP_TIMER9_IRQn": {
+          "number": 25,
+          "handler": "TIMER0_UP_TIMER9_IRQHandler"
+        },
+        "TIMER0_TRG_CMT_TIMER10_IRQn": {
+          "number": 26,
+          "handler": "TIMER0_TRG_CMT_TIMER10_IRQHandler"
+        },
+        "TIMER0_Channel_IRQn": {
+          "number": 27,
+          "handler": "TIMER0_Channel_IRQHandler"
+        },
+        "TIMER1_IRQn": {
+          "number": 28,
+          "handler": "TIMER1_IRQHandler"
+        },
+        "TIMER2_IRQn": {
+          "number": 29,
+          "handler": "TIMER2_IRQHandler"
+        },
+        "TIMER3_IRQn": {
+          "number": 30,
+          "handler": "TIMER3_IRQHandler"
+        },
+        "I2C0_EV_IRQn": {
+          "number": 31,
+          "handler": "I2C0_EV_IRQHandler"
+        },
+        "I2C0_ER_IRQn": {
+          "number": 32,
+          "handler": "I2C0_ER_IRQHandler"
+        },
+        "I2C1_EV_IRQn": {
+          "number": 33,
+          "handler": "I2C1_EV_IRQHandler"
+        },
+        "I2C1_ER_IRQn": {
+          "number": 34,
+          "handler": "I2C1_ER_IRQHandler"
+        },
+        "SPI0_IRQn": {
+          "number": 35,
+          "handler": "SPI0_IRQHandler"
+        },
+        "SPI1_IRQn": {
+          "number": 36,
+          "handler": "SPI1_IRQHandler"
+        },
+        "USART0_IRQn": {
+          "number": 37,
+          "handler": "USART0_IRQHandler"
+        },
+        "USART1_IRQn": {
+          "number": 38,
+          "handler": "USART1_IRQHandler"
+        },
+        "USART2_IRQn": {
+          "number": 39,
+          "handler": "USART2_IRQHandler"
+        },
+        "EXTI10_15_IRQn": {
+          "number": 40,
+          "handler": "EXTI10_15_IRQHandler"
+        },
+        "RTC_Alarm_IRQn": {
+          "number": 41,
+          "handler": "RTC_Alarm_IRQHandler"
+        },
+        "USBFS_WKUP_IRQn": {
+          "number": 42,
+          "handler": "USBFS_WKUP_IRQHandler"
+        },
+        "TIMER7_BRK_TIMER11_IRQn": {
+          "number": 43,
+          "handler": "TIMER7_BRK_TIMER11_IRQHandler"
+        },
+        "TIMER7_UP_TIMER12_IRQn": {
+          "number": 44,
+          "handler": "TIMER7_UP_TIMER12_IRQHandler"
+        },
+        "TIMER7_TRG_CMT_TIMER13_IRQn": {
+          "number": 45,
+          "handler": "TIMER7_TRG_CMT_TIMER13_IRQHandler"
+        },
+        "TIMER7_Channel_IRQn": {
+          "number": 46,
+          "handler": "TIMER7_Channel_IRQHandler"
+        },
+        "DMA0_Channel7_IRQn": {
+          "number": 47,
+          "handler": "DMA0_Channel7_IRQHandler"
+        },
+        "EXMC_IRQn": {
+          "number": 48,
+          "handler": "EXMC_IRQHandler"
+        },
+        "SDIO_IRQn": {
+          "number": 49,
+          "handler": "SDIO_IRQHandler"
+        },
+        "TIMER4_IRQn": {
+          "number": 50,
+          "handler": "TIMER4_IRQHandler"
+        },
+        "SPI2_IRQn": {
+          "number": 51,
+          "handler": "SPI2_IRQHandler"
+        },
+        "UART3_IRQn": {
+          "number": 52,
+          "handler": "UART3_IRQHandler"
+        },
+        "UART4_IRQn": {
+          "number": 53,
+          "handler": "UART4_IRQHandler"
+        },
+        "TIMER5_DAC_IRQn": {
+          "number": 54,
+          "handler": "TIMER5_DAC_IRQHandler"
+        },
+        "TIMER6_IRQn": {
+          "number": 55,
+          "handler": "TIMER6_IRQHandler"
+        },
+        "DMA1_Channel0_IRQn": {
+          "number": 56,
+          "handler": "DMA1_Channel0_IRQHandler"
+        },
+        "DMA1_Channel1_IRQn": {
+          "number": 57,
+          "handler": "DMA1_Channel1_IRQHandler"
+        },
+        "DMA1_Channel2_IRQn": {
+          "number": 58,
+          "handler": "DMA1_Channel2_IRQHandler"
+        },
+        "DMA1_Channel3_IRQn": {
+          "number": 59,
+          "handler": "DMA1_Channel3_IRQHandler"
+        },
+        "DMA1_Channel4_IRQn": {
+          "number": 60,
+          "handler": "DMA1_Channel4_IRQHandler"
+        },
+        "ENET_IRQn": {
+          "number": 61,
+          "handler": "ENET_IRQHandler"
+        },
+        "ENET_WKUP_IRQn": {
+          "number": 62,
+          "handler": "ENET_WKUP_IRQHandler"
+        },
+        "CAN1_TX_IRQn": {
+          "number": 63,
+          "handler": "CAN1_TX_IRQHandler"
+        },
+        "CAN1_RX0_IRQn": {
+          "number": 64,
+          "handler": "CAN1_RX0_IRQHandler"
+        },
+        "CAN1_RX1_IRQn": {
+          "number": 65,
+          "handler": "CAN1_RX1_IRQHandler"
+        },
+        "CAN1_EWMC_IRQn": {
+          "number": 66,
+          "handler": "CAN1_EWMC_IRQHandler"
+        },
+        "USBFS_IRQn": {
+          "number": 67,
+          "handler": "USBFS_IRQHandler"
+        },
+        "DMA1_Channel5_IRQn": {
+          "number": 68,
+          "handler": "DMA1_Channel5_IRQHandler"
+        },
+        "DMA1_Channel6_IRQn": {
+          "number": 69,
+          "handler": "DMA1_Channel6_IRQHandler"
+        },
+        "DMA1_Channel7_IRQn": {
+          "number": 70,
+          "handler": "DMA1_Channel7_IRQHandler"
+        },
+        "USART5_IRQn": {
+          "number": 71,
+          "handler": "USART5_IRQHandler"
+        },
+        "I2C2_EV_IRQn": {
+          "number": 72,
+          "handler": "I2C2_EV_IRQHandler"
+        },
+        "I2C2_ER_IRQn": {
+          "number": 73,
+          "handler": "I2C2_ER_IRQHandler"
+        },
+        "USBHS_EP1_Out_IRQn": {
+          "number": 74,
+          "handler": "USBHS_EP1_Out_IRQHandler"
+        },
+        "USBHS_EP1_In_IRQn": {
+          "number": 75,
+          "handler": "USBHS_EP1_In_IRQHandler"
+        },
+        "USBHS_WKUP_IRQn": {
+          "number": 76,
+          "handler": "USBHS_WKUP_IRQHandler"
+        },
+        "USBHS_IRQn": {
+          "number": 77,
+          "handler": "USBHS_IRQHandler"
+        },
+        "DCI_IRQn": {
+          "number": 78,
+          "handler": "DCI_IRQHandler"
+        },
+        "TRNG_IRQn": {
+          "number": 80,
+          "handler": "TRNG_IRQHandler"
+        },
+        "FPU_IRQn": {
+          "number": 81,
+          "handler": "FPU_IRQHandler"
+        },
+        "UART6_IRQn": {
+          "number": 82,
+          "handler": "UART6_IRQHandler"
+        },
+        "UART7_IRQn": {
+          "number": 83,
+          "handler": "UART7_IRQHandler"
+        },
+        "SPI3_IRQn": {
+          "number": 84,
+          "handler": "SPI3_IRQHandler"
+        },
+        "SPI4_IRQn": {
+          "number": 85,
+          "handler": "SPI4_IRQHandler"
+        },
+        "SPI5_IRQn": {
+          "number": 86,
+          "handler": "SPI5_IRQHandler"
+        },
+        "TLI_IRQn": {
+          "number": 88,
+          "handler": "TLI_IRQHandler"
+        },
+        "TLI_ER_IRQn": {
+          "number": 89,
+          "handler": "TLI_ER_IRQHandler"
+        },
+        "IPA_IRQn": {
+          "number": 90,
+          "handler": "IPA_IRQHandler"
+        }
+      }
+    }
+  ],
+  "inputs": {
+    "Firmware/CMSIS/GD/GD32F4xx/Include/gd32f4xx.h": {
+      "bytes": 28917,
+      "sha256": "db6de53203fa053d6e789ef86908195f84b7664753bdf0aa7ca74f62025573ef"
+    },
+    "Firmware/CMSIS/GD/GD32F4xx/Include/system_gd32f4xx.h": {
+      "bytes": 2740,
+      "sha256": "6077ccbeff029a0058465172607481158b202d5687e2e87a0ed13ff6a9b2633a"
+    },
+    "Firmware/CMSIS/GD/GD32F4xx/Source/GCC/startup_gd32f405_425.S": {
+      "bytes": 19271,
+      "sha256": "c157dc037518343c9e332338f92444ecb396dd6d0a8bafef0a9a256a7332059a"
+    },
+    "Firmware/CMSIS/GD/GD32F4xx/Source/GCC/startup_gd32f407_427.S": {
+      "bytes": 19513,
+      "sha256": "9991cb322317cc8079b992fe08327e6a08381201758ac3afe9f856a587d8dd24"
+    },
+    "Firmware/CMSIS/GD/GD32F4xx/Source/GCC/startup_gd32f450_470.S": {
+      "bytes": 20972,
+      "sha256": "ad26e5ba7b4a8d2ba6a449994eb64dfd5825213732d8a3947148b8e3369c92db"
+    }
+  }
+}

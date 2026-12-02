@@ -1,0 +1,360 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "can",
+      "mode": "classic-irq",
+      "implementation": "can",
+      "static_recipe": {
+        "state_type": "nx_can_controller_t",
+        "declarations": [
+          {
+            "role": "can_lease",
+            "type": "nx_gd_can_lease_t",
+            "const": false
+          },
+          {
+            "role": "can_filters",
+            "type": "nx_can_filter_t",
+            "const": true,
+            "value": {
+              "map": {
+                "source": "selected.constants.can_filters",
+                "limit": 28,
+                "value": {
+                  "record": [
+                    [
+                      "id",
+                      {
+                        "source": "entry.id",
+                        "as": "u32"
+                      }
+                    ],
+                    [
+                      "mask",
+                      {
+                        "source": "entry.mask",
+                        "as": "u32"
+                      }
+                    ],
+                    [
+                      "format",
+                      {
+                        "source": "entry.format",
+                        "as": "symbol",
+                        "values": {
+                          "standard": {
+                            "symbol": "NX_CAN_STANDARD"
+                          },
+                          "extended": {
+                            "symbol": "NX_CAN_EXTENDED"
+                          }
+                        }
+                      }
+                    ],
+                    [
+                      "tag",
+                      {
+                        "source": "entry.tag",
+                        "as": "u32"
+                      }
+                    ],
+                    [
+                      "bank",
+                      {
+                        "source": "entry.bank",
+                        "as": "u32"
+                      }
+                    ],
+                    [
+                      "controller",
+                      {
+                        "source": "entry.controller_index",
+                        "as": "u32"
+                      }
+                    ],
+                    [
+                      "fifo",
+                      {
+                        "source": "entry.fifo",
+                        "as": "u32"
+                      }
+                    ],
+                    [
+                      "match_index",
+                      {
+                        "source": "entry.match_index",
+                        "as": "u32"
+                      }
+                    ],
+                    [
+                      "remote",
+                      {
+                        "source": "entry.remote",
+                        "as": "bool"
+                      }
+                    ],
+                    [
+                      "match_remote",
+                      {
+                        "source": "entry.match_remote",
+                        "as": "bool"
+                      }
+                    ]
+                  ]
+                }
+              }
+            },
+            "enabled": {
+              "source": "selected.constants.can_has_filters",
+              "as": "bool"
+            },
+            "count": {
+              "source": "selected.constants.can_filter_count",
+              "as": "u32"
+            }
+          },
+          {
+            "role": "can_domain",
+            "type": "nx_can_filter_domain_t",
+            "const": false,
+            "value": {
+              "record": [
+                [
+                  "filters",
+                  {
+                    "optional": "selected.constants.can_filters_present",
+                    "value": {
+                      "ref": "can_filters",
+                      "as": "symbol"
+                    },
+                    "default": null
+                  }
+                ],
+                [
+                  "filter_count",
+                  {
+                    "source": "selected.constants.can_filter_count",
+                    "as": "u32"
+                  }
+                ],
+                [
+                  "split",
+                  {
+                    "source": "selected.constants.can_split",
+                    "as": "u32"
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "role": "can_events",
+            "type": "nx_can_event_t",
+            "const": false,
+            "count": {
+              "source": "item.options.event_capacity"
+            }
+          },
+          {
+            "role": "can_config",
+            "type": "nx_gd_can_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "domain",
+                  {
+                    "ref": "can_domain",
+                    "as": "address"
+                  }
+                ],
+                [
+                  "events",
+                  {
+                    "ref": "can_events",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "capacity",
+                  {
+                    "source": "item.options.event_capacity"
+                  }
+                ],
+                [
+                  "timing",
+                  {
+                    "record": [
+                      [
+                        "bitrate",
+                        {
+                          "source": "item.options.bitrate"
+                        }
+                      ],
+                      [
+                        "prescaler",
+                        {
+                          "source": "item.options.timing.prescaler"
+                        }
+                      ],
+                      [
+                        "segment1",
+                        {
+                          "source": "item.options.timing.segment1"
+                        }
+                      ],
+                      [
+                        "segment2",
+                        {
+                          "source": "item.options.timing.segment2"
+                        }
+                      ],
+                      [
+                        "sjw",
+                        {
+                          "source": "item.options.timing.sjw"
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                [
+                  "irq_policy",
+                  {
+                    "record": [
+                      [
+                        "kernel",
+                        {
+                          "source": "selected.kernel_policy",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "external_irq_count",
+                        {
+                          "source": "selected.irq_profile.external_count"
+                        }
+                      ],
+                      [
+                        "priority_bits",
+                        {
+                          "source": "selected.irq_profile.priority_bits"
+                        }
+                      ],
+                      [
+                        "syscall_ceiling",
+                        {
+                          "source": "selected.irq_profile.syscall_priority",
+                          "default": 0
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                [
+                  "drain_timeout_us",
+                  {
+                    "source": "item.options.drain_timeout_us"
+                  }
+                ],
+                [
+                  "poll_limit",
+                  {
+                    "source": "item.options.poll_limit"
+                  }
+                ],
+                [
+                  "index",
+                  {
+                    "source": "selected.constants.controller_index"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ],
+                [
+                  "fifo_order",
+                  {
+                    "source": "item.options.fifo_order"
+                  }
+                ],
+                [
+                  "lease",
+                  {
+                    "ref": "can_lease",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_can_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "can_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_can_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "can_lease",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 4,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_can_controller_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ],
+        "retain_on_failed_init": true,
+        "ops": "nx_classic_can_ops"
+      },
+      "headers": [
+        "gd_classic_can.h"
+      ]
+    }
+  ]
+}

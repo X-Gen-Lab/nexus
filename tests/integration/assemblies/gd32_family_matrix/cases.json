@@ -1,0 +1,2270 @@
+{
+  "schema_version": 1,
+  "scope": "exact-part minimal software platform matrix; no physical qualification",
+  "cases": [
+    {
+      "part": "GD32F403ZKT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP144",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403ZIT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP144",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403ZGT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP144",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403ZET6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP144",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 98304,
+      "linker_sram_bytes": 98304,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403ZCT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP144",
+      "flash_bytes": 262144,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 65536,
+      "linker_sram_bytes": 65536,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403VKT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403VIT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP100",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403VGT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403VET6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP100",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 98304,
+      "linker_sram_bytes": 98304,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403VCT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP100",
+      "flash_bytes": 262144,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 65536,
+      "linker_sram_bytes": 65536,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403VKH6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "BGA100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403VIH6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "BGA100",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403VGH6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "BGA100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403VEH6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "BGA100",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 98304,
+      "linker_sram_bytes": 98304,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403VCH6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "BGA100",
+      "flash_bytes": 262144,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 65536,
+      "linker_sram_bytes": 65536,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403RKT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP64",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403RIT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP64",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403RGT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP64",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403RET6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP64",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 98304,
+      "linker_sram_bytes": 98304,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403RCT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP64",
+      "flash_bytes": 262144,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 65536,
+      "linker_sram_bytes": 65536,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403RCT7",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP64",
+      "flash_bytes": 262144,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403CGT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP48",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403CET6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP48",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 65536,
+      "linker_sram_bytes": 65536,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403CCT6",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP48",
+      "flash_bytes": 262144,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 65536,
+      "linker_sram_bytes": 65536,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F403CCT7",
+      "family": "gd32f403",
+      "device": "gd32f403",
+      "package": "LQFP48",
+      "flash_bytes": 262144,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 131072,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f403.S",
+      "gpio": false,
+      "external_irq_count": 68,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          11,
+          12
+        ],
+        "ordering_pdf_page": 109,
+        "datasheet_sha256": "bd12a8c22b9d842cf9d20f79f1f1e5577f0e344838939ee82b0d063a4dcf4187",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F403xx%20Datasheet_Rev3.5.pdf"
+      }
+    },
+    {
+      "part": "GD32F405ZKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f405",
+      "package": "LQFP144",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "0f919aa115863acae10d813ef087eb803599e1c457c3214a1baaf91e1f6c23a0",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F405xx_Datasheet_Rev2.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F405ZGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f405",
+      "package": "LQFP144",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "0f919aa115863acae10d813ef087eb803599e1c457c3214a1baaf91e1f6c23a0",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F405xx_Datasheet_Rev2.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F405VKH6",
+      "family": "gd32f4xx",
+      "device": "gd32f405",
+      "package": "BGA100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "0f919aa115863acae10d813ef087eb803599e1c457c3214a1baaf91e1f6c23a0",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F405xx_Datasheet_Rev2.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F405VGH6",
+      "family": "gd32f4xx",
+      "device": "gd32f405",
+      "package": "BGA100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "0f919aa115863acae10d813ef087eb803599e1c457c3214a1baaf91e1f6c23a0",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F405xx_Datasheet_Rev2.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F405VKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f405",
+      "package": "LQFP100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "0f919aa115863acae10d813ef087eb803599e1c457c3214a1baaf91e1f6c23a0",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F405xx_Datasheet_Rev2.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F405VGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f405",
+      "package": "LQFP100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "0f919aa115863acae10d813ef087eb803599e1c457c3214a1baaf91e1f6c23a0",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F405xx_Datasheet_Rev2.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F405RKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f405",
+      "package": "LQFP64",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "0f919aa115863acae10d813ef087eb803599e1c457c3214a1baaf91e1f6c23a0",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F405xx_Datasheet_Rev2.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F405RGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f405",
+      "package": "LQFP64",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "0f919aa115863acae10d813ef087eb803599e1c457c3214a1baaf91e1f6c23a0",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F405xx_Datasheet_Rev2.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F405RET6",
+      "family": "gd32f4xx",
+      "device": "gd32f405",
+      "package": "LQFP64",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 108,
+        "datasheet_sha256": "0f919aa115863acae10d813ef087eb803599e1c457c3214a1baaf91e1f6c23a0",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F405xx_Datasheet_Rev2.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F407IKH6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "BGA176",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407IGH6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "BGA176",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407IEH6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "BGA176",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407ZKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "LQFP144",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407ZGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "LQFP144",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407ZET6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "LQFP144",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407VKH6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "BGA100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407VGH6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "BGA100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407VEH6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "BGA100",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407VKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "LQFP100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407VGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "LQFP100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407VET6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "LQFP100",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407RKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "LQFP64",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407RGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "LQFP64",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F407RET6",
+      "family": "gd32f4xx",
+      "device": "gd32f407",
+      "package": "LQFP64",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 196608,
+      "linker_sram_bytes": 131072,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "3637018ceca85653de2013a6851df075967c00a5dfd8b56efa43e2d37570fbfc",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F407xx_Datasheet_Rev3.1.pdf"
+      }
+    },
+    {
+      "part": "GD32F425ZKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f425",
+      "package": "LQFP144",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 106,
+        "datasheet_sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F425xx_Datasheet_Rev1.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F425ZGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f425",
+      "package": "LQFP144",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 106,
+        "datasheet_sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F425xx_Datasheet_Rev1.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F425VKH6",
+      "family": "gd32f4xx",
+      "device": "gd32f425",
+      "package": "BGA100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 106,
+        "datasheet_sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F425xx_Datasheet_Rev1.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F425VGH6",
+      "family": "gd32f4xx",
+      "device": "gd32f425",
+      "package": "BGA100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 106,
+        "datasheet_sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F425xx_Datasheet_Rev1.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F425VKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f425",
+      "package": "LQFP100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 106,
+        "datasheet_sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F425xx_Datasheet_Rev1.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F425VGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f425",
+      "package": "LQFP100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 106,
+        "datasheet_sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F425xx_Datasheet_Rev1.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F425RKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f425",
+      "package": "LQFP64",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 106,
+        "datasheet_sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F425xx_Datasheet_Rev1.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F425RGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f425",
+      "package": "LQFP64",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 106,
+        "datasheet_sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F425xx_Datasheet_Rev1.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F425RGT7",
+      "family": "gd32f4xx",
+      "device": "gd32f425",
+      "package": "LQFP64",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 106,
+        "datasheet_sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F425xx_Datasheet_Rev1.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F425RET6",
+      "family": "gd32f4xx",
+      "device": "gd32f425",
+      "package": "LQFP64",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f405_425.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 106,
+        "datasheet_sha256": "eeafb9d228eb83e6f970c4d1434a309a34f76e8871d67f64d1873d71fca37976",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F425xx_Datasheet_Rev1.9.pdf"
+      }
+    },
+    {
+      "part": "GD32F427IKH6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "BGA176",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427IGH6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "BGA176",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427IEH6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "BGA176",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427ZKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "LQFP144",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427ZGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "LQFP144",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427ZET6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "LQFP144",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427VKH6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "BGA100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427VGH6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "BGA100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427VEH6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "BGA100",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427VKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "LQFP100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427VGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "LQFP100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427VET6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "LQFP100",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427RKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "LQFP64",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427RGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "LQFP64",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F427RET6",
+      "family": "gd32f4xx",
+      "device": "gd32f427",
+      "package": "LQFP64",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f407_427.S",
+      "gpio": true,
+      "external_irq_count": 82,
+      "source_table": {
+        "feature_pdf_pages": [
+          9,
+          10
+        ],
+        "ordering_pdf_page": 132,
+        "datasheet_sha256": "097545e462b47414a24e5dfb007b5a1c9175225cfd94fb6aa4c4bfd7fba043aa",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F427xx_Datasheet_Rev2.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450IKH6",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "BGA176",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450IIH6",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "BGA176",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 524288,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450IGH6",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "BGA176",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450ZKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "LQFP144",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450ZIT6",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "LQFP144",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 524288,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450ZGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "LQFP144",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450ZET6",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "LQFP144",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450VKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "LQFP100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450VIT6",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "LQFP100",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 262144,
+      "sram_bytes": 524288,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450VGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "LQFP100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450VGT7",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "LQFP100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F450VET6",
+      "family": "gd32f4xx",
+      "device": "gd32f450",
+      "package": "LQFP100",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 114,
+        "datasheet_sha256": "0a2a1d3df21ac0336145861b031852d90d721589a7e7c1271c95f90e124b6898",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F450xx_Datasheet_Rev3.0.pdf"
+      }
+    },
+    {
+      "part": "GD32F470IKH6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "BGA176",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 1048576,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470IIH6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "BGA176",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 786432,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470IGH6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "BGA176",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 786432,
+      "sram_bytes": 524288,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470ZKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "LQFP144",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 1048576,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470ZIT6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "LQFP144",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 786432,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470ZGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "LQFP144",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 786432,
+      "sram_bytes": 524288,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470ZGT7",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "LQFP144",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 786432,
+      "sram_bytes": 524288,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470ZET6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "LQFP144",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470VKH6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "BGA100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 1048576,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470VIH6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "BGA100",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 786432,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470VGH6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "BGA100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 786432,
+      "sram_bytes": 524288,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470VGH7",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "BGA100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 786432,
+      "sram_bytes": 524288,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470VKT6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "LQFP100",
+      "flash_bytes": 3145728,
+      "code_flash_bytes": 1048576,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470VIT6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "LQFP100",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 786432,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470VIT7",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "LQFP100",
+      "flash_bytes": 2097152,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 786432,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470VGT6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "LQFP100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 786432,
+      "sram_bytes": 524288,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470VGT7",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "LQFP100",
+      "flash_bytes": 1048576,
+      "code_flash_bytes": 786432,
+      "sram_bytes": 524288,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    },
+    {
+      "part": "GD32F470VET6",
+      "family": "gd32f4xx",
+      "device": "gd32f470",
+      "package": "LQFP100",
+      "flash_bytes": 524288,
+      "code_flash_bytes": 524288,
+      "sram_bytes": 262144,
+      "linker_sram_bytes": 196608,
+      "startup": "startup_gd32f450_470.S",
+      "gpio": true,
+      "external_irq_count": 91,
+      "source_table": {
+        "feature_pdf_pages": [
+          9
+        ],
+        "ordering_pdf_page": 124,
+        "datasheet_sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+        "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf"
+      }
+    }
+  ]
+}

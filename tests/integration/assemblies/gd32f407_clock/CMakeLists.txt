@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.31)
+project(gd407_clock_consumer LANGUAGES C ASM)
+find_package(Nexus CONFIG REQUIRED)
+nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
+nexus_add_firmware(gd407_clock_consumer SOURCES main.c)
+nexus_target_warnings(gd407_clock_consumer STRICT)

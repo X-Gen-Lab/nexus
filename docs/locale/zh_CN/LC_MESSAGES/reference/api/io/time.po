@@ -753,6 +753,29 @@ msgid "SUCCESS or provider error; zero withdraws the event route."
 msgstr "SUCCESS 或 provider 错误；零值撤回 event route。"
 
 #: ../../../../../../docs/reference/api/io/time.md:32
+msgid "Copy one coherent modulo-2^32 sample from an optional RTC counter."
+msgstr "从可选 RTC 计数器复制一个一致的模 2^32 样本。"
+
+#: ../../../../../../docs/reference/api/io/time.md:32
+msgid ""
+"A raw count carries no civil-time, epoch, or tick-frequency promise. A "
+"caller that needs seconds must know the independently commissioned divider "
+"and source. Wrap follows the hardware's 32-bit counter."
+msgstr "原始值没有民用时间、纪元或计数频率的承诺。需要秒单位时，调用方须知道独立置备的分频值和时钟源。回绕遵循硬件的 32 位计数器。"
+
+#: ../../../../../../docs/reference/api/io/time.md:32
+msgid "[in] Same serialized task owner as the retained RTC domain."
+msgstr "[in] 保留 RTC 域使用的同一串行任务所有者。"
+
+#: ../../../../../../docs/reference/api/io/time.md:32
+msgid "[out] Disjoint aligned writable sample, unchanged on failure."
+msgstr "[out] 对齐且互不重叠的可写样本，失败时保持原值。"
+
+#: ../../../../../../docs/reference/api/io/time.md:32
+msgid "SUCCESS, UNSUPPORTED, or exact context/state/provider error."
+msgstr "返回 SUCCESS、UNSUPPORTED，或精确的上下文、状态或提供者错误。"
+
+#: ../../../../../../docs/reference/api/io/time.md:32
 msgid "Read one of the exact provider's backup words, without allocation."
 msgstr "读取精确 provider 的一个 backup word，不分配存储。"
 

@@ -1,0 +1,3408 @@
+{
+  "schema_version": 1,
+  "id": "gd32f403",
+  "variants": {
+    "GD32F403ZKT6": {
+      "package": "LQFP144",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 3145728,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 640
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15",
+        "PF0",
+        "PF1",
+        "PF2",
+        "PF3",
+        "PF4",
+        "PF5",
+        "PF6",
+        "PF7",
+        "PF8",
+        "PF9",
+        "PF10",
+        "PF11",
+        "PF12",
+        "PF13",
+        "PF14",
+        "PF15",
+        "PG0",
+        "PG1",
+        "PG2",
+        "PG3",
+        "PG4",
+        "PG5",
+        "PG6",
+        "PG7",
+        "PG8",
+        "PG9",
+        "PG10",
+        "PG11",
+        "PG12",
+        "PG13",
+        "PG14",
+        "PG15"
+      ]
+    },
+    "GD32F403ZIT6": {
+      "package": "LQFP144",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 2097152,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 384
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15",
+        "PF0",
+        "PF1",
+        "PF2",
+        "PF3",
+        "PF4",
+        "PF5",
+        "PF6",
+        "PF7",
+        "PF8",
+        "PF9",
+        "PF10",
+        "PF11",
+        "PF12",
+        "PF13",
+        "PF14",
+        "PF15",
+        "PG0",
+        "PG1",
+        "PG2",
+        "PG3",
+        "PG4",
+        "PG5",
+        "PG6",
+        "PG7",
+        "PG8",
+        "PG9",
+        "PG10",
+        "PG11",
+        "PG12",
+        "PG13",
+        "PG14",
+        "PG15"
+      ]
+    },
+    "GD32F403ZGT6": {
+      "package": "LQFP144",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 1048576,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15",
+        "PF0",
+        "PF1",
+        "PF2",
+        "PF3",
+        "PF4",
+        "PF5",
+        "PF6",
+        "PF7",
+        "PF8",
+        "PF9",
+        "PF10",
+        "PF11",
+        "PF12",
+        "PF13",
+        "PF14",
+        "PF15",
+        "PG0",
+        "PG1",
+        "PG2",
+        "PG3",
+        "PG4",
+        "PG5",
+        "PG6",
+        "PG7",
+        "PG8",
+        "PG9",
+        "PG10",
+        "PG11",
+        "PG12",
+        "PG13",
+        "PG14",
+        "PG15"
+      ]
+    },
+    "GD32F403ZET6": {
+      "package": "LQFP144",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 524288,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 98304,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15",
+        "PF0",
+        "PF1",
+        "PF2",
+        "PF3",
+        "PF4",
+        "PF5",
+        "PF6",
+        "PF7",
+        "PF8",
+        "PF9",
+        "PF10",
+        "PF11",
+        "PF12",
+        "PF13",
+        "PF14",
+        "PF15",
+        "PG0",
+        "PG1",
+        "PG2",
+        "PG3",
+        "PG4",
+        "PG5",
+        "PG6",
+        "PG7",
+        "PG8",
+        "PG9",
+        "PG10",
+        "PG11",
+        "PG12",
+        "PG13",
+        "PG14",
+        "PG15"
+      ]
+    },
+    "GD32F403ZCT6": {
+      "package": "LQFP144",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 262144,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 65536,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15",
+        "PF0",
+        "PF1",
+        "PF2",
+        "PF3",
+        "PF4",
+        "PF5",
+        "PF6",
+        "PF7",
+        "PF8",
+        "PF9",
+        "PF10",
+        "PF11",
+        "PF12",
+        "PF13",
+        "PF14",
+        "PF15",
+        "PG0",
+        "PG1",
+        "PG2",
+        "PG3",
+        "PG4",
+        "PG5",
+        "PG6",
+        "PG7",
+        "PG8",
+        "PG9",
+        "PG10",
+        "PG11",
+        "PG12",
+        "PG13",
+        "PG14",
+        "PG15"
+      ]
+    },
+    "GD32F403VKT6": {
+      "package": "LQFP100",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 3145728,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 640
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15"
+      ]
+    },
+    "GD32F403VIT6": {
+      "package": "LQFP100",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 2097152,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 384
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15"
+      ]
+    },
+    "GD32F403VGT6": {
+      "package": "LQFP100",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 1048576,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15"
+      ]
+    },
+    "GD32F403VET6": {
+      "package": "LQFP100",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 524288,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 98304,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15"
+      ]
+    },
+    "GD32F403VCT6": {
+      "package": "LQFP100",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 262144,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 65536,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15"
+      ]
+    },
+    "GD32F403VKH6": {
+      "package": "BGA100",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 3145728,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 640
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15"
+      ]
+    },
+    "GD32F403VIH6": {
+      "package": "BGA100",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 2097152,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 384
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15"
+      ]
+    },
+    "GD32F403VGH6": {
+      "package": "BGA100",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 1048576,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15"
+      ]
+    },
+    "GD32F403VEH6": {
+      "package": "BGA100",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 524288,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 98304,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15"
+      ]
+    },
+    "GD32F403VCH6": {
+      "package": "BGA100",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 262144,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 65536,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD0",
+        "PD1",
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PD8",
+        "PD9",
+        "PD10",
+        "PD11",
+        "PD12",
+        "PD13",
+        "PD14",
+        "PD15",
+        "PE0",
+        "PE1",
+        "PE2",
+        "PE3",
+        "PE4",
+        "PE5",
+        "PE6",
+        "PE7",
+        "PE8",
+        "PE9",
+        "PE10",
+        "PE11",
+        "PE12",
+        "PE13",
+        "PE14",
+        "PE15"
+      ]
+    },
+    "GD32F403RKT6": {
+      "package": "LQFP64",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 3145728,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 640
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD2"
+      ]
+    },
+    "GD32F403RIT6": {
+      "package": "LQFP64",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 2097152,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 384
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD2"
+      ]
+    },
+    "GD32F403RGT6": {
+      "package": "LQFP64",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 1048576,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD2"
+      ]
+    },
+    "GD32F403RET6": {
+      "package": "LQFP64",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 524288,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 98304,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD2"
+      ]
+    },
+    "GD32F403RCT6": {
+      "package": "LQFP64",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 262144,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 65536,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD2"
+      ]
+    },
+    "GD32F403RCT7": {
+      "package": "LQFP64",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 262144,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC0",
+        "PC1",
+        "PC2",
+        "PC3",
+        "PC4",
+        "PC5",
+        "PC6",
+        "PC7",
+        "PC8",
+        "PC9",
+        "PC10",
+        "PC11",
+        "PC12",
+        "PC13",
+        "PC14",
+        "PC15",
+        "PD2"
+      ]
+    },
+    "GD32F403CGT6": {
+      "package": "LQFP48",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 1048576,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          },
+          {
+            "offset": 524288,
+            "erase_bytes": 4096,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC13",
+        "PC14",
+        "PC15"
+      ]
+    },
+    "GD32F403CET6": {
+      "package": "LQFP48",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 524288,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 256
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 65536,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC13",
+        "PC14",
+        "PC15"
+      ]
+    },
+    "GD32F403CCT6": {
+      "package": "LQFP48",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 262144,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 65536,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC13",
+        "PC14",
+        "PC15"
+      ]
+    },
+    "GD32F403CCT7": {
+      "package": "LQFP48",
+      "device": "gd32f403",
+      "flash": {
+        "origin": 134217728,
+        "size": 262144,
+        "code_bytes": 262144,
+        "erase_spans": [
+          {
+            "offset": 0,
+            "erase_bytes": 2048,
+            "count": 128
+          }
+        ]
+      },
+      "memory": [
+        {
+          "id": "sram",
+          "origin": 536870912,
+          "size": 131072,
+          "dma": true,
+          "linker": true
+        }
+      ],
+      "pins": [
+        "PA0",
+        "PA1",
+        "PA2",
+        "PA3",
+        "PA4",
+        "PA5",
+        "PA6",
+        "PA7",
+        "PA8",
+        "PA9",
+        "PA10",
+        "PA11",
+        "PA12",
+        "PA13",
+        "PA14",
+        "PA15",
+        "PB0",
+        "PB1",
+        "PB2",
+        "PB3",
+        "PB4",
+        "PB5",
+        "PB6",
+        "PB7",
+        "PB8",
+        "PB9",
+        "PB10",
+        "PB11",
+        "PB12",
+        "PB13",
+        "PB14",
+        "PB15",
+        "PC13",
+        "PC14",
+        "PC15"
+      ]
+    }
+  },
+  "cpu": {
+    "arch": "cortex-m4",
+    "fpu": "fpv4-sp-d16",
+    "float_abi": "hard",
+    "dsp": true,
+    "dwt_cyccnt": true,
+    "mpu_version": 7,
+    "mpu_regions": 8,
+    "icache_line_bytes": 0,
+    "dcache_line_bytes": 0,
+    "security": "single",
+    "sau": false,
+    "mve": "none"
+  },
+  "clock_profiles": {
+    "irc8": {
+      "source": "hsi",
+      "input_hz": 8000000,
+      "core_hz": 8000000,
+      "apb1_hz": 8000000,
+      "apb2_hz": 8000000
+    },
+    "hxtal25-pll168": {
+      "source": "hse",
+      "input_hz": 25000000,
+      "hse_bypass": false,
+      "core_hz": 168000000,
+      "apb1_hz": 84000000,
+      "apb2_hz": 168000000,
+      "apb1_timer_hz": 168000000,
+      "apb2_timer_hz": 168000000,
+      "flash_wait_states": 0
+    }
+  },
+  "device_profiles": {
+    "gd32f403": {
+      "controller_groups": [
+        "peripherals"
+      ],
+      "clock_policy": "irc8",
+      "part_prefix": "GD32F403"
+    }
+  },
+  "controller_groups": {
+    "peripherals": {
+      "controllers": {
+        "CAN0": {
+          "kind": "can",
+          "irq": [
+            "CAN0_TX_IRQn",
+            "CAN0_RX0_IRQn",
+            "CAN0_RX1_IRQn",
+            "CAN0_EWMC_IRQn"
+          ],
+          "irq_numbers": [
+            19,
+            20,
+            21,
+            22
+          ],
+          "irq_sources": {
+            "tx": "CAN0_TX_IRQn",
+            "rx0": "CAN0_RX0_IRQn",
+            "rx1": "CAN0_RX1_IRQn",
+            "error": "CAN0_EWMC_IRQn"
+          },
+          "pins": [],
+          "clock_domain": "apb1"
+        },
+        "GPIOF": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PF0",
+            "PF1",
+            "PF2",
+            "PF3",
+            "PF4",
+            "PF5",
+            "PF6",
+            "PF7",
+            "PF8",
+            "PF9",
+            "PF10",
+            "PF11",
+            "PF12",
+            "PF13",
+            "PF14",
+            "PF15"
+          ]
+        },
+        "RTC": {
+          "kind": "rtc",
+          "pins": [],
+          "irq": []
+        },
+        "CRC": {
+          "kind": "crc",
+          "pins": [],
+          "irq": []
+        },
+        "USART0": {
+          "kind": "uart",
+          "irq": [
+            "USART0"
+          ],
+          "irq_numbers": [
+            37
+          ],
+          "pins": [
+            "PA9",
+            "PA10"
+          ],
+          "clock_domain": "apb2"
+        },
+        "FMC": {
+          "kind": "flash",
+          "pins": [],
+          "irq": []
+        },
+        "I2C0": {
+          "kind": "i2c",
+          "irq": [],
+          "pins": [
+            "PB6",
+            "PB7",
+            "PB5"
+          ],
+          "max_hz": 100000,
+          "clock_hz": 8000000
+        },
+        "ADC0": {
+          "kind": "adc",
+          "irq": [],
+          "pins": [
+            "PC0"
+          ],
+          "clock_domain": "apb2"
+        },
+        "I2S1": {
+          "kind": "audio",
+          "irq": [
+            "SPI1_IRQn"
+          ],
+          "pins": [
+            "PB12",
+            "PB13",
+            "PB15"
+          ],
+          "clock_domain": "core",
+          "resources": [
+            "controller:SPI1"
+          ]
+        },
+        "GPIOA": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PA0",
+            "PA1",
+            "PA2",
+            "PA3",
+            "PA4",
+            "PA5",
+            "PA6",
+            "PA7",
+            "PA8",
+            "PA9",
+            "PA10",
+            "PA11",
+            "PA12",
+            "PA13",
+            "PA14",
+            "PA15"
+          ]
+        },
+        "GPIOB": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PB0",
+            "PB1",
+            "PB2",
+            "PB3",
+            "PB4",
+            "PB5",
+            "PB6",
+            "PB7",
+            "PB8",
+            "PB9",
+            "PB10",
+            "PB11",
+            "PB12",
+            "PB13",
+            "PB14",
+            "PB15"
+          ]
+        },
+        "GPIOC": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PC0",
+            "PC1",
+            "PC2",
+            "PC3",
+            "PC4",
+            "PC5",
+            "PC6",
+            "PC7",
+            "PC8",
+            "PC9",
+            "PC10",
+            "PC11",
+            "PC12",
+            "PC13",
+            "PC14",
+            "PC15"
+          ]
+        },
+        "GPIOD": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PD0",
+            "PD1",
+            "PD2",
+            "PD3",
+            "PD4",
+            "PD5",
+            "PD6",
+            "PD7",
+            "PD8",
+            "PD9",
+            "PD10",
+            "PD11",
+            "PD12",
+            "PD13",
+            "PD14",
+            "PD15"
+          ]
+        },
+        "GPIOE": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PE0",
+            "PE1",
+            "PE2",
+            "PE3",
+            "PE4",
+            "PE5",
+            "PE6",
+            "PE7",
+            "PE8",
+            "PE9",
+            "PE10",
+            "PE11",
+            "PE12",
+            "PE13",
+            "PE14",
+            "PE15"
+          ]
+        },
+        "GPIOG": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PG0",
+            "PG1",
+            "PG2",
+            "PG3",
+            "PG4",
+            "PG5",
+            "PG6",
+            "PG7",
+            "PG8",
+            "PG9",
+            "PG10",
+            "PG11",
+            "PG12",
+            "PG13",
+            "PG14",
+            "PG15"
+          ]
+        },
+        "EXTI0": {
+          "kind": "exti",
+          "irq": [
+            "EXTI0_IRQn"
+          ],
+          "irq_numbers": [
+            6
+          ],
+          "pins": [
+            "PA0",
+            "PB0",
+            "PC0",
+            "PD0",
+            "PE0",
+            "PF0",
+            "PG0"
+          ],
+          "resources": [
+            "exti:line:0"
+          ]
+        },
+        "EXTI1": {
+          "kind": "exti",
+          "irq": [
+            "EXTI1_IRQn"
+          ],
+          "irq_numbers": [
+            7
+          ],
+          "pins": [
+            "PA1",
+            "PB1",
+            "PC1",
+            "PD1",
+            "PE1",
+            "PF1",
+            "PG1"
+          ],
+          "resources": [
+            "exti:line:1"
+          ]
+        },
+        "EXTI2": {
+          "kind": "exti",
+          "irq": [
+            "EXTI2_IRQn"
+          ],
+          "irq_numbers": [
+            8
+          ],
+          "pins": [
+            "PA2",
+            "PB2",
+            "PC2",
+            "PD2",
+            "PE2",
+            "PF2",
+            "PG2"
+          ],
+          "resources": [
+            "exti:line:2"
+          ]
+        },
+        "EXTI3": {
+          "kind": "exti",
+          "irq": [
+            "EXTI3_IRQn"
+          ],
+          "irq_numbers": [
+            9
+          ],
+          "pins": [
+            "PA3",
+            "PB3",
+            "PC3",
+            "PD3",
+            "PE3",
+            "PF3",
+            "PG3"
+          ],
+          "resources": [
+            "exti:line:3"
+          ]
+        },
+        "EXTI4": {
+          "kind": "exti",
+          "irq": [
+            "EXTI4_IRQn"
+          ],
+          "irq_numbers": [
+            10
+          ],
+          "pins": [
+            "PA4",
+            "PB4",
+            "PC4",
+            "PD4",
+            "PE4",
+            "PF4",
+            "PG4"
+          ],
+          "resources": [
+            "exti:line:4"
+          ]
+        },
+        "EXTI5": {
+          "kind": "exti",
+          "irq": [
+            "EXTI5_9_IRQn"
+          ],
+          "irq_numbers": [
+            23
+          ],
+          "pins": [
+            "PA5",
+            "PB5",
+            "PC5",
+            "PD5",
+            "PE5",
+            "PF5",
+            "PG5"
+          ],
+          "resources": [
+            "exti:line:5"
+          ]
+        },
+        "EXTI6": {
+          "kind": "exti",
+          "irq": [
+            "EXTI5_9_IRQn"
+          ],
+          "irq_numbers": [
+            23
+          ],
+          "pins": [
+            "PA6",
+            "PB6",
+            "PC6",
+            "PD6",
+            "PE6",
+            "PF6",
+            "PG6"
+          ],
+          "resources": [
+            "exti:line:6"
+          ]
+        },
+        "EXTI7": {
+          "kind": "exti",
+          "irq": [
+            "EXTI5_9_IRQn"
+          ],
+          "irq_numbers": [
+            23
+          ],
+          "pins": [
+            "PA7",
+            "PB7",
+            "PC7",
+            "PD7",
+            "PE7",
+            "PF7",
+            "PG7"
+          ],
+          "resources": [
+            "exti:line:7"
+          ]
+        },
+        "EXTI8": {
+          "kind": "exti",
+          "irq": [
+            "EXTI5_9_IRQn"
+          ],
+          "irq_numbers": [
+            23
+          ],
+          "pins": [
+            "PA8",
+            "PB8",
+            "PC8",
+            "PD8",
+            "PE8",
+            "PF8",
+            "PG8"
+          ],
+          "resources": [
+            "exti:line:8"
+          ]
+        },
+        "EXTI9": {
+          "kind": "exti",
+          "irq": [
+            "EXTI5_9_IRQn"
+          ],
+          "irq_numbers": [
+            23
+          ],
+          "pins": [
+            "PA9",
+            "PB9",
+            "PC9",
+            "PD9",
+            "PE9",
+            "PF9",
+            "PG9"
+          ],
+          "resources": [
+            "exti:line:9"
+          ]
+        },
+        "EXTI10": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA10",
+            "PB10",
+            "PC10",
+            "PD10",
+            "PE10",
+            "PF10",
+            "PG10"
+          ],
+          "resources": [
+            "exti:line:10"
+          ]
+        },
+        "EXTI11": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA11",
+            "PB11",
+            "PC11",
+            "PD11",
+            "PE11",
+            "PF11",
+            "PG11"
+          ],
+          "resources": [
+            "exti:line:11"
+          ]
+        },
+        "EXTI12": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA12",
+            "PB12",
+            "PC12",
+            "PD12",
+            "PE12",
+            "PF12",
+            "PG12"
+          ],
+          "resources": [
+            "exti:line:12"
+          ]
+        },
+        "EXTI13": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA13",
+            "PB13",
+            "PC13",
+            "PD13",
+            "PE13",
+            "PF13",
+            "PG13"
+          ],
+          "resources": [
+            "exti:line:13"
+          ]
+        },
+        "EXTI14": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA14",
+            "PB14",
+            "PC14",
+            "PD14",
+            "PE14",
+            "PF14",
+            "PG14"
+          ],
+          "resources": [
+            "exti:line:14"
+          ]
+        },
+        "EXTI15": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA15",
+            "PB15",
+            "PC15",
+            "PD15",
+            "PE15",
+            "PF15",
+            "PG15"
+          ],
+          "resources": [
+            "exti:line:15"
+          ]
+        },
+        "SPI0": {
+          "kind": "spi",
+          "irq": [],
+          "pins": [
+            "PA5",
+            "PA7",
+            "PA6",
+            "PA2",
+            "PA3",
+            "PA4"
+          ],
+          "max_hz": 4000000,
+          "clock_hz": 8000000,
+          "clock_domain": "apb2"
+        },
+        "WWDGT": {
+          "kind": "watchdog",
+          "irq": [
+            "WWDGT"
+          ],
+          "irq_numbers": [
+            0
+          ],
+          "pins": []
+        },
+        "SPI1": {
+          "kind": "spi",
+          "irq": [],
+          "pins": [
+            "PB13",
+            "PB14",
+            "PB15"
+          ],
+          "max_hz": 4000000,
+          "clock_hz": 8000000,
+          "clock_domain": "apb1"
+        },
+        "FWDGT": {
+          "kind": "watchdog",
+          "irq": [],
+          "pins": []
+        }
+      },
+      "modes": {
+        "CAN0": {
+          "modes": [
+            "classic-irq"
+          ]
+        },
+        "GPIOF": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "RTC": {
+          "modes": [
+            "backup-adopt",
+            "backup-adopt-counter"
+          ]
+        },
+        "CRC": {
+          "modes": [
+            "crc32-words"
+          ]
+        },
+        "USART0": {
+          "modes": [
+            "irq-byte-event"
+          ]
+        },
+        "FMC": {
+          "modes": [
+            "read-only",
+            "poll-word"
+          ]
+        },
+        "I2C0": {
+          "modes": [
+            "poll-messages",
+            "smbus-host-poll"
+          ]
+        },
+        "ADC0": {
+          "modes": [
+            "single-shot"
+          ]
+        },
+        "I2S1": {
+          "modes": [
+            "master-tx-blocks"
+          ]
+        },
+        "GPIOA": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOB": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOC": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOD": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOE": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOG": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "EXTI0": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI1": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI2": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI3": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI4": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI5": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI6": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI7": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI8": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI9": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI10": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI11": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI12": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI13": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI14": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI15": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "SPI0": {
+          "modes": [
+            "multiline-poll",
+            "short-poll"
+          ]
+        },
+        "WWDGT": {
+          "modes": [
+            "window",
+            "window-early-warning"
+          ]
+        },
+        "SPI1": {
+          "modes": [
+            "short-poll"
+          ]
+        },
+        "FWDGT": {
+          "modes": [
+            "independent"
+          ]
+        }
+      }
+    }
+  },
+  "source_lock": "vendors/gigadevice/gd32f403/source.lock.json",
+  "reserved_resources": [
+    "timer:TIMER1",
+    "irq:TIMER1_IRQn"
+  ],
+  "can_domain": {
+    "primary": "CAN0",
+    "controllers": [
+      "CAN0"
+    ],
+    "filter_banks": 28
+  }
+}

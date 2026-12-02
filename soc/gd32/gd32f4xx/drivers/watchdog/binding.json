@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "watchdog",
+      "mode": "independent",
+      "implementation": "watchdog",
+      "headers": [
+        "drivers/watchdog/watchdog.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd32_watchdog_state_t",
+        "ops": "nx_gd32_watchdog_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_watchdog_initialize",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_watchdog_stop",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

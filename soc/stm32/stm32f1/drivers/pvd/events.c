@@ -103,7 +103,7 @@ void nx_stm32f1_pvd_events_irq(nx_stm32f1_pvd_events_t* state) {
         return;
     NX_STM32F1_WRITE(&EXTI->PR, PVD_LINE);
     const nx_stm32f1_pvd_events_config_t* config = state->config;
-    if (!nx_stm32f1_exti_ring_can_push(&state->ring, config->capacity))
+    if (!nx_exti_ring_can_push(&state->ring, config->capacity))
         return;
     bool below;
     if (!nx_stm32f1_system_live() ||
@@ -114,8 +114,7 @@ void nx_stm32f1_pvd_events_irq(nx_stm32f1_pvd_events_t* state) {
     nx_exti_edge_t edge = config->edge;
     if (edge == NX_EXTI_BOTH)
         edge = below ? NX_EXTI_RISING : NX_EXTI_FALLING;
-    nx_stm32f1_exti_ring_push(&state->ring, config->storage, config->capacity,
-                              edge);
+    nx_exti_ring_push(&state->ring, config->storage, config->capacity, edge);
 }
 
 static bool independent(const nx_stm32f1_pvd_events_t* state, const void* data,
@@ -142,9 +141,8 @@ static nx_result_t read_events(void* context, nx_exti_event_t* events,
         nx_io_dispatch_overlap(events, capacity * sizeof(*events), count,
                                sizeof(*count)))
         return NX_ERROR_INVALID;
-    return nx_stm32f1_exti_ring_read(&state->ring, state->config->storage,
-                                     state->config->capacity, events, capacity,
-                                     count);
+    return nx_exti_ring_read(&state->ring, state->config->storage,
+                             state->config->capacity, events, capacity, count);
 }
 
 static nx_result_t level(const void* context, bool* below) {

@@ -453,9 +453,25 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
                 catalog = parse_json(raw)
                 vendor_device_catalog(catalog)
                 supplier = catalog["sdk"]
-                selected_id = dict(package.dependencies).get(supplier["dependency"])
-                if selected_id is None or dependency(selected_id).path != supplier["directory"]:
-                    raise SDKError("Device catalog supplier differs from its package")
+                aliases = dict(package.dependencies)
+                if "source_lock_sha256" in supplier:
+                    lock = supplier["directory"] + "/source.lock.json"
+                    core = aliases.get(supplier["core_dependency"])
+                    if (package.import_lock != lock or core is None or
+                            dependency(core).path != supplier["core_directory"]):
+                        raise SDKError("Device catalog archive differs from its package")
+                    _, lock_receipt = stable_file(root, lock)
+                    if lock_receipt[0] != supplier["source_lock_sha256"]:
+                        raise SDKError("Device catalog source lock digest differs")
+                    inputs[lock] = lock_receipt
+                    if entries is not None:
+                        pin = entries.get(supplier["core_directory"])
+                        if pin != ("160000", "commit", supplier["core_commit"]):
+                            raise SDKError("Device catalog Core commit differs from its gitlink")
+                else:
+                    selected_id = aliases.get(supplier["dependency"])
+                    if selected_id is None or dependency(selected_id).path != supplier["directory"]:
+                        raise SDKError("Device catalog supplier differs from its package")
                 for relative, expected in catalog["inputs"].items():
                     member = supplier["directory"] + "/" + relative
                     if device_inputs.setdefault(member, expected["sha256"]) != expected["sha256"]:

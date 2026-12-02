@@ -62,6 +62,14 @@ manifest、SoC、route、binding 主文件和每个 `binding_files` 都经同一
 和私有硬件投影不得绕过该快照重新打开文件并产生第二份决策。事实按 manifest 的
 逻辑键读取，不要求文件必须叫 `soc.json` 或 `routes.json`。
 
+路线文件可选 `gpio_pads`，其中 `modes` 声明已审的 input/output 方向，
+`pinmux` 给出该包的普通 GPIO 选择器，`source` 记录证据。每个 `exclude` 项含
+`pins`、`reason` 和可选的精确设备目录 `devices`。解析器只对当前订货号已焊出、
+有坐标且属于该 GPIO 控制器的引脚产生 `pad-<小写引脚名>`。方向取声明与控制器
+模式的交集。生成路线使用显式路线相同的校验、板级预留、占用与查询路径。可选 `interrupt_lines`
+按中断线编号列出 EXTI 控制器；只有该控制器授权的 pad 才生成 `exti-<小写引脚名>`
+边沿路线，同样受封装、电气排除和板级占用约束。
+
 F4 的 `facts.soc` 保留身份、CPU、精确型号、device profile、封装／内存与供应依赖
 身份；可选
 `facts.controllers` 独占 `controller_groups`／`can_domain`，可选 `facts.clocks`

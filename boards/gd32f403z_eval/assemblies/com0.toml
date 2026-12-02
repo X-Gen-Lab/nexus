@@ -1,0 +1,27 @@
+schema = 2
+board = "gd32f403z_eval"
+backend = "baremetal"
+clock = "irc8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 65536
+static_ram_limit_bytes = 16384
+
+[hardware]
+jp5_jp6 = "com0-rs232"
+
+[uart.console]
+binding = "console"
+mode = "irq-byte-event"
+baud = 115200
+
+[uart.console.rx]
+format = "events"
+capacity = 64
+
+[uart.console.irq]
+priority = 5
+calls_os = false

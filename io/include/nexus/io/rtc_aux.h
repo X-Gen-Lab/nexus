@@ -149,6 +149,7 @@ typedef struct nx_rtc_aux_ops {
     nx_result_t (*standby_commit)(void*, nx_rtc_standby_t*);
     nx_result_t (*standby_restore)(void*, nx_rtc_standby_t*);
     nx_result_t (*periodic_wakeup)(void*, uint64_t, uint32_t, nx_rtc_period_t*);
+    nx_result_t (*counter_read)(void*, uint32_t*);
 } nx_rtc_aux_ops_t;
 /** \brief Configure/disable Alarm B; no retained caller pointer or request.
  * \param[in] port: Same serialized privileged unmasked RTC task owner.
@@ -210,6 +211,16 @@ nx_result_t nx_rtc_port_calibrate(const nx_rtc_port_t* port,
  *       delivery. Core time may stop in STOP; caller owns clock reconciliation.
  */
 nx_result_t nx_rtc_port_wake_route(const nx_rtc_port_t* port, uint32_t events);
+/** \brief Copy one coherent modulo-2^32 sample from an optional RTC counter.
+ * \param[in] port: Same serialized task owner as the retained RTC domain.
+ * \param[out] ticks: Disjoint aligned writable sample, unchanged on failure.
+ * \return SUCCESS, UNSUPPORTED, or exact context/state/provider error.
+ * \note A raw count carries no civil-time, epoch, or tick-frequency promise.
+ * A caller that needs seconds must know the independently commissioned
+ * divider and source. Wrap follows the hardware's 32-bit counter.
+ */
+nx_result_t nx_rtc_port_counter_read(const nx_rtc_port_t* port,
+                                     uint32_t* ticks);
 /** \brief Read one of the exact provider's backup words, without allocation.
  * \param[in] port: Serialized RTC task owner.
  * \param[in] index: Hardware word index; F407 has 20 words.

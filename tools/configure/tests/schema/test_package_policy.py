@@ -52,6 +52,25 @@ class PackagePolicyTests(unittest.TestCase):
             selected.validate_selection("f103-medium", "flash", {"maintenance": True},
                                         part="STM32F103C8T6")
 
+    def test_mode_scope_narrows_exclusion_without_changing_unscoped_rules(self):
+        author = ["sdio-poll"]
+        selected = self.policy(mode_exclusions=[{
+            "device": "part", "kind": "block", "option": "protocol",
+            "equals": "sdio", "modes": author, "message": "memory profile only"}])
+        selected.validate_selection("part", "block", {"mode": "sdio-cmd52-poll", "protocol": "sdio"})
+        with self.assertRaisesRegex(ValueError, "memory profile"):
+            selected.validate_selection("part", "block", {"mode": "sdio-poll", "protocol": "sdio"})
+        author.clear()
+        self.assertEqual(selected.exclusions[0].modes, ("sdio-poll",))
+        with self.assertRaisesRegex(ValueError, "memory profile"):
+            selected.validate_selection("part", "block", {"mode": "sdio-poll", "protocol": "sdio"})
+
+    def test_mode_scope_rejects_empty_duplicate_unknown_or_wrong_kind_modes(self):
+        for modes in [[], "sdio-poll", ["sdio-poll", "sdio-poll"], ["not-implemented"], ["irq-byte-event"], [False]]:
+            with self.subTest(modes=modes), self.assertRaises(ValueError):
+                self.policy(mode_exclusions=[{"device": "part", "kind": "block", "option": "protocol",
+                    "equals": "sdio", "modes": modes, "message": "scope"}])
+
     def test_timebase_generates_only_restricted_symbols(self):
         selected = self.policy()
         lines = selected.header_lines("NEXUS_STM32")

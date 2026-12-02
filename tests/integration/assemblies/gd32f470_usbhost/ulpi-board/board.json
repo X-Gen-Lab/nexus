@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-usbhost-ulpi",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F470 DS Rev2.3 / GD32F4xx UM Rev3.5 / F47x errata Rev1.7 §2.3.2",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "host",
+      "controller": "USBHS",
+      "route": "usbhs-ulpi-abc-host",
+      "requires": {
+        "usb_power": "current-limited-5v-pd0-pd1-pd2"
+      }
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14",
+    "PD0",
+    "PD1",
+    "PD2"
+  ],
+  "unknowns": [
+    "Dedicated software circuit only. An externally reverse-protected 5 V switch has PD0 active-high enable with external pulldown, PD1 active-low overcurrent with external pullup, and PD2 active-high post-switch VBUS-present. External ULPI reference, when selected, is 60 MHz. No physical board observed."
+  ],
+  "provenance": [],
+  "hardware_options": {
+    "usb_power": [
+      "unknown",
+      "current-limited-5v-pd0-pd1-pd2"
+    ]
+  }
+}

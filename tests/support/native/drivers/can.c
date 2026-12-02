@@ -40,12 +40,15 @@ void nx_native_can_write(uintptr_t base, unsigned offset, uint32_t value) {
     if (offset == 0U) {
         model->registers[0] = value;
         if ((value & 1U) != 0U && !model->hold_enter) {
+            if ((model->registers[1] & 1U) == 0U)
+                ++model->init_entries;
             model->registers[1] |= 1U;
         } else if ((value & 1U) == 0U && !model->hold_exit) {
             model->registers[1] &= ~1U;
-            /* Leaving acknowledged init models controller-local bus-off reset.
-             */
-            model->registers[0x18U / 4U] &= ~4U;
+            /* Recovery may still await the real 128 x 11 recessive-bit
+             * sequence after mode acknowledgments have completed. */
+            if (!model->hold_bus_off_recovery)
+                model->registers[0x18U / 4U] &= ~4U;
         }
     } else if (offset == 4U) {
         model->registers[1] &= ~(value & 0x1CU);

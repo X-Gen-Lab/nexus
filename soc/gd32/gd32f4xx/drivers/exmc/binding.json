@@ -1,0 +1,1391 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "external_bus",
+      "mode": "async16",
+      "controllers": [
+        "EXMC"
+      ],
+      "implementation": "exmc",
+      "headers": [
+        "drivers/exmc/exmc.h"
+      ],
+      "profiles": {
+        "runtime": {
+          "state_type": "nx_gd_exmc_t",
+          "ops": "nx_gd_exmc_ops",
+          "declarations": [
+            {
+              "role": "exmc_pins",
+              "type": "nx_gd_exmc_pin_t",
+              "const": true,
+              "count": {
+                "length": "selected.constants.external_bus.pins",
+                "limit": 64
+              },
+              "value": {
+                "map": {
+                  "source": "selected.constants.external_bus.pins",
+                  "limit": 64,
+                  "value": {
+                    "record": [
+                      [
+                        "registers",
+                        {
+                          "source": "entry.pad.registers",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "pin",
+                        {
+                          "source": "entry.pad.number"
+                        }
+                      ]
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "role": "exmc_config",
+              "type": "nx_gd_exmc_config_t",
+              "const": true,
+              "value": {
+                "record": [
+                  [
+                    "pins",
+                    {
+                      "ref": "exmc_pins",
+                      "as": "symbol"
+                    }
+                  ],
+                  [
+                    "pin_count",
+                    {
+                      "length": "selected.constants.external_bus.pins",
+                      "limit": 64
+                    }
+                  ],
+                  [
+                    "address",
+                    {
+                      "source": "selected_children.0.options.address"
+                    }
+                  ],
+                  [
+                    "bytes",
+                    {
+                      "source": "selected_children.0.options.bytes"
+                    }
+                  ],
+                  [
+                    "timing",
+                    {
+                      "record": [
+                        [
+                          "address_setup",
+                          {
+                            "source": "selected_children.0.options.read_timing.address_setup"
+                          }
+                        ],
+                        [
+                          "address_hold",
+                          {
+                            "source": "selected_children.0.options.read_timing.address_hold"
+                          }
+                        ],
+                        [
+                          "data_setup",
+                          {
+                            "source": "selected_children.0.options.read_timing.data_setup"
+                          }
+                        ],
+                        [
+                          "bus_turn",
+                          {
+                            "source": "selected_children.0.options.read_timing.bus_turn"
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                ]
+              }
+            }
+          ],
+          "child_groups": {
+            "limit": 1,
+            "bindings": "selected.constants.external_bus.endpoints",
+            "cases": {
+              "memory_window-endpoint": {
+                "parents": {
+                  "parent_port": "port"
+                },
+                "calls": {
+                  "prepare": [],
+                  "close": []
+                },
+                "face": {
+                  "type": "nx_memory_window_port_t",
+                  "ops": "nx_gd_exmc_window_ops",
+                  "context": {
+                    "ref": "parent_port",
+                    "as": "address"
+                  }
+                },
+                "declarations": []
+              }
+            }
+          },
+          "calls": {
+            "prepare": {
+              "function": "nx_gd_exmc_prepare",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "exmc_config",
+                  "as": "address"
+                }
+              ]
+            },
+            "close": [
+              {
+                "function": "nx_gd_exmc_stop",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ]
+          },
+          "retain_on_failed_init": true,
+          "pre_c_effects": false
+        }
+      },
+      "io_domains": [
+        "external_bus"
+      ]
+    },
+    {
+      "kind": "external_bus",
+      "mode": "sdram-controller",
+      "controllers": [
+        "EXMC_SDRAM"
+      ],
+      "implementation": "sdram",
+      "headers": [
+        "drivers/exmc/sdram.h"
+      ],
+      "profiles": {
+        "cpu-window": {
+          "state_type": "nx_gd_sdram_t",
+          "ops": "nx_gd_sdram_ops",
+          "declarations": [
+            {
+              "role": "exmc_pins",
+              "type": "nx_gd_exmc_pin_t",
+              "const": true,
+              "count": {
+                "length": "selected.pads",
+                "limit": 64
+              },
+              "value": {
+                "map": {
+                  "source": "selected.pads",
+                  "limit": 64,
+                  "value": {
+                    "record": [
+                      [
+                        "registers",
+                        {
+                          "source": "entry.registers",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "pin",
+                        {
+                          "source": "entry.number"
+                        }
+                      ]
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "role": "sdram_config",
+              "type": "nx_gd_sdram_config_t",
+              "const": true,
+              "value": {
+                "record": [
+                  [
+                    "pins",
+                    {
+                      "ref": "exmc_pins",
+                      "as": "symbol"
+                    }
+                  ],
+                  [
+                    "pin_count",
+                    {
+                      "length": "selected.pads",
+                      "limit": 64
+                    }
+                  ],
+                  [
+                    "address",
+                    {
+                      "source": "selected_children.0.options.address"
+                    }
+                  ],
+                  [
+                    "bytes",
+                    {
+                      "source": "selected_children.0.options.parameters.bytes"
+                    }
+                  ]
+                ]
+              }
+            }
+          ],
+          "calls": {
+            "prepare": {
+              "function": "nx_gd_sdram_prepare",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "sdram_config",
+                  "as": "address"
+                }
+              ]
+            },
+            "close": [
+              {
+                "function": "nx_gd_sdram_stop",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ]
+          },
+          "retain_on_failed_init": true,
+          "endpoint_faces": {
+            "limit": 1,
+            "cases": {
+              "memory_window-endpoint": {
+                "type": "nx_memory_window_port_t",
+                "ops": "nx_gd_sdram_window_ops",
+                "context": {
+                  "ref": "parent_port",
+                  "as": "address"
+                },
+                "parents": {
+                  "parent_port": "port"
+                }
+              }
+            }
+          }
+        },
+        "cpu-graphics-exclusive": {
+          "state_type": "nx_gd_sdram_t",
+          "ops": "nx_gd_sdram_ops",
+          "declarations": [
+            {
+              "role": "exmc_pins",
+              "type": "nx_gd_exmc_pin_t",
+              "const": true,
+              "count": {
+                "length": "selected.pads",
+                "limit": 64
+              },
+              "value": {
+                "map": {
+                  "source": "selected.pads",
+                  "limit": 64,
+                  "value": {
+                    "record": [
+                      [
+                        "registers",
+                        {
+                          "source": "entry.registers",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "pin",
+                        {
+                          "source": "entry.number"
+                        }
+                      ]
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "role": "sdram_config",
+              "type": "nx_gd_sdram_config_t",
+              "const": true,
+              "value": {
+                "record": [
+                  [
+                    "pins",
+                    {
+                      "ref": "exmc_pins",
+                      "as": "symbol"
+                    }
+                  ],
+                  [
+                    "pin_count",
+                    {
+                      "length": "selected.pads",
+                      "limit": 64
+                    }
+                  ],
+                  [
+                    "address",
+                    {
+                      "source": "selected_children.0.options.address"
+                    }
+                  ],
+                  [
+                    "bytes",
+                    {
+                      "source": "selected_children.0.options.parameters.bytes"
+                    }
+                  ],
+                  [
+                    "shared_graphics",
+                    true
+                  ]
+                ]
+              }
+            },
+            {
+              "role": "sdram_graphics",
+              "type": "nx_gd_sdram_graphics_t",
+              "const": false,
+              "value": {
+                "record": [
+                  [
+                    "owner",
+                    {
+                      "ref": "port",
+                      "as": "address"
+                    }
+                  ]
+                ]
+              }
+            }
+          ],
+          "calls": {
+            "prepare": {
+              "function": "nx_gd_sdram_prepare",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "sdram_config",
+                  "as": "address"
+                }
+              ]
+            },
+            "close": [
+              {
+                "function": "nx_gd_sdram_stop",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ]
+          },
+          "retain_on_failed_init": true,
+          "endpoint_faces": {
+            "limit": 1,
+            "cases": {
+              "memory_window-endpoint": {
+                "type": "nx_memory_window_port_t",
+                "ops": "nx_gd_sdram_window_ops",
+                "context": {
+                  "ref": "parent_port",
+                  "as": "address"
+                },
+                "parents": {
+                  "parent_port": "port"
+                }
+              }
+            }
+          }
+        }
+      },
+      "io_domains": [
+        "external_bus"
+      ]
+    },
+    {
+      "kind": "external_bus",
+      "mode": "external-memory",
+      "controllers": [
+        "EXMC_NAND"
+      ],
+      "implementation": "nand",
+      "headers": [
+        "drivers/exmc/nand.h"
+      ],
+      "profiles": {
+        "parameterized": {
+          "state_type": "nx_gd_nand_t",
+          "ops": "nx_gd_nand_bus_ops",
+          "declarations": [
+            {
+              "role": "exmc_pins",
+              "type": "nx_gd_exmc_pin_t",
+              "const": true,
+              "count": {
+                "length": "selected.pads",
+                "limit": 64
+              },
+              "value": {
+                "map": {
+                  "source": "selected.pads",
+                  "limit": 64,
+                  "value": {
+                    "record": [
+                      [
+                        "registers",
+                        {
+                          "source": "entry.registers",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "pin",
+                        {
+                          "source": "entry.number"
+                        }
+                      ]
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "role": "nand_config",
+              "type": "nx_gd_nand_config_t",
+              "const": true,
+              "value": {
+                "record": [
+                  [
+                    "pins",
+                    {
+                      "ref": "exmc_pins",
+                      "as": "symbol"
+                    }
+                  ],
+                  [
+                    "pin_count",
+                    {
+                      "length": "selected.pads",
+                      "limit": 32
+                    }
+                  ],
+                  [
+                    "address",
+                    {
+                      "source": "selected_children.0.options.address"
+                    }
+                  ],
+                  [
+                    "geometry",
+                    {
+                      "record": [
+                        [
+                          "width",
+                          {
+                            "source": "selected_children.0.options.parameters.width"
+                          }
+                        ],
+                        [
+                          "ecc_bytes",
+                          {
+                            "source": "selected_children.0.options.parameters.ecc_bytes"
+                          }
+                        ],
+                        [
+                          "page_bytes",
+                          {
+                            "source": "selected_children.0.options.geometry.page_bytes"
+                          }
+                        ],
+                        [
+                          "oob_bytes",
+                          {
+                            "source": "selected_children.0.options.geometry.oob_bytes"
+                          }
+                        ],
+                        [
+                          "pages_per_block",
+                          {
+                            "source": "selected_children.0.options.geometry.pages_per_block"
+                          }
+                        ],
+                        [
+                          "blocks",
+                          {
+                            "source": "selected_children.0.options.geometry.blocks"
+                          }
+                        ],
+                        [
+                          "column_cycles",
+                          {
+                            "source": "selected_children.0.options.geometry.column_cycles"
+                          }
+                        ],
+                        [
+                          "row_cycles",
+                          {
+                            "source": "selected_children.0.options.geometry.row_cycles"
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                ]
+              }
+            }
+          ],
+          "calls": {
+            "prepare": {
+              "function": "nx_gd_nand_open",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "nand_config",
+                  "as": "address"
+                }
+              ]
+            },
+            "close": [
+              {
+                "function": "nx_gd_nand_close",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ]
+          },
+          "retain_on_failed_init": true,
+          "endpoint_faces": {
+            "limit": 1,
+            "cases": {
+              "nand-endpoint": {
+                "type": "nx_nand_port_t",
+                "ops": "nx_gd_nand_ops",
+                "context": {
+                  "ref": "parent_port",
+                  "as": "address"
+                },
+                "parents": {
+                  "parent_port": "port"
+                }
+              }
+            }
+          }
+        }
+      },
+      "io_domains": [
+        "external_bus"
+      ]
+    },
+    {
+      "kind": "external_bus",
+      "mode": "sqpi-psram",
+      "controllers": [
+        "EXMC_SQPI"
+      ],
+      "implementation": "sqpi",
+      "headers": [
+        "drivers/exmc/sqpi.h"
+      ],
+      "profiles": {
+        "cpu-window": {
+          "state_type": "nx_gd_sqpi_t",
+          "ops": "nx_gd_sqpi_ops",
+          "declarations": [
+            {
+              "role": "exmc_pins",
+              "type": "nx_gd_exmc_pin_t",
+              "const": true,
+              "count": {
+                "length": "selected.pads",
+                "limit": 64
+              },
+              "value": {
+                "map": {
+                  "source": "selected.pads",
+                  "limit": 64,
+                  "value": {
+                    "record": [
+                      [
+                        "registers",
+                        {
+                          "source": "entry.registers",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "pin",
+                        {
+                          "source": "entry.number"
+                        }
+                      ]
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "role": "sqpi_config",
+              "type": "nx_gd_sqpi_config_t",
+              "const": true,
+              "value": {
+                "record": [
+                  [
+                    "pins",
+                    {
+                      "ref": "exmc_pins",
+                      "as": "symbol"
+                    }
+                  ],
+                  [
+                    "pin_count",
+                    {
+                      "length": "selected.pads",
+                      "limit": 64
+                    }
+                  ],
+                  [
+                    "address",
+                    {
+                      "source": "selected_children.0.options.address"
+                    }
+                  ],
+                  [
+                    "bytes",
+                    {
+                      "source": "selected_children.0.options.bytes"
+                    }
+                  ],
+                  [
+                    "clock_divisor",
+                    {
+                      "source": "selected_children.0.options.clock_divisor"
+                    }
+                  ]
+                ]
+              }
+            }
+          ],
+          "calls": {
+            "prepare": {
+              "function": "nx_gd_sqpi_prepare",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "sqpi_config",
+                  "as": "address"
+                }
+              ]
+            },
+            "close": [
+              {
+                "function": "nx_gd_sqpi_stop",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ]
+          },
+          "retain_on_failed_init": true,
+          "endpoint_faces": {
+            "limit": 1,
+            "cases": {
+              "memory_window-endpoint": {
+                "type": "nx_memory_window_port_t",
+                "ops": "nx_gd_sqpi_window_ops",
+                "context": {
+                  "ref": "parent_port",
+                  "as": "address"
+                },
+                "parents": {
+                  "parent_port": "port"
+                }
+              }
+            }
+          }
+        }
+      },
+      "io_domains": [
+        "external_bus"
+      ]
+    },
+    {
+      "kind": "external_bus",
+      "mode": "async16",
+      "controllers": [
+        "EXMC_LCD"
+      ],
+      "implementation": "lcd8080",
+      "headers": [
+        "drivers/exmc/lcd8080.h"
+      ],
+      "profiles": {
+        "runtime": {
+          "state_type": "nx_gd_exmc_t",
+          "ops": "nx_gd_exmc_ops",
+          "declarations": [
+            {
+              "role": "exmc_pins",
+              "type": "nx_gd_exmc_pin_t",
+              "const": true,
+              "count": {
+                "length": "selected.constants.external_bus.pins",
+                "limit": 64
+              },
+              "value": {
+                "map": {
+                  "source": "selected.constants.external_bus.pins",
+                  "limit": 64,
+                  "value": {
+                    "record": [
+                      [
+                        "registers",
+                        {
+                          "source": "entry.pad.registers",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "pin",
+                        {
+                          "source": "entry.pad.number"
+                        }
+                      ]
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "role": "exmc_config",
+              "type": "nx_gd_lcd_config_t",
+              "const": true,
+              "value": {
+                "record": [
+                  [
+                    "bank",
+                    {
+                      "record": [
+                        [
+                          "pins",
+                          {
+                            "ref": "exmc_pins",
+                            "as": "symbol"
+                          }
+                        ],
+                        [
+                          "pin_count",
+                          {
+                            "length": "selected.constants.external_bus.pins",
+                            "limit": 64
+                          }
+                        ],
+                        [
+                          "address",
+                          {
+                            "source": "selected_children.0.options.command_address"
+                          }
+                        ],
+                        [
+                          "bytes",
+                          131074
+                        ],
+                        [
+                          "timing",
+                          {
+                            "record": [
+                              [
+                                "address_setup",
+                                {
+                                  "source": "selected_children.0.options.read_timing.address_setup"
+                                }
+                              ],
+                              [
+                                "address_hold",
+                                {
+                                  "source": "selected_children.0.options.read_timing.address_hold"
+                                }
+                              ],
+                              [
+                                "data_setup",
+                                {
+                                  "source": "selected_children.0.options.read_timing.data_setup"
+                                }
+                              ],
+                              [
+                                "bus_turn",
+                                {
+                                  "source": "selected_children.0.options.read_timing.bus_turn"
+                                }
+                              ]
+                            ]
+                          }
+                        ]
+                      ]
+                    }
+                  ],
+                  [
+                    "data_address",
+                    {
+                      "source": "selected_children.0.options.data_address"
+                    }
+                  ],
+                  [
+                    "write",
+                    {
+                      "record": [
+                        [
+                          "address_setup",
+                          {
+                            "source": "selected_children.0.options.write_timing.address_setup"
+                          }
+                        ],
+                        [
+                          "address_hold",
+                          {
+                            "source": "selected_children.0.options.write_timing.address_hold"
+                          }
+                        ],
+                        [
+                          "data_setup",
+                          {
+                            "source": "selected_children.0.options.write_timing.data_setup"
+                          }
+                        ],
+                        [
+                          "bus_turn",
+                          {
+                            "source": "selected_children.0.options.write_timing.bus_turn"
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                ]
+              }
+            }
+          ],
+          "child_groups": {
+            "limit": 1,
+            "bindings": "selected.constants.external_bus.endpoints",
+            "cases": {
+              "parallel16-endpoint": {
+                "parents": {
+                  "parent_port": "port"
+                },
+                "calls": {
+                  "prepare": [],
+                  "close": []
+                },
+                "face": {
+                  "type": "nx_parallel16_endpoint_t",
+                  "ops": "nx_gd_lcd_ops",
+                  "context": {
+                    "ref": "parent_port",
+                    "as": "address"
+                  }
+                },
+                "declarations": []
+              }
+            }
+          },
+          "calls": {
+            "prepare": {
+              "function": "nx_gd_lcd_prepare",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "exmc_config",
+                  "as": "address"
+                }
+              ]
+            },
+            "close": [
+              {
+                "function": "nx_gd_exmc_stop",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ]
+          },
+          "retain_on_failed_init": true,
+          "pre_c_effects": false
+        }
+      },
+      "io_domains": [
+        "external_bus"
+      ]
+    }
+  ],
+  "domains": {
+    "external_bus": {
+      "schema_version": 1,
+      "controllers": {
+        "EXMC": {
+          "ip": "async-banked-v1",
+          "modes": [
+            "async16"
+          ],
+          "max_hclk_hz": 16000000,
+          "max_burst_hz": 16000000,
+          "signal_prefix": "EXMC_",
+          "chip_selects": {
+            "1": "NE0",
+            "2": "NE1",
+            "3": "NE2",
+            "4": "NE3"
+          },
+          "nand_chip_selects": {
+            "1": "NCE1",
+            "2": "NCE2"
+          },
+          "nand_latches": [
+            "A16",
+            "A17"
+          ],
+          "window_origin": 1610612736,
+          "bank_stride": 67108864,
+          "nand_origin": 1879048192,
+          "nand_stride": 268435456,
+          "nand_window_bytes": 262144,
+          "contexts": {
+            "async16": {
+              "backends": [
+                "baremetal"
+              ],
+              "clock_profiles": [
+                "irc16"
+              ]
+            }
+          },
+          "alternate": 12
+        },
+        "EXMC_SDRAM": {
+          "ip": "sdram-v1",
+          "modes": [
+            "sdram-controller"
+          ],
+          "max_hclk_hz": 240000000,
+          "max_row_bits": 13,
+          "alternate": 12,
+          "contexts": {
+            "sdram-controller": {
+              "backends": [
+                "baremetal"
+              ],
+              "clock_profiles": [
+                "hxtal25-pll240",
+                "hxtal25-pll240-rgb32"
+              ]
+            }
+          }
+        },
+        "EXMC_NAND": {
+          "ip": "async-banked-v1",
+          "modes": [
+            "external-memory"
+          ],
+          "max_hclk_hz": 16000000,
+          "max_burst_hz": 16000000,
+          "signal_prefix": "EXMC_",
+          "chip_selects": {
+            "1": "NE0",
+            "2": "NE1",
+            "3": "NE2",
+            "4": "NE3"
+          },
+          "nand_chip_selects": {
+            "1": "NCE1",
+            "2": "NCE2"
+          },
+          "nand_latches": [
+            "A16",
+            "A17"
+          ],
+          "window_origin": 1610612736,
+          "bank_stride": 67108864,
+          "nand_origin": 1879048192,
+          "nand_stride": 268435456,
+          "nand_window_bytes": 262144,
+          "contexts": {
+            "external-memory": {
+              "backends": [
+                "baremetal"
+              ],
+              "clock_profiles": [
+                "irc16"
+              ]
+            }
+          },
+          "alternate": 12
+        },
+        "EXMC_SQPI": {
+          "ip": "serial-psram-window-v1",
+          "modes": [
+            "sqpi-psram"
+          ],
+          "max_hclk_hz": 240000000,
+          "alternate": 12,
+          "contexts": {
+            "sqpi-psram": {
+              "backends": [
+                "baremetal"
+              ],
+              "clock_profiles": [
+                "hxtal25-pll240"
+              ]
+            }
+          }
+        },
+        "EXMC_LCD": {
+          "ip": "async-banked-v1",
+          "modes": [
+            "async16"
+          ],
+          "max_hclk_hz": 16000000,
+          "max_burst_hz": 16000000,
+          "signal_prefix": "EXMC_",
+          "chip_selects": {
+            "1": "NE0",
+            "2": "NE1",
+            "3": "NE2",
+            "4": "NE3"
+          },
+          "nand_chip_selects": {
+            "1": "NCE1",
+            "2": "NCE2"
+          },
+          "nand_latches": [
+            "A16",
+            "A17"
+          ],
+          "window_origin": 1610612736,
+          "bank_stride": 67108864,
+          "nand_origin": 1879048192,
+          "nand_stride": 268435456,
+          "nand_window_bytes": 262144,
+          "contexts": {
+            "async16": {
+              "backends": [
+                "baremetal"
+              ],
+              "clock_profiles": [
+                "irc16"
+              ]
+            }
+          },
+          "alternate": 12
+        }
+      },
+      "endpoints": {
+        "exmc-ne2-is61wv51216bll": {
+          "controller": "EXMC",
+          "kind": "memory_window",
+          "modes": [
+            "cpu-window"
+          ],
+          "protocol": "fixed-window",
+          "bank": 3,
+          "address": 1744830464,
+          "bytes": 1048576,
+          "timing": {
+            "address_setup": 1,
+            "address_hold": 1,
+            "data_setup": 3,
+            "bus_turn": 1
+          }
+        },
+        "exmc-sdram-u2-w9825g6kh": {
+          "controller": "EXMC_SDRAM",
+          "kind": "memory_window",
+          "modes": [
+            "cpu-window",
+            "cpu-graphics-exclusive"
+          ],
+          "protocol": "sdram",
+          "address": 3221225472,
+          "bank": 0,
+          "fixed_parameters": {
+            "bytes": 33554432,
+            "row_bits": 13,
+            "column_bits": 9,
+            "internal_banks": 4,
+            "width_bits": 16,
+            "cas": 3,
+            "sdclk_div": 3,
+            "read_pipe": 1,
+            "initial_refreshes": 8,
+            "max_sdclk_hz": 80000000,
+            "refresh_window_us": 64000,
+            "powerup_us": 200,
+            "prepare_budget_us": 1000,
+            "stop_budget_us": 1000,
+            "timing": {
+              "mrd": {
+                "nanoseconds": 0,
+                "cycles": 2
+              },
+              "xsr": {
+                "nanoseconds": 72,
+                "cycles": 1
+              },
+              "ras": {
+                "nanoseconds": 42,
+                "cycles": 1
+              },
+              "rc": {
+                "nanoseconds": 60,
+                "cycles": 1
+              },
+              "wr": {
+                "nanoseconds": 0,
+                "cycles": 2
+              },
+              "rp": {
+                "nanoseconds": 18,
+                "cycles": 1
+              },
+              "rcd": {
+                "nanoseconds": 18,
+                "cycles": 1
+              }
+            }
+          }
+        },
+        "exmc-nce1-w29n01hvsina": {
+          "controller": "EXMC_NAND",
+          "kind": "nand",
+          "modes": [
+            "raw-read-page"
+          ],
+          "protocol": "raw-nand",
+          "bank": 1,
+          "extra_functions": [
+            "EXMC_INT1"
+          ],
+          "fixed_options": {
+            "parameters": {
+              "bank": 1,
+              "width": 8,
+              "tclr": 2,
+              "tar": 2,
+              "ecc_bytes": 512,
+              "wait_signal": false,
+              "common": {
+                "setup": 1,
+                "wait": 3,
+                "hold": 1,
+                "hiz": 1
+              },
+              "attribute": {
+                "setup": 1,
+                "wait": 3,
+                "hold": 1,
+                "hiz": 1
+              }
+            },
+            "ready_delay_us": 1,
+            "geometry": {
+              "page_bytes": 2048,
+              "oob_bytes": 64,
+              "pages_per_block": 64,
+              "blocks": 1024,
+              "column_cycles": 2,
+              "row_cycles": 2
+            }
+          }
+        },
+        "exmc-ne0-aps6404l": {
+          "controller": "EXMC_SQPI",
+          "kind": "memory_window",
+          "modes": [
+            "cpu-window"
+          ],
+          "protocol": "serial-psram",
+          "address": 1610612736,
+          "bytes": 8388608,
+          "functions": [
+            "EXMC_CLK",
+            "EXMC_NE0",
+            "EXMC_D0",
+            "EXMC_D1",
+            "EXMC_D2",
+            "EXMC_D3"
+          ],
+          "fixed_parameters": {
+            "part": "APS6404L-3SQR-SN",
+            "max_sck_hz": 33000000,
+            "powerup_us": 150,
+            "reset_ns": 50,
+            "page_bytes": 1024,
+            "max_cs_low_us": 8,
+            "cs_high_ns": 18
+          }
+        },
+        "exmc-ne2-a16-ili9341": {
+          "controller": "EXMC_LCD",
+          "kind": "parallel16",
+          "modes": [
+            "8080-16"
+          ],
+          "protocol": "parallel16",
+          "bank": 3,
+          "command_address": 1744830464,
+          "data_address": 1744961536,
+          "bus_review": {
+            "dc_address_line": 16,
+            "read_timing": {
+              "address_setup": 8,
+              "address_hold": 1,
+              "data_setup": 8,
+              "bus_turn": 3
+            },
+            "write_timing": {
+              "address_setup": 3,
+              "address_hold": 1,
+              "data_setup": 3,
+              "bus_turn": 3
+            }
+          }
+        }
+      },
+      "packages": {
+        "LQFP144": 144,
+        "BGA176": 176
+      },
+      "graphics": {
+        "image_controller": "IPA",
+        "image_route": "ipa-internal",
+        "image_modes": [
+          "polled-fill-copy",
+          "polled-compose",
+          "polled-indexed-l8"
+        ],
+        "memory_producers": [
+          {
+            "controller": "EXMC_SDRAM",
+            "mode": "sdram-controller",
+            "endpoint_mode": "cpu-graphics-exclusive",
+            "consumers": [
+              "display"
+            ]
+          }
+        ],
+        "display_controller": "TLI",
+        "display_routes": {
+          "tli-fpc2-rgb565": [
+            5,
+            6,
+            5
+          ]
+        },
+        "alternate": 14,
+        "alternate_overrides": {
+          "tli-fpc2-rgb565": {
+            "r3": 9,
+            "g3": 9,
+            "b4": 9
+          }
+        },
+        "max_pixel_hz": 32000000,
+        "clock_path": [
+          "domains",
+          "pixel",
+          "nominal_hz"
+        ],
+        "fixed_display": {
+          "tli-fpc2-rgb565": {
+            "timing": {
+              "width": 800,
+              "height": 480,
+              "hsync": 10,
+              "hback_porch": 150,
+              "hfront_porch": 15,
+              "vsync": 10,
+              "vback_porch": 140,
+              "vfront_porch": 40,
+              "hsync_polarity": "active-low",
+              "vsync_polarity": "active-low",
+              "de_polarity": "active-low",
+              "clock_polarity": "normal"
+            },
+            "layers": [
+              {
+                "layer": 0,
+                "x": 0,
+                "y": 0,
+                "width": 800,
+                "height": 480,
+                "formats": [
+                  "rgb565"
+                ],
+                "alpha": 255,
+                "pixel_alpha": false
+              }
+            ],
+            "memory_window_required": true,
+            "drain_us": 50000
+          }
+        }
+      }
+    }
+  }
+}

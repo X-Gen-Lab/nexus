@@ -9,7 +9,7 @@ nexus_google_test(nexus_stm32_usb_otg_test STM32F4_LL
     LIBRARIES Nexus::IOUSBOTG Nexus::USBRole Nexus::NativeModel Nexus::Arch
     INCLUDES
         "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_host"
-        "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_device" "${NEXUS_SOC_SOURCE_stm32f4}"
+        "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device" "${NEXUS_SOC_SOURCE_stm32f4}"
         "${NEXUS_SOC_SOURCE_stm32f4}/private/usb_hal"
         "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
 )

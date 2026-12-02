@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-nine-gpio-banks",
+  "soc": "GD32F470IGH6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F470xx Datasheet Rev2.3 BGA176",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "bank-a",
+      "controller": "GPIOA",
+      "route": "pad-pa8"
+    },
+    {
+      "id": "bank-b",
+      "controller": "GPIOB",
+      "route": "pad-pb0"
+    },
+    {
+      "id": "bank-c",
+      "controller": "GPIOC",
+      "route": "pad-pc0"
+    },
+    {
+      "id": "bank-d",
+      "controller": "GPIOD",
+      "route": "pad-pd8"
+    },
+    {
+      "id": "bank-e",
+      "controller": "GPIOE",
+      "route": "pad-pe15"
+    },
+    {
+      "id": "bank-f",
+      "controller": "GPIOF",
+      "route": "pad-pf2"
+    },
+    {
+      "id": "bank-g",
+      "controller": "GPIOG",
+      "route": "pad-pg7"
+    },
+    {
+      "id": "bank-h",
+      "controller": "GPIOH",
+      "route": "pad-ph3"
+    },
+    {
+      "id": "bank-i",
+      "controller": "GPIOI",
+      "route": "pad-pi6"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Software-only pad reference without an attached board."
+  ],
+  "provenance": []
+}

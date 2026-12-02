@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.31)
+project(gd32_ctc LANGUAGES C ASM)
+find_package(Nexus CONFIG REQUIRED)
+nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
+nexus_add_firmware(gd32_ctc SOURCES main.c)
+target_link_libraries(gd32_ctc PRIVATE Nexus::GD32Ctc)
+nexus_target_warnings(gd32_ctc STRICT)

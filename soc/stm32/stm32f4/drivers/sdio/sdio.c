@@ -2199,6 +2199,7 @@ static nx_result_t io_limits(const void* context, nx_sdio_io_limits_t* output) {
         .buffer_alignment = dma ? 16U : 4U,
         .unit_bytes_multiple = dma ? 16U : 1U,
         .power_of_two_block_bytes = true,
+        .power_of_two_byte_bytes = false,
     };
     return NX_SUCCESS;
 }

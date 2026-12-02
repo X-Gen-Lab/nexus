@@ -171,7 +171,9 @@ nx_result_t nx_can_port_stop(const nx_can_port_t* port);
 /**
  * \brief Explicitly reenter initialization after bus-off and complete drain.
  * \param[in] port: Started owner with no active/quarantined TX slots.
- * \return Success after bounded hardware acknowledgement, BUSY while borrowed.
+ * \return Success after hardware recovery, BUSY while storage is borrowed or
+ *       the acknowledged recovery sequence is pending. Repeated calls observe
+ *       that sequence without restarting it.
  * \note No automatic recovery or retransmission; domain/filter identity stays.
  */
 nx_result_t nx_can_port_recover(const nx_can_port_t* port);

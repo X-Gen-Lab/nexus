@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "rtc",
+      "mode": "adopt-retained",
+      "implementation": "rtc",
+      "headers": [
+        "drivers/rtc/rtc.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd470_rtc_t",
+        "ops": "nx_gd470_rtc_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd470_rtc_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.allow_set"
+              },
+              {
+                "source": "item.options.timeout_us"
+              },
+              {
+                "source": "item.options.poll_limit"
+              },
+              {
+                "source": "item.options.lse_bypass"
+              },
+              {
+                "source": "item.options.periodic_wakeup"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd470_rtc_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "rtc",
+      "mode": "retained-calendar-alarm",
+      "implementation": "rtc",
+      "headers": [
+        "drivers/rtc/rtc.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd470_alarm_rtc_t",
+        "ops": "nx_gd470_alarm_rtc_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd470_alarm_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd470_alarm_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "rtc",
+      "mode": "retained-calendar-smooth",
+      "implementation": "rtc",
+      "headers": [
+        "drivers/rtc/rtc.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd470_smooth_rtc_t",
+        "ops": "nx_gd470_smooth_rtc_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd470_smooth_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd470_smooth_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

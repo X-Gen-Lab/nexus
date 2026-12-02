@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 09058883a5ec17dc7f9b5961cf83c455f5d17009168329d61c7fc0fcecb3ae14\n"
+"X-Nexus-Source-SHA256: 2ce8b6702892467f2227c58ecb2d27e1a17e4c3274e75aaf6698a8ab4d324acd\n"
 
 #: ../../../../../../../docs/reference/contracts/package-bindings.md:9
 msgid "声明式包与静态绑定合同"
@@ -560,3 +560,6 @@ msgstr ""
 "table following the external IRQs. The link check verifies the words and the"
 " complete table length. The external IRQ slot count is taken separately from"
 " the device facts."
+
+msgid "路线文件可选 `gpio_pads`，其中 `modes` 声明已审的 input/output 方向， `pinmux` 给出该包的普通 GPIO 选择器，`source` 记录证据。每个 `exclude` 项含 `pins`、`reason` 和可选的精确设备目录 `devices`。解析器只对当前订货号已焊出、 有坐标且属于该 GPIO 控制器的引脚产生 `pad-<小写引脚名>`。方向取声明与控制器 模式的交集。生成路线使用显式路线相同的校验、板级预留、占用与查询路径。可选 `interrupt_lines` 按中断线编号列出 EXTI 控制器；只有该控制器授权的 pad 才生成 `exti-<小写引脚名>` 边沿路线，同样受封装、电气排除和板级占用约束。"
+msgstr "A route file may include `gpio_pads`. Its `modes` list declares the reviewed input and output directions, `pinmux` supplies the package selector for ordinary GPIO, and `source` records the evidence. Each `exclude` entry specifies `pins`, a `reason` and, optionally, the exact entries in the `devices` catalog. The resolver generates a `pad-<lowercase-pin>` route only when a pin is bonded on the selected ordering, has a coordinate and belongs to that GPIO controller. Directions are the intersection of the declared modes and the controller modes. Generated and explicit routes use the same validation, board reservations, resource claims and queries. Optional `interrupt_lines` entries identify the EXTI controller for each line. The resolver creates an `exti-<lowercase-pin>` edge route only for a pad admitted by that controller, subject to the same package, electrical exclusions and board claims."

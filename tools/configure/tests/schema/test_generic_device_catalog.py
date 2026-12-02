@@ -82,6 +82,22 @@ class GenericDeviceCatalogTests(unittest.TestCase):
         self.assertEqual(value.device.identifier, "chip-alpha")
         self.assertEqual(value.soc["irq"], {"priority_bits": 3, "external_count": 2})
 
+    def test_archive_catalog_uses_the_exact_import_without_a_git_selector(self):
+        value = catalog()
+        supplier = value["sdk"]
+        del supplier["commit"], supplier["dependency"]
+        supplier["source_lock_sha256"] = "a" * 64
+        facts = soc()
+        facts["source_lock"] = supplier["directory"] + "/source.lock.json"
+        selected = configure.catalog_soc_facts(facts, "SAMPLE_A100", value)
+        self.assertEqual(selected.device.macro, "ACME_CHIP_A")
+        facts["source_lock"] = "vendors/sample/other/source.lock.json"
+        with self.assertRaisesRegex(ValueError, "source lock"):
+            configure.catalog_soc_facts(facts, "SAMPLE_A100", value)
+        supplier["commit"] = "1" * 40
+        with self.assertRaisesRegex(ValueError, "source identities"):
+            vendor_device_catalog(value)
+
     def test_empty_timebase_map_and_safe_startup_basename_are_valid(self):
         value = catalog()
         value["devices"][0]["timebase_presence"] = {}

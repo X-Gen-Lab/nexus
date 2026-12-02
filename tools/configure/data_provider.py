@@ -316,8 +316,13 @@ class DataProvider(DomainBridge):
     @classmethod
     def from_package(cls, package, soc, document, *, read):
         """Read each declared layout input once through the sealed fact reader."""
-        if package.scope == "production" and not {"references", "review_profiles"} <= set(package.facts):
-            common.fail("Production software packages require references and review profiles")
+        if package.scope == "production":
+            if "references" not in package.facts:
+                common.fail("Production software packages require references and review profiles")
+            if "review_profiles" not in package.facts:
+                index = read(package.fact("references"))
+                if not isinstance(index, Mapping) or index.get("schema_version") != 3:
+                    common.fail("Production software packages require references and review profiles")
         from tools.configure.domain_policies import DomainPolicies
         from tools.configure.hardware_bindings import load_hardware
         from tools.configure.package_policy import BindingPolicy
@@ -336,13 +341,29 @@ class DataProvider(DomainBridge):
 
     def __post_init__(self):
         _fields(self.software, {"enum_abi", "backends", "headers", "bindings"},
-                {"freertos_port", "platform", "static_fragments"})
+                {"freertos_port", "freertos_assembly", "hardware_assemblies", "platform", "static_fragments"})
+        from tools.configure import hardware_assemblies
+        hardware_assemblies.validate(self.software.get("hardware_assemblies", {}))
         if self.software["enum_abi"] not in {"short-enums", "native-int"}:
             common.fail("Data provider requires an explicit enum ABI")
         if (not isinstance(self.software["backends"], list) or
                 not self.software["backends"] or
                 set(self.software["backends"]) - {"baremetal", "freertos", "threadx"}):
             common.fail("Data provider requires explicit maintained backends")
+        scope = self.software.get("freertos_assembly")
+        if scope is not None:
+            _fields(scope, {"board", "part", "clock", "profile", "routes"})
+            from tools.configure.kernel import PROFILES
+            if ("freertos" not in self.software["backends"] or
+                    not self.software.get("freertos_port") or
+                    not all(isinstance(scope[k], str) and scope[k] for k in
+                            ("board", "part", "clock", "profile")) or
+                    not re.fullmatch(r"[a-z0-9_-]+", scope["board"]) or
+                    scope["profile"] not in PROFILES or
+                    not isinstance(scope["routes"], Mapping) or not scope["routes"] or
+                    any(not isinstance(k, str) or not k or not isinstance(v, str) or not v
+                        for k, v in scope["routes"].items())):
+                common.fail("FreeRTOS assembly requires an exact board, part, kernel and route modes")
         _headers(self.software["headers"])
         hooks = self.software.get("platform")
         platform = getattr(self.domain_policies, "PLATFORM", None)
@@ -390,6 +411,31 @@ class DataProvider(DomainBridge):
     @property
     def ENUM_ABI(self):
         return self.software["enum_abi"]
+
+    def validate_hardware_assembly(self, assembly, board, controllers, root, path):
+        from tools.configure import hardware_assemblies
+        hardware_assemblies.admit(self.software.get("hardware_assemblies", {}),
+                                 assembly, board, controllers, root, path)
+
+    def validate_kernel_assembly(self, assembly, board, cpu, selected_kernel,
+                                 clock_hz, controllers, root, assembly_path):
+        """Restrict a package's optional initial FreeRTOS scope to reviewed inputs."""
+        scope = self.software.get("freertos_assembly")
+        if scope is None or assembly.backend != "freertos":
+            return
+        from tools.configure import kernel
+        actual = sorted((item.route, item.mode) for item in controllers)
+        selected_board = (assembly_path.parent / assembly.board_package).resolve()
+        reviewed_board = (root / "boards" / scope["board"]).resolve()
+        if (selected_board != reviewed_board or board["soc"] != scope["part"] or
+                "freertos" not in board.get("backend_support", ()) or
+                assembly.clock_profile != scope["clock"] or assembly.clock_parameters or
+                actual != sorted(scope["routes"].items()) or assembly.devices or
+                assembly.power is not None or assembly.components or assembly.can_domain):
+            common.fail("Outside the reviewed FreeRTOS board, clock and controller routes")
+        reviewed = kernel.resolve({"profile": scope["profile"]}, cpu, clock_hz)
+        if selected_kernel != reviewed:
+            common.fail("Outside the reviewed FreeRTOS kernel profile and IRQ policy")
 
     @property
     def FREERTOS_PORT(self):
@@ -444,6 +490,19 @@ class DataProvider(DomainBridge):
         if len(candidates) != 1 or controller is None and candidates[0].controllers:
             common.fail("Controller is required for unique package binding selection")
         return candidates[0]
+
+    def pin_option_fields(self, kind, mode, controller, selection=None):
+        """Only explicit construction fields can opt a binding into pad options."""
+        if kind not in {"gpio", "exti"}:
+            return frozenset()
+        binding = self.binding(kind, mode, controller)
+        if isinstance(binding.recipe, RecipeProfiles):
+            recipes = binding.recipe.profiles.values()
+            return set.intersection(*(recipe.pin_option_fields(selection or {}) for recipe in recipes))
+        if binding.recipe is not None:
+            return binding.recipe.pin_option_fields(selection or {})
+        return {field.source.removeprefix("options.") for field in binding.fields
+                if field.source.startswith("options.")}
 
     def io_domains(self, item):
         """Expose selected public API needs; CMake still owns source dependencies."""

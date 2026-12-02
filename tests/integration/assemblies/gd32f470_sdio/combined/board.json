@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "f470-sdhc-adc-sram-software",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "Package wiring reference for concurrent SDHC, ADC0 and asynchronous 16-bit SRAM",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "sd0",
+      "controller": "SDIO",
+      "route": "sdio-pc8-pc12-pd2"
+    },
+    {
+      "id": "input",
+      "controller": "ADC0",
+      "route": "adc0-pc0-in10"
+    },
+    {
+      "id": "exmc",
+      "controller": "EXMC",
+      "route": "exmc-async16"
+    },
+    {
+      "id": "sram",
+      "controller": "EXMC",
+      "route": "exmc-ne2-is61wv51216bll"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "External dedicated stable 3.3V card supply, power-on delay, CMD/DAT pull-ups, socket wiring and signal integrity must be established by the product. No card detect input is invented; product supplies debounced removal evidence.",
+    "Assumes a single 3.3 V IS61WV51216BLL-10MLI on NE2 with byte enables and address A0–A18 wired. No target PCB, signal integrity, load or RAM contents measured."
+  ],
+  "provenance": [
+    "https://www.gd32mcu.com",
+    "https://www.issi.com/WW/pdf/61-64WV51216.pdf"
+  ]
+}

@@ -1,4 +1,5 @@
 """RM0008 DMA1 channels are exclusive resources with wired requests."""
+from copy import deepcopy
 from types import SimpleNamespace
 import unittest
 
@@ -62,6 +63,25 @@ class FixedChannelDmaTests(unittest.TestCase):
         self.assertEqual((wire.registers, wire.channel, wire.irq, wire.handler),
                          ("DMA1", "DMA1_Channel7", "DMA1_Channel7_IRQn",
                           "DMA1_Channel7_IRQHandler"))
+
+    def test_zero_based_dma_adc_request_is_bounded_by_package_wiring(self):
+        # GD32F403 User Manual Rev3.3, Table 10-3, ADC0 on DMA0 channel 0.
+        facts = deepcopy(FACTS)
+        facts["domains"]["dma"] = {
+            "encoding": "fixed-channel",
+            "lanes": {"DMA0:channel0": {"channel": "DMA_CH0", "irq": "DMA0_Channel0_IRQn"}},
+            "transfers": {"ADC0": {"rx": "DMA0:channel0"}}}
+        provider = DomainBridge()
+        provider.domain_policies = DomainPolicies.from_validated(None, {}, facts)
+        provider.package = SimpleNamespace(family="example")
+        request = {"id": "current", "kind": "adc", "controller": "ADC0", "dma": ["DMA0:channel0"]}
+        lane, = dma_topology.resolve_selected([request], provider).lanes
+        self.assertEqual((lane.engine, lane.lane, lane.request), ("DMA0", 0, None))
+        for path in ("DMA00:channel0", "DMA0:channel00", "DMA0:channel1"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                provider.dma_irq(path)
+        with self.assertRaises(ValueError):
+            self.provider.dma_irq("DMA0:channel0")
 
     def test_shared_request_lane_conflicts_and_adjacent_lane_cannot_replace_wire(self):
         self.provider.validate_dma(self.i2c, "dma-messages", None)

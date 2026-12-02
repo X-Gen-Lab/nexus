@@ -1,0 +1,1706 @@
+{
+  "schema_version": 1,
+  "custom_clock_profile": "custom",
+  "system": {
+    "oscillator_resources": {
+      "hse": [
+        "pin:PH0",
+        "pin:PH1"
+      ]
+    },
+    "timebase": {
+      "timer": "TIMER1",
+      "irq": "TIMER1_IRQn",
+      "gate": "RCU_APB1EN_TIMER1EN",
+      "reset": "RCU_APB1RST_TIMER1RST",
+      "handler": "TIMER1_IRQHandler",
+      "clock_domain": "apb1_timer",
+      "counter_bits": 32
+    }
+  },
+  "mode_exclusions": [
+    {
+      "device": "gd32f470",
+      "part": "GD32F470ZGT6",
+      "kind": "rtc",
+      "option": "lse_bypass",
+      "equals": true,
+      "message": "The retained GD32F470 profile excludes lse_bypass"
+    },
+    {
+      "device": "gd32f470",
+      "part": "GD32F470ZGT6",
+      "kind": "rtc",
+      "option": "periodic_wakeup",
+      "equals": true,
+      "message": "The retained GD32F470 profile excludes periodic_wakeup"
+    },
+    {
+      "device": "gd32f470",
+      "kind": "block",
+      "option": "protocol",
+      "equals": "mmc",
+      "message": "F470 MMC requires the distinct sdio-mmc-poll mode",
+      "modes": [
+        "sdio-poll",
+        "sdio-poll-write",
+        "sdio-poll-4bit",
+        "sdio-poll-4bit-write",
+        "sdio-rx-dma-poll",
+        "sdio-tx-dma-poll",
+        "sdio-cmd52-poll",
+        "sdio-cmd53-read-poll",
+        "sdio-cmd53-write-poll"
+      ]
+    },
+    {
+      "device": "gd32f470",
+      "kind": "block",
+      "option": "protocol",
+      "equals": "sdio",
+      "message": "F470 SDIO only admits reviewed default-speed protocols, widths and engines",
+      "modes": [
+        "sdio-poll",
+        "sdio-poll-write",
+        "sdio-poll-4bit",
+        "sdio-poll-4bit-write",
+        "sdio-rx-dma-poll",
+        "sdio-tx-dma-poll"
+      ]
+    },
+    {
+      "device": "gd32f470",
+      "kind": "block",
+      "option": "speed",
+      "equals": "high-speed",
+      "message": "F470 SDIO only admits reviewed default-speed protocols, widths and engines"
+    },
+    {
+      "device": "gd32f470",
+      "kind": "block",
+      "option": "bus_width",
+      "equals": 8,
+      "message": "F470 SDIO only admits reviewed default-speed protocols, widths and engines"
+    },
+    {
+      "device": "gd32f470",
+      "kind": "block",
+      "modes": [
+        "sdio-cmd52-poll",
+        "sdio-cmd53-read-poll",
+        "sdio-cmd53-write-poll"
+      ],
+      "option": "protocol",
+      "equals": "sd-memory",
+      "message": "Function modes require a pure SDIO I/O card; no memory fallback is selected"
+    }
+  ],
+  "software": {
+    "enum_abi": "short-enums",
+    "backends": [
+      "baremetal",
+      "freertos"
+    ],
+    "headers": [
+      "gd32f4xx_provider.h"
+    ],
+    "platform": {
+      "system_start": "nx_gd32_system_start",
+      "resources_acquire": "nx_gd32_resources_acquire",
+      "resources_resume": "nx_gd32_resources_acquire",
+      "resources_release": "nx_gd32_resources_release",
+      "system_release": "nx_gd32_system_release"
+    },
+    "bindings": [],
+    "freertos_port": "GCC/ARM_CM4F",
+    "freertos_assembly": {
+      "board": "gd32f470_liangshan",
+      "part": "GD32F470ZGT6",
+      "clock": "irc16",
+      "profile": "minimal",
+      "routes": {
+        "gpio-pd7": "output"
+      }
+    },
+    "hardware_assemblies": {
+      "stop_wakeup": {
+        "key-up-pa0": {
+          "board": "gd32f470_liangshan",
+          "part": "GD32F470ZGT6",
+          "backend": "baremetal",
+          "clock": "irc16",
+          "board_clocks": {},
+          "routes": {},
+          "reservations": {
+            "pin:PA0": "key-up"
+          }
+        }
+      },
+      "ctc_reference": {
+        "running-lxtal32768": {
+          "board": "gd32f470_liangshan",
+          "part": "GD32F470ZGT6",
+          "backend": "baremetal",
+          "clock": "irc16",
+          "board_clocks": {
+            "lse_hz": 32768,
+            "lse_bypass": false
+          },
+          "routes": {},
+          "reservations": {
+            "pin:PC14": "lxtal",
+            "pin:PC15": "lxtal"
+          }
+        }
+      }
+    }
+  },
+  "pads": {
+    "PA0": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 0
+    },
+    "PA1": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 1
+    },
+    "PA2": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 2
+    },
+    "PA3": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 3
+    },
+    "PA4": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 4
+    },
+    "PA5": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 5
+    },
+    "PA6": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 6
+    },
+    "PA7": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 7
+    },
+    "PA8": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 8
+    },
+    "PA9": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 9
+    },
+    "PA10": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 10
+    },
+    "PA11": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 11
+    },
+    "PA12": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 12
+    },
+    "PA13": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 13
+    },
+    "PA14": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 14
+    },
+    "PA15": {
+      "registers": "GPIOA",
+      "port_index": 0,
+      "number": 15
+    },
+    "PB0": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 0
+    },
+    "PB1": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 1
+    },
+    "PB2": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 2
+    },
+    "PB3": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 3
+    },
+    "PB4": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 4
+    },
+    "PB5": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 5
+    },
+    "PB6": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 6
+    },
+    "PB7": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 7
+    },
+    "PB8": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 8
+    },
+    "PB9": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 9
+    },
+    "PB10": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 10
+    },
+    "PB11": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 11
+    },
+    "PB12": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 12
+    },
+    "PB13": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 13
+    },
+    "PB14": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 14
+    },
+    "PB15": {
+      "registers": "GPIOB",
+      "port_index": 1,
+      "number": 15
+    },
+    "PC0": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 0
+    },
+    "PC1": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 1
+    },
+    "PC2": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 2
+    },
+    "PC3": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 3
+    },
+    "PC4": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 4
+    },
+    "PC5": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 5
+    },
+    "PC6": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 6
+    },
+    "PC7": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 7
+    },
+    "PC8": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 8
+    },
+    "PC9": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 9
+    },
+    "PC10": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 10
+    },
+    "PC11": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 11
+    },
+    "PC12": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 12
+    },
+    "PC13": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 13
+    },
+    "PC14": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 14
+    },
+    "PC15": {
+      "registers": "GPIOC",
+      "port_index": 2,
+      "number": 15
+    },
+    "PD0": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 0
+    },
+    "PD1": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 1
+    },
+    "PD2": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 2
+    },
+    "PD3": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 3
+    },
+    "PD4": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 4
+    },
+    "PD5": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 5
+    },
+    "PD6": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 6
+    },
+    "PD7": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 7
+    },
+    "PD8": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 8
+    },
+    "PD9": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 9
+    },
+    "PD10": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 10
+    },
+    "PD11": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 11
+    },
+    "PD12": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 12
+    },
+    "PD13": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 13
+    },
+    "PD14": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 14
+    },
+    "PD15": {
+      "registers": "GPIOD",
+      "port_index": 3,
+      "number": 15
+    },
+    "PE0": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 0
+    },
+    "PE1": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 1
+    },
+    "PE2": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 2
+    },
+    "PE3": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 3
+    },
+    "PE4": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 4
+    },
+    "PE5": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 5
+    },
+    "PE6": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 6
+    },
+    "PE7": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 7
+    },
+    "PE8": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 8
+    },
+    "PE9": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 9
+    },
+    "PE10": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 10
+    },
+    "PE11": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 11
+    },
+    "PE12": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 12
+    },
+    "PE13": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 13
+    },
+    "PE14": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 14
+    },
+    "PE15": {
+      "registers": "GPIOE",
+      "port_index": 4,
+      "number": 15
+    },
+    "PF0": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 0
+    },
+    "PF1": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 1
+    },
+    "PF2": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 2
+    },
+    "PF3": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 3
+    },
+    "PF4": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 4
+    },
+    "PF5": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 5
+    },
+    "PF6": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 6
+    },
+    "PF7": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 7
+    },
+    "PF8": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 8
+    },
+    "PF9": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 9
+    },
+    "PF10": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 10
+    },
+    "PF11": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 11
+    },
+    "PF12": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 12
+    },
+    "PF13": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 13
+    },
+    "PF14": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 14
+    },
+    "PF15": {
+      "registers": "GPIOF",
+      "port_index": 5,
+      "number": 15
+    },
+    "PG0": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 0
+    },
+    "PG1": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 1
+    },
+    "PG2": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 2
+    },
+    "PG3": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 3
+    },
+    "PG4": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 4
+    },
+    "PG5": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 5
+    },
+    "PG6": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 6
+    },
+    "PG7": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 7
+    },
+    "PG8": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 8
+    },
+    "PG9": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 9
+    },
+    "PG10": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 10
+    },
+    "PG11": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 11
+    },
+    "PG12": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 12
+    },
+    "PG13": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 13
+    },
+    "PG14": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 14
+    },
+    "PG15": {
+      "registers": "GPIOG",
+      "port_index": 6,
+      "number": 15
+    },
+    "PH0": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 0
+    },
+    "PH1": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 1
+    },
+    "PH2": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 2
+    },
+    "PH3": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 3
+    },
+    "PH4": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 4
+    },
+    "PH5": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 5
+    },
+    "PH6": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 6
+    },
+    "PH7": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 7
+    },
+    "PH8": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 8
+    },
+    "PH9": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 9
+    },
+    "PH10": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 10
+    },
+    "PH11": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 11
+    },
+    "PH12": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 12
+    },
+    "PH13": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 13
+    },
+    "PH14": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 14
+    },
+    "PH15": {
+      "registers": "GPIOH",
+      "port_index": 7,
+      "number": 15
+    },
+    "PI0": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 0
+    },
+    "PI1": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 1
+    },
+    "PI2": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 2
+    },
+    "PI3": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 3
+    },
+    "PI4": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 4
+    },
+    "PI5": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 5
+    },
+    "PI6": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 6
+    },
+    "PI7": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 7
+    },
+    "PI8": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 8
+    },
+    "PI9": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 9
+    },
+    "PI10": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 10
+    },
+    "PI11": {
+      "registers": "GPIOI",
+      "port_index": 8,
+      "number": 11
+    }
+  },
+  "pinmux_policy": {
+    "encoding": "numeric",
+    "selectors": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ]
+  },
+  "domains": {
+    "schema_version": 1,
+    "clock": {
+      "model": "fixed-profile",
+      "reviews": {
+        "irc16": [
+          "irc16"
+        ],
+        "f407-run": [
+          "irc16",
+          "hxtal8-pll168"
+        ],
+        "f470-run": [
+          "irc16",
+          "hxtal25-pll240",
+          "hxtal25-pll240-rgb32"
+        ]
+      },
+      "scopes": {
+        "hxtal8-pll168": {
+          "parts": [
+            "GD32F407ZGT6"
+          ],
+          "boards": {
+            "gd32f407zgt6-8mhz-clock-reference": {
+              "package": "tests/integration/assemblies/gd32f407_clock/board",
+              "routes": {
+                "gpio-pa4": [
+                  "gpio:output"
+                ]
+              }
+            }
+          },
+          "backends": [
+            "baremetal"
+          ],
+          "code_flash_bytes": 524288
+        },
+        "hxtal25-pll240": {
+          "parts": [
+            "GD32F470ZGT6"
+          ],
+          "boards": {
+            "gd32f470-liangshan": {
+              "package": "boards/gd32f470_liangshan",
+              "routes": {
+                "gpio-pd7": [
+                  "gpio:output"
+                ],
+                "exmc-sdram-device0": [
+                  "external_bus:sdram-controller"
+                ],
+                "usart0-pa9-pa10": [
+                  "uart:irq-byte-event"
+                ]
+              }
+            },
+            "gd32f470zgt6-dp83848-software": {
+              "package": "tests/integration/assemblies/gd32f470_rmii/board",
+              "routes": {
+                "enet-rmii-a-c-g": [
+                  "eth:raw-rmii",
+                  "eth:raw-rmii-msc",
+                  "eth:raw-rmii-wum"
+                ],
+                "enet-ptp-rmii-a-c-g": [
+                  "eth_frames:rmii-vlan-sg-ptp"
+                ]
+              }
+            },
+            "gd32f470-usbfs-reference": {
+              "package": "tests/integration/assemblies/gd32f470_usbfs/board",
+              "routes": {
+                "usbfs-pa11-pa12": [
+                  "usb_device:device-fs"
+                ]
+              }
+            },
+            "gd32f470-usbhs-internal": {
+              "package": "tests/integration/assemblies/gd32f470_usbhs/internal-board",
+              "routes": {
+                "usbhs-pb14-pb15": [
+                  "usb_device:device-hs-fs"
+                ]
+              }
+            },
+            "gd32f470-usbhs-ulpi": {
+              "package": "tests/integration/assemblies/gd32f470_usbhs/ulpi-board",
+              "routes": {
+                "usbhs-ulpi-abc": [
+                  "usb_device:device-hs-ulpi"
+                ]
+              }
+            },
+            "gd32f470-usbhost-internal": {
+              "package": "tests/integration/assemblies/gd32f470_usbhost/internal-board",
+              "routes": {
+                "usbhs-pb14-pb15-host": [
+                  "usb_host:host-hs-fs"
+                ]
+              }
+            },
+            "gd32f470-usbhost-ulpi": {
+              "package": "tests/integration/assemblies/gd32f470_usbhost/ulpi-board",
+              "routes": {
+                "usbhs-ulpi-abc-host": [
+                  "usb_host:host-hs-ulpi"
+                ]
+              }
+            },
+            "gd32f470zgt6-aps6404l-sqpi-software": {
+              "package": "tests/integration/assemblies/gd32f470_sqpi/board",
+              "routes": {
+                "exmc-sqpi-bank0": [
+                  "external_bus:sqpi-psram"
+                ]
+              }
+            },
+            "gd32f470-usbfs-host": {
+              "package": "tests/integration/assemblies/gd32f470_usbhost/fs-board",
+              "routes": {
+                "usbfs-pa11-pa12-host": [
+                  "usb_host:host-fs"
+                ]
+              }
+            }
+          },
+          "backends": [
+            "baremetal"
+          ]
+        },
+        "hxtal25-pll240-rgb32": {
+          "parts": [
+            "GD32F470ZGT6"
+          ],
+          "boards": {
+            "gd32f470-liangshan": {
+              "package": "boards/gd32f470_liangshan",
+              "routes": {
+                "exmc-sdram-device0": [
+                  "external_bus:sdram-controller"
+                ],
+                "tli-fpc2-rgb565": [
+                  "display:rgb-scanout"
+                ],
+                "pad-pd13": [
+                  "gpio:output"
+                ]
+              }
+            }
+          },
+          "backends": [
+            "baremetal"
+          ],
+          "code_flash_bytes": 786432
+        }
+      }
+    },
+    "endpoints": {
+      "spi_lsb_first": true,
+      "spi_transaction": true,
+      "spi_transaction_ops": "nx_gd32_spi_transaction_ops"
+    },
+    "capabilities": {
+      "spi_requires_endpoint": true,
+      "public_formats": [
+        "eth",
+        "eth_frames",
+        "spi:multiline-poll",
+        "spi:short-poll"
+      ]
+    },
+    "dma": {
+      "vector": "Channel",
+      "engines": [
+        1
+      ],
+      "lanes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7
+      ],
+      "requests": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "transfers": {
+        "USART0": {
+          "tx": "DMA1:stream7:channel4",
+          "rx": "DMA1:stream2:channel4"
+        },
+        "DCI": {
+          "rx": "DMA1:stream1:channel1"
+        },
+        "ADC0": {
+          "rx": "DMA1:stream0:channel0"
+        },
+        "SDIO": {
+          "rx": "DMA1:stream3:channel4",
+          "tx": "DMA1:stream3:channel4"
+        },
+        "SPI0": {
+          "rx": "DMA1:stream0:channel3",
+          "tx": "DMA1:stream5:channel3"
+        }
+      }
+    },
+    "can": {
+      "model": "bxcan",
+      "operations": [
+        "silent-loopback"
+      ],
+      "fifo_order_supported": false,
+      "transport": {
+        "CAN0": {
+          "clock_domain": "apb1",
+          "irq_sources": {
+            "tx": "CAN0_TX_IRQn",
+            "rx0": "CAN0_RX0_IRQn",
+            "rx1": "CAN0_RX1_IRQn",
+            "error": "CAN0_EWMC_IRQn"
+          }
+        },
+        "CAN1": {
+          "clock_domain": "apb1",
+          "irq_sources": {
+            "tx": "CAN1_TX_IRQn",
+            "rx0": "CAN1_RX0_IRQn",
+            "rx1": "CAN1_RX1_IRQn",
+            "error": "CAN1_EWMC_IRQn"
+          }
+        }
+      }
+    },
+    "limits": {
+      "pwm_period": 65535
+    },
+    "dac_triggers": {
+      "none": {
+        "kind": "none"
+      },
+      "timer5-trgo": {
+        "kind": "timer",
+        "owner": "TIMER5"
+      }
+    },
+    "ethernet": {
+      "controller": "ENET",
+      "irq": 61,
+      "interrupt": "ENET_IRQn",
+      "clock_hz": 240000000,
+      "pins": [
+        [
+          "PC1",
+          "mdc"
+        ],
+        [
+          "PA2",
+          "mdio"
+        ],
+        [
+          "PA1",
+          "ref-clk"
+        ],
+        [
+          "PA7",
+          "crs-dv"
+        ],
+        [
+          "PC4",
+          "rxd0"
+        ],
+        [
+          "PC5",
+          "rxd1"
+        ],
+        [
+          "PG11",
+          "tx-en"
+        ],
+        [
+          "PG13",
+          "txd0"
+        ],
+        [
+          "PG14",
+          "txd1"
+        ]
+      ],
+      "resources": [
+        "peripheral:ENET",
+        "clock:ENET_AHB1",
+        "irq:ENET_IRQn"
+      ],
+      "alternate": 11,
+      "memory_region": "sram",
+      "modes": [
+        "raw-rmii",
+        "raw-rmii-msc",
+        "raw-rmii-wum"
+      ],
+      "checksum_offload": false
+    },
+    "packet": {
+      "schema_version": 1,
+      "ethernet_memory": "sram",
+      "dma_alignment": 4,
+      "setup_slots": 3,
+      "setup_bytes": 8,
+      "usb_modes": {
+        "device-fs": {
+          "high_speed": false,
+          "managed": false,
+          "phy": "NX_USB_CORE_FS"
+        },
+        "device-hs-fs": {
+          "high_speed": true,
+          "managed": false,
+          "phy": "NX_USB_CORE_HS_INTERNAL_FS"
+        },
+        "device-hs-ulpi": {
+          "high_speed": true,
+          "managed": false,
+          "phy": "NX_USB_CORE_HS_ULPI"
+        }
+      },
+      "host_modes": {
+        "host-hs-fs": "NX_USB_CORE_HS_INTERNAL_FS",
+        "host-hs-ulpi": "NX_USB_CORE_HS_ULPI",
+        "host-fs": "NX_USB_CORE_FS"
+      },
+      "admission": {
+        "device": {
+          "device-fs": {
+            "controller": "USBFS",
+            "pins": [
+              [
+                "PA11",
+                "dm",
+                10
+              ],
+              [
+                "PA12",
+                "dp",
+                10
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "remote_wakeup": false,
+            "rx_fifo_words": [
+              48,
+              256
+            ],
+            "ulpi_clock_hz": 0,
+            "minimum_core_hz": 16000000,
+            "minimum_clock_timeout_us": 46000
+          },
+          "device-hs-fs": {
+            "controller": "USBHS",
+            "pins": [
+              [
+                "PB14",
+                "dm",
+                12
+              ],
+              [
+                "PB15",
+                "dp",
+                12
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "remote_wakeup": false,
+            "rx_fifo_words": [
+              48,
+              1280
+            ],
+            "ulpi_clock_hz": 0,
+            "minimum_core_hz": 30000000,
+            "minimum_clock_timeout_us": 46000,
+            "vbus_sensing": false
+          },
+          "device-hs-ulpi": {
+            "controller": "USBHS",
+            "pins": [
+              [
+                "PA5",
+                "ck",
+                10
+              ],
+              [
+                "PA3",
+                "d0",
+                10
+              ],
+              [
+                "PB0",
+                "d1",
+                10
+              ],
+              [
+                "PB1",
+                "d2",
+                10
+              ],
+              [
+                "PB10",
+                "d3",
+                10
+              ],
+              [
+                "PB11",
+                "d4",
+                10
+              ],
+              [
+                "PB12",
+                "d5",
+                10
+              ],
+              [
+                "PB13",
+                "d6",
+                10
+              ],
+              [
+                "PB5",
+                "d7",
+                10
+              ],
+              [
+                "PC0",
+                "stp",
+                10
+              ],
+              [
+                "PC2",
+                "dir",
+                10
+              ],
+              [
+                "PC3",
+                "nxt",
+                10
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "remote_wakeup": false,
+            "rx_fifo_words": [
+              48,
+              1280
+            ],
+            "ulpi_clock_hz": 60000000,
+            "minimum_core_hz": 30000000,
+            "minimum_clock_timeout_us": 46000,
+            "vbus_sensing": true
+          }
+        },
+        "host": {
+          "host-hs-fs": {
+            "controller": "USBHS",
+            "pins": [
+              [
+                "PB14",
+                "dm",
+                12
+              ],
+              [
+                "PB15",
+                "dp",
+                12
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "channel_count": 2,
+            "fifo_words": 1280,
+            "fifo_minima": {
+              "rx": 48,
+              "nonperiodic": 16,
+              "periodic": 16
+            },
+            "dma_reserved_words": 0,
+            "ulpi_clock_hz": 0,
+            "minimum_core_hz": 30000000,
+            "minimum_init_timeout_us": 46000
+          },
+          "host-hs-ulpi": {
+            "controller": "USBHS",
+            "pins": [
+              [
+                "PA5",
+                "ck",
+                10
+              ],
+              [
+                "PA3",
+                "d0",
+                10
+              ],
+              [
+                "PB0",
+                "d1",
+                10
+              ],
+              [
+                "PB1",
+                "d2",
+                10
+              ],
+              [
+                "PB10",
+                "d3",
+                10
+              ],
+              [
+                "PB11",
+                "d4",
+                10
+              ],
+              [
+                "PB12",
+                "d5",
+                10
+              ],
+              [
+                "PB13",
+                "d6",
+                10
+              ],
+              [
+                "PB5",
+                "d7",
+                10
+              ],
+              [
+                "PC0",
+                "stp",
+                10
+              ],
+              [
+                "PC2",
+                "dir",
+                10
+              ],
+              [
+                "PC3",
+                "nxt",
+                10
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "channel_count": 2,
+            "fifo_words": 1280,
+            "fifo_minima": {
+              "rx": 48,
+              "nonperiodic": 16,
+              "periodic": 16
+            },
+            "dma_reserved_words": 0,
+            "ulpi_clock_hz": 60000000,
+            "minimum_core_hz": 30000000,
+            "minimum_init_timeout_us": 46000
+          },
+          "host-fs": {
+            "controller": "USBFS",
+            "pins": [
+              [
+                "PA11",
+                "dm",
+                10
+              ],
+              [
+                "PA12",
+                "dp",
+                10
+              ]
+            ],
+            "engines": [
+              "pio"
+            ],
+            "channel_count": 2,
+            "fifo_words": 320,
+            "fifo_minima": {
+              "rx": 48,
+              "nonperiodic": 16,
+              "periodic": 16
+            },
+            "dma_reserved_words": 0,
+            "ulpi_clock_hz": 0,
+            "minimum_core_hz": 30000000,
+            "minimum_init_timeout_us": 46000
+          }
+        }
+      },
+      "faces": {
+        "device": {
+          "setup_ops": "nx_usb_fs_setup_decision_ops",
+          "activation_ops": "nx_usb_fs_activation_ops"
+        }
+      }
+    },
+    "shared_irqs": {
+      "exti": [
+        "irq:EXTI5_9",
+        "irq:EXTI10_15"
+      ]
+    },
+    "timers": [
+      {
+        "kind": "advanced_pwm",
+        "controller": "TIMER0",
+        "vector": "TIMER0_BRK_TIMER8_IRQn",
+        "irq": 24,
+        "clock_hz": 16000000,
+        "clock_profiles": [
+          "irc16"
+        ],
+        "routes": [
+          {
+            "channel": 1,
+            "pins": [
+              [
+                "PA8",
+                "output",
+                1
+              ],
+              [
+                "PA7",
+                "complement",
+                1
+              ],
+              [
+                "PA6",
+                "break",
+                1
+              ]
+            ]
+          }
+        ],
+        "resources": [
+          "timer:TIMER0"
+        ]
+      },
+      {
+        "kind": "timer_capture",
+        "controller": "TIMER3",
+        "vector": "TIMER3_IRQn",
+        "irq": 30,
+        "clock_hz": 16000000,
+        "clock_profiles": [
+          "irc16"
+        ],
+        "routes": [
+          {
+            "channel": 1,
+            "pins": [
+              [
+                "PB6",
+                "capture",
+                2
+              ]
+            ]
+          }
+        ],
+        "resources": [
+          "timer:TIMER3"
+        ]
+      }
+    ],
+    "capture_audio": {
+      "mechanism": "parallel-capture-v1",
+      "capture": {
+        "controllers": [
+          "DCI"
+        ],
+        "alternates": [
+          13
+        ],
+        "widths": [
+          8
+        ],
+        "embedded_widths": [
+          8
+        ],
+        "jpeg_widths": [
+          8
+        ],
+        "pixel_clock_max_hz": 1000000,
+        "pixel_core_ratio": [
+          2,
+          5
+        ],
+        "frame_divisors": [
+          1,
+          2,
+          4
+        ],
+        "crop_limits": {
+          "x_clocks": 16383,
+          "y_lines": 8191,
+          "width_clocks": 16383,
+          "height_lines": 16383
+        }
+      }
+    },
+    "uart_wire": {
+      "controllers": {
+        "USART0": {
+          "protocols": [
+            "lin"
+          ],
+          "flows": [
+            "none"
+          ]
+        }
+      },
+      "lin_max_baud": 20000,
+      "receive_profiles": {
+        "lin": "events"
+      },
+      "irda_max_baud": 115200,
+      "smartcard_prescaler_max": 255
+    }
+  },
+  "dma_lanes": {
+    "dma:DMA1:stream7": {
+      "registers": "DMA1",
+      "stream": "DMA_CH7",
+      "irq": "DMA1_Channel7_IRQn",
+      "handler": "DMA1_Channel7_IRQHandler",
+      "flag_bank": "H",
+      "flag_shift": 22,
+      "status_member": "DMA_INTF1",
+      "clear_member": "DMA_INTC1"
+    },
+    "dma:DMA1:stream1": {
+      "registers": "DMA1",
+      "stream": "DMA_CH1",
+      "irq": "DMA1_Channel1_IRQn",
+      "handler": "DMA1_Channel1_IRQHandler",
+      "flag_bank": "L",
+      "flag_shift": 6,
+      "status_member": "DMA_INTF0",
+      "clear_member": "DMA_INTC0"
+    },
+    "dma:DMA1:stream0": {
+      "registers": "DMA1",
+      "stream": "DMA_CH0",
+      "irq": "DMA1_Channel0_IRQn",
+      "handler": "DMA1_Channel0_IRQHandler",
+      "flag_bank": "L",
+      "flag_shift": 0,
+      "status_member": "DMA_INTF0",
+      "clear_member": "DMA_INTC0"
+    },
+    "dma:DMA1:stream3": {
+      "registers": "DMA1",
+      "stream": "DMA_CH3",
+      "irq": "DMA1_Channel3_IRQn",
+      "handler": "DMA1_Channel3_IRQHandler",
+      "flag_bank": "L",
+      "flag_shift": 22,
+      "status_member": "DMA_INTF0",
+      "clear_member": "DMA_INTC0"
+    },
+    "dma:DMA1:stream2": {
+      "registers": "DMA1",
+      "stream": "DMA_CH2",
+      "irq": "DMA1_Channel2_IRQn",
+      "handler": "DMA1_Channel2_IRQHandler",
+      "flag_bank": "L",
+      "flag_shift": 16,
+      "status_member": "DMA_INTF0",
+      "clear_member": "DMA_INTC0"
+    },
+    "dma:DMA1:stream5": {
+      "registers": "DMA1",
+      "stream": "DMA_CH5",
+      "irq": "DMA1_Channel5_IRQn",
+      "handler": "DMA1_Channel5_IRQHandler",
+      "flag_bank": "H",
+      "flag_shift": 6,
+      "status_member": "DMA_INTF1",
+      "clear_member": "DMA_INTC1"
+    }
+  },
+  "hardware": {
+    "pwm_timers": {
+      "TIMER2": {
+        "apb": 1
+      }
+    },
+    "pwm_channel_bounds": [
+      0,
+      3
+    ],
+    "adc_triggers": {
+      "timer0-ch1": "TIMER0"
+    },
+    "adc_channels": [
+      {
+        "controllers": [
+          "ADC0"
+        ],
+        "pins": {
+          "PC0": 10
+        }
+      }
+    ]
+  }
+}

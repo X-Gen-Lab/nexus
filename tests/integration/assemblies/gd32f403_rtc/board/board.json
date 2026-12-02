@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "gd32f403zet6-rtc-software",
+  "soc": "GD32F403ZET6",
+  "soc_family": "gd32f403",
+  "source_revision": "software-reference-v1",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "lse_hz": 32768
+  },
+  "bindings": [
+    {
+      "id": "rtc0",
+      "controller": "RTC",
+      "route": "rtc-lxtal-crystal-backup"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Assumes an independently started 32768 Hz LXTAL crystal and a retained counter. Backup supply and physical PCB are unassessed."
+  ],
+  "provenance": [
+    {
+      "scope": "GD32F403xx backup interface, RTC core and LXTAL clock source",
+      "url": "https://www.gd32mcu.com/data/documents/userManual/GD32F403_User_Manual_Rev3.3.pdf"
+    }
+  ],
+  "backend_support": [
+    "baremetal"
+  ]
+}

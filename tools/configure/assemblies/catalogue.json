@@ -1,5 +1,29 @@
 {
   "assemblies": [
+    "boards/gd32f403z_eval/assemblies/can-loopback.toml",
+    "boards/gd32f403z_eval/assemblies/checksum.toml",
+    "boards/gd32f403z_eval/assemblies/com0.toml",
+    "boards/gd32f403z_eval/assemblies/clock-168.toml",
+    "boards/gd32f403z_eval/assemblies/ctc-lxtal.toml",
+    "boards/gd32f403z_eval/assemblies/eeprom-read.toml",
+    "boards/gd32f403z_eval/assemblies/flash-data.toml",
+    "boards/gd32f403z_eval/assemblies/flash-read.toml",
+    "boards/gd32f403z_eval/assemblies/freertos-led.toml",
+    "boards/gd32f403z_eval/assemblies/key-stop.toml",
+    "boards/gd32f403z_eval/assemblies/user-led.toml",
+    "boards/gd32f470_liangshan/assemblies/can-loopback.toml",
+    "boards/gd32f470_liangshan/assemblies/can1-loopback.toml",
+    "boards/gd32f470_liangshan/assemblies/checksum.toml",
+    "boards/gd32f470_liangshan/assemblies/clock-240.toml",
+    "boards/gd32f470_liangshan/assemblies/freertos-led.toml",
+    "boards/gd32f470_liangshan/assemblies/key-stop.toml",
+    "boards/gd32f470_liangshan/assemblies/led-console.toml",
+    "boards/gd32f470_liangshan/assemblies/console-240.toml",
+    "boards/gd32f470_liangshan/assemblies/flash-inspect.toml",
+    "boards/gd32f470_liangshan/assemblies/flash-read.toml",
+    "boards/gd32f470_liangshan/assemblies/rgb-panel.toml",
+    "boards/gd32f470_liangshan/assemblies/sdram.toml",
+    "boards/gd32f470_liangshan/assemblies/watchdog.toml",
     "boards/stm3210c_eval_mb784_c01/assemblies/phy-management.toml",
     "boards/stm32f103rb_nucleo/assemblies/minimal.toml",
     "boards/stm32f407zg_qiming_core/assemblies/can-loopback.toml",
@@ -48,7 +72,8 @@
     "tools/configure/assemblies/sky-freertos-gpio.toml",
     "tools/configure/assemblies/sky-freertos-uart.toml",
     "tools/configure/assemblies/sky-freertos.toml",
-    "tools/configure/assemblies/sky-i2s2-slave-tx.toml"
+    "tools/configure/assemblies/sky-i2s2-slave-tx.toml",
+    "boards/gd32f470_liangshan/assemblies/ctc-lxtal.toml"
   ],
   "schema_version": 2
 }

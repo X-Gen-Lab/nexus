@@ -1,7 +1,7 @@
 # Keep the Connectivity B-device adapter and shared DWC core selection-local.
 # Author: Nexus Team
 if("device-fs" IN_LIST f1_usb)
-    set(dwc "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_device")
+    set(dwc "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device")
     target_sources(
         nexus_soc_stm32f1
         PRIVATE

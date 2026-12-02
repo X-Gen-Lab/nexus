@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 1e3017148572615065d55eb6173e35d2712b8212aab390d35eb3bf18881ddda9\n"
+"X-Nexus-Source-SHA256: 08cc0f700111a6207ec92578ebc271a20c20706729b1c8a1aa862eb5b0fee4f0\n"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:9
 msgid "当前派生能力矩阵"
@@ -484,30 +484,12 @@ msgstr ""
 "qiming-v41`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/can_assembly/stm32-both.toml`, "
-"`tests/integration/assemblies/can_assembly/stm32-first.toml`, "
-"`tests/integration/assemblies/declared_io_assembly/ve-word-adc-can.toml`"
-msgstr ""
-"`tests/integration/assemblies/can_assembly/stm32-both.toml`, "
-"`tests/integration/assemblies/can_assembly/stm32-first.toml`, "
-"`tests/integration/assemblies/declared_io_assembly/ve-word-adc-can.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "CAN2"
 msgstr "CAN2"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`can2-pb12-pb13`"
 msgstr "`can2-pb12-pb13`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/can_assembly/stm32-both.toml`, "
-"`tests/integration/assemblies/declared_io_assembly/ve-word-adc-can.toml`"
-msgstr ""
-"`tests/integration/assemblies/can_assembly/stm32-both.toml`, "
-"`tests/integration/assemblies/declared_io_assembly/ve-word-adc-can.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "CRC"
@@ -832,10 +814,6 @@ msgid ""
 msgstr ""
 "`cmake/package/verification/io_evolution/f407zg-eth-frames.toml`, "
 "`tests/integration/assemblies/f407_qiming_network/assembly.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid "`soc/stm32/stm32f4/drivers/ip/legacy_mac/eth_frames_mac.c`"
-msgstr "`soc/stm32/stm32f4/drivers/ip/legacy_mac/eth_frames_mac.c`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "EXTI0"
@@ -1338,14 +1316,6 @@ msgid "output"
 msgstr "output"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/declared_io_assembly/f407-output.toml`, "
-"`tests/integration/assemblies/declared_io_assembly/ve-duplex.toml`"
-msgstr ""
-"`tests/integration/assemblies/declared_io_assembly/f407-output.toml`, "
-"`tests/integration/assemblies/declared_io_assembly/ve-duplex.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "GPIOB"
 msgstr "GPIOB"
 
@@ -1366,14 +1336,6 @@ msgid ""
 msgstr ""
 "`stm32f407ve-sky-qingchun`, `stm32f407zg-qiming-core`, `stm32f407zg-"
 "qiming-v41`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/declared_io_assembly/f407.toml`, "
-"`tests/integration/assemblies/declared_io_assembly/ve-rx-idle.toml`"
-msgstr ""
-"`tests/integration/assemblies/declared_io_assembly/f407.toml`, "
-"`tests/integration/assemblies/declared_io_assembly/ve-rx-idle.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid ""
@@ -1414,14 +1376,6 @@ msgstr ""
 "`gpio-pd6`, `gpio-pd7`, `gpio-pd8`, `gpio-pd9`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/gpio_exti_assembly/ve-baremetal.toml`, "
-"`tests/integration/assemblies/gpio_exti_assembly/ve-hardware-baremetal.toml`"
-msgstr ""
-"`tests/integration/assemblies/gpio_exti_assembly/ve-baremetal.toml`, "
-"`tests/integration/assemblies/gpio_exti_assembly/ve-hardware-baremetal.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "GPIOE"
 msgstr "GPIOE"
 
@@ -1456,32 +1410,6 @@ msgstr ""
 "`tests/integration/assemblies/usb_otg_assembly/ve-hs-fs-dma.toml`, "
 "`tests/integration/assemblies/usb_otg_assembly/zg-ulpi-dma-remote.toml`, "
 "`tests/integration/assemblies/usb_otg_assembly/zg-ulpi-dma.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/declared_io_assembly/ve-rx-continuous.toml`, "
-"`tests/integration/assemblies/physical_platform_assembly/stm32-gpio.toml`, "
-"`tests/integration/assemblies/usb_otg_assembly/ve-fs.toml`, "
-"`tests/integration/assemblies/usb_otg_assembly/ve-hs-fs-dma-remote.toml`, "
-"`tests/integration/assemblies/usb_otg_assembly/ve-hs-fs-dma.toml`, "
-"`tests/integration/assemblies/usb_otg_assembly/zg-ulpi-dma-remote.toml`, "
-"`tests/integration/assemblies/usb_otg_assembly/zg-ulpi-dma.toml`, "
-"`tools/configure/assemblies/qiming-baremetal-gpio.toml`, "
-"`tools/configure/assemblies/qiming-baremetal.toml`, "
-"`tools/configure/assemblies/qiming-freertos-gpio.toml`, "
-"`tools/configure/assemblies/qiming-freertos.toml`"
-msgstr ""
-"`tests/integration/assemblies/declared_io_assembly/ve-rx-continuous.toml`, "
-"`tests/integration/assemblies/physical_platform_assembly/stm32-gpio.toml`, "
-"`tests/integration/assemblies/usb_otg_assembly/ve-fs.toml`, "
-"`tests/integration/assemblies/usb_otg_assembly/ve-hs-fs-dma-remote.toml`, "
-"`tests/integration/assemblies/usb_otg_assembly/ve-hs-fs-dma.toml`, "
-"`tests/integration/assemblies/usb_otg_assembly/zg-ulpi-dma-remote.toml`, "
-"`tests/integration/assemblies/usb_otg_assembly/zg-ulpi-dma.toml`, "
-"`tools/configure/assemblies/qiming-baremetal-gpio.toml`, "
-"`tools/configure/assemblies/qiming-baremetal.toml`, "
-"`tools/configure/assemblies/qiming-freertos-gpio.toml`, "
-"`tools/configure/assemblies/qiming-freertos.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "GPIOF"
@@ -1634,28 +1562,6 @@ msgstr ""
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "poll-messages"
 msgstr "poll-messages"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/multi_controller_assembly/stm32-ve-buses-"
-"poll.toml`, "
-"`tests/integration/assemblies/multi_controller_assembly/stm32-ve-i2c-tenbit-"
-"baremetal.toml`, "
-"`tests/integration/assemblies/multi_controller_assembly/stm32-ve-i2c3-fast-"
-"poll-baremetal.toml`, "
-"`tests/integration/assemblies/multi_controller_assembly/stm32-zg-buses-dma-"
-"freertos.toml`, `tests/integration/assemblies/stm32_assembly/ve-i2c.toml`, "
-"`tests/integration/assemblies/stm32_assembly/zg-i2c.toml`"
-msgstr ""
-"`tests/integration/assemblies/multi_controller_assembly/stm32-ve-buses-"
-"poll.toml`, "
-"`tests/integration/assemblies/multi_controller_assembly/stm32-ve-i2c-tenbit-"
-"baremetal.toml`, "
-"`tests/integration/assemblies/multi_controller_assembly/stm32-ve-i2c3-fast-"
-"poll-baremetal.toml`, "
-"`tests/integration/assemblies/multi_controller_assembly/stm32-zg-buses-dma-"
-"freertos.toml`, `tests/integration/assemblies/stm32_assembly/ve-i2c.toml`, "
-"`tests/integration/assemblies/stm32_assembly/zg-i2c.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`soc/stm32/stm32f4/drivers/i2c/i2c.c`"
@@ -2102,32 +2008,6 @@ msgstr "device-fs"
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`usbfs-pa11-pa12`"
 msgstr "`usbfs-pa11-pa12`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/st_usb_device_assembly/stm32-ve-fs.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-ve-freertos.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-ve-interrupt.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-ve-remote.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-ve.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-zg-freertos.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-zg-interrupt.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-zg.toml`, "
-"`tests/integration/assemblies/usb_iso_assembly/ve-fs-max-in.toml`"
-msgstr ""
-"`tests/integration/assemblies/st_usb_device_assembly/stm32-ve-fs.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-ve-freertos.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-ve-interrupt.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-ve-remote.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-ve.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-zg-freertos.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-zg-interrupt.toml`, "
-"`tests/integration/assemblies/usb_assembly/stm32-zg.toml`, "
-"`tests/integration/assemblies/usb_iso_assembly/ve-fs-max-in.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid "`soc/stm32/common/dwc_otg_device/usb_device_controller.c`"
-msgstr "`soc/stm32/common/dwc_otg_device/usb_device_controller.c`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "otg-fs"
@@ -2608,14 +2488,6 @@ msgid "`sdio-mmc8-pc8-pd2`, `sdio-pc8-pd2`"
 msgstr "`sdio-mmc8-pc8-pd2`, `sdio-pc8-pd2`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, "
-"`tests/integration/assemblies/stm32f4_sdio_hs/sd37-dma.toml`"
-msgstr ""
-"`tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, "
-"`tests/integration/assemblies/stm32f4_sdio_hs/sd37-dma.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`soc/stm32/stm32f4/drivers/sdio/sdio.c`"
 msgstr "`soc/stm32/stm32f4/drivers/sdio/sdio.c`"
 
@@ -2624,28 +2496,8 @@ msgid "sdio-irq"
 msgstr "sdio-irq"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, "
-"`tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, "
-"`tests/integration/assemblies/stm32f4_sdio_hs/mmc37-irq.toml`"
-msgstr ""
-"`tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, "
-"`tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, "
-"`tests/integration/assemblies/stm32f4_sdio_hs/mmc37-irq.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "sdio-poll"
 msgstr "sdio-poll"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/qiming_sdio_assembly/polling-sd-uart-"
-"dma.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-"
-"sd.toml`, `tests/integration/assemblies/sdio_clock/low-pclk.toml`"
-msgstr ""
-"`tests/integration/assemblies/qiming_sdio_assembly/polling-sd-uart-"
-"dma.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-"
-"sd.toml`, `tests/integration/assemblies/sdio_clock/low-pclk.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "SPI1"
@@ -3711,44 +3563,6 @@ msgstr ""
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid ""
-"`tests/integration/assemblies/io_evolution_assembly/f407-uart7e2.toml`, "
-"`tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, "
-"`tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, "
-"`tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, "
-"`tests/integration/assemblies/physical_platform_assembly/f407-uart-"
-"arm.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-"
-"sd.toml`, `tests/integration/assemblies/qiming_uart_assembly/six-irq-"
-"uarts.toml`, "
-"`tests/integration/assemblies/uart_rx_compact_assembly/f407-irq.toml`, "
-"`tools/configure/assemblies/qiming-baremetal-uart.toml`, "
-"`tools/configure/assemblies/qiming-baremetal.toml`, "
-"`tools/configure/assemblies/qiming-freertos-uart.toml`, "
-"`tools/configure/assemblies/qiming-freertos.toml`, "
-"`tools/configure/assemblies/sky-baremetal-uart.toml`, "
-"`tools/configure/assemblies/sky-baremetal.toml`, "
-"`tools/configure/assemblies/sky-freertos-uart.toml`, "
-"`tools/configure/assemblies/sky-freertos.toml`"
-msgstr ""
-"`tests/integration/assemblies/io_evolution_assembly/f407-uart7e2.toml`, "
-"`tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, "
-"`tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, "
-"`tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, "
-"`tests/integration/assemblies/physical_platform_assembly/f407-uart-"
-"arm.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-"
-"sd.toml`, `tests/integration/assemblies/qiming_uart_assembly/six-irq-"
-"uarts.toml`, "
-"`tests/integration/assemblies/uart_rx_compact_assembly/f407-irq.toml`, "
-"`tools/configure/assemblies/qiming-baremetal-uart.toml`, "
-"`tools/configure/assemblies/qiming-baremetal.toml`, "
-"`tools/configure/assemblies/qiming-freertos-uart.toml`, "
-"`tools/configure/assemblies/qiming-freertos.toml`, "
-"`tools/configure/assemblies/sky-baremetal-uart.toml`, "
-"`tools/configure/assemblies/sky-baremetal.toml`, "
-"`tools/configure/assemblies/sky-freertos-uart.toml`, "
-"`tools/configure/assemblies/sky-freertos.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
 "`usart1-cts-pa9-pa10-pa11`, `usart1-half-duplex-pa9`, `usart1-pa9-pa10`, "
 "`usart1-rts-cts-pa9-pa10-pa11-pa12`, `usart1-rts-pa9-pa10-pa12`, "
 "`usart1-smartcard-pa9-pa8`, `usart1-synchronous-pa9-pa10-pa8`"
@@ -3863,16 +3677,6 @@ msgstr "`usart2-pa2-pa3`, `usart2-pd5-pd6`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid ""
-"`tests/integration/assemblies/qiming_uart_assembly/six-irq-uarts.toml`, "
-"`tests/integration/assemblies/uart_rx_compact_assembly/f407-alternate-"
-"irq.toml`"
-msgstr ""
-"`tests/integration/assemblies/qiming_uart_assembly/six-irq-uarts.toml`, "
-"`tests/integration/assemblies/uart_rx_compact_assembly/f407-alternate-"
-"irq.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
 "`usart2-cts-pa2-pa3-pa0`, `usart2-half-duplex-pa2`, `usart2-pa2-pa3`, "
 "`usart2-rts-cts-pa2-pa3-pa0-pa1`, `usart2-rts-pa2-pa3-pa1`, "
 "`usart2-smartcard-pa2-pa4`, `usart2-synchronous-pa2-pa3-pa4`"
@@ -3973,84 +3777,8 @@ msgstr "`gpio-pj0`"
 msgid "`gpio-pk3`"
 msgstr "`gpio-pk3`"
 
-msgid ""
-"`tests/integration/assemblies/declared_io_assembly/f407-output.toml`, "
-"`tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`, "
-"`tools/configure/assemblies/sky-baremetal-gpio.toml`, "
-"`tools/configure/assemblies/sky-baremetal.toml`, "
-"`tools/configure/assemblies/sky-freertos-gpio.toml`, "
-"`tools/configure/assemblies/sky-freertos.toml`"
-msgstr ""
-"`tests/integration/assemblies/declared_io_assembly/f407-output.toml`, "
-"`tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`, "
-"`tools/configure/assemblies/sky-baremetal-gpio.toml`, "
-"`tools/configure/assemblies/sky-baremetal.toml`, "
-"`tools/configure/assemblies/sky-freertos-gpio.toml`, "
-"`tools/configure/assemblies/sky-freertos.toml`"
-
-msgid ""
-"`tests/integration/assemblies/declared_io_assembly/f407.toml`, "
-"`tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`"
-msgstr ""
-"`tests/integration/assemblies/declared_io_assembly/f407.toml`, "
-"`tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`"
-
 msgid "`tests/integration/assemblies/stm32f4_family/f479ni-gpio.toml`"
 msgstr "`tests/integration/assemblies/stm32f4_family/f479ni-gpio.toml`"
-
-#: ../../../../../../docs/reference/platforms/capabilities.md:124
-msgid ""
-"`tests/integration/assemblies/flash_factory/stm32.toml`, "
-"`tests/integration/assemblies/physical_platform_assembly/f407-pinless-"
-"arm.toml`, `tests/integration/assemblies/stm32_assembly/ve-flash.toml`, "
-"`tests/integration/assemblies/stm32_assembly/zg-flash.toml`, "
-"`tests/integration/protocols/mcuboot_link/payload.toml`"
-msgstr ""
-"`tests/integration/assemblies/flash_factory/stm32.toml`, "
-"`tests/integration/assemblies/physical_platform_assembly/f407-pinless-"
-"arm.toml`, `tests/integration/assemblies/stm32_assembly/ve-flash.toml`, "
-"`tests/integration/assemblies/stm32_assembly/zg-flash.toml`, "
-"`tests/integration/protocols/mcuboot_link/payload.toml`"
-
-#: ../../../../../../docs/reference/platforms/capabilities.md:249
-msgid ""
-"`tests/integration/assemblies/io_evolution_assembly/f407-spi-"
-"transaction.toml`, "
-"`tests/integration/assemblies/multi_controller_assembly/stm32-ve-buses-"
-"poll.toml`, `tests/integration/assemblies/stm32_assembly/ve-spi.toml`, "
-"`tests/integration/assemblies/stm32_assembly/zg-spi.toml`, "
-"`tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-1.toml`,"
-" "
-"`tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-2.toml`,"
-" "
-"`tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-4.toml`"
-msgstr ""
-"`tests/integration/assemblies/io_evolution_assembly/f407-spi-"
-"transaction.toml`, "
-"`tests/integration/assemblies/multi_controller_assembly/stm32-ve-buses-"
-"poll.toml`, `tests/integration/assemblies/stm32_assembly/ve-spi.toml`, "
-"`tests/integration/assemblies/stm32_assembly/zg-spi.toml`, "
-"`tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-1.toml`,"
-" "
-"`tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-2.toml`,"
-" "
-"`tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-4.toml`"
-
-#: ../../../../../../docs/reference/platforms/capabilities.md:218
-msgid ""
-"`tests/integration/assemblies/rtc_bypass_assembly/adopt-periodic.toml`, "
-"`tests/integration/assemblies/rtc_bypass_assembly/adopt-retained.toml`, "
-"`tests/integration/assemblies/stm32f4_power/f411re-adopt-retained.toml`, "
-"`tests/integration/assemblies/stm32f4_power/f446ze-adopt-retained.toml`, "
-"`tests/integration/assemblies/stm32f4_power/f479ni-adopt-retained.toml`, "
-"`tests/integration/kernels/f407_freertos_stop/stop.toml`"
-msgstr ""
-"`tests/integration/assemblies/rtc_bypass_assembly/adopt-periodic.toml`, "
-"`tests/integration/assemblies/rtc_bypass_assembly/adopt-retained.toml`, "
-"`tests/integration/assemblies/stm32f4_power/f411re-adopt-retained.toml`, "
-"`tests/integration/assemblies/stm32f4_power/f446ze-adopt-retained.toml`, "
-"`tests/integration/assemblies/stm32f4_power/f479ni-adopt-retained.toml`, "
-"`tests/integration/kernels/f407_freertos_stop/stop.toml`"
 
 #: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:11
 msgid ""
@@ -4066,11 +3794,11 @@ msgstr ""
 
 #: ../../../../workspace/nexus/docs/reference/platforms/capabilities.md:15
 msgid ""
-"生产聚合包含解析后 scope 为 `production` 的 STM32F4 和 STM32F1。 Native 属于显式 host-test "
+"生产聚合包含解析后 scope 为 `production` 的 STM32F1、STM32F4、GD32F403 和 GD32F4xx。 Native 属于显式 host-test "
 "fixture，不计入生产 SoC 支持；`scope=reference` 的软件 参考必须显式启用 test "
 "support，也不进入生产聚合。其他保留的 vendor SDK 不进入 本表。精确限制见[支持](support.md)。"
 msgstr ""
-"The production aggregate includes the STM32F4 and STM32F1 packages that "
+"The production aggregate includes the STM32F1, STM32F4, GD32F403 and GD32F4xx packages that "
 "resolve to scope `production`. Native is an explicit host-test fixture "
 "outside production SoC support. Software references with `scope=reference` "
 "require explicit test support and stay outside this aggregate. Other "
@@ -4298,10 +4026,6 @@ msgstr ""
 "`tests/integration/assemblies/stm32f1_can_connectivity/f107vc.toml`"
 
 #: ../../nexus-f1-advanced-assembly/docs/reference/platforms/capabilities.md:0
-msgid "`soc/stm32/common/bxcan/can_controller.c`"
-msgstr "`soc/stm32/common/bxcan/can_controller.c`"
-
-#: ../../nexus-f1-advanced-assembly/docs/reference/platforms/capabilities.md:0
 msgid "`can2-connectivity-silent`"
 msgstr "`can2-connectivity-silent`"
 
@@ -4514,24 +4238,12 @@ msgid "`stm32vldiscovery-mb913-c02`"
 msgstr "`stm32vldiscovery-mb913-c02`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_vldiscovery/mb913-c02.toml`"
-msgstr ""
-"`tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_vldiscovery/mb913-c02.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`tests/integration/assemblies/stm32f1_sdio/ze-1bit-write.toml`"
 msgstr "`tests/integration/assemblies/stm32f1_sdio/ze-1bit-write.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`tests/integration/assemblies/stm32f1_stop/f103rb-stop.toml`"
 msgstr "`tests/integration/assemblies/stm32f1_stop/f103rb-stop.toml`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid "`tests/integration/assemblies/stm32f1_vldiscovery/mb913-c02.toml`"
-msgstr "`tests/integration/assemblies/stm32f1_vldiscovery/mb913-c02.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "device-pma-bulk"
@@ -4556,16 +4268,6 @@ msgstr "`soc/stm32/stm32f1/drivers/pwm_adc/cycle.c`"
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`stm3210c-eval-mb784-c01`, `stm32f103rb-nucleo`"
 msgstr "`stm3210c-eval-mb784-c01`, `stm32f103rb-nucleo`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/stm32f1_mdio/f107vc.toml`, "
-"`tests/integration/assemblies/stm32f1_mdio/mb784-c01.toml`, "
-"`tests/integration/assemblies/stm32f1_uart_remap/mb784-c01.toml`"
-msgstr ""
-"`tests/integration/assemblies/stm32f1_mdio/f107vc.toml`, "
-"`tests/integration/assemblies/stm32f1_mdio/mb784-c01.toml`, "
-"`tests/integration/assemblies/stm32f1_uart_remap/mb784-c01.toml`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "device-pma-interrupt"
@@ -4638,10 +4340,6 @@ msgstr "ETH_MAC"
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid "`eth-mii-mb784-remapped`"
 msgstr "`eth-mii-mb784-remapped`"
-
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid "`soc/stm32/common/dwmac/eth_mac.c`"
-msgstr "`soc/stm32/common/dwmac/eth_mac.c`"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:0
 msgid ""
@@ -5323,70 +5021,6 @@ msgstr ""
 "`tests/integration/assemblies/stm32f1_flash/f107vc-program.toml`"
 
 #: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
-msgid ""
-"`tests/integration/assemblies/rs485_assembly/f103rb-dma.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f100rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f100ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101rb-hse8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101zg-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102rb-hse8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103c8-poll.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-7e2-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-crystal-baremetal.toml`,"
-" `tests/integration/assemblies/stm32f1_family/f103rb-dma-tx.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-freertos-tickless.toml`,"
-" `tests/integration/assemblies/stm32f1_family/f103rb-freertos.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-mco-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-mco-freertos.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-offset-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103zg-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f105vc-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f105vc-hse25-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f107vc-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f107vc-hse25-baremetal.toml`, "
-"`tests/integration/kernels/os_threadx_runtime/f103rb-threadx.toml`"
-msgstr ""
-"`tests/integration/assemblies/rs485_assembly/f103rb-dma.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f100rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f100ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101rb-hse8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f101zg-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f102rb-hse8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103c6-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103c8-poll.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-7e2-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-crystal-baremetal.toml`,"
-" `tests/integration/assemblies/stm32f1_family/f103rb-dma-tx.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-freertos-tickless.toml`,"
-" `tests/integration/assemblies/stm32f1_family/f103rb-freertos.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-mco-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-mco-freertos.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103rb-offset-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103ze-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f103zg-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f105vc-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f105vc-hse25-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f107vc-baremetal.toml`, "
-"`tests/integration/assemblies/stm32f1_family/f107vc-hse25-baremetal.toml`, "
-"`tests/integration/kernels/os_threadx_runtime/f103rb-threadx.toml`"
-
-#: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
 msgid "poll-exclusive-recovery"
 msgstr "poll-exclusive-recovery"
 
@@ -5654,3 +5288,1074 @@ msgstr "sdio-tx-dma-irq"
 #: ../../../../../workspace/nexus/docs/reference/platforms/capabilities.md:0
 msgid "`tests/integration/assemblies/stm32f1_sdio/ze-4bit-tx-dma-irq.toml`"
 msgstr "`tests/integration/assemblies/stm32f1_sdio/ze-4bit-tx-dma-irq.toml`"
+
+#: docs/reference/platforms/capabilities.md:47
+msgid "gd32f403"
+msgstr "gd32f403"
+
+#: docs/reference/platforms/capabilities.md:47
+msgid "`crc-words`"
+msgstr "`crc-words`"
+
+#: docs/reference/platforms/capabilities.md:47
+msgid "`gd32f403z-eval`"
+msgstr "`gd32f403z-eval`"
+
+#: docs/reference/platforms/capabilities.md:48
+msgid "`soc/gd32/gd32f403/gpio.c`"
+msgstr "`soc/gd32/gd32f403/gpio.c`"
+
+#: docs/reference/platforms/capabilities.md:49
+msgid "gd32f4xx"
+msgstr "gd32f4xx"
+
+#: docs/reference/platforms/capabilities.md:49
+msgid "`gd32f470-liangshan`"
+msgstr "`gd32f470-liangshan`"
+
+#: docs/reference/platforms/capabilities.md:49
+msgid "`soc/gd32/common/crc/crc.c`"
+msgstr "`soc/gd32/common/crc/crc.c`"
+
+#: docs/reference/platforms/capabilities.md:51
+msgid "`soc/gd32/gd32f4xx/drivers/gpio/gpio.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/gpio/gpio.c`"
+
+#: docs/reference/platforms/capabilities.md:52
+msgid "USART0"
+msgstr "USART0"
+
+#: docs/reference/platforms/capabilities.md:52
+msgid "`usart0-pa9-pa10`"
+msgstr "`usart0-pa9-pa10`"
+
+#: docs/reference/platforms/capabilities.md:51
+msgid "FWDGT"
+msgstr "FWDGT"
+
+#: docs/reference/platforms/capabilities.md:51
+msgid "`fwdgt-irc32k`"
+msgstr "`fwdgt-irc32k`"
+
+#: docs/reference/platforms/capabilities.md:55
+msgid "`retained-lxtal-bkp0`"
+msgstr "`retained-lxtal-bkp0`"
+
+#: docs/reference/platforms/capabilities.md:55
+msgid "`tests/integration/assemblies/gd32f4xx_rtc/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f4xx_rtc/assembly.toml`"
+
+#: docs/reference/platforms/capabilities.md:55
+msgid "`soc/gd32/gd32f4xx/drivers/rtc/rtc.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/rtc/rtc.c`"
+
+#: docs/reference/platforms/capabilities.md:56
+msgid "SPI0"
+msgstr "SPI0"
+
+#: docs/reference/platforms/capabilities.md:56
+msgid "`spi0-pa5-pa6-pa7`"
+msgstr "`spi0-pa5-pa6-pa7`"
+
+#: docs/reference/platforms/capabilities.md:57
+msgid "`tests/integration/assemblies/gd32f4xx_startup/dma-tx.toml`"
+msgstr "`tests/integration/assemblies/gd32f4xx_startup/dma-tx.toml`"
+
+#: docs/reference/platforms/capabilities.md:57
+msgid "`soc/gd32/gd32f4xx/drivers/uart/dma_tx.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/uart/dma_tx.c`"
+
+#: docs/reference/platforms/capabilities.md:58
+msgid "`soc/gd32/common/uart/uart.c`"
+msgstr "`soc/gd32/common/uart/uart.c`"
+
+#: docs/reference/platforms/capabilities.md:52
+msgid "CAN0"
+msgstr "CAN0"
+
+#: docs/reference/platforms/capabilities.md:58
+msgid "I2C0"
+msgstr "I2C0"
+
+#: docs/reference/platforms/capabilities.md:61
+msgid "TRNG"
+msgstr "TRNG"
+
+#: docs/reference/platforms/capabilities.md:52
+msgid "`can0-internal-silent`"
+msgstr "`can0-internal-silent`"
+
+#: docs/reference/platforms/capabilities.md:48
+msgid "`fmc-data`"
+msgstr "`fmc-data`"
+
+#: docs/reference/platforms/capabilities.md:49
+msgid "`fmc-read`"
+msgstr "`fmc-read`"
+
+#: docs/reference/platforms/capabilities.md:58
+msgid "`i2c0-pb6-pb7`"
+msgstr "`i2c0-pb6-pb7`"
+
+#: docs/reference/platforms/capabilities.md:73
+msgid "`io/private/bxcan/can_controller.c`"
+msgstr "`io/private/bxcan/can_controller.c`"
+
+#: docs/reference/platforms/capabilities.md:58
+msgid "`soc/gd32/common/i2c/master.c`"
+msgstr "`soc/gd32/common/i2c/master.c`"
+
+#: docs/reference/platforms/capabilities.md:61
+msgid "`soc/gd32/gd32f4xx/drivers/entropy/entropy.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/entropy/entropy.c`"
+
+#: docs/reference/platforms/capabilities.md:61
+msgid "`tests/integration/assemblies/gd32f4xx_entropy/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f4xx_entropy/assembly.toml`"
+
+#: docs/reference/platforms/capabilities.md:58
+msgid "`tests/integration/assemblies/gd32f4xx_startup/i2c-only.toml`"
+msgstr "`tests/integration/assemblies/gd32f4xx_startup/i2c-only.toml`"
+
+#: docs/reference/platforms/capabilities.md:61
+msgid "`trng-internal`"
+msgstr "`trng-internal`"
+
+#: docs/reference/platforms/capabilities.md:52
+msgid "ADC0"
+msgstr "ADC0"
+
+#: docs/reference/platforms/capabilities.md:62
+msgid "TIMER2"
+msgstr "TIMER2"
+
+#: docs/reference/platforms/capabilities.md:52
+msgid "`adc0-pc0-in10`"
+msgstr "`adc0-pc0-in10`"
+
+#: docs/reference/platforms/capabilities.md:62
+msgid "`soc/gd32/gd32f4xx/drivers/pwm/pwm.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/pwm/pwm.c`"
+
+#: docs/reference/platforms/capabilities.md:62
+msgid "`tests/integration/assemblies/gd32f4xx_pwm/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f4xx_pwm/assembly.toml`"
+
+#: docs/reference/platforms/capabilities.md:62
+msgid "`timer2-pa6-ch0`"
+msgstr "`timer2-pa6-ch0`"
+
+msgid "DAC0"
+msgstr "DAC0"
+
+msgid "IREF"
+msgstr "IREF"
+
+msgid "`iref-pb0`"
+msgstr "`iref-pb0`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/dac/dac.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/dac/dac.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/iref/iref.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/iref/iref.c`"
+
+msgid "`tests/integration/assemblies/gd32_iref/high.toml`"
+msgstr "`tests/integration/assemblies/gd32_iref/high.toml`"
+
+msgid "`tests/integration/assemblies/gd32_iref/low.toml`"
+msgstr "`tests/integration/assemblies/gd32_iref/low.toml`"
+
+msgid "`tests/integration/assemblies/gd32f4xx_dac/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f4xx_dac/assembly.toml`"
+
+msgid "current_ref"
+msgstr "current_ref"
+
+msgid "eight-microamp-step"
+msgstr "eight-microamp-step"
+
+msgid "microamp-step"
+msgstr "microamp-step"
+
+msgid "ENET"
+msgstr "ENET"
+
+msgid "I2S1"
+msgstr "I2S1"
+
+msgid "`enet-rmii-a-c-g`"
+msgstr "`enet-rmii-a-c-g`"
+
+msgid "`i2s1-pb12-pb13-pb15`"
+msgstr "`i2s1-pb12-pb13-pb15`"
+
+msgid "`io/private/dwmac/eth_mac.c`"
+msgstr "`io/private/dwmac/eth_mac.c`"
+
+msgid "`soc/gd32/common/adc/single.c`"
+msgstr "`soc/gd32/common/adc/single.c`"
+
+msgid "`soc/gd32/gd32f403/drivers/audio/tx.c`"
+msgstr "`soc/gd32/gd32f403/drivers/audio/tx.c`"
+
+msgid "`tests/integration/assemblies/gd32f403_adc/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f403_adc/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f403_i2s/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f403_i2s/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_rmii/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_rmii/assembly.toml`"
+
+msgid "USBFS"
+msgstr "USBFS"
+
+msgid "`io/private/dwc_otg_device/usb_device_controller.c`"
+msgstr "`io/private/dwc_otg_device/usb_device_controller.c`"
+
+msgid "`tests/integration/assemblies/gd32f470_rmii/counters.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_rmii/counters.toml`"
+
+msgid "raw-rmii-msc"
+msgstr "raw-rmii-msc"
+
+msgid "EXMC"
+msgstr "EXMC"
+
+msgid "GPIOI"
+msgstr "GPIOI"
+
+msgid "`exmc-async16`"
+msgstr "`exmc-async16`"
+
+msgid "`exmc-ne2-is61wv51216bll`"
+msgstr "`exmc-ne2-is61wv51216bll`"
+
+msgid "`gpio-pa4-input`, `pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9`"
+msgstr "`gpio-pa4-input`, `pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9`"
+
+msgid "`gpio-pa4`, `pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9`"
+msgstr "`gpio-pa4`, `pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9`"
+
+msgid "`gpio-pd7`, `pad-pd0`, `pad-pd1`, `pad-pd10`, `pad-pd11`, `pad-pd12`, `pad-pd13`, `pad-pd14`, `pad-pd15`, `pad-pd2`, `pad-pd3`, `pad-pd4`, `pad-pd5`, `pad-pd6`, `pad-pd7`, `pad-pd8`, `pad-pd9`"
+msgstr "`gpio-pd7`, `pad-pd0`, `pad-pd1`, `pad-pd10`, `pad-pd11`, `pad-pd12`, `pad-pd13`, `pad-pd14`, `pad-pd15`, `pad-pd2`, `pad-pd3`, `pad-pd4`, `pad-pd5`, `pad-pd6`, `pad-pd7`, `pad-pd8`, `pad-pd9`"
+
+msgid "`pad-pb0`, `pad-pb1`, `pad-pb10`, `pad-pb11`, `pad-pb12`, `pad-pb13`, `pad-pb14`, `pad-pb15`, `pad-pb5`, `pad-pb6`, `pad-pb7`, `pad-pb8`, `pad-pb9`"
+msgstr "`pad-pb0`, `pad-pb1`, `pad-pb10`, `pad-pb11`, `pad-pb12`, `pad-pb13`, `pad-pb14`, `pad-pb15`, `pad-pb5`, `pad-pb6`, `pad-pb7`, `pad-pb8`, `pad-pb9`"
+
+msgid "`pad-pc0`, `pad-pc1`, `pad-pc10`, `pad-pc11`, `pad-pc12`, `pad-pc2`, `pad-pc3`, `pad-pc4`, `pad-pc5`, `pad-pc6`, `pad-pc7`, `pad-pc8`, `pad-pc9`"
+msgstr "`pad-pc0`, `pad-pc1`, `pad-pc10`, `pad-pc11`, `pad-pc12`, `pad-pc2`, `pad-pc3`, `pad-pc4`, `pad-pc5`, `pad-pc6`, `pad-pc7`, `pad-pc8`, `pad-pc9`"
+
+msgid "`pad-pd0`, `pad-pd1`, `pad-pd10`, `pad-pd11`, `pad-pd12`, `pad-pd13`, `pad-pd14`, `pad-pd15`, `pad-pd2`, `pad-pd3`, `pad-pd4`, `pad-pd5`, `pad-pd6`, `pad-pd7`, `pad-pd8`, `pad-pd9`"
+msgstr "`pad-pd0`, `pad-pd1`, `pad-pd10`, `pad-pd11`, `pad-pd12`, `pad-pd13`, `pad-pd14`, `pad-pd15`, `pad-pd2`, `pad-pd3`, `pad-pd4`, `pad-pd5`, `pad-pd6`, `pad-pd7`, `pad-pd8`, `pad-pd9`"
+
+msgid "`pad-pe0`, `pad-pe1`, `pad-pe10`, `pad-pe11`, `pad-pe12`, `pad-pe13`, `pad-pe14`, `pad-pe15`, `pad-pe2`, `pad-pe3`, `pad-pe4`, `pad-pe5`, `pad-pe6`, `pad-pe7`, `pad-pe8`, `pad-pe9`"
+msgstr "`pad-pe0`, `pad-pe1`, `pad-pe10`, `pad-pe11`, `pad-pe12`, `pad-pe13`, `pad-pe14`, `pad-pe15`, `pad-pe2`, `pad-pe3`, `pad-pe4`, `pad-pe5`, `pad-pe6`, `pad-pe7`, `pad-pe8`, `pad-pe9`"
+
+msgid "`pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9`"
+msgstr "`pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9`"
+
+msgid "`pad-pg0`, `pad-pg1`, `pad-pg10`, `pad-pg11`, `pad-pg12`, `pad-pg13`, `pad-pg14`, `pad-pg15`, `pad-pg2`, `pad-pg3`, `pad-pg4`, `pad-pg5`, `pad-pg6`, `pad-pg7`, `pad-pg8`, `pad-pg9`"
+msgstr "`pad-pg0`, `pad-pg1`, `pad-pg10`, `pad-pg11`, `pad-pg12`, `pad-pg13`, `pad-pg14`, `pad-pg15`, `pad-pg2`, `pad-pg3`, `pad-pg4`, `pad-pg5`, `pad-pg6`, `pad-pg7`, `pad-pg8`, `pad-pg9`"
+
+msgid "`pad-ph10`, `pad-ph11`, `pad-ph12`, `pad-ph13`, `pad-ph14`, `pad-ph15`, `pad-ph2`, `pad-ph3`, `pad-ph4`, `pad-ph5`, `pad-ph6`, `pad-ph7`, `pad-ph8`, `pad-ph9`"
+msgstr "`pad-ph10`, `pad-ph11`, `pad-ph12`, `pad-ph13`, `pad-ph14`, `pad-ph15`, `pad-ph2`, `pad-ph3`, `pad-ph4`, `pad-ph5`, `pad-ph6`, `pad-ph7`, `pad-ph8`, `pad-ph9`"
+
+msgid "`pad-pi0`, `pad-pi1`, `pad-pi10`, `pad-pi11`, `pad-pi2`, `pad-pi3`, `pad-pi4`, `pad-pi5`, `pad-pi6`, `pad-pi7`, `pad-pi9`"
+msgstr "`pad-pi0`, `pad-pi1`, `pad-pi10`, `pad-pi11`, `pad-pi2`, `pad-pi3`, `pad-pi4`, `pad-pi5`, `pad-pi6`, `pad-pi7`, `pad-pi9`"
+
+msgid "`sdio-pc8-pc12-pd2`"
+msgstr "`sdio-pc8-pc12-pd2`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/exmc/exmc.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/exmc/exmc.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/sdio/sdio.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/sdio/sdio.c`"
+
+msgid "`tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/input.toml`"
+msgstr "`tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/input.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_adc/assembly.toml`, `tests/integration/assemblies/gd32f470_sdio/combined.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_adc/assembly.toml`, `tests/integration/assemblies/gd32f470_sdio/combined.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_exmc/assembly.toml`, `tests/integration/assemblies/gd32f470_sdio/combined.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_exmc/assembly.toml`, `tests/integration/assemblies/gd32f470_sdio/combined.toml`"
+
+msgid "USBHS"
+msgstr "USBHS"
+
+msgid "`enet-ptp-rmii-a-c-g`"
+msgstr "`enet-ptp-rmii-a-c-g`"
+
+msgid "`exti-pa0`, `exti-pb0`, `exti-pc0`, `exti-pd0`, `exti-pe0`, `exti-pf0`, `exti-pg0`, `exti-pi0`"
+msgstr "`exti-pa0`, `exti-pb0`, `exti-pc0`, `exti-pd0`, `exti-pe0`, `exti-pf0`, `exti-pg0`, `exti-pi0`"
+
+msgid "`exti-pa10`, `exti-pb10`, `exti-pc10`, `exti-pd10`, `exti-pe10`, `exti-pf10`, `exti-pg10`, `exti-ph10`, `exti-pi10`"
+msgstr "`exti-pa10`, `exti-pb10`, `exti-pc10`, `exti-pd10`, `exti-pe10`, `exti-pf10`, `exti-pg10`, `exti-ph10`, `exti-pi10`"
+
+msgid "`exti-pa11`, `exti-pb11`, `exti-pc11`, `exti-pd11`, `exti-pe11`, `exti-pf11`, `exti-pg11`, `exti-ph11`, `exti-pi11`"
+msgstr "`exti-pa11`, `exti-pb11`, `exti-pc11`, `exti-pd11`, `exti-pe11`, `exti-pf11`, `exti-pg11`, `exti-ph11`, `exti-pi11`"
+
+msgid "`exti-pa12`, `exti-pb12`, `exti-pc12`, `exti-pd12`, `exti-pe12`, `exti-pf12`, `exti-pg12`, `exti-ph12`"
+msgstr "`exti-pa12`, `exti-pb12`, `exti-pc12`, `exti-pd12`, `exti-pe12`, `exti-pf12`, `exti-pg12`, `exti-ph12`"
+
+msgid "`exti-pa1`, `exti-pb1`, `exti-pc1`, `exti-pd1`, `exti-pe1`, `exti-pf1`, `exti-pg1`, `exti-pi1`"
+msgstr "`exti-pa1`, `exti-pb1`, `exti-pc1`, `exti-pd1`, `exti-pe1`, `exti-pf1`, `exti-pg1`, `exti-pi1`"
+
+msgid "`exti-pa2`, `exti-pc2`, `exti-pd2`, `exti-pe2`, `exti-pf2`, `exti-pg2`, `exti-ph2`, `exti-pi2`"
+msgstr "`exti-pa2`, `exti-pc2`, `exti-pd2`, `exti-pe2`, `exti-pf2`, `exti-pg2`, `exti-ph2`, `exti-pi2`"
+
+msgid "`exti-pa3`, `exti-pc3`, `exti-pd3`, `exti-pe3`, `exti-pf3`, `exti-pg3`, `exti-ph3`, `exti-pi3`"
+msgstr "`exti-pa3`, `exti-pc3`, `exti-pd3`, `exti-pe3`, `exti-pf3`, `exti-pg3`, `exti-ph3`, `exti-pi3`"
+
+msgid "`exti-pa4`, `exti-pc4`, `exti-pd4`, `exti-pe4`, `exti-pf4`, `exti-pg4`, `exti-ph4`, `exti-pi4`"
+msgstr "`exti-pa4`, `exti-pc4`, `exti-pd4`, `exti-pe4`, `exti-pf4`, `exti-pg4`, `exti-ph4`, `exti-pi4`"
+
+msgid "`exti-pa5`, `exti-pb5`, `exti-pc5`, `exti-pd5`, `exti-pe5`, `exti-pf5`, `exti-pg5`, `exti-ph5`, `exti-pi5`"
+msgstr "`exti-pa5`, `exti-pb5`, `exti-pc5`, `exti-pd5`, `exti-pe5`, `exti-pf5`, `exti-pg5`, `exti-ph5`, `exti-pi5`"
+
+msgid "`exti-pa6`, `exti-pb6`, `exti-pc6`, `exti-pd6`, `exti-pe6`, `exti-pf6`, `exti-pg6`, `exti-ph6`, `exti-pi6`"
+msgstr "`exti-pa6`, `exti-pb6`, `exti-pc6`, `exti-pd6`, `exti-pe6`, `exti-pf6`, `exti-pg6`, `exti-ph6`, `exti-pi6`"
+
+msgid "`exti-pa7`, `exti-pb7`, `exti-pc7`, `exti-pd7`, `exti-pe7`, `exti-pf7`, `exti-pg7`, `exti-ph7`, `exti-pi7`"
+msgstr "`exti-pa7`, `exti-pb7`, `exti-pc7`, `exti-pd7`, `exti-pe7`, `exti-pf7`, `exti-pg7`, `exti-ph7`, `exti-pi7`"
+
+msgid "`exti-pa8`, `exti-pb8`, `exti-pc8`, `exti-pd8`, `exti-pe8`, `exti-pf8`, `exti-pg8`, `exti-ph8`"
+msgstr "`exti-pa8`, `exti-pb8`, `exti-pc8`, `exti-pd8`, `exti-pe8`, `exti-pf8`, `exti-pg8`, `exti-ph8`"
+
+msgid "`exti-pa9`, `exti-pb9`, `exti-pc9`, `exti-pd9`, `exti-pe9`, `exti-pf9`, `exti-pg9`, `exti-ph9`, `exti-pi9`"
+msgstr "`exti-pa9`, `exti-pb9`, `exti-pc9`, `exti-pd9`, `exti-pe9`, `exti-pf9`, `exti-pg9`, `exti-ph9`, `exti-pi9`"
+
+msgid "`exti-pb13`, `exti-pd13`, `exti-pe13`, `exti-pf13`, `exti-pg13`, `exti-ph13`"
+msgstr "`exti-pb13`, `exti-pd13`, `exti-pe13`, `exti-pf13`, `exti-pg13`, `exti-ph13`"
+
+msgid "`exti-pb14`, `exti-pd14`, `exti-pe14`, `exti-pf14`, `exti-pg14`, `exti-ph14`"
+msgstr "`exti-pb14`, `exti-pd14`, `exti-pe14`, `exti-pf14`, `exti-pg14`, `exti-ph14`"
+
+msgid "`exti-pb15`, `exti-pd15`, `exti-pe15`, `exti-pf15`, `exti-pg15`, `exti-ph15`"
+msgstr "`exti-pb15`, `exti-pd15`, `exti-pe15`, `exti-pf15`, `exti-pg15`, `exti-ph15`"
+
+msgid "`gpio-pf0`, `pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9`"
+msgstr "`gpio-pf0`, `pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9`"
+
+msgid "`io/private/dwmac/eth_frames_mac.c`"
+msgstr "`io/private/dwmac/eth_frames_mac.c`"
+
+msgid "`pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9`"
+msgstr "`pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9`"
+
+msgid "`tests/integration/assemblies/gd32_exti/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32_exti/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f403_bonded_gpio/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f403_bonded_gpio/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_rmii/timestamp.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_rmii/timestamp.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_usbhs/internal.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_usbhs/internal.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_usbhs/ulpi.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_usbhs/ulpi.toml`"
+
+msgid "`usbhs-pb14-pb15`"
+msgstr "`usbhs-pb14-pb15`"
+
+msgid "`usbhs-ulpi-abc`"
+msgstr "`usbhs-ulpi-abc`"
+
+msgid "TIMER0"
+msgstr "TIMER0"
+
+msgid "`soc/gd32/gd32f4xx/drivers/advanced_pwm/advanced_pwm.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/advanced_pwm/advanced_pwm.c`"
+
+msgid "`soc/stm32/stm32f1/drivers/fsmc/lcd.c`"
+msgstr "`soc/stm32/stm32f1/drivers/fsmc/lcd.c`"
+
+msgid "`soc/stm32/stm32f4/drivers/memory/fsmc_nand.c`"
+msgstr "`soc/stm32/stm32f4/drivers/memory/fsmc_nand.c`"
+
+msgid "`soc/stm32/stm32f4/drivers/memory/fsmc_nor.c`"
+msgstr "`soc/stm32/stm32f4/drivers/memory/fsmc_nor.c`"
+
+msgid "`soc/stm32/stm32f4/drivers/memory/qspi_mapped.c`"
+msgstr "`soc/stm32/stm32f4/drivers/memory/qspi_mapped.c`"
+
+msgid "`tests/integration/assemblies/fsmc_assembly/ve-nand.toml`, `tests/integration/assemblies/fsmc_assembly/zg-all.toml`"
+msgstr "`tests/integration/assemblies/fsmc_assembly/ve-nand.toml`, `tests/integration/assemblies/fsmc_assembly/zg-all.toml`"
+
+msgid "`tests/integration/assemblies/fsmc_assembly/ve-nor.toml`, `tests/integration/assemblies/fsmc_assembly/zg-all.toml`, `tests/integration/assemblies/fsmc_assembly/zg-nor.toml`"
+msgstr "`tests/integration/assemblies/fsmc_assembly/ve-nor.toml`, `tests/integration/assemblies/fsmc_assembly/zg-all.toml`, `tests/integration/assemblies/fsmc_assembly/zg-nor.toml`"
+
+msgid "`tests/integration/assemblies/fsmc_assembly/ve-psram.toml`, `tests/integration/assemblies/fsmc_assembly/zg-all.toml`"
+msgstr "`tests/integration/assemblies/fsmc_assembly/ve-psram.toml`, `tests/integration/assemblies/fsmc_assembly/zg-all.toml`"
+
+msgid "`tests/integration/assemblies/gd32_advanced_pwm/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32_advanced_pwm/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_rmii/wake.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_rmii/wake.toml`"
+
+msgid "`tests/integration/assemblies/stm32f1_fsmc/zg-lcd.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_fsmc/zg-lcd.toml`"
+
+msgid "`tests/integration/assemblies/stm32f1_fsmc/zg-sram.toml`"
+msgstr "`tests/integration/assemblies/stm32f1_fsmc/zg-sram.toml`"
+
+msgid "`tests/integration/assemblies/stm32f4_graphics_sdram/combined.toml`"
+msgstr "`tests/integration/assemblies/stm32f4_graphics_sdram/combined.toml`"
+
+msgid "`tests/integration/assemblies/stm32f4_qspi/f479ni-qspi-dma.toml`, `tests/integration/assemblies/stm32f4_qspi/f479ni-qspi.toml`"
+msgstr "`tests/integration/assemblies/stm32f4_qspi/f479ni-qspi-dma.toml`, `tests/integration/assemblies/stm32f4_qspi/f479ni-qspi.toml`"
+
+msgid "`tests/integration/assemblies/stm32f4_qspi/f479ni-qspi-map.toml`"
+msgstr "`tests/integration/assemblies/stm32f4_qspi/f479ni-qspi-map.toml`"
+
+msgid "`tests/integration/assemblies/stm32f4_qspi/f479ni-qspi-quad-dma.toml`, `tests/integration/assemblies/stm32f4_qspi/f479ni-qspi-quad.toml`"
+msgstr "`tests/integration/assemblies/stm32f4_qspi/f479ni-qspi-quad-dma.toml`, `tests/integration/assemblies/stm32f4_qspi/f479ni-qspi-quad.toml`"
+
+msgid "`tests/integration/assemblies/stm32f4_sdram/f479ni-sdram.toml`"
+msgstr "`tests/integration/assemblies/stm32f4_sdram/f479ni-sdram.toml`"
+
+msgid "`timer0-pa8-pa7-pa6`"
+msgstr "`timer0-pa8-pa7-pa6`"
+
+msgid "raw-rmii-wum"
+msgstr "raw-rmii-wum"
+
+msgid "`soc/gd32/gd32f4xx/drivers/usb/host.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/usb/host.c`"
+
+msgid "`tests/integration/assemblies/gd32f470_usbhost/internal.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_usbhost/internal.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_usbhost/ulpi.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_usbhost/ulpi.toml`"
+
+msgid "`usbhs-pb14-pb15-host`"
+msgstr "`usbhs-pb14-pb15-host`"
+
+msgid "`usbhs-ulpi-abc-host`"
+msgstr "`usbhs-ulpi-abc-host`"
+
+msgid "EXMC_SDRAM"
+msgstr "EXMC_SDRAM"
+
+msgid "TIMER3"
+msgstr "TIMER3"
+
+msgid "TIMER4"
+msgstr "TIMER4"
+
+msgid "`exmc-sdram-device0`"
+msgstr "`exmc-sdram-device0`"
+
+msgid "`exmc-sdram-u2-w9825g6kh`"
+msgstr "`exmc-sdram-u2-w9825g6kh`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/encoder/encoder.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/encoder/encoder.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/pwm_group/group.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/pwm_group/group.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/sdio/sdio_function.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/sdio/sdio_function.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/timer_capture/capture.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/timer_capture/capture.c`"
+
+msgid "`tests/integration/assemblies/gd32_pwm_group/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32_pwm_group/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32_timer_inputs/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32_timer_inputs/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_sdio_functions/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_sdio_functions/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_sdio_functions/read.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_sdio_functions/read.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_sdio_functions/write.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_sdio_functions/write.toml`"
+
+msgid "`timer0-pe-three-phase`"
+msgstr "`timer0-pe-three-phase`"
+
+msgid "`timer3-pb6-capture`"
+msgstr "`timer3-pb6-capture`"
+
+msgid "`timer4-pa0-pa1-quadrature`"
+msgstr "`timer4-pa0-pa1-quadrature`"
+
+msgid "DCI"
+msgstr "DCI"
+
+msgid "IPA"
+msgstr "IPA"
+
+msgid "TLI"
+msgstr "TLI"
+
+msgid "`boards/gd32f403z_eval/assemblies/com0.toml`"
+msgstr "`boards/gd32f403z_eval/assemblies/com0.toml`"
+
+msgid "`boards/gd32f403z_eval/assemblies/eeprom-read.toml`"
+msgstr "`boards/gd32f403z_eval/assemblies/eeprom-read.toml`"
+
+msgid "`boards/gd32f403z_eval/assemblies/flash-data.toml`"
+msgstr "`boards/gd32f403z_eval/assemblies/flash-data.toml`"
+
+msgid "`boards/gd32f403z_eval/assemblies/flash-read.toml`"
+msgstr "`boards/gd32f403z_eval/assemblies/flash-read.toml`"
+
+msgid "`boards/gd32f470_liangshan/assemblies/can-loopback.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/can-loopback.toml`"
+
+msgid "`boards/gd32f470_liangshan/assemblies/checksum.toml`, `tests/integration/assemblies/gd32f4xx_startup/crc-only.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/checksum.toml`, `tests/integration/assemblies/gd32f4xx_startup/crc-only.toml`"
+
+msgid "`boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`"
+
+msgid "`boards/gd32f470_liangshan/assemblies/flash-inspect.toml`, `boards/gd32f470_liangshan/assemblies/flash-read.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/flash-inspect.toml`, `boards/gd32f470_liangshan/assemblies/flash-read.toml`"
+
+msgid "`boards/gd32f470_liangshan/assemblies/rgb-panel.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/rgb-panel.toml`"
+
+msgid "`boards/gd32f470_liangshan/assemblies/rgb-panel.toml`, `boards/gd32f470_liangshan/assemblies/sdram.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/rgb-panel.toml`, `boards/gd32f470_liangshan/assemblies/sdram.toml`"
+
+msgid "`boards/gd32f470_liangshan/assemblies/sdram.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/sdram.toml`"
+
+msgid "`boards/gd32f470_liangshan/assemblies/watchdog.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/watchdog.toml`"
+
+msgid "`boards/stm3210c_eval_mb784_c01/assemblies/phy-management.toml`, `tests/integration/assemblies/stm32f1_mdio/f107vc.toml`, `tests/integration/assemblies/stm32f1_mdio/mb784-c01.toml`, `tests/integration/assemblies/stm32f1_uart_remap/mb784-c01.toml`"
+msgstr "`boards/stm3210c_eval_mb784_c01/assemblies/phy-management.toml`, `tests/integration/assemblies/stm32f1_mdio/f107vc.toml`, `tests/integration/assemblies/stm32f1_mdio/mb784-c01.toml`, `tests/integration/assemblies/stm32f1_uart_remap/mb784-c01.toml`"
+
+msgid "`boards/stm32f103rb_nucleo/assemblies/minimal.toml`, `tests/integration/assemblies/rs485_assembly/f103rb-dma.toml`, `tests/integration/assemblies/stm32f1_family/f100rb-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f100ze-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f101c6-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f101rb-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f101rb-hse8-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f101ze-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f101zg-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f102c6-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f102rb-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f102rb-hse8-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103c6-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103c8-poll.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-7e2-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-crystal-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-dma-tx.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-freertos-tickless.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-freertos.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-mco-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-mco-freertos.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-offset-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103ze-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103zg-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f105vc-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f105vc-hse25-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f107vc-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f107vc-hse25-baremetal.toml`, `tests/integration/kernels/os_threadx_runtime/f103rb-threadx.toml`"
+msgstr "`boards/stm32f103rb_nucleo/assemblies/minimal.toml`, `tests/integration/assemblies/rs485_assembly/f103rb-dma.toml`, `tests/integration/assemblies/stm32f1_family/f100rb-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f100ze-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f101c6-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f101rb-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f101rb-hse8-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f101ze-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f101zg-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f102c6-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f102rb-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f102rb-hse8-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103c6-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103c8-poll.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-7e2-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-crystal-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-dma-tx.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-freertos-tickless.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-freertos.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-mco-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-mco-freertos.toml`, `tests/integration/assemblies/stm32f1_family/f103rb-offset-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103ze-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f103zg-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f105vc-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f105vc-hse25-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f107vc-baremetal.toml`, `tests/integration/assemblies/stm32f1_family/f107vc-hse25-baremetal.toml`, `tests/integration/kernels/os_threadx_runtime/f103rb-threadx.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/can-loopback.toml`, `boards/stm32f407zg_qiming_v41/assemblies/can-loopback.toml`, `tests/integration/assemblies/can_assembly/stm32-both.toml`, `tests/integration/assemblies/can_assembly/stm32-first.toml`, `tests/integration/assemblies/declared_io_assembly/ve-word-adc-can.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/can-loopback.toml`, `boards/stm32f407zg_qiming_v41/assemblies/can-loopback.toml`, `tests/integration/assemblies/can_assembly/stm32-both.toml`, `tests/integration/assemblies/can_assembly/stm32-first.toml`, `tests/integration/assemblies/declared_io_assembly/ve-word-adc-can.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/can-loopback.toml`, `boards/stm32f407zg_qiming_v41/assemblies/can-loopback.toml`, `tests/integration/assemblies/can_assembly/stm32-both.toml`, `tests/integration/assemblies/declared_io_assembly/ve-word-adc-can.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/can-loopback.toml`, `boards/stm32f407zg_qiming_v41/assemblies/can-loopback.toml`, `tests/integration/assemblies/can_assembly/stm32-both.toml`, `tests/integration/assemblies/declared_io_assembly/ve-word-adc-can.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_core/assemblies/sram-startup.toml`, `boards/stm32f407zg_qiming_core/assemblies/sram-window.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sram-startup.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sram-window.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_core/assemblies/sram-startup.toml`, `boards/stm32f407zg_qiming_core/assemblies/sram-window.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sram-startup.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sram-window.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_core/assemblies/touch-nor.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sensor-wires.toml`, `boards/stm32f407zg_qiming_v41/assemblies/touch-nor.toml`, `tests/integration/assemblies/declared_io_assembly/f407-output.toml`, `tests/integration/assemblies/declared_io_assembly/ve-duplex.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_core/assemblies/touch-nor.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sensor-wires.toml`, `boards/stm32f407zg_qiming_v41/assemblies/touch-nor.toml`, `tests/integration/assemblies/declared_io_assembly/f407-output.toml`, `tests/integration/assemblies/declared_io_assembly/ve-duplex.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_core/assemblies/touch-nor.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/touch-nor.toml`, `tests/integration/assemblies/declared_io_assembly/f407-output.toml`, `tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`, `tools/configure/assemblies/sky-baremetal-gpio.toml`, `tools/configure/assemblies/sky-baremetal.toml`, `tools/configure/assemblies/sky-freertos-gpio.toml`, `tools/configure/assemblies/sky-freertos.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_core/assemblies/touch-nor.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/touch-nor.toml`, `tests/integration/assemblies/declared_io_assembly/f407-output.toml`, `tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`, `tools/configure/assemblies/sky-baremetal-gpio.toml`, `tools/configure/assemblies/sky-baremetal.toml`, `tools/configure/assemblies/sky-freertos-gpio.toml`, `tools/configure/assemblies/sky-freertos.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_core/assemblies/touch-nor.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/touch-nor.toml`, `tests/integration/assemblies/declared_io_assembly/f407.toml`, `tests/integration/assemblies/declared_io_assembly/ve-rx-idle.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_core/assemblies/touch-nor.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/touch-nor.toml`, `tests/integration/assemblies/declared_io_assembly/f407.toml`, `tests/integration/assemblies/declared_io_assembly/ve-rx-idle.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_core/assemblies/touch-nor.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/touch-nor.toml`, `tests/integration/assemblies/gpio_exti_assembly/ve-baremetal.toml`, `tests/integration/assemblies/gpio_exti_assembly/zg-freertos.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_core/assemblies/touch-nor.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/touch-nor.toml`, `tests/integration/assemblies/gpio_exti_assembly/ve-baremetal.toml`, `tests/integration/assemblies/gpio_exti_assembly/zg-freertos.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/display-touch.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/sram-window.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sram-window.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_core/assemblies/sram-window.toml`, `boards/stm32f407zg_qiming_v41/assemblies/display-touch-sram.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sram-window.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/eeprom.toml`, `boards/stm32f407zg_qiming_v41/assemblies/eeprom.toml`, `tests/integration/assemblies/multi_controller_assembly/stm32-ve-buses-poll.toml`, `tests/integration/assemblies/multi_controller_assembly/stm32-ve-i2c-tenbit-baremetal.toml`, `tests/integration/assemblies/multi_controller_assembly/stm32-ve-i2c3-fast-poll-baremetal.toml`, `tests/integration/assemblies/multi_controller_assembly/stm32-zg-buses-dma-freertos.toml`, `tests/integration/assemblies/stm32_assembly/ve-i2c.toml`, `tests/integration/assemblies/stm32_assembly/zg-i2c.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/eeprom.toml`, `boards/stm32f407zg_qiming_v41/assemblies/eeprom.toml`, `tests/integration/assemblies/multi_controller_assembly/stm32-ve-buses-poll.toml`, `tests/integration/assemblies/multi_controller_assembly/stm32-ve-i2c-tenbit-baremetal.toml`, `tests/integration/assemblies/multi_controller_assembly/stm32-ve-i2c3-fast-poll-baremetal.toml`, `tests/integration/assemblies/multi_controller_assembly/stm32-zg-buses-dma-freertos.toml`, `tests/integration/assemblies/stm32_assembly/ve-i2c.toml`, `tests/integration/assemblies/stm32_assembly/zg-i2c.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/rs485-transport.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sensor-wires.toml`, `tests/integration/assemblies/declared_io_assembly/f407.toml`, `tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/rs485-transport.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sensor-wires.toml`, `tests/integration/assemblies/declared_io_assembly/f407.toml`, `tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `tests/integration/assemblies/io_evolution_assembly/f407-uart7e2.toml`, `tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, `tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, `tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, `tests/integration/assemblies/physical_platform_assembly/f407-uart-arm.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-sd.toml`, `tests/integration/assemblies/qiming_uart_assembly/six-irq-uarts.toml`, `tests/integration/assemblies/uart_rx_compact_assembly/f407-irq.toml`, `tools/configure/assemblies/qiming-baremetal-uart.toml`, `tools/configure/assemblies/qiming-baremetal.toml`, `tools/configure/assemblies/qiming-freertos-uart.toml`, `tools/configure/assemblies/qiming-freertos.toml`, `tools/configure/assemblies/sky-baremetal-uart.toml`, `tools/configure/assemblies/sky-baremetal.toml`, `tools/configure/assemblies/sky-freertos-uart.toml`, `tools/configure/assemblies/sky-freertos.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `tests/integration/assemblies/io_evolution_assembly/f407-uart7e2.toml`, `tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, `tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, `tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, `tests/integration/assemblies/physical_platform_assembly/f407-uart-arm.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-sd.toml`, `tests/integration/assemblies/qiming_uart_assembly/six-irq-uarts.toml`, `tests/integration/assemblies/uart_rx_compact_assembly/f407-irq.toml`, `tools/configure/assemblies/qiming-baremetal-uart.toml`, `tools/configure/assemblies/qiming-baremetal.toml`, `tools/configure/assemblies/qiming-freertos-uart.toml`, `tools/configure/assemblies/qiming-freertos.toml`, `tools/configure/assemblies/sky-baremetal-uart.toml`, `tools/configure/assemblies/sky-baremetal.toml`, `tools/configure/assemblies/sky-freertos-uart.toml`, `tools/configure/assemblies/sky-freertos.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/rtc-adopt.toml`, `boards/stm32f407zg_qiming_v41/assemblies/rtc-adopt.toml`, `tests/integration/assemblies/rtc_bypass_assembly/adopt-periodic.toml`, `tests/integration/assemblies/rtc_bypass_assembly/adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f411re-adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f446ze-adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f479ni-adopt-retained.toml`, `tests/integration/kernels/f407_freertos_stop/stop.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/rtc-adopt.toml`, `boards/stm32f407zg_qiming_v41/assemblies/rtc-adopt.toml`, `tests/integration/assemblies/rtc_bypass_assembly/adopt-periodic.toml`, `tests/integration/assemblies/rtc_bypass_assembly/adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f411re-adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f446ze-adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f479ni-adopt-retained.toml`, `tests/integration/kernels/f407_freertos_stop/stop.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/sram-startup.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sram-startup.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/sram-startup.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sram-startup.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/touch-nor.toml`, `boards/stm32f407zg_qiming_v41/assemblies/touch-nor.toml`, `tests/integration/assemblies/io_evolution_assembly/f407-spi-transaction.toml`, `tests/integration/assemblies/multi_controller_assembly/stm32-ve-buses-poll.toml`, `tests/integration/assemblies/stm32_assembly/ve-spi.toml`, `tests/integration/assemblies/stm32_assembly/zg-spi.toml`, `tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-1.toml`, `tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-2.toml`, `tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-4.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/touch-nor.toml`, `boards/stm32f407zg_qiming_v41/assemblies/touch-nor.toml`, `tests/integration/assemblies/io_evolution_assembly/f407-spi-transaction.toml`, `tests/integration/assemblies/multi_controller_assembly/stm32-ve-buses-poll.toml`, `tests/integration/assemblies/stm32_assembly/ve-spi.toml`, `tests/integration/assemblies/stm32_assembly/zg-spi.toml`, `tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-1.toml`, `tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-2.toml`, `tests/integration/resources/io_storage_cost/spi_endpoints/endpoints-4.toml`"
+
+msgid "`boards/stm32f407zg_qiming_core/assemblies/usb-device.toml`, `boards/stm32f407zg_qiming_v41/assemblies/usb-device.toml`, `tests/integration/assemblies/st_usb_device_assembly/stm32-ve-fs.toml`, `tests/integration/assemblies/usb_assembly/stm32-ve-freertos.toml`, `tests/integration/assemblies/usb_assembly/stm32-ve-interrupt.toml`, `tests/integration/assemblies/usb_assembly/stm32-ve-remote.toml`, `tests/integration/assemblies/usb_assembly/stm32-ve.toml`, `tests/integration/assemblies/usb_assembly/stm32-zg-freertos.toml`, `tests/integration/assemblies/usb_assembly/stm32-zg-interrupt.toml`, `tests/integration/assemblies/usb_assembly/stm32-zg.toml`, `tests/integration/assemblies/usb_iso_assembly/ve-fs-max-in.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/usb-device.toml`, `boards/stm32f407zg_qiming_v41/assemblies/usb-device.toml`, `tests/integration/assemblies/st_usb_device_assembly/stm32-ve-fs.toml`, `tests/integration/assemblies/usb_assembly/stm32-ve-freertos.toml`, `tests/integration/assemblies/usb_assembly/stm32-ve-interrupt.toml`, `tests/integration/assemblies/usb_assembly/stm32-ve-remote.toml`, `tests/integration/assemblies/usb_assembly/stm32-ve.toml`, `tests/integration/assemblies/usb_assembly/stm32-zg-freertos.toml`, `tests/integration/assemblies/usb_assembly/stm32-zg-interrupt.toml`, `tests/integration/assemblies/usb_assembly/stm32-zg.toml`, `tests/integration/assemblies/usb_iso_assembly/ve-fs-max-in.toml`"
+
+msgid "`boards/stm32f407zg_qiming_v41/assemblies/control-wires.toml`"
+msgstr "`boards/stm32f407zg_qiming_v41/assemblies/control-wires.toml`"
+
+msgid "`boards/stm32f407zg_qiming_v41/assemblies/control-wires.toml`, `tests/integration/assemblies/gpio_exti_assembly/ve-baremetal.toml`, `tests/integration/assemblies/gpio_exti_assembly/ve-hardware-baremetal.toml`"
+msgstr "`boards/stm32f407zg_qiming_v41/assemblies/control-wires.toml`, `tests/integration/assemblies/gpio_exti_assembly/ve-baremetal.toml`, `tests/integration/assemblies/gpio_exti_assembly/ve-hardware-baremetal.toml`"
+
+msgid "`boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `tests/integration/assemblies/declared_io_assembly/ve-rx-continuous.toml`, `tests/integration/assemblies/physical_platform_assembly/stm32-gpio.toml`, `tests/integration/assemblies/usb_otg_assembly/ve-fs.toml`, `tests/integration/assemblies/usb_otg_assembly/ve-hs-fs-dma-remote.toml`, `tests/integration/assemblies/usb_otg_assembly/ve-hs-fs-dma.toml`, `tests/integration/assemblies/usb_otg_assembly/zg-ulpi-dma-remote.toml`, `tests/integration/assemblies/usb_otg_assembly/zg-ulpi-dma.toml`, `tools/configure/assemblies/qiming-baremetal-gpio.toml`, `tools/configure/assemblies/qiming-baremetal.toml`, `tools/configure/assemblies/qiming-freertos-gpio.toml`, `tools/configure/assemblies/qiming-freertos.toml`"
+msgstr "`boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `tests/integration/assemblies/declared_io_assembly/ve-rx-continuous.toml`, `tests/integration/assemblies/physical_platform_assembly/stm32-gpio.toml`, `tests/integration/assemblies/usb_otg_assembly/ve-fs.toml`, `tests/integration/assemblies/usb_otg_assembly/ve-hs-fs-dma-remote.toml`, `tests/integration/assemblies/usb_otg_assembly/ve-hs-fs-dma.toml`, `tests/integration/assemblies/usb_otg_assembly/zg-ulpi-dma-remote.toml`, `tests/integration/assemblies/usb_otg_assembly/zg-ulpi-dma.toml`, `tools/configure/assemblies/qiming-baremetal-gpio.toml`, `tools/configure/assemblies/qiming-baremetal.toml`, `tools/configure/assemblies/qiming-freertos-gpio.toml`, `tools/configure/assemblies/qiming-freertos.toml`"
+
+msgid "`boards/stm32f407zg_qiming_v41/assemblies/rs485-transport.toml`, `tests/integration/assemblies/qiming_uart_assembly/six-irq-uarts.toml`, `tests/integration/assemblies/uart_rx_compact_assembly/f407-alternate-irq.toml`"
+msgstr "`boards/stm32f407zg_qiming_v41/assemblies/rs485-transport.toml`, `tests/integration/assemblies/qiming_uart_assembly/six-irq-uarts.toml`, `tests/integration/assemblies/uart_rx_compact_assembly/f407-alternate-irq.toml`"
+
+msgid "`boards/stm32f407zg_qiming_v41/assemblies/sdio-dma.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sdio-functions.toml`, `tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, `tests/integration/assemblies/stm32f4_sdio_hs/sd37-dma.toml`"
+msgstr "`boards/stm32f407zg_qiming_v41/assemblies/sdio-dma.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sdio-functions.toml`, `tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, `tests/integration/assemblies/stm32f4_sdio_hs/sd37-dma.toml`"
+
+msgid "`boards/stm32f407zg_qiming_v41/assemblies/sdio-dma.toml`, `tests/integration/assemblies/flash_factory/stm32.toml`, `tests/integration/assemblies/physical_platform_assembly/f407-pinless-arm.toml`, `tests/integration/assemblies/stm32_assembly/ve-flash.toml`, `tests/integration/assemblies/stm32_assembly/zg-flash.toml`, `tests/integration/protocols/mcuboot_link/payload.toml`"
+msgstr "`boards/stm32f407zg_qiming_v41/assemblies/sdio-dma.toml`, `tests/integration/assemblies/flash_factory/stm32.toml`, `tests/integration/assemblies/physical_platform_assembly/f407-pinless-arm.toml`, `tests/integration/assemblies/stm32_assembly/ve-flash.toml`, `tests/integration/assemblies/stm32_assembly/zg-flash.toml`, `tests/integration/protocols/mcuboot_link/payload.toml`"
+
+msgid "`boards/stm32f407zg_qiming_v41/assemblies/sdio-irq.toml`, `tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, `tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, `tests/integration/assemblies/stm32f4_sdio_hs/mmc37-irq.toml`"
+msgstr "`boards/stm32f407zg_qiming_v41/assemblies/sdio-irq.toml`, `tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, `tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, `tests/integration/assemblies/stm32f4_sdio_hs/mmc37-irq.toml`"
+
+msgid "`boards/stm32f407zg_qiming_v41/assemblies/sdio.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-sd-uart-dma.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-sd.toml`, `tests/integration/assemblies/sdio_clock/low-pclk.toml`"
+msgstr "`boards/stm32f407zg_qiming_v41/assemblies/sdio.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-sd-uart-dma.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-sd.toml`, `tests/integration/assemblies/sdio_clock/low-pclk.toml`"
+
+msgid "`boards/stm32f407zg_qiming_v41/assemblies/sensor-wires.toml`, `tests/integration/assemblies/gpio_exti_assembly/ve-baremetal.toml`, `tests/integration/assemblies/gpio_exti_assembly/zg-freertos.toml`"
+msgstr "`boards/stm32f407zg_qiming_v41/assemblies/sensor-wires.toml`, `tests/integration/assemblies/gpio_exti_assembly/ve-baremetal.toml`, `tests/integration/assemblies/gpio_exti_assembly/zg-freertos.toml`"
+
+msgid "`boards/stm32vldiscovery_mb913_c02/assemblies/user-led.toml`, `tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, `tests/integration/assemblies/stm32f1_vldiscovery/mb913-c02.toml`"
+msgstr "`boards/stm32vldiscovery_mb913_c02/assemblies/user-led.toml`, `tests/integration/assemblies/stm32f1_family/f103c8-baremetal.toml`, `tests/integration/assemblies/stm32f1_vldiscovery/mb913-c02.toml`"
+
+msgid "`boards/stm32vldiscovery_mb913_c02/assemblies/user-led.toml`, `tests/integration/assemblies/stm32f1_vldiscovery/mb913-c02.toml`"
+msgstr "`boards/stm32vldiscovery_mb913_c02/assemblies/user-led.toml`, `tests/integration/assemblies/stm32f1_vldiscovery/mb913-c02.toml`"
+
+msgid "`dci8-external-sync-dma1-ch1`"
+msgstr "`dci8-external-sync-dma1-ch1`"
+
+msgid "`dci8-jpeg-external-sync-dma1-ch1`"
+msgstr "`dci8-jpeg-external-sync-dma1-ch1`"
+
+msgid "`exti-pa0`, `exti-pb0`, `exti-pc0`, `exti-pd0`, `exti-pe0`, `exti-pf0`, `exti-pg0`"
+msgstr "`exti-pa0`, `exti-pb0`, `exti-pc0`, `exti-pd0`, `exti-pe0`, `exti-pf0`, `exti-pg0`"
+
+msgid "`exti-pa10`, `exti-pb10`, `exti-pc10`, `exti-pd10`, `exti-pe10`, `exti-pf10`, `exti-pg10`"
+msgstr "`exti-pa10`, `exti-pb10`, `exti-pc10`, `exti-pd10`, `exti-pe10`, `exti-pf10`, `exti-pg10`"
+
+msgid "`exti-pa11`, `exti-pb11`, `exti-pc11`, `exti-pd11`, `exti-pe11`, `exti-pf11`, `exti-pg11`"
+msgstr "`exti-pa11`, `exti-pb11`, `exti-pc11`, `exti-pd11`, `exti-pe11`, `exti-pf11`, `exti-pg11`"
+
+msgid "`exti-pa12`, `exti-pb12`, `exti-pc12`, `exti-pd12`, `exti-pe12`, `exti-pf12`, `exti-pg12`"
+msgstr "`exti-pa12`, `exti-pb12`, `exti-pc12`, `exti-pd12`, `exti-pe12`, `exti-pf12`, `exti-pg12`"
+
+msgid "`exti-pa1`, `exti-pb1`, `exti-pc1`, `exti-pd1`, `exti-pe1`, `exti-pf1`, `exti-pg1`"
+msgstr "`exti-pa1`, `exti-pb1`, `exti-pc1`, `exti-pd1`, `exti-pe1`, `exti-pf1`, `exti-pg1`"
+
+msgid "`exti-pa2`, `exti-pc2`, `exti-pd2`, `exti-pe2`, `exti-pf2`, `exti-pg2`"
+msgstr "`exti-pa2`, `exti-pc2`, `exti-pd2`, `exti-pe2`, `exti-pf2`, `exti-pg2`"
+
+msgid "`exti-pa3`, `exti-pc3`, `exti-pd3`, `exti-pe3`, `exti-pf3`, `exti-pg3`"
+msgstr "`exti-pa3`, `exti-pc3`, `exti-pd3`, `exti-pe3`, `exti-pf3`, `exti-pg3`"
+
+msgid "`exti-pa4`, `exti-pc4`, `exti-pd4`, `exti-pe4`, `exti-pf4`, `exti-pg4`"
+msgstr "`exti-pa4`, `exti-pc4`, `exti-pd4`, `exti-pe4`, `exti-pf4`, `exti-pg4`"
+
+msgid "`exti-pa5`, `exti-pb5`, `exti-pc5`, `exti-pd5`, `exti-pe5`, `exti-pf5`, `exti-pg5`"
+msgstr "`exti-pa5`, `exti-pb5`, `exti-pc5`, `exti-pd5`, `exti-pe5`, `exti-pf5`, `exti-pg5`"
+
+msgid "`exti-pa6`, `exti-pb6`, `exti-pc6`, `exti-pd6`, `exti-pe6`, `exti-pf6`, `exti-pg6`"
+msgstr "`exti-pa6`, `exti-pb6`, `exti-pc6`, `exti-pd6`, `exti-pe6`, `exti-pf6`, `exti-pg6`"
+
+msgid "`exti-pa7`, `exti-pb7`, `exti-pc7`, `exti-pd7`, `exti-pe7`, `exti-pf7`, `exti-pg7`"
+msgstr "`exti-pa7`, `exti-pb7`, `exti-pc7`, `exti-pd7`, `exti-pe7`, `exti-pf7`, `exti-pg7`"
+
+msgid "`exti-pa8`, `exti-pb8`, `exti-pc8`, `exti-pd8`, `exti-pe8`, `exti-pf8`, `exti-pg8`"
+msgstr "`exti-pa8`, `exti-pb8`, `exti-pc8`, `exti-pd8`, `exti-pe8`, `exti-pf8`, `exti-pg8`"
+
+msgid "`exti-pa9`, `exti-pb9`, `exti-pc9`, `exti-pd9`, `exti-pe9`, `exti-pf9`, `exti-pg9`"
+msgstr "`exti-pa9`, `exti-pb9`, `exti-pc9`, `exti-pd9`, `exti-pe9`, `exti-pf9`, `exti-pg9`"
+
+msgid "`exti-pb13`, `exti-pd13`, `exti-pe13`, `exti-pf13`, `exti-pg13`"
+msgstr "`exti-pb13`, `exti-pd13`, `exti-pe13`, `exti-pf13`, `exti-pg13`"
+
+msgid "`exti-pb14`, `exti-pd14`, `exti-pe14`, `exti-pf14`, `exti-pg14`"
+msgstr "`exti-pb14`, `exti-pd14`, `exti-pe14`, `exti-pf14`, `exti-pg14`"
+
+msgid "`exti-pb15`, `exti-pd15`, `exti-pe15`, `exti-pf15`, `exti-pg15`"
+msgstr "`exti-pb15`, `exti-pd15`, `exti-pe15`, `exti-pf15`, `exti-pg15`"
+
+msgid "`ipa-internal`"
+msgstr "`ipa-internal`"
+
+msgid "`soc/gd32/common/exti/gd_exti_ops.c`"
+msgstr "`soc/gd32/common/exti/gd_exti_ops.c`"
+
+msgid "`soc/gd32/gd32f403/drivers/flash/flash.c`"
+msgstr "`soc/gd32/gd32f403/drivers/flash/flash.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/dci/blocks.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/dci/blocks.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/dci/dci.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/dci/dci.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/exmc/sdram.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/exmc/sdram.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/flash/flash.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/flash/flash.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/ipa/ipa.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/ipa/ipa.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/tli/tli.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/tli/tli.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/watchdog/watchdog.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/watchdog/watchdog.c`"
+
+msgid "`tests/integration/assemblies/gd32f403_exti/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f403_exti/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_dci/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_dci/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_dci/frames-jpeg.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_dci/frames-jpeg.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_dci/frames-raw.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_dci/frames-raw.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_dci/jpeg-blocks.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_dci/jpeg-blocks.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_dci/jpeg.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_dci/jpeg.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_dci/raw-blocks.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_dci/raw-blocks.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_ipa/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_ipa/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_ipa/compose.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_ipa/compose.toml`"
+
+msgid "`tli-fpc2-rgb565`"
+msgstr "`tli-fpc2-rgb565`"
+
+msgid "cpu-graphics-exclusive"
+msgstr "cpu-graphics-exclusive"
+
+msgid "polled-compose"
+msgstr "polled-compose"
+
+msgid "polled-fill-copy"
+msgstr "polled-fill-copy"
+
+msgid "EXMC_NAND"
+msgstr "EXMC_NAND"
+
+msgid "EXMC_SQPI"
+msgstr "EXMC_SQPI"
+
+msgid "SPI5"
+msgstr "SPI5"
+
+msgid "`boards/gd32f470_liangshan/assemblies/clock-240.toml`, `boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/freertos-led.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `boards/gd32f470_liangshan/assemblies/rgb-panel.toml`, `tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/dma-tx.toml`, `tests/integration/assemblies/gd32f4xx_startup/gpio-only.toml`, `tests/integration/assemblies/gd32f4xx_startup/lin.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/clock-240.toml`, `boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/freertos-led.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `boards/gd32f470_liangshan/assemblies/rgb-panel.toml`, `tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/dma-tx.toml`, `tests/integration/assemblies/gd32f4xx_startup/gpio-only.toml`, `tests/integration/assemblies/gd32f4xx_startup/lin.toml`"
+
+msgid "`exmc-nand-bank1`"
+msgstr "`exmc-nand-bank1`"
+
+msgid "`exmc-nce1-w29n01hvsina`"
+msgstr "`exmc-nce1-w29n01hvsina`"
+
+msgid "`exmc-ne0-aps6404l`"
+msgstr "`exmc-ne0-aps6404l`"
+
+msgid "`exmc-sqpi-bank0`"
+msgstr "`exmc-sqpi-bank0`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/exmc/nand.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/exmc/nand.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/exmc/sqpi.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/exmc/sqpi.c`"
+
+msgid "`spi5-pg-quad`"
+msgstr "`spi5-pg-quad`"
+
+msgid "`tests/integration/assemblies/gd32_spi5_quad/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32_spi5_quad/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_ipa/l8.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_ipa/l8.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_nand/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_nand/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_sqpi/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_sqpi/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f4xx_startup/lin.toml`"
+msgstr "`tests/integration/assemblies/gd32f4xx_startup/lin.toml`"
+
+msgid "multiline-poll"
+msgstr "multiline-poll"
+
+msgid "polled-indexed-l8"
+msgstr "polled-indexed-l8"
+
+msgid "raw-read-page"
+msgstr "raw-read-page"
+
+msgid "sqpi-psram"
+msgstr "sqpi-psram"
+
+msgid "EXMC_PCCARD"
+msgstr "EXMC_PCCARD"
+
+msgid "`exmc-pccard3-sdcfj128`"
+msgstr "`exmc-pccard3-sdcfj128`"
+
+msgid "`i2c0-smbus-pb5-pb6-pb7`"
+msgstr "`i2c0-smbus-pb5-pb6-pb7`"
+
+msgid "`sdio-pc8-pc9-pc10-pc11-pc12-pd2`"
+msgstr "`sdio-pc8-pc9-pc10-pc11-pc12-pd2`"
+
+msgid "`soc/gd32/common/spi_quad/gd_quad_ops.c`"
+msgstr "`soc/gd32/common/spi_quad/gd_quad_ops.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/pccard/pccard.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/pccard/pccard.c`"
+
+msgid "`spi0-pa-quad`"
+msgstr "`spi0-pa-quad`"
+
+msgid "`tests/integration/assemblies/gd32f403_smbus/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f403_smbus/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f403_spi0_quad/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f403_spi0_quad/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_pccard/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_pccard/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_sdio/assembly.toml`, `tests/integration/assemblies/gd32f470_sdio/combined.toml`, `tests/integration/assemblies/gd32f470_sdio_memory/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_sdio/assembly.toml`, `tests/integration/assemblies/gd32f470_sdio/combined.toml`, `tests/integration/assemblies/gd32f470_sdio_memory/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_sdio_memory/wide-write.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_sdio_memory/wide-write.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_sdio_memory/wide.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_sdio_memory/wide.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_sdio_memory/write.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_sdio_memory/write.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_smbus/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_smbus/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_usbhost/fs.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_usbhost/fs.toml`"
+
+msgid "`usbfs-pa11-pa12-host`"
+msgstr "`usbfs-pa11-pa12-host`"
+
+msgid "cf-pio-read"
+msgstr "cf-pio-read"
+
+msgid "smbus-host-poll"
+msgstr "smbus-host-poll"
+
+msgid "`i2c0-target-pb6-pb7`"
+msgstr "`i2c0-target-pb6-pb7`"
+
+msgid "`tests/integration/assemblies/gd32f470_i2c_target/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_i2c_target/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_i2c_target/transmit.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_i2c_target/transmit.toml`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/i2c/target.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/i2c/target.c`"
+
+msgid "retained-calendar-smooth"
+msgstr "retained-calendar-smooth"
+
+msgid "`retained-smooth-bkp0`"
+msgstr "`retained-smooth-bkp0`"
+
+msgid "`tests/integration/assemblies/gd32f470_rtc_smooth/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_rtc_smooth/assembly.toml`"
+
+msgid "retained-calendar-alarm"
+msgstr "retained-calendar-alarm"
+
+msgid "`retained-alarm-b-bkp0`"
+msgstr "`retained-alarm-b-bkp0`"
+
+msgid "`tests/integration/assemblies/gd32f470_alarm_b/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_alarm_b/assembly.toml`"
+
+msgid "EXMC_LCD"
+msgstr "EXMC_LCD"
+
+msgid "WWDGT"
+msgstr "WWDGT"
+
+msgid "`adc0-pc0-timer0-ch1-dma1-ch0`"
+msgstr "`adc0-pc0-timer0-ch1-dma1-ch0`"
+
+msgid "`boards/gd32f403z_eval/assemblies/checksum.toml`, `boards/gd32f403z_eval/assemblies/clock-168.toml`"
+msgstr "`boards/gd32f403z_eval/assemblies/checksum.toml`, `boards/gd32f403z_eval/assemblies/clock-168.toml`"
+
+msgid "`boards/gd32f403z_eval/assemblies/clock-168.toml`, `boards/gd32f403z_eval/assemblies/freertos-led.toml`, `boards/gd32f403z_eval/assemblies/user-led.toml`, `tests/integration/assemblies/gd32f403_gpio/app.toml`"
+msgstr "`boards/gd32f403z_eval/assemblies/clock-168.toml`, `boards/gd32f403z_eval/assemblies/freertos-led.toml`, `boards/gd32f403z_eval/assemblies/user-led.toml`, `tests/integration/assemblies/gd32f403_gpio/app.toml`"
+
+msgid "`boards/gd32f470_liangshan/assemblies/can1-loopback.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/can1-loopback.toml`"
+
+msgid "`can1-internal-silent`"
+msgstr "`can1-internal-silent`"
+
+msgid "`dac-pa4-timer5`"
+msgstr "`dac-pa4-timer5`"
+
+msgid "`exmc-ili9341-8080-bank2`"
+msgstr "`exmc-ili9341-8080-bank2`"
+
+msgid "`exmc-ne2-a16-ili9341`"
+msgstr "`exmc-ne2-a16-ili9341`"
+
+msgid "`fwdgt-irc40`"
+msgstr "`fwdgt-irc40`"
+
+msgid "`rtc-lxtal-crystal-backup`"
+msgstr "`rtc-lxtal-crystal-backup`"
+
+msgid "`soc/gd32/common/spi_words/gd_spi_core_ops.c`"
+msgstr "`soc/gd32/common/spi_words/gd_spi_core_ops.c`"
+
+msgid "`soc/gd32/common/wwdgt/window.c`"
+msgstr "`soc/gd32/common/wwdgt/window.c`"
+
+msgid "`soc/gd32/gd32f403/drivers/fwdgt/fwdgt.c`"
+msgstr "`soc/gd32/gd32f403/drivers/fwdgt/fwdgt.c`"
+
+msgid "`soc/gd32/gd32f403/drivers/rtc/counter.c`"
+msgstr "`soc/gd32/gd32f403/drivers/rtc/counter.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/adc/finite.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/adc/finite.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/dac/dac_timer.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/dac/dac_timer.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/exmc/lcd8080.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/exmc/lcd8080.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/flash/data.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/flash/data.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/sdio/sdio_dma.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/sdio/sdio_dma.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/spi/dma.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/spi/dma.c`"
+
+msgid "`soc/gd32/gd32f4xx/drivers/uart/dma_rx.c`"
+msgstr "`soc/gd32/gd32f4xx/drivers/uart/dma_rx.c`"
+
+msgid "`spi0-pa5-pa6-pa7-dma`"
+msgstr "`spi0-pa5-pa6-pa7-dma`"
+
+msgid "`spi1-pb13-pb14-pb15`"
+msgstr "`spi1-pb13-pb14-pb15`"
+
+msgid "`tests/integration/assemblies/gd32_gpio_open_drain/f403.toml`"
+msgstr "`tests/integration/assemblies/gd32_gpio_open_drain/f403.toml`"
+
+msgid "`tests/integration/assemblies/gd32_gpio_open_drain/f470.toml`"
+msgstr "`tests/integration/assemblies/gd32_gpio_open_drain/f470.toml`"
+
+msgid "`tests/integration/assemblies/gd32_spi_words/f403.toml`"
+msgstr "`tests/integration/assemblies/gd32_spi_words/f403.toml`"
+
+msgid "`tests/integration/assemblies/gd32_spi_words/f470.toml`"
+msgstr "`tests/integration/assemblies/gd32_spi_words/f470.toml`"
+
+msgid "`tests/integration/assemblies/gd32_spi_words/f470.toml`, `tests/integration/assemblies/gd32f4xx_startup/spi-only.toml`"
+msgstr "`tests/integration/assemblies/gd32_spi_words/f470.toml`, `tests/integration/assemblies/gd32f4xx_startup/spi-only.toml`"
+
+msgid "`tests/integration/assemblies/gd32_window_watchdog/f403-warning.toml`"
+msgstr "`tests/integration/assemblies/gd32_window_watchdog/f403-warning.toml`"
+
+msgid "`tests/integration/assemblies/gd32_window_watchdog/f403.toml`"
+msgstr "`tests/integration/assemblies/gd32_window_watchdog/f403.toml`"
+
+msgid "`tests/integration/assemblies/gd32_window_watchdog/f470-warning.toml`"
+msgstr "`tests/integration/assemblies/gd32_window_watchdog/f470-warning.toml`"
+
+msgid "`tests/integration/assemblies/gd32_window_watchdog/f470.toml`"
+msgstr "`tests/integration/assemblies/gd32_window_watchdog/f470.toml`"
+
+msgid "`tests/integration/assemblies/gd32f403_fwdgt/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f403_fwdgt/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f403_rtc/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f403_rtc/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f403_rtc/counter.toml`"
+msgstr "`tests/integration/assemblies/gd32f403_rtc/counter.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_8080/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_8080/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_adc_finite/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_adc_finite/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_dac_trigger/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_dac_trigger/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_flash/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_flash/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_sdio_memory/dma-rx.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_sdio_memory/dma-rx.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_sdio_memory/dma-tx.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_sdio_memory/dma-tx.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_spi_dma/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_spi_dma/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_uart_rx_dma/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_uart_rx_dma/assembly.toml`"
+
+msgid "`tests/integration/assemblies/gd32f470_usb_cdc/assembly.toml`, `tests/integration/assemblies/gd32f470_usb_msc/assembly.toml`, `tests/integration/assemblies/gd32f470_usbfs/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_usb_cdc/assembly.toml`, `tests/integration/assemblies/gd32f470_usb_msc/assembly.toml`, `tests/integration/assemblies/gd32f470_usbfs/assembly.toml`"
+
+msgid "`usart0-pa10-rx-dma`"
+msgstr "`usart0-pa10-rx-dma`"
+
+msgid "`wwdgt-apb1`"
+msgstr "`wwdgt-apb1`"
+
+msgid "backup-adopt-counter"
+msgstr "backup-adopt-counter"
+
+msgid "window-early-warning"
+msgstr "window-early-warning"
+
+msgid "`boards/gd32f403z_eval/assemblies/can-loopback.toml`"
+msgstr "`boards/gd32f403z_eval/assemblies/can-loopback.toml`"
+
+msgid "`mmc-pc8-pc12-pd2`"
+msgstr "`mmc-pc8-pc12-pd2`"
+
+msgid "`tests/integration/assemblies/gd32f470_mmc/assembly.toml`"
+msgstr "`tests/integration/assemblies/gd32f470_mmc/assembly.toml`"

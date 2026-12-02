@@ -261,9 +261,11 @@ def _validate_physical_variant(value, provider, policy=None):
             getattr(provider, "CONDITIONAL_PACKAGE_PADS", {}),
             pad_facts=getattr(provider, "PAD_FACTS", None))
     text(variant["package"], "package")
-    flash = obj(variant["flash"], {"origin", "size", "erase_spans"}, (),
+    flash = obj(variant["flash"], {"origin", "size", "erase_spans"}, {"code_bytes"},
                 "physical Flash")
     address_range(flash["origin"], flash["size"], "Flash")
+    if "code_bytes" in flash:
+        integer(flash["code_bytes"], 1, flash["size"], "physical code Flash bytes")
     memory_regions.flash_erase_spans(flash)
     memory = sequence(variant["memory"], "memory domains")
     if not memory:
@@ -438,12 +440,18 @@ def load_assembly(path, root=ROOT, snapshots=None, *, test_support=False):
 
 def resolve_routes(routes_doc, soc, part, provider, *, controller_profiles=None):
     """Validate reviewed route facts before selecting instances."""
+    from tools.configure import gpio_pad_routes
+    obj(routes_doc, {"schema_version", "routes"}, {"gpio_pads"}, "routes")
+    integer(routes_doc["schema_version"], 1, 1, "routes schema")
+    rows = sequence(routes_doc["routes"], "routes")
+    generated = (gpio_pad_routes.expand(routes_doc["gpio_pads"], soc, part, provider)
+                 if "gpio_pads" in routes_doc else ())
     routes = {}
-    for route in sequence(routes_doc["routes"], "routes"):
+    for route in (*rows, *generated):
         obj(route, {"id", "variants", "controller", "kind", "pins", "modes",
                     "source"}, {"resources", "dma", "mode_dma", "mode_resources",
                                 "clock_profiles", "register_settings",
-                                "required_options", "requires"}, "route")
+                                "required_options", "requires", "chip_select_pins"}, "route")
         identity(route["id"], "route id")
         if route["id"] in routes:
             fail(f"Duplicate route id: {route['id']}")
@@ -537,6 +545,16 @@ def resolve_routes(routes_doc, soc, part, provider, *, controller_profiles=None)
                     fail(f"Pin {pin['pin']} does not exist on {exact}")
             provider.PINMUX_POLICY.alternate(pin, "pin AF selector")
             text(pin["function"], "pin function")
+        if "chip_select_pins" in route:
+            cs_pins = sequence(route["chip_select_pins"], "SPI chip-select pins")
+            if route["kind"] != "spi" or not cs_pins:
+                fail("Only SPI routes can declare reviewed chip-select pins")
+            for cs in cs_pins:
+                resource_graph.identifier(cs, "SPI chip-select pin")
+                if any(cs not in soc["variants"][part].get("pins", ())
+                       for part in route["variants"]) or any(cs == pad["pin"] for pad in pins):
+                    fail("SPI chip-select must be a separate bonded pad on every route variant")
+            unique(cs_pins, "SPI chip-select pins")
         text(route["source"], "route source")
         routes[route["id"]] = route
     return routes
@@ -768,7 +786,8 @@ def _resolve_flash_layout(layout_name, assembly_directory, physical_flash, read,
                           memory_budget=None):
     """Select a physical owner and admit its derived executable window."""
     memory_regions.flash_erase_spans(physical_flash)
-    layout = physical_flash.copy()
+    code_bytes = physical_flash.get("code_bytes", physical_flash["size"])
+    layout = {**physical_flash, "size": code_bytes}
     layout_path = None
     if layout_name is not None:
         layout_path = (assembly_directory / text(layout_name, "layout path")).resolve()
@@ -791,6 +810,8 @@ def _resolve_flash_layout(layout_name, assembly_directory, physical_flash, read,
             if region["kind"] not in {"image", "data"}:
                 fail("Unknown Flash region kind")
             if region["kind"] == "image":
+                if end > physical_flash["origin"] + code_bytes:
+                    fail("Image region exceeds physical code Flash area")
                 images.append(region)
         if len(images) != 1:
             fail("Flash layout requires exactly one image region")
@@ -831,13 +852,30 @@ def _resolve_source_dependencies(soc, provider, family, root, backend, read,
         if isinstance(lock, str):
             if lock != getattr(provider, "SOURCE_IMPORT_LOCK", None):
                 fail("SoC source import lock differs from maintained provider")
-            source_dependencies.append(
-                imported_dependency_identity(root, lock, read))
+            imported = imported_dependency_identity(root, lock, read)
+            source_dependencies.append(imported)
             inputs.append(contained_file(root, lock))
+            supplier = None
+            if context is not None and context.package and "device_catalog" in context.package.facts:
+                catalog = read(context.package.fact("device_catalog"))
+                supplier = catalog["sdk"]
+                archive_dir = supplier["directory"]
+                if (imported["path"] != archive_dir or
+                        imported["lock_sha256"] != supplier.get("source_lock_sha256") or
+                        dict(selected.git_dependencies).get(supplier["core_dependency"]) !=
+                        supplier["core_directory"]):
+                    fail("Device catalog source identity differs from selected archive or Core")
+                members = {row["path"]: row for row in read(root / lock)["files"]}
+                for name, expected in catalog["inputs"].items():
+                    record = members.get(name, {})
+                    if any(record.get(key) != expected[key] for key in ("bytes", "sha256")):
+                        fail("Device catalog member differs from archive: " + name)
             # A reviewed archive may consume separately pinned CMSIS inputs.
             # Its original archive identity cannot stand in for those bytes.
-            for _, path in selected.git_dependencies:
-                source_dependencies.append(source_dependency(path))
+            for alias, path in selected.git_dependencies:
+                expected = (supplier["core_commit"] if supplier is not None and
+                            alias == supplier["core_dependency"] else None)
+                source_dependencies.append(source_dependency(path, expected))
         else:
             dependencies = selected.git_dependencies
             if not dependencies:
@@ -901,7 +939,10 @@ def catalog_soc_facts(soc, part, catalog):
             fail("Exact part device selector differs from its declared identity")
     selected = devices[variants[part]["device"]]
     lock, sdk = soc.get("source_lock"), catalog["sdk"]
-    if (not isinstance(lock, Mapping) or
+    if "source_lock_sha256" in sdk:
+        if lock != sdk["directory"] + "/source.lock.json":
+            fail("Device catalog source identity differs from SoC source lock")
+    elif (not isinstance(lock, Mapping) or
             sdk["commit"] != lock.get(sdk["dependency"]) or
             sdk["core_commit"] != lock.get(sdk["core_dependency"])):
         fail("Device catalog source identity differs from SoC source lock")
@@ -1077,8 +1118,6 @@ def _resolve_facts(assembly, *, root, assembly_directory, read,
             profiles=provider.REFERENCE_PROFILES)
     if soc["id"] != family:
         fail("Board SoC family differs from the package identity")
-    obj(routes_doc, {"schema_version", "routes"}, (), "routes")
-    integer(routes_doc["schema_version"], 1, 1, "routes schema")
     routes = resolve_routes(routes_doc, soc, part, provider,
                             controller_profiles=selected.controller_profiles)
     if context.binding_policy is not None:
@@ -1216,6 +1255,13 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
         memory=selected_memory, read=read,
         snapshots=snapshots, board_conditions=facts.hardware,
         binding_policy=facts.provider_context.binding_policy)
+    validate_kernel = getattr(provider, "validate_kernel_assembly", None)
+    if validate_kernel is not None:
+        validate_kernel(assembly, board, cpu_profile, kernel_profile, clock["core_hz"],
+                        selected_graph.controllers, root, assembly_path)
+    hardware_scope = getattr(provider, "validate_hardware_assembly", None)
+    if hardware_scope is not None:
+        hardware_scope(assembly, board, selected_graph.controllers, root, assembly_path)
     selection_policy = getattr(provider, "SELECTION", None)
     if selection_policy is not None:
         selection_policy.validate_assembly_context(
@@ -1226,14 +1272,18 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
         profile = fact_references.admit_selection(
             review, selected_graph.controllers, backend, profiles=provider.REFERENCE_PROFILES)
         documents = references["documents"]
-        names = (review["manual"], review["document"])
+        if profile is None:
+            names = (review["manual"],)
+            review_label = review["status"]
+        else:
+            names = (review["manual"], review["document"])
+            review_label = review["software_audit"]["profile"]
         provenance = "; ".join(
             documents[name]["document_id"] + " Rev" + documents[name]["revision"]
             for name in names)
         clock_plan = {**clock_plan,
-            "reviewed_revision_ids": profile.reviewed_revision_ids,
-            "provenance": provenance + "; selected software review " +
-                          review["software_audit"]["profile"]}
+            "reviewed_revision_ids": profile.reviewed_revision_ids if profile else (),
+            "provenance": provenance + "; selected software review " + review_label}
     consumer_clocks = getattr(provider, "validate_clock_consumers", None)
     if consumer_clocks is not None:
         consumer_clocks(clock_plan, selected_graph.controllers)
@@ -1250,6 +1300,11 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
         assembly.layout, assembly_path.parent, variant["flash"], read,
         offset_alignment=alignment, vector_symbol=vector,
         memory_budget=selected_memory.budget)
+    fixed_scope = getattr(provider, "validate_fixed_clock_scope", None)
+    if fixed_scope is not None:
+        fixed_scope(assembly, board["id"], part, selected_graph.controllers,
+                    selected_layout.layout, variant["flash"]["origin"], selected_memory.budget,
+                    package=assembly_path.parent / assembly.board_package, root=root)
     if selected_layout.input_path is not None:
         inputs.append(selected_layout.input_path)
     selected_sources = _resolve_source_dependencies(
@@ -1259,6 +1314,9 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
     records = bind_input_identities(inputs, root, snapshots, input_paths,
                                     facts.provider_context)
     components = resolve_components(assembly, choices=component_entries)
+    if ({"st-usb-device", "st-usb-host"}.intersection(components) and
+            facts.provider_context.descriptor.vendor == "gigadevice"):
+        fail("ST USB middleware SLA0044 section 4 excludes execution on a GD32 target")
     if ("st-usb-device" not in components and any(
             item.mode == usb_pma.NOTIFY for item in selected_graph.controllers)):
         fail("USB PMA notification requires the ST USB Device component")
