@@ -1,0 +1,167 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Nexus documentation\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Nexus-Reviewed: true\n"
+"X-Nexus-Source-SHA256: ae8709ca65b1d02dc5e2b64232812724469d2efadcd55b0ee9dd82be5c74d55b\n"
+
+#: ../../../../../../docs/explanation/project-vision.md:9
+msgid "Nexus 的初心与愿景"
+msgstr "The purpose and vision of Nexus"
+
+#: ../../../../../../docs/explanation/project-vision.md:11
+msgid ""
+"一款采集设备换了 MCU，传感器协议和产品采样策略往往仍然适用。需要重新核对的是 "
+"总线能力、引脚接线、中断时序和可用内存。如果协议代码里保存着厂商驱动句柄， 换芯片就会牵动协议和应用。Nexus "
+"希望把这次移植的工作限制在真正发生变化的地方。"
+msgstr ""
+"When a data acquisition device moves to a new MCU, its sensor protocol and "
+"sampling policy often still apply. Engineers must check the new bus "
+"capabilities, pin connections, interrupt timing and available memory. If the"
+" protocol code holds a vendor driver handle, a change of chip reaches into "
+"both the protocol and the application. Nexus aims to confine porting work to"
+" the parts that actually change."
+
+#: ../../../../../../docs/explanation/project-vision.md:15
+msgid ""
+"Nexus 的使命是建设开放、轻量、可靠且可移植的嵌入式软件平台。它向固件开发者提供 可复用的运行时合同、可选的组件与 OS "
+"适配，并提供配置、构建、测试和交付源码 SDK 的工程工具。长期愿景是让开发者能够跨芯片、板卡和操作系统保留已经验证的软件成果， "
+"按新硬件的实际差异重新取得相应证据。"
+msgstr ""
+"Nexus aims to build an open, lightweight, reliable and portable embedded "
+"software platform. It gives firmware developers reusable runtime contracts, "
+"optional components and OS adapters, along with tools for configuration, "
+"builds, tests and Source SDK delivery. The long-term goal is to carry "
+"validated software across chips, boards and operating systems, and to obtain"
+" fresh evidence for the hardware differences each port introduces."
+
+#: ../../../../../../docs/explanation/project-vision.md:20
+msgid "谁负责什么"
+msgstr "Who owns each decision"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "使用者"
+msgstr "Role"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "可以复用的平台能力"
+msgstr "Platform capabilities to reuse"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "自己负责的决策"
+msgstr "Decisions the role owns"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "产品固件开发者"
+msgstr "Product firmware developer"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "选用已有硬件接口、协议组件和执行后端"
+msgstr ""
+"Select existing hardware interfaces, protocol components and execution "
+"backends"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "定义产品角色、采样与调度策略、资源预算、私有分区、故障恢复和现场发布条件"
+msgstr ""
+"Define product roles, sampling and scheduling policies, resource budgets, "
+"private partitions, fault recovery and field release criteria"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "硬件接入者"
+msgstr "Hardware integrator"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "沿用公共 I/O 合同、配置校验和已有硬件 IP 实现"
+msgstr ""
+"Reuse public I/O contracts, configuration checks and existing hardware IP "
+"implementations"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "核对精确料号、封装、勘误与 PCB 接线，实现存在差异的硬件行为，验证所选模式"
+msgstr ""
+"Check the exact part number, package, errata and PCB wiring, implement "
+"behavior specific to the hardware and validate the selected mode"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "组件作者"
+msgstr "Component author"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "通过公开的总线、时间等接口实现通用器件、协议或算法"
+msgstr ""
+"Implement reusable device drivers, protocols or algorithms against public "
+"bus, time and other interfaces"
+
+#: ../../../../../../docs/explanation/project-vision.md:0
+msgid "定义该组件的端口、存储和执行要求，使产品能单独选择并提供所需资源"
+msgstr ""
+"Specify ports, storage and execution requirements so products can select the"
+" component independently and supply its resources"
+
+#: ../../../../../../docs/explanation/project-vision.md:28
+msgid ""
+"回到采集设备，芯片的 I²C 控制器由 SoC 实现，板上哪组引脚接到传感器由 Board "
+"描述，传感器寄存器和数据换算属于器件组件。采哪些通道、多久采一次以及连续失败后 "
+"如何处置，由产品决定。复用该组件需要满足同一总线合同。板上信号质量和产品负载 仍需在新的组合上验证。[平台架构](platform-"
+"architecture.md)"
+msgstr ""
+"In the acquisition device, the SoC package implements the chip's I²C "
+"controller driver. The Board describes which pins connect to the sensor. The"
+" device component handles sensor registers and data conversion. The product "
+"decides which channels to sample, how often and what to do after repeated "
+"failures. Reusing the component requires the same bus contract. Signal "
+"quality and the product workload still need validation on the new "
+"combination. [Platform architecture](platform-architecture.md)"
+
+#: ../../../../../../docs/explanation/project-vision.md:33
+msgid "怎样判断长期目标达成"
+msgstr "How to judge long-term progress"
+
+#: ../../../../../../docs/explanation/project-vision.md:35
+msgid ""
+"增加复用既有硬件 IP 的型号时，改动可以集中在该包的事实、绑定与验证，消费方 "
+"继续使用原有公共合同。遇到新的硬件语义，接口能表达能力边界并明确拒绝不支持的操作。"
+msgstr ""
+"When a new part reuses existing hardware IP, changes can stay within the "
+"package facts, bindings and validation. Consumers keep the same public "
+"contract. Where hardware introduces new semantics, the interface can express"
+" capability limits and explicitly reject unsupported operations."
+
+#: ../../../../../../docs/explanation/project-vision.md:37
+msgid ""
+"产品能按真实资源预算选择机制，从构建产物核对 Flash 和 RAM 占用，从明确的执行和 存储所有者查到运行成本。改变 OS "
+"或板卡时，只需迁移依赖对应执行或硬件语义的部分。"
+msgstr ""
+"A product can select mechanisms within its actual resource budget, verify "
+"Flash and RAM use from the build artifacts and trace runtime costs to the "
+"owners of execution and storage. Changing the OS or board only requires "
+"porting code that relies on the affected execution or hardware semantics."
+
+#: ../../../../../../docs/explanation/project-vision.md:39
+msgid ""
+"外部工程能够从固定版本的 SDK 独立构建。组件作者和硬件接入者能依靠公开合同、 "
+"可运行示例及文档完成接入，评审者能把结论追溯到实际源码、装配、产物和测试条件。"
+msgstr ""
+"An external project can build independently from a pinned SDK. Component "
+"authors and hardware integrators can complete integration using public "
+"contracts, runnable examples and documentation. Reviewers can trace each "
+"conclusion to the actual source, assembly, artifacts and test conditions."
+
+#: ../../../../../../docs/explanation/project-vision.md:42
+msgid ""
+"这些是衡量演进的条件。选择今天可用的组合，应按具体料号、Board、后端和模式 "
+"查询[精确支持范围](../reference/platforms/support.md)及[验证边界](../reference/platforms/qualification.md)。"
+" 设计取舍见[设计原则](design-"
+"principles.md)，分版本的目标见[开发路线图](../development/roadmap.md)。"
+msgstr ""
+"These criteria measure progress. To select a configuration today, check the "
+"exact part number, Board, backend and mode in the [platform support "
+"reference](../reference/platforms/support.md) and [qualification "
+"boundaries](../reference/platforms/qualification.md). See the [design "
+"principles](design-principles.md) for engineering trade-offs and the "
+"[development roadmap](../development/roadmap.md) for version goals."
