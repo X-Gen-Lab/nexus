@@ -125,13 +125,13 @@ class TargetPolicyBoundaryTests(unittest.TestCase):
             child = tests / domain
             child.mkdir()
             (child / source).write_text("int main(void) { return 0; }\n", encoding="utf-8")
+            language = "enable_language(CXX)\n" if domain == "behavior" else ""
             (child / "CMakeLists.txt").write_text(
-                f"add_executable({domain} {source})\n", encoding="utf-8")
+                language + f"add_executable({domain} {source})\n", encoding="utf-8")
         self.fixture(owned=(
             'set_property(TARGET nexus_build_options PROPERTY '
             f'NEXUS_COMPILER_LAUNCHER "{sys.executable};{launcher}")\n'),
             parent=(
-                'enable_language(CXX)\n'
                 'add_subdirectory(tests)\n'
                 'add_library(sibling OBJECT main.c)\n'))
         self.command(self.cmake, "--build", str(self.build), "--target",
@@ -141,6 +141,11 @@ class TargetPolicyBoundaryTests(unittest.TestCase):
         self.assertCountEqual(
             [Path(call[call.index("-c") + 1]).name for call in calls],
             ["probe.c", "probe.cpp"])
+        log.unlink()
+        self.fixture(parent="add_subdirectory(tests)\n")
+        self.command(self.cmake, "--build", str(self.build), "--clean-first",
+                     "--target", "behavior", "integration", "--parallel", "1")
+        self.assertFalse(log.exists(), "Disabled launcher survived reconfiguration")
 
     def test_owned_ipo_and_launcher_do_not_change_sibling_targets(self):
         launcher, log = self.recording_launcher()

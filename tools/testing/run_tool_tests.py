@@ -36,6 +36,7 @@ INSTALLER_TESTS = ("scripts/ci/test_install_dev_tools.py",
 CMAKE_TESTS = ("tools/testing/build/test_cmake_helpers.py",
                "tools/testing/build/test_io_source_selection.py",
                "tools/configure/tests/emission/test_incremental_consumer.py")
+LAUNCHER_TESTS = CMAKE_TESTS + ("tools/testing/build/test_target_policy_boundaries.py",)
 FIRMWARE_RESOURCE_TESTS = ("tests/integration/resources/test_build_artifacts.py",
                            "tests/integration/resources/test_measurement_resources.py")
 FACT_TESTS = ("tools/testing/build/test_build_impact.py",
@@ -57,6 +58,8 @@ NAMESPACE_TESTS = {
     "scripts/setup": "scripts/ci",
 }
 COMMIT_ALIASES = {
+    "tests/CMakeLists.txt": LAUNCHER_TESTS,
+    "cmake/platform/Options.cmake": LAUNCHER_TESTS,
     **dict.fromkeys(SCOPE_POLICY, POLICY_TESTS),
     "AGENTS.md": POLICY_TESTS + INSTALLER_TESTS,
     ".pre-commit-config.yaml": POLICY_TESTS + INSTALLER_TESTS,
