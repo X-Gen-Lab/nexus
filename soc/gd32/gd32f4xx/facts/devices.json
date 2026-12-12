@@ -3,7 +3,7 @@
   "scope": "sdk_device_compile",
   "sdk": {
     "directory": "vendors/gigadevice/gd32f4xx",
-    "source_lock_sha256": "f0ebc062ec85d04d4fa0a00bb7b33719f2dc6020b64d92407c0cad0ea732c065",
+    "source_lock_sha256": "23f9c599ea1a568c551459973394ecc6230423ff9f55df1d0c802bde29027bcf",
     "core_directory": "vendors/arm/CMSIS_6",
     "core_dependency": "cmsis_core",
     "core_commit": "af1b110e46a1720349f6f125e386e126767699bd"

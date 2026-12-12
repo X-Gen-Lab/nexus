@@ -3,7 +3,7 @@
   "package": "GD32F403 Firmware Library",
   "version": "3.0.4",
   "catalog": "https://www.gd32mcu.com/en/download?kw=GD32F403",
-  "source_url": "https://www.gd32mcu.com/download/down/document_id/132/path_type/1",
+  "source_url": "https://www.gd32mcu.com/data/documents/toolSoftware/GD32F403_Firmware_Library_V3.0.4.7z",
   "download_sha256": "cbc35fbb1318f1cacb28606b8ddd13ace430315c83ec4916d44186857a6e3357",
   "nested_archive_sha256": "665119cf32886e970e8f83431bb6448c1fc3a0c230e90681c1f7a6a637669321",
   "scope": "Unmodified Firmware subtree only; examples, add-ons and tools excluded",

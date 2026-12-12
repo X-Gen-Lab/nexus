@@ -9,6 +9,22 @@ import unittest
 from verify_vendor_source import VendorSourceError, verify
 
 
+class GigaDeviceArchiveTests(unittest.TestCase):
+    def test_source_url_selects_the_locked_firmware_instead_of_the_latest_download(self):
+        root = Path(__file__).resolve().parents[2]
+        for family in ("gd32f403", "gd32f4xx"):
+            with self.subTest(family=family):
+                catalog = root / "soc" / "gd32" / family / "facts" / "devices.json"
+                sdk = json.loads(catalog.read_bytes())["sdk"]
+                source = (root / sdk["directory"] / "source.lock.json").read_bytes()
+                self.assertEqual(hashlib.sha256(source).hexdigest(), sdk["source_lock_sha256"])
+                lock = json.loads(source)
+                name = lock["package"].replace(" ", "_")
+                archive = f"{name}_V{lock['version']}.7z"
+                self.assertEqual(lock["source_url"],
+                                 f"https://www.gd32mcu.com/data/documents/toolSoftware/{archive}")
+
+
 class VendorSourceTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

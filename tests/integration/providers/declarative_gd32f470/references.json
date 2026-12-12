@@ -68,6 +68,6 @@
   ],
   "supplier": {
     "lock": "source.lock.json",
-    "sha256": "f0ebc062ec85d04d4fa0a00bb7b33719f2dc6020b64d92407c0cad0ea732c065"
+    "sha256": "23f9c599ea1a568c551459973394ecc6230423ff9f55df1d0c802bde29027bcf"
   }
 }
