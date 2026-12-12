@@ -186,11 +186,24 @@ class SecretScanTests(unittest.TestCase):
         items = policy["reviewed_unknowns"]
         self.assertEqual({item["path"] for item in items}, {
             "tools/testing/test_dependency_preparation.py",
-            "tools/testing/dependencies/test_dependency_preparation.py"})
+            "tools/testing/dependencies/test_dependency_preparation.py",
+            "tools/testing/test_dependency_proposals.py"})
+        self.assertEqual(len(items), 4)
+        proposals = {(entry["function"], entry["raw_sha256"], entry["context_sha256"])
+                     for entry in items if entry["path"].endswith("test_dependency_proposals.py")}
+        self.assertEqual(proposals, {
+            ("test_upstream_origin_without_public_allowed_host_rejects_before_request",
+             "1340e191f197d87f9a6b772ca28aab13ba201dcff4036b49b531df0945c3a66a",
+             "bd3dc68cf4b2e52351178d8ba7d40471b7cfd7bf2c3194aa60d18f2e3feee0b1"),
+            ("test_sources_with_credentials_or_non_https_reject",
+             "8d3331ee208c72c30fba199e4e2b8a65d69a5034e49875a2f20dbea3a4f2f976",
+             "56211b4ee3d342cb108261592c0c16398492446a281d1f4a64b2bc9cf0ee6ca5"),
+        })
         identity = dict(items[0])
         del identity["path"]
         for item in items:
-            self.assertEqual(item, dict(identity, path=item["path"]))
+            if item["path"].endswith("test_dependency_preparation.py"):
+                self.assertEqual(item, dict(identity, path=item["path"]))
             item["verified"] = True
             with self.assertRaises(ValueError):
                 secret_scan.validate_policy(policy)
