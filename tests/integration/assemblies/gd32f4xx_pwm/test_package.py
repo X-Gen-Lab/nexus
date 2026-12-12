@@ -37,7 +37,7 @@ class GdFixedPwm(unittest.TestCase):
                                      [("PA6", 2, "ch0")])
                     self.assertEqual(pwm.integration.clock_hz, 16000000)
                     claimed = {claim.key for claim in r.claims}
-                    self.assertTrue({"controller:TIMER1", "controller:TIMER2", "pin:PA6"} <= claimed)
+                    self.assertLessEqual({"controller:TIMER1", "controller:TIMER2", "pin:PA6"}, claimed)
                     self.assertNotIn("controller:TIMER4", claimed)
                     self.assertFalse(r.physical_qualified)
 

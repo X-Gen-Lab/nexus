@@ -6,7 +6,7 @@
     "ninja": "1.13.2",
     "pre-commit": "4.3.0",
     "pyyaml": "6.0.3",
-    "setuptools": "84.0.0"
+    "setuptools": "84.2.1"
   },
   "kind": "offline_python_wheels",
   "schema_version": 1,
@@ -41,11 +41,11 @@
       "version": "0.4.3"
     },
     {
-      "filename": "filelock-4.1.1-py3-none-any.whl",
+      "filename": "filelock-4.5.1-py3-none-any.whl",
       "name": "filelock",
-      "sha256": "3f4a557945a7b0f95efeb1f432267affe5d45ac8ddde2aed1b97ebb62382c089",
-      "size": 132460,
-      "version": "4.1.1"
+      "sha256": "45cc800b5371a30a688357e39462584ea36dfacc1409aa6e9fc384de395922aa",
+      "size": 249241,
+      "version": "4.5.1"
     },
     {
       "filename": "gersemi-0.29.2-cp311-cp311-manylinux_2_28_x86_64.whl",
@@ -111,18 +111,18 @@
       "version": "6.0.3"
     },
     {
-      "filename": "setuptools-84.0.0-py3-none-any.whl",
+      "filename": "setuptools-84.2.1-py3-none-any.whl",
       "name": "setuptools",
-      "sha256": "51a52592b3b99e102b609654876bd65f19f999935166d1352678931132b0c670",
-      "size": 818216,
-      "version": "84.0.0"
+      "sha256": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+      "size": 876263,
+      "version": "84.2.1"
     },
     {
-      "filename": "virtualenv-21.14.7-py3-none-any.whl",
+      "filename": "virtualenv-21.17.4-py3-none-any.whl",
       "name": "virtualenv",
-      "sha256": "3769219a308c5d2f093e7729621ad12a6346b5767a7ec4338414e2a0fb0c526b",
-      "size": 5487587,
-      "version": "21.14.7"
+      "sha256": "f9891fc1c2ffb9d4170457de0abebb40f3868359c172c5cea486a60e878a1f29",
+      "size": 3012625,
+      "version": "21.17.4"
     }
   ]
 }

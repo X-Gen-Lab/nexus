@@ -16,9 +16,9 @@ class GdHostTests(unittest.TestCase):
             self.assertEqual((usb.kind, usb.controller), ("usb_host", controller))
             self.assertEqual(usb.options.channel_count, 2)
             keys = {claim.key for claim in ir.claims}
-            self.assertTrue({"pin:PD0", "pin:PD1", "pin:PD2"} <= keys)
+            self.assertLessEqual({"pin:PD0", "pin:PD1", "pin:PD2"}, keys)
             if name == "fs":
-                self.assertTrue({"pin:PD3", "pin:PA11", "pin:PA12", "clock:USBFS48"} <= keys)
+                self.assertLessEqual({"pin:PD3", "pin:PA11", "pin:PA12", "clock:USBFS48"}, keys)
             else:
                 self.assertIn("clock:USBHS", keys)
             with TemporaryDirectory() as directory:

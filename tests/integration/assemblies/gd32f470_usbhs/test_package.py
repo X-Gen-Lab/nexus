@@ -20,7 +20,7 @@ class GdUsbHsTests(unittest.TestCase):
                 self.assertEqual((usb.controller, usb.mode), ("USBHS", mode))
                 self.assertEqual(usb.options.ulpi_clock_hz, hz)
                 self.assertEqual(usb.options.vbus_sensing, bool(hz))
-                self.assertTrue({"pin:" + p for p in pins} <= {c.key for c in ir.claims})
+                self.assertLessEqual({"pin:" + p for p in pins}, {c.key for c in ir.claims})
                 configure.generate(ir, Path(tmp))
                 bindings = (Path(tmp) / "bindings.c").read_text()
                 self.assertIn("USBHS_IRQHandler", bindings)

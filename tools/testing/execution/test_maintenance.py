@@ -233,7 +233,7 @@ class CapabilityDocumentationTests(unittest.TestCase):
     def test_native_models_require_explicit_scope_outside_production_matrix(self):
         rows = self.rows
         families = {row["family"] for row in rows}
-        self.assertTrue({"gd32f403", "gd32f4xx", "stm32f1", "stm32f4"} <= families)
+        self.assertLessEqual({"gd32f403", "gd32f4xx", "stm32f1", "stm32f4"}, families)
         self.assertNotIn("native", families)
         fixture = ROOT / "cmake/package/verification/io_evolution/native-time-pair.toml"
         with self.assertRaisesRegex(ValueError, "explicit test support"):
