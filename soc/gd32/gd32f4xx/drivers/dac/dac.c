@@ -87,7 +87,9 @@ static uint32_t alignment(const nx_gd32_dac_config_t* c) {
                                                  : DAC_ALIGN_12B_R;
 }
 static uint16_t encode(const nx_gd32_dac_config_t* c, uint16_t code) {
-    return c->format == NX_DAC_FORMAT_U12_LEFT ? (uint16_t)(code << 4U) : code;
+    if (c->format == NX_DAC_FORMAT_U12_LEFT)
+        return (uint16_t)(code << 4U);
+    return code;
 }
 static bool read_codes(const nx_gd32_dac_config_t* c, uint16_t codes[2]) {
     for (unsigned ch = 0U; ch < 2U; ++ch) {

@@ -434,7 +434,7 @@ static void port_update(nx_gd32_usb_host_t* h) {
     h->state.connected = (port & HPCS_PCST) != 0;
     h->state.port_enabled = (port & HPCS_PE) != 0;
     h->state.suspended = (port & HPCS_PSP) != 0;
-    uint32_t speed = (port & HPCS_PS) >> 17U;
+    uint32_t speed = (port & (uint32_t)HPCS_PS) >> 17U;
     bool high = h->io.core == NX_USB_CORE_HS_ULPI && speed == 0U;
     h->state.speed = high          ? NX_USB_HOST_HIGH_SPEED
                      : speed == 2U ? NX_USB_HOST_LOW_SPEED
