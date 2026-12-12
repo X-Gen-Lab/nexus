@@ -27,6 +27,10 @@ CMake 拥有源文件列表和 target 依赖。包、事实、binding、公共�
 | `nexus_apply_firmware_policy(target)` | Runtime 自建 executable 显式采用最终镜像策略 |
 | `Nexus::ABI`、`Nexus::OS` | 分别表示二进制使用要求和所选 OS 后端 |
 
+`Nexus::CoreTypes` 提供头文件和 ABI 要求。时间运算、请求、可选观察者、栈观察、故障观察和硅片准入分别选择 `Nexus::CoreTime`、`Nexus::CoreRequest`、`Nexus::RequestObserver`、`Nexus::StackObservation`、`Nexus::CoreFault` 和 `Nexus::Silicon`。资源计划与整平台协调分别使用 `Nexus::Lifecycle` 和 `Nexus::PlatformLifecycle`。
+
+`Nexus::IOContract` 只提供公共声明及其类型依赖。调用设备操作时链接具体领域，例如 `Nexus::IOGPIO`。CPU Runtime 下的 `Nexus::IO` 选择完整 I/O 领域，生产 Platform 下的聚合范围由装配决定。用目标的实际构建输入和链接命令核对选择。编译数据库还可能列出尚未构建的可选目标。
+
 源码和安装 SDK 通过同一私有生产图接入。一个构建目录只允许一个工具链和装配。工具链先于 `project()`；创建平台不能切换编译器。应用不设置平台开发测试或 workload 开关。
 
 SDK 创建后仍可被修改，后续消费边界必须检出变更、来源冲突、expected revision 不符和不允许的开发 fixture。同步边界内可复用已完成工作；持久成功标志、时间戳或父目录 marker 不能替代字节验证。

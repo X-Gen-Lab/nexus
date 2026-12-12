@@ -8,7 +8,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_event_fanout
-    PUBLIC Nexus::Core
+    PUBLIC Nexus::CoreTypes
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::EventFanout ALIAS nexus_event_fanout)

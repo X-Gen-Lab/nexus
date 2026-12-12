@@ -11,7 +11,7 @@ nexus_google_test(gd32f470_adc_finite_test
         "${gd_adc_spl}/Source/gd32f4xx_gpio.c"
         "${gd_adc_spl}/Source/gd32f4xx_rcu.c"
         "${gd_adc_spl}/Source/gd32f4xx_adc.c"
-    LIBRARIES Nexus::IOADCStream Nexus::IODMA Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOADCStream Nexus::IODMA Nexus::Arch
     INCLUDES "${gd_adc_soc}/../common/adc" "${gd_adc_soc}/drivers/adc" "${gd_adc_soc}/private"
         "${NEXUS_SOURCE_DIR}/io/private"
 )

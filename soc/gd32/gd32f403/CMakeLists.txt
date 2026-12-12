@@ -1,3 +1,4 @@
+include("${NEXUS_SOURCE_DIR}/drivers/ip/Engines.cmake")
 set(gd_root "${CMAKE_CURRENT_LIST_DIR}")
 set(supplier "${NEXUS_SOURCE_DIR}/vendors/gigadevice/gd32f403")
 set(firmware "${supplier}/Firmware")
@@ -177,19 +178,13 @@ endif()
 add_library(nexus_soc_gd32f403 STATIC ${gd403_sources})
 if("can" IN_LIST NEXUS_SELECTED_KINDS)
     set(gd403_can "${gd_root}/../common/can")
-    set(gd403_bxcan "${NEXUS_SOURCE_DIR}/io/private/bxcan")
-    target_sources(
+    target_sources(nexus_soc_gd32f403 PRIVATE "${gd403_can}/can.c")
+    target_include_directories(nexus_gd403_usage INTERFACE "${gd403_can}")
+    target_link_libraries(nexus_gd403_usage INTERFACE nexus_ip_bxcan_headers)
+    target_link_libraries(
         nexus_soc_gd32f403
-        PRIVATE "${gd403_can}/can.c" "${gd403_bxcan}/can_controller.c"
+        PRIVATE Nexus::IOCAN Nexus::IOWake nexus_ip_bxcan
     )
-    target_include_directories(
-        nexus_gd403_usage
-        INTERFACE
-            "${gd403_can}"
-            "${gd403_bxcan}"
-            "${NEXUS_SOURCE_DIR}/io/private"
-    )
-    target_link_libraries(nexus_soc_gd32f403 PRIVATE Nexus::IOCAN Nexus::IOWake)
 endif()
 
 if("rtc/RTC/backup-adopt-counter" IN_LIST NEXUS_SELECTED_CONTROLLERS)
@@ -260,11 +255,16 @@ target_link_libraries(
     nexus_soc_gd32f403
     PUBLIC Nexus::IO Nexus::Arch
     PRIVATE
+        Nexus::CoreTime
+        Nexus::CoreFault
         nexus_gd403_usage
         nexus_gd403_spl
         nexus_build_options
         nexus_owned_warnings
 )
+if("audio" IN_LIST NEXUS_SELECTED_KINDS)
+    target_link_libraries(nexus_soc_gd32f403 PRIVATE Nexus::CoreRequest)
+endif()
 # ---------------------------------------------------------------------------
 # Cold startup sources
 # ---------------------------------------------------------------------------

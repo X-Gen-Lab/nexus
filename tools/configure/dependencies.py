@@ -38,13 +38,14 @@ PLATFORM = (
 )
 
 
-VENDOR_VERIFIER = "scripts/ci/verify_vendor_source.py"
+VENDOR_VERIFIER = "tools/nexus_tooling/vendor_source.py"
+VENDOR_TOOLS = ("tools/nexus_tooling/__init__.py",
+                "tools/nexus_tooling/vendor_import_identity.py", VENDOR_VERIFIER)
 
 
 SDK = (
     "cmake/package/package_source_sdk.py",
     "tools/configure/packages.py", "tools/configure/providers/descriptor.py",
-    "tools/dev/dependencies.py",
     "tools/evidence/common.py", "tools/evidence/identity.py",
     "tools/maintenance/cmsis_device_lock.py",
     "tools/maintenance/coremqtt_lock.py",
@@ -53,9 +54,11 @@ SDK = (
     "tools/maintenance/lwip_lock.py",
     "tools/maintenance/mbedtls_lock.py",
     "tools/maintenance/mcuboot_lock.py",
+    "tools/maintenance/source_checkout.py",
+    "tools/maintenance/source_selection.py",
     "tools/maintenance/st_usb_lock.py",
     "tools/maintenance/threadx_lock.py",
-    "scripts/ci/vendor_import_identity.py", VENDOR_VERIFIER,
+    *VENDOR_TOOLS,
 )
 
 

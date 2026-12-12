@@ -12,7 +12,7 @@ nexus_google_test(nexus_stm32_static_lifecycle_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/uart/uart_cold.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/spi/spi.c"
         "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4/model.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::Lifecycle Nexus::IO
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
         "${NEXUS_SOURCE_DIR}/arch/include"

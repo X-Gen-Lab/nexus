@@ -12,7 +12,7 @@ set(tx_service_libraries contract_threadx_linux Nexus::OSWait Nexus::Arch)
 nexus_google_test(nexus_threadx_kernel_test
     SOURCES "${nexus_google_root}/os/threadx_kernel_test.cpp" "${nexus_google_root}/os/threadx_close_test.cpp"
         "${nexus_google_root}/os/threadx_wait_test.cpp" "${nexus_google_root}/os/threadx_admission_test.cpp" ${tx_service_sources}
-    LIBRARIES ${tx_service_libraries}
+    LIBRARIES Nexus::CoreFault Nexus::CoreTime ${tx_service_libraries}
     INCLUDES ${tx_service_includes}
 )
 _nexus_os_backend(nexus_threadx_kernel_test threadx)
@@ -61,7 +61,7 @@ foreach(policy basepri primask)
     set(irq_target "nexus_threadx_irq${suffix}_test")
     nexus_google_test(${irq_target}
         SOURCES "${nexus_google_root}/os/threadx_irq${suffix}_test.cpp" ${tx_service_sources}
-        LIBRARIES ${tx_service_libraries}
+        LIBRARIES Nexus::CoreFault ${tx_service_libraries}
         INCLUDES ${tx_service_includes} "${tx_root}" "${tx_root}/private"
     )
     _nexus_os_backend(${irq_target} threadx)

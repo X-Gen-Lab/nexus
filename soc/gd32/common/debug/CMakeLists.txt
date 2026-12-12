@@ -7,7 +7,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_gd32_debug_hold
-    PUBLIC Nexus::Core
+    PUBLIC Nexus::CoreTypes
     PRIVATE
         ${gd_debug_usage}
         Nexus::Arch

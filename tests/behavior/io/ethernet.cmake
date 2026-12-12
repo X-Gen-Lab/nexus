@@ -3,10 +3,7 @@ nexus_google_test(nexus_ethernet_api_test SOURCES "${nexus_google_root}/soc/stm3
     LIBRARIES Nexus::IO
 )
 nexus_google_test(nexus_ethernet_mac_test SOURCES "${nexus_google_root}/soc/stm32/stm32f4/ethernet/ethernet_mac_test.cpp"
-    "${NEXUS_SOURCE_DIR}/io/private/dwmac/eth_mac.c"
-    LIBRARIES Nexus::IO Nexus::Arch
-    INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/dwmac" "${NEXUS_SOURCE_DIR}/io/private"
+    LIBRARIES nexus_ip_dwmac Nexus::IO Nexus::Arch
 )
 target_compile_options(
     nexus_ethernet_mac_test
@@ -17,10 +14,7 @@ target_compile_options(
 foreach(eth_family stm32)
     set(eth_target "nexus_${eth_family}_ethernet_test")
     nexus_google_test(${eth_target} SOURCES "${nexus_google_root}/soc/stm32/stm32f4/ethernet/ethernet_mac_test.cpp"
-        "${NEXUS_SOURCE_DIR}/io/private/dwmac/eth_mac.c"
-        LIBRARIES Nexus::IO Nexus::Arch
-        INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/dwmac" "${NEXUS_SOURCE_DIR}/io/private"
+        LIBRARIES nexus_ip_dwmac Nexus::IO Nexus::Arch
     )
     target_compile_options(
         ${eth_target}
@@ -51,10 +45,9 @@ foreach(eth_family stm32)
 endforeach()
 
 nexus_google_test(nexus_ethernet_native_test SOURCES "${nexus_google_root}/soc/stm32/stm32f4/ethernet/ethernet_native_test.cpp"
-    LIBRARIES Nexus::NativeModel Nexus::Arch
+    LIBRARIES nexus_ip_dwmac_headers Nexus::NativeModel Nexus::Arch
     INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/dwmac" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
-        "${NEXUS_SOURCE_DIR}/io/private"
+        "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
 )
 nexus_google_test(nexus_dp83848_test SOURCES "${nexus_google_root}/components/devices/dp83848_test.cpp"
     LIBRARIES Nexus::DP83848 Nexus::IO

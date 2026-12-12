@@ -15,6 +15,13 @@ Selection also requires `tickless = true`, SysTick, a single privileged
 security domain and no MPU profile. CPU-only Runtime configurations reject this
 selection because they have no reviewed SoC timer, clock or IRQ facts.
 
+The timing limits below apply to STM32F407. On STM32F103RB, the private
+binding limits each alarm to 65,535 microseconds on the 16-bit TIM2.
+See the [F103RB clock and tick requirements](../../../../soc/stm32/stm32f1/README.md).
+The platform requires exactly one timebase object when this port is selected.
+Among SoC sources, only the timebase binding and the optional STM32F407 STOP
+adapter receive the private timer interface and kernel headers.
+
 This binding uses shallow Sleep. The selected static clock and 1 MHz monotonic timer keep
 running. It does not enter STOP, suspend clocks, select a different tick source,
 configure a wake pin or make board electrical claims.

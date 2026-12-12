@@ -7,7 +7,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_xmodem
-    PUBLIC Nexus::Core
+    PUBLIC Nexus::CoreTypes
     PRIVATE Nexus::Algorithms nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::XModem ALIAS nexus_xmodem)

@@ -200,14 +200,16 @@ add_library(
     "${kernel_root}/list.c"
     ${port_sources}
 )
-target_include_directories(
-    nx_freertos_kernel
-    PUBLIC
-        "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        "${kernel_root}/include"
-        "${port_root}"
+set(kernel_headers
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${kernel_root}/include"
+    "${port_root}"
 )
-target_link_libraries(nx_freertos_kernel PRIVATE nexus_core nexus_build_options)
+target_include_directories(nx_freertos_kernel PUBLIC ${kernel_headers})
+target_link_libraries(
+    nx_freertos_kernel
+    PRIVATE Nexus::CoreTypes nexus_build_options
+)
 # Some locked CPU ports spell the exception name directly instead of using
 # xPortSysTickHandler. Keep their implementation behind the same owned entry.
 target_compile_definitions(
@@ -242,13 +244,7 @@ add_library(nx_freertos_hooks OBJECT hooks.c)
 if(NOT NEXUS_OS_TIMEBASE_LOWPOWER)
     target_sources(nx_freertos_hooks PRIVATE systick.c)
 endif()
-target_include_directories(
-    nx_freertos_hooks
-    PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        "${kernel_root}/include"
-        "${port_root}"
-)
+target_include_directories(nx_freertos_hooks PRIVATE ${kernel_headers})
 target_link_libraries(
     nx_freertos_hooks
     PRIVATE nexus_os_wait nexus_arch nexus_owned_warnings nexus_build_options
@@ -268,14 +264,15 @@ if(NEXUS_OS_MEMORY_PROTECTION)
     )
     target_include_directories(
         nx_freertos_mpu_syscalls
-        PRIVATE
-            "${CMAKE_CURRENT_SOURCE_DIR}/include"
-            "${kernel_root}/include"
-            "${port_root}"
+        PRIVATE ${kernel_headers}
     )
     target_link_libraries(
         nx_freertos_mpu_syscalls
-        PRIVATE nexus_core nexus_arch nexus_owned_warnings nexus_build_options
+        PRIVATE
+            Nexus::CoreTypes
+            nexus_arch
+            nexus_owned_warnings
+            nexus_build_options
     )
     target_include_directories(
         nx_freertos_mpu_syscalls
@@ -296,13 +293,7 @@ endif()
 # Otherwise the adapter archive is scanned before tasks.c requires its hooks.
 # Unreferenced default-profile sections are still removed by --gc-sections.
 add_library(nx_freertos_optional_hooks OBJECT lowpower.c diagnostics.c)
-target_include_directories(
-    nx_freertos_optional_hooks
-    PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        "${kernel_root}/include"
-        "${port_root}"
-)
+target_include_directories(nx_freertos_optional_hooks PRIVATE ${kernel_headers})
 target_link_libraries(
     nx_freertos_optional_hooks
     PRIVATE nexus_os_wait nexus_arch nexus_owned_warnings nexus_build_options
@@ -319,16 +310,10 @@ target_sources(
 )
 if(NEXUS_OS_EXTERNAL_TICK)
     add_library(nx_freertos_tick OBJECT tick.c)
-    target_include_directories(
-        nx_freertos_tick
-        PRIVATE
-            "${CMAKE_CURRENT_SOURCE_DIR}/include"
-            "${kernel_root}/include"
-            "${port_root}"
-    )
+    target_include_directories(nx_freertos_tick PRIVATE ${kernel_headers})
     target_link_libraries(
         nx_freertos_tick
-        PRIVATE nexus_core nexus_owned_warnings nexus_build_options
+        PRIVATE Nexus::CoreTypes nexus_owned_warnings nexus_build_options
     )
     target_sources(
         nexus_os_freertos
@@ -343,13 +328,26 @@ target_include_directories(
 target_link_libraries(
     nexus_os_freertos
     PUBLIC nexus_os_wait nx_freertos_kernel
-    PRIVATE nexus_arch nexus_owned_warnings nexus_build_options
+    PRIVATE
+        Nexus::CoreTime
+        Nexus::CoreFault
+        nexus_arch
+        nexus_owned_warnings
+        nexus_build_options
 )
 
 if(NEXUS_OS_TRACE)
     target_sources(nexus_os_freertos PRIVATE stack_snapshot.c)
+    target_link_libraries(nexus_os_freertos PRIVATE Nexus::StackObservation)
 endif()
 
 if(NEXUS_OS_TIMEBASE_LOWPOWER)
     target_sources(nexus_os_freertos PRIVATE timebase_lowpower.c)
+    # Selected bridges need the timer ABI and port headers, not kernel objects,
+    # scheduler hooks or the backend's private context and deadline helpers.
+    add_library(nexus_freertos_timebase_port INTERFACE)
+    target_include_directories(
+        nexus_freertos_timebase_port
+        INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/private/ports" ${kernel_headers}
+    )
 endif()

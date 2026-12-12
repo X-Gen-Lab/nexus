@@ -71,6 +71,7 @@ function(nexus_add_st_usb_device)
         nexus_st_usb_device
         PUBLIC Nexus::IOUSBDevice
         PRIVATE
+            Nexus::CoreTime
             nexus_st_usb_device_core
             Nexus::Arch
             nexus_owned_warnings

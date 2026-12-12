@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch as mock_patch
 
+from tools.configure import sdk as sdk_admission
 from tools.maintenance import stm32f4_hal_lock as official
 from tools.maintenance import source_catalogue
 
@@ -248,12 +249,14 @@ class STM32F4OfficialSourceTests(unittest.TestCase):
         pending = path or self.root / "build/session.pending.json"
         pending.parent.mkdir(exist_ok=True)
         result = official.begin_configure(self.source, self.lock_path,
-                                          self.cmsis, pending)
+                                          self.cmsis, pending,
+                                          verify_sdk=sdk_admission.verify_sdk_package)
         return pending, result["configure_snapshot_sha256"]
 
     def end_session(self, pending, digest):
         return official.end_configure(self.source, self.lock_path, self.cmsis,
-                                      pending, digest)
+                                      pending, digest,
+                                      verify_sdk=sdk_admission.verify_sdk_package)
 
     def test_configure_snapshot_is_pending_inputs_consumed_by_final_proof(self):
         pending, digest = self.begin_session()
@@ -346,7 +349,7 @@ class STM32F4OfficialSourceTests(unittest.TestCase):
         pending_path = Path(outside.name) / "session.pending.json"
         for path in (extra, manifest_path, exported):
             with self.subTest(path=path), mock_patch.object(
-                    official, "verify_sdk", return_value=manifest):
+                    sdk_admission, "verify_sdk_package", return_value=manifest):
                 pending, digest = self.begin_session(pending_path)
                 path.write_bytes(path.read_bytes())
                 with self.assertRaisesRegex(ValueError, "changed"):
@@ -416,7 +419,8 @@ class STM32F4OfficialSourceTests(unittest.TestCase):
         pending = self.root / "build/session.pending.json"
         pending.parent.mkdir(exist_ok=True)
         result = official.begin_configure(self.source, self.lock_path,
-                                          self.cmsis, pending)
+                                          self.cmsis, pending,
+                                          verify_sdk=sdk_admission.verify_sdk_package)
         self.assertIn(str(self.cmsis / "device.h"), result["configure_inputs"])
         self.assertIn(str(self.cmsis / ".git/index"), result["configure_inputs"])
         self.assertNotIn(str(self.cmsis / ".git"), result["configure_inputs"])

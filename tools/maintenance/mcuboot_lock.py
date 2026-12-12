@@ -14,8 +14,7 @@ if __name__ == "__main__":
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.configure.metadata import fields, parse_json, snapshot  # noqa: E402
-from tools.dev import dependencies  # noqa: E402
-from tools.maintenance import source_catalogue  # noqa: E402
+from tools.maintenance import source_catalogue, source_checkout  # noqa: E402
 
 ITEM = source_catalogue.dependency('mcuboot')
 LOCK = ROOT / ITEM.source_lock
@@ -79,7 +78,7 @@ def verify(source, lock_path=LOCK, *, development=False, source_sdk=False):
 
     def observe_git():
         if not source_sdk:
-            dependencies.verify_selected_checkout(
+            source_checkout.verify_selected_checkout(
                 root, source, ITEM.identifier, COMMIT, TREE,
                 parent_index=True, development=development)
 
@@ -117,14 +116,7 @@ def verify(source, lock_path=LOCK, *, development=False, source_sdk=False):
             'configure_inputs': [str(lock_path), *map(str, identities)]}
 
 
-def verify_sdk(root):
-    """Use the existing complete SDK verifier, without a second SDK runner."""
-    sys.path.insert(0, str(ROOT / 'cmake/package'))
-    import package_source_sdk
-    return package_source_sdk.verify(root)
-
-
-def main(argv=None):
+def main(argv=None, *, verify_sdk):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, required=True)
     parser.add_argument('--lock', type=Path, default=LOCK)
@@ -163,4 +155,5 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    from tools.configure.sdk import verify_sdk_package
+    raise SystemExit(main(verify_sdk=verify_sdk_package))

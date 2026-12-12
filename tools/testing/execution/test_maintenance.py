@@ -154,13 +154,13 @@ class CapabilityDocumentationTests(unittest.TestCase):
     def test_can_exports_match_the_selected_family_controller(self):
         expected = {
             ("stm32f4", "CAN1", "classic-irq"):
-                "io/private/bxcan/can_controller.c",
+                "drivers/ip/bxcan/can_controller.c",
             ("stm32f4", "CAN2", "classic-irq"):
-                "io/private/bxcan/can_controller.c",
+                "drivers/ip/bxcan/can_controller.c",
             ("stm32f1", "CAN1", "classic-irq"):
-                "io/private/bxcan/can_controller.c",
+                "drivers/ip/bxcan/can_controller.c",
             ("stm32f1", "CAN2", "classic-irq"):
-                "io/private/bxcan/can_controller.c",
+                "drivers/ip/bxcan/can_controller.c",
             ("stm32f1", "CAN1", "classic-poll"):
                 "soc/stm32/stm32f1/drivers/can/can.c",
             ("stm32f1", "CAN1", "classic-poll-normal"):

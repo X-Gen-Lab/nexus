@@ -7,7 +7,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_ili9341
-    PUBLIC Nexus::Core Nexus::IOParallel16
+    PUBLIC Nexus::CoreTypes Nexus::IOParallel16
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::ILI9341 ALIAS nexus_ili9341)

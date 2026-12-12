@@ -11,8 +11,7 @@ foreach(
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/power.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/supervision.c"
-            "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/src/clock_domain.c"
-        LIBRARIES Nexus::Core
+        LIBRARIES nexus_clock_domain_model nexus_clock_domain_guard Nexus::Core
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"
     )
@@ -20,8 +19,6 @@ foreach(
         ${system_target}
         PRIVATE
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/include"
-            "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/include"
-            "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/private"
             "${NEXUS_SOURCE_DIR}/io/include"
     )
     target_include_directories(
@@ -98,17 +95,22 @@ foreach(sdio_high_speed 0 1)
         LIBRARIES Nexus::Core
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/include"
-            "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/include"
-            "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/private"
             "${NEXUS_SOURCE_DIR}/arch/include"
             "${NEXUS_SOURCE_DIR}/io/include"
     )
     if(sdio_high_speed)
+        target_link_libraries(
+            ${sdio_system_target}
+            PRIVATE nexus_clock_domain_model nexus_clock_domain_guard
+        )
         target_sources(
             ${sdio_system_target}
-            PRIVATE
-                "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/power.c"
-                "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/src/clock_domain.c"
+            PRIVATE "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/power.c"
+        )
+    else()
+        target_include_directories(
+            ${sdio_system_target}
+            PRIVATE "${NEXUS_SOURCE_DIR}/platform/clock_domain/include"
         )
     endif()
     target_include_directories(
@@ -136,7 +138,7 @@ nexus_google_test(nexus_stm32_silicon_identity_test
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/clock.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/identity.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreFault Nexus::IO Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 target_include_directories(
@@ -176,12 +178,9 @@ foreach(power_rtc_part f407 f411 f446 f479)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/power.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/rtc/rtc.c"
-            "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/src/clock_domain.c"
-        LIBRARIES Nexus::IO
+        LIBRARIES Nexus::PlatformLifecycle nexus_clock_domain_model nexus_clock_domain_guard Nexus::IO
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/include"
-            "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/include"
-            "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/private"
             "${NEXUS_SOURCE_DIR}/arch/include"
             "${NEXUS_SOURCE_DIR}/io/private"
     )
@@ -342,12 +341,9 @@ foreach(family_profile f407 f411 f446 f479)
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/identity.c"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/power.c"
-                "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/src/clock_domain.c"
-            LIBRARIES Nexus::IO Nexus::Arch
+            LIBRARIES nexus_clock_domain_model nexus_clock_domain_guard Nexus::IO Nexus::Arch
             INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/include"
-                "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/include"
-                "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/private"
         )
         target_include_directories(
             ${high_target}

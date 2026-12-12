@@ -186,8 +186,9 @@ def selection(assembly, root=ROOT, *, test_support=False, evidence=()):
 def selection_evidence(path, typed, root, *, test_support):
     """Associate existing reports by observed bytes, never reported success."""
     from tools.configure.generation import emission
+    from tools.configure.sdk import verify_sdk_package
     from tools.evidence.identity import (
-        observe_git_source, resolved_identity, resolved_input_files, verify_sdk_package)
+        observe_git_source, resolved_identity, resolved_input_files)
     from tools.measurement import resources
     from tools.measurement.elf import Elf32
 
@@ -340,6 +341,7 @@ def _arm_images(report):
 def _associate_sdk_consumer(directory, report, typed, root, *, test_support):
     """Verify only the matching image, without replaying an SDK test plan."""
     from tools.configure.generation.emission import resolved_projection
+    from tools.configure.sdk import verify_sdk_package
     from tools.evidence import identity
     from tools.evidence.common import EvidenceError, regular_file
     from tools.measurement import resources
@@ -382,7 +384,7 @@ def _associate_sdk_consumer(directory, report, typed, root, *, test_support):
                 or regular_file(build / "resolved-sdk.txt").read_text() != str(sdk)):
             raise EvidenceError("consumer build does not bind this SDK and assembly")
         manifest_before = file_identity(manifest_path)
-        manifest = identity.verify_sdk_package(sdk)
+        manifest = verify_sdk_package(sdk)
         if (manifest["publishable"] is not True or manifest["source_dirty"] is not False
                 or (manifest["source_revision"], manifest["source_tree"]) !=
                 (report["source_revision"], report["source_tree"])):
@@ -488,14 +490,13 @@ def collect(root=ROOT):
     root = Path(root).resolve()
     from tools.configure import matrix
     from tools.configure.providers import for_selection
-    from tools.measurement.retention import private_headers
+    from tools.measurement.retention import io_implementations, private_headers
     owners = []
     facts = {}
     reviewed_routes = defaultdict(set)
     declared = defaultdict(set)
     exports = {}
-    production_sources = {source for directory in ("io/src", "io/private")
-                          for source in (root / directory).rglob("*.c")}
+    production_sources = io_implementations(root)
     for view in matrix.package_views(root):
         owners.append(view.package)
         family = view.package.family

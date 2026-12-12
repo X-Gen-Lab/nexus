@@ -258,8 +258,8 @@ an old unprotected reader faults. This establishes that software boundary and
 does not substitute for physical DMA or complete concurrent-system qualification.
 
 The F407 binding is `soc/stm32/stm32f4/drivers/ethernet/ethernet_frames.c`; the engine is
-`io/private/dwmac/eth_frames_mac.c`. Current GoogleTest
-cases under `tests/behavior/ethernet_frames_*` cover public, engine, F407, Native
+`drivers/ip/dwmac/eth_frames_mac.c`. Current GoogleTest
+cases under `tests/behavior/soc/stm32/stm32f4/ethernet/ethernet_frames_*` cover public, engine, F407, Native
 and factory contracts. Factory tests exercise real System/GPIO/provider code
 against one clock/timer oracle and explicit DMA-visible addresses. Test counts
 and linked costs must come from the current commit's execution and ARM artifacts;

@@ -18,7 +18,7 @@ target_include_directories(
 target_link_libraries(
     nexus_usb_control
     PUBLIC Nexus::IOUSBDevice
-    PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
+    PRIVATE Nexus::Arch Nexus::CoreTime nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::USBControl ALIAS nexus_usb_control)
 
@@ -31,7 +31,7 @@ target_include_directories(
 target_link_libraries(
     nexus_usb_acm
     PUBLIC Nexus::USBControl
-    PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
+    PRIVATE Nexus::Arch Nexus::CoreTime nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::USBACM ALIAS nexus_usb_acm)
 
@@ -42,8 +42,8 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_usb_role
-    PUBLIC Nexus::Core
-    PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
+    PUBLIC Nexus::CoreTypes
+    PRIVATE Nexus::Arch Nexus::CoreTime nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::USBRole ALIAS nexus_usb_role)
 
@@ -55,6 +55,6 @@ target_include_directories(
 target_link_libraries(
     nexus_usb_msc
     PUBLIC Nexus::IOUSBDevice Nexus::IOBlock
-    PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
+    PRIVATE Nexus::Arch Nexus::CoreTime nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::USBMSC ALIAS nexus_usb_msc)

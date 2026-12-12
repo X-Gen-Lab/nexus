@@ -8,8 +8,8 @@
  */
 #ifndef NX_GD32F403_STOP_H
 #define NX_GD32F403_STOP_H
-#include "nexus/components/clock_domain.h"
 #include "nexus/core/time.h"
+#include "nexus/platform/clock_domain.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

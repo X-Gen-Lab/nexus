@@ -8,7 +8,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_periodic
-    PUBLIC Nexus::Core
+    PUBLIC Nexus::CoreTime
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::Periodic ALIAS nexus_periodic)

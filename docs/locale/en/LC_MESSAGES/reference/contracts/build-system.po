@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 0afbd401129bf495a3312d55f592a775979d8ca797a68d15e0f01269733641d6\n"
+"X-Nexus-Source-SHA256: 05ca1e498eb86268de0d5f1687330d84156ec86ccee6a12a28387914a42d1bd1\n"
 
 #: ../../../../../../docs/reference/contracts/build-system.md:9
 msgid "构建与镜像合同"
@@ -111,6 +111,14 @@ msgid "分别表示二进制使用要求和所选 OS 后端"
 msgstr ""
 "Represent binary usage requirements and the selected OS backend, "
 "respectively"
+
+#: ../../../../docs/reference/contracts/build-system.md:30
+msgid "`Nexus::CoreTypes` 提供头文件和 ABI 要求。时间运算、请求、可选观察者、栈观察、故障观察和硅片准入分别选择 `Nexus::CoreTime`、`Nexus::CoreRequest`、`Nexus::RequestObserver`、`Nexus::StackObservation`、`Nexus::CoreFault` 和 `Nexus::Silicon`。资源计划与整平台协调分别使用 `Nexus::Lifecycle` 和 `Nexus::PlatformLifecycle`。"
+msgstr "`Nexus::CoreTypes` supplies headers and ABI requirements. Select `Nexus::CoreTime` for time calculations, `Nexus::CoreRequest` for requests, `Nexus::RequestObserver` for optional observers, `Nexus::StackObservation` for stack observations, `Nexus::CoreFault` for fault observations and `Nexus::Silicon` for silicon admission. Use `Nexus::Lifecycle` for resource plans and `Nexus::PlatformLifecycle` for platform coordination."
+
+#: ../../../../docs/reference/contracts/build-system.md:32
+msgid "`Nexus::IOContract` 只提供公共声明及其类型依赖。调用设备操作时链接具体领域，例如 `Nexus::IOGPIO`。CPU Runtime 下的 `Nexus::IO` 选择完整 I/O 领域，生产 Platform 下的聚合范围由装配决定。用目标的实际构建输入和链接命令核对选择。编译数据库还可能列出尚未构建的可选目标。"
+msgstr "`Nexus::IOContract` supplies only public declarations and their type dependencies. Link the domain that provides each device operation, such as `Nexus::IOGPIO`. With CPU Runtime, `Nexus::IO` selects all I/O domains. With a production Platform, the assembly determines the aggregate. Check actual build inputs and link commands for the target. The compilation database can also list optional targets that were never built."
 
 #: ../../../../../../docs/reference/contracts/build-system.md:30
 msgid ""

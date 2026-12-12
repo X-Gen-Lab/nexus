@@ -9,7 +9,7 @@ foreach(pair IN ITEMS "gd32f403;0" "gd32f4xx;16")
         SOURCES
             "${CMAKE_CURRENT_LIST_DIR}/uid_test.cpp"
             "${NEXUS_SOURCE_DIR}/soc/gd32/common/identity/chip.c"
-        LIBRARIES Nexus::IO
+        LIBRARIES Nexus::Silicon Nexus::IO
         INCLUDES "${NEXUS_SOURCE_DIR}/arch/include" "${NEXUS_SOURCE_DIR}/io/private"
     )
     target_compile_definitions(

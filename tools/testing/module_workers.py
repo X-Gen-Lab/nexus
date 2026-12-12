@@ -9,28 +9,13 @@ import signal
 import sys
 import tempfile
 import threading
-from time import perf_counter
 
 from tools.dev import build_lock, process
-from tools.testing import run_tool_tests as runner
 
 
-def run(suite, files, jobs):
-    started = perf_counter()
+def run(suite, selected, jobs, *, root, directory, full):
+    """Schedule a validated selection without loading the parent runner."""
     requested = process.positive_integer(jobs, "module workers")
-    if files is None:
-        selected = runner.discover_modules(suite)
-        if selected is None:
-            record = runner.execute(suite)
-            record["duration_seconds"] = perf_counter() - started
-            return record
-    else:
-        selected = sorted(set(files))
-    if not selected:
-        raise ValueError("Select existing test modules from one tool domain")
-    for name in selected:
-        runner.module_source(suite, name)
-
     allocation = process.parallel_jobs(os.environ, default=jobs)
     count = min(requested, allocation, len(selected))
     env = process.execution_environment(os.environ, jobs=allocation // count)
@@ -50,13 +35,13 @@ def run(suite, files, jobs):
     def module(name):
         if cancel.is_set():
             return None
-        relative = Path(name).relative_to(runner.CI_SUITES[suite])
+        relative = Path(name).relative_to(directory)
         path = scratch / relative.with_suffix(".json")
         path.parent.mkdir(parents=True, exist_ok=True)
         completed = process.run(
             [sys.executable, "-B", "-m", "tools.testing.module_workers",
-             suite, name, str(path), "full" if files is None else "selected"],
-            cwd=runner.ROOT, env=env, log=path.with_suffix(".log"),
+             suite, name, str(path), "full" if full else "selected"],
+            cwd=root, env=env, log=path.with_suffix(".log"),
             stage=name, cancel_event=cancel, reject_background=True)
         if completed.returncode:
             if completed.returncode == 130 and cancel.is_set():
@@ -102,19 +87,19 @@ def run(suite, files, jobs):
                       record["slowest_tests"]),
                      key=lambda item: item["duration_seconds"], reverse=True)
     summary.update(suite=suite, qualification=False, status="passed",
-                   scope="full-tool-domain" if files is None else "commit-tools",
+                   scope="full-tool-domain" if full else "commit-tools",
                    slowest_tests=slowest[:10], workers=count,
-                   duration_seconds=perf_counter() - started,
                    module_durations_seconds={name: r["process_duration_seconds"]
                                              for name, r in zip(selected, records)},
                    modules={name: r["case_set_sha256"]
                             for name, r in zip(selected, records)})
-    if files is not None:
+    if not full:
         summary["files"] = selected
     return summary
 
 
 if __name__ == "__main__":
+    from tools.testing import run_tool_tests as runner
     scope, filename, output, discovery = sys.argv[1:]
     result = runner.execute_directory(
         runner.ROOT / runner.CI_SUITES[scope], scope, files=[filename],

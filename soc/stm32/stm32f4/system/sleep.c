@@ -6,7 +6,7 @@
  * \date            2026-10-11
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#include "shallow_sleep.h"
+#include "nexus/platform/clock_domain_sleep.h"
 #include "system/stm32f407_clock.h"
 #include "system/stm32f407_sleep.h"
 

@@ -6,7 +6,7 @@ source_language: en
 ---
 
 (reference.contracts.platform.execution-budgets)=
-# SoC execution budgets
+# SoC and component execution budgets
 
 The authored assembly and immutable resolved IR select exact controller modes,
 capacities and clock profiles. This document explains how to review their
@@ -47,7 +47,7 @@ queues and observers actually withdraw their references.
 | PWM/advanced PWM | Fixed authorized channel/period operations and latched break state | Reviewed inactive output before timer ownership release |
 | Timer capture | Finite selected channels and visible capture/overflow facts | Capture IRQ/source withdrawal before event storage release |
 | Classic CAN | Three TX mailboxes; at most three initially queued frames per each of two RX FIFOs | Per-mailbox abort/terminal facts, INAK/RX drain and publisher join |
-| USB FS device PIO | At most eight RX headers and 128 payload words per IRQ; progress scans selected endpoint count | Endpoint request drain, FIFO/source withdrawal, publisher join and clock release |
+| USB device PIO on the DWC FS core | Each IRQ reads at most 8 RX headers and 320 payload words. If every OUT endpoint limits packets to 64 bytes or less, the payload bound drops to 128 words. Progress scans the selected endpoints. | Endpoint request drain, FIFO/source withdrawal, publisher join and clock release |
 | Raw Ethernet/MDIO | Task progress bounded by selected descriptor counts; MDIO has an absolute deadline | Descriptor/DMA ownership withdrawn, IRQ publisher joined and every RX loan returned |
 | Internal Flash | Finite reviewed physical operation and absolute deadline; geometry is chip-specific | Hardware busy cleared or explicit retained recovery responsibility |
 | Watchdog | Finite enable/feed operation; enabling is irreversible | Stop never fabricates release of an active hardware watchdog |
@@ -57,14 +57,72 @@ The exact implementations and configured limits remain authoritative:
 - UART: selected F4 `uart*.c` implementations. IRQ work and DMA completion
   remain bounded separately from task service and actual wire TC. No FIFO or
   linked-list DMA capability is inferred from another family's implementation.
-- SPI: `soc/*/*/drivers/spi*.c`; the finite DMA drain allowance is 200 microseconds.
+- The finite SPI DMA drivers allow 700 microseconds for drain in
+  `soc/stm32/stm32f1/drivers/spi/spi_dma.c`, 200 microseconds in
+  `soc/stm32/stm32f4/drivers/spi/spi_dma.c` and 100 microseconds in
+  `soc/gd32/gd32f4xx/drivers/spi/dma.c`. These software deadlines do not guarantee
+  physical completion.
 - I2C: `soc/stm32/common/i2c_v1_async/i2c_v1_async.c` and the SoC wrappers; V1 async drain allowance
   is 1,000 microseconds. Polling STOP has separate finite work.
 - ADC/EXTI/timer: selected SoC driver and private state; scan, queue and channel
   limits come from resolved inputs or explicit caller storage.
-- CAN/USB/Ethernet: `io/private/bxcan/can_controller.c`, `usb_device_controller.c` and
-  `eth_mac.c`; poll/drain limits and selected capacities are validated at cold
-  admission. IRQ notification remains a hint, never a replacement for predicates.
+- For CAN, USB and Ethernet, see `drivers/ip/bxcan/can_controller.c`,
+  `drivers/ip/dwc_otg_device/usb_device_controller.c` and
+  `drivers/ip/dwmac/eth_mac.c`. Cold admission checks polling and drain limits and
+  selected capacities. IRQ notifications only prompt a check of the completion
+  predicates.
+
+## Component budgets
+
+For each selected component, record the executor, maximum permitted service interval,
+work per call and per IRQ, storage capacity, drain deadline and release condition.
+Attribute device IRQ work to the selected provider. Mark a field inapplicable only
+when the operation is absent. Keep unmeasured physical limits `unknown`. The
+[component guide](../../../guides/component-porting.md) describes how to account for
+caller storage and callbacks.
+
+- BusOwner uses caller-supplied slots and one executor. Each service call handles at
+  most one FIFO head or the active operation. The executor calls hardware start,
+  cancel and service outside the metadata guard. Queue time consumes the original
+  deadline. After stop closes admission, continue service until accepted requests
+  reach `SETTLED`. Verify idle and join producers, the executor, wake publishers and
+  observers before reclaiming storage. See
+  `components/runtime/bus_owner/src/bus_owner.c` and
+  `components/runtime/bus_owner/README.md`.
+- The optional observer records the largest gap between valid service timestamps in
+  `max_gap`, in microseconds
+  (`components/runtime/owner_observer/src/owner_observer.c`). Compare that
+  observation with a separately justified service limit. For block streams, include
+  the worst delay until the FIFO release frontier advances and check target switching
+  time separately using the [stream budget](../io/observation-recovery.md).
+- Axis and CANopen check step intervals against `maximum_step_us`. CANopen also
+  limits receive attempts per step with `receive_budget`. The motor and drive sampler
+  check sample intervals against `maximum_gap_us`. Keep sampling, task scheduling and
+  IRQ latency separate. See `components/control/axis/src/axis.c`,
+  `components/protocols/canopen/src/canopen.c`,
+  `components/control/motor/src/motor.c` and `components/control/drive/src/drive.c`.
+- The I3C controller accepts one request at a time. Each service call offers at most
+  `batch_bytes` bytes to the port. During drain it checks quiescence once per call.
+  If quiescence is unconfirmed, the request remains `QUARANTINED` and the
+  payload stays on loan. See
+  `components/buses/i3c_controller/src/i3c_controller.c`.
+- AT client and ESP-AT use `io_budget` to count individual copying read or write
+  calls per service invocation. For lwIP, `receive_budget` limits acquired RX frames
+  per call. Budget timers and callbacks separately. Retain outstanding TX and RX
+  loans across failed MAC drain. See
+  `components/protocols/at_client/src/at_client.c`,
+  `components/devices/esp_at/src/esp_at.c` and
+  `components/protocols/network/src/lwip_adapter.c`.
+- Shell processes at most one input byte per step. The receive ISR or DMA path only
+  publishes bytes. Budget synchronous command execution in the task. DiagnosticLog
+  drains at most one event per call and retains one pending event if publication
+  fails. See `components/services/shell/README.md`,
+  `components/services/shell/src/shell.c` and
+  `components/services/health/src/diagnostic_log.c`.
+- LVGL accepts 0 to 1000 milliseconds of elapsed time per service call. Its absolute
+  deadline cannot preempt rendering or callbacks. Account for the caller's workspace
+  and draw buffer separately. The synchronous flush must end the tile loan before
+  returning. See `components/ui/lvgl/src/lvgl.c` and `components/ui/lvgl/README.md`.
 
 ## Cost review and evidence
 

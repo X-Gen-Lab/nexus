@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: cb451c872bca344b90cdd95a3c844509565b7db5aa02e142a89f63da6df2755b\n"
+"X-Nexus-Source-SHA256: c1ff54e70c5e854ad71addc6bb19305b84be0189f8059e0324743ba97831de0e\n"
 
 #: ../../../../../../docs/reference/contracts/io/usb-lifecycle.md:9
 msgid "USB Device、Host 与显式角色所有权"
@@ -276,25 +276,9 @@ msgstr ""
 msgid "实现位置与验收边界"
 msgstr "Implementation locations and acceptance boundaries"
 
-#: ../../../../../../docs/reference/contracts/io/usb-lifecycle.md:107
-msgid ""
-"F4 绑定在 `soc/stm32/stm32f4/drivers/usb/usb_device.c`；PIO 控制器机制在 "
-"`io/private/dwc_otg_device/`。厂商寄存器布局与位定义来自锁定的 "
-"`vendors/st/cmsis_device_f4/`，芯片资料身份由该家族的 `references.json` 固定。 Native 外部 "
-"MMIO 模型位于 `tests/support/native/drivers/usb_device*`，只在测试 配置中启用，不作为生产 "
-"SoC。公共组件与 F4 绑定分别由 `tests/behavior/usb_*` 测试和精确 ARM "
-"装配验证；用例数与资源结论以当前提交的真实执行报告为准。"
-msgstr ""
-"The F4 binding resides in `soc/stm32/stm32f4/drivers/usb/usb_device.c`; the "
-"PIO controller mechanism resides in "
-"`io/private/dwc_otg_device/`. Vendor register layouts and "
-"bit definitions come from locked `vendors/st/cmsis_device_f4/`, while the "
-"family's `references.json` fixes chip-document identities. Native external "
-"MMIO models reside in `tests/support/native/drivers/usb_device*` and are "
-"enabled only in test configurations, never as a production SoC. Public "
-"components and F4 bindings are verified separately by `tests/behavior/usb_*`"
-" tests and exact ARM assemblies. Case counts and resource conclusions come "
-"from actual execution reports for the current commit."
+#: ../../../../docs/reference/contracts/io/usb-lifecycle.md:107
+msgid "F4 绑定在 `soc/stm32/stm32f4/drivers/usb/usb_device.c`；PIO 控制器机制在 `drivers/ip/dwc_otg_device/`。厂商寄存器布局与位定义来自锁定的 `vendors/st/cmsis_device_f4/`，芯片资料身份由该家族的 `references.json` 固定。 Native 外部 MMIO 模型位于 `tests/support/native/drivers/usb_device*`，只在测试 配置中启用，不作为生产 SoC。公共 I/O、组件和 F4 绑定测试分别位于 `tests/behavior/io/usb_*`、 `tests/behavior/components/protocols/usb_*` 和 `tests/behavior/soc/stm32/stm32f4/usb/`。 精确 ARM 装配单独验证。用例数与资源结论以当前提交的真实执行报告为准。"
+msgstr "The F4 binding resides in `soc/stm32/stm32f4/drivers/usb/usb_device.c`. The PIO controller mechanism resides in `drivers/ip/dwc_otg_device/`. Vendor register layouts and bit definitions come from locked `vendors/st/cmsis_device_f4/`, while the family's `references.json` fixes chip-document identities. Native external MMIO models in `tests/support/native/drivers/usb_device*` are enabled only in test configurations and do not qualify as production SoCs. The public I/O, component and F4 binding tests are in `tests/behavior/io/usb_*`, `tests/behavior/components/protocols/usb_*` and `tests/behavior/soc/stm32/stm32f4/usb/`, respectively. Exact ARM assemblies are verified separately. Case counts and resource conclusions come from actual execution reports for the current commit."
 
 #: ../../../../../../docs/reference/contracts/io/usb-lifecycle.md:114
 msgid ""
@@ -309,6 +293,12 @@ msgstr ""
 "constraints individually. Software assembly may select PA11/PA12, but a pin "
 "claim proves neither actual wiring nor the correct role."
 
+msgid "GD32F470ZGT6 的软件参考装配使用 PA11／PA12 和内部全速 PHY。25 MHz 晶体经 PLL 生成 48 MHz USB 时钟。基础装配提供 EP0 的双向 64 字节控制传输。CDC ACM 装配另选 EP1 的双向 64 字节 bulk 端点与 EP2 的 16 字节 interrupt IN 通知端点，使用 Nexus USBControl、USBDescriptors 和 USBACM。驱动回读供电、软断开、强制设备模式、FIFO 和 IRQ 状态。线缆、VBUS 供电和主机枚举仍待实板验证。"
+msgstr "The GD32F470ZGT6 software reference uses PA11/PA12 and the internal full-speed PHY. A PLL derives the 48 MHz USB clock from a 25 MHz crystal. The base assembly exposes EP0 for 64-byte control transfers in both directions. The CDC ACM assembly adds bidirectional 64-byte bulk endpoints on EP1 and a 16-byte interrupt IN notification endpoint on EP2. It uses Nexus USBControl, USBDescriptors and USBACM. The driver checks power, soft disconnect, forced device mode, FIFO and IRQ state. Cable behavior, VBUS power and host enumeration await board testing."
+
+msgid "GD32F470ZGT6 的 USBHS 控制器提供两种固定设备参考装配。内部全速 PHY 使用 PB14／PB15 和 48 MHz 时钟。外部 ULPI PHY 提供 60 MHz 时钟和有效 B 会话指示，设备按枚举速度选择 64 或 512 字节的 bulk 端点。自供电 ULPI 装配在会话失效时请求软断开。板上的 PHY 供电、VBUS 行为和高速握手仍待测量。"
+msgstr "The GD32F470ZGT6 USBHS controller has two fixed-device reference assemblies. Its internal full-speed PHY uses PB14/PB15 and a 48 MHz clock. The external ULPI PHY supplies a 60 MHz clock and a valid B-session indication. The device selects a 64- or 512-byte bulk endpoint size according to enumeration speed. The self-powered ULPI assembly requests a soft disconnect on session loss. Board-level PHY power, VBUS behavior and the high-speed handshake await measurement."
+
 #: ../../../../../../docs/reference/contracts/io/usb-lifecycle.md:119
 msgid ""
 "可选官方 Device／Host Core 通过私有桥接接入，见上述独立 owner。产品 class、 "
@@ -321,9 +311,3 @@ msgstr ""
 "Physical enumeration, host retries, reset/disconnection, PHY flush timing, "
 "IRQ/WCET and HIL require separate acceptance. No physical board is connected"
 " in this environment; none of those physical checks was executed."
-
-msgid "GD32F470ZGT6 的软件参考装配使用 PA11／PA12 和内部全速 PHY。25 MHz 晶体经 PLL 生成 48 MHz USB 时钟。基础装配提供 EP0 的双向 64 字节控制传输。CDC ACM 装配另选 EP1 的双向 64 字节 bulk 端点与 EP2 的 16 字节 interrupt IN 通知端点，使用 Nexus USBControl、USBDescriptors 和 USBACM。驱动回读供电、软断开、强制设备模式、FIFO 和 IRQ 状态。线缆、VBUS 供电和主机枚举仍待实板验证。"
-msgstr "The GD32F470ZGT6 software reference uses PA11/PA12 and the internal full-speed PHY. A PLL derives the 48 MHz USB clock from a 25 MHz crystal. The base assembly exposes EP0 for 64-byte control transfers in both directions. The CDC ACM assembly adds bidirectional 64-byte bulk endpoints on EP1 and a 16-byte interrupt IN notification endpoint on EP2. It uses Nexus USBControl, USBDescriptors and USBACM. The driver checks power, soft disconnect, forced device mode, FIFO and IRQ state. Cable behavior, VBUS power and host enumeration await board testing."
-
-msgid "GD32F470ZGT6 的 USBHS 控制器提供两种固定设备参考装配。内部全速 PHY 使用 PB14／PB15 和 48 MHz 时钟。外部 ULPI PHY 提供 60 MHz 时钟和有效 B 会话指示，设备按枚举速度选择 64 或 512 字节的 bulk 端点。自供电 ULPI 装配在会话失效时请求软断开。板上的 PHY 供电、VBUS 行为和高速握手仍待测量。"
-msgstr "The GD32F470ZGT6 USBHS controller has two fixed-device reference assemblies. Its internal full-speed PHY uses PB14/PB15 and a 48 MHz clock. The external ULPI PHY supplies a 60 MHz clock and a valid B-session indication. The device selects a 64- or 512-byte bulk endpoint size according to enumeration speed. The self-powered ULPI assembly requests a soft disconnect on session loss. Board-level PHY power, VBUS behavior and the high-speed handshake await measurement."

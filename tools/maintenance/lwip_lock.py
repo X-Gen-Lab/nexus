@@ -175,14 +175,7 @@ def verify(source, lock_path=LOCK, *, development=False, source_sdk=False):
             "hardware_status": "not_executed"}
 
 
-def verify_sdk(root):
-    """Delegate complete installed-payload proof to its existing verifier."""
-    sys.path.insert(0, str(ROOT / "cmake/package"))
-    import package_source_sdk
-    return package_source_sdk.verify(root)
-
-
-def main(argv=None):
+def main(argv=None, *, verify_sdk):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--lock", type=Path, default=LOCK)
@@ -223,4 +216,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from tools.configure.sdk import verify_sdk_package
+    raise SystemExit(main(verify_sdk=verify_sdk_package))

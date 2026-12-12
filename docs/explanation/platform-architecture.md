@@ -63,7 +63,7 @@ Platform 再停止所选基础设施；它不替应用终止调度器或提前�
 | 接入方式 | 平台提供 | 应用提供 |
 | --- | --- | --- |
 | `Nexus::Platform` | 精确 SoC/Board、选定 provider、静态 factory 和生命周期 | 应用源码、worker、区域、预算与恢复 |
-| `Nexus::Runtime` | Core、Arch、公共 I/O 及明确选定的 OS 适配 | 启动、向量、时钟/内存、Board 与具体 provider |
+| `Nexus::Runtime` | Core 和 I/O 公共类型、Arch 及所选 OS 适配，应用显式链接所用领域 | 启动、向量、时钟/内存、Board 与具体 provider |
 
 每个构建目录只含一个工具链和装配，Runtime 与 Platform 互斥。同一装配可创建多个镜像，各镜像独立拥有 startup OBJECT。不同板卡或 CPU/安全域使用独立目录，由产品或 CI 协调。
 

@@ -64,13 +64,12 @@ set(NEXUS_SELECTED_KINDS "{';'.join(kinds)}")
 set(NEXUS_REQUIRED_IO_DOMAINS "{';'.join((*kinds, *extra_domains))}")
 set(NEXUS_SELECTED_COMPONENTS "{';'.join(components)}")
 set(NEXUS_SELECTED_CONTROLLERS "{controllers}")
-add_library(nexus_core INTERFACE)
-add_library(Nexus::Core ALIAS nexus_core)
+add_library(nexus_abi_options INTERFACE)
 add_library(nexus_arch INTERFACE)
 add_library(Nexus::Arch ALIAS nexus_arch)
 add_library(nexus_build_options INTERFACE)
 add_library(nexus_owned_warnings INTERFACE)
-target_include_directories(nexus_core INTERFACE "{ROOT / 'core/include'}")
+add_subdirectory("{ROOT / 'core'}" core EXCLUDE_FROM_ALL)
 target_include_directories(nexus_arch INTERFACE "{ROOT / 'arch/include'}")
 target_compile_options(nexus_build_options INTERFACE -ffunction-sections)
 add_subdirectory("{ROOT / 'io'}" io)
@@ -83,7 +82,6 @@ add_subdirectory("{ROOT / 'components/runtime/user_io_broker'}" broker EXCLUDE_F
 '''
             if network:
                 project += f'''
-add_library(nexus_abi_options INTERFACE)
 function(nexus_apply_target_policy target)
 endfunction()
 set(nexus_lwip_source "{ROOT / 'ext/lwip'}")
@@ -223,6 +221,15 @@ target_link_libraries(consumer PRIVATE {required_target})
                                extra_domains=("uart_word",), build=True)
         self.assertIn("src/api/uart_word.c", sources)
         self.assertNotIn("src/mechanisms/stream.c", sources)
+
+    def test_cycle_probe_selects_only_its_two_service_domains(self):
+        uart = self.sources(family="native", required_target="Nexus::IOUARTWord")
+        spi = self.sources(family="native", required_target="Nexus::IOSPI")
+        probe = self.sources(family="native", required_target="Nexus::IOCycleProbe",
+                             build=True)
+        self.assertIn("src/api/uart_word.c", uart)
+        self.assertIn("src/api/spi.c", spi)
+        self.assertEqual(probe, uart | spi | {"src/mechanisms/cycle_probe.c"})
 
     def test_explicit_rs485_target_needs_no_selected_uart(self):
         sources = self.sources(("gpio",), required_target="Nexus::IOUARTRS485",

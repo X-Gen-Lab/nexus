@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from tools.documentation import diagrams
+from tools.documentation import diagram_assets
 
 LANGUAGES = ("en", "zh_CN")
 
@@ -29,7 +29,7 @@ def localize(source, mapping, language):
             or any(not isinstance(mapping[key], dict) for key in LANGUAGES)):
         raise ValueError("invalid diagram localization schema")
     labels = mapping[language]
-    required = set(diagrams.LABEL.findall(source))
+    required = set(diagram_assets.LABEL.findall(source))
     if required - labels.keys():
         raise ValueError("missing diagram label translation: "
                          + repr(sorted(required - labels.keys())))
@@ -37,7 +37,7 @@ def localize(source, mapping, language):
         raise ValueError("diagram label translation must be text")
     if any(key.strip() and not labels[key].strip() for key in required):
         raise ValueError("nonempty diagram label cannot have an empty translation")
-    return diagrams.LABEL.sub(
+    return diagram_assets.LABEL.sub(
         lambda match: "label=" + json.dumps(labels[match[1]], ensure_ascii=False),
         source)
 
@@ -52,14 +52,14 @@ def read_mapping(source):
             result[key] = value
         return result
 
-    source = diagrams._regular(source)
+    source = diagram_assets.regular_file(source)
     policy = source.with_suffix(".labels.json")
     if not policy.exists() and not policy.is_symlink():
         raise ValueError("missing diagram label policy: " + policy.name)
-    mapping = json.loads(diagrams._regular(policy).read_text(encoding="utf-8"),
-                         object_pairs_hook=pairs)
+    policy = diagram_assets.regular_file(policy)
+    mapping = json.loads(policy.read_text(encoding="utf-8"), object_pairs_hook=pairs)
     content = source.read_text(encoding="utf-8")
-    required = set(diagrams.LABEL.findall(content))
+    required = set(diagram_assets.LABEL.findall(content))
     for language in LANGUAGES:
         localize(content, mapping, language)
         if set(mapping[language]) != required:
@@ -120,16 +120,17 @@ def check(folder, *, env=None, full=False, output=None, languages=LANGUAGES):
         for language in languages:
             try:
                 content = localize(canonical, mapping, language)
-                diagrams.validate_source(content)
+                diagram_assets.validate_source(content)
                 if target_root is not None:
                     target = target_root / language / source.name
                     svg = target.with_suffix(".svg")
                     expected.update((target, svg))
-                    if diagrams._regular(target).read_text(encoding="utf-8") != content:
+                    dot = diagram_assets.regular_file(target)
+                    if dot.read_text(encoding="utf-8") != content:
                         raise ValueError("derived localized DOT differs: " + str(target))
-                    actual = diagrams._regular(svg).read_bytes()
-                    diagrams.validate_svg(actual)
-                    if full and diagrams.render(target, env) != actual:
+                    actual = diagram_assets.regular_file(svg).read_bytes()
+                    diagram_assets.validate_svg(actual)
+                    if full and diagram_assets.render(target, env) != actual:
                         raise ValueError("stale localized SVG: " + str(svg))
                 checked += 1
             except (OSError, ValueError) as error:
@@ -160,7 +161,7 @@ def write(folder, *, env, output, languages=LANGUAGES):
             svg = target.with_suffix(".svg")
             if svg.is_symlink():
                 raise ValueError("localized SVG symlink rejected")
-            svg.write_bytes(diagrams.render(target, env))
+            svg.write_bytes(diagram_assets.render(target, env))
 
 
 def image_uri(uri, page, source_root, language, *, output=None):
@@ -180,7 +181,7 @@ def image_uri(uri, page, source_root, language, *, output=None):
     if output is None:
         raise ValueError("localized diagram build output is required")
     target = _output(folder, output) / language / candidate.name
-    diagrams._regular(target)
+    diagram_assets.regular_file(target)
     return Path(os.path.relpath(target, Path(page).parent)).as_posix()
 
 

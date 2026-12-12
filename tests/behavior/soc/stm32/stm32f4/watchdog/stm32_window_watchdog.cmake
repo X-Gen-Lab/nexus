@@ -2,7 +2,7 @@
 nexus_google_test(nexus_stm32_window_watchdog_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/watchdog/stm32_window_watchdog_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/watchdog/window_watchdog.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::PlatformLifecycle Nexus::IO
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/include"
         "${NEXUS_SOURCE_DIR}/arch/include"

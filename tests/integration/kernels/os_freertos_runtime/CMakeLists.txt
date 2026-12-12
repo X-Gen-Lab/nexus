@@ -54,6 +54,7 @@ target_include_directories(
 target_link_libraries(
     contract_os_freertos_posix
     PUBLIC contract_freertos_posix nexus_os_wait nexus_io_native
+    PRIVATE Nexus::CoreFault Nexus::CoreTime
     PRIVATE nexus_arch nexus_owned_warnings nexus_build_options
 )
 add_library(

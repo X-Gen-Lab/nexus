@@ -1,4 +1,4 @@
-# English translation of the Nexus 0.3 Foundation roadmap.
+# English translation of the Nexus release roadmap.
 msgid ""
 msgstr ""
 "Project-Id-Version: Nexus documentation\n"
@@ -7,41 +7,145 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: fd4b3545c88d0c4ced8b20ec9df0a80d681e00826cea8755b133f80184467042\n"
+"X-Nexus-Source-SHA256: 6479f48b96e179be366fdde5bf5e6afe70b5956d67830ce3737eeb7c057b457e\n"
 
 #: ../../../../../docs/development/roadmap.md:9
-msgid "Nexus 0.3 Foundation 路线图"
-msgstr "Nexus 0.3 Foundation roadmap"
+msgid "Nexus 版本路线图"
+msgstr "Nexus release roadmap"
 
-#: ../../../../../docs/development/roadmap.md:11
+#: ../../../../docs/development/roadmap.md:11
+msgid "维护者按版本核对工作包和退出条件。0.4.0 是下一版目标。Wave 1 的基线和 CI 验证见[草稿 PR #97](https://github.com/X-Gen-Lab/nexus/pull/97)。Wave 2 正在集成。起点为合并 [PR #95](https://github.com/X-Gen-Lab/nexus/pull/95) 的主线 `084ad9f6227802e7c3e931e455b6e24221f51eae`，源码版本为 `0.3.0`。工作包编号在各版本内独立。0.3 的未决事项继续按下文追踪。"
+msgstr "Maintainers track work packages and exit criteria by release. The next target is 0.4.0. See [draft PR #97](https://github.com/X-Gen-Lab/nexus/pull/97) for the Wave 1 baseline and CI results. Wave 2 integration is underway. The starting point is main at `084ad9f6227802e7c3e931e455b6e24221f51eae`, which merged [PR #95](https://github.com/X-Gen-Lab/nexus/pull/95). Its source version is `0.3.0`. Each release numbers its work packages independently. Open items for 0.3 remain listed below."
+
+#: ../../../../../docs/development/roadmap.md:13
+msgid "0.4.0 架构决策"
+msgstr "Architecture decisions for 0.4.0"
+
+#: ../../../../../docs/development/roadmap.md:15
+msgid "新增 MCU、OS、外设或组件时，维护者应能在所属包声明能力、实现行为并验证真实消费者。沿用[当前架构](../explanation/platform-architecture.md)的静态装配和[请求所有权](../explanation/ownership.md)合同。以下边界是重构的验收依据。"
+msgstr "When adding an MCU, OS, peripheral or component, maintainers should be able to declare capabilities, implement behavior and verify real consumers within the owning package. Preserve static assembly from the [current architecture](../explanation/platform-architecture.md) and the [request ownership contract](../explanation/ownership.md). The following boundaries guide acceptance of the refactoring."
+
+#: ../../../../../docs/development/roadmap.md:17
+msgid "**Core** 的数值、时间和请求不选择板卡或内核。公共 I/O 头在本层之外只依赖标准类型和 Core，私有机制可使用 Arch。共享硬件引擎归 `drivers/ip/`，SoC 保留寄存器差异、IRQ、DMA 和勘误。组件只引入实际端口，纯算法可独立消费。"
+msgstr "**Core** values, time and requests select no board or kernel. Outside their own layer, public I/O headers depend only on standard types and Core. Private mechanisms may use Arch. Shared hardware engines belong in `drivers/ip/`. The SoC owns register differences, IRQs, DMA and errata. Components depend only on the ports they use. Pure algorithms work independently."
+
+#: ../../../../../docs/development/roadmap.md:18
+msgid "**平台基础机制**在 `platform/` 中管理时钟域和冷态生命周期，不能反向依赖组合层。组合层显式选择 SoC、OS 和 `integrations/` 中的桥接。每个时基和 IRQ 有唯一所有者。沿用同域 deadline、排空失败保留借用、观察者独立退出和逆序清理责任。"
+msgstr "**Platform mechanisms** in `platform/` manage clock domains and cold lifecycles. They must never depend on the composition layer. Composition explicitly selects the SoC, OS and bridges in `integrations/`. Each timebase and IRQ has one owner. Preserve same-domain deadlines, retained borrows on drain failure, separate observer joins and reverse-order cleanup responsibilities."
+
+#: ../../../../../docs/development/roadmap.md:19
+msgid "[包与绑定](../reference/contracts/package-bindings.md)声明身份、能力、准备依赖、导出和验证归属，锁固定所选来源。**配置图**由装配和硬件事实解析资源。**构建图**由 CMake 维护源码及链接关系，用实际编译和链接核对。**验证图**从合同、实现和消费者推导义务。三图按包、领域、装配、目标和编译上下文关联，禁止重复维护源文件表。主机库不得依赖 CI 私有入口。"
+msgstr "[Packages and bindings](../reference/contracts/package-bindings.md) declare identity, capabilities, preparation dependencies, exports and verification ownership. Locks pin selected sources. The **configuration graph** resolves resources from assembly and hardware facts. CMake owns source and link relationships in the **build graph**. Check them against actual compilation and linking. The **verification graph** derives obligations from contracts, implementations and consumers. Join the graphs by package, domain, assembly, target and compilation context. Do not duplicate source lists. Host libraries must not depend on private CI entry points."
+
+#: ../../../../../docs/development/roadmap.md:20
+msgid "配置只原子发布完整结果。每个镜像和报告绑定源码、输入及依赖摘要、工具链、ABI 和**执行身份**。只有本次执行的结果可用于对应义务。缺失、取消、空报告或身份不符均不能通过。源码版本、软件候选、公开发行和实板资格分别判定。"
+msgstr "Publish complete configurations atomically. Bind each image and report to source, input and dependency digests, toolchain, ABI and **execution identity**. Only results from this execution count toward its obligations. Missing or cancelled runs, empty reports and identity mismatches cannot pass. Assess source version, software candidacy, public release and hardware qualification separately."
+
+#: ../../../../../docs/development/roadmap.md:22
+msgid "0.4.0 实施门禁"
+msgstr "Delivery gates for 0.4.0"
+
+#: ../../../../../docs/development/roadmap.md:24
+msgid "每波在同一集成树上核对[工程合同](../reference/contracts/engineering.md)，通过后再进入下一波。按[开发流程](workflow.md)在对应 PR 保留基线、差异、命令、原始结果和独立审查。恢复工作时从最近一次冻结的提交和未关闭问题继续，修复后重验受影响义务。"
+msgstr "Check the [engineering contract](../reference/contracts/engineering.md) on one integrated tree for each wave. Enter the next wave only after the current one passes. Follow the [development workflow](workflow.md) to retain the baseline, diff, commands, raw results and independent review in the corresponding PR. Resume work from the latest frozen commit and open issues. Rerun affected obligations after fixes."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "阶段"
+msgstr "Phase"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "工作包"
+msgstr "Work packages"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "退出条件"
+msgstr "Exit criteria"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "Wave 1"
+msgstr "Wave 1"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E00 冻结基线与义务，E01 确认架构合同，E02 优化 CI"
+msgstr "E00 Freeze the baseline and obligations. E01 Agree on architecture contracts. E02 Optimize CI."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "核对 API、消费者、保护规则及成功、失败和取消样本。分块与缓存保留每项配置、命令、退出码和产物，对照等覆盖的冷、热耗时及内存。"
+msgstr "Check APIs, consumers, protection rules and samples of successful, failed and cancelled runs. Batching and caching must retain each configuration, command, exit code and artifact. Compare cold and warm timings and memory use with equivalent coverage."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "Wave 2"
+msgstr "Wave 2"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E03 拆分 Core、I/O 和平台机制，E04 分离 IP、SoC、Arch 与 OS 桥接，E05 收窄组件依赖，E06 提供可安装的主机工具"
+msgstr "E03 Separate Core, I/O and platform mechanisms. E04 Separate IP, SoC, Arch and OS bridges. E05 Narrow component dependencies. E06 Deliver installable host tools."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "从实际头文件和目标依赖核对无环与禁止边。各厂商模型和真实内核分别回归。纯组件与 `nx` 在外部目录独立消费，未选依赖不进入构建。"
+msgstr "Check actual header and target dependencies for cycles and forbidden edges. Run regressions separately for each vendor model and real kernel. Consume pure components and `nx` independently from external directories. Exclude unselected dependencies from the build."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "Wave 3"
+msgstr "Wave 3"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E07 按领域生成不可变配置，E08 隔离构建、工具链与 ABI，E09 收敛依赖和 SDK"
+msgstr "E07 Generate immutable configuration by domain. E08 Isolate builds, toolchains and ABIs. E09 Consolidate dependency and SDK handling."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "映射原装配与拒绝案例，验证确定性、增量和失败撤销。单一构建目录固定装配与工具链。小资源配置须实测 Flash 和 RAM 占用。搬迁的只读 SDK 可离线消费，拒绝错误字节和快照替换。"
+msgstr "Map existing assemblies and rejection cases. Check determinism, incremental behavior and rollback on failure. Pin one assembly and toolchain per build directory. Measure Flash and RAM use for resource-constrained configurations. Consume a relocated, read-only SDK offline. Reject incorrect bytes and replaced snapshots."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "Wave 4"
+msgstr "Wave 4"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E10 生成验证计划，E11 对照全量与影响选择，E12 验收外部机器人节点，E13 验证 ESP32-C3 厂商构建，E14 核对双语文档和资格，E15 冻结候选"
+msgstr "E10 Generate verification plans. E11 Compare full and affected selections. E12 Qualify external robot nodes. E13 Verify the ESP32-C3 vendor build. E14 Check bilingual documentation and qualification claims. E15 Freeze the candidate."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "未知变更执行全量，影子运行与受控失效无未处置漏选。相同业务源码覆盖 Native、STM32F407 和 GD32 精确装配。ESP32-C3 独立编译链接仅证明探针范围。冻结后重新完整回归，核对资源、许可、来源、附件和独立审查结论。"
+msgstr "Run the full suite for unknown changes. Resolve all missed selections from shadow runs and controlled failures. Use the same application source code on Native and exact STM32F407 and GD32 assemblies. Independent ESP32-C3 compilation and linking establish only the scope of the probe. After freezing, rerun all regressions and check resources, licenses, provenance, assets and independent review findings."
+
+#: ../../../../../docs/development/roadmap.md:33
+msgid "验收目标为 16 个工作包全部关闭，P0、P1 和范围内 P2 均清零，适用的强制验证义务完成率为 100%。普通 PR 热缓存快速反馈目标为 5–8 分钟，等覆盖的完整 CI 累计作业时间较基线降低至少 40%。按相同负载分列冷、热样本的 P50、P95、排队、关键路径和累计占用，单列完整 CodeQL。实板未经测量保持 `not_executed`。正式发布须另行授权。"
+msgstr "Acceptance requires all 16 work packages closed, zero open P0, P1 or in-scope P2 issues, and 100% completion of applicable mandatory verification obligations. Target 5–8 minutes for fast feedback on ordinary PRs with warm caches and at least a 40% reduction in cumulative full CI job time against the baseline at equivalent coverage. Report P50, P95, queue time, critical path and cumulative usage separately for cold and warm runs of the same workload. Report full CodeQL separately. Physical tests remain `not_executed` until measured. Formal release requires separate authorization."
+
+#: ../../../../../docs/development/roadmap.md:35
+msgid "0.3 Foundation"
+msgstr "0.3 Foundation"
+
+#: ../../../../../docs/development/roadmap.md:37
 msgid "0.3 的验收目标是让同一份应用业务 C 源码和可选组件，在 STM32 与 GD32 的精确装配上使用同一公共合同，并从独立 Source SDK 完成构建。硬件时序、电气行为及故障恢复须在指定参考板上另行测量。以下工作包和门禁供维护者安排实施、审查及发布。"
 msgstr "For 0.3, the same application C source and selected components must build against the same public contracts for exact STM32 and GD32 assemblies, including from a standalone Source SDK. Hardware timing, electrical behavior and fault recovery require separate measurements on the designated reference boards. Maintainers can use the work packages and gates below to plan implementation, review and release."
 
-#: ../../../../../docs/development/roadmap.md:13
+#: ../../../../../docs/development/roadmap.md:39
 msgid "版本与证据基线"
 msgstr "Versions and evidence baseline"
 
-#: ../../../../../docs/development/roadmap.md:15
+#: ../../../../../docs/development/roadmap.md:41
 msgid "已发布的 v0.2.1 是软件预览版，标签指向 `b1b903da`。发布附件及其资格声明仅覆盖当时的源码和配置。[v0.2.1 发布记录](https://github.com/X-Gen-Lab/nexus/releases/tag/v0.2.1)"
 msgstr "The published v0.2.1 software preview is tagged at `b1b903da`. Its assets and qualification claims cover the source and configurations used for that release. [v0.2.1 release record](https://github.com/X-Gen-Lab/nexus/releases/tag/v0.2.1)"
 
-#: ../../../../../docs/development/roadmap.md:16
+#: ../../../../../docs/development/roadmap.md:42
 msgid "规划基线为 main 提交 `8b4f02e2148182da67cd1b037222ce8b9206484e`。其中 STM32F1、STM32F4 按料号、封装、Board 和模式维护，Native 提供主机模型。MCU 物理 HIL 的记录为 `not_executed`。[精确支持范围](../reference/platforms/support.md)和[验证边界](../reference/platforms/qualification.md)"
 msgstr "The planning baseline is main commit `8b4f02e2148182da67cd1b037222ce8b9206484e`. It maintains STM32F1 and STM32F4 support by part, package, board and mode. Native provides host models. Physical MCU HIL is recorded as `not_executed`. [Exact support scope](../reference/platforms/support.md) and [verification boundaries](../reference/platforms/qualification.md)"
 
-#: ../../../../../docs/development/roadmap.md:17
-msgid "GD32F403、GD32F4xx 来自草稿 PR #95 的 `fab04498`。PR 分别引用了 `1aaf8abe` 的料号链接矩阵与 `3ff5880a` 导出的 SDK。整合时须以拟交付源码重新验证。GD32F403 修订相关勘误仍待匹配的供应方资料。[GD32 候选](https://github.com/X-Gen-Lab/nexus/pull/95)及[外部示例候选](https://github.com/X-Gen-Lab/nexus-examples/pull/49)"
-msgstr "The GD32F403 and GD32F4xx candidates come from `fab04498` in draft PR #95. The PR cites an order-code link matrix at `1aaf8abe` and an SDK exported from `3ff5880a`. Integration requires verification on the intended delivery revision. Revision-specific GD32F403 errata still require matching supplier documentation. [GD32 candidate](https://github.com/X-Gen-Lab/nexus/pull/95) and [external example candidate](https://github.com/X-Gen-Lab/nexus-examples/pull/49)"
+#: ../../../../../docs/development/roadmap.md:43
+msgid "GD32F403、GD32F4xx 已随 PR #95 合入主线。草稿 `fab04498` 引用的 `1aaf8abe` 料号链接矩阵与 `3ff5880a` 导出的 SDK 仅作历史记录。须以拟交付源码重新验证。GD32F403 修订相关勘误仍待匹配的供应方资料。见[跨厂商实现记录](cross-vendor.md)和[外部示例 PR](https://github.com/X-Gen-Lab/nexus-examples/pull/49)。"
+msgstr "PR #95 merged GD32F403 and GD32F4xx into main. The order-code link matrix at `1aaf8abe` and the SDK exported from `3ff5880a` cited by draft `fab04498` remain historical evidence. Verify again on the intended delivery revision. Revision-specific GD32F403 errata still require matching supplier documentation. See the [cross-vendor implementation record](cross-vendor.md) and [external example PR](https://github.com/X-Gen-Lab/nexus-examples/pull/49)."
 
-#: ../../../../../docs/development/roadmap.md:18
+#: ../../../../../docs/development/roadmap.md:44
 msgid "基线的 Secret scan 失败，两项 CodeQL 与 Python 依赖审计通过。E00.4 复核失败日志，E09.3 在候选源码上重新执行，保留原始结果。[基线安全运行](https://github.com/X-Gen-Lab/nexus/actions/runs/47610561745)"
 msgstr "The baseline secret scan failed. Both CodeQL jobs and the Python dependency audit passed. E00.4 reviews the failure log. E09.3 reruns the checks on the candidate revision and retains the original results. [Baseline security run](https://github.com/X-Gen-Lab/nexus/actions/runs/47610561745)"
 
-#: ../../../../../docs/development/roadmap.md:20
+#: ../../../../../docs/development/roadmap.md:46
 msgid "实施顺序与退出条件"
 msgstr "Implementation order and exit criteria"
 
-#: ../../../../../docs/development/roadmap.md:22
+#: ../../../../../docs/development/roadmap.md:48
 msgid "每行的 1–4 对应四个工作包，例如 E00 的第 1 项为 WP00.1。先冻结基线，再收敛公共合同与配置，然后验收跨厂商消费者。文档、测试、安全审查和 HIL 工装从基线阶段开始，表中依赖约束该行的最终验收。"
 msgstr "Each row has four numbered work packages. For example, the first item in E00 is WP00.1. Freeze the baseline, then resolve public contract and configuration issues before qualifying cross-vendor consumers. Documentation, testing, security review and HIL fixture preparation start at baseline. The dependencies in the table apply to closing each row."
 
@@ -249,19 +353,19 @@ msgstr "1 Freeze clean source and delivery selections. 2 Export and relocate the
 msgid "校验和对应实际附件，消费者使用同一归档的内容，所有正式门禁闭合后才标记 v0.3.0。见[SDK 发布流程](sdk-publishing.md)。"
 msgstr "Checksums match the distributed assets. Consumers use the contents of the same archive. Tag v0.3.0 only after all formal gates close. See the [SDK publishing workflow](sdk-publishing.md)."
 
-#: ../../../../../docs/development/roadmap.md:39
+#: ../../../../../docs/development/roadmap.md:65
 msgid "PR #95 的 53 项原计划按实际改动复用。包、Board 和料号矩阵归 E04，能力选择与静态生成归 E03/E05，独立应用与搬迁 SDK 归 E06/E07/E11，硬件观测归 E10。保留候选原始记录，并在对应工作包中补足目标提交缺少的证据。"
 msgstr "Reuse the 53-work-package plan from PR #95 according to its actual changes. E04 covers packages, boards and the order-code matrix. E03/E05 cover capability selection and static generation. E06/E07/E11 cover standalone applications and relocated SDKs. E10 covers hardware observations. Retain original candidate records and supply any missing evidence for the target revision in the corresponding work package."
 
-#: ../../../../../docs/development/roadmap.md:41
+#: ../../../../../docs/development/roadmap.md:67
 msgid "基础 HIL 计划覆盖 NUCLEO-F103RB、一块精确修订的 STM32F407 启明或天空星板、GD32403Z-EVAL 和 GD32F470 梁山板。冻结各板接线、供电、测量范围后再执行。设备不可用时，交付工装输入、执行命令与软件结果，并将对应物理范围记为 `not_executed`。"
 msgstr "The basic HIL plan covers NUCLEO-F103RB, an STM32F407 Qiming or Sky board of a specified revision, GD32403Z-EVAL and the GD32F470 Liangshan board. Fix each board's wiring, power and measurement scope before execution. If a device is unavailable, deliver the fixture inputs, execution commands and software results, and record the affected physical scope as `not_executed`."
 
-#: ../../../../../docs/development/roadmap.md:43
+#: ../../../../../docs/development/roadmap.md:69
 msgid "发布决定"
 msgstr "Release decision"
 
-#: ../../../../../docs/development/roadmap.md:45
+#: ../../../../../docs/development/roadmap.md:71
 msgid "工作包关闭前须能从需求定位到设计、实际改动、回归和审查结论。新增行为或修复保留真实 RED/GREEN，纯重构保留等价行为及资源比较，纯文档执行文档门禁。原始执行身份和适用范围按[开发流程](workflow.md)记录。"
 msgstr "To close a work package, trace its requirements to design, actual changes, regressions and review findings. Preserve actual RED/GREEN results for new behavior and fixes. Pure refactoring retains evidence of equivalent behavior and a resource comparison. Documentation-only changes use the documentation gate. Record the original run identity and scope under the [development workflow](workflow.md)."
 
@@ -337,6 +441,6 @@ msgstr "H Final review"
 msgid "独立审查者将需求、源码、配置、依赖、报告和分发附件逐项核对到冻结身份。"
 msgstr "Independent reviewers reconcile requirements, source, configuration, dependencies, reports and distributed assets with the frozen identities."
 
-#: ../../../../../docs/development/roadmap.md:58
-msgid "任一正式门禁未满足时保留未决项。软件证据齐备而物理资格待执行时，可发布明确限定范围的软件预览版。后续 0.4 计划验证非 ARM 架构与小资源配置，0.5 面向外部包与组件生态，0.6–0.9 积累多平台实测和恢复经验，1.0 再界定稳定接口与维护政策。"
-msgstr "Keep outstanding gates open. When the software evidence is complete and physical qualification is pending, a software preview with an explicit scope may be published. The 0.4 plan covers non-ARM validation and resource-constrained configurations. Version 0.5 targets external packages and the component ecosystem. Versions 0.6–0.9 accumulate measurements and recovery experience across platforms. Version 1.0 will define stable interfaces and maintenance policy."
+#: ../../../../../docs/development/roadmap.md:84
+msgid "任一正式门禁未满足时保留未决项。软件证据齐备而物理资格待执行时，可发布明确限定范围的软件预览版。后续 0.4 的非 ARM 探针和小资源配置按上文验收，0.5 面向外部包与组件生态，0.6–0.9 积累多平台实测和恢复经验，1.0 再界定稳定接口与维护政策。"
+msgstr "Keep outstanding gates open. When software evidence is complete and physical qualification is pending, maintainers may publish a software preview with an explicit scope. The criteria above apply to the 0.4 non-ARM probe and resource-constrained configurations. Version 0.5 targets external packages and the component ecosystem. Versions 0.6–0.9 accumulate measurements and recovery experience across platforms. Version 1.0 will define stable interfaces and maintenance policy."

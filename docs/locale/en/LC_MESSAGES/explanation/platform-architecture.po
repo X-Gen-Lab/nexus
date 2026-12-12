@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: ba500dea0cbfa72f15192dadecab08b4f09fcc539ad02ad9705ffa6638763fa9\n"
+"X-Nexus-Source-SHA256: dc22f186edc52b584f57ad0bc8b624083eb23da7928b356c98dd6ef617981015\n"
 
 #: ../../../../../../docs/explanation/platform-architecture.md:9
 msgid "平台如何装配和运行"
@@ -329,9 +329,9 @@ msgstr "Application sources, workers, regions, budgets and recovery"
 msgid "`Nexus::Runtime`"
 msgstr "`Nexus::Runtime`"
 
-#: ../../../../../../docs/explanation/platform-architecture.md:0
-msgid "Core、Arch、公共 I/O 及明确选定的 OS 适配"
-msgstr "Core, Arch, public I/O and explicitly selected OS adaptation"
+#: ../../../../docs/explanation/platform-architecture.md:0
+msgid "Core 和 I/O 公共类型、Arch 及所选 OS 适配，应用显式链接所用领域"
+msgstr "Public Core and I/O types, Arch and the selected OS adapter. The application explicitly links the domains it uses."
 
 #: ../../../../../../docs/explanation/platform-architecture.md:0
 msgid "启动、向量、时钟/内存、Board 与具体 provider"

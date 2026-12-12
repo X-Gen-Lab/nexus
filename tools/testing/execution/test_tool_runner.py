@@ -307,17 +307,51 @@ class ToolRunnerTests(unittest.TestCase):
 
 
 
+HOST_GRAPH = "tools/testing/execution/test_host_dependencies.py"
+
+
 class ChangedDomainTests(unittest.TestCase):
+    def test_wheel_inputs_keep_installed_consumer_and_import_checks(self):
+        for name in ("pyproject.toml", "tools/nexus_tooling/cli.py",
+                     "tools/nexus_tooling/sdk.py", "tools/nexus_tooling/packaging/recipe.py",
+                     "tools/nexus_tooling/vendor_source.py",
+                     "tools/nexus_tooling/vendor_import_identity.py"):
+            with self.subTest(path=name):
+                plan = run_tool_tests.commit_tool_plan([name])
+                modules = plan["testing"]
+                if modules is not None:
+                    self.assertIn("tools/testing/execution/test_installed_tooling.py", modules)
+                    self.assertIn(HOST_GRAPH, modules)
+
+    def test_vendor_tools_select_source_admission_configuration_and_sdk_checks(self):
+        for filename in ("__init__.py", "vendor_source.py", "vendor_import_identity.py"):
+            with self.subTest(filename=filename):
+                name = "tools/nexus_tooling/" + filename
+                plan = run_tool_tests.commit_tool_plan([name])
+                for domain, module in (
+                        ("ci", "scripts/ci/test_verify_vendor_source.py"),
+                        ("ci", "scripts/ci/test_sdk_consumers.py"),
+                        ("configure", "tools/configure/tests/resources/peripherals/test_generator_scope.py"),
+                        ("testing", "tools/testing/sdk/test_sdk_import_set.py"),
+                        ("testing", HOST_GRAPH)):
+                    self.assertIn(domain, plan)
+                    if plan[domain] is not None:
+                        self.assertIn(module, plan[domain])
+
     def test_namespace_selection_requires_one_owned_nested_module(self):
         for groups, expected in (
-                (("build",), ("tools/testing/build/test_fresh_tool.py",)),
+                (("build",), ("tools/testing/build/test_fresh_tool.py", HOST_GRAPH)),
                 (("build", "sdk"), None),
-                (("build", "manual"), ("tools/testing/build/test_fresh_tool.py",))):
+                (("build", "manual"), ("tools/testing/build/test_fresh_tool.py", HOST_GRAPH))):
             with self.subTest(groups=groups), tempfile.TemporaryDirectory() as name:
                 root = Path(name)
                 source = root / "tools/dev/fresh_tool.py"
                 source.parent.mkdir(parents=True)
                 source.write_text("# Owned tool fixture.\n")
+                gate = root / HOST_GRAPH
+                gate.parent.mkdir(parents=True)
+                (gate.parent / "__init__.py").touch()
+                gate.touch()
                 for group in groups:
                     directory = root / "tools/testing" / group
                     directory.mkdir(parents=True)
@@ -365,7 +399,7 @@ class ChangedDomainTests(unittest.TestCase):
     def test_support_changes_select_the_complete_evidence_reader_contracts(self):
         self.assertEqual(run_tool_tests.commit_tool_plan([
             "tools/maintenance/capabilities.py"]), {"testing": (
-                "tools/testing/execution/test_maintenance.py",
+                HOST_GRAPH, "tools/testing/execution/test_maintenance.py",
                 "tools/testing/execution/test_support_selection.py")})
 
     def test_maintained_aliases_reference_existing_sources_and_complete_modules(self):
@@ -381,7 +415,7 @@ class ChangedDomainTests(unittest.TestCase):
         self.assertEqual(run_tool_tests.commit_tool_plan([
             "scripts/ci/check_commit_message.py",
             "scripts/ci/test_commit_message.py"]),
-            {"ci": ("scripts/ci/test_commit_message.py",)})
+            {"ci": ("scripts/ci/test_commit_message.py",), "testing": (HOST_GRAPH,)})
 
     def test_coupled_assembly_selects_complete_ownership_and_ir_modules(self):
         plan = run_tool_tests.commit_tool_plan([
@@ -396,10 +430,15 @@ class ChangedDomainTests(unittest.TestCase):
             "tools/configure/tests/emission/test_runtime.py",
         }.issubset(plan["configure"]))
 
+    def test_build_provenance_retains_the_standalone_ctest_fixture(self):
+        plan = run_tool_tests.commit_tool_plan(["tools/dev/provenance.py"])
+        self.assertIsNone(plan["testing"])
+        self.assertIn("scripts/ci/test_platform_ci.py", plan.get("ci", ()))
+
     def test_preset_helper_selects_its_consumer_and_build_contracts(self):
         self.assertEqual(run_tool_tests.commit_tool_plan([
             "tools/dev/presets.py"]), {"testing": (
-                "tools/testing/build/test_build_workflow.py",
+                "tools/testing/build/test_build_workflow.py", HOST_GRAPH,
                 "tools/testing/execution/test_tdd_gate.py",
                 "tools/testing/sdk/test_sdk_verification_call.py")})
 
@@ -428,6 +467,7 @@ class ChangedDomainTests(unittest.TestCase):
     def test_commit_unknown_and_vendor_lock_changes_keep_full_domains(self):
         for name in ("future/build-policy.bin", "tools/future_policy.py",
                      "future/custom.cmake", "future/dev.py", "cmake/future-policy.cmake",
+                     "integrations/missing.cmake",
                      "vendors/library/CMakeLists.txt",
                      ".github/workflows/future-input.dat",
                      "dependencies/stm32f4-hal.lock.json"):
@@ -509,8 +549,44 @@ class ChangedDomainTests(unittest.TestCase):
         }
         for path, (domain, modules) in cases.items():
             with self.subTest(path=path):
-                self.assertEqual(run_tool_tests.commit_tool_plan([path]),
-                                 {domain: tuple(sorted(modules))})
+                expected = {domain: tuple(sorted(modules))}
+                expected["testing"] = tuple(sorted((*expected.get("testing", ()), HOST_GRAPH)))
+                self.assertEqual(run_tool_tests.commit_tool_plan([path]), expected)
+
+    def test_runtime_target_changes_rebuild_external_consumers(self):
+        for name in ("core/CMakeLists.txt", "os/CMakeLists.txt", "io/CMakeLists.txt",
+                     "integrations/Power.cmake", "components/algorithms/CMakeLists.txt",
+                     "components/services/health/CMakeLists.txt",
+                     "components/devices/lsm6dsox/CMakeLists.txt"):
+            with self.subTest(path=name):
+                plan = run_tool_tests.commit_tool_plan([name])
+                self.assertTrue(all(plan.values()), plan)
+                selected = {module for modules in plan.values() for module in modules}
+                self.assertTrue({"tools/testing/build/test_core_ports.py",
+                                 "tools/testing/build/test_component_ports.py",
+                                 "tools/testing/build/test_ip_engines.py",
+                                 "tools/testing/build/test_runtime_boundaries.py",
+                                 "tools/testing/execution/test_timebase_bridge.py"} <= selected,
+                                plan)
+
+    def test_native_launcher_changes_keep_cmake_and_target_policy_tests(self):
+        for name in ("tests/CMakeLists.txt", "cmake/platform/Options.cmake"):
+            with self.subTest(path=name):
+                plan = run_tool_tests.commit_tool_plan([name])
+                selected = {module for modules in plan.values() for module in modules}
+                self.assertTrue(set(run_tool_tests.CMAKE_TESTS) <= selected, plan)
+                self.assertIn("tools/testing/build/test_target_policy_boundaries.py",
+                              selected)
+
+    def test_assembly_and_workflow_edits_retain_all_worker_contracts(self):
+        required = {"scripts/ci/test_platform_ci.py",
+                    "scripts/ci/test_declared_io_assemblies.py",
+                    "scripts/ci/test_assembly_chunks.py"}
+        for name in ("scripts/ci/assembly_chunks.py",
+                     ".github/workflows/build-matrix.yml"):
+            with self.subTest(path=name):
+                plan = run_tool_tests.commit_tool_plan([name])
+                self.assertTrue(required <= set(plan["ci"] or ()), plan)
 
     def test_sdk_device_fixture_avoids_unrelated_global_checks(self):
         plan = run_tool_tests.commit_tool_plan([
@@ -570,6 +646,7 @@ class ChangedDomainTests(unittest.TestCase):
 
     def test_firmware_sources_do_not_select_tool_domains(self):
         for name in ("core/src/time.c", "arch/arm/cortex_m/interrupt.S",
+                     "platform/clock_domain/src/clock_domain.c", "drivers/ip/bxcan/can.c",
                      "os/freertos/mutex.c", "io/src/gpio.c",
                      "soc/stm32/stm32f4/drivers/uart/uart_hal.c",
                      "boards/stm32f407zg-qiming-v41/board.c",

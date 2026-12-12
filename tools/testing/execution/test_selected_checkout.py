@@ -3,13 +3,55 @@ from pathlib import Path
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.dev import dependencies
-from tools.maintenance import source_catalogue
 from tools.evidence.common import EvidenceError
+from tools.maintenance import source_catalogue, source_checkout
+
+
+class SourceLockImportTests(unittest.TestCase):
+    def test_both_locks_reach_git_admission_without_development_commands(self):
+        # Isolate imports from the test runner. A valid lock and empty source
+        # must fail at checkout inspection even when tools.dev is unavailable.
+        probe = """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+sys.modules["tools.dev"] = None
+from tools.evidence.common import EvidenceError
+from tools.maintenance import source_catalogue
+
+root, name = Path(sys.argv[1]), sys.argv[2]
+item = source_catalogue.dependency(name)
+lock = root / item.source_lock
+lock.parent.mkdir(parents=True)
+lock.write_bytes(Path(item.source_lock).read_bytes())
+source = root / item.path
+source.mkdir(parents=True)
+try:
+    if name == "mcuboot":
+        from tools.maintenance import mcuboot_lock
+        mcuboot_lock.verify(source, lock)
+    else:
+        from tools.maintenance import component_lock
+        component_lock.verify(root, name)
+except EvidenceError as error:
+    print(error)
+"""
+        for name in ("littlefs", "mcuboot"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                result = subprocess.run(
+                    [sys.executable, "-I", "-B", "-S", "-c", probe, directory, name],
+                    cwd=Path(__file__).resolve().parents[3], capture_output=True,
+                    text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                # A temporary directory may itself be inside another worktree.
+                self.assertIn(result.stdout.strip(), (
+                    "dependency Git operation failed: rev-parse",
+                    "dependency directory is not its own Git root"))
 
 
 class SelectedCheckoutTests(unittest.TestCase):
@@ -61,7 +103,7 @@ class SelectedCheckoutTests(unittest.TestCase):
 
     def verify(self, *, parent_index=True, source=None, development=False,
                commit=None, tree=None):
-        return dependencies.verify_selected_checkout(
+        return source_checkout.verify_selected_checkout(
             self.root, source or self.source, self.item.identifier,
             commit or self.commit, tree or self.tree,
             parent_index=parent_index, development=development)

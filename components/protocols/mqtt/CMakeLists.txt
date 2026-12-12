@@ -11,7 +11,7 @@ function(nexus_add_coremqtt)
     if(TARGET Nexus::CoreMQTT)
         return()
     endif()
-    if(NOT TARGET Nexus::Config OR NOT TARGET Nexus::Core)
+    if(NOT TARGET Nexus::Config OR NOT TARGET Nexus::CoreTypes)
         message(FATAL_ERROR "coreMQTT requires a configured Nexus assembly")
     endif()
     get_target_property(nexus_mqtt_root Nexus::Config NEXUS_SOURCE_DIR)
@@ -62,7 +62,7 @@ function(_nexus_add_coremqtt_impl vendor_root byte_stream_include)
     endif()
     foreach(
         policy
-        Nexus::Core
+        Nexus::CoreTypes
         nexus_abi_options
         nexus_build_options
         nexus_owned_warnings
@@ -107,7 +107,7 @@ function(_nexus_add_coremqtt_impl vendor_root byte_stream_include)
     target_link_libraries(
         nexus_coremqtt_vendor
         PUBLIC nexus_abi_options
-        PRIVATE nexus_build_options Nexus::Core
+        PRIVATE nexus_build_options Nexus::CoreTypes
     )
     nexus_apply_target_policy(nexus_coremqtt_vendor)
     set_target_properties(
@@ -123,7 +123,7 @@ function(_nexus_add_coremqtt_impl vendor_root byte_stream_include)
     target_include_directories(nexus_mqtt PRIVATE "${component}/port")
     target_link_libraries(
         nexus_mqtt
-        PUBLIC Nexus::Core
+        PUBLIC Nexus::CoreTypes
         PRIVATE nexus_coremqtt_vendor nexus_build_options nexus_owned_warnings
     )
     nexus_apply_target_policy(nexus_mqtt)

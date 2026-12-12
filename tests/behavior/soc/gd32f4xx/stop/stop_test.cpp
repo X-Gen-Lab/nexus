@@ -14,8 +14,8 @@ extern "C" {
 #include "gd32f4xx_rcu.h"
 #include "gd32f4xx_syscfg.h"
 #include "nexus/arch/arch.h"
-#include "nexus/components/clock_domain_owner.h"
 #include "nexus/core/platform_lifecycle.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus/soc/gd32f470_stop.h"
 }
 #include <gtest/gtest.h>

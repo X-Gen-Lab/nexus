@@ -1,19 +1,15 @@
 # Test real F103xB CAN1 through an exact CMSIS register model.
 # Author: Nexus Team
 set(f1_can_dir "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1")
-set(bxcan_dir "${NEXUS_SOURCE_DIR}/io/private/bxcan")
 nexus_google_test(
     stm32f103_can_contracts
     SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/can_test.cpp"
         "${f1_can_dir}/drivers/can/can.c"
-        "${bxcan_dir}/can_controller.c"
     INCLUDES
         "${f1_can_dir}"
-        "${bxcan_dir}"
-        "${NEXUS_SOURCE_DIR}/io/private"
         "${NEXUS_SOURCE_DIR}/arch/include"
-    LIBRARIES Nexus::IOCAN Nexus::IOWake Nexus::Core
+    LIBRARIES nexus_ip_bxcan Nexus::IOCAN Nexus::IOWake Nexus::Core
 )
 nexus_use_cmsis_core(stm32f103_can_contracts)
 target_include_directories(
@@ -65,16 +61,13 @@ foreach(selector STM32F105xC STM32F107xC)
         SOURCES
             "${CMAKE_CURRENT_LIST_DIR}/connectivity_test.cpp"
             "${f1_can_dir}/drivers/can/connectivity.c"
-            "${bxcan_dir}/can_controller.c"
             "${model_dir}/can.c"
         INCLUDES
             "${f1_can_dir}"
-            "${bxcan_dir}"
             "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan"
             "${model_dir}"
-            "${NEXUS_SOURCE_DIR}/io/private"
             "${NEXUS_SOURCE_DIR}/arch/include"
-        LIBRARIES Nexus::IOCAN Nexus::IOWake Nexus::Core
+        LIBRARIES nexus_ip_bxcan Nexus::IOCAN Nexus::IOWake Nexus::Core
     )
     nexus_use_cmsis_core(${conn_target})
     target_include_directories(

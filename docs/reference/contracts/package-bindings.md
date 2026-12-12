@@ -41,6 +41,8 @@ tools/configure/
 | `dependencies` | 引用既有依赖来源 ID，不另抄 URL、gitlink 或许可 |
 | `cmake.entry`／`cmake.target` | 选中包的构建入口与 target，不列第二份 `.c` 图 |
 | `exports.roots`／`exports.exclude` | 包拥有的生产导出范围，不是当前 ELF 的编译闭包 |
+| `exports.vendor_shared` | 可选。仅标准 SoC 布局可列出相对同一厂商 `common/` 的共享子目录 |
+| `exports.verification_files` | 可选。列出相对仓库根的 `tests/integration/` 合同文件，路径必须唯一 |
 | `scope` | 生产或 reference；reference 必须显式启用 test support |
 
 生产校验由 [packages.py](../../../tools/configure/packages.py)拥有，
@@ -51,9 +53,17 @@ tools/configure/
 python -m tools.configure.packages --schema
 ```
 
-`facts`、`binding_files`、`cmake.entry` 和 `exports` 路径均相对已解析的
-`source_directory`；加载器检查所属边界、文件类型与 symlink。选择声明式包不执行家族
-Python 模块；CMake 与 C 仍是受信构建代码，哈希只绑定身份，不构成执行沙箱。
+`facts`、`binding_files`、`cmake.entry`、`exports.roots` 和 `exports.exclude` 相对已解析的
+`source_directory`。加载器核对所属边界、文件类型与符号链接。选择声明式包不执行家族
+Python 模块。CMake 与 C 仍是受信构建代码，文件摘要只绑定身份。
+
+以 STM32F4 为例，`vendor_shared` 中的 `bxcan` 对应 `soc/stm32/common/bxcan`。
+`verification_files` 中的 `tests/integration/assemblies/crc_assembly/consumer.c`
+随所选包导出。导出文件本身不证明消费者已执行。
+
+0.4.0 的目标是由包声明消费者入口和验证归属。构建入口负责生成实际目标，
+验证计划据此关联装配、编译上下文与执行结果。当前字段只描述导出范围，
+新增验证字段须同步更新生产加载器、编辑器 schema 和拒绝用例。
 
 ### 同一快照读取
 

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 11856786fdde4015ac062e0647751ab418ca9724a345a5b0cd7b08045a068aba\n"
+"X-Nexus-Source-SHA256: 5793505d69d91425f7dec9241911e37cb5071ee0c73da01387e7a22eb16f3d5d\n"
 
 #: ../../../../../../docs/reference/contracts/io/classic-can.md:9
 msgid "Classic CAN 的平台机制与接入边界"
@@ -298,21 +298,9 @@ msgstr ""
 "with USART1 RTS/CTS or USB FS on PA11/PA12. Sky Star currently has no "
 "reviewed external CAN transceiver route; do not guess a Board binding."
 
-#: ../../../../../../docs/reference/contracts/io/classic-can.md:116
-msgid ""
-"F4 绑定位于 `soc/stm32/stm32f4/drivers/can/can.c`，控制器机制位于 "
-"`io/private/bxcan/`；真实硬件定义来自锁定的 "
-"`vendors/st/cmsis_device_f4/`。Native 叶端口位于 "
-"`tests/support/native/drivers/can*`。当前 GoogleTest/GoogleMock、配置／factory／ "
-"向量集成与精确 ARM ELF 分别验证其合同，不由一个旧开发 harness 代替。"
-msgstr ""
-"The F4 binding is `soc/stm32/stm32f4/drivers/can/can.c`, and the controller "
-"mechanism is `io/private/bxcan/`. Real hardware "
-"definitions come from locked `vendors/st/cmsis_device_f4/`. Native leaf "
-"ports are under `tests/support/native/drivers/can*`. Current "
-"GoogleTest/GoogleMock, configuration/factory/vector integration and exact "
-"ARM ELF checks verify their respective contracts; an old development harness"
-" does not substitute for them."
+#: ../../../../docs/reference/contracts/io/classic-can.md:116
+msgid "F4 绑定位于 `soc/stm32/stm32f4/drivers/can/can.c`，控制器机制位于 `drivers/ip/bxcan/`；真实硬件定义来自锁定的 `vendors/st/cmsis_device_f4/`。Native 叶端口位于 `tests/support/native/drivers/can*`。当前 GoogleTest/GoogleMock、配置／factory／ 向量集成与精确 ARM ELF 分别验证其合同，不由一个旧开发 harness 代替。"
+msgstr "The F4 binding is `soc/stm32/stm32f4/drivers/can/can.c`, and the controller mechanism is `drivers/ip/bxcan/`. Real hardware definitions come from locked `vendors/st/cmsis_device_f4/`. Native leaf ports are under `tests/support/native/drivers/can*`. Current GoogleTest/GoogleMock, configuration/factory/vector integration and exact ARM ELF checks verify their respective contracts; an old development harness does not substitute for them."
 
 #: ../../../../../../docs/reference/contracts/io/classic-can.md:123
 msgid ""

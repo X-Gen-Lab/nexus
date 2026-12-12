@@ -85,7 +85,7 @@ def write_inputs(directory: Path, variant: dict) -> Path:
 
 def source_inputs(root: Path) -> list[dict]:
     paths = set()
-    for layer in ('core', 'arch', 'io', 'os', 'components'):
+    for layer in ('core', 'arch', 'io', 'os', 'components', 'platform', 'drivers'):
         paths.update(path for path in (root / layer).rglob('*')
                      if path.is_file() and (path.suffix in {'.c', '.h', '.cmake'}
                                             or path.name == 'CMakeLists.txt'))

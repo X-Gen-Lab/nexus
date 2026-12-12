@@ -7,6 +7,7 @@ function(_nexus_add_common_targets)
         layer
         core
         arch
+        platform/clock_domain
         io
         os
         components

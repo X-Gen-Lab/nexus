@@ -34,7 +34,7 @@ nexus_google_test(
         "${f1_dir}"
         "${f1_dir}/sdk/hal_config/fsmc"
         "${NEXUS_SOURCE_DIR}/arch/include"
-    LIBRARIES Nexus::IOGPIO Nexus::IOParallel16
+    LIBRARIES Nexus::CoreTime Nexus::IOGPIO Nexus::IOParallel16
 )
 target_compile_definitions(
     nexus_stm32f1_fsmc_lcd_test
@@ -52,7 +52,7 @@ nexus_google_test(
         "${f1_dir}/sdk/hal_config/fsmc"
         "${NEXUS_SOURCE_DIR}/arch/include"
         "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::IOGPIO Nexus::IOExternalBus Nexus::IONAND
+    LIBRARIES Nexus::CoreTime Nexus::IOGPIO Nexus::IOExternalBus Nexus::IONAND
 )
 target_compile_definitions(
     nexus_stm32f1_nand_test

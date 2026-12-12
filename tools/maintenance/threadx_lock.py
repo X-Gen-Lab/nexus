@@ -194,7 +194,7 @@ def verify(source, lock_path, port, *, packaged_commit=None):
             "software_qualified": False}
 
 
-def main(argv=None):
+def main(argv=None, *, verify_sdk):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--lock", type=Path, required=True)
@@ -214,9 +214,7 @@ def main(argv=None):
             # A missing .git directory or a bare JSON passed marker is never
             # accepted as provenance. verify() calls the byte checker with the
             # manifest commit, so this CLI path does not recurse.
-            sys.path.insert(0, str(sdk / "cmake/package"))
-            import package_source_sdk
-            manifest = package_source_sdk.verify(sdk)
+            manifest = verify_sdk(sdk)
             entries = [r for r in manifest["dependencies"] if r["path"] == "ext/threadx"]
             if len(entries) != 1:
                 raise ValueError("Installed SDK lacks an exact ThreadX dependency")
@@ -230,4 +228,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from tools.configure.sdk import verify_sdk_package
+    raise SystemExit(main(verify_sdk=verify_sdk_package))

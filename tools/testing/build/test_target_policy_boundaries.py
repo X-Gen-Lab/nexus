@@ -105,7 +105,7 @@ class TargetPolicyBoundaryTests(unittest.TestCase):
         self.assertIn("-mfloat-abi=hard", firmware)
         self.assertIn("-std=c11", firmware)
 
-    def test_owned_ipo_and_launcher_do_not_change_sibling_targets(self):
+    def recording_launcher(self):
         launcher = self.source / "launcher.py"
         log = self.source / "launcher.jsonl"
         launcher.write_text(
@@ -114,6 +114,41 @@ class TargetPolicyBoundaryTests(unittest.TestCase):
             '    stream.write(json.dumps(sys.argv[1:]) + "\\n")\n'
             'raise SystemExit(subprocess.run(sys.argv[1:]).returncode)\n',
             encoding="utf-8")
+        return launcher, log
+
+    def test_native_test_directories_inherit_only_the_platform_launcher(self):
+        launcher, log = self.recording_launcher()
+        tests = self.source / "tests"
+        tests.mkdir()
+        shutil.copyfile(ROOT / "tests/CMakeLists.txt", tests / "CMakeLists.txt")
+        for domain, source in (("integration", "probe.c"), ("behavior", "probe.cpp")):
+            child = tests / domain
+            child.mkdir()
+            (child / source).write_text("int main(void) { return 0; }\n", encoding="utf-8")
+            language = "enable_language(CXX)\n" if domain == "behavior" else ""
+            (child / "CMakeLists.txt").write_text(
+                language + f"add_executable({domain} {source})\n", encoding="utf-8")
+        self.fixture(owned=(
+            'set_property(TARGET nexus_build_options PROPERTY '
+            f'NEXUS_COMPILER_LAUNCHER "{sys.executable};{launcher}")\n'),
+            parent=(
+                'add_subdirectory(tests)\n'
+                'add_library(sibling OBJECT main.c)\n'))
+        self.command(self.cmake, "--build", str(self.build), "--target",
+                     "behavior", "integration", "sibling", "--parallel", "1")
+        self.assertTrue(log.exists(), "Native test compiles bypassed the launcher")
+        calls = [json.loads(line) for line in log.read_text().splitlines()]
+        self.assertCountEqual(
+            [Path(call[call.index("-c") + 1]).name for call in calls],
+            ["probe.c", "probe.cpp"])
+        log.unlink()
+        self.fixture(parent="add_subdirectory(tests)\n")
+        self.command(self.cmake, "--build", str(self.build), "--clean-first",
+                     "--target", "behavior", "integration", "--parallel", "1")
+        self.assertFalse(log.exists(), "Disabled launcher survived reconfiguration")
+
+    def test_owned_ipo_and_launcher_do_not_change_sibling_targets(self):
+        launcher, log = self.recording_launcher()
         (self.source / "plain.c").write_text(
             "int main(void) { return 0; }\n", encoding="utf-8")
         self.fixture(optimization="Os-lto", owned=(

@@ -10,7 +10,7 @@ nexus_google_test(nexus_native_chip_test
 nexus_google_test(nexus_stm32_crc_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/crc/stm32_crc_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/crc/crc.c"
-    LIBRARIES Nexus::IOCRC Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOCRC Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 target_include_directories(

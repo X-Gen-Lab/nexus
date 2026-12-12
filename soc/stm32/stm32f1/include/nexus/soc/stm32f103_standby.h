@@ -6,7 +6,7 @@
 #ifndef NEXUS_STM32F103_STANDBY_H
 #define NEXUS_STM32F103_STANDBY_H
 
-#include "nexus/components/clock_domain.h"
+#include "nexus/platform/clock_domain.h"
 
 #ifdef __cplusplus
 extern "C" {

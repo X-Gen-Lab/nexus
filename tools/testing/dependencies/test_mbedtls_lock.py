@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from tools.configure import sdk as sdk_admission
 from tools.maintenance import source_catalogue as catalogue
 
 
@@ -189,7 +190,8 @@ class MbedTLSActualGitTests(unittest.TestCase):
         with patch.object(self.module, 'git', side_effect=
                 subprocess.TimeoutExpired(['git'], 20)), redirect_stderr(error):
             status = self.module.main([
-                '--source', str(self.source), '--lock', str(self.lock_path)])
+                '--source', str(self.source), '--lock', str(self.lock_path)],
+                verify_sdk=sdk_admission.verify_sdk_package)
         self.assertEqual(status, 1)
         self.assertIn('TLS source rejected:', error.getvalue())
 

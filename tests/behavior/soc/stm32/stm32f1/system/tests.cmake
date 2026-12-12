@@ -59,7 +59,7 @@ target_include_directories(
     PRIVATE
         "${nexus_google_root}/os/timebase_soc_profile"
         "${NEXUS_SOURCE_DIR}/os/freertos/include"
-        "${NEXUS_SOURCE_DIR}/os/freertos/private"
+        "${NEXUS_SOURCE_DIR}/os/freertos/private/ports"
 )
 target_include_directories(
     nexus_stm32f103_tickless_test

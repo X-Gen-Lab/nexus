@@ -33,7 +33,7 @@ foreach(timer_family stm32)
         "${NEXUS_SOC_SOURCE_${timer_soc}}/drivers/timer/timer_capture_tim5.c"
         "${NEXUS_SOC_SOURCE_${timer_soc}}/drivers/timer/advanced_pwm.c"
         "${NEXUS_SOC_SOURCE_${timer_soc}}/drivers/timer/advanced_pwm_tim8.c"
-        LIBRARIES Nexus::IO Nexus::Arch
+        LIBRARIES nexus_ip_timer_headers Nexus::IO Nexus::Arch
         INCLUDES
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/advanced_timer" "${timer_bundle}" "${NEXUS_SOURCE_DIR}/io/private"
             "${NEXUS_SOC_SOURCE_${timer_soc}}"
@@ -77,7 +77,7 @@ foreach(timer_family stm32)
         "${NEXUS_SOC_SOURCE_${timer_soc}}/drivers/timer/timer_capture_tim5.c"
         "${NEXUS_SOC_SOURCE_${timer_soc}}/drivers/timer/advanced_pwm.c"
         "${NEXUS_SOC_SOURCE_${timer_soc}}/drivers/timer/advanced_pwm_tim8.c"
-        LIBRARIES Nexus::IO Nexus::Arch
+        LIBRARIES nexus_ip_timer_headers Nexus::IO Nexus::Arch
         INCLUDES
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/advanced_timer" "${timer_bundle}" "${NEXUS_SOURCE_DIR}/io/private"
             "${NEXUS_SOC_SOURCE_${timer_soc}}"

@@ -131,9 +131,9 @@ def source_inputs(root):
     inputs = [root / "CMakeLists.txt", Path(__file__).resolve(),
               root / "scripts/ci/qualification/memory_budget.py",
               root / "scripts/ci/arch_compile.py"]
-    for directory in ("arch", "core", "io", "os", "soc/stm32/stm32f4",
+    for directory in ("arch", "core", "io", "os", "platform", "drivers", "soc/stm32/stm32f4",
                       "boards/stm32f407_qiming_v31",
-                      "boards/stm32f407ve_sky_qingchun", "cmake",
+                      "boards/stm32f407ve_sky_qingchun", "cmake", "integrations",
                       "tools/configure", "tools/measurement", "tools/evidence",
                       "tests/integration/resources/stm32_memory"):
         inputs.extend(path for path in (root / directory).rglob("*")

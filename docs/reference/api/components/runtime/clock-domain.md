@@ -22,12 +22,12 @@ controls.
 
 ### clock_domain.h
 
-```{doxygenfile} components/runtime/clock_domain/include/nexus/components/clock_domain.h
+```{doxygenfile} platform/clock_domain/include/nexus/platform/clock_domain.h
 :project: nexus
 ```
 
 ### clock_domain_owner.h
 
-```{doxygenfile} components/runtime/clock_domain/include/nexus/components/clock_domain_owner.h
+```{doxygenfile} platform/clock_domain/include/nexus/platform/clock_domain_owner.h
 :project: nexus
 ```

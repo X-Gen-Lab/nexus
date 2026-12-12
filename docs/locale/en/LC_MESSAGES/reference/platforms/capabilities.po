@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 164712674fe4b05805304fbd5ff312b535426c4b9fa3f297b0b70361909f340b\n"
+"X-Nexus-Source-SHA256: 80ccb8972b39a3c01df563f17b7744009454076a27c149973bd050897df77ddd\n"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:9
 msgid "当前派生能力矩阵"
@@ -5404,8 +5404,8 @@ msgid "`i2c0-pb6-pb7`"
 msgstr "`i2c0-pb6-pb7`"
 
 #: docs/reference/platforms/capabilities.md:73
-msgid "`io/private/bxcan/can_controller.c`"
-msgstr "`io/private/bxcan/can_controller.c`"
+msgid "`drivers/ip/bxcan/can_controller.c`"
+msgstr "`drivers/ip/bxcan/can_controller.c`"
 
 #: docs/reference/platforms/capabilities.md:58
 msgid "`soc/gd32/common/i2c/master.c`"
@@ -5496,8 +5496,8 @@ msgstr "`enet-rmii-a-c-g`"
 msgid "`i2s1-pb12-pb13-pb15`"
 msgstr "`i2s1-pb12-pb13-pb15`"
 
-msgid "`io/private/dwmac/eth_mac.c`"
-msgstr "`io/private/dwmac/eth_mac.c`"
+msgid "`drivers/ip/dwmac/eth_mac.c`"
+msgstr "`drivers/ip/dwmac/eth_mac.c`"
 
 msgid "`soc/gd32/common/adc/single.c`"
 msgstr "`soc/gd32/common/adc/single.c`"
@@ -5517,8 +5517,8 @@ msgstr "`tests/integration/assemblies/gd32f470_rmii/assembly.toml`"
 msgid "USBFS"
 msgstr "USBFS"
 
-msgid "`io/private/dwc_otg_device/usb_device_controller.c`"
-msgstr "`io/private/dwc_otg_device/usb_device_controller.c`"
+msgid "`drivers/ip/dwc_otg_device/usb_device_controller.c`"
+msgstr "`drivers/ip/dwc_otg_device/usb_device_controller.c`"
 
 msgid "`tests/integration/assemblies/gd32f470_rmii/counters.toml`"
 msgstr "`tests/integration/assemblies/gd32f470_rmii/counters.toml`"
@@ -5649,8 +5649,8 @@ msgstr "`exti-pb15`, `exti-pd15`, `exti-pe15`, `exti-pf15`, `exti-pg15`, `exti-p
 msgid "`gpio-pf0`, `pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9`"
 msgstr "`gpio-pf0`, `pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9`"
 
-msgid "`io/private/dwmac/eth_frames_mac.c`"
-msgstr "`io/private/dwmac/eth_frames_mac.c`"
+msgid "`drivers/ip/dwmac/eth_frames_mac.c`"
+msgstr "`drivers/ip/dwmac/eth_frames_mac.c`"
 
 msgid "`pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9`"
 msgstr "`pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9`"

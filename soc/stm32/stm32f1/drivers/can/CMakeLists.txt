@@ -21,13 +21,11 @@ if("classic-irq" IN_LIST f1_can)
     )
 endif()
 if("classic-irq" IN_LIST f1_can OR f1_can_filters)
-    set(bxcan "${NEXUS_SOURCE_DIR}/io/private/bxcan")
-    target_sources(nexus_soc_stm32f1 PRIVATE "${bxcan}/can_controller.c")
     target_include_directories(
         nexus_soc_stm32f1
-        PRIVATE "${bxcan}" "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan"
+        PRIVATE "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan"
     )
-    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOCAN)
+    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOCAN nexus_ip_bxcan)
 endif()
 if(f1_can_filters)
     target_compile_definitions(

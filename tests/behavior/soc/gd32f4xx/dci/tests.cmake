@@ -4,7 +4,7 @@ set(gd_dci_spl "${gd_dci_fw}/GD32F4xx_standard_peripheral")
 nexus_google_test(gd32f470_dci_test
     SOURCES "${CMAKE_CURRENT_LIST_DIR}/dci_test.cpp" "${gd_dci_soc}/drivers/dci/dci.c" "${gd_dci_soc}/drivers/dci/blocks.c" "${gd_dci_spl}/Source/gd32f4xx_rcu.c"
     INCLUDES "${gd_dci_soc}" "${gd_dci_soc}/private" "${NEXUS_SOURCE_DIR}/io/private" "${NEXUS_SOURCE_DIR}/tests/support/native/include"
-    LIBRARIES Nexus::IOCapture Nexus::IODMA Nexus::Arch
+    LIBRARIES Nexus::CoreRequest Nexus::CoreTime Nexus::IOCapture Nexus::IODMA Nexus::Arch
 )
 nexus_use_cmsis_core(gd32f470_dci_test)
 target_include_directories(

@@ -3,7 +3,7 @@
 测试编译真实Core／Arch／I/O／OS／provider／组件算法，只mock外部硬件、kernel边界
 或依赖端口。不要用一份测试内重新实现的状态机证明另一份实现正确。
 
-目录按被测责任分为 `core/`、`arch/`、`io/`、`os/`、`soc/` 和
+目录按被测责任分为 `core/`、`arch/`、`platform/`、`io/`、`os/`、`soc/` 和
 `components/`；共享模型位于相邻的 `../support/`。根 CMake 统一注册 CTest，
 各领域 `.cmake` 就近列出源码与私有依赖，不建立第二套测试注册机制。
 

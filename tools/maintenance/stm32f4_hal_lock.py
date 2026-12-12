@@ -181,14 +181,7 @@ def verify(source, lock_path, cmsis_source, *, packaged_commit=None,
             "software_qualified": False}
 
 
-def verify_sdk(root):
-    """Delegate installed source proof to the complete SDK verifier."""
-    sys.path.insert(0, str(ROOT / "cmake/package"))
-    import package_source_sdk
-    return package_source_sdk.verify(root)
-
-
-def _current_verification(source, lock_path, cmsis):
+def _current_verification(source, lock_path, cmsis, *, verify_sdk):
     """Keep standalone and configure-boundary admission equally complete."""
     _, lock_identity = cmsis_device_lock.stable_snapshot(lock_path)
     sdk = source.parents[2]
@@ -305,7 +298,7 @@ def _snapshot_bytes(value):
     return (json.dumps(value, sort_keys=True, indent=2) + "\n").encode()
 
 
-def begin_configure(source, lock_path, cmsis, pending):
+def begin_configure(source, lock_path, cmsis, pending, *, verify_sdk):
     """Verify fresh inputs; retain a one-use, digest-bound pending snapshot."""
     source, lock_path, cmsis, pending = (Path(path).absolute() for path in
                                        (source, lock_path, cmsis, pending))
@@ -317,7 +310,7 @@ def begin_configure(source, lock_path, cmsis, pending):
     if pending.exists():
         raise ValueError("Configure snapshot already exists")
     before = _snapshot_bytes(_input_snapshot(source, lock_path, cmsis))
-    result = _current_verification(source, lock_path, cmsis)
+    result = _current_verification(source, lock_path, cmsis, verify_sdk=verify_sdk)
     if before != _snapshot_bytes(_input_snapshot(source, lock_path, cmsis)):
         raise ValueError("Configure inputs changed during initial verification")
     data = _snapshot_bytes({"schema": 1,
@@ -341,7 +334,7 @@ def begin_configure(source, lock_path, cmsis, pending):
                                       if identity is None]}
 
 
-def end_configure(source, lock_path, cmsis, pending, expected_digest):
+def end_configure(source, lock_path, cmsis, pending, expected_digest, *, verify_sdk):
     """Fully reverify unchanged inputs, then consume the pending snapshot."""
     source, lock_path, cmsis, pending = (Path(path).absolute() for path in
                                        (source, lock_path, cmsis, pending))
@@ -369,7 +362,7 @@ def end_configure(source, lock_path, cmsis, pending, expected_digest):
         expected = _snapshot_bytes(record["inputs"])
         if expected != _snapshot_bytes(_input_snapshot(source, lock_path, cmsis)):
             raise ValueError("Configure inputs changed since initial verification")
-        result = _current_verification(source, lock_path, cmsis)
+        result = _current_verification(source, lock_path, cmsis, verify_sdk=verify_sdk)
         if expected != _snapshot_bytes(_input_snapshot(source, lock_path, cmsis)):
             raise ValueError("Configure inputs changed during final verification")
         return result
@@ -378,7 +371,7 @@ def end_configure(source, lock_path, cmsis, pending, expected_digest):
             pending.unlink(missing_ok=True)
 
 
-def main(argv=None):
+def main(argv=None, *, verify_sdk):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--lock", required=True, type=Path)
@@ -394,12 +387,13 @@ def main(argv=None):
         source, lock_path = args.source.absolute(), args.lock.absolute()
         cmsis = args.cmsis_source.absolute()
         if args.begin_configure:
-            result = begin_configure(source, lock_path, cmsis, args.begin_configure)
+            result = begin_configure(source, lock_path, cmsis, args.begin_configure,
+                                     verify_sdk=verify_sdk)
         elif args.end_configure:
             result = end_configure(source, lock_path, cmsis, args.end_configure,
-                                   args.snapshot_sha256)
+                                   args.snapshot_sha256, verify_sdk=verify_sdk)
         else:
-            result = _current_verification(source, lock_path, cmsis)
+            result = _current_verification(source, lock_path, cmsis, verify_sdk=verify_sdk)
     except (OSError, ValueError, TypeError, KeyError, IndexError, ImportError,
             subprocess.SubprocessError) as error:
         print("STM32F4 official source rejected: " + str(error), file=sys.stderr)
@@ -409,4 +403,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from tools.configure.sdk import verify_sdk_package
+    raise SystemExit(main(verify_sdk=verify_sdk_package))

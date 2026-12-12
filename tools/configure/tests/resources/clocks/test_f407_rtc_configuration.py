@@ -1,12 +1,11 @@
 """Exact Qiming LSE calendar assembly has explicit backup ownership policy."""
 from tools.configure.tests.native_fixture import native_fixture
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 import json
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
-from unittest.mock import patch
 
 from tools.configure import authored, gpio_phase
 from tools.configure.generation import bindings, factory
@@ -169,11 +168,11 @@ class F407RtcConfigurationTests(unittest.TestCase):
         for excluded in (("PA3",), ("PC14", "PC14")):
             provider = SimpleNamespace(GPIO_PHASE=SimpleNamespace(
                 excluded_pins=lambda _result, values=excluded: values))
-            with self.subTest(excluded=excluded), patch.object(
-                    gpio_phase, "for_selection", return_value=provider):
+            context = replace(result.provider_context, provider=provider)
+            with self.subTest(excluded=excluded):
                 with self.assertRaisesRegex(gate.ConfigurationError,
                                             "exclu.*pin|pin.*exclu"):
-                    gpio_phase.selected_pins(result)
+                    gpio_phase.selected_pins(replace(result, provider_context=context))
 
     def test_oscillator_pad_reservation_is_not_bypassed_by_rtc(self):
         text = self.private_board(lambda board: board["reserved_resources"].append(

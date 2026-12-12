@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.evidence.common import (EvidenceError, atomic_json, fields,
                                    file_identity, load_json)
 from tools.evidence.identity import resolved_identity
-from tools.hil.admit import validate_console, validate_fixture
+from tools.hil.station import validate_console, validate_fixture
 
 
 def _declared_hardware(resolved: dict) -> dict:

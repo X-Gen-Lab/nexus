@@ -46,7 +46,12 @@ if(NEXUS_CORE_ARCH_COSTS)
         )
         target_link_libraries(
             "${probe}"
-            PRIVATE Nexus::Runtime Nexus::OSWait Nexus::OSDiagnostic
+            PRIVATE
+                Nexus::Runtime
+                Nexus::OSWait
+                Nexus::OSDiagnostic
+                Nexus::CoreTime
+                Nexus::RequestObserver
         )
         target_link_options(
             "${probe}"

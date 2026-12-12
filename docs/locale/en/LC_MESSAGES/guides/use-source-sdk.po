@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: dc15bcedc3e6388d85d140445864c5cc3348106c9ae9c32472f549bfeb8b3e7b\n"
+"X-Nexus-Source-SHA256: c20353979bbcb26172ceeefdacf9725f2c67de4bded9f01488da09b6db0d3897\n"
 
 #: ../../../../../../docs/guides/use-source-sdk.md:8
 msgid "使用 Source SDK 与升级工程"
@@ -46,6 +46,18 @@ msgstr ""
 "conceal identity or interface mismatches. The package already contains "
 "selected dependencies; do not prepare source submodules or install tools "
 "inside the prefix."
+
+#: ../../../../docs/guides/use-source-sdk.md:30
+msgid "从应用目录运行主机工具"
+msgstr "Run the host tools from an application directory"
+
+#: ../../../../docs/guides/use-source-sdk.md:32
+msgid "使用 Python 3.11 或更高版本。把 `NEXUS_TOOL_WHEEL` 指向与所选 SDK 配套的本地 wheel。在应用虚拟环境中安装后，编辑器可以离线读取 schema。校验、检查和生成命令都显式选择 SDK。以下示例在包含 `assembly.toml` 的应用目录运行。"
+msgstr "Use Python 3.11 or later. Point `NEXUS_TOOL_WHEEL` to the local wheel that matches the selected SDK. Once installed in the application's virtual environment, it lets editors read schemas offline. Explicitly select the SDK for verification, checking and generation. Run this example from the application directory containing `assembly.toml`."
+
+#: ../../../../docs/guides/use-source-sdk.md:44
+msgid "工具在加载 SDK 引擎前检查格式和配套文件的摘要。版本号相同仍可能有不同的引擎字节。开发夹具需要显式指定 `--allow-development-fixture`，这不会改变其发行资格。"
+msgstr "The tool checks the format and digests of the paired files before loading the SDK engine. Engine bytes can differ even when version numbers match. Development fixtures require `--allow-development-fixture`. This option does not change their release eligibility."
 
 #: ../../../../../../docs/guides/use-source-sdk.md:30
 msgid "配置现有应用"

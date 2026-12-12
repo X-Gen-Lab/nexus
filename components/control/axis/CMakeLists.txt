@@ -8,7 +8,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_axis_control
-    PUBLIC Nexus::Core Nexus::Algorithms
+    PUBLIC Nexus::CoreTypes Nexus::Algorithms
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 if(NOT MSVC)

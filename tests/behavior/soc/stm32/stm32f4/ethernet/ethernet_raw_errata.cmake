@@ -1,9 +1,6 @@
 # D2 proposed initial real runtime RED against unchanged raw production.
 nexus_google_test(nexus_ethernet_raw_errata_test SOURCES "${nexus_google_root}/soc/stm32/stm32f4/ethernet/ethernet_raw_errata_test.cpp"
-    "${NEXUS_SOURCE_DIR}/io/private/dwmac/eth_mac.c"
-    LIBRARIES Nexus::IO Nexus::Arch
-    INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/dwmac" "${NEXUS_SOURCE_DIR}/io/private"
+    LIBRARIES nexus_ip_dwmac Nexus::IO Nexus::Arch
 )
 target_compile_options(
     nexus_ethernet_raw_errata_test
@@ -14,10 +11,7 @@ target_compile_options(
 foreach(eth_family stm32)
     set(eth_target "nexus_${eth_family}_ethernet_raw_errata_test")
     nexus_google_test(${eth_target} SOURCES "${nexus_google_root}/soc/stm32/stm32f4/ethernet/ethernet_raw_errata_test.cpp"
-        "${NEXUS_SOURCE_DIR}/io/private/dwmac/eth_mac.c"
-        LIBRARIES Nexus::IO Nexus::Arch
-        INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/dwmac" "${NEXUS_SOURCE_DIR}/io/private"
+        LIBRARIES nexus_ip_dwmac Nexus::IO Nexus::Arch
     )
     target_compile_options(
         ${eth_target}

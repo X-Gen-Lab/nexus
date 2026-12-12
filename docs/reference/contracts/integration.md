@@ -62,7 +62,7 @@ IRQ enum／number／handler。型号、封装、Flash、SRAM 域和 IRQ 表不�
 
 生产 SoC 包和可用模式由[支持参考](../platforms/support.md)维护。
 领域 binding、实例布局与实现相邻。系列内部共享实现留在所属包内。跨厂商层复用经
-核验的 IP 机制，例如 `io/private/dwc_otg_device/` 和 `io/private/dwmac/`。
+核验的 IP 机制，例如 `drivers/ip/dwc_otg_device/` 和 `drivers/ip/dwmac/`。
 各系列负责精确路由、时钟、IRQ 绑定和生命周期装配。
 Board／SoC 不放 Python 插件；声明式 package 由 `tools/configure/` 的通用
 DataProvider、领域政策、typed IR 与有限静态节点解析，不再加载家族 Python
@@ -201,8 +201,8 @@ restart 都不能提前撤销请求 borrow；仅 acquire-observed SETTLED 允许
 ## 12. 版本、路径、摘要与产物身份
 
 - SoC/Board/assembly/resolved 分别有明确 schema version；未知 version、未知字段或矛盾值拒绝，不静默忽略。确需扩展时使用受控 namespace，不能隐藏有效编译选项。
-- package 记录 API/contract version、精确依赖 revision 和来源；schema 兼容不等于硬件或行为兼容。
-- 相对路径以拥有该 manifest 的目录为基准。Board source 必须落在自己的 package 内；拒绝 `..`、symlink 逃逸和未声明 source。SDK 自身路径不能误用 consumer ancestor 的 Git 身份。
+- 包作者声明接口版本并按[包字段合同](package-bindings.md)引用依赖来源 ID。来源锁或 gitlink 固定实际修订或摘要。解析和打包记录绑定所选来源与精确身份。仅凭 schema 兼容不能推断硬件或行为兼容。
+- 相对路径按字段合同解析。未另行约定时以 manifest 所在目录为基准。Board 源码必须位于自己的包内。拒绝 `..`、符号链接逃逸和未声明的源码。SDK 自身路径不能误用消费者上层目录的 Git 身份。
 - 所有影响构建的输入均声明并 hash，包括 route 数据、Board hooks、layout、vendor import、代码依赖 lock、工具链和编译选项。hash 原始字节用于输入身份，规范化 resolved JSON 用于有效配置身份；算法和格式有版本。
 - 解析或构建过程中不偷偷联网更新依赖。目录内新增但未声明的有效 source 必须被拒绝或重新加入清单，不能绕过身份校验。
 - 外部产品身份与平台身份分开。平台提供料号/Board/config 等中性信息，不拥有产品名、SKU 或制造政策。

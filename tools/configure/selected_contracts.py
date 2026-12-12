@@ -10,8 +10,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
-from tools.configure.providers import for_selection
-from tools.configure.providers.common import CAN_FIXED_POLL_MODES, fail, mode_traits
+from tools.configure.providers.common import (
+    CAN_FIXED_POLL_MODES, context_provider, fail, mode_traits)
 
 
 ENDPOINT_DRIVERS = MappingProxyType({
@@ -233,10 +233,10 @@ def _format(item, provider, shape):
 def describe(item, endpoint=None, *, public_class=None):
     """Project a validated controller/child after its actual mode gate.
 
-    A synthetic ControllerIR can exercise individual projections in tests; it
-    does not establish a reviewed physical route or replace full resolution.
+    Synthetic controllers also require a selected context. They do not
+    establish a reviewed physical route or replace full resolution.
     """
-    provider = for_selection(item)
+    provider = context_provider(item)
     provider.mode_implementation(item.kind, item.mode, item.controller)
     shape = mode_traits(item.kind, item.mode)
     audio_policy = getattr(provider, "CAPTURE_AUDIO", None) if item.kind == "audio" else None
@@ -489,7 +489,7 @@ def _silicon_policy(result, item=None):
     if item is not None:
         if item not in result.controllers or item.provider != result.soc_family:
             fail("Selected silicon profile belongs to no ADC group owner")
-    provider = for_selection(result)
+    provider = result.selected_provider
     selected_policy = getattr(provider, "silicon_policy", None)
     policy = (selected_policy(result, item)
               if selected_policy is not None else None)

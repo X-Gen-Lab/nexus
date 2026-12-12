@@ -1,3 +1,4 @@
+include("${NEXUS_SOURCE_DIR}/drivers/ip/Engines.cmake")
 # One package-local build graph for the selected F1 assembly.
 # Author: Nexus Team
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")
@@ -37,11 +38,10 @@ nexus_stm32f1_official()
 
 add_library(nexus_soc_stm32f1 STATIC system/platform.c)
 # Keep retained fault file names relative to either source checkout or SDK.
-target_compile_options(
-    nexus_soc_stm32f1
-    PRIVATE
-        "$<$<COMPILE_LANG_AND_ID:C,GNU,Clang>:-fmacro-prefix-map=${NEXUS_SOURCE_DIR}/=>"
+set(f1_source_map
+    "$<$<COMPILE_LANG_AND_ID:C,GNU,Clang>:-fmacro-prefix-map=${NEXUS_SOURCE_DIR}/=>"
 )
+target_compile_options(nexus_soc_stm32f1 PRIVATE "${f1_source_map}")
 target_include_directories(
     nexus_soc_stm32f1
     PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${NEXUS_SOURCE_DIR}/io/private"
@@ -58,16 +58,47 @@ target_compile_definitions(
 target_link_libraries(
     nexus_soc_stm32f1
     PUBLIC nexus_io
-    PRIVATE Nexus::Arch Nexus::Core nexus_build_options nexus_owned_warnings
+    PRIVATE
+        Nexus::Arch
+        Nexus::CoreTime
+        Nexus::CoreFault
+        nexus_build_options
+        nexus_owned_warnings
 )
 nexus_use_cmsis_core(nexus_soc_stm32f1)
 if(NEXUS_OS_TIMEBASE_LOWPOWER)
-    target_sources(nexus_soc_stm32f1 PRIVATE system/timebase_lowpower.c)
-    target_include_directories(
-        nexus_soc_stm32f1
-        PRIVATE "${NEXUS_SOURCE_DIR}/os/freertos/private"
+    add_library(nx_stm32f1_lowpower_binding OBJECT system/timebase_lowpower.c)
+    target_compile_options(
+        nx_stm32f1_lowpower_binding
+        PRIVATE "${f1_source_map}"
     )
-    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::OSFreeRTOS)
+    target_link_libraries(
+        nx_stm32f1_lowpower_binding
+        PRIVATE
+            Nexus::Arch
+            Nexus::CoreTypes
+            nexus_build_options
+            nexus_owned_warnings
+    )
+    target_include_directories(
+        nx_stm32f1_lowpower_binding
+        PRIVATE "${CMAKE_CURRENT_LIST_DIR}"
+    )
+    target_include_directories(
+        nx_stm32f1_lowpower_binding
+        SYSTEM
+        PRIVATE "${f1_device}/Include"
+    )
+    nexus_use_cmsis_core(nx_stm32f1_lowpower_binding)
+    target_compile_definitions(
+        nx_stm32f1_lowpower_binding
+        PRIVATE ${NEXUS_VENDOR_DEVICE_DEFINE} NX_STM32F1_TIMEBASE_LOWPOWER=1
+    )
+    set_property(
+        TARGET nexus_soc_stm32f1
+        APPEND
+        PROPERTY NEXUS_TIMEBASE_BINDING nx_stm32f1_lowpower_binding
+    )
     target_compile_definitions(
         nexus_soc_stm32f1
         PRIVATE NX_STM32F1_TIMEBASE_LOWPOWER=1
@@ -307,6 +338,7 @@ add_subdirectory(drivers/i2c)
 add_subdirectory(drivers/spi)
 add_subdirectory(drivers/adc)
 add_subdirectory(drivers/exti)
+set(f1_power_source "")
 if("stop-wake" IN_LIST f1_exti)
     if(
         NOT NEXUS_EXACT_PART STREQUAL "STM32F103RBT6"
@@ -314,17 +346,8 @@ if("stop-wake" IN_LIST f1_exti)
     )
         message(FATAL_ERROR "STOP wake requires exact F103RB baremetal")
     endif()
-    target_sources(nexus_soc_stm32f1 PRIVATE system/stop.c)
-    target_compile_definitions(
-        nexus_soc_stm32f1
-        PRIVATE NX_STM32F1_STOP_OWNER=1
-    )
-    target_include_directories(
-        nexus_soc_stm32f1
-        PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include"
-        PRIVATE "${NEXUS_CONFIG_DIR}"
-    )
-    target_link_libraries(nexus_soc_stm32f1 PUBLIC Nexus::ClockDomain)
+    set(f1_power_source system/stop.c)
+    set(f1_power_owner NX_STM32F1_STOP_OWNER=1)
 endif()
 if("standby_wakeup=pa0-wkup" IN_LIST NEXUS_SELECTED_BOARD_HARDWARE)
     if(
@@ -339,17 +362,47 @@ if("standby_wakeup=pa0-wkup" IN_LIST NEXUS_SELECTED_BOARD_HARDWARE)
             "Standby requires exact F103RB HSI8 baremetal and exclusive PA0"
         )
     endif()
-    target_sources(nexus_soc_stm32f1 PRIVATE system/standby.c)
-    target_compile_definitions(
-        nexus_soc_stm32f1
-        PRIVATE NX_STM32F1_STANDBY_OWNER=1
-    )
+    set(f1_power_source system/standby.c)
+    set(f1_power_owner NX_STM32F1_STANDBY_OWNER=1)
+endif()
+if(f1_power_source)
+    add_library(nexus_stm32f1_power OBJECT "${f1_power_source}")
+    target_compile_definitions(nexus_soc_stm32f1 PRIVATE "${f1_power_owner}")
+    # TIM2 and the wake source stay with the provider. The calling side
+    # receives the generated lifecycle declarations only at composition.
     target_include_directories(
         nexus_soc_stm32f1
         PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include"
-        PRIVATE "${NEXUS_CONFIG_DIR}"
     )
     target_link_libraries(nexus_soc_stm32f1 PUBLIC Nexus::ClockDomain)
+    target_compile_options(nexus_stm32f1_power PRIVATE "${f1_source_map}")
+    target_compile_definitions(
+        nexus_stm32f1_power
+        PRIVATE ${NEXUS_VENDOR_DEVICE_DEFINE} "${f1_power_owner}"
+    )
+    target_include_directories(
+        nexus_stm32f1_power
+        PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${NEXUS_SOURCE_DIR}/io/private"
+    )
+    target_include_directories(
+        nexus_stm32f1_power
+        SYSTEM
+        PRIVATE "${f1_device}/Include" "${f1_hal}/Inc"
+    )
+    nexus_use_cmsis_core(nexus_stm32f1_power)
+    target_link_libraries(
+        nexus_stm32f1_power
+        PRIVATE
+            nexus_soc_stm32f1
+            Nexus::Arch
+            nexus_build_options
+            nexus_owned_warnings
+    )
+    set_property(
+        TARGET nexus_soc_stm32f1
+        APPEND
+        PROPERTY NEXUS_POWER_BINDING nexus_stm32f1_power
+    )
 endif()
 add_subdirectory(drivers/pwm)
 add_subdirectory(drivers/encoder)
@@ -442,9 +495,9 @@ target_compile_definitions(
     INTERFACE ${NEXUS_VENDOR_DEVICE_DEFINE}
 )
 if(f1_eth OR f1_eth_frames)
-    target_include_directories(
+    target_link_libraries(
         nexus_stm32f1_startup_usage
-        INTERFACE "${NEXUS_SOURCE_DIR}/io/private/dwmac"
+        INTERFACE nexus_ip_dwmac_headers
     )
 endif()
 if(f1_eth_frames)
@@ -476,11 +529,9 @@ elseif("dma-read-messages" IN_LIST f1_i2c)
     )
 endif()
 if("classic-irq" IN_LIST f1_can OR f1_can_filters)
-    target_include_directories(
+    target_link_libraries(
         nexus_stm32f1_startup_usage
-        INTERFACE
-            "${NEXUS_SOURCE_DIR}/io/private/bxcan"
-            "${NEXUS_SOURCE_DIR}/io/private"
+        INTERFACE nexus_ip_bxcan_headers
     )
 endif()
 if(f1_can_filters)
@@ -490,9 +541,9 @@ if(f1_can_filters)
     )
 endif()
 if("device-fs" IN_LIST f1_usb)
-    target_include_directories(
+    target_link_libraries(
         nexus_stm32f1_startup_usage
-        INTERFACE "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device"
+        INTERFACE nexus_ip_dwc_otg_device_headers
     )
 endif()
 nexus_use_cmsis_core(nexus_stm32f1_startup_usage)

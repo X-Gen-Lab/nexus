@@ -16,11 +16,10 @@ from tools.evidence.common import (
     verify_file_identity,
 )
 from tools.evidence.identity import canonical_digest, resolved_identity
-from tools.hil.acquire import (
-    acquisition_plan, execute_acquisition, replay_capture,
-)
-from tools.hil.admit import admit, require
-from tools.hil.measure import _freshness
+from tools.hil.acquire import execute_acquisition
+from tools.hil.capture import acquisition_plan, replay_capture
+from tools.hil.records import check_freshness, require
+from tools.hil.station import admit
 from tools.hil.prepare import preparation_plan as fixture_plan
 
 
@@ -432,7 +431,7 @@ def validate_record(raw, admission, *, now=None):
             raw["kind"] == "physical_soc_hil", "physical schema-1 SoC record required")
     from datetime import datetime, timezone
     now = now or datetime.now(timezone.utc)
-    _freshness(raw, 86400, now)
+    check_freshness(raw, 86400, now)
     fixture, resolved = _admission(admission)
     for key in ("station_id", "board", "part", "chip_uid"):
         require(raw[key] == admission[key], "SoC physical identity mismatch: " + key)

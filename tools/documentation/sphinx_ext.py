@@ -16,6 +16,8 @@ import subprocess
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
+from tools.documentation.page_sources import metadata
+
 LANGUAGES = ('en', 'zh_CN')
 _SOURCE_URL = 'https://github.com/X-Gen-Lab/nexus/blob'
 _LINK = re.compile(r'(?<!!)\[([^\]]+)\]\(([^\s)]+)\)')
@@ -39,7 +41,6 @@ def available_languages(requested: str, declaration: str | None = None) -> tuple
 
 def source_language(source: str) -> str:
     """Read the explicit canonical language, never infer it from prose."""
-    from tools.documentation.check import metadata
     return metadata(source)['source_language']
 
 
@@ -451,7 +452,6 @@ def wrap_html_tables(app, doctree, docname: str) -> None:
 def search_page_type(source: str, docname: str) -> str:
     """Use the explicit authored role, independent of directory names."""
     del docname
-    from tools.documentation.check import metadata
     return metadata(source)['type']
 
 

@@ -39,6 +39,16 @@ class GeneratorScopeTests(unittest.TestCase):
         self.assertFalse(any(name.startswith("tools/configure/stm32f4/")
                              for name in names))
 
+    def test_platform_and_runtime_seal_the_sdk_verifiers_without_ci(self):
+        required = {"tools/nexus_tooling/__init__.py",
+                    "tools/nexus_tooling/vendor_source.py",
+                    "tools/nexus_tooling/vendor_import_identity.py"}
+        for mode in ("platform", "runtime"):
+            with self.subTest(mode=mode):
+                paths, _ = dependencies.snapshot(mode=mode, sdk=True)
+                self.assertFalse(required - paths.keys())
+                self.assertFalse(any(path.startswith("scripts/ci/") for path in paths))
+
     def test_import_verifier_is_reloaded_and_failure_withdraws_the_bundle(self):
         source = configure.ROOT
         archive = source / "boards/gd32f403z_eval/assemblies/com0.toml"
@@ -48,14 +58,14 @@ class GeneratorScopeTests(unittest.TestCase):
             mirror = self.generator_mirror(root)
             with patch.object(dependencies, "ROOT", mirror):
                 configure.configure(archive, output)
-                script = mirror / "scripts/ci/verify_vendor_source.py"
+                script = mirror / "tools/nexus_tooling/vendor_source.py"
                 script.write_text(script.read_text() + '\nraise ValueError("revised verifier")\n')
                 with self.assertRaisesRegex(ValueError, "revised verifier"):
                     configure.configure(archive, output)
                 self.assertFalse(output.exists())
 
     def test_import_verification_is_bound_only_for_the_selected_source(self):
-        verifier = "scripts/ci/verify_vendor_source.py"
+        verifier = "tools/nexus_tooling/vendor_source.py"
         source = configure.ROOT
         archive = source / "boards/gd32f403z_eval/assemblies/com0.toml"
         git = source / "tools/configure/assemblies/qiming-baremetal-empty.toml"

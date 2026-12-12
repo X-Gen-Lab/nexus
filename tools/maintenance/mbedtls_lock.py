@@ -221,7 +221,7 @@ def verify(source, lock_path=LOCK, *, development=False, source_sdk=False,
                                  *map(str, identities)]}
 
 
-def main(argv=None):
+def main(argv=None, *, verify_sdk):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--lock", type=Path, default=LOCK)
@@ -235,9 +235,7 @@ def main(argv=None):
         manifest = args.lock.absolute().parents[1] / ".nexus-source-sdk.json"
         if args.source_sdk:
             before = snapshot(manifest)[1]
-            sys.path.insert(0, str(manifest.parent / "cmake/package"))
-            import package_source_sdk
-            records = package_source_sdk.verify(manifest.parent)["dependencies"]
+            records = verify_sdk(manifest.parent)["dependencies"]
         result = verify(args.source, args.lock, development=args.development,
                         source_sdk=args.source_sdk, dependency_records=records)
         if before is not None and snapshot(manifest)[1] != before:
@@ -251,4 +249,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from tools.configure.sdk import verify_sdk_package
+    raise SystemExit(main(verify_sdk=verify_sdk_package))

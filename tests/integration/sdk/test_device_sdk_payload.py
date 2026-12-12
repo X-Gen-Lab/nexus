@@ -41,11 +41,14 @@ class DeviceSDKPayloadTests(unittest.TestCase):
         required.update("soc/stm32/common/" + name for name in (
             "bxcan/cmsis_layout.h",
             "i2c_v1_async/i2c_v1_async.c", "i2c_v1_async/i2c_v1_async.h"))
-        required.update("io/private/dwc_otg_device/" + name for name in (
+        required.update("drivers/ip/dwc_otg_device/" + name for name in (
             "usb_device_controller.c", "usb_device_controller.h"))
-        required.update("io/private/dwmac/" + name for name in (
+        required.update("drivers/ip/dwmac/" + name for name in (
             "eth_mac.c", "eth_mac.h", "eth_clock.h", "eth_frames_mac.c", "eth_frames_mac.h"))
-        required.update("io/private/bxcan/" + name for name in (
+        required.add("drivers/ip/Engines.cmake")
+        required.update("drivers/ip/timer/timer_capture/" + name for name in (
+            "controller.h", "timer_capture_impl.h"))
+        required.update("drivers/ip/bxcan/" + name for name in (
             "can_controller.c", "can_controller.h", "cortex_m_port.h"))
         self.assertLessEqual(required, set(sdk.REQUIRED_FILES))
         self.assertTrue(all(sdk.selected(name) for name in required))
