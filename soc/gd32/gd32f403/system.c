@@ -18,6 +18,8 @@
 #include "nexus/core/time.h"
 #include "nexus/io/watchdog.h"
 
+#include "../common/timebase/timer1.h"
+
 #ifdef NX_GD403_PLL168
 #define TIMER_HZ NX_GD403_PLL168_HZ
 #else
@@ -92,18 +94,14 @@ bool nx_gd403_system_ready(void) {
 #else
     const bool clock_ready = s_live && reset_clock();
 #endif
-    return clock_ready && (RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U &&
-           (TIMER_CTL0(TIMER1) & TIMER_CTL0_CEN) != 0U &&
-           (TIMER_DMAINTEN(TIMER1) & TIMER_DMAINTEN_UPIE) != 0U &&
-           TIMER_PSC(TIMER1) == TIMER_PRESCALER &&
-           TIMER_CAR(TIMER1) == UINT16_MAX && NVIC_GetEnableIRQ(TIMER1_IRQn);
+    return clock_ready && nx_gd_timer1_ready(TIMER_PRESCALER, UINT16_MAX);
 }
 
 #ifndef NX_GD403_UART_SELECTED
 nx_result_t nx_gd403_resources_acquire(void) {
-#ifdef NX_GD403_GPIO_PORT_MASK
     if (!nx_gd403_system_ready())
         return NX_ERROR_STATE;
+#ifdef NX_GD403_GPIO_PORT_MASK
     return nx_gd403_gpio_banks_acquire();
 #else
     return NX_SUCCESS;
@@ -247,7 +245,7 @@ nx_platform_start_result_t nx_gd403_system_start(void) {
         timer_enable(TIMER1);
         nx_arch_dsb();
         nx_arch_isb();
-        if (!nx_gd403_system_ready() || NVIC_GetPriority(TIMER1_IRQn) != 0U) {
+        if (!nx_gd403_system_ready()) {
             result.primary = NX_ERROR_IO;
         }
     }
@@ -259,43 +257,23 @@ nx_platform_start_result_t nx_gd403_system_start(void) {
 }
 
 void nx_gd403_flash_account_wraps(uint32_t count) {
-    const uint64_t elapsed = WRAP_US * count;
-    if (s_epoch > UINT64_MAX - elapsed) {
-        s_live = false;
-    } else {
-        s_epoch += elapsed;
-    }
+    s_epoch = nx_gd_timer1_extend(&s_live, s_epoch, WRAP_US * count);
+}
+
+_Noreturn void nx_gd403_flash_time_lost(void) {
+    nx_gd_timer1_park(&s_live, NX_ERROR_IO);
 }
 
 void TIMER1_IRQHandler(void) {
-    if (s_live &&
-        timer_interrupt_flag_get(TIMER1, TIMER_INT_FLAG_UP) != RESET) {
-        timer_interrupt_flag_clear(TIMER1, TIMER_INT_FLAG_UP);
-        if ((TIMER_INTF(TIMER1) & TIMER_INTF_UPIF) != 0U ||
-            s_epoch > UINT64_MAX - WRAP_US) {
-            s_live = false;
-            timer_interrupt_disable(TIMER1, TIMER_INT_UP);
-            NVIC_DisableIRQ(TIMER1_IRQn);
-        } else {
-            s_epoch += WRAP_US;
-        }
-    }
-    nx_arch_dsb();
+    nx_gd_timer1_interrupt(&s_live, &s_epoch, WRAP_US);
 }
 
 nx_time_us_t nx_time_now_us(void) {
-    nx_arch_irq_state_t saved = nx_arch_irq_save();
-    uint64_t now = UINT64_MAX;
-    if (nx_gd403_system_ready()) {
-        uint64_t base = s_epoch;
-        uint32_t count = timer_counter_read(TIMER1);
-        if ((TIMER_INTF(TIMER1) & TIMER_INTF_UPIF) == 0U) {
-            now = base + count;
-        } else if (base <= UINT64_MAX - WRAP_US) {
-            /* Re-read after observing overflow to avoid mixing two epochs. */
-            now = base + WRAP_US + timer_counter_read(TIMER1);
-        }
-    }
+    const nx_arch_irq_state_t saved = nx_arch_irq_save();
+    const nx_time_us_t now =
+        nx_gd403_system_ready()
+            ? nx_gd_timer1_snapshot(&s_live, s_epoch, WRAP_US)
+            : (system_held() ? NX_DEADLINE_NEVER : 0U);
     nx_arch_irq_restore(saved);
     return now;
 }

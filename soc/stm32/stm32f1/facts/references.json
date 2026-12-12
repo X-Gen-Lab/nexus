@@ -1766,7 +1766,8 @@
             "handling": "Only I2S2 master modes are admitted; no slave DMA path is present.",
             "implementation": [
               "soc/stm32/stm32f1/facts/controllers.json",
-              "soc/stm32/stm32f1/drivers/audio/i2s2.c"
+              "soc/stm32/stm32f1/drivers/audio/i2s_tx.c",
+              "soc/stm32/stm32f1/drivers/audio/i2s2_rx.c"
             ],
             "regressions": [
               "tools/configure/tests/resources/peripherals/test_system_clock_i2s.py"
@@ -1794,10 +1795,12 @@
             "condition": "In slave mode starting at the wrong WS level can prevent proper synchronisation.",
             "handling": "SPI2 is owned exclusively by the selected I2S master mode.",
             "implementation": [
-              "soc/stm32/stm32f1/drivers/audio/i2s2.c"
+              "soc/stm32/stm32f1/drivers/audio/i2s_tx.c",
+              "soc/stm32/stm32f1/drivers/audio/i2s2_rx.c"
             ],
             "regressions": [
-              "tests/behavior/soc/stm32/stm32f1/i2s2/i2s2_test.cpp"
+              "tests/behavior/soc/stm32/stm32f1/i2s2/i2s2_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/i2s2_rx/i2s2_rx_test.cpp"
             ]
           },
           {
@@ -1808,10 +1811,12 @@
             "condition": "A slave cannot detect loss of alignment after an unexpected edge.",
             "handling": "The selected master owns CK and WS and does not depend on external slave synchronization.",
             "implementation": [
-              "soc/stm32/stm32f1/drivers/audio/i2s2.c"
+              "soc/stm32/stm32f1/drivers/audio/i2s_tx.c",
+              "soc/stm32/stm32f1/drivers/audio/i2s2_rx.c"
             ],
             "regressions": [
-              "tests/behavior/soc/stm32/stm32f1/i2s2/i2s2_test.cpp"
+              "tests/behavior/soc/stm32/stm32f1/i2s2/i2s2_test.cpp",
+              "tests/behavior/soc/stm32/stm32f1/i2s2_rx/i2s2_rx_test.cpp"
             ]
           },
           {

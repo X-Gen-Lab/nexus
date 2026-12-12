@@ -1,5 +1,5 @@
 """Static faces and common lifecycle order; SoC modules emit hardware wiring."""
-from tools.configure.providers import for_selection
+from tools.configure.providers import controller_constructions
 from tools.configure.ir import ConfigurationIR
 from tools.configure.generation.factory import (interface_type, public_include,
                                      controller_class, controller_ordinals)
@@ -140,12 +140,14 @@ def _controller_dispatch(initialize, admission, ordinals, retained, stop):
     return source + ["    default: return NX_ERROR_INVALID;", "    }", "}"]
 
 
-def emit(result):
+def emit(result, *, constructions=None):
     if not isinstance(result, ConfigurationIR):
         raise TypeError("Bindings emission requires ConfigurationIR")
-    provider = for_selection(result)
+    provider = result.selected_provider
     if result.runtime_power is not None:
         fail("Selected provider has no maintained runtime power lifecycle")
+    if constructions is None:
+        constructions = controller_constructions(result)
     selections = result.controllers
     context_guard = "nx_arch_in_isr() || nx_arch_irq_is_masked()"
     if not provider.MODEL:
@@ -176,6 +178,11 @@ def emit(result):
                ' * Unprovable cold rollback may mask IRQs and enter the platform',
                ' * fault observer, then park; it never returns an ownerless error.',
                ' */', 'nx_platform_start_result_t nx_platform_start(void);',
+               r'/** \brief Check lifecycle admission before new application work.',
+               ' * Serialize with start/stop/suspend/resume. This reads the last',
+               ' * completed transition and does not poll hardware or lock ports.',
+               ' * Keep drain and recovery service available while false.',
+               ' */', 'bool nx_platform_ready(void);',
                '/** \\brief Stop after direct writers/IRQ consumers quiesce.',
                ' * \\return SUCCESS after drain and release. BUSY or IO retains',
                ' * incomplete leases; preserve all contexts and retry cleanup.',
@@ -291,10 +298,8 @@ def emit(result):
                 physical_constructed.add(physical)
             source.extend(pwm_shared.face(item, owner))
             continue
-        construction = provider.constructor(item, result, result.board_bindings,
-                                            result.routes, result.devices)
         construction = coupled_assembly.construction(
-            construction, item, result.power_stage_domains)
+            constructions[item.id], item, result.power_stage_domains)
         pre_c_effects |= construction.pre_c_effects
         initial = (" = " + construction.initial_state.render()
                    if construction.initial_state is not None else "")
@@ -386,6 +391,9 @@ def emit(result):
                f'    .permanent_effects = {str(pre_c_effects).lower()},',
                f'    .suspend = {suspend_hook}, .resume = {resume_hook},',
                '    .resources_resume = nx_platform_resources_resume', '};',
+               r'/** \brief Observe the same serialized coordinator as startup. */',
+               'bool nx_platform_ready(void) {',
+               '    return nx_platform_lifecycle_ready(&s_nx_platform_lifecycle);', '}',
                r'/** \brief Start the static platform through its C coordinator. */',
                'nx_platform_start_result_t nx_platform_start(void) {',
                '    return nx_platform_lifecycle_start_local(',

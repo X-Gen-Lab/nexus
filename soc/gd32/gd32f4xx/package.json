@@ -376,7 +376,8 @@
       "exti",
       "spi_quad",
       "wwdgt",
-      "spi_words"
+      "spi_words",
+      "timebase"
     ]
   },
   "binding_files": [

@@ -26,6 +26,10 @@ nx_stm32f1_platform_system_start(const nx_stm32f1_platform_config_t* config);
 nx_result_t
 nx_stm32f1_platform_no_resources(const nx_stm32f1_platform_config_t* config);
 
+/** \brief Confirm the restored clock and TIM2 before any controller resumes. */
+nx_result_t nx_stm32f1_platform_resources_resume(
+    const nx_stm32f1_platform_config_t* config);
+
 /** \brief Cold Thread withdrawal, retriable until all effects are released. */
 nx_result_t
 nx_stm32f1_platform_system_release(const nx_stm32f1_platform_config_t* config,

@@ -37,11 +37,16 @@ nx_platform_plan_valid_local(const nx_platform_lifecycle_plan_t* plan) {
 static inline uint32_t
 nx_platform_retained_effects_local(const nx_platform_lifecycle_plan_t* plan,
                                    const nx_platform_lifecycle_state_t* state) {
-    return plan->permanent_effects ||
-                   (state != NULL && (state->started || state->bound != NULL ||
-                                      state->initialized != 0U))
+    return plan->permanent_effects || (state != NULL && state->bound != NULL)
                ? 1U
                : 0U;
+}
+
+/** \brief An empty controller prefix may still own a live or failed System. */
+static inline bool
+nx_platform_off_local(const nx_platform_lifecycle_state_t* state) {
+    return state->stage == NX_PLATFORM_OFF && state->bound == NULL &&
+           state->initialized == 0U;
 }
 
 /** \brief Reset only the supplied call-scoped observation. */
@@ -70,24 +75,64 @@ nx_platform_diagnostic_phase_local(nx_platform_diagnostic_t* diagnostic,
     }
 }
 
-/** \brief Withdraw the remaining prefix, then dedicated resources and system.
+/** \brief Only the matching operation may retry an incomplete withdrawal. */
+static inline bool
+nx_platform_can_drain_local(const nx_platform_lifecycle_plan_t* plan,
+                            const nx_platform_lifecycle_state_t* state,
+                            const void* identity,
+                            nx_platform_lifecycle_stage_t target) {
+    if (state->stage == NX_PLATFORM_OFF) {
+        return target == NX_PLATFORM_STOPPING && nx_platform_off_local(state);
+    }
+    if (state->bound != identity ||
+        state->initialized > plan->controller_count) {
+        return false;
+    }
+    switch (state->stage) {
+        case NX_PLATFORM_RUNNING:
+            return state->initialized == plan->controller_count;
+        case NX_PLATFORM_STOPPING:
+        case NX_PLATFORM_SUSPENDING:
+            return state->stage == target;
+        case NX_PLATFORM_SUSPENDED:
+            return target == NX_PLATFORM_SUSPENDING && state->initialized == 0U;
+        default:
+            return false;
+    }
+}
+
+/** \brief Withdraw the exact prefix, then resources and optionally System.
+ * \note Rollback starts from a failed acquisition. Its retry obligation must
+ *       survive even a refused cleanup context. An explicit context refusal
+ *       precedes all withdrawal effects and leaves the old stage intact.
  */
-NX_PLATFORM_ENTRY nx_result_t nx_platform_stop_body_local(
+NX_PLATFORM_ENTRY nx_result_t nx_platform_drain_local(
     const nx_platform_lifecycle_plan_t* plan,
     nx_platform_lifecycle_state_t* state, nx_platform_diagnostic_t* diagnostic,
-    bool cleanup) {
+    nx_platform_lifecycle_stage_t target, bool cleanup) {
+    const bool suspend = target == NX_PLATFORM_SUSPENDING;
+    if (cleanup) {
+        state->stage = target;
+    }
     nx_platform_diagnostic_phase_local(diagnostic, cleanup,
                                        NX_PLATFORM_PHASE_CONTEXT, SIZE_MAX);
     nx_result_t result = plan->context_check();
     if (result != NX_SUCCESS) {
         return result;
     }
+    if (state->stage == NX_PLATFORM_SUSPENDED) {
+        return NX_SUCCESS;
+    }
+    if (state->bound != NULL) {
+        state->stage = target;
+    }
     while (state->initialized != 0U) {
-        size_t index = state->initialized - 1U;
+        const size_t index = state->initialized - 1U;
         nx_platform_diagnostic_phase_local(diagnostic, cleanup,
                                            NX_PLATFORM_PHASE_CONTROLLER,
                                            plan->ordinals[index]);
-        result = plan->release(index);
+        result = suspend && plan->suspend != NULL ? plan->suspend(index)
+                                                  : plan->release(index);
         if (result != NX_SUCCESS) {
             return result;
         }
@@ -99,44 +144,30 @@ NX_PLATFORM_ENTRY nx_result_t nx_platform_stop_body_local(
     if (result != NX_SUCCESS) {
         return result;
     }
-    nx_platform_diagnostic_phase_local(diagnostic, cleanup,
-                                       NX_PLATFORM_PHASE_SYSTEM, SIZE_MAX);
-    result = plan->system_release(state->started);
-    if (result != NX_SUCCESS) {
-        return result;
+    if (suspend) {
+        state->stage = NX_PLATFORM_SUSPENDED;
+    } else {
+        nx_platform_diagnostic_phase_local(diagnostic, cleanup,
+                                           NX_PLATFORM_PHASE_SYSTEM, SIZE_MAX);
+        result = plan->system_release(state->bound != NULL);
+        if (result != NX_SUCCESS) {
+            return result;
+        }
+        state->bound = NULL;
+        state->stage = NX_PLATFORM_OFF;
     }
-    state->started = false;
-    state->bound = NULL;
-    state->suspend_phase = NX_PLATFORM_RUNNING;
     nx_platform_diagnostic_phase_local(diagnostic, cleanup,
                                        NX_PLATFORM_PHASE_NONE, SIZE_MAX);
     return NX_SUCCESS;
 }
 
-/** \brief Rollback preserves the original startup result and its metadata. */
-NX_PLATFORM_ENTRY nx_platform_start_result_t nx_platform_rollback_local(
-    const nx_platform_lifecycle_plan_t* plan,
-    nx_platform_lifecycle_state_t* state, nx_platform_diagnostic_t* diagnostic,
-    nx_result_t primary) {
-    nx_result_t cleanup =
-        nx_platform_stop_body_local(plan, state, diagnostic, true);
-    return (nx_platform_start_result_t){primary, cleanup,
-                                        cleanup == NX_SUCCESS ? 0U : 1U};
-}
-
-/** \brief All admission precedes system acquisition and controller writes. */
-NX_PLATFORM_ENTRY nx_platform_start_result_t nx_platform_start_body_local(
+/** \brief All cold admission precedes System acquisition and owner writes. */
+NX_PLATFORM_ENTRY nx_platform_start_result_t nx_platform_start_system_local(
     const nx_platform_lifecycle_plan_t* plan,
     nx_platform_lifecycle_state_t* state, nx_platform_diagnostic_t* diagnostic,
     const void* identity) {
     nx_platform_start_result_t result = {NX_SUCCESS, NX_SUCCESS, 0U};
-    nx_platform_diagnostic_phase_local(diagnostic, false,
-                                       NX_PLATFORM_PHASE_CONTEXT, SIZE_MAX);
-    result.primary = plan->context_check();
-    if (result.primary != NX_SUCCESS) {
-        return result;
-    }
-    if (state->started || state->initialized != 0U || state->bound != NULL) {
+    if (!nx_platform_off_local(state)) {
         result.primary = NX_ERROR_STATE;
         return result;
     }
@@ -149,50 +180,94 @@ NX_PLATFORM_ENTRY nx_platform_start_result_t nx_platform_start_body_local(
             return result;
         }
     }
+    state->stage = NX_PLATFORM_STARTING;
     nx_platform_diagnostic_phase_local(diagnostic, false,
                                        NX_PLATFORM_PHASE_SYSTEM, SIZE_MAX);
     result = plan->system_start();
-    if (result.primary != NX_SUCCESS) {
-        state->started = result.remaining_effects != 0U;
-        state->bound = state->started ? identity : NULL;
-        if (result.cleanup != NX_SUCCESS) {
-            nx_platform_diagnostic_phase_local(
-                diagnostic, true, NX_PLATFORM_PHASE_SYSTEM, SIZE_MAX);
+    if (result.cleanup != NX_SUCCESS) {
+        nx_platform_diagnostic_phase_local(diagnostic, true,
+                                           NX_PLATFORM_PHASE_SYSTEM, SIZE_MAX);
+        if (result.primary == NX_SUCCESS) {
+            result.primary = NX_ERROR_STATE;
         }
-        return result;
     }
-    state->started = true;
-    state->bound = identity;
-    nx_platform_diagnostic_phase_local(diagnostic, false,
-                                       NX_PLATFORM_PHASE_RESOURCES, SIZE_MAX);
-    result.primary = plan->resources_acquire();
-    if (result.primary != NX_SUCCESS) {
-        return nx_platform_rollback_local(plan, state, diagnostic,
-                                          result.primary);
-    }
-    for (size_t index = 0U; index < plan->controller_count; ++index) {
-        nx_platform_diagnostic_phase_local(diagnostic, false,
-                                           NX_PLATFORM_PHASE_CONTROLLER,
-                                           plan->ordinals[index]);
-        nx_lifecycle_acquisition_t acquired = plan->acquire(index);
-        if (acquired.result != NX_SUCCESS) {
-            if (acquired.retained) {
-                ++state->initialized;
-            }
-            return nx_platform_rollback_local(plan, state, diagnostic,
-                                              acquired.result);
-        }
-        ++state->initialized;
+    if (result.primary == NX_SUCCESS) {
+        state->bound = identity;
+    } else if (result.remaining_effects != 0U || result.cleanup != NX_SUCCESS) {
+        state->bound = identity;
+        state->stage = NX_PLATFORM_STOPPING;
+    } else {
+        state->stage = NX_PLATFORM_OFF;
     }
     return result;
 }
 
-NX_PLATFORM_ENTRY nx_platform_start_result_t nx_platform_lifecycle_start_local(
+/** \brief Commit RUNNING only after all resources and controllers succeed. */
+NX_PLATFORM_ENTRY nx_platform_start_result_t nx_platform_build_local(
     const nx_platform_lifecycle_plan_t* plan,
     nx_platform_lifecycle_state_t* state, nx_platform_diagnostic_t* diagnostic,
-    const void* identity) {
+    const void* identity, bool resume) {
+    nx_platform_start_result_t result = {NX_SUCCESS, NX_SUCCESS, 0U};
+    if (resume &&
+        (state->bound != identity || state->stage != NX_PLATFORM_SUSPENDED ||
+         state->initialized != 0U)) {
+        result.primary = NX_ERROR_STATE;
+        return result;
+    }
+    nx_platform_diagnostic_phase_local(diagnostic, false,
+                                       NX_PLATFORM_PHASE_CONTEXT, SIZE_MAX);
+    result.primary = plan->context_check();
+    if (result.primary != NX_SUCCESS) {
+        return result;
+    }
+    if (resume) {
+        state->stage = NX_PLATFORM_RESUMING;
+    } else {
+        result =
+            nx_platform_start_system_local(plan, state, diagnostic, identity);
+        if (result.primary != NX_SUCCESS) {
+            return result;
+        }
+    }
+    nx_platform_diagnostic_phase_local(diagnostic, false,
+                                       NX_PLATFORM_PHASE_RESOURCES, SIZE_MAX);
+    result.primary = resume && plan->resources_resume != NULL
+                         ? plan->resources_resume()
+                         : plan->resources_acquire();
+    for (size_t index = 0U;
+         result.primary == NX_SUCCESS && index < plan->controller_count;
+         ++index) {
+        nx_platform_diagnostic_phase_local(diagnostic, false,
+                                           NX_PLATFORM_PHASE_CONTROLLER,
+                                           plan->ordinals[index]);
+        const nx_lifecycle_acquisition_t acquired =
+            resume && plan->resume != NULL ? plan->resume(index)
+                                           : plan->acquire(index);
+        result.primary = acquired.result;
+        if (acquired.result == NX_SUCCESS || acquired.retained) {
+            ++state->initialized;
+        }
+    }
+    if (result.primary == NX_SUCCESS) {
+        state->stage = NX_PLATFORM_RUNNING;
+    } else {
+        result.cleanup = nx_platform_drain_local(
+            plan, state, diagnostic,
+            resume ? NX_PLATFORM_SUSPENDING : NX_PLATFORM_STOPPING, true);
+        result.remaining_effects =
+            nx_platform_retained_effects_local(plan, state);
+    }
+    return result;
+}
+
+/** \brief Serialize acquisition callbacks and report retained responsibility.
+ */
+NX_PLATFORM_ENTRY nx_platform_start_result_t nx_platform_enter_local(
+    const nx_platform_lifecycle_plan_t* plan,
+    nx_platform_lifecycle_state_t* state, nx_platform_diagnostic_t* diagnostic,
+    const void* identity, bool resume) {
     nx_platform_start_result_t result = {NX_ERROR_INVALID, NX_SUCCESS, 0U};
-    bool valid = nx_platform_plan_valid_local(plan) && identity != NULL;
+    const bool valid = nx_platform_plan_valid_local(plan) && identity != NULL;
     if (state != NULL && state->operating) {
         result.primary = NX_ERROR_BUSY;
         result.remaining_effects =
@@ -209,7 +284,7 @@ NX_PLATFORM_ENTRY nx_platform_start_result_t nx_platform_lifecycle_start_local(
         return result;
     }
     state->operating = true;
-    result = nx_platform_start_body_local(plan, state, diagnostic, identity);
+    result = nx_platform_build_local(plan, state, diagnostic, identity, resume);
     state->operating = false;
     if (result.primary == NX_SUCCESS) {
         nx_platform_diagnostic_reset_local(diagnostic);
@@ -225,10 +300,11 @@ NX_PLATFORM_ENTRY nx_platform_start_result_t nx_platform_lifecycle_start_local(
     return result;
 }
 
-NX_PLATFORM_ENTRY nx_result_t nx_platform_lifecycle_stop_local(
+/** \brief Check withdrawal admission before any owner callback. */
+NX_PLATFORM_ENTRY nx_result_t nx_platform_leave_local(
     const nx_platform_lifecycle_plan_t* plan,
     nx_platform_lifecycle_state_t* state, nx_platform_diagnostic_t* diagnostic,
-    const void* identity) {
+    const void* identity, nx_platform_lifecycle_stage_t target) {
     if (state != NULL && state->operating) {
         return NX_ERROR_BUSY;
     }
@@ -237,151 +313,47 @@ NX_PLATFORM_ENTRY nx_result_t nx_platform_lifecycle_stop_local(
         !nx_platform_plan_valid_local(plan)) {
         return NX_ERROR_INVALID;
     }
-    if ((state->bound != NULL && state->bound != identity) ||
-        state->initialized > plan->controller_count ||
-        state->suspend_phase != NX_PLATFORM_RUNNING) {
+    if (!nx_platform_can_drain_local(plan, state, identity, target)) {
         return NX_ERROR_STATE;
     }
     state->operating = true;
-    nx_result_t result =
-        nx_platform_stop_body_local(plan, state, diagnostic, false);
+    const nx_result_t result =
+        nx_platform_drain_local(plan, state, diagnostic, target, false);
     state->operating = false;
+    if (result == NX_SUCCESS) {
+        nx_platform_diagnostic_reset_local(diagnostic);
+    }
     return result;
 }
 
-/** \brief Withdraw real owners and resources, retaining the System boundary.
- */
-NX_PLATFORM_ENTRY nx_result_t nx_platform_suspend_body_local(
+NX_PLATFORM_ENTRY nx_platform_start_result_t nx_platform_lifecycle_start_local(
     const nx_platform_lifecycle_plan_t* plan,
     nx_platform_lifecycle_state_t* state, nx_platform_diagnostic_t* diagnostic,
-    bool cleanup) {
-    nx_platform_diagnostic_phase_local(diagnostic, cleanup,
-                                       NX_PLATFORM_PHASE_CONTEXT, SIZE_MAX);
-    nx_result_t result = plan->context_check();
-    if (result != NX_SUCCESS)
-        return result;
-    if (state->suspend_phase == NX_PLATFORM_SUSPENDED)
-        return NX_SUCCESS;
-    state->suspend_phase = NX_PLATFORM_SUSPENDING;
-    while (state->initialized != 0U) {
-        size_t index = state->initialized - 1U;
-        nx_platform_diagnostic_phase_local(diagnostic, cleanup,
-                                           NX_PLATFORM_PHASE_CONTROLLER,
-                                           plan->ordinals[index]);
-        result =
-            plan->suspend != NULL ? plan->suspend(index) : plan->release(index);
-        if (result != NX_SUCCESS)
-            return result;
-        --state->initialized;
-    }
-    nx_platform_diagnostic_phase_local(diagnostic, cleanup,
-                                       NX_PLATFORM_PHASE_RESOURCES, SIZE_MAX);
-    result = plan->resources_release();
-    if (result != NX_SUCCESS)
-        return result;
-    state->suspend_phase = NX_PLATFORM_SUSPENDED;
-    nx_platform_diagnostic_phase_local(diagnostic, cleanup,
-                                       NX_PLATFORM_PHASE_NONE, SIZE_MAX);
-    return NX_SUCCESS;
+    const void* identity) {
+    return nx_platform_enter_local(plan, state, diagnostic, identity, false);
+}
+
+NX_PLATFORM_ENTRY nx_result_t nx_platform_lifecycle_stop_local(
+    const nx_platform_lifecycle_plan_t* plan,
+    nx_platform_lifecycle_state_t* state, nx_platform_diagnostic_t* diagnostic,
+    const void* identity) {
+    return nx_platform_leave_local(plan, state, diagnostic, identity,
+                                   NX_PLATFORM_STOPPING);
 }
 
 NX_PLATFORM_ENTRY nx_result_t nx_platform_lifecycle_suspend_local(
     const nx_platform_lifecycle_plan_t* plan,
     nx_platform_lifecycle_state_t* state, nx_platform_diagnostic_t* diagnostic,
     const void* identity) {
-    if (state != NULL && state->operating)
-        return NX_ERROR_BUSY;
-    nx_platform_diagnostic_reset_local(diagnostic);
-    if (state == NULL || identity == NULL ||
-        !nx_platform_plan_valid_local(plan))
-        return NX_ERROR_INVALID;
-    if (!state->started || state->bound != identity ||
-        state->initialized > plan->controller_count ||
-        state->suspend_phase > NX_PLATFORM_SUSPENDED ||
-        (state->suspend_phase == NX_PLATFORM_RUNNING &&
-         state->initialized != plan->controller_count))
-        return NX_ERROR_STATE;
-    state->operating = true;
-    nx_result_t result =
-        nx_platform_suspend_body_local(plan, state, diagnostic, false);
-    state->operating = false;
-    if (result == NX_SUCCESS)
-        nx_platform_diagnostic_reset_local(diagnostic);
-    return result;
-}
-
-/** \brief Reacquire static owners; failures drain without releasing System.
- */
-NX_PLATFORM_ENTRY nx_platform_start_result_t
-nx_platform_resume_body_local(const nx_platform_lifecycle_plan_t* plan,
-                              nx_platform_lifecycle_state_t* state,
-                              nx_platform_diagnostic_t* diagnostic) {
-    nx_platform_start_result_t result = {NX_SUCCESS, NX_SUCCESS, 0U};
-    nx_platform_diagnostic_phase_local(diagnostic, false,
-                                       NX_PLATFORM_PHASE_CONTEXT, SIZE_MAX);
-    result.primary = plan->context_check();
-    if (result.primary != NX_SUCCESS)
-        return result;
-    state->suspend_phase = NX_PLATFORM_SUSPENDING;
-    nx_platform_diagnostic_phase_local(diagnostic, false,
-                                       NX_PLATFORM_PHASE_RESOURCES, SIZE_MAX);
-    result.primary = plan->resources_resume != NULL ? plan->resources_resume()
-                                                    : plan->resources_acquire();
-    if (result.primary != NX_SUCCESS)
-        goto rollback;
-    for (size_t index = 0U; index < plan->controller_count; ++index) {
-        nx_platform_diagnostic_phase_local(diagnostic, false,
-                                           NX_PLATFORM_PHASE_CONTROLLER,
-                                           plan->ordinals[index]);
-        nx_lifecycle_acquisition_t acquired =
-            plan->resume != NULL ? plan->resume(index) : plan->acquire(index);
-        if (acquired.result != NX_SUCCESS) {
-            result.primary = acquired.result;
-            if (acquired.retained)
-                ++state->initialized;
-            goto rollback;
-        }
-        ++state->initialized;
-    }
-    state->suspend_phase = NX_PLATFORM_RUNNING;
-    return result;
-rollback:
-    result.cleanup =
-        nx_platform_suspend_body_local(plan, state, diagnostic, true);
-    result.remaining_effects = 1U;
-    return result;
+    return nx_platform_leave_local(plan, state, diagnostic, identity,
+                                   NX_PLATFORM_SUSPENDING);
 }
 
 NX_PLATFORM_ENTRY nx_platform_start_result_t nx_platform_lifecycle_resume_local(
     const nx_platform_lifecycle_plan_t* plan,
     nx_platform_lifecycle_state_t* state, nx_platform_diagnostic_t* diagnostic,
     const void* identity) {
-    nx_platform_start_result_t result = {NX_ERROR_INVALID, NX_SUCCESS, 0U};
-    if (state != NULL && state->operating) {
-        result.primary = NX_ERROR_BUSY;
-        result.remaining_effects = 1U;
-        return result;
-    }
-    nx_platform_diagnostic_reset_local(diagnostic);
-    if (state == NULL || identity == NULL ||
-        !nx_platform_plan_valid_local(plan))
-        return result;
-    if (!state->started || state->bound != identity ||
-        state->initialized != 0U ||
-        state->suspend_phase != NX_PLATFORM_SUSPENDED) {
-        result.primary = NX_ERROR_STATE;
-        result.remaining_effects =
-            nx_platform_retained_effects_local(plan, state);
-        return result;
-    }
-    state->operating = true;
-    result = nx_platform_resume_body_local(plan, state, diagnostic);
-    state->operating = false;
-    if (result.primary == NX_SUCCESS)
-        nx_platform_diagnostic_reset_local(diagnostic);
-    else
-        result.remaining_effects = 1U;
-    return result;
+    return nx_platform_enter_local(plan, state, diagnostic, identity, true);
 }
 
 #undef NX_PLATFORM_ENTRY

@@ -1043,11 +1043,24 @@
     },
     "capabilities": {
       "spi_requires_endpoint": true,
+      "classic_can_mailboxes": 3,
+      "flash_program_unit": 4,
+      "flash_input_alignment": 1,
       "public_formats": [
+        "adc:single-shot",
+        "adc:trigger-dma",
+        "can:classic-irq",
         "eth",
         "eth_frames",
+        "i2c:poll-messages",
+        "i2c:smbus-host-poll",
+        "spi:dma",
         "spi:multiline-poll",
-        "spi:short-poll"
+        "spi:short-poll",
+        "uart:dma-tx",
+        "uart:irq-byte-event",
+        "uart:irq-wire",
+        "uart:rx-dma-idle"
       ]
     },
     "dma": {

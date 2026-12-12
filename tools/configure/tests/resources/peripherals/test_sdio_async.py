@@ -1,13 +1,17 @@
 """One SDIO owner statically selects its finite IRQ or DMA execution face."""
+import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from tools.configure import configure
 from tools.configure.generation import bindings, factory
 from tools.configure.providers import for_selection
 from tools.configure.tests.resources.peripherals import test_f407_block_configuration as fixtures
 from tools.configure.tests.native_fixture import native_fixture
+from tools.configure.tests.f4_fixture import copy_shared_exports
 
 
 class SdioAsyncConfigurationTests(unittest.TestCase):
@@ -73,6 +77,81 @@ class SdioAsyncConfigurationTests(unittest.TestCase):
                     _, lookup = factory.emit(result)
                     self.assertEqual(asynchronous, f" {face} = " in construction)
                     self.assertEqual(asynchronous, f"return &{face};" in lookup)
+
+    def test_one_owner_construction_serves_both_bindings_and_factory(self):
+        result = self.resolve("sdio-dma", extra='[block.sd0.irq]\npriority=6\n')
+        provider = type(for_selection(result))
+        original = provider.constructor
+        seen = []
+
+        def observe(instance, item, *args):
+            seen.append(item.id)
+            return original(instance, item, *args)
+
+        with tempfile.TemporaryDirectory() as output:
+            with patch.object(provider, "constructor", observe):
+                configure.generate(result, Path(output))
+            self.assertEqual(["sd0"], seen)
+            generated = (Path(output) / "bindings.c").read_text()
+            self.assertIn("nx_block_async_port_t s_nx_block_async_sd0 =", generated)
+            self.assertIn("return &s_nx_block_async_sd0;", generated)
+
+    def test_async_binding_uses_the_selected_role_and_exact_typed_object(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = configure.ROOT
+            package = "soc/gd32/gd32f4xx"
+            for directory in (package, "vendors/gigadevice/gd32f4xx"):
+                shutil.copytree(source / directory, root / directory)
+            copy_shared_exports(source / package, root / package)
+            for name in ("dependencies/platform-compatibility.json", "components/catalog.json"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source / name, root / name)
+            assembly = source / "tests/integration/assemblies/gd32f470_sdio_memory/dma-rx.toml"
+            binding = root / package / "drivers/sdio/binding.json"
+            data = json.loads(binding.read_text())
+            recipe, = (item["static_recipe"] for item in data["bindings"]
+                       if "sdio-rx-dma-poll" in item.get("modes", ()))
+            declarations = recipe["declarations"]
+            face, = (item for item in declarations if item["role"] == "block_async")
+            original = configure.dependency_identity
+
+            def dependency(_, path, expected):
+                # Only the CMSIS gitlink lives outside this isolated fact root.
+                return original(source, path, expected)
+
+            def emit(selected=assembly):
+                binding.write_text(json.dumps(data))
+                with patch.object(configure, "dependency_identity", dependency):
+                    result = configure.resolve_ir(selected, root)
+                return bindings.emit(result)[1], factory.emit(result)[1]
+
+            face["symbol"] = "reviewed_transport"
+            with self.subTest(case="renamed"):
+                objects, lookup = emit()
+                self.assertIn("nx_block_async_port_t reviewed_transport =", objects)
+                self.assertIn("return &reviewed_transport;", lookup)
+            with self.subTest(case="different role with the former name"):
+                face.update(role="private_transport", symbol="s_nx_block_async_media")
+                _, lookup = emit()
+                self.assertNotIn("return &s_nx_block_async_media;", lookup)
+            face.update(role="block_async", symbol="reviewed_transport")
+            for change in ({"type": "nx_block_port_t"}, {"pointer": True}, {"const": False}):
+                with self.subTest(change=change), patch.dict(face, change):
+                    with self.assertRaisesRegex(ValueError, "block_async"):
+                        emit()
+            with self.subTest(case="SDIO function"):
+                function = source / "tests/integration/assemblies/gd32f470_sdio_functions/read.toml"
+                for item in data["bindings"]:
+                    for declaration in item["static_recipe"]["declarations"]:
+                        if declaration.get("role") == "sdio_io":
+                            declaration["symbol"] = "reviewed_function"
+                objects, lookup = emit(function)
+                self.assertIn("nx_sdio_io_port_t reviewed_function =", objects)
+                self.assertIn("return &reviewed_function;", lookup)
+            declarations.append(dict(face, symbol="another_transport"))
+            with self.assertRaisesRegex(ValueError, "roles must be unique"):
+                emit()
 
     def test_async_requires_explicit_irq_priority(self):
         for mode in ("sdio-irq", "sdio-dma"):

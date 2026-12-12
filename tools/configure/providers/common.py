@@ -229,6 +229,23 @@ def vendor_device_catalog(value):
     return MappingProxyType(entries)
 
 
+def validate_archive_members(catalog, lock):
+    """Bind declared device inputs to members of the selected source lock."""
+    if not isinstance(lock, Mapping):
+        fail("Archive source lock must be an object")
+    members = {}
+    for row in sequence(lock.get("files"), "Archive members"):
+        name = row.get("path") if isinstance(row, Mapping) else None
+        if not isinstance(name, str) or name in members:
+            fail("Invalid or duplicate archive member")
+        members[name] = row
+    for name, expected in catalog["inputs"].items():
+        record = members.get(name, {})
+        if (type(record.get("bytes")) is not int or
+                any(record.get(key) != expected[key] for key in ("bytes", "sha256"))):
+            fail("Device catalog member differs from archive: " + name)
+
+
 @dataclass(frozen=True)
 class PartPolicy:
     """Reviewed package and optional placement, separate from physical sizes."""

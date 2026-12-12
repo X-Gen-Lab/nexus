@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from types import SimpleNamespace
 
-from tools.configure import configure as gate, dependencies, fact_references
+from tools.configure import configure as gate, dependencies, fact_references, packages
 from tools.configure.device_view import controller_profiles
 from tools.configure.tests.f4_fixture import load_f4_fixture
 from tools.configure.tests.device_fixture import load_authored_soc
@@ -101,11 +101,22 @@ class FactReferenceContractTests(unittest.TestCase):
                                  for mode in review["software_audit"]["maintained_modes"]}))
         self.assertEqual(data["documents"]["es0182"]["sha256"],
                          audit["document_sha256"])
-        for review in data["device_reviews"]:
-            for row in review["software_audit"]["items"]:
-                for name in row["implementation"] + row["regressions"]:
-                    with self.subTest(section=row["section"], source=name):
-                        self.assertTrue((gate.ROOT / name).is_file())
+
+    def test_production_errata_cite_existing_implementation_and_regression_files(self):
+        for package in packages.discover(gate.ROOT):
+            if package.scope != "production":
+                continue
+            data = gate.load(package.fact("references"))
+            for review in data["device_reviews"]:
+                if review["status"] == "errata_not_assessed":
+                    self.assertNotIn("software_audit", review)
+                    continue
+                audit = review["software_audit"]
+                for row in audit["items"]:
+                    for name in row["implementation"] + row["regressions"]:
+                        with self.subTest(family=package.family, profile=audit["profile"],
+                                          section=row["section"], source=name):
+                            self.assertTrue((gate.ROOT / name).is_file())
 
     def test_f479_fmc_keeps_the_official_not_present_revision_entry(self):
         data, _ = self.references()

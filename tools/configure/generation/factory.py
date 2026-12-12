@@ -6,7 +6,7 @@ import json
 from tools.configure.ir import ConfigurationIR
 from tools.configure.contracts import CONTROLLER_CONTRACTS, CONTROLLER_KINDS
 from tools.configure import io_traits, selected_contracts
-from tools.configure.providers import for_selection
+from tools.configure.providers import controller_constructions, for_selection
 from tools.configure import enhanced_endpoints
 from tools.configure import stream_profiles, uart_formats, usb_profiles
 from tools.configure.generation.calls import Symbol
@@ -114,89 +114,49 @@ def _uart_instances(result):
                  if controller_class(item) == "uart")
 
 
-def _dac_tx_factory(result):
-    """An optional face reuses the controller's ID, state and shared methods."""
-    instances = [item for item in result.controllers if item.kind == "dac"]
-    if not instances:
-        return [], []
-    header = ['#include "nexus/io/dac_tx.h"',
-        r'/** \brief Pure same-controller lookup; NULL for CPU modes or bad IDs. */',
-        'const nx_dac_tx_port_t* nx_factory_dac_tx(nx_dac_id_t id);']
-    source = [r'/** \brief Return an existing transfer face without side effects. */',
-        'const nx_dac_tx_port_t* nx_factory_dac_tx(nx_dac_id_t id) {',
-        '    switch (id) {']
-    for item in instances:
-        if for_selection(item).mode_implementation(
-                item.kind, item.mode, item.controller) == "dac_dma":
-            name = symbol(item.id)
-            source += [f'        case NX_DAC_ID_{name.upper()}:',
-                       f'            return &s_nx_dac_tx_{name};']
-    source += ['        default:', '            return NULL;', '    }', '}']
-    return header, source
+def _face(declarations, item, role, type_name, *, pointer=False, optional=False):
+    """Use the selected declaration, never a private symbol naming convention."""
+    value = declarations.get((item.id, role))
+    if value is None:
+        if optional:
+            return None
+        raise ValueError(f"Missing {role} binding for {item.id}")
+    if (value.type_name != type_name or value.count is not None or not value.const
+            or value.pointer != pointer or value.pointee_const != pointer
+            or value.extern or value.initializer is None):
+        raise ValueError(f"{item.id}.{role} requires a bound const {type_name} face")
+    return value.name if pointer else "&" + value.name
 
 
-def _eth_counters_factory(result):
-    """Publish the optional counter view under its already selected MAC ID."""
-    instances = [item for item in result.controllers
-                 if item.kind == "eth" and item.mode == "raw-rmii-msc"]
-    if not instances:
-        return [], []
-    header = ['#include "nexus/io/eth_counters.h"',
-              r'/** \brief Pure optional hardware counter lookup for the same MAC. */',
-              'const nx_eth_counters_port_t* nx_factory_eth_counters(nx_eth_id_t id);']
-    source = ['const nx_eth_counters_port_t* nx_factory_eth_counters(nx_eth_id_t id) {',
-              '    switch (id) {']
-    for item in instances:
-        name = symbol(item.id)
-        source += [f'        case NX_ETH_ID_{name.upper()}:',
-                   f'            return &s_nx_eth_counters_{name};']
-    return header, source + ['        default:', '            return NULL;', '    }', '}']
+def _extension_groups(result):
+    """Both public getters use the same nominal controller IDs."""
+    for kind, role in (("dac", "dac_tx"), ("eth", "eth_counters"),
+                       ("flash", "flash_maintenance"), ("block", "block_async"),
+                       ("block", "sdio_io")):
+        instances = [item for item in result.controllers if item.kind == kind
+                     and (role != "eth_counters" or item.mode == "raw-rmii-msc")]
+        if instances:
+            yield kind, role, instances
 
 
-def _flash_maintenance_factory(result):
-    """An explicit optional face shares the ordinary physical controller ID."""
-    instances = [item for item in result.controllers if item.kind == "flash"]
-    if not instances:
-        return [], []
-    header = ['#include "nexus/io/flash_maintenance.h"',
-        r'/** \brief Pure optional maintenance lookup; never authorizes pulses. */',
-        'const nx_flash_maintenance_port_t*',
-        'nx_factory_flash_maintenance(nx_flash_id_t id);']
-    source = [r'/** \brief Return an existing selected face without effects. */',
-        'const nx_flash_maintenance_port_t*',
-        'nx_factory_flash_maintenance(nx_flash_id_t id) {',
-        '    switch (id) {']
-    for item in instances:
-        if getattr(item.options, "maintenance", False):
-            name = symbol(item.id)
-            source += [f'        case NX_FLASH_ID_{name.upper()}:',
-                       f'            return &s_nx_flash_maintenance_{name};']
-    source += ['        default:', '            return NULL;', '    }', '}']
-    return header, source
-
-
-def _block_async_factory(result):
-    """One optional finite face uses the same exact card session and ID."""
-    instances = [item for item in result.controllers if item.kind == "block"]
-    if not instances:
-        return [], []
-    header = ['#include "nexus/io/block_async.h"',
-        r'/** \brief Pure finite transport lookup on the same block owner. */',
-        'const nx_block_async_port_t* nx_factory_block_async(nx_block_id_t id);']
-    source = [r'/** \brief Return the selected finite face without effects. */',
-        'const nx_block_async_port_t* nx_factory_block_async(nx_block_id_t id) {',
-        '    switch (id) {']
-    provider = for_selection(result)
-    for item in instances:
-        construction = provider.constructor(item, result, result.board_bindings,
-                                            result.routes, result.devices)
-        name = symbol(item.id)
-        face = f"s_nx_block_async_{name}"
-        if any(declaration.name == face and declaration.type_name == "nx_block_async_port_t"
-               for declaration in construction.static_declarations):
-            source += [f'        case NX_BLOCK_ID_{name.upper()}:',
-                       f'            return &{face};']
-    source += ['        default:', '            return NULL;', '    }', '}']
+def _extensions(result, declarations):
+    """Typed companion faces borrow their owner's existing ID and lifetime."""
+    header, source = [], []
+    for kind, role, instances in _extension_groups(result):
+        port = f"nx_{role}_port_t"
+        signature = f"const {port}* nx_factory_{role}(nx_{kind}_id_t id)"
+        header += [f'#include "nexus/io/{role}.h"',
+                   r'/** \brief Optional borrowed face on the same controller ID. */',
+                   signature + ';']
+        source += [r'/** \brief Lookup only. No initialization or hardware access. */',
+                   signature + ' {', '    switch (id) {']
+        for item in instances:
+            face = _face(declarations, item, role, port, optional=True)
+            if face is not None:
+                name = symbol(item.id).upper()
+                source += [f'        case NX_{kind.upper()}_ID_{name}:',
+                           f'            return {face};']
+        source += ['        default:', '            return NULL;', '    }', '}']
     return header, source
 
 
@@ -216,26 +176,6 @@ def _gpio_signal_factory(result):
             name = symbol(item.id)
             source += [f'        case NX_GPIO_ID_{name.upper()}:',
                        f'            return &s_nx_signal_{name};']
-    source += ['        default:', '            return NULL;', '    }', '}']
-    return header, source
-
-
-def _sdio_io_factory(result):
-    """I/O functions share a physical host ID, never a runtime registry."""
-    instances = [item for item in result.controllers if item.kind == "block"]
-    if not instances:
-        return [], []
-    header = ['#include "nexus/io/sdio_io.h"',
-        r'/** \brief Pure optional I/O-function lookup on the same host. */',
-        'const nx_sdio_io_port_t* nx_factory_sdio_io(nx_block_id_t id);']
-    source = [r'/** \brief Return an existing I/O face without discovering a card. */',
-        'const nx_sdio_io_port_t* nx_factory_sdio_io(nx_block_id_t id) {',
-        '    switch (id) {']
-    for item in instances:
-        if item.options.protocol == "sdio":
-            name = symbol(item.id)
-            source += [f'        case NX_BLOCK_ID_{name.upper()}:',
-                       f'            return &s_nx_sdio_io_{name};']
     source += ['        default:', '            return NULL;', '    }', '}']
     return header, source
 
@@ -311,8 +251,18 @@ def accessors(result):
     )
 
 
-def emit(result):
+def emit(result, *, constructions=None):
     result = _typed(result)
+    if constructions is None:
+        constructions = controller_constructions(result)
+    declarations = {}
+    for owner in constructions.values():
+        for declaration in owner.static_declarations:
+            key = declaration.owner_role
+            if key is not None:
+                if key in declarations:
+                    raise ValueError(f"Duplicate static owner role: {key}")
+                declarations[key] = declaration
     header = ['/**', ' * \\file            nexus_factory.h',
               ' * \\brief           Typed lookup of statically selected instances.',
               ' * \\author          Nexus Team', ' */',
@@ -321,14 +271,13 @@ def emit(result):
               '#include "nexus/io/fwd.h"']
     if uart_formats.probed(result):
         header.append('#include "nexus_config.h"')
-    selected_headers = sorted({public_include(name)
-                               for name, _, instances in classes(result)
-                               if instances})
+    selected_classes = classes(result)
+    selected_headers = sorted({public_include(name) for name, _, _ in selected_classes})
     for name in selected_headers:
         header.append(f'#include "{name}"')
     header += ['#ifdef __cplusplus', 'extern "C" {', '#endif']
     source = []
-    for class_name, shape, instances in classes(result):
+    for class_name, shape, instances in selected_classes:
         prefix = "NX_" + class_name.upper() + "_ID_"
         return_type = "const " + interface_type(class_name, shape) + "*"
         argument = f"nx_{class_name}_id_t id"
@@ -354,8 +303,9 @@ def emit(result):
         for instance in instances:
             name = symbol(instance.id)
             pointer = (f"nx_device_{name}" if shape == "endpoint"
-                       else f"g_nx_mdio_binding_{name}" if class_name == "mdio"
-                       and instance.kind != "mdio"
+                       else _face(declarations, instance, "mdio_binding",
+                                  "nx_mdio_port_t", pointer=True)
+                       if class_name == "mdio" and instance.kind != "mdio"
                        else f"nx_binding_{name}")
             source += [f"        case {prefix}{name.upper()}:", f"            return {pointer};"]
         source += ["        default:", "            return NULL;", "    }", "}"]
@@ -393,8 +343,9 @@ def emit(result):
                    '    switch (id) {']
         for item in nor:
             name=symbol(item.id)
+            face = _face(declarations, item, "flash_readonly", "nx_flash_port_t")
             source += [f'        case NX_FLASH_ASYNC_ID_{name.upper()}:',
-                       f'            return &s_nx_flash_readonly_{name};']
+                       f'            return {face};']
         source += ['        default:', '            return NULL;', '    }', '}']
     owner_header, owner_source = enhanced_endpoints.emit_owner_factory(result)
     header.extend(owner_header)
@@ -405,21 +356,9 @@ def emit(result):
     profile_header, profile_source = stream_profiles.emit_factory(result)
     header.extend(profile_header)
     source.extend(profile_source)
-    dac_header, dac_source = _dac_tx_factory(result)
-    header.extend(dac_header)
-    source.extend(dac_source)
-    counter_header, counter_source = _eth_counters_factory(result)
-    header.extend(counter_header)
-    source.extend(counter_source)
-    flash_header, flash_source = _flash_maintenance_factory(result)
-    header.extend(flash_header)
-    source.extend(flash_source)
-    block_header, block_source = _block_async_factory(result)
-    header.extend(block_header)
-    source.extend(block_source)
-    io_header, io_source = _sdio_io_factory(result)
-    header.extend(io_header)
-    source.extend(io_source)
+    extension_header, extension_source = _extensions(result, declarations)
+    header.extend(extension_header)
+    source.extend(extension_source)
     header += ['#ifdef __cplusplus', '}', '#endif', '#endif', '']
     return "\n".join(header), "\n".join(source) + "\n"
 
@@ -492,35 +431,12 @@ def emit_strong(result):
             'static inline const nx_gpio_signal_t*',
             'nx_factory_gpio_signal_ref(nx_gpio_ref_t id) {',
             '    return nx_factory_gpio_signal(id.value);', '}']
-    if any(item.kind == "dac" for item in result.controllers):
+    for kind, role, _ in _extension_groups(result):
         header += [
-            r'/** \brief Pure optional transfer lookup using the same DAC ref. */',
-            'static inline const nx_dac_tx_port_t*',
-            'nx_factory_dac_tx_ref(nx_dac_ref_t id) {',
-            '    return nx_factory_dac_tx(id.value);', '}']
-    if any(item.kind == "eth" and item.mode == "raw-rmii-msc"
-           for item in result.controllers):
-        header += [r'/** \brief Read-only counter view of this Ethernet controller. */',
-                   'static inline const nx_eth_counters_port_t*',
-                   'nx_factory_eth_counters_ref(nx_eth_ref_t id) {',
-                   '    return nx_factory_eth_counters(id.value);', '}']
-    if any(item.kind == "flash" for item in result.controllers):
-        header += [
-            r'/** \brief Pure optional physical maintenance lookup. */',
-            'static inline const nx_flash_maintenance_port_t*',
-            'nx_factory_flash_maintenance_ref(nx_flash_ref_t id) {',
-            '    return nx_factory_flash_maintenance(id.value);', '}']
-    if any(item.kind == "block" for item in result.controllers):
-        header += [
-            r'/** \brief Pure optional finite transport lookup. */',
-            'static inline const nx_block_async_port_t*',
-            'nx_factory_block_async_ref(nx_block_ref_t id) {',
-            '    return nx_factory_block_async(id.value);', '}']
-        header += [
-            r'/** \brief Pure optional I/O-function lookup on the same host. */',
-            'static inline const nx_sdio_io_port_t*',
-            'nx_factory_sdio_io_ref(nx_block_ref_t id) {',
-            '    return nx_factory_sdio_io(id.value);', '}']
+            r'/** \brief Pure optional lookup with the same controller ref. */',
+            f'static inline const nx_{role}_port_t*',
+            f'nx_factory_{role}_ref(nx_{kind}_ref_t id) {{',
+            f'    return nx_factory_{role}(id.value);', '}']
     if _uart_instances(result):
         header += [
             '/** \\brief Pure callback lookup; pair with the same UART ref. */',

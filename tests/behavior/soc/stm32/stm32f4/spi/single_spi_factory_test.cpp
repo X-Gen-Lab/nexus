@@ -44,6 +44,11 @@ static constexpr unsigned FAILED_PORT = 0U;
 static constexpr unsigned FAILED_PIN = 7U;
 static constexpr unsigned FAILED_MODE = 2U;
 
+/** \brief Resume checks the selected timer through the model NVIC. */
+extern "C" uint32_t nx_multi_factory_irq_get_priority(int irq) {
+    return NVIC->IPR[static_cast<unsigned>(irq)] >> (8U - __NVIC_PRIO_BITS);
+}
+
 /** \brief Access the common exact GPIO register layout in both real SDKs. */
 static volatile uint32_t& gpio(unsigned port, unsigned offset) {
     return *reinterpret_cast<volatile uint32_t*>(UINT32_C(0x40020000) +
@@ -218,6 +223,12 @@ class SingleSpiFactory : public testing::Test {
         s_ports = nullptr;
     }
 };
+
+TEST_F(SingleSpiFactory, TimerPriorityReadUsesTheSelectedNvicByte) {
+    NVIC->IPR[TIM2_IRQn] = 0xB0U;
+    EXPECT_EQ(nx_multi_factory_irq_get_priority(TIM2_IRQn), 11U);
+    EXPECT_EQ(nx_multi_factory_irq_get_priority(TIM3_IRQn), 0U);
+}
 
 TEST_F(SingleSpiFactory, SuccessfulFullStopRestoresTheOriginalSelectedPins) {
     ASSERT_EQ(NX_SUCCESS, nx_platform_start().primary);

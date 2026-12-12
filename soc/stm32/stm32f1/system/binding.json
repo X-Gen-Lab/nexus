@@ -262,7 +262,7 @@
       "calls": {
         "system_start": "nx_stm32f1_platform_system_start",
         "resources_acquire": "nx_stm32f1_platform_no_resources",
-        "resources_resume": "nx_stm32f1_platform_no_resources",
+        "resources_resume": "nx_stm32f1_platform_resources_resume",
         "resources_release": "nx_stm32f1_platform_no_resources",
         "system_release": "nx_stm32f1_platform_system_release",
         "resources_release_can": "nx_platform_can_close"

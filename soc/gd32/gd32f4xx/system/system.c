@@ -12,6 +12,8 @@
 #include "nexus/core/fault.h"
 #include "nexus/io/watchdog.h"
 
+#include "../../common/timebase/timer1.h"
+
 #if !defined(NX_GD32_GPIO_GATES) || !defined(NX_GD32_UART_SELECTED)
 #error "The selected assembly must declare its GPIO gates and UART users"
 #endif
@@ -27,6 +29,7 @@ static uint32_t s_boot_reset_flags;
 _Static_assert((NX_GD32_GPIO_GATES & ~UINT32_C(0x1ff)) == 0U,
                "Only the nine AHB1 GPIO bank gates may be selected");
 
+#define WRAP_US (UINT64_C(1) << 32U)
 static volatile uint64_t s_overflow_us;
 static volatile bool s_clock_live;
 /* Keep the last acknowledged state so failed withdrawal can be retried. */
@@ -157,12 +160,16 @@ uint32_t nx_reset_cause(void) {
 /** \brief Query readiness without treating numeric zero as a clock proof. */
 bool nx_gd32_system_ready(void) {
     return s_clock_live && system_clock_ready() &&
-           (RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U &&
-           (TIMER_CTL0(TIMER1) & TIMER_CTL0_CEN) != 0U &&
-           (TIMER_DMAINTEN(TIMER1) & TIMER_DMAINTEN_UPIE) != 0U &&
-           TIMER_PSC(TIMER1) == TIMER1_PRESCALER &&
-           TIMER_CAR(TIMER1) == UINT32_MAX &&
-           NVIC_GetEnableIRQ(TIMER1_IRQn) != 0U;
+           nx_gd_timer1_ready(TIMER1_PRESCALER, UINT32_MAX);
+}
+
+/** \brief A retained clock or timer still belongs to this System. */
+static bool system_held(void) {
+#if defined(NX_GD32_PLL240) || defined(NX_GD32_PLL168)
+    return s_timer != TIMER_FREE || nx_gd32_pll_run_claimed();
+#else
+    return s_timer != TIMER_FREE;
+#endif
 }
 
 /** \brief Enter the selected clock and start its private microsecond timer.
@@ -174,11 +181,7 @@ nx_platform_start_result_t nx_gd32_system_start(void) {
         result.primary = NX_ERROR_CONTEXT;
         return result;
     }
-    if (s_timer != TIMER_FREE
-#if defined(NX_GD32_PLL240) || defined(NX_GD32_PLL168)
-        || nx_gd32_pll_run_claimed()
-#endif
-    ) {
+    if (system_held()) {
         result.primary = NX_ERROR_BUSY;
         result.remaining_effects = 1U;
         return result;
@@ -234,7 +237,7 @@ nx_platform_start_result_t nx_gd32_system_start(void) {
     nx_arch_dsb();
     nx_arch_isb();
     s_clock_live = true;
-    if (!nx_gd32_system_ready() || NVIC_GetPriority(TIMER1_IRQn) != 0U) {
+    if (!nx_gd32_system_ready()) {
         s_clock_live = false;
         result.primary = NX_ERROR_IO;
         result.cleanup = nx_gd32_system_release(true);
@@ -246,42 +249,18 @@ nx_platform_start_result_t nx_gd32_system_start(void) {
 /** \brief Account one observed wrap; service must precede the next full wrap.
  */
 void TIMER1_IRQHandler(void) {
-    if (s_clock_live &&
-        timer_interrupt_flag_get(TIMER1, TIMER_INT_UP) != RESET) {
-        timer_interrupt_flag_clear(TIMER1, TIMER_INT_UP);
-        if (timer_interrupt_flag_get(TIMER1, TIMER_INT_UP) != RESET ||
-            s_overflow_us > UINT64_MAX - (UINT64_C(1) << 32U)) {
-            s_clock_live = false;
-            timer_interrupt_disable(TIMER1, TIMER_INT_UP);
-            NVIC_DisableIRQ(TIMER1_IRQn);
-            (void)nx_arch_irq_save();
-            nx_fault_observe(NX_FAULT_PLATFORM, NX_ERROR_IO,
-                             "gd32 reference timer", 0U);
-            for (;;) {
-                nx_arch_dsb();
-            }
-        } else {
-            s_overflow_us += UINT64_C(1) << 32U;
-        }
-    }
-    nx_arch_dsb();
+    nx_gd_timer1_interrupt(&s_clock_live, &s_overflow_us, WRAP_US);
 }
 
 /** \brief Snapshot one live domain without clearing its owned overflow fact. */
 nx_time_us_t nx_time_now_us(void) {
-    nx_arch_irq_state_t saved = nx_arch_irq_save();
-    uint64_t result = UINT64_MAX;
-    if (nx_gd32_system_ready()) {
-        uint64_t base = s_overflow_us;
-        uint32_t count = timer_counter_read(TIMER1);
-        if (timer_interrupt_flag_get(TIMER1, TIMER_INT_UP) != RESET) {
-            base += UINT64_C(1) << 32U;
-            count = timer_counter_read(TIMER1);
-        }
-        result = base + count;
-    }
+    const nx_arch_irq_state_t saved = nx_arch_irq_save();
+    const nx_time_us_t now =
+        nx_gd32_system_ready()
+            ? nx_gd_timer1_snapshot(&s_clock_live, s_overflow_us, WRAP_US)
+            : (system_held() ? NX_DEADLINE_NEVER : 0U);
     nx_arch_irq_restore(saved);
-    return result;
+    return now;
 }
 
 /** \brief Restore only gates acquired by this cold transaction. */

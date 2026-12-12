@@ -61,6 +61,11 @@ typedef struct {
  *                  retain effects after failed acquisition and always receive
  *                  release before the system. resources_release also checks
  *                  permanent pre-C owners, even when no controller started.
+ *                  system_release receives true for a bound System, including
+ *                  a failed startup with unresolved cleanup. It receives
+ *                  false only for an idle stop. resources_resume (or its
+ *                  resources_acquire fallback) must confirm a live System
+ *                  before rebuilding owners, even on an empty platform.
  *                  Controller acquire reports failed-step responsibility;
  *                  release succeeds only after the concrete receipt is clear.
  *                  Permanent SRAM, RTC and watchdog policy remains in those
@@ -77,7 +82,7 @@ typedef struct {
     nx_platform_start_result_t (*system_start)(void);
     nx_result_t (*resources_acquire)(void);
     nx_result_t (*resources_release)(void);
-    nx_result_t (*system_release)(bool started);
+    nx_result_t (*system_release)(bool owned);
     nx_lifecycle_acquisition_t (*acquire)(size_t index);
     nx_result_t (*release)(size_t index);
     bool permanent_effects;
@@ -86,20 +91,25 @@ typedef struct {
     nx_result_t (*resources_resume)(void);
 } nx_platform_lifecycle_plan_t;
 
-/** \brief A drain failure remains distinct from a completed suspension. */
+/** \brief A retained System or full prefix alone never implies readiness. */
 typedef enum {
-    NX_PLATFORM_RUNNING = 0,
+    NX_PLATFORM_OFF = 0,
+    NX_PLATFORM_STARTING,
+    NX_PLATFORM_RUNNING,
+    NX_PLATFORM_STOPPING,
     NX_PLATFORM_SUSPENDING,
-    NX_PLATFORM_SUSPENDED
-} nx_platform_suspend_phase_t;
+    NX_PLATFORM_SUSPENDED,
+    NX_PLATFORM_RESUMING
+} nx_platform_lifecycle_stage_t;
 
 /**
  * \brief           Zero-initialized storage for one serialized platform.
- * \note            Fields are readonly to callers. initialized is the remaining
- *                  physical-controller prefix; dedicated owners retain their
- *                  own receipts. bound is an opaque identity that forbids
- *                  changing a live plan. operating rejects synchronous callback
- *                  reentry; it is not a task lock.
+ * \note            Fields are read-only to callers. bound identifies the plan
+ *                  responsible for System cleanup. initialized counts the
+ *                  remaining physical-controller prefix, including a failed
+ *                  step that still owns effects. Only RUNNING admits new
+ *                  work. STOPPING only permits stop, SUSPENDING only suspend.
+ *                  operating rejects synchronous reentry and is not a lock.
  *                  Plan, static connections and owner storage remain alive and
  *                  unchanged until complete withdrawal. Separate platforms must
  *                  own disjoint hardware and mutable owner storage.
@@ -107,10 +117,23 @@ typedef enum {
 typedef struct {
     const void* bound;
     uint16_t initialized;
-    bool started;
     bool operating;
-    nx_platform_suspend_phase_t suspend_phase;
+    nx_platform_lifecycle_stage_t stage;
 } nx_platform_lifecycle_state_t;
+
+/**
+ * \brief           Check lifecycle admission for new application work.
+ * \param[in]       state: Serialized storage for this platform.
+ * \return          True only after a complete start or resume, outside calls.
+ * \note            Serialize the check and admission with lifecycle changes.
+ *                  Hardware health and per-port checks remain with the owners.
+ *                  Continue servicing outstanding loans during withdrawal.
+ */
+static inline bool
+nx_platform_lifecycle_ready(const nx_platform_lifecycle_state_t* state) {
+    return state != NULL && !state->operating && state->bound != NULL &&
+           state->stage == NX_PLATFORM_RUNNING;
+}
 
 /**
  * \brief           Start the selected system, resources and physical owners.
@@ -124,6 +147,9 @@ typedef struct {
  *                  order, stopping at the first refusal. Start of a live
  *                  platform returns STATE; synchronous reentry returns BUSY
  *                  without changing the supplied diagnostic output.
+ *                  An unresolved System cleanup binds the plan even with a
+ *                  missing effect mask. Conflicting success and cleanup error
+ *                  from System return STATE and retain the cleanup error.
  *                  No allocation, discovery, scheduler or I/O forwarding.
  */
 nx_platform_start_result_t
@@ -138,9 +164,11 @@ nx_platform_lifecycle_start(const nx_platform_lifecycle_plan_t* plan,
  * \param[out]      diagnostic: Optional call-scoped output; never retained.
  * \return          SUCCESS only after all dedicated owners prove withdrawal.
  * \note            Join direct writers, IRQ consumers and borrowers first.
- *                  Continue service before retrying BUSY. A failure retains
+ *                  A refused context leaves the previous stage unchanged.
+ *                  After admission, any failure during withdrawal retains
  *                  the remaining prefix and system; already released later
- *                  controllers are not repeated. Even idle stop checks context
+ *                  controllers are not repeated. Service BUSY owners before
+ *                  retrying. Even an idle stop checks context
  *                  and permanent resource guards. Synchronous reentry returns
  *                  BUSY without writing diagnostic. Caller serialization and
  *                  each owner's context/deadline contracts remain mandatory.
@@ -160,7 +188,8 @@ nx_result_t nx_platform_lifecycle_stop(const nx_platform_lifecycle_plan_t* plan,
  *       independent autonomous domains; absent hooks use ordinary release.
  *       This does not enter sleep, alter time, feed watchdogs or cancel loans.
  *       A suspended plan remains bound and cannot be replaced or fully stopped
- *       until resume reestablishes the retained owners. Reentry returns BUSY.
+ *       until resume reestablishes the retained owners. Repeating suspend
+ *       checks context without releasing twice. Reentry returns BUSY.
  */
 nx_result_t
 nx_platform_lifecycle_suspend(const nx_platform_lifecycle_plan_t* plan,
@@ -174,7 +203,8 @@ nx_platform_lifecycle_suspend(const nx_platform_lifecycle_plan_t* plan,
  *                       or ordinary stopped platform.
  * \param[out] diagnostic: Optional call-scoped primary/cleanup metadata.
  * \return Primary/cleanup result; System remains retained even after a clean
- *         resume rollback. Failed drain leaves SUSPENDING and blocks retry.
+ *         resume rollback. Failed drain requires a suspend retry. Repeated
+ *         resume after success returns STATE.
  * \note Does not invoke system_start, start a scheduler or replay requests.
  *       The SoC power owner establishes the replacement time epoch first.
  *       Each concrete cold/resume owner performs its real hardware admission;

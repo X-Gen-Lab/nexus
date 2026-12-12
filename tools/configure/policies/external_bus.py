@@ -533,9 +533,8 @@ class ExternalBusPolicy:
                 values["readable_regions"] = dma_region_bindings(configuration,
                     include_flash=True, engine=next(iter(engines)))
         else:
-            from tools.configure.generation.calls import Symbol
-            from tools.configure.ir import DmaMemoryBindingIR
-            from tools.configure.generation.static_ir import Flags
+            from tools.configure.dma_topology import DmaMemoryBindingIR
+            from tools.configure.generation.calls import Flags, Symbol
             regions = dma_region_bindings(configuration)
             endpoint = None
             if item.options.memory_window is not None:

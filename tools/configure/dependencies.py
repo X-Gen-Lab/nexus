@@ -38,11 +38,14 @@ PLATFORM = (
 )
 
 
+VENDOR_VERIFIER = "scripts/ci/verify_vendor_source.py"
+
+
 SDK = (
     "cmake/package/package_source_sdk.py",
     "tools/configure/packages.py", "tools/configure/providers/descriptor.py",
     "tools/dev/dependencies.py",
-    "tools/evidence/common.py",
+    "tools/evidence/common.py", "tools/evidence/identity.py",
     "tools/maintenance/cmsis_device_lock.py",
     "tools/maintenance/coremqtt_lock.py",
     "tools/maintenance/component_lock.py",
@@ -52,12 +55,18 @@ SDK = (
     "tools/maintenance/mcuboot_lock.py",
     "tools/maintenance/st_usb_lock.py",
     "tools/maintenance/threadx_lock.py",
-    "scripts/ci/vendor_import_identity.py", "scripts/ci/verify_vendor_source.py",
+    "scripts/ci/vendor_import_identity.py", VENDOR_VERIFIER,
 )
 
 
+def input_trees(source_dependencies):
+    """The import verifier admits an exact recursive Firmware inventory."""
+    return tuple(item["path"] + "/Firmware" for item in source_dependencies
+                 if item.get("kind") == "vendor-source-import")
+
+
 def source_names(mode, family, *, sdk=False, external=False,
-                 test_support=False, backend=None):
+                 test_support=False, backend=None, source_dependencies=()):
     """Return declared generator inputs for freshness and SDK admission."""
     if mode not in {"platform", "runtime"}:
         raise ValueError("Unknown configuration-code dependency scope")
@@ -84,8 +93,10 @@ def source_names(mode, family, *, sdk=False, external=False,
                      (descriptor.maintained(family, test_support=True),))
         for provider in providers:
             names.extend(provider.configuration_modules)
-            if provider.import_lock is not None:
-                names.append("scripts/ci/verify_vendor_source.py")
+        # Before resolving, seal the verifier in case a selected package needs
+        # it. Only actual imports keep this input in checkout build receipts.
+        if source_dependencies is None or input_trees(source_dependencies):
+            names.append(VENDOR_VERIFIER)
     return sorted(set(names))
 
 
@@ -103,10 +114,11 @@ def _packaged_checkers():
                  for item in ALL_DEPENDENCIES if item.paired_driver_checker)
 
 
-def snapshot(*, mode, family=None, sdk=False, test_support=False, backend=None):
+def snapshot(*, mode, family=None, sdk=False, test_support=False, backend=None,
+             source_dependencies=None):
     """Bind common code and only the explicitly selected legacy adapter."""
     names = source_names(mode, family, sdk=sdk, test_support=test_support,
-                         backend=backend)
+                         backend=backend, source_dependencies=source_dependencies)
     if sdk:
         names.extend(name for name in _packaged_checkers() if (ROOT / name).is_file())
     paths = {name: str(ROOT / name) for name in sorted(names)}
@@ -144,12 +156,14 @@ def family_hint(assembly, root, *, test_support=False):
     return "native" if family == "native" and test_support else None
 
 
-def selected(paths, identity, *, family=None, context=None, backend=None):
+def selected(paths, identity, *, family=None, context=None, backend=None,
+             source_dependencies=()):
     """Retain pre-resolution bytes of the resolved scope, never rehash."""
     scope = (None if context is not None and context.package is not None and
              not context.descriptor.configuration_directory else family)
     mode = identity["scope"]
     names = source_names(mode, scope, backend=backend,
+                         source_dependencies=source_dependencies,
                          sdk="cmake/package/package_source_sdk.py" in paths,
                          external=context is not None and context.external,
                          test_support=(family == "native" and

@@ -3,6 +3,7 @@ from dataclasses import FrozenInstanceError
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -11,6 +12,31 @@ from tools.configure.providers.common import Construction
 
 
 class StaticCallTests(unittest.TestCase):
+    def test_call_values_do_not_import_the_static_declaration_layer(self):
+        code = """
+import sys
+from tools.configure.generation.calls import DirectCall
+assert DirectCall("prepare", (1, None)).render() == "prepare(1u, NULL)"
+assert "tools.configure.generation.static_ir" not in sys.modules
+"""
+        result = subprocess.run([sys.executable, "-B", "-c", code],
+            cwd=Path(__file__).resolve().parents[4], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_closed_argument_types_exclude_aggregates_and_unreviewed_renderers(self):
+        from tools.configure.generation.static_ir import Array, ConstantMacro, Record
+
+        class UnknownSymbol(Symbol):
+            def render(self):
+                return "unreviewed()"
+
+        for value in (UnknownSymbol("valid"), Record(()), Array((0,)), object()):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    DirectCall("prepare", (value,))
+                with self.assertRaises(ValueError):
+                    ConstantMacro(Symbol("ENCODE"), (value,))
+
     def test_fixed_array_addresses_and_explicit_constants_retain_c_types(self):
         from tools.configure.generation.static_ir import (ArrayElementAddress,
             ConstantMacro, Flags, Signed32, Unsigned64)

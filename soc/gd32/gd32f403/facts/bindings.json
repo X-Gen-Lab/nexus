@@ -884,9 +884,15 @@
     "capabilities": {
       "flash_program_unit": 4,
       "flash_input_alignment": 1,
+      "classic_can_mailboxes": 3,
       "public_formats": [
+        "adc:single-shot",
+        "can:classic-irq",
+        "i2c:poll-messages",
+        "i2c:smbus-host-poll",
         "spi:multiline-poll",
-        "spi:short-poll"
+        "spi:short-poll",
+        "uart:irq-byte-event"
       ]
     },
     "capture_audio": {

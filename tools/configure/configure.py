@@ -6,14 +6,13 @@ code, creates workers, selects application policy, or invents a hardware route.
 """
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from functools import lru_cache
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
 from types import MappingProxyType, ModuleType
 import re
+import runpy
 import subprocess
 import sys
 import tomllib
@@ -60,7 +59,8 @@ from tools.configure.selection import (
     validate_selection, validate_controller_execution, normalize_controller)
 from tools.configure.providers.common import (ConfigurationError, cpu_abi, fail, integer,
                                mode_traits, route_dma,
-                               sequence, vendor_device_catalog, VendorDeviceProfile)
+                               sequence, validate_archive_members, vendor_device_catalog,
+                               VendorDeviceProfile)
 
 from tools.configure.validation import obj, text, identity, unique
 
@@ -75,7 +75,7 @@ reserved_claims = resource_graph.reserved_claims
 
 def dependency_identity(root, relative, expected=None):
     """Validate staged development pins, or verified installed SDK identities."""
-    manifest = root / ".nexus-source-sdk.json"
+    manifest = root / sdk.MANIFEST
     if manifest.is_file():
         return sdk_dependency_identity(sdk.verify(root), relative, expected)
     else:
@@ -137,18 +137,6 @@ def sdk_dependency_identity(verified, relative, expected=None):
     return {"path": relative, "commit": commit}
 
 
-@lru_cache(maxsize=1)
-def vendor_source_verifier():
-    """Reuse the owned import verifier; installed SDKs ship the same script."""
-    script = ROOT / "scripts/ci/verify_vendor_source.py"
-    spec = importlib.util.spec_from_file_location("nexus_vendor_source", script)
-    if spec is None or spec.loader is None:
-        fail("Imported SDK verifier is unavailable")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.verify
-
-
 def imported_dependency_identity(root, relative, read):
     """Bind the verified import, without inventing an upstream Git commit."""
     lock_path = contained_file(root, relative)
@@ -157,8 +145,12 @@ def imported_dependency_identity(root, relative, read):
         fail("Imported SDK requires its reviewed source.lock.json")
     for key in ("vendor", "package", "version"):
         text(lock.get(key), "Imported SDK " + key)
+    # Execute the selected script afresh, even for repeated in-process builds.
+    # A cached function (or a timestamp-valid .pyc) may describe older bytes.
     try:
-        verified = vendor_source_verifier()(lock_path.parent)
+        script = dependencies.ROOT / dependencies.VENDOR_VERIFIER
+        verify = runpy.run_path(str(script))["verify"]
+        verified = verify(lock_path.parent, on_member=read.capture)
     except (OSError, ValueError, TypeError) as error:
         fail(str(error))
     return {"kind": "vendor-source-import",
@@ -184,14 +176,18 @@ def pairs(items):
     return result
 
 
+def _capture(snapshots, path, contents):
+    if path in snapshots and snapshots[path] != contents:
+        fail("Input changed after its first configuration read: " + str(path))
+    snapshots[path] = contents
+
+
 def load(path, snapshots=None):
     if path.is_symlink() or not path.is_file():
         raise ConfigurationError(f"Input must be a regular file: {path}")
     contents = path.read_bytes()
     if snapshots is not None:
-        if path in snapshots and snapshots[path] != contents:
-            fail("Input changed after its first configuration read: " + str(path))
-        snapshots[path] = contents
+        _capture(snapshots, path, contents)
     try:
         return json.loads(contents.decode("utf-8"), object_pairs_hook=pairs,
                           parse_constant=lambda value: fail(f"Invalid number {value}"))
@@ -209,6 +205,10 @@ class _SnapshotReader:
 
     def __call__(self, path):
         return load(path, self.snapshots)
+
+    def capture(self, path, contents):
+        """Retain exact bytes checked by the selected source verifier."""
+        _capture(self.snapshots, path, contents)
 
     def snapshot_bytes(self, path):
         if path not in self.snapshots:
@@ -854,7 +854,10 @@ def _resolve_source_dependencies(soc, provider, family, root, backend, read,
                 fail("SoC source import lock differs from maintained provider")
             imported = imported_dependency_identity(root, lock, read)
             source_dependencies.append(imported)
-            inputs.append(contained_file(root, lock))
+            lock_path = contained_file(root, lock)
+            lock_data = read(lock_path)
+            inputs.append(lock_path)
+            inputs.extend(lock_path.parent / row["path"] for row in lock_data["files"])
             supplier = None
             if context is not None and context.package and "device_catalog" in context.package.facts:
                 catalog = read(context.package.fact("device_catalog"))
@@ -865,11 +868,7 @@ def _resolve_source_dependencies(soc, provider, family, root, backend, read,
                         dict(selected.git_dependencies).get(supplier["core_dependency"]) !=
                         supplier["core_directory"]):
                     fail("Device catalog source identity differs from selected archive or Core")
-                members = {row["path"]: row for row in read(root / lock)["files"]}
-                for name, expected in catalog["inputs"].items():
-                    record = members.get(name, {})
-                    if any(record.get(key) != expected[key] for key in ("bytes", "sha256")):
-                        fail("Device catalog member differs from archive: " + name)
+                validate_archive_members(catalog, lock_data)
             # A reviewed archive may consume separately pinned CMSIS inputs.
             # Its original archive identity cannot stand in for those bytes.
             for alias, path in selected.git_dependencies:
@@ -890,7 +889,7 @@ def _resolve_source_dependencies(soc, provider, family, root, backend, read,
         source_dependencies.append(source_dependency("ext/freertos"))
     elif backend == "threadx":
         source_dependencies.append(source_dependency("ext/threadx"))
-    manifest = root / ".nexus-source-sdk.json"
+    manifest = root / sdk.MANIFEST
     if manifest.is_file():
         inputs.append(manifest)
     return _SourceResolution(freeze(source_dependencies), tuple(inputs))
@@ -1211,7 +1210,8 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
              allow_legacy_provider=True):
     """Validate all input facts before producing the sole resolved decision."""
     root = root.resolve()
-    verified_sdk = sdk.verify(root)
+    snapshots = {}
+    verified_sdk = sdk.verify(root, snapshots=snapshots)
 
     def source_dependency(relative, expected=None):
         return (sdk_dependency_identity(verified_sdk, relative, expected)
@@ -1219,7 +1219,6 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
                 dependency_identity(root, relative, expected))
     if assembly_path.is_symlink():
         fail("Assembly must not be a symlink")
-    snapshots = {}
     read = _SnapshotReader(snapshots)
     assembly_path = assembly_path.resolve()
     policy_path = contained_file(root, metadata.POLICY)
@@ -1453,7 +1452,8 @@ def configure(assembly, output, root=ROOT, *, test_support=False):
         dependencies.verify(initial_code_paths, initial_code_identity)
         code_paths, code_identity = dependencies.selected(
             initial_code_paths, initial_code_identity, family=result.soc_family,
-            context=result.provider_context, backend=result.backend)
+            context=result.provider_context, backend=result.backend,
+            source_dependencies=result.source_dependencies)
         generate(result, temporary)
         (temporary / "input_paths.json").write_text(
             json.dumps(input_paths, indent=2, sort_keys=True) + "\n", encoding="utf-8")

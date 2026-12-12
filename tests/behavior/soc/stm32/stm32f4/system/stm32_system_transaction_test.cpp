@@ -232,6 +232,27 @@ class Stm32System : public testing::Test {
     nx_stm32_start_result_t Start() {
         return nx_stm32_system_start(&g_nx_stm32_system, 8U);
     }
+    void ExpectTimerExhaustion() {
+        const uint32_t retained = g_nx_stm32_system.remaining_effects;
+        ASSERT_NE(0U, retained);
+        EXPECT_CALL(hardware_mock,
+                    Fault(testing::_, testing::_, testing::_, testing::_))
+            .WillOnce([retained](nx_fault_domain_t domain, nx_result_t reason,
+                                 const char*, unsigned) {
+                EXPECT_EQ(NX_FAULT_PLATFORM, domain);
+                EXPECT_EQ(NX_ERROR_EXHAUSTED, reason);
+                EXPECT_EQ(NX_ERROR_EXHAUSTED, g_nx_stm32_system.timer_error);
+                EXPECT_EQ(UINT64_MAX - UINT32_MAX,
+                          g_nx_stm32_system.overflow_us);
+                EXPECT_EQ(retained, g_nx_stm32_system.remaining_effects);
+                EXPECT_FALSE(g_nx_stm32_system.started);
+                EXPECT_EQ(0U, g_nx_stm32_system.timer->DIER);
+                EXPECT_EQ(0U, g_nx_stm32_system.timer->CR1 & TIM_CR1_CEN);
+                EXPECT_FALSE(irq_enabled);
+                EXPECT_EQ(1U, mask);
+                throw ParkSignal{};
+            });
+    }
     void RtcWake() {
         rcc.BDCR = RCC_BDCR_RTCEN | RCC_BDCR_RTCSEL_0 | RCC_BDCR_LSEON |
                    RCC_BDCR_LSERDY;
@@ -1421,6 +1442,39 @@ TEST_F(Stm32System, RetainedTimerStillAcknowledgesOverflowWithoutLiveEpoch) {
     EXPECT_EQ(0U, timer.SR & TIM_SR_UIF);
     EXPECT_EQ(0U, nx_stm32_system_now(&g_nx_stm32_system));
     EXPECT_NE(0U, g_nx_stm32_system.remaining_effects);
+}
+
+TEST_F(Stm32System, LastFiniteTickSurvivesPendingAndServicedOverflow) {
+    ASSERT_EQ(0, Start().primary);
+    g_nx_stm32_system.overflow_us =
+        UINT64_MAX - UINT32_MAX - (UINT64_C(1) << 32U);
+    timer.CNT = UINT32_MAX - 1U;
+    timer.SR = TIM_SR_UIF;
+    ASSERT_EQ(UINT64_MAX - 1U, nx_time_now_us());
+    nx_stm32_system_timer_irq(&g_nx_stm32_system);
+    ASSERT_EQ(UINT64_MAX - 1U, nx_time_now_us());
+    timer.CNT = UINT32_MAX;
+    ExpectTimerExhaustion();
+    EXPECT_THROW((void)nx_time_now_us(), ParkSignal);
+}
+
+TEST_F(Stm32System, ExhaustedPendingWrapCannotRestartTimeAtZero) {
+    ASSERT_EQ(0, Start().primary);
+    g_nx_stm32_system.overflow_us = UINT64_MAX - UINT32_MAX;
+    timer.CNT = 3U;
+    timer.SR = TIM_SR_UIF;
+    ExpectTimerExhaustion();
+    EXPECT_THROW((void)nx_time_now_us(), ParkSignal);
+}
+
+TEST_F(Stm32System, ExhaustedTimerIrqAcknowledgesWithoutWrappingTheEpoch) {
+    ASSERT_EQ(0, Start().primary);
+    g_nx_stm32_system.overflow_us = UINT64_MAX - UINT32_MAX;
+    timer.SR = TIM_SR_UIF;
+    irq_active = true;
+    ExpectTimerExhaustion();
+    EXPECT_THROW(TIM2_IRQHandler(), ParkSignal);
+    EXPECT_EQ(0U, timer.SR & TIM_SR_UIF);
 }
 
 TEST_F(Stm32System, IsolatedAckFaultStillObservesTerminalOwnership) {

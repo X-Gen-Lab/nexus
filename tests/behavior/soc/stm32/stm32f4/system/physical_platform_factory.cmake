@@ -51,6 +51,7 @@ foreach(physical_family stm32)
                 ${physical_object}
                 PRIVATE
                     nx_platform_start=nx_empty_platform_start
+                    nx_platform_ready=nx_empty_platform_ready
                     nx_platform_stop=nx_empty_platform_stop
                     nx_platform_suspend=nx_empty_platform_suspend
                     nx_platform_resume=nx_empty_platform_resume

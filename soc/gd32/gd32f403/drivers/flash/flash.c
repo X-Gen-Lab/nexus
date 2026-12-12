@@ -255,9 +255,15 @@ run_pulse(nx_gd403_flash_state_t* o, uint32_t offset, uint32_t value,
     for (;;) {
         NX_GD403_FLASH_TICK();
         const uint32_t sr = b ? FMC_STAT1 : FMC_STAT0;
-        if ((TIMER_INTF(TIMER1) & TIMER_INTF_UPIF) != 0U) {
+        if (o->phase != GD403_FLASH_HARD_FAULT &&
+            (TIMER_INTF(TIMER1) & TIMER_INTF_UPIF) != 0U) {
             TIMER_INTF(TIMER1) = ~(uint32_t)TIMER_INTF_UPIF;
-            ++wraps;
+            NX_GD403_FLASH_BARRIER();
+            /* Keep draining in SRAM. The observer may execute from Flash. */
+            if ((TIMER_INTF(TIMER1) & TIMER_INTF_UPIF) != 0U)
+                o->phase = GD403_FLASH_HARD_FAULT;
+            else
+                ++wraps;
         }
         if ((sr & FMC_STAT0_BUSY) == 0U && (sr & FLAGS) != 0U)
             break;
@@ -450,6 +456,8 @@ static nx_result_t mutate(nx_gd403_flash_state_t* o, uint32_t offset,
 #else
         uint32_t wraps = entry()(o, address, value, erase);
 #endif
+        if (o->phase == GD403_FLASH_HARD_FAULT)
+            nx_gd403_flash_time_lost();
         nx_gd403_flash_account_wraps(wraps);
         nx_arch_irq_restore(irq);
         if ((status(b) & (FMC_STAT0_BUSY | FLAGS)) != FMC_STAT0_ENDF) {

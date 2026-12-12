@@ -63,9 +63,9 @@ def emit_bundle(result, output):
     layer alone combines the complete compiler, linker and binding projections.
     """
     from tools.configure import cpu as cpu_profiles
-    from tools.configure import kernel, memory as memory_regions, metadata
+    from tools.configure import dependencies, kernel, memory as memory_regions, metadata
     from tools.configure.ir import thaw
-    from tools.configure.providers import descriptor, for_selection
+    from tools.configure.providers import controller_constructions, descriptor
     from tools.configure.ir import ConfigurationIR
     if not isinstance(result, ConfigurationIR):
         raise TypeError("Bundle emission requires ConfigurationIR")
@@ -100,21 +100,21 @@ def emit_bundle(result, output):
                   "pll48_hz", "flash_wait_states"):
         if field in result.clock:
             header.append(f'#define NEXUS_CLOCK_{field.upper()} {result.clock[field]}u')
-    provider = for_selection(result)
+    provider = result.selected_provider
     header.extend(provider.configuration_header(result))
     context = result.provider_context
-    selected = (context.descriptor if context is not None else
-                descriptor.maintained(result.soc_family))
-    source = (context.source_directory.as_posix() if context is not None and
-              context.external else selected.source_directory)
-    modules = (tuple(path.as_posix() for path in context.inputs
-                     if path.suffix == ".py") if context is not None and
-               context.external else selected.configuration_modules)
+    selected = context.descriptor
+    source = (context.source_directory.as_posix() if context.external
+              else selected.source_directory)
+    modules = (tuple(path.as_posix() for path in context.inputs if path.suffix == ".py")
+               if context.external else selected.configuration_modules)
     pad_banks = sorted({item.kind + "/" + pad.registers for item in result.controllers
                         if item.integration is not None for pad in item.integration.pads})
     cmake = [f'set(NEXUS_SOC_FAMILY "{result.soc_family}")',
              'set(NEXUS_SOC_SOURCE_DIRECTORY "' +
              source + '")',
+             'set(NEXUS_INPUT_TREES "' +
+             ';'.join(dependencies.input_trees(result.source_dependencies)) + '")',
              f'set(NEXUS_EXACT_PART "{result.part}")',
              'set(NEXUS_PROVIDER_CONFIG_MODULES "' + ';'.join(
                  modules)
@@ -151,9 +151,9 @@ def emit_bundle(result, output):
     cmake.extend((f'set(NEXUS_SELECTED_BOARD_HARDWARE "{choices}")',
                   f'set(NEXUS_BOARD_RESERVED_PINS "{reserved_pins}")',
                   f'set(NEXUS_SELECTED_CLOCK_PROFILE "{clock}")'))
-    if context is None or not context.external or provider.MODEL:
+    if not context.external or provider.MODEL:
         cmake.append("set(NEXUS_DISCOVER_SOC_PACKAGES ON)")
-    package = context.package if context is not None else None
+    package = context.package
     if package is not None:
         cmake += [
             f'set(NEXUS_SOC_PACKAGE_ID "{package.id}")',
@@ -212,10 +212,11 @@ def emit_bundle(result, output):
     write("selection.cmake", "\n".join(cmake) + "\n")
     from tools.configure.generation.bindings import emit
     from tools.configure.generation.factory import emit as emit_factory, emit_strong, emit_smbus
-    factory_header, factory_source = emit_factory(result)
+    constructions = controller_constructions(result)
+    factory_header, factory_source = emit_factory(result, constructions=constructions)
     write("nexus_factory.h", factory_header)
     write("nexus_factory_strong.h", emit_strong(result))
-    bindings_header, bindings_source = emit(result)
+    bindings_header, bindings_source = emit(result, constructions=constructions)
     bindings_source += "\n" + factory_source
     smbus_header, smbus_source = emit_smbus(result)
     if smbus_header:

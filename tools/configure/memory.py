@@ -351,16 +351,15 @@ def linker(result):
                              for region in selected)
     extra_sections = _extra_sections(extras)
     # Optional exact SoC sections remain independent from generic placement.
-    from tools.configure.providers import for_selection
-    fragments = getattr(for_selection(result),
-                        "linker_fragments", None)
+    provider = result.selected_provider
+    fragments = getattr(provider, "linker_fragments", None)
     (flash_image_record, flash_ram_phdr, flash_ram_section,
      flash_workspace_bss) = (fragments(result) if fragments else ("", "", "", ""))
     vector_assertions = ""
     if (flash_origin != result.flash["origin"] or
             result.memory_budget.image_prefix_bytes or
             result.memory_budget.image_suffix_bytes):
-        alignment, symbol = offset_image_contract(for_selection(result), result.part)
+        alignment, symbol = offset_image_contract(provider, result.part)
         if alignment is None or symbol is None:
             raise ValueError("Executable image has no reviewed vector contract")
         vector_assertions = (
@@ -476,9 +475,8 @@ def dma_region_declarations(name, result, include_flash=False, *, engine=None):
 
 def dma_region_bindings(result, include_flash=False, *, engine=None):
     """Freeze the same reviewed regions for static recipes and declarations."""
-    from tools.configure.generation.calls import Symbol
-    from tools.configure.ir import DmaMemoryBindingIR
-    from tools.configure.generation.static_ir import Flags
+    from tools.configure.dma_topology import DmaMemoryBindingIR
+    from tools.configure.generation.calls import Flags, Symbol
     regions = _dma_region_facts(result.memory,
         flash=result.flash if include_flash else None, engine=engine)
     return tuple(DmaMemoryBindingIR(region["origin"], region["size"],

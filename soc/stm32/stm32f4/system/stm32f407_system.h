@@ -37,7 +37,7 @@ typedef struct {
 #endif
     uint32_t saved_flash;
     uint32_t saved_power;
-    /** \brief Terminal IO diagnostic; never permission to resume or reclaim.
+    /** \brief Terminal timer fault; never permission to resume or reclaim.
      */
     volatile nx_result_t timer_error;
     bool owned_power_clock;
@@ -131,9 +131,10 @@ int nx_stm32_system_stop(nx_stm32_system_t* system, uint32_t poll_limit);
  *
  * \details         Task/configurable IRQ uses short PRIMASK exclusion.
  *                  The timer IRQ must run once per 2^32 microseconds.
- *                  NMI/HardFault callers are unsupported. An observed overflow
- *                  acknowledgement fault ends the epoch; old deadlines cannot
- *                  be recovered by cleanup or restart. Zero is not readiness.
+ *                  NMI/HardFault callers are unsupported. Reaching UINT64_MAX
+ *                  ends the epoch with EXHAUSTED. A failed acknowledgement
+ *                  ends it with IO. Cleanup or restart cannot recover old
+ *                  deadlines. Zero alone cannot prove readiness.
  */
 uint64_t nx_stm32_system_now(nx_stm32_system_t* system);
 
@@ -151,8 +152,9 @@ uint64_t nx_stm32_system_clock_read(void* context);
  * \brief           Handle the reserved system timer overflow interrupt.
  *
  * \param[in,out]   system: Static context bound to the vector.
- * \note            Confirm W0C before extending time. Failure latches IO and
- *                  withdraws DIER/CEN/NVIC once while retaining ownership.
+ * \note            Confirm W0C before extending time. Latch IO on failure
+ *                  or EXHAUSTED on epoch overflow. Either fault withdraws
+ *                  DIER/CEN/NVIC once while retaining ownership.
  *                  The lost time domain is always terminal: after the bounded
  *                  withdrawal attempt, retain the IRQ mask and every owner,
  *                  observe the platform fault and park if the observer returns.

@@ -12,7 +12,7 @@ from tools.configure import usb_pma
 from tools.configure.usb_pma import PmaEp1Layout, PmaEp2Layout, PmaLayout
 from tools.configure.resource_graph import ResourceClaimIR, ResourcePlanIR
 from tools.configure.trigger_graph import TriggerPlanIR
-from tools.configure.dma_topology import DmaLaneIR, DmaTopologyIR
+from tools.configure.dma_topology import DmaLaneIR, DmaMemoryBindingIR, DmaTopologyIR
 from tools.configure.providers.common import CAN_FIXED_POLL_MODES
 from tools.configure.records import Record, freeze, thaw
 
@@ -1917,14 +1917,6 @@ class InterruptBindingIR:
 
 
 @dataclass(frozen=True)
-class DmaMemoryBindingIR:
-    """One static region projection of the canonical reachability facts."""
-    begin: int
-    size: int
-    permissions: object
-
-
-@dataclass(frozen=True)
 class ControllerIntegrationIR:
     """One selected owner composed from the already validated immutable plans.
 
@@ -2069,14 +2061,21 @@ class ConfigurationIR(Record):
                 self.memory_budget.image_suffix_bytes)
 
     @property
+    def selected_provider(self):
+        """Emission must reuse the provider that resolved this assembly."""
+        from tools.configure.providers import for_selection
+        if self.provider_context is None:
+            raise ValueError("Resolved assembly requires its provider context")
+        return for_selection(self)
+
+    @property
     def required_io_domains(self):
         """Project selected public APIs without exposing provider mode names."""
-        from tools.configure.providers import for_selection
         domains = {item.kind for item in self.controllers}
         domains.update(item.driver.removesuffix("-endpoint") for item in self.devices
             if item.kind == "external_bus" and
             item.driver != "mapped_storage-endpoint")
-        requirements = getattr(for_selection(self), "io_domains", None)
+        requirements = getattr(self.selected_provider, "io_domains", None)
         if requirements is not None:
             for item in self.controllers:
                 domains.update(requirements(item))
@@ -2117,13 +2116,15 @@ class ConfigurationIR(Record):
 
     def with_integrations(self):
         """Reference canonical selected plans without copying or re-resolving."""
-        from tools.configure.providers import for_selection
         from tools.configure.providers.common import kernel_policy_constant, owned_claims
         from tools.configure.memory import dma_region_bindings
         from tools.configure.uart_formats import execution_profile
-        provider = for_selection(self)
-        policy = (self.provider_context.binding_policy
-                  if self.provider_context is not None else None)
+        provider = self.selected_provider
+        policy = self.provider_context.binding_policy
+        if not self.controllers:
+            return self
+        memory_regions = dma_region_bindings(self)
+        readable_regions = dma_region_bindings(self, include_flash=True)
         integrated = []
         for item in self.controllers:
             hardware = next((binding for binding in
@@ -2157,8 +2158,7 @@ class ConfigurationIR(Record):
                 dma,
                 policy.owner_vectors(item.controller, claims, dma) if policy is not None else (),
                 self.kernel is not None, kernel_policy_constant(self),
-                dma_region_bindings(self),
-                dma_region_bindings(self, include_flash=True),
+                memory_regions, readable_regions,
                 self.provider_context.domain_policies.binding_values(item, configuration=self)
                 if self.provider_context is not None and
                 self.provider_context.domain_policies is not None else MappingProxyType({}),

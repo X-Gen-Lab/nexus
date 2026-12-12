@@ -23,6 +23,8 @@ nx_result_t nx_gd403_resources_acquire(void);
 nx_result_t nx_gd403_resources_release(void);
 /** \brief Commit TIMER1 wraps acknowledged by the masked SRAM Flash pulse. */
 void nx_gd403_flash_account_wraps(uint32_t count);
+/** \brief Withdraw a lost TIMER1 epoch once the masked FMC pulse is idle. */
+void nx_gd403_flash_time_lost(void);
 /** \brief Account one latched TIMER1 overflow before the next 65536 us wrap. */
 void TIMER1_IRQHandler(void);
 #ifdef __cplusplus

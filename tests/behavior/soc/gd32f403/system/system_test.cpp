@@ -12,18 +12,22 @@ extern "C" {
 #include "gd32f403_rcu.h"
 #include "gd32f403_timer.h"
 #include "nexus/arch/arch.h"
+#include "nexus/core/fault.h"
 #include "nexus/core/time.h"
 #include "nexus/io/watchdog.h"
 #include "system.h"
 }
 #include <array>
+#include <cstdlib>
 #include <gtest/gtest.h>
+#include <unistd.h>
 
 extern "C" const uint32_t __gVectors[] = {0U, 0U};
 SCB_Type gd403_scb{};
 uint32_t gd403_enabled, gd403_pending, gd403_active, gd403_priority;
 namespace {
 uint32_t mask;
+volatile uint32_t* stuck_update;
 std::array<uint32_t, 0x30000U / sizeof(uint32_t)> registers;
 #ifdef NX_GD403_PLL168
 enum class ClockFailure {
@@ -44,6 +48,7 @@ std::vector<uint32_t> downshift;
 class F403Timer : public testing::Test {
   protected:
     void SetUp() override {
+        stuck_update = nullptr;
         registers.fill(0U);
         gd403_enabled = gd403_pending = gd403_active = mask = 0U;
         gd403_priority = 7U;
@@ -68,7 +73,10 @@ class F403Timer : public testing::Test {
 } /* namespace */
 
 extern "C" volatile uint32_t* gd403_model_reg(uint32_t address) {
-    return &registers.at((address - TIMER_BASE) / sizeof(uint32_t));
+    auto* reg = &registers.at((address - TIMER_BASE) / sizeof(uint32_t));
+    if (reg == stuck_update)
+        *reg |= TIMER_INTF_UPIF;
+    return reg;
 }
 
 TEST_F(F403Timer, ResetSelectsTheLinkedVectorAndEnablesFpu) {
@@ -125,15 +133,75 @@ TEST_F(F403Timer, NonResetClockRejectsBeforeGateWrite) {
     RCU_CFG0 = RCU_CFG0_APB1PSC;
     EXPECT_EQ(nx_gd403_system_start().primary, NX_ERROR_BUSY);
     EXPECT_EQ(RCU_APB1EN, 0U);
-    EXPECT_EQ(nx_time_now_us(), UINT64_MAX);
+    EXPECT_EQ(nx_time_now_us(), 0U);
 }
 
 TEST_F(F403Timer, AdmissionPreservesTheCallingInterruptMask) {
     mask = 1U;
     EXPECT_EQ(nx_gd403_system_start().primary, NX_ERROR_CONTEXT);
     EXPECT_EQ(RCU_APB1EN, 0U);
-    EXPECT_EQ(nx_time_now_us(), UINT64_MAX);
+    EXPECT_EQ(nx_time_now_us(), 0U);
     EXPECT_EQ(mask, 1U);
+}
+
+namespace {
+/** \brief Exercise coordinator admission without unrelated controller owners.
+ */
+const nx_platform_lifecycle_plan_t clock_plan{
+    0U,
+    nullptr,
+    [] { return NX_SUCCESS; },
+    [](size_t) { return NX_ERROR_INVALID; },
+    nx_gd403_system_start,
+    nx_gd403_resources_acquire,
+    nx_gd403_resources_release,
+    nx_gd403_system_release,
+    [](size_t) {
+        return nx_lifecycle_acquisition_t{NX_ERROR_INVALID, false};
+    },
+    [](size_t) { return NX_ERROR_INVALID; },
+    false,
+    nullptr,
+    nullptr,
+    nx_gd403_resources_acquire};
+} /* namespace */
+
+TEST_F(F403Timer, ResumeRejectsChangesToTheCounterDomainAndOverflowVector) {
+    nx_platform_lifecycle_state_t state{};
+    ASSERT_EQ(
+        NX_SUCCESS,
+        nx_platform_lifecycle_start(&clock_plan, &state, nullptr).primary);
+    const struct {
+        volatile uint32_t* reg;
+        uint32_t bit;
+    } changes[] = {{&TIMER_CTL0(TIMER1), TIMER_CTL0_DIR},
+                   {&TIMER_SMCFG(TIMER1), TIMER_SMCFG_SMC1},
+                   {&RCU_APB1RST, RCU_APB1RST_TIMER1RST},
+                   {&gd403_priority, 1U}};
+    for (const auto& change : changes) {
+        SCOPED_TRACE(change.bit);
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_platform_lifecycle_suspend(&clock_plan, &state, nullptr));
+        const uint32_t saved = *change.reg;
+        *change.reg = saved | change.bit;
+        EXPECT_FALSE(nx_gd403_system_ready());
+        EXPECT_EQ(NX_DEADLINE_NEVER, nx_time_now_us());
+        const auto result =
+            nx_platform_lifecycle_resume(&clock_plan, &state, nullptr);
+        EXPECT_EQ(NX_ERROR_STATE, result.primary);
+        EXPECT_EQ(NX_SUCCESS, result.cleanup);
+        EXPECT_NE(0U, result.remaining_effects);
+        EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+        EXPECT_EQ(saved | change.bit, *change.reg);
+        *change.reg = saved;
+        EXPECT_EQ(
+            NX_SUCCESS,
+            nx_platform_lifecycle_resume(&clock_plan, &state, nullptr).primary);
+        EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
+    }
+    EXPECT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_stop(&clock_plan, &state, nullptr));
+    EXPECT_EQ(7U, gd403_priority);
 }
 
 #ifdef NX_GD403_PLL168
@@ -205,9 +273,70 @@ TEST_F(F403Timer, FailedReadinessUnwindsBeforeTimebaseAdmission) {
         EXPECT_EQ(RCU_APB1EN, 0U);
         EXPECT_EQ(RCU_CTL, RCU_CTL_IRC8MEN | RCU_CTL_IRC8MSTB);
         EXPECT_EQ(SystemCoreClock, IRC8M_VALUE);
-        EXPECT_EQ(nx_time_now_us(), UINT64_MAX);
+        EXPECT_EQ(nx_time_now_us(), 0U);
         EXPECT_FALSE(unsafe_release);
     }
+}
+
+TEST_F(F403Timer, FailedClockWithdrawalCannotResumeAnUnavailableSystem) {
+    nx_platform_lifecycle_state_t state{};
+    nx_platform_diagnostic_t diagnostic{};
+    ASSERT_EQ(
+        NX_SUCCESS,
+        nx_platform_lifecycle_start(&clock_plan, &state, nullptr).primary);
+    ASSERT_TRUE(nx_gd403_system_ready());
+    clock_failure = ClockFailure::IrcReadback;
+    ASSERT_EQ(NX_ERROR_IO,
+              nx_platform_lifecycle_stop(&clock_plan, &state, &diagnostic));
+    EXPECT_EQ(NX_PLATFORM_PHASE_SYSTEM, diagnostic.phase);
+    ASSERT_FALSE(nx_gd403_system_ready());
+    EXPECT_EQ(NX_PLATFORM_STOPPING, state.stage);
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_platform_lifecycle_suspend(&clock_plan, &state, nullptr));
+    EXPECT_EQ(
+        NX_ERROR_STATE,
+        nx_platform_lifecycle_resume(&clock_plan, &state, nullptr).primary);
+    EXPECT_EQ(&clock_plan, state.bound);
+    EXPECT_EQ(NX_DEADLINE_NEVER, nx_time_now_us());
+    clock_failure = ClockFailure::None;
+    EXPECT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_stop(&clock_plan, &state, nullptr));
+    EXPECT_EQ(nullptr, state.bound);
+    EXPECT_EQ(IRC8M_VALUE, SystemCoreClock);
+}
+
+TEST_F(F403Timer, ResumeRequiresTheRetainedTimerEvenWithoutSelectedPins) {
+    nx_platform_lifecycle_state_t state{};
+    ASSERT_EQ(
+        NX_SUCCESS,
+        nx_platform_lifecycle_start(&clock_plan, &state, nullptr).primary);
+    ASSERT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_suspend(&clock_plan, &state, nullptr));
+    EXPECT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_suspend(&clock_plan, &state, nullptr));
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_platform_lifecycle_stop(&clock_plan, &state, nullptr));
+    TIMER_CTL0(TIMER1) &= ~static_cast<uint32_t>(TIMER_CTL0_CEN);
+    ASSERT_FALSE(nx_gd403_system_ready());
+    const auto failed =
+        nx_platform_lifecycle_resume(&clock_plan, &state, nullptr);
+    EXPECT_EQ(NX_ERROR_STATE, failed.primary);
+    EXPECT_EQ(NX_SUCCESS, failed.cleanup);
+    EXPECT_NE(0U, failed.remaining_effects);
+    EXPECT_EQ(NX_PLATFORM_SUSPENDED, state.stage);
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+    TIMER_CTL0(TIMER1) |= TIMER_CTL0_CEN;
+    ASSERT_TRUE(nx_gd403_system_ready());
+    EXPECT_EQ(
+        NX_SUCCESS,
+        nx_platform_lifecycle_resume(&clock_plan, &state, nullptr).primary);
+    EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
+    EXPECT_EQ(
+        NX_ERROR_STATE,
+        nx_platform_lifecycle_resume(&clock_plan, &state, nullptr).primary);
+    EXPECT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_stop(&clock_plan, &state, nullptr));
 }
 
 TEST_F(F403Timer, FailedIrcReadbackKeepsPllAndVoltageUntilRetry) {
@@ -266,8 +395,83 @@ TEST_F(F403Timer, SixteenBitWrapAndLateServiceShareOneTime) {
     EXPECT_EQ(nx_time_now_us(), 65539U);
     EXPECT_EQ(mask, 0U);
     EXPECT_EQ(nx_gd403_system_release(true), NX_SUCCESS);
-    EXPECT_EQ(nx_time_now_us(), UINT64_MAX);
+    EXPECT_EQ(nx_time_now_us(), 0U);
     EXPECT_EQ(gd403_priority, 7U);
+}
+
+/** \brief Observe terminal ownership without returning to a broken epoch. */
+extern "C" void nx_fault_observe(nx_fault_domain_t domain, nx_result_t reason,
+                                 const char*, unsigned) {
+    const bool isolated =
+        domain == NX_FAULT_PLATFORM && mask != 0U && gd403_enabled == 0U &&
+        (TIMER_DMAINTEN(TIMER1) & TIMER_DMAINTEN_UPIE) == 0U &&
+        (RCU_APB1EN & RCU_APB1EN_TIMER1EN) != 0U;
+    std::_Exit(isolated ? static_cast<int>(reason) : 100);
+}
+
+TEST_F(F403Timer, FailedUpdateAcknowledgementTerminatesTheOwnedEpoch) {
+    ASSERT_EQ(nx_gd403_system_start().primary, NX_SUCCESS);
+    EXPECT_EXIT(
+        {
+            alarm(3U);
+            stuck_update = &TIMER_INTF(TIMER1);
+            TIMER_INTF(TIMER1) = TIMER_INTF_UPIF;
+            TIMER1_IRQHandler();
+            std::_Exit(101);
+        },
+        testing::ExitedWithCode(NX_ERROR_IO), "");
+}
+
+TEST_F(F403Timer, FailedFlashAcknowledgementWithdrawsTheSameEpoch) {
+    ASSERT_EQ(nx_gd403_system_start().primary, NX_SUCCESS);
+    EXPECT_EXIT(
+        {
+            alarm(3U);
+            nx_gd403_flash_time_lost();
+            std::_Exit(101);
+        },
+        testing::ExitedWithCode(NX_ERROR_IO), "");
+}
+
+TEST_F(F403Timer, FinalFiniteTickCannotBecomeInfiniteOrWrapBackToZero) {
+    ASSERT_EQ(nx_gd403_system_start().primary, NX_SUCCESS);
+    /* Advance the production clock through the masked Flash handoff. */
+    for (uint32_t i = 0U; i <= UINT16_MAX; ++i)
+        nx_gd403_flash_account_wraps(UINT32_MAX);
+    nx_gd403_flash_account_wraps(UINT16_MAX);
+    TIMER_CNT(TIMER1) = UINT16_MAX - 1U;
+    ASSERT_EQ(UINT64_MAX - 1U, nx_time_now_us());
+    EXPECT_EXIT(
+        {
+            alarm(3U);
+            TIMER_CNT(TIMER1) = UINT16_MAX;
+            (void)nx_time_now_us();
+            std::_Exit(101);
+        },
+        testing::ExitedWithCode(NX_ERROR_EXHAUSTED), "");
+    TIMER_INTF(TIMER1) = TIMER_INTF_UPIF;
+    TIMER_CNT(TIMER1) = 0U;
+    EXPECT_EXIT(
+        {
+            alarm(3U);
+            (void)nx_time_now_us();
+            std::_Exit(101);
+        },
+        testing::ExitedWithCode(NX_ERROR_EXHAUSTED), "");
+    EXPECT_EXIT(
+        {
+            alarm(3U);
+            TIMER1_IRQHandler();
+            std::_Exit(101);
+        },
+        testing::ExitedWithCode(NX_ERROR_EXHAUSTED), "");
+    EXPECT_EXIT(
+        {
+            alarm(3U);
+            nx_gd403_flash_account_wraps(1U);
+            std::_Exit(101);
+        },
+        testing::ExitedWithCode(NX_ERROR_EXHAUSTED), "");
 }
 
 TEST_F(F403Timer, ReleaseKeepsGateUntilIrqIsWithdrawn) {

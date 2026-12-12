@@ -9,6 +9,7 @@ SETTLED before reclaiming descriptors or payloads.
 from dataclasses import asdict, dataclass
 import re
 
+from tools.configure.generation.calls import Flags, Symbol
 from tools.configure.providers.common import fixed_dma_channel
 from tools.configure.resource_graph import fail, identifier, json_value, number, record
 
@@ -55,6 +56,14 @@ class DmaTopologyIR:
     def to_dict(self):
         return {"lanes": [asdict(item) for item in self.lanes],
                 "chains": [asdict(item) for item in self.chains]}
+
+
+@dataclass(frozen=True)
+class DmaMemoryBindingIR:
+    """One static region projection of the canonical reachability facts."""
+    begin: int
+    size: int
+    permissions: Flags | Symbol
 
 
 @dataclass(frozen=True)

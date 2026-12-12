@@ -1,6 +1,7 @@
 """Selected immutable data providers and the explicit Native host fixture."""
 from importlib import import_module
 from pathlib import Path
+from types import MappingProxyType
 
 from tools.configure.providers.common import fail
 
@@ -34,3 +35,16 @@ def for_selection(selection):
         return context.provider
     family = getattr(selection, "soc_family", None)
     return maintained(selection.provider if family is None else family)
+
+
+def controller_constructions(result):
+    """Project ordinary owners once for both static storage and typed lookup.
+
+    Shared PWM members have one separate physical constructor, not one per ID.
+    """
+    provider = result.selected_provider
+    shared = {member.id for owner in result.pwm_shared_owners for member in owner.members}
+    return MappingProxyType({
+        item.id: provider.constructor(item, result, result.board_bindings,
+                                      result.routes, result.devices)
+        for item in result.controllers if item.id not in shared})

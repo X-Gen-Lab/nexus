@@ -7,14 +7,6 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/core/platform_lifecycle.h"
-extern "C" nx_result_t
-nx_platform_lifecycle_suspend(const nx_platform_lifecycle_plan_t*,
-                              nx_platform_lifecycle_state_t*,
-                              nx_platform_diagnostic_t*) __attribute__((weak));
-extern "C" nx_platform_start_result_t
-nx_platform_lifecycle_resume(const nx_platform_lifecycle_plan_t*,
-                             nx_platform_lifecycle_state_t*,
-                             nx_platform_diagnostic_t*) __attribute__((weak));
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <vector>
@@ -109,6 +101,22 @@ class PlatformLifecycle : public testing::Test {
         current = nullptr;
     }
 
+    /** \brief Keep power management out of a retained cold transaction. */
+    void cleanup_only() {
+        ASSERT_EQ(&plan, state.bound);
+        EXPECT_EQ(NX_PLATFORM_STOPPING, state.stage);
+        EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+        EXPECT_EQ(NX_ERROR_STATE,
+                  nx_platform_lifecycle_suspend(&plan, &state, nullptr));
+        const auto resume =
+            nx_platform_lifecycle_resume(&plan, &state, nullptr);
+        EXPECT_EQ(NX_ERROR_STATE, resume.primary);
+        EXPECT_NE(0U, resume.remaining_effects);
+        const auto other = plan;
+        EXPECT_EQ(NX_ERROR_STATE,
+                  nx_platform_lifecycle_stop(&other, &state, nullptr));
+    }
+
     /** \brief Expect every preflight before the system acquires resources. */
     void admission() {
         EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
@@ -139,7 +147,7 @@ TEST_F(PlatformLifecycle,
     InSequence order;
     start();
     EXPECT_EQ(state.initialized, 3U);
-    EXPECT_TRUE(state.started);
+    EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
     EXPECT_EQ(diagnostic.phase, NX_PLATFORM_PHASE_NONE);
     EXPECT_EQ(diagnostic.controller_index, SIZE_MAX);
     EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
@@ -157,14 +165,13 @@ TEST_F(PlatformLifecycle,
     EXPECT_CALL(ports, system_release(true)).WillOnce(Return(NX_SUCCESS));
     EXPECT_EQ(nx_platform_lifecycle_stop(&plan, &state, &diagnostic),
               NX_SUCCESS);
-    EXPECT_FALSE(state.started);
+    EXPECT_EQ(NX_PLATFORM_OFF, state.stage);
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
     EXPECT_EQ(state.bound, nullptr);
     EXPECT_EQ(diagnostic.phase, NX_PLATFORM_PHASE_NONE);
 }
 
 TEST_F(PlatformLifecycle, SuspendRetriesDrainAndKeepsSystemUntilColdResume) {
-    ASSERT_NE(nullptr, &nx_platform_lifecycle_suspend);
-    ASSERT_NE(nullptr, &nx_platform_lifecycle_resume);
     InSequence order;
     start();
     EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
@@ -172,9 +179,9 @@ TEST_F(PlatformLifecycle, SuspendRetriesDrainAndKeepsSystemUntilColdResume) {
     EXPECT_CALL(ports, release(1U)).WillOnce(Return(NX_ERROR_BUSY));
     EXPECT_EQ(NX_ERROR_BUSY,
               nx_platform_lifecycle_suspend(&plan, &state, &diagnostic));
-    EXPECT_EQ(NX_PLATFORM_SUSPENDING, state.suspend_phase);
+    EXPECT_EQ(NX_PLATFORM_SUSPENDING, state.stage);
     EXPECT_EQ(2U, state.initialized);
-    EXPECT_TRUE(state.started);
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
     EXPECT_EQ(&plan, state.bound);
     EXPECT_EQ(2U, diagnostic.controller_index);
     EXPECT_EQ(NX_ERROR_STATE,
@@ -185,8 +192,9 @@ TEST_F(PlatformLifecycle, SuspendRetriesDrainAndKeepsSystemUntilColdResume) {
     EXPECT_CALL(ports, resources_release()).WillOnce(Return(NX_SUCCESS));
     ASSERT_EQ(NX_SUCCESS,
               nx_platform_lifecycle_suspend(&plan, &state, &diagnostic));
-    EXPECT_EQ(NX_PLATFORM_SUSPENDED, state.suspend_phase);
-    EXPECT_TRUE(state.started);
+    EXPECT_EQ(NX_PLATFORM_SUSPENDED, state.stage);
+    EXPECT_EQ(&plan, state.bound);
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
     EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
     EXPECT_CALL(ports, resources_acquire()).WillOnce(Return(NX_SUCCESS));
     for (size_t index = 0; index < 3; ++index)
@@ -195,13 +203,12 @@ TEST_F(PlatformLifecycle, SuspendRetriesDrainAndKeepsSystemUntilColdResume) {
     const auto result =
         nx_platform_lifecycle_resume(&plan, &state, &diagnostic);
     EXPECT_EQ(NX_SUCCESS, result.primary);
-    EXPECT_EQ(NX_PLATFORM_RUNNING, state.suspend_phase);
+    EXPECT_EQ(NX_PLATFORM_RUNNING, state.stage);
     EXPECT_EQ(3U, state.initialized);
-    EXPECT_TRUE(state.started);
+    EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
 }
 
 TEST_F(PlatformLifecycle, ResumeFailureRollsBackControllersAndKeepsSystem) {
-    ASSERT_NE(nullptr, &nx_platform_lifecycle_suspend);
     InSequence order;
     start();
     EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
@@ -223,14 +230,237 @@ TEST_F(PlatformLifecycle, ResumeFailureRollsBackControllersAndKeepsSystem) {
     EXPECT_EQ(NX_ERROR_IO, result.primary);
     EXPECT_EQ(NX_ERROR_BUSY, result.cleanup);
     EXPECT_EQ(1U, result.remaining_effects);
-    EXPECT_TRUE(state.started);
+    EXPECT_EQ(&plan, state.bound);
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
     EXPECT_EQ(2U, state.initialized);
-    EXPECT_EQ(NX_PLATFORM_SUSPENDING, state.suspend_phase);
+    EXPECT_EQ(NX_PLATFORM_SUSPENDING, state.stage);
     EXPECT_EQ(NX_PLATFORM_PHASE_CONTROLLER, diagnostic.phase);
     EXPECT_EQ(2U, diagnostic.controller_index);
     EXPECT_EQ(2U, diagnostic.cleanup_controller_index);
     EXPECT_EQ(NX_ERROR_STATE,
               nx_platform_lifecycle_resume(&plan, &state, &diagnostic).primary);
+}
+
+TEST_F(PlatformLifecycle, OnlyCompletedTransitionsAllowApplicationAdmission) {
+    InSequence order;
+    plan.controller_count = 0U;
+    EXPECT_FALSE(nx_platform_lifecycle_ready(nullptr));
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, system_start()).WillOnce([&] {
+        EXPECT_EQ(NX_PLATFORM_STARTING, state.stage);
+        EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+        return nx_platform_start_result_t{NX_SUCCESS, NX_SUCCESS, 0U};
+    });
+    EXPECT_CALL(ports, resources_acquire()).WillOnce([&] {
+        EXPECT_EQ(&plan, state.bound);
+        EXPECT_EQ(NX_PLATFORM_STARTING, state.stage);
+        EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+        return NX_SUCCESS;
+    });
+    ASSERT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_start(&plan, &state, nullptr).primary);
+    ASSERT_TRUE(nx_platform_lifecycle_ready(&state));
+    EXPECT_CALL(ports, context()).WillOnce([&] {
+        EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+        return NX_ERROR_CONTEXT;
+    });
+    EXPECT_EQ(NX_ERROR_CONTEXT,
+              nx_platform_lifecycle_stop(&plan, &state, nullptr));
+    EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_release()).WillOnce([&] {
+        EXPECT_EQ(NX_PLATFORM_SUSPENDING, state.stage);
+        EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+        return NX_SUCCESS;
+    });
+    ASSERT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_suspend(&plan, &state, nullptr));
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_acquire()).WillOnce([&] {
+        EXPECT_EQ(NX_PLATFORM_RESUMING, state.stage);
+        EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+        return NX_SUCCESS;
+    });
+    ASSERT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_resume(&plan, &state, nullptr).primary);
+    EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_release()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, system_release(true)).WillOnce([&](bool) {
+        EXPECT_EQ(NX_PLATFORM_STOPPING, state.stage);
+        EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+        return NX_SUCCESS;
+    });
+    EXPECT_EQ(NX_SUCCESS, nx_platform_lifecycle_stop(&plan, &state, nullptr));
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+}
+
+TEST_F(PlatformLifecycle, RetainedSystemCannotEnterPowerManagement) {
+    plan.controller_count = 0U;
+    plan.ordinals = nullptr;
+    plan.context_check = [] { return NX_SUCCESS; };
+    plan.resources_acquire = [] { return NX_SUCCESS; };
+    plan.resources_release = [] { return NX_SUCCESS; };
+    plan.system_release = [](bool owned) {
+        return owned ? NX_SUCCESS : NX_ERROR_STATE;
+    };
+    plan.system_start = [] {
+        return nx_platform_start_result_t{NX_ERROR_IO, NX_ERROR_TIMEOUT, 4U};
+    };
+    plan.permanent_effects = true;
+    const auto result = nx_platform_lifecycle_start(&plan, &state, &diagnostic);
+    ASSERT_EQ(NX_ERROR_IO, result.primary);
+    EXPECT_EQ(NX_ERROR_TIMEOUT, result.cleanup);
+    EXPECT_EQ(5U, result.remaining_effects);
+    cleanup_only();
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_platform_lifecycle_start(&plan, &state, nullptr).primary);
+    EXPECT_EQ(NX_SUCCESS, nx_platform_lifecycle_stop(&plan, &state, nullptr));
+    EXPECT_EQ(nullptr, state.bound);
+}
+
+TEST_F(PlatformLifecycle, FailedSystemCleanupCannotReleaseAnUnprovenReceipt) {
+    plan.controller_count = 0U;
+    InSequence order;
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, system_start())
+        .WillOnce(Return(
+            nx_platform_start_result_t{NX_ERROR_IO, NX_ERROR_TIMEOUT, 0U}));
+    const auto result = nx_platform_lifecycle_start(&plan, &state, &diagnostic);
+    EXPECT_EQ(NX_ERROR_IO, result.primary);
+    EXPECT_EQ(NX_ERROR_TIMEOUT, result.cleanup);
+    EXPECT_NE(0U, result.remaining_effects);
+    cleanup_only();
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_release()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, system_release(true)).WillOnce(Return(NX_SUCCESS));
+    EXPECT_EQ(NX_SUCCESS, nx_platform_lifecycle_stop(&plan, &state, nullptr));
+}
+
+TEST_F(PlatformLifecycle, InconsistentSystemSuccessCannotStartDependents) {
+    InSequence order;
+    admission();
+    EXPECT_CALL(ports, system_start())
+        .WillOnce(
+            Return(nx_platform_start_result_t{NX_SUCCESS, NX_ERROR_IO, 2U}));
+    const auto result = nx_platform_lifecycle_start(&plan, &state, &diagnostic);
+    EXPECT_EQ(NX_ERROR_STATE, result.primary);
+    EXPECT_EQ(NX_ERROR_IO, result.cleanup);
+    EXPECT_EQ(2U, result.remaining_effects);
+    EXPECT_EQ(NX_PLATFORM_PHASE_SYSTEM, diagnostic.phase);
+    EXPECT_EQ(NX_PLATFORM_PHASE_SYSTEM, diagnostic.cleanup_phase);
+    EXPECT_EQ(0U, state.initialized);
+    cleanup_only();
+}
+
+TEST_F(PlatformLifecycle, RetainedLastControllerIsNotACompleteStartup) {
+    InSequence order;
+    admission();
+    EXPECT_CALL(ports, system_start())
+        .WillOnce(
+            Return(nx_platform_start_result_t{NX_SUCCESS, NX_SUCCESS, 0U}));
+    EXPECT_CALL(ports, resources_acquire()).WillOnce(Return(NX_SUCCESS));
+    for (size_t index = 0U; index < 2U; ++index)
+        EXPECT_CALL(ports, acquire(index))
+            .WillOnce(Return(nx_lifecycle_acquisition_t{NX_SUCCESS, true}));
+    EXPECT_CALL(ports, acquire(2U))
+        .WillOnce(Return(nx_lifecycle_acquisition_t{NX_ERROR_IO, true}));
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_ERROR_CONTEXT));
+    const auto result = nx_platform_lifecycle_start(&plan, &state, &diagnostic);
+    EXPECT_EQ(NX_ERROR_IO, result.primary);
+    EXPECT_EQ(NX_ERROR_CONTEXT, result.cleanup);
+    EXPECT_EQ(NX_PLATFORM_PHASE_CONTROLLER, diagnostic.phase);
+    EXPECT_EQ(3U, diagnostic.controller_index);
+    EXPECT_EQ(NX_PLATFORM_PHASE_CONTEXT, diagnostic.cleanup_phase);
+    ASSERT_EQ(plan.controller_count, state.initialized);
+    cleanup_only();
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    for (size_t index = 3U; index > 0U; --index)
+        EXPECT_CALL(ports, release(index - 1U)).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_release()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, system_release(true)).WillOnce(Return(NX_SUCCESS));
+    EXPECT_EQ(NX_SUCCESS, nx_platform_lifecycle_stop(&plan, &state, nullptr));
+}
+
+TEST_F(PlatformLifecycle, EveryStopFailurePreservesOnlyTheOutstandingPrefix) {
+    InSequence order;
+    start();
+    for (size_t remaining = plan.controller_count; remaining > 0U;
+         --remaining) {
+        EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+        if (remaining < plan.controller_count)
+            EXPECT_CALL(ports, release(remaining)).WillOnce(Return(NX_SUCCESS));
+        EXPECT_CALL(ports, release(remaining - 1U))
+            .WillOnce(Return(NX_ERROR_BUSY));
+        EXPECT_EQ(NX_ERROR_BUSY,
+                  nx_platform_lifecycle_stop(&plan, &state, &diagnostic));
+        EXPECT_EQ(remaining, state.initialized);
+        EXPECT_EQ(ordinals[remaining - 1U], diagnostic.controller_index);
+        cleanup_only();
+    }
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, release(0U)).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_release()).WillOnce(Return(NX_ERROR_IO));
+    EXPECT_EQ(NX_ERROR_IO,
+              nx_platform_lifecycle_stop(&plan, &state, &diagnostic));
+    EXPECT_EQ(NX_PLATFORM_PHASE_RESOURCES, diagnostic.phase);
+    cleanup_only();
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_release()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, system_release(true)).WillOnce(Return(NX_ERROR_IO));
+    EXPECT_EQ(NX_ERROR_IO,
+              nx_platform_lifecycle_stop(&plan, &state, &diagnostic));
+    EXPECT_EQ(NX_PLATFORM_PHASE_SYSTEM, diagnostic.phase);
+    cleanup_only();
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_release()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, system_release(true)).WillOnce(Return(NX_SUCCESS));
+    EXPECT_EQ(NX_SUCCESS, nx_platform_lifecycle_stop(&plan, &state, nullptr));
+    EXPECT_EQ(nullptr, state.bound);
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_release()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, system_release(false)).WillOnce(Return(NX_SUCCESS));
+    EXPECT_EQ(NX_SUCCESS, nx_platform_lifecycle_stop(&plan, &state, nullptr));
+}
+
+TEST_F(PlatformLifecycle, ResumeRollbackNeedsItsOwnDrainBeforeAnotherResume) {
+    plan.controller_count = 0U;
+    InSequence order;
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, system_start())
+        .WillOnce(
+            Return(nx_platform_start_result_t{NX_SUCCESS, NX_SUCCESS, 0U}));
+    EXPECT_CALL(ports, resources_acquire()).WillOnce(Return(NX_SUCCESS));
+    ASSERT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_start(&plan, &state, nullptr).primary);
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_release()).WillOnce(Return(NX_SUCCESS));
+    ASSERT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_suspend(&plan, &state, nullptr));
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_acquire()).WillOnce(Return(NX_ERROR_IO));
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_ERROR_CONTEXT));
+    const auto result =
+        nx_platform_lifecycle_resume(&plan, &state, &diagnostic);
+    EXPECT_EQ(NX_ERROR_IO, result.primary);
+    EXPECT_EQ(NX_ERROR_CONTEXT, result.cleanup);
+    EXPECT_EQ(1U, result.remaining_effects);
+    EXPECT_EQ(NX_PLATFORM_PHASE_RESOURCES, diagnostic.phase);
+    EXPECT_EQ(NX_PLATFORM_PHASE_CONTEXT, diagnostic.cleanup_phase);
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_platform_lifecycle_resume(&plan, &state, nullptr).primary);
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_platform_lifecycle_stop(&plan, &state, nullptr));
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_release()).WillOnce(Return(NX_SUCCESS));
+    ASSERT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_suspend(&plan, &state, nullptr));
+    EXPECT_CALL(ports, context()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_CALL(ports, resources_acquire()).WillOnce(Return(NX_SUCCESS));
+    EXPECT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_resume(&plan, &state, nullptr).primary);
 }
 
 TEST_F(PlatformLifecycle, RefusedAdmissionHasNoAcquisitionOrRollback) {
@@ -293,7 +523,8 @@ TEST_F(PlatformLifecycle, FailedUnretainedAcquisitionSkipsThatController) {
     EXPECT_EQ(result.primary, NX_ERROR_IO);
     EXPECT_EQ(result.cleanup, NX_SUCCESS);
     EXPECT_EQ(result.remaining_effects, 0U);
-    EXPECT_FALSE(state.started);
+    EXPECT_EQ(NX_PLATFORM_OFF, state.stage);
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
 }
 
 TEST_F(PlatformLifecycle, SystemFailureKeepsItsIndependentReceiptAndErrors) {
@@ -306,7 +537,8 @@ TEST_F(PlatformLifecycle, SystemFailureKeepsItsIndependentReceiptAndErrors) {
     EXPECT_EQ(result.primary, NX_ERROR_IO);
     EXPECT_EQ(result.cleanup, NX_ERROR_TIMEOUT);
     EXPECT_EQ(result.remaining_effects, 7U);
-    EXPECT_TRUE(state.started);
+    EXPECT_EQ(NX_PLATFORM_STOPPING, state.stage);
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
     EXPECT_EQ(state.bound, &plan);
     EXPECT_EQ(diagnostic.phase, NX_PLATFORM_PHASE_SYSTEM);
     EXPECT_EQ(diagnostic.cleanup_phase, NX_PLATFORM_PHASE_SYSTEM);
@@ -326,6 +558,7 @@ TEST_F(PlatformLifecycle, ResourceFailureRollsBackWithSeparatePhase) {
     EXPECT_EQ(result.cleanup, NX_ERROR_BUSY);
     EXPECT_EQ(diagnostic.phase, NX_PLATFORM_PHASE_RESOURCES);
     EXPECT_EQ(diagnostic.cleanup_phase, NX_PLATFORM_PHASE_RESOURCES);
+    cleanup_only();
 }
 
 TEST_F(PlatformLifecycle,
@@ -349,6 +582,12 @@ TEST_F(PlatformLifecycle, StartAndStopReentryReturnBusyWithoutCallingOwners) {
                   NX_ERROR_BUSY);
         EXPECT_EQ(nx_platform_lifecycle_stop(&plan, &state, nullptr),
                   NX_ERROR_BUSY);
+        EXPECT_EQ(NX_ERROR_BUSY,
+                  nx_platform_lifecycle_suspend(&plan, &state, nullptr));
+        const auto resume =
+            nx_platform_lifecycle_resume(&plan, &state, nullptr);
+        EXPECT_EQ(NX_ERROR_BUSY, resume.primary);
+        EXPECT_EQ(0U, resume.remaining_effects);
         return NX_ERROR_CONTEXT;
     });
     EXPECT_EQ(nx_platform_lifecycle_start(&plan, &state, nullptr).primary,
@@ -461,7 +700,7 @@ TEST_F(PlatformLifecycle, RefusedRestartReportsTheStillLivePlatformEffects) {
     EXPECT_EQ(refused.primary, NX_ERROR_CONTEXT);
     EXPECT_EQ(refused.remaining_effects, 1U);
     EXPECT_EQ(state.initialized, 3U);
-    EXPECT_TRUE(state.started);
+    EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
     EXPECT_EQ(state.bound, &plan);
 }
 

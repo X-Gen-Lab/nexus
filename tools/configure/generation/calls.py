@@ -1,11 +1,13 @@
 """Fixed C calls and static references, never arbitrary C expression fragments.
 
-These immutable build-time values describe selected direct calls only. They do
+These immutable scalar values also initialize typed static objects. They do
 not add firmware metadata, dispatch tables, runtime lookup or a C interpreter.
 The C compiler still establishes actual declarations and parameter types.
 """
+from __future__ import annotations
 from dataclasses import dataclass
 import re
+from typing import get_args
 
 
 _IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
@@ -50,16 +52,137 @@ class Address:
         return "&" + self.name
 
 
-def _typed_argument(value):
-    if isinstance(value, (Address, Symbol, DirectCall)):
-        return True
-    # Static values reuse call symbols. Import their closed set only after both
-    # modules are initialized; accepting arbitrary render methods would reopen
-    # an unchecked C-source escape.
-    from tools.configure.generation.static_ir import (ArrayElementAddress, ConstantMacro,
-        Flags, PointerMemberAddress, Signed32, Unsigned64)
-    return isinstance(value, (ArrayElementAddress, ConstantMacro, Flags,
-                              PointerMemberAddress, Signed32, Unsigned64))
+def ordered_values(values, purpose):
+    if not isinstance(values, (tuple, list)):
+        raise ValueError(f"{purpose} requires an ordered sequence")
+    return tuple(values)
+
+
+def render_value(value):
+    """Render an already validated static value or fixed call."""
+    if value is None:
+        return "NULL"
+    if type(value) is bool:
+        return "true" if value else "false"
+    if type(value) is int:
+        return str(value) + "u"
+    return value.render()
+
+
+@dataclass(frozen=True)
+class PointerMemberAddress:
+    """Address of one named member through a declared static pointer symbol."""
+
+    base: Symbol
+    member: str
+
+    def __post_init__(self):
+        if not isinstance(self.base, Symbol):
+            raise ValueError("Static pointer member requires a Symbol base")
+        Symbol(self.member)
+
+    def render(self):
+        return "&" + self.base.render() + "->" + self.member
+
+
+@dataclass(frozen=True)
+class ArrayElementAddress:
+    """Address of one static array element at a nonnegative constant index."""
+
+    array: Symbol
+    index: int
+
+    def __post_init__(self):
+        if not isinstance(self.array, Symbol):
+            raise ValueError("Static array element requires a Symbol array")
+        if type(self.index) is not int or not 0 <= self.index <= 0xffffffff:
+            raise ValueError("Static array element requires a uint32 index")
+
+    def render(self):
+        return "&" + self.array.render() + "[" + str(self.index) + "u]"
+
+
+@dataclass(frozen=True)
+class Flags:
+    """A constant OR of reviewed enum symbols, without executable expressions."""
+
+    values: tuple[Symbol, ...]
+
+    def __post_init__(self):
+        values = ordered_values(self.values, "Static flags")
+        if (not values or any(not isinstance(value, Symbol) for value in values)
+                or len(set(values)) != len(values)):
+            raise ValueError("Static flags require unique ordered enum symbols")
+        object.__setattr__(self, "values", values)
+
+    def render(self):
+        return " | ".join(value.render() for value in self.values)
+
+
+@dataclass(frozen=True)
+class Unsigned64:
+    """An explicit unsigned 64-bit literal checked before C11 rendering."""
+
+    value: int
+
+    def __post_init__(self):
+        if type(self.value) is not int or not 0 <= self.value <= 0xffffffffffffffff:
+            raise ValueError("Wide static constant requires a uint64 value")
+
+    def render(self):
+        return "UINT64_C(" + str(self.value) + ")"
+
+
+@dataclass(frozen=True)
+class Signed32:
+    """An explicit signed 32-bit literal, including private IRQ sentinels."""
+
+    value: int
+
+    def __post_init__(self):
+        if type(self.value) is not int or not -(2**31) <= self.value < 2**31:
+            raise ValueError("Signed static constant requires an int32 value")
+
+    def render(self):
+        return "INT32_C(" + str(self.value) + ")"
+
+
+@dataclass(frozen=True)
+class ConstantMacro:
+    """One reviewed C constant encoder applied to finite static values.
+
+    Selected C headers own the encoding; the target compiler checks that the
+    resulting initializer is constant. This node cannot contain source text,
+    runtime calls, aggregate values or configuration expressions.
+    """
+
+    symbol: Symbol
+    arguments: tuple[ScalarValue, ...]
+
+    def __post_init__(self):
+        if not isinstance(self.symbol, Symbol):
+            raise ValueError("Static macro requires a Symbol name")
+        arguments = ordered_values(self.arguments, "Static macro arguments")
+        for value in arguments:
+            if not is_scalar(value):
+                raise ValueError("Static macro requires scalar arguments")
+        object.__setattr__(self, "arguments", arguments)
+
+    def render(self):
+        return self.symbol.render() + "(" + ", ".join(
+            render_value(value) for value in self.arguments) + ")"
+
+
+ScalarValue = (bool | int | None | Symbol | Address | PointerMemberAddress |
+               ArrayElementAddress | Flags | Signed32 | Unsigned64 | ConstantMacro)
+_SCALAR_TYPES = get_args(ScalarValue)
+
+
+def is_scalar(value):
+    """Only exact finite nodes can render C. Raw integers are uint32."""
+    if type(value) is int:
+        return 0 <= value <= 0xffffffff
+    return type(value) in _SCALAR_TYPES
 
 
 @dataclass(frozen=True)
@@ -74,7 +197,7 @@ class DirectCall:
     """
 
     function: str
-    arguments: tuple = ()
+    arguments: tuple[ScalarValue | DirectCall, ...] = ()
 
     def __post_init__(self):
         _name(self.function, _IDENTIFIER, "Direct call")
@@ -82,27 +205,12 @@ class DirectCall:
             raise ValueError("Direct call requires an ordered argument sequence")
         arguments = tuple(self.arguments)
         for argument in arguments:
-            if _typed_argument(argument):
-                continue
-            if argument is None or type(argument) is bool:
-                continue
-            if type(argument) is int and 0 <= argument <= 0xffffffff:
-                continue
-            raise ValueError("Direct call requires typed references or constants")
+            if type(argument) is not DirectCall and not is_scalar(argument):
+                raise ValueError("Direct call requires typed references or constants")
         object.__setattr__(self, "arguments", arguments)
 
     def render(self):
-        arguments = []
-        for value in self.arguments:
-            if _typed_argument(value):
-                arguments.append(value.render())
-            elif value is None:
-                arguments.append("NULL")
-            elif type(value) is bool:
-                arguments.append("true" if value else "false")
-            else:
-                arguments.append(str(value) + "u")
-        return self.function + "(" + ", ".join(arguments) + ")"
+        return self.function + "(" + ", ".join(map(render_value, self.arguments)) + ")"
 
 
 @dataclass(frozen=True)

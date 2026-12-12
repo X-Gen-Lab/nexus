@@ -234,14 +234,13 @@ def resolved_input_files(path: Path, resolved: dict) -> list[dict]:
 
 
 @lru_cache(maxsize=1)
-def _source_sdk_validator():
-    """Load the owned script explicitly; pip's cmake package shadows namespaces."""
-    script = Path(__file__).resolve().parents[2] / "cmake/package/package_source_sdk.py"
+def _source_sdk_validator(script: Path, source: bytes):
+    """Reuse only the exact owned script bytes, independent of bytecode timestamps."""
     spec = importlib.util.spec_from_file_location("nexus_source_sdk_validator", script)
     if spec is None or spec.loader is None:
         raise EvidenceError("owned source SDK validator unavailable")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    exec(compile(source, str(script), "exec", dont_inherit=True), module.__dict__)
     return module
 
 
@@ -253,7 +252,8 @@ def verify_sdk_package(root: Path) -> dict:
         # Verification imports checked SDK helpers. Their bytecode must never
         # enter the immutable package, even in an ordinary Python invocation.
         sys.dont_write_bytecode = True
-        return _source_sdk_validator().verify(root)
+        script = Path(__file__).resolve().parents[2] / "cmake/package/package_source_sdk.py"
+        return _source_sdk_validator(script, script.read_bytes()).verify(root)
     finally:
         sys.dont_write_bytecode = bytecode
         sys.path[:] = import_path

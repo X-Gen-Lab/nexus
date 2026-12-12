@@ -25,7 +25,7 @@ constexpr uint32_t base = 0x08000000U, code = 256U * 1024U, bank = 2U * code;
 std::array<uint32_t, 0x30000U / 4U> regs;
 uint32_t mask, now, wraps, ticks, operation, word, duration, unlocks[2],
     locks[2], pulses, bank1_reads;
-bool erasing, deny_lock, sticky_busy;
+bool erasing, deny_lock, sticky_busy, sticky_update;
 nx_gd403_flash_state_t* fault_owner;
 class F403Flash : public testing::Test {
   protected:
@@ -43,7 +43,7 @@ class F403Flash : public testing::Test {
             0U;
         unlocks[0] = unlocks[1] = locks[0] = locks[1] = 0;
         duration = 3;
-        erasing = deny_lock = sticky_busy = false;
+        erasing = deny_lock = sticky_busy = sticky_update = false;
         FMC_CTL0 = FMC_CTL0_LK;
         FMC_CTL1 = FMC_CTL1_LK;
         FMC_WP = UINT32_MAX;
@@ -180,6 +180,19 @@ TEST_F(F403Flash,
     EXPECT_EQ(pulses, 0U);
     EXPECT_EQ(nx_flash_port_read(&port, 0, &state, 4), NX_ERROR_INVALID);
 }
+TEST_F(F403Flash, FailedTimerAcknowledgementRetainsMaskUntilFlashIsIdle) {
+    prepare();
+    now = UINT16_MAX;
+    sticky_update = true;
+    fault_owner = &state;
+    uint32_t word_in = 0;
+    EXPECT_EXIT(
+        {
+            (void)nx_flash_port_program(&port, code, &word_in, 4, 1000000);
+            std::_Exit(100);
+        },
+        testing::ExitedWithCode(87), "");
+}
 TEST_F(F403Flash,
        StuckHardwareTransfersToRetainedFaultWithoutPublishingCompletion) {
     prepare();
@@ -192,7 +205,10 @@ TEST_F(F403Flash,
 extern "C" volatile uint32_t* gd_flash_model_reg(uint32_t addr) {
     if (addr >= FMC + 0x44U && addr <= FMC + 0x54U)
         ++bank1_reads;
-    return &regs.at((addr - 0x40000000U) / 4U);
+    auto& reg = regs.at((addr - 0x40000000U) / 4U);
+    if (sticky_update && ticks && addr == TIMER1 + 0x10U)
+        reg |= TIMER_INTF_UPIF;
+    return &reg;
 }
 extern "C" void gd_flash_status_clear(bool b, uint32_t flags) {
     (b ? FMC_STAT1 : FMC_STAT0) &= ~flags;
@@ -239,6 +255,13 @@ extern "C" void gd_flash_model_hard_fault(void) {
 }
 extern "C" bool nx_gd403_system_ready(void) {
     return true;
+}
+extern "C" void nx_gd403_flash_time_lost(void) {
+    const bool retained = fault_owner &&
+                          fault_owner->phase == GD403_FLASH_HARD_FAULT &&
+                          (FMC_STAT0 & FMC_STAT0_BUSY) == 0U && mask != 0U &&
+                          ticks == duration && pulses == 1U && wraps == 0U;
+    std::_Exit(retained ? 87 : 1);
 }
 extern "C" void nx_gd403_flash_account_wraps(uint32_t count) {
     wraps += count;

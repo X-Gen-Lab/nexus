@@ -34,6 +34,7 @@ class EntropySystemBoundary {
 };
 static EntropySystemBoundary* boundary;
 static FLASH_TypeDef flash_registers;
+static TIM_TypeDef timer_registers;
 static std::deque<uint32_t> words;
 static bool block_disable;
 static bool invalid_clock;
@@ -172,7 +173,13 @@ TEST_F(EntropyFactory, SuspendAndResumeUseTheSameOwnerAndTheNewCoreEpoch) {
     uint32_t output = 99U;
     EXPECT_EQ(nx_entropy_port_try_read(port, &output), NX_ERROR_STATE);
     ++g_nx_stm32_system.time_epoch;
+    NVIC_DisableIRQ(NEXUS_STM32_TIMEBASE_IRQ);
+    EXPECT_EQ(NX_ERROR_STATE, nx_platform_resume().primary);
+    EXPECT_FALSE(nx_platform_ready());
+    EXPECT_EQ(0U, RNG->CR & RNG_CR_RNGEN);
+    NVIC_EnableIRQ(NEXUS_STM32_TIMEBASE_IRQ);
     EXPECT_EQ(nx_platform_resume().primary, NX_SUCCESS);
+    EXPECT_TRUE(nx_platform_ready());
     EXPECT_EQ(Port(), port);
     EXPECT_GT(state->time_epoch, old_epoch);
     words = {7U, 8U};
@@ -219,6 +226,13 @@ extern "C" nx_stm32_start_result_t nx_stm32_system_start(nx_stm32_system_t*,
     g_nx_stm32_system.started = true;
     g_nx_stm32_system.core_hz = NEXUS_CORE_HZ;
     g_nx_stm32_system.timer_error = NX_SUCCESS;
+    g_nx_stm32_system.timer = &timer_registers;
+    RCC->APB1ENR |= NEXUS_STM32_TIMEBASE_GATE;
+    timer_registers.PSC = NEXUS_APB1_TIMER_HZ / 1000000U - 1U;
+    timer_registers.ARR = UINT32_MAX;
+    timer_registers.DIER = TIM_DIER_UIE;
+    timer_registers.CR1 = TIM_CR1_CEN;
+    NVIC_EnableIRQ(NEXUS_STM32_TIMEBASE_IRQ);
     ++g_nx_stm32_system.time_epoch;
     RCC->CR = RCC_CR_HSEON | RCC_CR_HSERDY | RCC_CR_PLLON | RCC_CR_PLLRDY;
     RCC->PLLCFGR = NEXUS_CLOCK_PLLCFGR;

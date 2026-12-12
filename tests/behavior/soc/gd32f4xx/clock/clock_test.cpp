@@ -110,6 +110,67 @@ class Gd32PllClock : public testing::Test {
     }
 };
 
+const nx_platform_lifecycle_plan_t clock_plan{
+    0U,
+    nullptr,
+    [] { return NX_SUCCESS; },
+    [](size_t) { return NX_ERROR_INVALID; },
+    nx_gd32_system_start,
+    nx_gd32_resources_acquire,
+    nx_gd32_resources_release,
+    nx_gd32_system_release,
+    [](size_t) {
+        return nx_lifecycle_acquisition_t{NX_ERROR_INVALID, false};
+    },
+    [](size_t) { return NX_ERROR_INVALID; },
+    false,
+    nullptr,
+    nullptr,
+    nx_gd32_resources_acquire};
+
+TEST_F(Gd32PllClock, ResumeProvesTheCounterDomainBeforeReturningSharedGates) {
+    nx_platform_lifecycle_state_t state{};
+    ASSERT_EQ(
+        NX_SUCCESS,
+        nx_platform_lifecycle_start(&clock_plan, &state, nullptr).primary);
+    const struct {
+        volatile uint32_t* reg;
+        uint32_t bit;
+    } changes[] = {{&TIMER_CTL0(TIMER1), TIMER_CTL0_DIR},
+                   {&TIMER_SMCFG(TIMER1), TIMER_SMCFG_SMC1},
+                   {&RCU_APB1RST, RCU_APB1RST_TIMER1RST},
+                   {&priority, 1U}};
+    for (const auto& change : changes) {
+        SCOPED_TRACE(change.bit);
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_platform_lifecycle_suspend(&clock_plan, &state, nullptr));
+        const uint32_t gates = RCU_AHB1EN;
+        const uint32_t saved = *change.reg;
+        *change.reg = saved | change.bit;
+        EXPECT_FALSE(nx_gd32_system_ready());
+        EXPECT_EQ(NX_DEADLINE_NEVER, nx_time_now_us());
+        nx_platform_diagnostic_t diagnostic{};
+        const auto result =
+            nx_platform_lifecycle_resume(&clock_plan, &state, &diagnostic);
+        EXPECT_EQ(NX_ERROR_STATE, result.primary);
+        EXPECT_EQ(NX_PLATFORM_PHASE_RESOURCES, diagnostic.phase);
+        EXPECT_EQ(NX_SUCCESS, result.cleanup);
+        EXPECT_NE(0U, result.remaining_effects);
+        EXPECT_EQ(gates, RCU_AHB1EN);
+        EXPECT_EQ(NX_PLATFORM_SUSPENDED, state.stage);
+        EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
+        *change.reg = saved;
+        EXPECT_EQ(
+            NX_SUCCESS,
+            nx_platform_lifecycle_resume(&clock_plan, &state, nullptr).primary);
+        EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
+        EXPECT_NE(0U, RCU_AHB1EN & NX_GD32_GPIO_GATES);
+    }
+    EXPECT_EQ(NX_SUCCESS,
+              nx_platform_lifecycle_stop(&clock_plan, &state, nullptr));
+    expect_cold();
+}
+
 TEST_F(Gd32PllClock,
        PublishesOnlyAfterDriveMuxAndOneMicrosecondTimerAreProven) {
     ASSERT_EQ(nx_gd32_system_start().primary, NX_SUCCESS);
@@ -289,6 +350,17 @@ TEST_F(Gd32PllClock, ForeignPmuResetBlocksColdEntryAndRelease) {
     EXPECT_EQ(RCU_CTL & (pll | crystal), pll | crystal);
     RCU_APB1RST = 0U;
     EXPECT_EQ(nx_gd32_system_release(true), NX_SUCCESS);
+}
+
+TEST_F(Gd32PllClock, IdleAndReleasedClocksReturnZeroWithoutProvingReadiness) {
+    EXPECT_FALSE(nx_gd32_system_ready());
+    EXPECT_EQ(0U, nx_time_now_us());
+    ASSERT_EQ(NX_SUCCESS, nx_gd32_system_start().primary);
+    TIMER_CNT(TIMER1) = 123U;
+    EXPECT_EQ(123U, nx_time_now_us());
+    ASSERT_EQ(NX_SUCCESS, nx_gd32_system_release(true));
+    EXPECT_FALSE(nx_gd32_system_ready());
+    EXPECT_EQ(0U, nx_time_now_us());
 }
 
 TEST_F(Gd32PllClock, LostTimerMuxOrPllFeedbackInvalidatesPublishedTime) {

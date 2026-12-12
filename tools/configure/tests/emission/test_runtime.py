@@ -50,6 +50,31 @@ class RuntimeAssemblyTests(unittest.TestCase):
         self.assertIn('set(NEXUS_CPU_ARCH "native")', selected)
         self.assertIn('set(NEXUS_SOC_FAMILY "cpu-runtime")', selected)
 
+    def test_runtime_records_the_verified_sdk_manifest_and_rejects_changes(self):
+        installed = self.root / "sdk"
+        policy = installed / runtime.metadata.POLICY
+        policy.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / runtime.metadata.POLICY, policy)
+        manifest = installed / runtime.sdk.MANIFEST
+        manifest.write_text('{"revision": 1}')
+        with patch.object(runtime, "ROOT", installed), patch(
+                "tools.evidence.identity.verify_sdk_package", return_value={}):
+            before = self.configure()
+            paths = json.loads((self.output / "input_paths.json").read_text())
+            self.assertIn(str(manifest), paths.values())
+            manifest.write_text('{"revision": 2}')
+            self.assertNotEqual(before.input_sha256, self.configure().input_sha256)
+            original = runtime.cpu.emit_profile
+
+            def changing(*args, **kwargs):
+                manifest.write_text('{"revision": 3}')
+                return original(*args, **kwargs)
+
+            with patch.object(runtime.cpu, "emit_profile", changing):
+                with self.assertRaisesRegex(ValueError, "inputs changed"):
+                    self.configure()
+            self.assertFalse(self.output.exists())
+
     def test_ir_and_input_identities_are_read_only(self):
         result = runtime.resolve(self.assembly)
         with self.assertRaises((AttributeError, TypeError)):
@@ -307,9 +332,15 @@ import importlib, json, sys
 from pathlib import Path
 mode, backend, assembly, output, root = sys.argv[1:]
 root = Path(root)
+# Include transient script executions that do not remain in sys.modules.
+executed = set()
+def observe(event, arguments):
+    if event == 'exec':
+        executed.add(arguments[0].co_filename)
+sys.addaudithook(observe)
 module = importlib.import_module('tools.configure.' + mode)
 arguments = ['--assembly', assembly, '--output', output]
-if mode == 'configure':
+if backend == 'native':
     arguments.append('--test-support')
 assert module.main(arguments) == 0
 paths = json.loads((Path(output) / 'configuration_code_paths.json').read_text())
@@ -319,6 +350,9 @@ loaded = {Path(item.__file__).resolve().relative_to(root).as_posix()
           and Path(item.__file__).resolve().is_relative_to(root)
           and not Path(item.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
           and Path(item.__file__).suffix == '.py'}
+loaded.update(path.relative_to(root).as_posix() for name in executed
+              if name.endswith('.py') and (path := Path(name).resolve()).is_relative_to(root)
+              and not path.is_relative_to(Path(sys.prefix).resolve()))
 missing = loaded - paths.keys()
 assert not missing, sorted(missing)
 if backend != 'threadx':
@@ -328,16 +362,38 @@ if backend != 'freertos':
 """
         for mode, backend in (("runtime", "baremetal"), ("runtime", "freertos"),
                               ("runtime", "threadx"),
-                              ("configure", "native")):
+                              ("configure", "native"), ("configure", "baremetal")):
             with self.subTest(mode=mode, backend=backend):
-                self.write_runtime(backend)
-                assembly = (self.runtime_assembly if mode == "runtime" else
-                            self.platform_assembly)
+                if mode == "runtime":
+                    self.write_runtime(backend)
+                    assembly = self.runtime_assembly
+                elif backend == "native":
+                    assembly = self.platform_assembly
+                else:
+                    assembly = ROOT / "boards/gd32f403z_eval/assemblies/com0.toml"
                 command = subprocess.run([
                     sys.executable, "-B", "-c", script, mode, backend, str(assembly),
                     str(self.directory / (mode + backend)), str(ROOT)],
                     cwd=ROOT, capture_output=True, text=True, timeout=30)
                 self.assertEqual(command.returncode, 0, command.stdout + command.stderr)
+
+    def test_sdk_verification_uses_current_script_even_at_same_size_and_time(self):
+        script = """
+import os, sys
+from pathlib import Path
+from tools.evidence import identity
+root = Path(sys.argv[1])
+identity.__file__ = str(root / 'tools/evidence/identity.py')
+validator = root / 'cmake/package/package_source_sdk.py'
+validator.parent.mkdir(parents=True)
+for revision in (1, 2):
+    validator.write_text('def verify(root): return dict(revision=' + str(revision) + ')')
+    os.utime(validator, (1000000000, 1000000000))
+    assert identity.verify_sdk_package(root)['revision'] == revision
+"""
+        command = subprocess.run([sys.executable, "-B", "-c", script, str(self.directory)],
+                                 cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertEqual(command.returncode, 0, command.stdout + command.stderr)
 
     def test_sdk_runtime_keeps_the_imported_package_verifier_closure(self):
         names = dependencies.source_names("runtime", None, sdk=True)
@@ -346,13 +402,19 @@ if backend != 'freertos':
                      "tools/dev/dependencies.py"):
             self.assertIn(path, names)
         script = """
-import importlib.util, sys
+import sys, tempfile
 from pathlib import Path
-from tools.configure import dependencies, runtime
+from tools.configure import dependencies, runtime, sdk
 root = Path.cwd()
-spec = importlib.util.spec_from_file_location(
-    'sdk_verifier', root / 'cmake/package/package_source_sdk.py')
-spec.loader.exec_module(importlib.util.module_from_spec(spec))
+# Enter through the installed SDK boundary to include the verifier loader.
+with tempfile.TemporaryDirectory() as directory:
+    (Path(directory) / sdk.MANIFEST).write_text('{}')
+    try:
+        sdk.verify(Path(directory))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Missing SDK content accepted')
 paths, _ = dependencies.snapshot(mode='runtime', sdk=True)
 loaded = {Path(item.__file__).resolve().relative_to(root).as_posix()
           for item in list(sys.modules.values())

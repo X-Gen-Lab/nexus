@@ -270,7 +270,9 @@ class StaticRecipe:
         context["counts"] = {
             value.role: _uint(value.count.resolve(context, roles), "Static count", 1)
             for value in active if value.count is not None}
-        declarations = tuple(value.resolve(context, roles) for value in active)
+        owner_declarations = tuple(value.resolve(context, roles, owner=item.id)
+                                   for value in active)
+        declarations = owner_declarations
         if self.endpoint_faces is not None:
             declarations += self.endpoint_faces.project(
                 children, roles, context["selected"], parent_counts=context["counts"])
@@ -307,9 +309,8 @@ class StaticRecipe:
         sequences = (prepare,) if isinstance(prepare, InitializeSequence) else ()
         initialize = DirectCall(prepare.function) if sequences else prepare
         exports = []
-        for value in active:
-            if value.role in self.exports_from:
-                declaration = value.resolve(context, roles)
+        for declaration in owner_declarations:
+            if declaration.owner_role[1] in self.exports_from:
                 if declaration.static or declaration.extern:
                     raise ValueError("Static export requires an actual global definition")
                 exports.extend(replace(declaration, initializer=None,

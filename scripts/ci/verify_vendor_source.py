@@ -12,7 +12,8 @@ class VendorSourceError(ValueError):
     """The SDK source no longer matches the locked import."""
 
 
-def verify(root):
+def verify(root, *, on_member=None):
+    """Check the import and optionally record the exact verified member bytes."""
     root = Path(root).resolve()
     lock_path = root / "source.lock.json"
     if lock_path.is_symlink():
@@ -53,6 +54,8 @@ def verify(root):
             raise VendorSourceError(f"Imported source changed: {name}")
         if not isinstance(entry.get("license"), str) or not entry["license"]:
             raise VendorSourceError("Imported source requires a license identity")
+        if on_member is not None:
+            on_member(source, data)
         total += len(data)
     actual = {p.relative_to(root).as_posix()
               for p in (root / "Firmware").rglob("*") if p.is_file() or p.is_symlink()}

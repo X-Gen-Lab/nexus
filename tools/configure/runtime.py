@@ -62,7 +62,8 @@ def resolve(assembly):
     """Return immutable validated input identities and CPU contracts."""
     try:
         assembly = _path(assembly)
-        sdk.verify(ROOT)
+        snapshots = {}
+        sdk.verify(ROOT, snapshots=snapshots)
         policy_path = _path(ROOT / metadata.POLICY)
         policy_bytes, _ = metadata.snapshot(policy_path)
         platform_metadata = metadata.policy_contract(
@@ -96,8 +97,14 @@ def resolve(assembly):
             raise RuntimeError("CPU-only lowpower runtime requires reviewed SoC timer facts")
         profile = kernel.bind(profile, policy)
         digest = hashlib.sha256()
-        for label, data in ((b"assembly", authored), (b"cpu-facts", content),
-                            (b"platform-metadata", policy_bytes)):
+        inputs = {"assembly": assembly, "cpu_facts": facts_path,
+                  "platform_metadata": policy_path}
+        snapshots.update({assembly: authored, facts_path: content, policy_path: policy_bytes})
+        if ROOT / sdk.MANIFEST in snapshots:
+            inputs["sdk_manifest"] = ROOT / sdk.MANIFEST
+        for name, path in inputs.items():
+            label = name.replace("_", "-").encode()
+            data = snapshots[path]
             digest.update(label + b"\0" + len(data).to_bytes(8, "big") + data)
         inputhash = digest.hexdigest()
         record = {"schema_version": 1, "platform_metadata": platform_metadata,
@@ -110,12 +117,8 @@ def resolve(assembly):
         return RuntimeIR(profile, freeze(platform_metadata), policy,
                          choices["backend"], choices["optimization"], hz,
                          inputhash, configuration,
-                         MappingProxyType({"assembly": str(assembly),
-                                           "cpu_facts": str(facts_path),
-                                           "platform_metadata": str(policy_path)}),
-                         MappingProxyType({str(assembly): authored,
-                                           str(facts_path): content,
-                                           str(policy_path): policy_bytes}))
+                         MappingProxyType({name: str(path) for name, path in inputs.items()}),
+                         MappingProxyType({str(path): data for path, data in snapshots.items()}))
     except (OSError, ValueError, TypeError, KeyError) as error:
         if isinstance(error, RuntimeError):
             raise
