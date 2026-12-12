@@ -24,12 +24,9 @@ endforeach()
 # Map only the GD32 fixtures that use the Cortex register page. Select the
 # CMSIS virtual vector header before the device header expands its inlines.
 function(nexus_gd32_scs target)
-    target_compile_definitions(
-        ${target}
-        PRIVATE
-            CMSIS_VECTAB_VIRTUAL=1
-            CMSIS_VECTAB_VIRTUAL_HEADER_FILE="gd32_scs.h"
-    )
+    # Use the CMSIS default cmsis_vectab_virtual.h so the compiler and
+    # project analyzers resolve the bridge through the same include path.
+    target_compile_definitions(${target} PRIVATE CMSIS_VECTAB_VIRTUAL=1)
 endfunction()
 
 # Include one family and group at a time. A leaf can refine its labels

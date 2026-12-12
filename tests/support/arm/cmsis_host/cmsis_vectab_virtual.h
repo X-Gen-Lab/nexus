@@ -1,5 +1,5 @@
 /**
- * \file            gd32_scs.h
+ * \file            cmsis_vectab_virtual.h
  * \brief           Addressable host backing for the Cortex-M4 system registers
  * \author          Nexus Team
  *

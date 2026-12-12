@@ -86,7 +86,6 @@ target_compile_definitions(
         GD32F470
         NEXUS_CMSIS_HOST_MODEL=1
         CMSIS_VECTAB_VIRTUAL=1
-        CMSIS_VECTAB_VIRTUAL_HEADER_FILE=\"gd32_scs.h\"
         NX_GD32_USART0_LIN=1
 )
 target_include_directories(
@@ -159,7 +158,6 @@ target_compile_definitions(
         GD32F470
         NEXUS_CMSIS_HOST_MODEL=1
         CMSIS_VECTAB_VIRTUAL=1
-        CMSIS_VECTAB_VIRTUAL_HEADER_FILE=\"gd32_scs.h\"
         NX_GD32_GPIO_GATES=511
         NX_GD32_UART_SELECTED=1
         NX_GD32_SHARED_SYSCFG=1
