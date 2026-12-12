@@ -512,6 +512,16 @@ class ChangedDomainTests(unittest.TestCase):
                 self.assertEqual(run_tool_tests.commit_tool_plan([path]),
                                  {domain: tuple(sorted(modules))})
 
+    def test_assembly_and_workflow_edits_retain_all_worker_contracts(self):
+        required = {"scripts/ci/test_platform_ci.py",
+                    "scripts/ci/test_declared_io_assemblies.py",
+                    "scripts/ci/test_assembly_chunks.py"}
+        for name in ("scripts/ci/assembly_chunks.py",
+                     ".github/workflows/build-matrix.yml"):
+            with self.subTest(path=name):
+                plan = run_tool_tests.commit_tool_plan([name])
+                self.assertTrue(required <= set(plan["ci"] or ()), plan)
+
     def test_sdk_device_fixture_avoids_unrelated_global_checks(self):
         plan = run_tool_tests.commit_tool_plan([
             "cmake/package/verification/device_tmp117/f407.toml",

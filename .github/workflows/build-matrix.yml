@@ -29,8 +29,14 @@ jobs:
         with:
           preset: ${{ matrix.preset }}
           arm: 'true'
+      - id: native-cache
+        uses: ./.github/actions/native-cache
+        with:
+          preset: ${{ matrix.preset }}
       - name: Configure actual target graph
-        run: .venv/bin/python tools/dev/dev.py configure --preset "${{ matrix.preset }}"
+        run: >-
+          .venv/bin/python tools/dev/dev.py configure --preset "${{ matrix.preset }}"
+          -DNEXUS_COMPILER_CACHE=${{ steps.native-cache.outputs.enabled }}
       - name: Build platform and register models
         # Cold sanitizer builds can exceed the CLI default of 30 minutes.
         # Reserve 15 minutes of the existing job for setup, tests and upload.
@@ -45,6 +51,9 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
           TSAN_OPTIONS: halt_on_error=1
+      - name: Record cache activity for this execution
+        if: always() && steps.native-cache.outputs.enabled == 'ON'
+        run: .venv/bin/python scripts/ci/native_cache.py report --preset "${{ matrix.preset }}"
       - name: Preserve execution evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -52,6 +61,8 @@ jobs:
           name: contracts-${{ matrix.preset }}
           path: |
             build/setup-dependencies.json
+            build/quality/developer-commands/
+            build/${{ matrix.preset }}/ccache/
             build/${{ matrix.preset }}/ctest-results.xml
             build/${{ matrix.preset }}/Testing/Temporary/
             build/${{ matrix.preset }}/generated/
@@ -202,25 +213,23 @@ jobs:
       # injection, SAU/IDAU wiring and isolation remain station qualification.
 
   reference-plan:
-    name: Firmware reference presets
+    name: Plan independent assembly checks
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.references.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: references
-        run: python3 scripts/ci/reference_matrix.py >> "$GITHUB_OUTPUT"
+        run: python3 scripts/ci/assembly_chunks.py plan >> "$GITHUB_OUTPUT"
 
-  arm:
-    name: ARM link and budgets (${{ matrix.preset }})
+  assemblies:
+    name: Assembly checks (${{ matrix.chunk }})
     needs: reference-plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.reference-plan.outputs.matrix) }}
-    env:
-      BUILD_DIR: ${{ matrix.build_dir }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -230,218 +239,22 @@ jobs:
         with:
           preset: ${{ matrix.preset }}
           arm: 'true'
-      - name: Configure the selected static assembly
-        run: .venv/bin/python tools/dev/dev.py configure --preset "${{ matrix.preset }}"
-      - name: Link the actual reset vector and selected providers
-        run: >-
-          .venv/bin/python tools/dev/dev.py build --preset "${{ matrix.preset }}"
-          --parallel 4 --target nexus_firmware nexus_bus_owner nexus_spi_owner
-          nexus_uart_owner nexus_bmp280 nexus_bmp280_spi nexus_log nexus_storage
-          nexus_flash_storage nexus_modbus
-      - name: Verify physical memory and configuration identity
-        run: >-
-          .venv/bin/python tools/measurement/resources.py
-          --elf "$BUILD_DIR/bin/nexus_firmware.elf"
-          --resolved "$BUILD_DIR/generated/resolved.json"
-          --budget "$BUILD_DIR/generated/resource-budget.json"
-          --report "$BUILD_DIR/resource-report.json"
-      - name: Prepare the unbound physical station work plan
-        if: matrix.fixture != ''
+      - name: Run each assembly with its own output and command receipts
         env:
-          FIXTURE: ${{ matrix.fixture }}
-        run: |
-          .venv/bin/python -B tools/hil/prepare.py \
-            --fixture "$FIXTURE" \
-            --resolved "$BUILD_DIR/generated/resolved.json" \
-            --report "$BUILD_DIR/hil-preparation.json"
-      - name: Preserve linked software evidence
+          CHUNK: ${{ matrix.chunk }}
+          DIGEST: ${{ matrix.digest }}
+        run: >-
+          .venv/bin/python scripts/ci/assembly_chunks.py run
+          --chunk "$CHUNK" --digest "$DIGEST"
+      - name: Retain each build, budget and unbound station plan
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: software-${{ matrix.preset }}
+          name: assemblies-${{ matrix.chunk }}
           path: |
             build/setup-dependencies.json
-            ${{ matrix.build_dir }}/bin/
-            ${{ matrix.build_dir }}/generated/
-            ${{ matrix.build_dir }}/compile_commands.json
-            ${{ matrix.build_dir }}/resource-report.json
-            ${{ matrix.build_dir }}/hil-preparation.json
+            build/assembly-results/
+            ${{ matrix.paths }}
           retention-days: 30
           include-hidden-files: true
           if-no-files-found: error
-      # ARM linking and modeled peripheral tests establish software contracts.
-      # Probe/serial execution and physical timing remain separate HIL evidence.
-
-  controller-routes:
-    name: Provider assembly audits (${{ matrix.fixture }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        fixture:
-          - stm32_assembly
-          - can_assembly
-          - usb_assembly
-          - ethernet_assembly
-          - timer_assembly
-          - multi_controller_assembly
-          - declared_io_assembly
-          - stm32f4_family
-          - stm32f1_family
-          - stm32f1_vldiscovery
-          - stm32f1_flash
-          - stm32f1_flash_observe
-          - stm32f1_watchdog
-          - stm32f1_window_watchdog
-          - stm32f1_wwdg_early_warning
-          - stm32f1_buses
-          - stm32f1_pwm
-          - stm32f1_adc
-          - stm32f1_exti
-          - stm32f1_stop
-          - stm32f1_pvd
-          - stm32f1_can
-          - stm32f1_rtc
-          - stm32f1_uart_rx_dma
-          - stm32f1_uart9n1
-          - stm32f1_dac
-          - stm32f1_spi_dma
-          - stm32f1_can_normal
-          - stm32f1_fsmc
-          - stm32f1_i2c_10bit
-          - stm32f1_i2c_target
-          - stm32f1_i2c_master_irq
-          - stm32f1_advanced_pwm
-          - stm32f1_pwm_adc
-          - stm32f1_can_connectivity
-          - stm32f1_timer_capture
-          - stm32f1_timer_pulse
-          - stm32f1_encoder
-          - stm32f1_i2s2
-          - stm32f1_connectivity_dwc
-          - stm32f1_connectivity_host
-          - stm32f1_sdio
-          - stm32f1_mdio
-          - stm32f1_eth_mii
-          - stm32f1_lwip_ipv4
-          - stm32f1_pma_device
-          - stm32f1_spi_dual
-          - stm32f1_uart_half_duplex
-          - stm32f1_uart_lin
-          - stm32f1_uart_flow
-          - stm32f1_uart_irda
-          - stm32f1_uart_sync
-          - stm32f1_uart_smartcard
-          - stm32f1_uart_ports
-          - stm32f1_uart_remap
-          - rs485_assembly
-        include:
-          - fixture: stm32f4_family
-            project: tests/integration/assemblies/stm32f4_family
-            assemblies: |
-              tests/integration/assemblies/stm32f4_family/f405zg.toml
-              tests/integration/assemblies/stm32f4_family/f407zg.toml
-              tests/integration/assemblies/stm32f4_family/f411re.toml
-              tests/integration/assemblies/stm32f4_family/f415zg.toml
-              tests/integration/assemblies/stm32f4_family/f417zg.toml
-              tests/integration/assemblies/stm32f4_family/f446ze.toml
-              tests/integration/assemblies/stm32f4_family/f479ni.toml
-          - fixture: stm32f4_gpio
-            project: tests/integration/assemblies/stm32f4_family/gpio
-            assemblies: |
-              tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml
-              tests/integration/assemblies/stm32f4_family/f479ni-gpio.toml
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-build
-        with:
-          preset: native-debug
-          arm: 'true'
-      - name: Link and audit each authored software assembly
-        env:
-          FIXTURE: ${{ matrix.fixture }}
-          PROVIDER_PROJECT: ${{ matrix.project || '' }}
-          PROVIDER_ASSEMBLIES: ${{ matrix.assemblies || '' }}
-        run: |
-          fixture="tests/integration/assemblies/$FIXTURE"
-          arguments=()
-          if [ -n "$PROVIDER_PROJECT" ]; then
-            arguments+=(--project "$PROVIDER_PROJECT")
-          fi
-          if [ -n "$PROVIDER_ASSEMBLIES" ]; then
-            while IFS= read -r assembly; do
-              if [ -n "$assembly" ]; then
-                arguments+=(--fixture "$assembly")
-              fi
-            done <<< "$PROVIDER_ASSEMBLIES"
-          else
-            for assembly in "$fixture"/*.toml; do
-              if [ -f "$assembly" ]; then
-                arguments+=(--fixture "$assembly")
-              fi
-            done
-          fi
-          .venv/bin/python scripts/ci/provider_assemblies.py \
-            --root "$GITHUB_WORKSPACE" \
-            --compiler arm-none-eabi-gcc \
-            --output "build/controller-routes/$FIXTURE" \
-            --parallel 4 "${arguments[@]}"
-      - name: Retain the actual peripheral link and budget evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: controller-software-${{ matrix.fixture }}
-          path: |
-            build/setup-dependencies.json
-            build/controller-routes/
-          retention-days: 30
-          include-hidden-files: true
-          if-no-files-found: error
-      # These fixtures exercise real providers and static constructors. They
-      # declare unknown PCB revisions; they do not assert three-board wiring.
-
-  feature-fixtures:
-    name: Generated feature links (${{ matrix.preset }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        preset:
-          - fixture-io-evolution-f407-spi-dma-transaction
-          - fixture-io-evolution-f407-spi-transaction
-          - fixture-io-evolution-f407-uart7e2
-          - fixture-io-evolution-f407-uart9n1
-          - fixture-io-evolution-native-uart9n1
-          - fixture-io-evolution-f407-uart-stream-profile
-          - fixture-io-evolution-f407-adc-stream-profile
-          - fixture-io-evolution-f407-uart9n1-probe
-          - fixture-io-evolution-native-spi-dma-transaction
-          - fixture-io-evolution-f407zg-eth-frames
-          - fixture-io-evolution-native-time-pair
-          - fixture-io-evolution-native-time-empty
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-build
-        with:
-          preset: ${{ matrix.preset }}
-          arm: 'true'
-      - name: Configure the exact generated feature assembly
-        run: .venv/bin/python tools/dev/dev.py configure --preset "${{ matrix.preset }}"
-      - name: Link its real providers and enforce the image budget
-        run: .venv/bin/python tools/dev/dev.py build --preset "${{ matrix.preset }}" --parallel 4
-      - name: Preserve generated and linked results
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: feature-${{ matrix.preset }}
-          path: build/${{ matrix.preset }}/
-          if-no-files-found: error
-          retention-days: 14

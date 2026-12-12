@@ -28,6 +28,9 @@ POLICY_TESTS = ("tools/testing/execution/test_tool_runner.py",
                 "tools/testing/execution/test_tdd_gate.py",
                 "tools/testing/execution/test_tdd_preflight.py",
                 "tools/testing/execution/test_staged_execution.py")
+ASSEMBLY_TESTS = ("scripts/ci/test_platform_ci.py",
+                  "scripts/ci/test_assembly_chunks.py",
+                  "scripts/ci/test_declared_io_assemblies.py")
 INSTALLER_TESTS = ("scripts/ci/test_install_dev_tools.py",
                    "scripts/ci/test_cmake_format.py")
 CMAKE_TESTS = ("tools/testing/build/test_cmake_helpers.py",
@@ -82,6 +85,7 @@ COMMIT_ALIASES = {
     "tools/measurement/elf.py": FIRMWARE_RESOURCE_TESTS + ("tests/integration/resources/test_image_artifacts.py",),
     "tools/testing/arm_links.py": ("tools/testing/execution/test_affected_arm_links.py",
                                   "tools/testing/execution/test_tdd_gate.py"),
+    "scripts/ci/assembly_chunks.py": ASSEMBLY_TESTS,
     "scripts/ci/reference_matrix.py": ("scripts/ci/test_platform_ci.py",),
     "tests/cmake/GooglePlan.cmake": ("tools/testing/build/test_google_plan.py",),
     "tools/measurement/compare.py": ("tests/integration/resources/test_measurement_compare.py",),
@@ -287,9 +291,9 @@ def commit_tool_plan(names):
                                    if name in inputs)
         if (files is None and name.startswith(".github/workflows/")
                 and Path(name).suffix in {".yml", ".yaml"}):
-            files = ("scripts/ci/test_platform_ci.py",
-                     "scripts/ci/test_lint_workflows.py",
-                     "scripts/ci/test_action_pins.py")
+            files = ASSEMBLY_TESTS + ("scripts/ci/test_lint_workflows.py",
+                                      "scripts/ci/test_action_pins.py",
+                                      "scripts/ci/test_native_cache.py")
         directory = NAMESPACE_TESTS.get(str(Path(name).parent))
         if files is None and directory is not None and Path(name).suffix == ".py":
             domain = next((suite for suite, path in CI_SUITES.items()

@@ -123,25 +123,25 @@ class WorkflowContracts(unittest.TestCase):
 
 
     def test_production_arm_jobs_are_selected_from_reviewed_presets(self):
-        jobs = workflow('build-matrix.yml')['jobs']
-        self.assertIn('fromJSON(needs.reference-plan.outputs.matrix)',
-                      jobs['arm']['strategy']['matrix'])
-        self.assertIn('scripts/ci/reference_matrix.py', str(jobs['reference-plan']))
-        arm = jobs['arm']
-        self.assertEqual(arm['env']['BUILD_DIR'], '${{ matrix.build_dir }}')
-        check = next(step['run'] for step in arm['steps']
-                     if 'tools/measurement/resources.py' in step.get('run', ''))
-        prepare = next(step['run'] for step in arm['steps']
-                       if 'tools/hil/prepare.py' in step.get('run', ''))
-        upload = next(step['with']['path'] for step in arm['steps']
-                      if 'actions/upload-artifact' in step.get('uses', ''))
-        self.assertIn('"$BUILD_DIR/bin/nexus_firmware.elf"', check)
-        self.assertIn('"$BUILD_DIR/generated/resolved.json"', prepare)
-        self.assertIn('${{ matrix.build_dir }}/bin/', upload)
-        fixtures = jobs['controller-routes']['strategy']['matrix']['fixture']
-        for name in fixtures:
-            with self.subTest(fixture=name):
-                self.assertTrue((ROOT / 'tests/integration/assemblies' / name).is_dir())
+        from scripts.ci import assembly_chunks
+        from scripts.ci.reference_matrix import reference_matrix
+        cases = {c.name: c for k, group in assembly_chunks.plan(ROOT).items()
+                 if k.startswith('arm-') for c in group}
+        rows = reference_matrix(ROOT)['include']
+        self.assertCountEqual(cases, [r['preset'] for r in rows])
+        for row in rows:
+            case = cases[row['preset']]
+            self.assertEqual(case.directory, row['build_dir'])
+            check = case.commands[2]
+            self.assertEqual(check[0], 'tools/measurement/resources.py')
+            self.assertIn(case.directory + '/bin/nexus_firmware.elf', check)
+            self.assertIn(case.directory + '/generated/resource-budget.json', check)
+            self.assertIn(case.directory + '/generated/resolved.json', check)
+            self.assertIn(case.directory + '/resource-report.json', check)
+            self.assertEqual(case.commands[1][6:], [
+                '--target', 'nexus_firmware', 'nexus_bus_owner', 'nexus_spi_owner',
+                'nexus_uart_owner', 'nexus_bmp280', 'nexus_bmp280_spi', 'nexus_log',
+                'nexus_storage', 'nexus_flash_storage', 'nexus_modbus'])
 
     def test_pushes_select_only_primary_branches(self):
         event = workflow('ci.yml')['on']['push']
@@ -618,11 +618,15 @@ class WorkflowContracts(unittest.TestCase):
         self.assertEqual(native, {'native-debug', 'native-release', 'native-asan',
                                   'native-tsan'})
         self.assertLessEqual(native, configured)
-        for name in ('arm', 'native'):
-            commands = '\n'.join(s.get('run', '') for s in jobs[name]['steps'])
-            self.assertIn('tools/dev/dev.py configure', commands)
-            self.assertIn('tools/dev/dev.py build', commands)
-            self.assertNotIn('kconfig', commands.lower())
+        from scripts.ci.assembly_chunks import plan
+        commands = ['\n'.join(s.get('run', '') for s in jobs['native']['steps'])]
+        commands.extend('\n'.join(' '.join(args) for args in case.commands)
+                        for key, group in plan(ROOT).items()
+                        if not key.startswith('provider-') for case in group)
+        for command in commands:
+            self.assertIn('tools/dev/dev.py configure', command)
+            self.assertIn('tools/dev/dev.py build', command)
+            self.assertNotIn('kconfig', command.lower())
 
     def test_actions_initializer_uses_recursive_pinned_gitlinks(self):
         action = yaml.load((ROOT / '.github/actions/setup-build/action.yml').read_text(),
@@ -846,22 +850,39 @@ class WorkflowContracts(unittest.TestCase):
         self.assertEqual(callers, [('ci.yml', 'tool-contracts')])
 
     def test_each_arm_link_retains_an_unbound_hil_work_plan(self):
-        arm = workflow('build-matrix.yml')['jobs']['arm']
-        commands = '\n'.join(step.get('run', '') for step in arm['steps'])
-        self.assertIn('tools/hil/prepare.py', commands)
-        evidence = [step for step in arm['steps']
-                    if step.get('name') == 'Preserve linked software evidence'][0]
-        self.assertIn('/hil-preparation.json', evidence['with']['path'])
+        from scripts.ci.assembly_chunks import plan
+        from scripts.ci.reference_matrix import reference_matrix
+        fixtures = {r['preset']: r['fixture'] for r in reference_matrix(ROOT)['include']}
+        for group in plan(ROOT).values():
+            for case in group:
+                if case.name in fixtures:
+                    self.assertEqual(case.commands[-1], [
+                        '-B', 'tools/hil/prepare.py', '--fixture', fixtures[case.name],
+                        '--resolved', case.directory + '/generated/resolved.json',
+                        '--report', case.directory + '/hil-preparation.json'])
+                    self.assertIn('hil-preparation.json', case.required)
 
     def test_advanced_fixture_loop_uses_the_authored_toml_set(self):
-        job = workflow('build-matrix.yml')['jobs']['controller-routes']
-        commands = '\n'.join(step.get('run', '') for step in job['steps'])
-        self.assertIn('"$fixture"/*.toml', commands)
-        self.assertNotIn('"$fixture"/*.json', commands)
+        from scripts.ci.assembly_chunks import provider
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            project = root / 'tests/integration/assemblies/can_assembly'
+            project.mkdir(parents=True)
+            (project / 'ignored.json').touch()
+            with self.assertRaises(ValueError):
+                provider(root, 'can_assembly')
+            (project / 'input file.toml').touch()
+            command, = provider(root, 'can_assembly').commands
+            self.assertEqual(command[-2:], ['--fixture',
+                'tests/integration/assemblies/can_assembly/input file.toml'])
+            self.assertNotIn('ignored.json', ' '.join(command))
 
     def test_all_arm_provider_fixtures_use_the_source_bound_audit_gate(self):
-        job = workflow('build-matrix.yml')['jobs']['controller-routes']
-        selected = set(job['strategy']['matrix'].get('fixture', []))
+        from scripts.ci.assembly_chunks import plan
+        jobs = [case for key, group in plan(ROOT).items()
+                if key.startswith('provider-') for case in group]
+        selected = {case.name for case in jobs}
+        selected.remove('stm32f4_gpio')
         self.assertEqual(selected, {
             'stm32_assembly', 'can_assembly', 'usb_assembly',
             'ethernet_assembly', 'timer_assembly', 'multi_controller_assembly',
@@ -881,18 +902,20 @@ class WorkflowContracts(unittest.TestCase):
             'stm32f1_connectivity_host', 'stm32f1_lwip_ipv4'})
         for name in selected:
             self.assertTrue(list((ROOT / 'tests/integration/assemblies' / name).glob('*.toml')))
-        commands = '\n'.join(step.get('run', '') for step in job['steps'])
-        self.assertEqual(commands.count('scripts/ci/provider_assemblies.py'), 1)
-        self.assertIn('arguments+=(--fixture "$assembly")', commands)
-        self.assertIn('"${arguments[@]}"', commands)
-        self.assertIn('--compiler arm-none-eabi-gcc', commands)
-        self.assertNotIn('cmake --build', commands)
-        self.assertNotIn('NEXUS_BACKEND', commands)
+        for case in jobs:
+            command, = case.commands
+            self.assertEqual(command[0], 'scripts/ci/provider_assemblies.py')
+            self.assertEqual(command[command.index('--compiler') + 1],
+                             'arm-none-eabi-gcc')
+            self.assertEqual(command[command.index('--output') + 1],
+                             'build/controller-routes/' + case.name)
+            self.assertNotIn('cmake --build', ' '.join(command))
+            self.assertNotIn('NEXUS_BACKEND', ' '.join(command))
 
     def test_family_gpio_matrix_partitions_the_actual_authored_inputs(self):
-        job = workflow('build-matrix.yml')['jobs']['controller-routes']
-        matrix = job['strategy']['matrix']
-        rows = {row['fixture']: row for row in matrix.get('include', [])}
+        from scripts.ci.assembly_chunks import plan
+        rows = {case.name: case.commands[0] for group in plan(ROOT).values()
+                for case in group if '--project' in case.commands[0]}
         self.assertEqual(set(rows), {'stm32f4_family', 'stm32f4_gpio'})
         expected_projects = {
             'stm32f4_family': 'tests/integration/assemblies/stm32f4_family',
@@ -901,9 +924,10 @@ class WorkflowContracts(unittest.TestCase):
         selected = []
         for name, project in expected_projects.items():
             with self.subTest(fixture=name):
-                self.assertEqual(rows[name]['project'], project)
+                self.assertEqual(rows[name][rows[name].index('--project') + 1], project)
                 self.assertTrue((ROOT / project / 'CMakeLists.txt').is_file())
-                assemblies = rows[name]['assemblies'].splitlines()
+                assemblies = [rows[name][i + 1] for i, arg in enumerate(rows[name])
+                              if arg == '--fixture']
                 self.assertEqual(len(assemblies), 2 if name.endswith('gpio') else 7)
                 self.assertEqual(any('-gpio.toml' in path for path in assemblies),
                                  name.endswith('gpio'))
@@ -912,19 +936,9 @@ class WorkflowContracts(unittest.TestCase):
                     (ROOT / 'tests/integration/assemblies/stm32f4_family').glob('*.toml')}
         self.assertEqual(set(selected), authored)
         self.assertEqual(len(selected), len(authored))
-        step = next(step for step in job['steps'] if step.get('name') ==
-                    'Link and audit each authored software assembly')
-        self.assertEqual(step['env']['PROVIDER_PROJECT'],
-                         "${{ matrix.project || '' }}")
-        self.assertEqual(step['env']['PROVIDER_ASSEMBLIES'],
-                         "${{ matrix.assemblies || '' }}")
 
-
-
-    def test_provider_shell_passes_each_authored_and_canonical_input_once(self):
-        job = workflow('build-matrix.yml')['jobs']['controller-routes']
-        step = next(step for step in job['steps'] if step.get('name') ==
-                    'Link and audit each authored software assembly')
+    def test_provider_worker_passes_each_authored_and_canonical_input_once(self):
+        from scripts.ci.assembly_chunks import digest, execute, provider
         selections = {'stm32_assembly': [], 'can_assembly': [],
                       'stm32f1_family': [], 'stm32f1_flash': [],
                       'stm32f1_flash_observe': [],
@@ -965,35 +979,27 @@ class WorkflowContracts(unittest.TestCase):
                     path = root / relative
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text('canonical fixture port\n')
-                tool = root / '.venv/bin/python'
+                tool = root / 'scripts/ci/provider_assemblies.py'
                 tool.parent.mkdir(parents=True)
                 tool.write_text(
-                    '#!' + sys.executable + '\n'
-                    'import json,os,sys\n'
-                    'with open(os.environ["RECORDED_PROVIDER_ARGS"], "a") as f:\n'
-                    '    f.write(json.dumps(sys.argv[1:]) + "\\n")\n')
-                tool.chmod(0o700)
-                record = root / 'actual-arguments.jsonl'
+                    'import json,sys\nfrom pathlib import Path\n'
+                    'with open("args.jsonl", "a") as log:\n'
+                    '    print(json.dumps(sys.argv), file=log)\n'
+                    'out = Path(sys.argv[sys.argv.index("--output") + 1])\n'
+                    'out.mkdir(parents=True)\n'
+                    '(out / "report.json").write_text("result")\n')
                 selected_project = (
                     'tests/integration/assemblies/stm32f4_family/gpio'
                     if family == 'stm32f4_gpio' else
                     'tests/integration/assemblies/' + family if canonical else '')
-                env = dict(os.environ, FIXTURE=family,
-                           GITHUB_WORKSPACE=str(root),
-                           PROVIDER_PROJECT=selected_project,
-                           PROVIDER_ASSEMBLIES='\n'.join(canonical),
-                           RECORDED_PROVIDER_ARGS=str(record))
-                result = subprocess.run(
-                    ['bash', '-euo', 'pipefail', '-c', step['run']],
-                    cwd=root, env=env, capture_output=True, text=True, timeout=30)
-                self.assertEqual(result.returncode, 0,
-                                 result.stdout + result.stderr)
-                calls = [json.loads(line)
-                         for line in record.read_text().splitlines()]
+                cases = [provider(root, family)]
+                self.assertEqual(execute(root, cases, digest(cases)), 0)
+                calls = [json.loads(line) for line in
+                         (root / 'args.jsonl').read_text().splitlines()]
                 self.assertEqual(len(calls), 1)
                 argv = calls[0]
                 self.assertEqual(argv[0], 'scripts/ci/provider_assemblies.py')
-                self.assertEqual(argv[argv.index('--root') + 1], str(root))
+                self.assertEqual(argv[argv.index('--root') + 1], '.')
                 actual = [argv[i + 1] for i, value in enumerate(argv)
                           if value == '--fixture']
                 expected = ['tests/integration/assemblies/' + family + '/' + name

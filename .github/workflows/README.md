@@ -21,6 +21,11 @@ Git 对象证明已审阅的开发流程页或对应翻译仅修改正文时，C
 构建准备使用当前 CPython 的 hash 锁一次安装完整 Python 工具闭包，并按 preset
 核对递归依赖。pip 和 ARM 归档缓存只保存可验证的下载输入。
 
+同仓库 PR 的 Native 构建按 PR、编译器、构建策略和 preset 隔离 ccache 对象。
+每次重新预处理，记录本次调用的命中数和编译回执。跨仓库 PR、主线、定时、
+手动和 CodeQL 不使用这一对象缓存。CI 和 Security 只取消同一 PR 的过时执行。
+clang analyzer 与 cppcheck 独立运行，各自保留完整编译上下文和报告。
+
 Native 的 Debug、Release、ASan／UBSan、TSan 各执行完整 CTest 计划一次。
 GoogleTest 报告必须与未过滤的发现结果逐例匹配，缺失、陈旧、跳过和失败均拒绝。
 与编译模式无关的 Python 工具测试只由独立工具 job 执行一次。
@@ -41,7 +46,14 @@ CI 的完整 Native runtime 另由 `scripts/ci/native_contracts.py` 校验。
 检查只在 testing 域执行一次。依赖升级走普通 PR 和现有来源锁、许可证、消费者验证，
 不再维护自动建议报告和虚构人员席位配置。
 
-ARM 装配通过 `provider_assemblies.py` 检查实际来源、链接和预算。
+运行 `python scripts/ci/assembly_chunks.py plan` 查看分块、准备预设和计划摘要。
+Provider 按历史耗时分配，ARM 和生成特性按实际依赖闭包分组。每块使用独立
+工作区，在准备依赖后用 `python scripts/ci/assembly_chunks.py run --chunk <名称>
+--digest <摘要>` 复核计划并执行。每项保留独立目录、命令、退出码和产物。
+单项失败继续检查其余独立项，整块失败。取消后未执行的项目保留原状态。
+`build/assembly-results/report.json` 记录本次运行身份和各项结果。
+
+Provider 装配通过 `provider_assemblies.py` 检查实际来源、链接和预算。
 `declared_io_assembly` 与 I/O evolution 的精确配置保留真实编译入口。
 SDK 的文件闭包和独立消费由 integration 工具域验证，不在各 Native 模式重复。
 四个 Board 的 HIL prepare 只准备未绑定工装，
