@@ -171,16 +171,31 @@ nexus_io_domain(timer_sequence ALIAS IOTimerSequence SOURCES src/api/timer_seque
 # Common observation is usable without a physical controller. Every other
 # source is compiled only through a selected domain or explicit consumer target.
 add_library(
-    nexus_io
-    STATIC
+    nexus_io_observation
+    OBJECT
     src/mechanisms/diagnostic.c
     src/mechanisms/observation.c
 )
 target_link_libraries(
-    nexus_io
+    nexus_io_observation
     PUBLIC nexus_io_contract
     PRIVATE nexus_build_options nexus_owned_warnings Nexus::Arch
 )
+# The explicit IO aggregate and a narrow Native assembly share these objects.
+function(nexus_link_io_domains target)
+    target_link_libraries(${target} PUBLIC nexus_io_observation)
+    foreach(domain IN LISTS ARGN)
+        if(NOT TARGET nexus_io_${domain})
+            message(
+                FATAL_ERROR
+                "No I/O source contract for required domain ${domain}"
+            )
+        endif()
+        target_link_libraries(${target} PUBLIC nexus_io_${domain})
+    endforeach()
+endfunction()
+
+add_library(nexus_io STATIC)
 # Runtime and Native admit caller-defined providers, independently of Board facts.
 if(
     _nexus_runtime_scope
@@ -247,15 +262,7 @@ else()
     set(_nexus_io_domains ${NEXUS_REQUIRED_IO_DOMAINS})
 endif()
 list(REMOVE_DUPLICATES _nexus_io_domains)
-foreach(domain IN LISTS _nexus_io_domains)
-    if(NOT TARGET nexus_io_${domain})
-        message(
-            FATAL_ERROR
-            "No I/O source contract for required domain ${domain}"
-        )
-    endif()
-    target_link_libraries(nexus_io PUBLIC nexus_io_${domain})
-endforeach()
+nexus_link_io_domains(nexus_io ${_nexus_io_domains})
 add_library(Nexus::IO ALIAS nexus_io)
 add_library(
     nexus_io_cycle_probe

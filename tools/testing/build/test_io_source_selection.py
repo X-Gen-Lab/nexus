@@ -260,6 +260,55 @@ target_link_libraries(consumer PRIVATE {required_target})
         self.assertIn("src/mechanisms/flash_region.c", sources)
         self.assertNotIn("src/api/usb_device.c", sources)
 
+    def test_native_platform_builds_only_selected_models(self):
+        with tempfile.TemporaryDirectory(prefix="native platform ") as folder:
+            root = Path(folder)
+            build = root / "build"
+            uart = ROOT / "tests/support/native/assemblies/native-uart.toml"
+            (root / "assembly.toml").write_text(
+                uart.read_text() +
+                '\n[gpio.led]\nbinding = "led0"\nmode = "output"\n')
+            (root / "CMakeLists.txt").write_text(
+                'cmake_minimum_required(VERSION 3.31)\n'
+                'project(native_models LANGUAGES C ASM)\n'
+                'find_package(Nexus CONFIG REQUIRED)\n'
+                'nexus_add_platform(ASSEMBLY "assembly.toml")\n'
+                'nexus_add_firmware(app SOURCES main.c)\n'
+                'nexus_add_firmware(models SOURCES main.c '
+                'LIBRARIES Nexus::NativeModel)\n')
+            (root / "main.c").write_text(
+                '#include "nexus_bindings.h"\n'
+                'int main(void) {\n'
+                '    return nx_platform_start().primary != NX_SUCCESS ||\n'
+                '           nx_platform_stop() != NX_SUCCESS;\n'
+                '}\n')
+
+            def run(*args):
+                result = subprocess.run(args, capture_output=True, text=True,
+                                        timeout=120)
+                self.assertEqual(result.returncode, 0,
+                                 result.stdout + result.stderr)
+                return result.stdout
+
+            run("cmake", "-S", root, "-B", build, "-G", "Ninja",
+                f"-DNexus_DIR={ROOT / 'cmake'}", "-DNEXUS_TEST_SUPPORT=ON")
+            run("cmake", "--build", build, "--target", "app", "--parallel", "1")
+            run(build / "bin/app")
+            objects = {path.stem for path in build.rglob("*.c.*")
+                       if path.suffix in {".o", ".obj"}}
+            self.assertLessEqual({"gpio.c", "uart.c"}, objects)
+            engines = {"can_controller.c", "eth_mac.c", "eth_frames_mac.c",
+                       "usb_device_controller.c"}
+            unrelated = engines | {"adc.c", "can.c", "ethernet.c", "flash.c",
+                                   "rtc_lptim.c", "spi.c", "uart_word.c",
+                                   "usb_device.c"}
+            self.assertFalse(objects & unrelated, sorted(objects))
+            # A second target can request the complete standalone fixtures in
+            # this same graph, even when its Board lacks those controllers.
+            commands = run("ninja", "-C", build, "-t", "commands", "models")
+            for source in unrelated:
+                self.assertIn(source, commands)
+
     def test_native_model_retains_the_complete_public_contract(self):
         sources = self.sources(family="native")
         self.assertIn("src/api/usb_device.c", sources)

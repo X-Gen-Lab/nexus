@@ -319,15 +319,10 @@ bool nx_native_spi_on_port(const void* context, const nx_spi_port_t* port);
 nx_result_t nx_native_spi_attach_wake(void* context, const nx_irq_wake_t* wake,
                                       uint8_t syscall_ceiling);
 
-/** \brief Native block callbacks retain exact caller-owned stream control. */
-nx_result_t nx_native_uart_rx_start(void* context, nx_stream_t* stream);
-nx_result_t nx_native_uart_rx_stop(void* context);
-nx_result_t nx_native_uart_block_receive(nx_native_uart_state_t* state,
-                                         uint8_t byte, uint32_t flags);
-nx_result_t nx_native_adc_stream_start(void* context, nx_stream_t* stream,
-                                       uint32_t trigger_hz);
-nx_result_t nx_native_adc_stream_stop(void* context);
-nx_result_t nx_native_adc_stream_service(void* context);
+/** \brief Validate unused blocks for an integral number of producer units. */
+nx_result_t nx_native_stream_attach(nx_stream_t* stream, size_t unit);
+/** \brief Count a dropped block without displacing a pending consumer. */
+void nx_native_stream_loss(nx_stream_t* stream);
 
 #ifdef __cplusplus
 }

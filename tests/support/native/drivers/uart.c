@@ -19,6 +19,158 @@ static nx_native_uart_state_t s_uart;
 const nx_uart_port_t g_nx_native_uart = {&nx_native_uart_ops, &s_uart};
 const nx_uart_port_t* const nx_native_uart = &g_nx_native_uart;
 
+/** \brief Switch an empty selected byte/event model to exact block storage. */
+static nx_result_t native_uart_rx_start(void* context, nx_stream_t* stream) {
+    nx_native_uart_state_t* port = context;
+    if (port == NULL) {
+        return NX_ERROR_INVALID;
+    }
+    if (nx_arch_in_isr() || nx_arch_irq_is_masked()) {
+        return NX_ERROR_CONTEXT;
+    }
+    if (!port->opened || port->stopping) {
+        return NX_ERROR_STATE;
+    }
+    if (port->rx_stream != NULL || port->rx_count != 0 || port->loss) {
+        return NX_ERROR_BUSY;
+    }
+    nx_result_t result = nx_native_stream_attach(stream, 1);
+    if (result == NX_SUCCESS) {
+        port->rx_stream = stream;
+        port->rx_filling = false;
+        port->rx_producing = false;
+        port->rx_block_length = 0;
+    }
+    return result;
+}
+
+/** \brief Publish a partial frame only after the modeled writer is detached. */
+static nx_result_t idle(nx_native_uart_state_t* port) {
+    if (!port->rx_filling || port->rx_block_length == 0) {
+        return NX_ERROR_EMPTY;
+    }
+    nx_result_t result =
+        nx_stream_publish(port->rx_stream, &port->rx_fill,
+                          port->rx_block_length, NX_STREAM_BOUNDARY_IDLE);
+    if (result == NX_SUCCESS) {
+        port->rx_filling = false;
+        port->rx_block_length = 0;
+    }
+    return result;
+}
+
+/** \brief One serialized RX fact writes only its current producer loan. */
+static nx_result_t native_uart_block_receive(nx_native_uart_state_t* port,
+                                             uint8_t byte, uint32_t flags) {
+    if (port == NULL || port->rx_stream == NULL) {
+        return NX_ERROR_INVALID;
+    }
+    nx_arch_irq_state_t saved = nx_arch_irq_save();
+    if (!port->opened || port->stopping || port->rx_stream->stopping) {
+        nx_arch_irq_restore(saved);
+        return NX_ERROR_STATE;
+    }
+    if (port->rx_producing) {
+        nx_arch_irq_restore(saved);
+        return NX_ERROR_BUSY;
+    }
+    port->rx_producing = true;
+    const nx_irq_wake_t* wake = port->wake;
+    nx_arch_irq_restore(saved);
+    nx_result_t result = NX_SUCCESS;
+    if (flags != 0) {
+        nx_native_stream_loss(port->rx_stream);
+    }
+    if ((flags & NX_UART_EVENT_NO_BYTE) == 0) {
+        if (!port->rx_filling) {
+            result = nx_stream_reserve(port->rx_stream, &port->rx_fill);
+            if (result == NX_SUCCESS) {
+                port->rx_filling = true;
+                port->rx_block_length = 0;
+            }
+        }
+        if (result == NX_SUCCESS) {
+            port->rx_fill.data[port->rx_block_length++] = byte;
+            if (port->rx_block_length == port->rx_fill.capacity) {
+                result = nx_stream_publish(port->rx_stream, &port->rx_fill,
+                                           port->rx_block_length, 0);
+                if (result == NX_SUCCESS) {
+                    port->rx_filling = false;
+                    port->rx_block_length = 0;
+                }
+            }
+        }
+    }
+    saved = nx_arch_irq_save();
+    port->rx_producing = false;
+    nx_arch_irq_restore(saved);
+    nx_irq_wake_signal(wake);
+    return result;
+}
+
+/** \brief Inject an explicit IDLE fact; no waveform or clock-rate claim. */
+nx_result_t nx_native_uart_model_idle(const nx_uart_port_t* binding) {
+    if (binding == NULL || binding->ops != &nx_native_uart_ops ||
+        binding->context == NULL) {
+        return NX_ERROR_INVALID;
+    }
+    nx_native_uart_state_t* port = binding->context;
+    nx_arch_irq_state_t saved = nx_arch_irq_save();
+    if (port->rx_stream == NULL || port->rx_stream->stopping || !port->opened ||
+        port->stopping) {
+        nx_arch_irq_restore(saved);
+        return NX_ERROR_STATE;
+    }
+    if (port->rx_producing) {
+        nx_arch_irq_restore(saved);
+        return NX_ERROR_BUSY;
+    }
+    port->rx_producing = true;
+    const nx_irq_wake_t* wake = port->wake;
+    nx_arch_irq_restore(saved);
+    nx_result_t result = idle(port);
+    saved = nx_arch_irq_save();
+    port->rx_producing = false;
+    nx_arch_irq_restore(saved);
+    if (result == NX_SUCCESS) {
+        nx_irq_wake_signal(wake);
+    }
+    return result;
+}
+
+/** \brief Detach the producer, publish its final prefix and retain consumers.
+ */
+static nx_result_t native_uart_rx_stop(void* context) {
+    nx_native_uart_state_t* port = context;
+    if (port == NULL) {
+        return NX_ERROR_INVALID;
+    }
+    if (nx_arch_in_isr() || nx_arch_irq_is_masked()) {
+        return NX_ERROR_CONTEXT;
+    }
+    if (port->rx_stream == NULL) {
+        return NX_SUCCESS;
+    }
+    nx_arch_irq_state_t saved = nx_arch_irq_save();
+    port->rx_stream->stopping = true;
+    bool producing = port->rx_producing;
+    nx_arch_irq_restore(saved);
+    if (producing) {
+        return NX_ERROR_BUSY;
+    }
+    if (port->rx_filling) {
+        nx_result_t result = idle(port);
+        if (result != NX_SUCCESS) {
+            return result;
+        }
+    }
+    nx_result_t result = nx_stream_stop(port->rx_stream);
+    if (result == NX_SUCCESS) {
+        port->rx_stream = NULL;
+    }
+    return result;
+}
+
 /** \brief Validate fixed-port preparation before establishing any borrow. */
 static nx_result_t validate_start(const nx_native_uart_state_t* port,
                                   const nx_uart_tx_request_t* request,
@@ -275,7 +427,7 @@ nx_result_t nx_native_uart_receive_instance(nx_native_uart_state_t* port,
         return NX_ERROR_INVALID;
     }
     if (port->rx_stream != NULL) {
-        return nx_native_uart_block_receive(port, byte, flags);
+        return native_uart_block_receive(port, byte, flags);
     }
     nx_arch_irq_state_t token = nx_arch_irq_save();
 
@@ -429,7 +581,7 @@ static nx_result_t native_uart_stop(void* context) {
             return NX_ERROR_BUSY;
         }
     }
-    nx_result_t rx_result = nx_native_uart_rx_stop(port);
+    nx_result_t rx_result = native_uart_rx_stop(port);
     if (rx_result != NX_SUCCESS) {
         return rx_result;
     }
@@ -509,8 +661,8 @@ const nx_uart_ops_t nx_native_uart_ops = {
     .read_bytes = native_uart_read_bytes,
     .stop = native_uart_stop,
     .attach_wake = native_uart_attach_wake,
-    .rx_start = nx_native_uart_rx_start,
-    .rx_stop = nx_native_uart_rx_stop,
+    .rx_start = native_uart_rx_start,
+    .rx_stop = native_uart_rx_stop,
 };
 
 /** \brief Select exactly one Native face without affecting default fixtures. */
