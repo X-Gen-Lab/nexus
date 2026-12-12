@@ -104,7 +104,7 @@ C11／M4F／hard-float／short-enums 上下文和完整警告。ARM 产物只证
 
 默认 F4 Source SDK 不包含 GD32 库存。外置包的 `references.json.supplier` 固定原始
 `source.lock.json` 的 SHA256；CMake 在建立任何库之前比对该摘要，并调用所选 SDK
-的 `verify_vendor_source.py` 逐文件检查完整 Firmware。缺少供应包、锁文件改字节或
+的 `tools/nexus_tooling/vendor_source.py` 逐文件检查完整 Firmware。缺少供应包、锁文件改字节或
 Firmware 改字节均先拒绝，不创建目标。GD32 原始锁文件、来源 URL、许可与上游归档
 摘要保持原样。`soc.source_lock` 只声明实际消费的 CMSIS 精确 Git pin。
 

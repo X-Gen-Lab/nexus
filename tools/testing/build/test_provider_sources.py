@@ -54,6 +54,8 @@ add_library(nexus_arch INTERFACE)
 add_library(Nexus::Arch ALIAS nexus_arch)
 add_library(nexus_build_options INTERFACE)
 add_library(nexus_owned_warnings INTERFACE)
+add_library(nexus_abi_options INTERFACE)
+add_subdirectory("${{NEXUS_SOURCE_DIR}}/core" core)
 set(NEXUS_VENDOR_DEVICE_DEFINE STM32F407xx)
 set(NEXUS_VENDOR_DEVICE_HEADER Include/stm32f407xx.h)
 set(NEXUS_VENDOR_DEVICE_STARTUP Source/Templates/gcc/startup_stm32f407xx.s)
@@ -71,9 +73,12 @@ file(WRITE "${{CMAKE_CURRENT_BINARY_DIR}}/provider-dependencies.txt"
             )
             self.assertEqual(result.returncode, 0,
                              result.stdout + result.stderr)
+            dependencies = (source / "build/provider-dependencies.txt").read_text().split(";")
+            self.assertTrue({"Nexus::CoreTime", "Nexus::CoreFault"} <= set(dependencies))
+            if not controllers:
+                self.assertNotIn("Nexus::CoreRequest", dependencies)
             if ("uart", "dma-tx") in controllers:
-                dependencies = (source / "build/provider-dependencies.txt").read_text()
-                self.assertIn("Nexus::IODMA", dependencies.split(";"))
+                self.assertIn("Nexus::IODMA", dependencies)
             database = source / "build" / "compile_commands.json"
             if not database.exists():
                 return set(), set()

@@ -7,7 +7,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_bmp280
-    PUBLIC nexus_core
+    PUBLIC Nexus::CoreTime
     PRIVATE nexus_owned_warnings nexus_build_options
 )
 add_library(nexus_bmp280_spi STATIC src/spi_transport.c)

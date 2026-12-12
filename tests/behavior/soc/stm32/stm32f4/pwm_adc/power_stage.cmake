@@ -9,7 +9,7 @@ nexus_google_test(nexus_f407_power_stage_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/pwm_adc/power_stage_dc.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/av/av.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/timer/timer_waveform.c"
-    LIBRARIES Nexus::IOPowerStage Nexus::IOStream Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOPowerStage Nexus::IOStream Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${nexus_google_root}/soc/stm32/stm32f4/pwm_adc"
 )

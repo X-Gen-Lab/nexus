@@ -95,9 +95,9 @@ foreach(usb_family stm32)
             "${usb_bundle}/bindings.c"
             "${NEXUS_SOC_SOURCE_${usb_soc}}/drivers/usb/usb_device.c"
             "${NEXUS_SOC_SOURCE_${usb_soc}}/drivers/usb/usb_clock.c"
-            LIBRARIES Nexus::NativeModel Nexus::Arch
+            LIBRARIES nexus_ip_dwc_otg_device_headers Nexus::NativeModel Nexus::Arch
             INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device" "${usb_bundle}" "${NEXUS_SOURCE_DIR}/io/private"
+                "${usb_bundle}" "${NEXUS_SOURCE_DIR}/io/private"
                 "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
                 "${NEXUS_SOC_SOURCE_${usb_soc}}"
         )

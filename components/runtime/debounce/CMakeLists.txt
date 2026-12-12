@@ -5,7 +5,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_debounce
-    PUBLIC Nexus::Core
+    PUBLIC Nexus::CoreTypes
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::Debounce ALIAS nexus_debounce)

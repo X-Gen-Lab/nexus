@@ -1437,7 +1437,7 @@ def configure(assembly, output, root=ROOT, *, test_support=False):
         packages.extend((root / "tests/support/native",
                          ROOT / "tests/support/native"))
     packages.extend(ROOT / name for name in (
-        "soc", "drivers", "tools/configure", "tools/maintenance", "scripts/ci"))
+        "soc", "drivers", "tools/configure", "tools/maintenance", "tools/nexus_tooling", "scripts"))
     packages.extend(path for path in inputs if Path(path).is_dir() and
                     Path(path).resolve() not in {root.resolve(), ROOT.resolve()})
     with bundle.transaction(output, ".nexus-config-bundle",

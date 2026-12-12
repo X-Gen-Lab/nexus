@@ -4,10 +4,17 @@ target_include_directories(
     nexus_io_contract
     INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
-target_link_libraries(nexus_io_contract INTERFACE nexus_core)
+target_link_libraries(nexus_io_contract INTERFACE Nexus::CoreTypes)
+add_library(Nexus::IOContract ALIAS nexus_io_contract)
 
 function(nexus_io_domain name)
-    cmake_parse_arguments(IO "" "ALIAS" "SOURCES;DEPENDS" ${ARGN})
+    cmake_parse_arguments(
+        IO
+        ""
+        "ALIAS"
+        "SOURCES;DEPENDS;PRIVATE_DEPENDS"
+        ${ARGN}
+    )
     if(IO_UNPARSED_ARGUMENTS OR NOT IO_ALIAS OR NOT IO_SOURCES)
         message(FATAL_ERROR "An I/O domain requires explicit sources and alias")
     endif()
@@ -19,7 +26,7 @@ function(nexus_io_domain name)
     target_link_libraries(
         nexus_io_${name}
         PUBLIC nexus_io_contract ${IO_DEPENDS}
-        PRIVATE nexus_build_options nexus_owned_warnings Nexus::Arch
+        PRIVATE nexus_build_options nexus_owned_warnings ${IO_PRIVATE_DEPENDS}
     )
     add_library(Nexus::${IO_ALIAS} ALIAS nexus_io_${name})
 endfunction()
@@ -30,6 +37,7 @@ nexus_io_domain(stream ALIAS IOStream
     SOURCES src/mechanisms/frame_stream.c src/mechanisms/stream.c
         src/mechanisms/stream_budget.c
     DEPENDS nexus_io_dma nexus_io_wake
+    PRIVATE_DEPENDS Nexus::Arch
 )
 nexus_io_domain(stream_profile_storage ALIAS IOStreamProfileStorage
     SOURCES src/mechanisms/stream_profile_storage.c DEPENDS nexus_io_stream
@@ -40,28 +48,31 @@ nexus_io_domain(adc_format ALIAS IOADCFormat
 nexus_io_domain(gpio ALIAS IOGPIO SOURCES src/api/gpio.c src/api/pin_state.c)
 nexus_io_domain(uart ALIAS IOUART
     SOURCES src/api/uart.c src/api/uart_format.c
-    DEPENDS nexus_io_wake
+    DEPENDS nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(uart_word ALIAS IOUARTWord SOURCES src/api/uart_word.c
-    DEPENDS nexus_io_uart
+    DEPENDS nexus_io_uart Nexus::CoreRequest
 )
 nexus_io_domain(uart_stream ALIAS IOUARTStream
     SOURCES src/mechanisms/stream_profile.c
     DEPENDS nexus_io_uart nexus_io_stream_profile_storage
+    PRIVATE_DEPENDS Nexus::Arch
 )
 nexus_io_domain(uart_rs485 ALIAS IOUARTRS485
     SOURCES src/mechanisms/uart_rs485.c
-    DEPENDS nexus_io_uart nexus_io_gpio
+    DEPENDS nexus_io_uart nexus_io_gpio Nexus::CoreRequest Nexus::CoreTime
+    PRIVATE_DEPENDS Nexus::Arch
 )
 nexus_io_domain(spi ALIAS IOSPI
     SOURCES src/api/spi.c src/api/spi_frames.c src/mechanisms/spi_dma_owner_binding.c
         src/mechanisms/spi_dma_sequence.c src/mechanisms/spi_dma_transaction.c
         src/mechanisms/spi_transaction.c
-    DEPENDS nexus_io_wake
+    DEPENDS nexus_io_wake Nexus::CoreRequest Nexus::CoreTime
+    PRIVATE_DEPENDS Nexus::Arch
 )
 nexus_io_domain(i2c ALIAS IOI2C
     SOURCES src/api/i2c.c src/mechanisms/i2c_bus_clear.c
-    DEPENDS nexus_io_dma nexus_io_wake
+    DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(i2c_target ALIAS IOI2CTarget SOURCES src/api/i2c_target.c)
 nexus_io_domain(flash ALIAS IOFlash
@@ -69,11 +80,14 @@ nexus_io_domain(flash ALIAS IOFlash
         src/mechanisms/flash_region.c
 )
 nexus_io_domain(flash_async ALIAS IOFlashAsync SOURCES src/api/flash_async.c
-    DEPENDS nexus_io_flash
+    DEPENDS nexus_io_flash Nexus::CoreRequest
 )
-nexus_io_domain(nand ALIAS IONAND SOURCES src/api/nand.c)
+nexus_io_domain(nand ALIAS IONAND SOURCES src/api/nand.c
+    DEPENDS Nexus::CoreRequest
+)
 nexus_io_domain(block ALIAS IOBlock SOURCES src/api/block.c src/api/block_async.c
-    src/api/sdio_io.c DEPENDS nexus_io_dma
+    src/api/sdio_io.c
+    DEPENDS nexus_io_dma Nexus::CoreRequest
 )
 nexus_io_domain(external_bus ALIAS IOExternalBus SOURCES src/api/external_bus.c)
 nexus_io_domain(parallel16 ALIAS IOParallel16 SOURCES src/api/parallel16.c)
@@ -86,47 +100,51 @@ nexus_io_domain(pwm ALIAS IOTimer SOURCES src/api/timer.c)
 nexus_io_domain(dac ALIAS IODAC SOURCES src/api/dac.c)
 nexus_io_domain(crc ALIAS IOCRC SOURCES src/api/crc.c)
 nexus_io_domain(cipher ALIAS IOCipher SOURCES src/api/cipher.c
-    DEPENDS nexus_io_wake
+    DEPENDS nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(hash ALIAS IOHash SOURCES src/api/hash.c
-    DEPENDS nexus_io_wake
+    DEPENDS nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(p256_signer ALIAS IOP256Signer SOURCES src/api/p256_signer.c)
 nexus_io_domain(display ALIAS IODisplay SOURCES src/api/display.c
-    DEPENDS nexus_io_dma nexus_io_wake
+    DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(image ALIAS IOImage SOURCES src/api/image.c
-    DEPENDS nexus_io_dma nexus_io_wake
+    DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(dac_tx ALIAS IODACTx SOURCES src/api/dac_tx.c
-    DEPENDS nexus_io_dma nexus_io_wake
+    DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(adc ALIAS IOADC
     SOURCES src/api/adc.c src/mechanisms/adc_observer.c
     DEPENDS nexus_io_adc_format
+    PRIVATE_DEPENDS Nexus::Arch
 )
 nexus_io_domain(adc_stream ALIAS IOADCStream
     SOURCES src/mechanisms/adc_stream_profile.c
     DEPENDS nexus_io_adc nexus_io_stream_profile_storage
+    PRIVATE_DEPENDS Nexus::Arch
 )
-nexus_io_domain(can ALIAS IOCAN SOURCES src/api/can.c DEPENDS nexus_io_wake)
+nexus_io_domain(can ALIAS IOCAN SOURCES src/api/can.c
+    DEPENDS nexus_io_wake Nexus::CoreRequest
+)
 nexus_io_domain(cec ALIAS IOCEC SOURCES src/api/cec.c)
 nexus_io_domain(usb_device ALIAS IOUSBDevice
     SOURCES src/api/usb_device.c src/mechanisms/usb_profile.c
-    DEPENDS nexus_io_dma nexus_io_wake
+    DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(usb_host ALIAS IOUSBHost SOURCES src/api/usb_host.c
-    DEPENDS nexus_io_dma nexus_io_wake
+    DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(usb_otg ALIAS IOUSBOTG SOURCES src/api/usb_otg.c
     DEPENDS nexus_io_usb_device nexus_io_usb_host
 )
 nexus_io_domain(mdio ALIAS IOMDIO SOURCES src/api/mdio.c)
 nexus_io_domain(eth ALIAS IOEthernet SOURCES src/api/ethernet.c
-    DEPENDS nexus_io_mdio nexus_io_dma nexus_io_wake
+    DEPENDS nexus_io_mdio nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(eth_frames ALIAS IOEthernetFrames SOURCES src/api/ethernet_frames.c
-    DEPENDS nexus_io_eth
+    DEPENDS nexus_io_eth Nexus::CoreRequest
 )
 nexus_io_domain(timer_capture ALIAS IOTimerCapture SOURCES src/api/timer_capture.c
     DEPENDS nexus_io_wake
@@ -139,20 +157,26 @@ nexus_io_domain(pwm_group ALIAS IOPWMGroup SOURCES src/api/pwm_group.c
 )
 nexus_io_domain(encoder ALIAS IOEncoder SOURCES src/api/encoder.c)
 nexus_io_domain(pwm_adc ALIAS IOPWMADC SOURCES src/api/pwm_adc.c
-    DEPENDS nexus_io_adc
+    DEPENDS nexus_io_adc Nexus::CoreRequest
 )
 nexus_io_domain(pwm_adc_loop ALIAS IOPWMADCLoop SOURCES src/api/pwm_adc_loop.c
-    DEPENDS nexus_io_adc_format
+    DEPENDS nexus_io_adc_format Nexus::CoreRequest
 )
-nexus_io_domain(power_stage ALIAS IOPowerStage SOURCES src/api/power_stage.c)
+nexus_io_domain(power_stage ALIAS IOPowerStage SOURCES src/api/power_stage.c
+    DEPENDS Nexus::CoreRequest
+)
 nexus_io_domain(can_fd ALIAS IOCANFD SOURCES src/api/can_fd.c
-    DEPENDS nexus_io_wake
+    DEPENDS nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(adc_group ALIAS IOADCGroup SOURCES src/api/adc_group.c
-    DEPENDS nexus_io_adc
+    DEPENDS nexus_io_adc Nexus::CoreRequest
 )
-nexus_io_domain(rtc ALIAS IORTC SOURCES src/api/rtc.c DEPENDS nexus_io_wake)
-nexus_io_domain(lptim ALIAS IOLPTIM SOURCES src/api/lptim.c DEPENDS nexus_io_wake)
+nexus_io_domain(rtc ALIAS IORTC SOURCES src/api/rtc.c
+    DEPENDS nexus_io_wake Nexus::CoreRequest
+)
+nexus_io_domain(lptim ALIAS IOLPTIM SOURCES src/api/lptim.c
+    DEPENDS nexus_io_wake Nexus::CoreRequest
+)
 nexus_io_domain(current_ref ALIAS IOCurrentRef SOURCES src/api/current_ref.c)
 nexus_io_domain(entropy ALIAS IOEntropy SOURCES src/api/entropy.c)
 nexus_io_domain(audio ALIAS IOAudio SOURCES src/api/audio.c
@@ -178,8 +202,8 @@ add_library(
 )
 target_link_libraries(
     nexus_io_observation
-    PUBLIC nexus_io_contract
-    PRIVATE nexus_build_options nexus_owned_warnings Nexus::Arch
+    PUBLIC nexus_io_contract Nexus::CoreTime
+    PRIVATE nexus_build_options nexus_owned_warnings
 )
 # The explicit IO aggregate and a narrow Native assembly share these objects.
 function(nexus_link_io_domains target)
@@ -272,7 +296,7 @@ add_library(
 )
 target_link_libraries(
     nexus_io_cycle_probe
-    PUBLIC nexus_io nexus_io_uart_word nexus_io_spi
+    PUBLIC nexus_io_uart_word nexus_io_spi
     PRIVATE nexus_arch nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::IOCycleProbe ALIAS nexus_io_cycle_probe)

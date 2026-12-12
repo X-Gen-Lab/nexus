@@ -15,9 +15,8 @@ Board 不自动选择唤醒接线。借用结束条件见
 [请求生命周期图](../../../assets/diagrams/request-lifecycle.svg)，整平台协调见
 [系统架构](../../../explanation/platform-architecture.md)。图中的借用终止不是时钟域转换凭证。
 
-普通消费者通过 `clock_domain.h` 使用 opaque `nx_clock_domain_t`。可信静态装配
-owner 通过公开的 `clock_domain_owner.h` 提供实际存储并构造，不需要私有 include
-路径；结构字段不是应用控制接口，冷态生命周期和内部 span 协议仍为私有。
+从 `0.3.0` 迁移时保留 `Nexus::ClockDomain`。普通消费者通过 `nexus/platform/clock_domain.h` 使用 opaque `nx_clock_domain_t`。可信静态装配 owner 通过 `nexus/platform/clock_domain_owner.h` 提供存储并构造。只有受信的电源适配和冷态协调目标可以分别引入屏障检查和冷态生命周期私有头。应用不得直接修改结构字段。
+
 消费者提供自然对齐、零初始化的 `nx_clock_lease_t`。接纳成功后，token 的对象
 身份和存储被借用，字段由 provider 管理；复制字段不能释放原对象。每个 domain 的显式
 capacity 为别名和 retained identity 扫描给出上限，不承诺与容量无关的常数时间。

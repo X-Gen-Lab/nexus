@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.dev import process
 
-OWNED = {"core", "io", "os", "components", "arch", "boards", "soc", "drivers",
+OWNED = {"core", "io", "os", "components", "arch", "boards", "soc", "drivers", "platform",
          "tools"}
 
 # Register models compile the production translation units separately with

@@ -26,7 +26,7 @@ target_include_directories(
 target_link_libraries(
     nexus_os_threadx
     PUBLIC nexus_os_wait nx_threadx_kernel
-    PRIVATE nexus_arch nexus_owned_warnings nexus_build_options
+    PRIVATE Nexus::CoreFault nexus_arch nexus_owned_warnings nexus_build_options
 )
 if(NOT threadx_port STREQUAL "linux")
     # IRQ entries must precede archives containing weak startup handlers.

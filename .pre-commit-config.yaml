@@ -11,6 +11,7 @@ repos:
           - clang-format==14.0.6
           - gersemi==0.29.2
           - PyYAML==6.0.3
+          - setuptools==84.2.1
         entry: python scripts/ci/style_gate.py --staged --report build/quality/style-gate.json
         language: python
         stages: [pre-commit]

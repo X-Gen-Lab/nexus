@@ -27,6 +27,22 @@ python "$NEXUS_SDK_PREFIX/share/nexus/src/cmake/package/package_source_sdk.py" \
 可发布包；开发 fixture 明确是另一范围，不用 opt-in 掩盖身份或接口不匹配。
 包已包含所选依赖，不再在 prefix 内执行源码子模块准备或安装工具。
 
+## 从应用目录运行主机工具
+
+使用 Python 3.11 或更高版本。把 `NEXUS_TOOL_WHEEL` 指向与所选 SDK 配套的本地 wheel。在应用虚拟环境中安装后，编辑器可以离线读取 schema。校验、检查和生成命令都显式选择 SDK。以下示例在包含 `assembly.toml` 的应用目录运行。
+
+```sh
+python -m pip install --no-index --no-deps "$NEXUS_TOOL_WHEEL"
+nx --version
+nx schema assembly
+nx schema soc-package
+nx sdk verify --sdk-prefix "$NEXUS_SDK_PREFIX" --expected-revision "$NEXUS_EXPECTED_REVISION"
+nx check --sdk-prefix "$NEXUS_SDK_PREFIX" --expected-revision "$NEXUS_EXPECTED_REVISION" --assembly assembly.toml
+nx configure --sdk-prefix "$NEXUS_SDK_PREFIX" --expected-revision "$NEXUS_EXPECTED_REVISION" --assembly assembly.toml --output build/generated
+```
+
+工具在加载 SDK 引擎前检查格式和配套文件的摘要。版本号相同仍可能有不同的引擎字节。开发夹具需要显式指定 `--allow-development-fixture`，这不会改变其发行资格。
+
 ## 配置现有应用
 
 应用保留自己的 CMake、TOML 和 C 源。从应用目录选择独立输出目录：

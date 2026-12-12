@@ -490,6 +490,9 @@ class SourceSDKSelectionTests(unittest.TestCase):
             "tools/maintenance/consumer_profiles.py",
             "tools/evidence/common.py", "tools/evidence/identity.py",
             "tools/configure/generation/__init__.py",
+            "tools/nexus_tooling/__init__.py",
+            "tools/nexus_tooling/vendor_source.py",
+            "tools/nexus_tooling/vendor_import_identity.py",
             "scripts/validation/junit.py",
         )
         self.assert_rehashed_required_omissions(required)
@@ -1111,6 +1114,19 @@ class SourceSDKTests(unittest.TestCase):
                 self.assertEqual(self.run_process(seed_command).returncode, 0)
                 target.write_bytes(original)
 
+    def test_relocated_sdk_verifies_vendor_sources_without_ci(self):
+        self.assertFalse((self.sdk / "scripts/ci").exists())
+        with tempfile.TemporaryDirectory() as empty:
+            verifier = self.sdk / "tools/nexus_tooling/vendor_source.py"
+            supplier = ROOT / "vendors/gigadevice/gd32f4xx"
+            result = self.run_ok([sys.executable, "-I", "-B", str(verifier),
+                                  "--root", str(supplier)], cwd=empty)
+            lock = json.loads((supplier / "source.lock.json").read_bytes())
+            self.assertEqual(json.loads(result.stdout)["files"], len(lock["files"]))
+            self.run_ok([sys.executable, "-I", "-B",
+                         str(self.sdk / "cmake/package/package_source_sdk.py"),
+                         "--verify", str(self.sdk)], cwd=empty)
+
     def test_read_only_case_reuses_the_class_seed(self):
         self.assertEqual(self.prefix, type(self).prefix)
         self.assertEqual(self.sdk, type(self).sdk)
@@ -1695,28 +1711,34 @@ assert not sys.dont_write_bytecode
             'core/src/fault.c',
             'core/include/nexus/core/fault.h',
             'io/include/nexus/io/usb_device.h',
-            'io/private/dwc_otg_device/usb_device_controller.c',
-            'io/private/dwc_otg_device/usb_device_controller.h',
+            'drivers/ip/dwc_otg_device/usb_device_controller.c',
+            'drivers/ip/dwc_otg_device/usb_device_controller.h',
             'tests/support/native/drivers/usb_device_access.h',
             'io/include/nexus/io/ethernet.h',
-            'io/private/dwmac/eth_mac.c',
-            'io/private/dwmac/eth_mac.h',
+            'drivers/ip/dwmac/eth_mac.c',
+            'drivers/ip/dwmac/eth_mac.h',
             'io/include/nexus/io/mdio.h',
             'soc/stm32/stm32f4/drivers/usb/usb_device.c',
             'soc/stm32/stm32f4/drivers/can/stm32f407_can.h',
-            'io/private/bxcan/can_controller.c',
-            'io/private/bxcan/can_controller.h',
+            'drivers/ip/bxcan/can_controller.c',
+            'drivers/ip/bxcan/can_controller.h',
             'io/include/nexus/io/advanced_pwm.h',
             'soc/stm32/stm32f4/drivers/ip/advanced_timer/timer_advanced_controller.h',
             'os/freertos/timebase_lowpower.c',
-            'os/freertos/private/timebase_lowpower.h',
+            'os/freertos/private/ports/timebase_lowpower.h',
             'soc/stm32/stm32f4/system/timebase_lowpower.c',
             'tools/configure/usb_device.py',
             'tools/configure/ethernet.py',
             'tools/configure/timer_advanced.py',
             'tools/configure/generation/bindings.py',
             'cmake/platform/ControllerModes.cmake',
-            'components/runtime/clock_domain/private/clock_domain_impl.h',
+            'platform/clock_domain/CMakeLists.txt',
+            'platform/clock_domain/include/nexus/platform/clock_domain.h',
+            'platform/clock_domain/include/nexus/platform/clock_domain_owner.h',
+            'platform/clock_domain/private/guard/nexus/platform/clock_domain_guard.h',
+            'platform/clock_domain/private/guard/nexus/platform/clock_domain_sleep.h',
+            'platform/clock_domain/private/lifecycle/nexus/platform/clock_domain_lifecycle.h',
+            'platform/clock_domain/src/clock_domain.c',
             'components/runtime/amp_ipc/CMakeLists.txt',
             'components/runtime/amp_ipc/src/amp_ipc.c',
             'components/runtime/amp_ipc/include/nexus/components/amp_ipc.h',

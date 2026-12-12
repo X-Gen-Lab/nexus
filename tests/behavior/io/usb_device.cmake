@@ -1,14 +1,14 @@
 # Actual PIO mechanism, SDK register facts and retained 48MHz cold ownership.
 nexus_google_test(nexus_usb_device_test SOURCES "${nexus_google_root}/io/usb_device_test.cpp"
-    LIBRARIES Nexus::NativeModel Nexus::Arch
+    LIBRARIES nexus_ip_dwc_otg_device_headers Nexus::NativeModel Nexus::Arch
     INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+        "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
         "${NEXUS_SOURCE_DIR}/io/private"
 )
 nexus_google_test(nexus_usb_device_dma_test SOURCES "${nexus_google_root}/io/usb_device_dma_test.cpp"
-    LIBRARIES Nexus::NativeModel Nexus::Arch
+    LIBRARIES nexus_ip_dwc_otg_device_headers Nexus::NativeModel Nexus::Arch
     INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+        "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
         "${NEXUS_SOURCE_DIR}/io/private"
 )
 foreach(usb_family stm32f4)
@@ -16,9 +16,9 @@ foreach(usb_family stm32f4)
     nexus_google_test(${usb_target} SOURCES "${nexus_google_root}/soc/stm32/stm32f4/usb/usb_device_soc_test.cpp"
         "${NEXUS_SOC_SOURCE_${usb_family}}/drivers/usb/usb_device.c"
         "${NEXUS_SOC_SOURCE_${usb_family}}/drivers/usb/usb_clock.c"
-        LIBRARIES Nexus::NativeModel Nexus::Arch
+        LIBRARIES nexus_ip_dwc_otg_device_headers Nexus::NativeModel Nexus::Arch
         INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+            "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
             "${NEXUS_SOURCE_DIR}/io/private"
             "${NEXUS_SOC_SOURCE_${usb_family}}"
     )
@@ -84,9 +84,9 @@ nexus_google_test(nexus_stm32_usb_hs_cold_test
         "${NEXUS_SOC_SOURCE_stm32f4}/drivers/usb/usb_device.c"
         "${NEXUS_SOC_SOURCE_stm32f4}/drivers/usb/usb_clock.c"
         "${NEXUS_SOC_SOURCE_stm32f4}/drivers/usb/usb_hs_clock.c"
-    LIBRARIES Nexus::NativeModel Nexus::Arch
+    LIBRARIES nexus_ip_dwc_otg_device_headers Nexus::NativeModel Nexus::Arch
     INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+        "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
         "${NEXUS_SOC_SOURCE_stm32f4}"
 )
 target_compile_options(
@@ -116,7 +116,7 @@ include("${nexus_google_root}/soc/stm32/stm32f4/usb/usb_otg.cmake")
 nexus_google_test(nexus_st_usb_host_delay_test
     SOURCES "${nexus_google_root}/components/protocols/st_usb_host_delay_test.cpp"
         "${NEXUS_SOURCE_DIR}/components/protocols/st_usb/src/usb_host_stack.c"
-    LIBRARIES Nexus::IOUSBHost Nexus::Arch nexus_st_usb_host_core
+    LIBRARIES Nexus::CoreTime Nexus::IOUSBHost Nexus::Arch nexus_st_usb_host_core
     INCLUDES "${NEXUS_SOURCE_DIR}/components/protocols/st_usb/private"
         "${NEXUS_SOURCE_DIR}/vendors/st/usb_host/Core/Inc"
 )
@@ -161,7 +161,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     nexus_google_test(${usb_transport_target} STM32F4_LL
         SOURCES "${nexus_google_root}/soc/stm32/stm32f4/usb/usb_host_transport_test.cpp"
             "${usb_transport_shared}/usb_host.c"
-        LIBRARIES Nexus::IOUSBHost Nexus::NativeModel Nexus::Arch
+        LIBRARIES Nexus::CoreFault Nexus::IOUSBHost Nexus::NativeModel Nexus::Arch
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${usb_transport_shared}"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/sdk/hal_config/usb"

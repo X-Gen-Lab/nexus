@@ -154,7 +154,8 @@ def prepare_consumer(directory, entry, call=None, *, languages="C CXX"):
           "foreach(language c cpp)\n"
           "    add_executable(app_${language} main.${language})\n"
           "    nexus_apply_firmware_policy(app_${language})\n"
-          "    target_link_libraries(app_${language} PRIVATE Nexus::Runtime)\n"
+          "    target_link_libraries(app_${language} PRIVATE Nexus::Runtime "
+          "Nexus::CoreRequest Nexus::CoreTime Nexus::IOGPIO)\n"
           "endforeach()\n")
     for extension in ("c", "cpp"):
         (source / f"main.{extension}").write_text(APPLICATION)
@@ -213,6 +214,63 @@ class RuntimeCMakeTests(RuntimeConsumerAssertions, unittest.TestCase):
         self.assert_configures(source, build)
         self.assert_builds_and_runs(build)
         self.assert_public_graph(build)
+
+    def test_optimized_clock_owner_uses_only_public_runtime_headers(self):
+        source, build = self.consumer()
+        with (source / "CMakeLists.txt").open("a") as project:
+            project.write("foreach(language c cpp)\n"
+                          "    add_executable(owner_${language} owner.${language})\n"
+                          "    target_link_libraries(owner_${language} PRIVATE "
+                          "Nexus::Runtime Nexus::ClockDomain)\n"
+                          "endforeach()\n")
+        for ext in ("c", "cpp"):
+            (source / f"owner.{ext}").write_text(
+                '#include "nexus/platform/clock_domain_owner.h"\n'
+                '#if __has_include("nexus/platform/clock_domain_guard.h") || '
+                '__has_include("nexus/platform/clock_domain_lifecycle.h") || '
+                '__has_include("nexus/platform/clock_domain_sleep.h")\n'
+                '#error Private clock port exposed to an application\n'
+                '#endif\n'
+                'static nx_clock_domain_t domain;\n'
+                'int main(void) {\n'
+                '    if (nx_clock_domain_construct(&domain, 0) != NX_ERROR_INVALID) return 1;\n'
+                '    return nx_clock_domain_construct(&domain, 1) != NX_SUCCESS;\n'
+                '}\n')
+        self.assert_configures(source, build)
+        run_ok(["cmake", "--build", build, "--target", "owner_c", "owner_cpp",
+                "--parallel", "2"])
+        for target in ("owner_c", "owner_cpp"):
+            run_ok([build / "bin" / (target + (".exe" if os.name == "nt" else ""))])
+
+    def test_runtime_io_and_engines_are_selected_by_the_consumer(self):
+        source, build = self.consumer()
+        with (source / "CMakeLists.txt").open("a") as project:
+            project.write("add_executable(minimal minimal.c)\n"
+                          "target_link_libraries(minimal PRIVATE Nexus::Runtime)\n"
+                          "add_executable(full main.c)\n"
+                          "target_link_libraries(full PRIVATE Nexus::Runtime "
+                          "Nexus::Core Nexus::IO)\n")
+        (source / "minimal.c").write_text(
+            '#include "nexus/core/status.h"\n'
+            'int main(void) { return NX_SUCCESS != 0; }\n')
+        self.assert_configures(source, build)
+        run_ok(["cmake", "--build", build, "--parallel", "2"])
+        for target, selected in (("minimal", set()),
+                                 ("app_c", {"gpio.c", "pin_state.c", "request.c", "time.c"}),
+                                 ("app_cpp", {"gpio.c", "pin_state.c", "request.c", "time.c"}),
+                                 ("full", None)):
+            with self.subTest(target=target):
+                executable = target + (".exe" if os.name == "nt" else "")
+                run_ok([build / "bin" / executable])
+                inputs = run_ok(["ninja", "-C", build, "-t", "inputs", "-E", target])
+                used = {path.name for line in inputs.stdout.splitlines()
+                        if line.endswith(".c") and
+                        (path := (build / line).resolve()).is_relative_to(ROOT) and
+                        path.relative_to(ROOT).parts[0] in {"core", "io"}}
+                if selected is None:
+                    self.assertTrue({"gpio.c", "spi.c", "uart.c", "lifecycle.c"} <= used)
+                else:
+                    self.assertEqual(used, selected)
 
     def test_changed_cpu_facts_reconfigure_and_publish_new_identity(self):
         source, build = self.consumer()

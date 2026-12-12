@@ -13,7 +13,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_fault_record
-    PUBLIC nexus_core
+    PUBLIC Nexus::CoreTypes
     PRIVATE nexus_arch nexus_owned_warnings nexus_build_options
 )
 add_library(Nexus::Fault ALIAS nexus_fault_record)

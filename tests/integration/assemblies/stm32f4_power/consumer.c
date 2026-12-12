@@ -8,7 +8,7 @@
  * \details         Software link reference; no fitted LSE or hardware
  * execution.
  */
-#include "nexus/components/clock_domain_owner.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus/soc/stm32f4_power.h"
 #include "nexus_bindings.h"
 #include "nexus_factory_strong.h"

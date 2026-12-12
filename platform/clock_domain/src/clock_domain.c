@@ -6,8 +6,9 @@
  * \date            2026-10-11
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#include "clock_domain_impl.h"
 #include "nexus/arch/arch.h"
+#include "nexus/platform/clock_domain_guard.h"
+#include "nexus/platform/clock_domain_lifecycle.h"
 
 /** \brief Validate arithmetic/alignment before interpreting caller storage. */
 static bool range_valid(const void* span, size_t bytes, size_t alignment) {
@@ -303,7 +304,7 @@ nx_result_t nx_clock_domain_cold_close(nx_clock_domain_t* domain) {
     if (status != NX_SUCCESS || !domain->initialized) {
         return status;
     }
-    nx_clock_barrier_t barrier;
+    nx_clock_barrier_t barrier = {0};
     return nx_clock_domain_close(domain, &barrier);
 }
 
@@ -319,7 +320,7 @@ nx_result_t nx_clock_domain_cold_release(nx_clock_domain_t* domain,
             return status;
         }
     }
-    nx_clock_barrier_t barrier;
+    nx_clock_barrier_t barrier = {0};
     status = nx_clock_domain_close(domain, &barrier);
     return status == NX_SUCCESS ? nx_clock_domain_quiescent(barrier) : status;
 }
@@ -329,7 +330,7 @@ nx_result_t nx_clock_domain_cold_reopen(nx_clock_domain_t* domain) {
     if (status != NX_SUCCESS) {
         return status;
     }
-    nx_clock_barrier_t barrier;
+    nx_clock_barrier_t barrier = {0};
     status = nx_clock_domain_close(domain, &barrier);
     return status == NX_SUCCESS ? nx_clock_domain_reopen(barrier) : status;
 }

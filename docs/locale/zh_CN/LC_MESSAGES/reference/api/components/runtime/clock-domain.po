@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 7d6e009775ea78d6aac4c25a21248f3ab25c9357359050c375f7d5f19a0a3ad1\n"
+"X-Nexus-Source-SHA256: 8881632c4ded95fa8e60cb2b0f73e7a04e17b70c0fbc53913741423393ff3425\n"
 
 #: ../../../../../../docs/reference/api/components/runtime/clock-domain.md:10
 msgid "Clock-domain ownership and coordination"

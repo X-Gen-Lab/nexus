@@ -26,7 +26,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/audio/audio_sai.c"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/audio/audio_sai_blocks.c"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/av/av.c"
-            LIBRARIES Nexus::IOAudio Nexus::IOStream Nexus::Arch
+            LIBRARIES Nexus::CoreRequest Nexus::CoreTime Nexus::IOAudio Nexus::IOStream Nexus::Arch
             INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
                 "${sai_profile}" "${nexus_google_root}/soc/stm32/stm32f4/audio_video"
         )

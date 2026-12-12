@@ -124,6 +124,9 @@ def private_compile_inputs(entry, sdk, extra_private=(), *,
             if (parts[0] == "soc" and
                     parts[:4] != ("soc", "stm32", "stm32f4", "include")):
                 return True
+            if parts[0] == "platform":
+                return not (include_directory and len(parts) == 3 and
+                            parts[2] == "include" and (path / "nexus").is_dir())
             if parts[0] == "components":
                 if parts[:3] == ("components", "algorithms", "include"):
                     return not (root / "components/algorithms/include/nexus/algorithms").is_dir()

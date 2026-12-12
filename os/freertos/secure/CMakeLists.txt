@@ -43,7 +43,7 @@ target_include_directories(
 target_include_directories(nexus_secure_context SYSTEM PRIVATE "${secure_port}")
 target_link_libraries(
     nexus_secure_context
-    PUBLIC nexus_core nexus_arch
+    PUBLIC Nexus::CoreTypes nexus_arch
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::SecureContext ALIAS nexus_secure_context)

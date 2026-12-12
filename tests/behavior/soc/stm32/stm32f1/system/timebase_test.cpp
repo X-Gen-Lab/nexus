@@ -22,7 +22,7 @@
 
 #if defined(TEST_F1_STOP)
 #include "nexus/arch/arch.h"
-#include "nexus/components/clock_domain_owner.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus_bindings.h"
 #include "system/stop_internal.h"
 #endif

@@ -6,8 +6,8 @@
  * \date            2026-10-11
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#include "clock_domain_impl.h"
 #include "nexus/arch/arch.h"
+#include "nexus/platform/clock_domain_lifecycle.h"
 #include <atomic>
 #include <gtest/gtest.h>
 #include <thread>

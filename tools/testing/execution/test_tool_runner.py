@@ -311,6 +311,33 @@ HOST_GRAPH = "tools/testing/execution/test_host_dependencies.py"
 
 
 class ChangedDomainTests(unittest.TestCase):
+    def test_wheel_inputs_keep_installed_consumer_and_import_checks(self):
+        for name in ("pyproject.toml", "tools/nexus_tooling/cli.py",
+                     "tools/nexus_tooling/sdk.py", "tools/nexus_tooling/packaging/recipe.py",
+                     "tools/nexus_tooling/vendor_source.py",
+                     "tools/nexus_tooling/vendor_import_identity.py"):
+            with self.subTest(path=name):
+                plan = run_tool_tests.commit_tool_plan([name])
+                modules = plan["testing"]
+                if modules is not None:
+                    self.assertIn("tools/testing/execution/test_installed_tooling.py", modules)
+                    self.assertIn(HOST_GRAPH, modules)
+
+    def test_vendor_tools_select_source_admission_configuration_and_sdk_checks(self):
+        for filename in ("__init__.py", "vendor_source.py", "vendor_import_identity.py"):
+            with self.subTest(filename=filename):
+                name = "tools/nexus_tooling/" + filename
+                plan = run_tool_tests.commit_tool_plan([name])
+                for domain, module in (
+                        ("ci", "scripts/ci/test_verify_vendor_source.py"),
+                        ("ci", "scripts/ci/test_sdk_consumers.py"),
+                        ("configure", "tools/configure/tests/resources/peripherals/test_generator_scope.py"),
+                        ("testing", "tools/testing/sdk/test_sdk_import_set.py"),
+                        ("testing", HOST_GRAPH)):
+                    self.assertIn(domain, plan)
+                    if plan[domain] is not None:
+                        self.assertIn(module, plan[domain])
+
     def test_namespace_selection_requires_one_owned_nested_module(self):
         for groups, expected in (
                 (("build",), ("tools/testing/build/test_fresh_tool.py", HOST_GRAPH)),
@@ -440,6 +467,7 @@ class ChangedDomainTests(unittest.TestCase):
     def test_commit_unknown_and_vendor_lock_changes_keep_full_domains(self):
         for name in ("future/build-policy.bin", "tools/future_policy.py",
                      "future/custom.cmake", "future/dev.py", "cmake/future-policy.cmake",
+                     "integrations/missing.cmake",
                      "vendors/library/CMakeLists.txt",
                      ".github/workflows/future-input.dat",
                      "dependencies/stm32f4-hal.lock.json"):
@@ -525,6 +553,22 @@ class ChangedDomainTests(unittest.TestCase):
                 expected["testing"] = tuple(sorted((*expected.get("testing", ()), HOST_GRAPH)))
                 self.assertEqual(run_tool_tests.commit_tool_plan([path]), expected)
 
+    def test_runtime_target_changes_rebuild_external_consumers(self):
+        for name in ("core/CMakeLists.txt", "os/CMakeLists.txt", "io/CMakeLists.txt",
+                     "integrations/Power.cmake", "components/algorithms/CMakeLists.txt",
+                     "components/services/health/CMakeLists.txt",
+                     "components/devices/lsm6dsox/CMakeLists.txt"):
+            with self.subTest(path=name):
+                plan = run_tool_tests.commit_tool_plan([name])
+                self.assertTrue(all(plan.values()), plan)
+                selected = {module for modules in plan.values() for module in modules}
+                self.assertTrue({"tools/testing/build/test_core_ports.py",
+                                 "tools/testing/build/test_component_ports.py",
+                                 "tools/testing/build/test_ip_engines.py",
+                                 "tools/testing/build/test_runtime_boundaries.py",
+                                 "tools/testing/execution/test_timebase_bridge.py"} <= selected,
+                                plan)
+
     def test_native_launcher_changes_keep_cmake_and_target_policy_tests(self):
         for name in ("tests/CMakeLists.txt", "cmake/platform/Options.cmake"):
             with self.subTest(path=name):
@@ -602,6 +646,7 @@ class ChangedDomainTests(unittest.TestCase):
 
     def test_firmware_sources_do_not_select_tool_domains(self):
         for name in ("core/src/time.c", "arch/arm/cortex_m/interrupt.S",
+                     "platform/clock_domain/src/clock_domain.c", "drivers/ip/bxcan/can.c",
                      "os/freertos/mutex.c", "io/src/gpio.c",
                      "soc/stm32/stm32f4/drivers/uart/uart_hal.c",
                      "boards/stm32f407zg-qiming-v41/board.c",

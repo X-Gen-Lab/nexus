@@ -20,7 +20,10 @@ find_package(
 nexus_add_runtime(ASSEMBLY "${NEXUS_RUNTIME_ASSEMBLY}")
 add_executable(nexus_cortex_runtime main.c)
 nexus_apply_firmware_policy(nexus_cortex_runtime)
-target_link_libraries(nexus_cortex_runtime PRIVATE Nexus::Runtime)
+target_link_libraries(
+    nexus_cortex_runtime
+    PRIVATE Nexus::Runtime Nexus::CoreRequest Nexus::CoreTime
+)
 target_link_options(
     nexus_cortex_runtime
     PRIVATE

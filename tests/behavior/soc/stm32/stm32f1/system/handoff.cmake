@@ -1,4 +1,4 @@
-# Verify the exact F103RB masked entry against the real ClockDomain component.
+# Verify the exact F103RB masked entry against the real ClockDomain mechanism.
 # Author: Nexus Team
 set(f1_handoff_package "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1")
 nexus_google_test(

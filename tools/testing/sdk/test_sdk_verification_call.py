@@ -87,11 +87,27 @@ class SDKPublicCompileInputTests(unittest.TestCase):
                     ["-I", self.sdk / "vendors/arm/CMSIS_DSP/Include"],
                     command=command))
 
+    def test_platform_mechanism_authorizes_only_its_public_include(self):
+        package = self.sdk / "platform/clock_domain"
+        public = package / "include"
+        (public / "nexus/platform").mkdir(parents=True)
+        for command in (False, True):
+            with self.subTest(command=command):
+                self.assertFalse(self.private_input(["-I", public], command=command))
+                for path in (package.parent, package, package / "src",
+                             package / "private/guard", package / "private/lifecycle",
+                             public / "nexus/platform", self.sdk / "platform/other/include"):
+                    with self.subTest(path=path):
+                        self.assertTrue(self.private_input(["-I", path], command=command))
+
     def test_clock_owner_storage_compiles_with_only_public_headers(self):
         source = self.root / "clock-owner.c"
         source.write_text(
-            '#include "nexus/components/clock_domain_owner.h"\n'
-            '#if __has_include("clock_domain_impl.h")\n'
+            '#include "nexus/platform/clock_domain_owner.h"\n'
+            '#if __has_include("clock_domain_impl.h") || '
+            '__has_include("nexus/platform/clock_domain_guard.h") || '
+            '__has_include("nexus/platform/clock_domain_sleep.h") || '
+            '__has_include("nexus/platform/clock_domain_lifecycle.h")\n'
             '#error Private clock protocol leaked into the owner closure\n'
             '#endif\n'
             'static nx_clock_domain_t domain;\n'
@@ -102,7 +118,7 @@ class SDKPublicCompileInputTests(unittest.TestCase):
         environment = os.environ.copy()
         for key in ("CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH"):
             environment.pop(key, None)
-        public = ROOT / "components/runtime/clock_domain/include"
+        public = ROOT / "platform/clock_domain/include"
         core = ROOT / "core/include"
         for language, compiler, standard in (("c", "cc", "c11"),
                                               ("c++", "c++", "c++17")):

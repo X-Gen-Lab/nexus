@@ -582,7 +582,7 @@ class WorkflowContracts(unittest.TestCase):
         self.assertEqual(hook['additional_dependencies'],
                          hooks['nexus-tdd-gate']['additional_dependencies'])
         expected = []
-        for name in ('development-tools.txt', 'workflow-tools.txt'):
+        for name in ('development-tools.txt', 'workflow-tools.txt', 'hook-build-tools.txt'):
             expected += [line.strip() for line in
                          (ROOT / 'dependencies' / name).read_text().splitlines()
                          if line.strip() and not line.startswith('#')]

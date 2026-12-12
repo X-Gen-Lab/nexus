@@ -32,13 +32,14 @@ class SDKChangeTests(unittest.TestCase):
                      "core/include/nexus/core.h", "soc/family/package.json"):
             self.assertIn(name, sdk_consumers.sdk_changes([private, name]))
 
-    def test_installed_ci_checkers_expand_a_device_change_to_the_full_sdk(self):
-        package_source_sdk = load_packaging_tool("package_source_sdk")
-        exported = {name for name in package_source_sdk.SDK_TOOL_FILES
-                    if name.startswith("scripts/ci/")}
-        self.assertTrue({"scripts/ci/verify_vendor_source.py",
-                         "scripts/ci/vendor_import_identity.py"} <= exported)
-        self.assert_shared_inputs(exported)
+    def test_installed_checkers_expand_a_device_change_to_the_full_sdk(self):
+        package = load_packaging_tool("package_source_sdk")
+        required = {"tools/nexus_tooling/__init__.py",
+                    "tools/nexus_tooling/vendor_source.py",
+                    "tools/nexus_tooling/vendor_import_identity.py"}
+        self.assertTrue(required.issubset(package.REQUIRED_FILES))
+        self.assertFalse(any(name.startswith("scripts/ci/") for name in package.REQUIRED_FILES))
+        self.assert_shared_inputs(required)
 
     def test_build_environment_changes_require_the_full_sdk(self):
         setup = ".github/actions/setup-build/"

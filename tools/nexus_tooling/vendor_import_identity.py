@@ -6,10 +6,7 @@ import re
 import subprocess
 from urllib.parse import urlparse
 
-try:
-    from .verify_vendor_source import verify
-except ImportError:
-    from verify_vendor_source import verify
+from .vendor_source import verify
 
 
 class ImportIdentityError(ValueError):

@@ -1,5 +1,5 @@
 /**
- * \file            shallow_sleep.h
+ * \file            clock_domain_sleep.h
  * \brief           Closed clock-domain guard for fixed-profile shallow WFI
  * \author          Nexus Team
 
@@ -7,11 +7,11 @@
  * \date            2026-12-01
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#ifndef NX_CLOCK_DOMAIN_SHALLOW_SLEEP_H
-#define NX_CLOCK_DOMAIN_SHALLOW_SLEEP_H
-#include "clock_domain_impl.h"
+#ifndef NEXUS_PLATFORM_CLOCK_DOMAIN_SLEEP_H
+#define NEXUS_PLATFORM_CLOCK_DOMAIN_SLEEP_H
 #include "nexus/arch/arch.h"
 #include "nexus/arch/sleep.h"
+#include "nexus/platform/clock_domain_guard.h"
 
 static inline nx_result_t
 nx_clock_domain_sleep_once(nx_clock_barrier_t barrier,
@@ -64,4 +64,4 @@ nx_clock_domain_sleep_once(nx_clock_barrier_t barrier,
     nx_arch_irq_restore(saved);
     return result;
 }
-#endif /* NX_CLOCK_DOMAIN_SHALLOW_SLEEP_H */
+#endif /* NEXUS_PLATFORM_CLOCK_DOMAIN_SLEEP_H */

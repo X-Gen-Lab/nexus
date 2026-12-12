@@ -65,6 +65,8 @@ class HostDependencyTests(unittest.TestCase):
         for name, path in sorted(files.items()):
             for target in imports(path, files):
                 target = aliases.get(target, target)
+                if name.startswith(("tools.configure.", "tools.nexus_tooling.", "cmake.package.")):
+                    self.assertFalse(target.startswith("scripts.ci."), (name, target))
                 if target in files:
                     graph.add(name, target)
 
@@ -73,6 +75,7 @@ class HostDependencyTests(unittest.TestCase):
         vendor = VENDOR_VERIFIER.removesuffix(".py").replace("/", ".")
         self.assertIn(verifier, files)
         self.assertIn(vendor, files)
+        self.assertTrue(vendor.startswith("tools.nexus_tooling."))
         graph.add("tools.configure.sdk", verifier)
         graph.add("tools.maintenance.compatibility", verifier)
         graph.add("tools.configure.configure", vendor)

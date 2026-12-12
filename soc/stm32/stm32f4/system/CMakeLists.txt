@@ -91,14 +91,13 @@ function(nexus_add_stm32f4_sleep target)
     target_link_libraries(
         ${target}
         PUBLIC Nexus::ClockDomain Nexus::IORTC
-        PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
-    )
-    target_include_directories(
-        ${target}
         PRIVATE
-            "${sleep_package}"
-            "${sleep_source}/components/runtime/clock_domain/private"
+            nexus_clock_domain_guard
+            Nexus::Arch
+            nexus_build_options
+            nexus_owned_warnings
     )
+    target_include_directories(${target} PRIVATE "${sleep_package}")
     target_include_directories(${target} PUBLIC "${sleep_package}/include")
     target_include_directories(
         ${target}
@@ -119,14 +118,14 @@ if(NEXUS_OS_TIMEBASE_LOWPOWER)
     target_link_libraries(
         nx_stm32f407_lowpower_binding
         PRIVATE
-            Nexus::OSFreeRTOS
+            Nexus::CoreTypes
             Nexus::Arch
             nexus_build_options
             nexus_owned_warnings
     )
     target_include_directories(
         nx_stm32f407_lowpower_binding
-        PRIVATE "${stm32_package_dir}" "${NEXUS_SOURCE_DIR}/os/freertos/private"
+        PRIVATE "${stm32_package_dir}"
     )
     target_include_directories(
         nx_stm32f407_lowpower_binding
@@ -138,9 +137,10 @@ if(NEXUS_OS_TIMEBASE_LOWPOWER)
         nx_stm32f407_lowpower_binding
         PRIVATE ${NEXUS_STM32_DEVICE}
     )
-    target_sources(
-        nexus_soc_stm32f4
-        INTERFACE $<TARGET_OBJECTS:nx_stm32f407_lowpower_binding>
+    set_property(
+        TARGET nexus_soc_stm32f4
+        APPEND
+        PROPERTY NEXUS_TIMEBASE_BINDING nx_stm32f407_lowpower_binding
     )
     target_compile_definitions(
         nexus_stm32f4_startup_usage
@@ -169,7 +169,6 @@ function(nexus_add_stm32f4_freertos_stop target)
     if(stop_owner)
         message(FATAL_ERROR "Only one selected FreeRTOS STOP owner is allowed")
     endif()
-    get_target_property(stop_source Nexus::Platform NEXUS_SOURCE_DIR)
     get_filename_component(
         stop_package
         "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.."
@@ -184,16 +183,15 @@ function(nexus_add_stm32f4_freertos_stop target)
     nexus_apply_target_policy(${target})
     target_link_libraries(
         ${target}
-        PUBLIC ${target}_power Nexus::OSFreeRTOS
-        PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
-    )
-    target_include_directories(
-        ${target}
+        PUBLIC ${target}_power
         PRIVATE
-            "${stop_package}"
-            "${stop_source}/os/freertos/private"
-            "${stop_source}/components/runtime/clock_domain/private"
+            nexus_freertos_timebase_port
+            nexus_clock_domain_guard
+            Nexus::Arch
+            nexus_build_options
+            nexus_owned_warnings
     )
+    target_include_directories(${target} PRIVATE "${stop_package}")
     target_include_directories(${target} PUBLIC "${stop_package}/include")
     target_compile_definitions(
         nx_stm32f407_lowpower_binding

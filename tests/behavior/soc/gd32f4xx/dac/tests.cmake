@@ -11,7 +11,7 @@ nexus_google_test(gd32f4xx_dac_test
         "${gd_dac_spl}/Source/gd32f4xx_dac.c"
         "${gd_dac_spl}/Source/gd32f4xx_gpio.c"
         "${gd_dac_spl}/Source/gd32f4xx_rcu.c"
-    LIBRARIES Nexus::IODAC Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IODAC Nexus::Arch
     INCLUDES "${gd_dac_soc}/drivers/dac" "${gd_dac_soc}/private"
         "${NEXUS_SOURCE_DIR}/io/private"
 )

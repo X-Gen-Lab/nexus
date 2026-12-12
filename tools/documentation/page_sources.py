@@ -5,7 +5,7 @@ import re
 EXCLUDED = {"locale", "_build", "_output", ".doctrees"}
 PAGE_TYPES = {"tutorial", "how-to", "reference", "explanation"}
 OWNED_MARKDOWN_ROOTS = ("arch", "boards", "cmake", "components", "core", "docs",
-                        "io", "os", "scripts", "soc", "tests", "tools")
+                        "drivers", "io", "os", "platform", "scripts", "soc", "tests", "tools")
 ROOT_MARKDOWN = ("README.md", "README_CN.md")
 
 

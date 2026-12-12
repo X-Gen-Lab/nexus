@@ -38,7 +38,9 @@ PLATFORM = (
 )
 
 
-VENDOR_VERIFIER = "scripts/ci/verify_vendor_source.py"
+VENDOR_VERIFIER = "tools/nexus_tooling/vendor_source.py"
+VENDOR_TOOLS = ("tools/nexus_tooling/__init__.py",
+                "tools/nexus_tooling/vendor_import_identity.py", VENDOR_VERIFIER)
 
 
 SDK = (
@@ -56,7 +58,7 @@ SDK = (
     "tools/maintenance/source_selection.py",
     "tools/maintenance/st_usb_lock.py",
     "tools/maintenance/threadx_lock.py",
-    "scripts/ci/vendor_import_identity.py", VENDOR_VERIFIER,
+    *VENDOR_TOOLS,
 )
 
 

@@ -22,8 +22,9 @@ SCOPE_POLICY = {"tools/testing/run_tool_tests.py", "tools/dev/change_paths.py",
 SDK_TOOLS = {"cmake/package/package_source_sdk.py",
              "cmake/package/verify_consumers.py"}
 SDK_FIXTURE_SUFFIXES = {".c", ".h", ".toml", ".json"}
+CMAKE_ROOTS = ("cmake/", "integrations/")
 FIRMWARE_ROOTS = ("core/", "arch/", "os/", "io/", "soc/", "boards/",
-                  "components/", "tests/")
+                  "components/", "platform/", "drivers/", "tests/")
 POLICY_TESTS = ("tools/testing/execution/test_tool_runner.py",
                 "tools/testing/execution/test_tdd_gate.py",
                 "tools/testing/execution/test_tdd_preflight.py",
@@ -34,6 +35,11 @@ ASSEMBLY_TESTS = ("scripts/ci/test_platform_ci.py",
 INSTALLER_TESTS = ("scripts/ci/test_install_dev_tools.py",
                    "scripts/ci/test_cmake_format.py")
 CMAKE_TESTS = ("tools/testing/build/test_cmake_helpers.py",
+               "tools/testing/build/test_core_ports.py",
+               "tools/testing/build/test_component_ports.py",
+               "tools/testing/build/test_ip_engines.py",
+               "tools/testing/build/test_runtime_boundaries.py",
+               "tools/testing/execution/test_timebase_bridge.py",
                "tools/testing/build/test_io_source_selection.py",
                "tools/configure/tests/emission/test_incremental_consumer.py")
 LAUNCHER_TESTS = CMAKE_TESTS + ("tools/testing/build/test_target_policy_boundaries.py",)
@@ -58,9 +64,24 @@ NAMESPACE_TESTS = {
     "scripts/setup": "scripts/ci",
 }
 COMMIT_ALIASES = {
+    **dict.fromkeys(("pyproject.toml", "tools/nexus_tooling/cli.py",
+                     "tools/nexus_tooling/sdk.py",
+                     "tools/nexus_tooling/packaging/recipe.py"), (
+        "tools/testing/execution/test_installed_tooling.py",
+        "tools/testing/execution/test_host_dependencies.py",
+    )),
     "tests/CMakeLists.txt": LAUNCHER_TESTS,
     "cmake/platform/Options.cmake": LAUNCHER_TESTS,
     **dict.fromkeys(SCOPE_POLICY, POLICY_TESTS),
+    **dict.fromkeys(("tools/nexus_tooling/__init__.py",
+                     "tools/nexus_tooling/vendor_source.py",
+                     "tools/nexus_tooling/vendor_import_identity.py"), (
+        "tools/testing/execution/test_installed_tooling.py",
+        "scripts/ci/test_verify_vendor_source.py",
+        "scripts/ci/test_sdk_consumers.py",
+        "tools/configure/tests/resources/peripherals/test_generator_scope.py",
+        "tools/testing/sdk/test_sdk_import_set.py",
+    )),
     "AGENTS.md": POLICY_TESTS + INSTALLER_TESTS,
     ".pre-commit-config.yaml": POLICY_TESTS + INSTALLER_TESTS,
     ".gersemirc": INSTALLER_TESTS,
@@ -124,7 +145,7 @@ def changed_suites(names):
     for name in names:
         if not behavioral(name):
             continue
-        if name in SCOPE_POLICY:
+        if name in SCOPE_POLICY or name.startswith("tools/nexus_tooling/"):
             return tuple(SUITES)
         if (name in SDK_TOOLS or
                 (name.startswith("cmake/package/verification/")
@@ -136,7 +157,7 @@ def changed_suites(names):
             selected.update(("ci", "testing"))
         elif name.startswith("tools/configure/"):
             selected.update(("configure", "testing"))
-        elif (name.startswith(("cmake/", "dependencies/", "scripts/setup/"))
+        elif (name.startswith((*CMAKE_ROOTS, "dependencies/", "scripts/setup/"))
               or name in {"CMakeLists.txt", "CMakePresets.json", "AGENTS.md",
                           ".pre-commit-config.yaml"}):
             return tuple(SUITES)
@@ -280,7 +301,7 @@ def commit_tool_plan(names):
         cmake_input = (Path(name).name == "CMakeLists.txt" or
                        Path(name).suffix == ".cmake" or name.endswith(".cmake.in"))
         if files is None and ((cmake_input and
-                name.startswith(("cmake/", *FIRMWARE_ROOTS))) or
+                name.startswith((*CMAKE_ROOTS, *FIRMWARE_ROOTS))) or
                 name in {"CMakeLists.txt", "CMakePresets.json", "CMakeUserPresets.json"}
                 or name.startswith("cmake/presets/")):
             files = CMAKE_TESTS

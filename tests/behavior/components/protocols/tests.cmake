@@ -33,7 +33,7 @@ endif()
 if(TARGET Nexus::LwIP AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     nexus_google_test(nexus_network_tcp_pair_test
         SOURCES "${nexus_google_root}/components/protocols/network_tcp_pair_test.cpp"
-        LIBRARIES Nexus::LwIPStorage
+        LIBRARIES Nexus::CoreTime Nexus::LwIPStorage
     )
     set_tests_properties(nexus_network_tcp_pair_test PROPERTIES TIMEOUT 30)
 endif()
@@ -41,7 +41,7 @@ endif()
 if(TARGET Nexus::LwIPTCPStorage AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     nexus_google_test(nexus_network_tcp_stream_test
         SOURCES "${nexus_google_root}/components/protocols/network_tcp_stream_test.cpp"
-        LIBRARIES Nexus::LwIPTCPStorage
+        LIBRARIES Nexus::CoreTime Nexus::LwIPTCPStorage
     )
     target_link_options(
         nexus_network_tcp_stream_test
@@ -60,7 +60,7 @@ endif()
 if(TARGET Nexus::LwIPTCPLoanedRXStorage AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     nexus_google_test(nexus_network_tcp_loaned_stream_test
         SOURCES "${nexus_google_root}/components/protocols/network_tcp_stream_test.cpp"
-        LIBRARIES Nexus::LwIPTCPLoanedRXStorage
+        LIBRARIES Nexus::CoreTime Nexus::LwIPTCPLoanedRXStorage
     )
     target_link_options(
         nexus_network_tcp_loaned_stream_test
@@ -121,6 +121,7 @@ if(
     target_link_libraries(
         nexus_lwip_mqtt_interop_client
         PRIVATE
+            Nexus::CoreTime
             Nexus::LwIPTCPStorage
             Nexus::TLSStorage
             Nexus::CoreMQTTStorage

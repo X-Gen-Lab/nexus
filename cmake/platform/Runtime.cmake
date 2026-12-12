@@ -112,7 +112,7 @@ function(nexus_add_runtime)
     add_library(nexus_runtime INTERFACE)
     target_link_libraries(
         nexus_runtime
-        INTERFACE Nexus::Config Nexus::Core Nexus::Arch Nexus::IO
+        INTERFACE Nexus::Config Nexus::CoreTypes Nexus::Arch Nexus::IOContract
     )
     if(NEXUS_BACKEND STREQUAL "freertos")
         target_link_libraries(nexus_runtime INTERFACE Nexus::OSFreeRTOS)

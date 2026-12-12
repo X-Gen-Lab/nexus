@@ -13,8 +13,12 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_health
-    PUBLIC nexus_io nexus_os_diagnostic
-    PRIVATE nexus_arch nexus_owned_warnings nexus_build_options
+    PUBLIC Nexus::IOContract nexus_os_diagnostic
+    PRIVATE
+        Nexus::StackObservation
+        nexus_arch
+        nexus_owned_warnings
+        nexus_build_options
 )
 add_library(Nexus::Health ALIAS nexus_health)
 nexus_apply_target_policy(nexus_health)
@@ -38,7 +42,7 @@ if(NEXUS_BACKEND STREQUAL "freertos" AND NEXUS_OS_TRACE)
     target_link_libraries(
         nexus_health_freertos
         PUBLIC nexus_health nexus_os_freertos
-        PRIVATE nexus_owned_warnings nexus_build_options
+        PRIVATE Nexus::Arch nexus_owned_warnings nexus_build_options
     )
     add_library(Nexus::HealthFreeRTOS ALIAS nexus_health_freertos)
     nexus_apply_target_policy(nexus_health_freertos)

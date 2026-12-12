@@ -6,9 +6,9 @@
  * \date            2026-11-13
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#ifndef NEXUS_COMPONENTS_CLOCK_DOMAIN_OWNER_H
-#define NEXUS_COMPONENTS_CLOCK_DOMAIN_OWNER_H
-#include "nexus/components/clock_domain.h"
+#ifndef NEXUS_PLATFORM_CLOCK_DOMAIN_OWNER_H
+#define NEXUS_PLATFORM_CLOCK_DOMAIN_OWNER_H
+#include "nexus/platform/clock_domain.h"
 /**
  * \brief           Trusted static owner storage; fields are not controls
  * \note            Zero-initialize once. Storage outlives every consumer token
@@ -41,4 +41,4 @@ nx_result_t nx_clock_domain_construct(nx_clock_domain_t* domain,
 #ifdef __cplusplus
 }
 #endif
-#endif /* NEXUS_COMPONENTS_CLOCK_DOMAIN_OWNER_H */
+#endif /* NEXUS_PLATFORM_CLOCK_DOMAIN_OWNER_H */

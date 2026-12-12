@@ -3,6 +3,8 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -45,6 +47,23 @@ class VendorSourceTests(unittest.TestCase):
 
     def test_exact_import_passes(self):
         self.assertEqual(verify(self.root)["files"], 1)
+
+    def test_checkout_adapter_and_standalone_verifier_share_the_cli(self):
+        root = Path(__file__).resolve().parents[2]
+        for script in ("scripts/ci/verify_vendor_source.py",
+                       "tools/nexus_tooling/vendor_source.py"):
+            with self.subTest(script=script):
+                command = [sys.executable, "-I", "-B", str(root / script),
+                           "--root", str(self.root)]
+                result = subprocess.run(command, cwd=self.temp.name, capture_output=True,
+                                        text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), verify(self.root))
+                missing = subprocess.run([*command[:-1], str(self.root / "absent")],
+                                         cwd=self.temp.name, capture_output=True,
+                                         text=True, timeout=30)
+                self.assertEqual(missing.returncode, 1)
+                self.assertIn("Vendor source verification failed", missing.stderr)
 
     def test_changed_source_fails(self):
         self.source.write_bytes(self.source.read_bytes().replace(b"42", b"41"))

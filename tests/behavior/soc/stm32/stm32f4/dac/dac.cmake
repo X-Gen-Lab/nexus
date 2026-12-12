@@ -16,7 +16,7 @@ nexus_google_test(nexus_stm32_dac_dma_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/exti/exti_hardware.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/dac/dac_dma.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/dac/dac.c"
-    LIBRARIES Nexus::IODACTx Nexus::IODAC Nexus::IODMA Nexus::IOWake Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IODACTx Nexus::IODAC Nexus::IODMA Nexus::IOWake Nexus::Arch
     INCLUDES "${dac_dma_model_config}"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
@@ -46,7 +46,7 @@ nexus_google_test(nexus_stm32_dac_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/dac/stm32_dac_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/exti/exti_hardware.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/dac/dac.c"
-    LIBRARIES Nexus::IODAC Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IODAC Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 target_include_directories(

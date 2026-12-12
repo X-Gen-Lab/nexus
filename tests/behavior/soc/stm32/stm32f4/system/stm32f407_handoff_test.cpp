@@ -4,7 +4,7 @@
  * mocks \author          Nexus Team \version         1.0.0 \date 2026-10-20
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#include "clock_domain_impl.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus/soc/stm32f407_handoff.h"
 #include "stm32f407_handoff_model.h"
 #include "system/stm32f407_system.h"

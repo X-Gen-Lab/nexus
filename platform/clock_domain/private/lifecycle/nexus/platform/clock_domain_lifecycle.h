@@ -1,24 +1,17 @@
 /**
- * \file            clock_domain_impl.h
- * \brief           Caller-owned clock admission state and bounded borrow scan
+ * \file            clock_domain_lifecycle.h
+ * \brief           Cold lease operations for the platform lifecycle owner
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-10-11
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#ifndef NEXUS_CLOCK_DOMAIN_IMPL_H
-#define NEXUS_CLOCK_DOMAIN_IMPL_H
-#include "nexus/components/clock_domain_owner.h"
+#ifndef NEXUS_CLOCK_DOMAIN_LIFECYCLE_H
+#define NEXUS_CLOCK_DOMAIN_LIFECYCLE_H
+#include "nexus/platform/clock_domain_owner.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
-/**
- * \brief           Check a span against the domain and every retained token
- * \note            Internal sleep/output admission, called with Arch guard.
- *                  Does not validate an opaque application callback context.
- */
-bool nx_clock_domain_span_valid(const nx_clock_domain_t* domain,
-                                const void* span, size_t bytes);
 /**
  * \brief           Acquire the one static Platform lifecycle consumer
  * \note            Serialized privileged Thread, saved incoming mask. Construct
@@ -53,4 +46,4 @@ bool nx_clock_domain_cold_has_lease(const nx_clock_lease_t* lease);
 #ifdef __cplusplus
 }
 #endif
-#endif /* NEXUS_CLOCK_DOMAIN_IMPL_H */
+#endif /* NEXUS_CLOCK_DOMAIN_LIFECYCLE_H */

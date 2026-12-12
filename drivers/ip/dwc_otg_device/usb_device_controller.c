@@ -1133,8 +1133,7 @@ static void receive_dma_setup(nx_usb_controller_t* c) {
     ep->observed &= (uint8_t)~SETUP_DONE;
     save_setup(c, setup);
 }
-/** \brief RX status/data work is limited to eight headers and 128 payload
- * words. */
+/** \brief PIO reads up to eight RX headers within the FIFO word budget. */
 static void receive(nx_usb_controller_t* c) {
     uintptr_t base = c->registers;
     if (c->dma) {

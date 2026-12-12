@@ -19,6 +19,7 @@ from tools.maintenance.source_selection import runtime_selection
 
 _ASSEMBLY_ROOTS = ("boards/", "tools/configure/assemblies/",
                    "tests/integration/", "cmake/package/verification/")
+_SHARED_ROOTS = ("arch/", "core/", "io/", "os/", "components/", "platform/", "drivers/")
 _SOURCE_SUFFIXES = {".c", ".h", ".s", ".inc", ".hpp", ".cpp"}
 _GRAPH = "nexus-target-inputs.json"
 
@@ -145,7 +146,7 @@ def _common_build(name):
                 "tools/maintenance/source_selection.py",
                 "dependencies/toolchains.lock.json", "os/reviewed_patch.py"}:
         return True
-    if name.startswith(("cmake/platform/", "cmake/toolchains/")):
+    if name.startswith(("cmake/platform/", "cmake/toolchains/", "integrations/")):
         return name.endswith(".cmake")
     return (name.startswith("tools/configure/") and not name.startswith(
             ("tools/configure/tests/", "tools/configure/assemblies/"))
@@ -159,7 +160,7 @@ def _hardware_input(name):
         return not PurePosixPath(name).name.startswith("test_")
     if name.startswith(("arch/native/", "os/native/")):
         return False
-    if name.startswith(("boards/", "soc/", "arch/", "core/", "io/", "os/", "components/")):
+    if name.startswith(("boards/", "soc/") + _SHARED_ROOTS):
         file = PurePosixPath(name)
         return (file.name == "CMakeLists.txt" or
                 file.suffix.lower() in _SOURCE_SUFFIXES | {".json", ".toml", ".ld", ".lds", ".cmake"})
@@ -265,7 +266,7 @@ def plan_hardware(root, paths, *, base="HEAD"):
         owner = next((package for package in package_roots if
                       path.startswith(package + "/")), None)
         source = PurePosixPath(path).suffix.lower() in _SOURCE_SUFFIXES
-        shared = _common_build(path) or path.startswith(("arch/", "core/", "io/", "os/", "components/"))
+        shared = _common_build(path) or path.startswith(_SHARED_ROOTS)
         for assembly in sorted(set(old) | set(new)):
             if assembly not in new:
                 continue

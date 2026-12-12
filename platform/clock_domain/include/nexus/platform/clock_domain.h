@@ -6,8 +6,8 @@
  * \date            2026-10-11
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#ifndef NEXUS_COMPONENTS_CLOCK_DOMAIN_H
-#define NEXUS_COMPONENTS_CLOCK_DOMAIN_H
+#ifndef NEXUS_PLATFORM_CLOCK_DOMAIN_H
+#define NEXUS_PLATFORM_CLOCK_DOMAIN_H
 #include "nexus/core/status.h"
 #ifdef __cplusplus
 extern "C" {
@@ -93,4 +93,4 @@ nx_result_t nx_clock_domain_reopen(nx_clock_barrier_t control);
 #ifdef __cplusplus
 }
 #endif
-#endif /* NEXUS_COMPONENTS_CLOCK_DOMAIN_H */
+#endif /* NEXUS_PLATFORM_CLOCK_DOMAIN_H */

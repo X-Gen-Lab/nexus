@@ -7,15 +7,15 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: b7623434b29119f39451e06a04ef5afbbfa2b00d18afc198e92cd44753352ee7\n"
+"X-Nexus-Source-SHA256: 6479f48b96e179be366fdde5bf5e6afe70b5956d67830ce3737eeb7c057b457e\n"
 
 #: ../../../../../docs/development/roadmap.md:9
 msgid "Nexus 版本路线图"
 msgstr "Nexus release roadmap"
 
-#: ../../../../../docs/development/roadmap.md:11
-msgid "维护者按版本核对工作包和退出条件。0.4.0 是下一版目标，当前处于 Wave 1，尚待验收。起点为合并 [PR #95](https://github.com/X-Gen-Lab/nexus/pull/95) 的主线 `084ad9f6227802e7c3e931e455b6e24221f51eae`，源码版本为 `0.3.0`。工作包编号在各版本内独立。0.3 的未决事项继续按下文追踪。"
-msgstr "Maintainers track work packages and exit criteria by release. Version 0.4.0 is the next target. Wave 1 is underway and awaits acceptance. The starting point is main commit `084ad9f6227802e7c3e931e455b6e24221f51eae`, which merged [PR #95](https://github.com/X-Gen-Lab/nexus/pull/95). Its source version is `0.3.0`. Each version has its own work package numbering. Open items for 0.3 remain listed below."
+#: ../../../../docs/development/roadmap.md:11
+msgid "维护者按版本核对工作包和退出条件。0.4.0 是下一版目标。Wave 1 的基线和 CI 验证见[草稿 PR #97](https://github.com/X-Gen-Lab/nexus/pull/97)。Wave 2 正在集成。起点为合并 [PR #95](https://github.com/X-Gen-Lab/nexus/pull/95) 的主线 `084ad9f6227802e7c3e931e455b6e24221f51eae`，源码版本为 `0.3.0`。工作包编号在各版本内独立。0.3 的未决事项继续按下文追踪。"
+msgstr "Maintainers track work packages and exit criteria by release. The next target is 0.4.0. See [draft PR #97](https://github.com/X-Gen-Lab/nexus/pull/97) for the Wave 1 baseline and CI results. Wave 2 integration is underway. The starting point is main at `084ad9f6227802e7c3e931e455b6e24221f51eae`, which merged [PR #95](https://github.com/X-Gen-Lab/nexus/pull/95). Its source version is `0.3.0`. Each release numbers its work packages independently. Open items for 0.3 remain listed below."
 
 #: ../../../../../docs/development/roadmap.md:13
 msgid "0.4.0 架构决策"

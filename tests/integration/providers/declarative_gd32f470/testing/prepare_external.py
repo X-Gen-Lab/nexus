@@ -38,7 +38,7 @@ def prepare(output):
     if hashlib.sha256(lock_bytes).hexdigest() != reference['sha256']:
         raise ValueError('Supplier lock differs from the maintained reference')
     spec = importlib.util.spec_from_file_location(
-        'verify_gd32_source', REPOSITORY / 'scripts/ci/verify_vendor_source.py')
+        'verify_gd32_source', REPOSITORY / 'tools/nexus_tooling/vendor_source.py')
     verifier = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(verifier)
     verifier.verify(supplier)

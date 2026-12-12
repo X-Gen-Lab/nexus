@@ -68,6 +68,7 @@ function(nexus_add_st_usb_host)
         nexus_st_usb_host
         PUBLIC Nexus::IOUSBHost
         PRIVATE
+            Nexus::CoreTime
             nexus_st_usb_host_core
             Nexus::Arch
             nexus_owned_warnings

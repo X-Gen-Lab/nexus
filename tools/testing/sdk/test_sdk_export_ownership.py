@@ -56,6 +56,17 @@ class SDKExportOwnershipTests(unittest.TestCase):
         (second / "package.json").write_text(json.dumps(value))
         return second
 
+    def test_shared_cmake_integration_survives_snapshot_selection(self):
+        self.default_scope()
+        name = "integrations/Power.cmake"
+        module = self.root / name
+        module.parent.mkdir()
+        module.write_text("include_guard(GLOBAL)\n")
+        self.committed_package()
+        entries = self.sdk.tree_entries(self.root)
+        self.assertIn(name, self.sdk.snapshot_files(self.root, entries))
+        self.assertIn(name, self.sdk._required_source_members(self.root))
+
     def test_default_profile_is_owned_by_input_root_and_does_not_expand(self):
         self.default_scope()
         self.second_package()

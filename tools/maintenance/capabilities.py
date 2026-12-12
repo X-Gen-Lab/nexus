@@ -490,14 +490,13 @@ def collect(root=ROOT):
     root = Path(root).resolve()
     from tools.configure import matrix
     from tools.configure.providers import for_selection
-    from tools.measurement.retention import private_headers
+    from tools.measurement.retention import io_implementations, private_headers
     owners = []
     facts = {}
     reviewed_routes = defaultdict(set)
     declared = defaultdict(set)
     exports = {}
-    production_sources = {source for directory in ("io/src", "io/private")
-                          for source in (root / directory).rglob("*.c")}
+    production_sources = io_implementations(root)
     for view in matrix.package_views(root):
         owners.append(view.package)
         family = view.package.family

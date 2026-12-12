@@ -104,7 +104,7 @@ function(nexus_add_mcuboot_control)
     target_link_libraries(
         nexus_mcuboot_flash
         PUBLIC Nexus::IOFlash
-        PRIVATE nexus_build_options nexus_owned_warnings
+        PRIVATE Nexus::CoreTime nexus_build_options nexus_owned_warnings
     )
     add_library(nexus_mcuboot_port INTERFACE)
     target_link_libraries(nexus_mcuboot_port INTERFACE nexus_mcuboot_flash)
@@ -157,7 +157,7 @@ function(nexus_add_mcuboot_control)
     )
     target_link_libraries(
         nexus_mcuboot_control
-        PUBLIC Nexus::Core
+        PUBLIC Nexus::CoreTypes
         PRIVATE
             nexus_mcuboot_public
             nexus_mcuboot_flash

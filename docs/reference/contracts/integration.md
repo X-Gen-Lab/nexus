@@ -62,7 +62,7 @@ IRQ enum／number／handler。型号、封装、Flash、SRAM 域和 IRQ 表不�
 
 生产 SoC 包和可用模式由[支持参考](../platforms/support.md)维护。
 领域 binding、实例布局与实现相邻。系列内部共享实现留在所属包内。跨厂商层复用经
-核验的 IP 机制，例如 `io/private/dwc_otg_device/` 和 `io/private/dwmac/`。
+核验的 IP 机制，例如 `drivers/ip/dwc_otg_device/` 和 `drivers/ip/dwmac/`。
 各系列负责精确路由、时钟、IRQ 绑定和生命周期装配。
 Board／SoC 不放 Python 插件；声明式 package 由 `tools/configure/` 的通用
 DataProvider、领域政策、typed IR 与有限静态节点解析，不再加载家族 Python

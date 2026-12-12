@@ -10,7 +10,7 @@ nexus_google_test(
         "${f1_rtc_dir}"
         "${NEXUS_SOURCE_DIR}/arch/include"
         "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::IORTC
+    LIBRARIES Nexus::CoreTime Nexus::IORTC
 )
 nexus_use_cmsis_core(stm32f103_rtc_backup_contracts)
 target_include_directories(

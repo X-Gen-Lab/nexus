@@ -8,7 +8,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_os_wait
-    PUBLIC nexus_core
+    PUBLIC Nexus::CoreTypes
     PRIVATE nexus_owned_warnings nexus_build_options
 )
 
@@ -19,7 +19,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_os_diagnostic
-    PUBLIC nexus_core
+    PUBLIC Nexus::CoreTypes
     PRIVATE nexus_arch nexus_owned_warnings nexus_build_options
 )
 

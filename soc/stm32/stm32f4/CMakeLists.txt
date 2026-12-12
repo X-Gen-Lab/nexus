@@ -1,3 +1,4 @@
+include("${NEXUS_SOURCE_DIR}/drivers/ip/Engines.cmake")
 # One package-local CMake graph owns selected implementations and SDK objects.
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")
 include("${NEXUS_SOURCE_DIR}/cmake/platform/ControllerModes.cmake")
@@ -36,7 +37,12 @@ set_property(
 target_link_libraries(
     nexus_soc_stm32f4
     PUBLIC nexus_io
-    PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
+    PRIVATE
+        Nexus::Arch
+        Nexus::CoreTime
+        Nexus::CoreFault
+        nexus_build_options
+        nexus_owned_warnings
 )
 target_include_directories(
     nexus_soc_stm32f4
@@ -49,10 +55,7 @@ target_include_directories(
 set(stm32_ip_includes
     "${CMAKE_CURRENT_LIST_DIR}/../common/i2c_v1_async"
     "${CMAKE_CURRENT_LIST_DIR}/../common/bxcan"
-    "${NEXUS_SOURCE_DIR}/io/private/bxcan"
-    "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device"
     "${CMAKE_CURRENT_LIST_DIR}/../common/dwc_otg_host"
-    "${NEXUS_SOURCE_DIR}/io/private/dwmac"
     "${CMAKE_CURRENT_LIST_DIR}/drivers/ip/advanced_timer"
 )
 target_include_directories(nexus_soc_stm32f4 PRIVATE ${stm32_ip_includes})

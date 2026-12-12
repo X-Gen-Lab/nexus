@@ -142,7 +142,11 @@ function(nexus_add_tls)
     target_link_libraries(
         nexus_tls
         PUBLIC Nexus::IOEntropy
-        PRIVATE MbedTLS::mbedtls nexus_build_options nexus_owned_warnings
+        PRIVATE
+            Nexus::CoreFault
+            MbedTLS::mbedtls
+            nexus_build_options
+            nexus_owned_warnings
     )
     add_library(Nexus::TLS ALIAS nexus_tls)
     set_property(

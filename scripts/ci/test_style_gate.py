@@ -376,10 +376,11 @@ class StyleGateTests(unittest.TestCase):
         hook = next(hook for repo in configuration["repos"]
                     for hook in repo["hooks"] if hook["id"] == "nexus-tdd-gate")
         pins = gate.locked_versions(ROOT)
-        workflow = (ROOT / "dependencies/workflow-tools.txt").read_text()
         expected = [name + "==" + version for name, version in pins.items()]
-        expected += [line.strip() for line in workflow.splitlines()
-                     if line.strip() and not line.startswith("#")]
+        for filename in ("workflow-tools.txt", "hook-build-tools.txt"):
+            lock = (ROOT / "dependencies" / filename).read_text()
+            expected += [line.strip() for line in lock.splitlines()
+                         if line.strip() and not line.startswith("#")]
         self.assertEqual(hook["language"], "python")
         self.assertEqual(hook.get("additional_dependencies"), expected)
 

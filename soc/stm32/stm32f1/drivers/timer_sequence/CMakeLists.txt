@@ -13,5 +13,8 @@ if("dma-burst" IN_LIST f1_timer_sequence)
         )
     endif()
     target_sources(nexus_soc_stm32f1 PRIVATE sequence.c)
-    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOTimerSequence)
+    target_link_libraries(
+        nexus_soc_stm32f1
+        PRIVATE Nexus::IOTimerSequence Nexus::CoreRequest
+    )
 endif()

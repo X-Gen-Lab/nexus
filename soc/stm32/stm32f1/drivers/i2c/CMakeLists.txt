@@ -57,7 +57,10 @@ if(f1_i2c_target)
         nexus_soc_stm32f1
         PRIVATE "${CMAKE_CURRENT_LIST_DIR}/target.c"
     )
-    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOI2CTarget)
+    target_link_libraries(
+        nexus_soc_stm32f1
+        PRIVATE Nexus::IOI2CTarget Nexus::CoreRequest
+    )
 endif()
 if("target-tx-irq" IN_LIST f1_i2c_target)
     target_compile_definitions(

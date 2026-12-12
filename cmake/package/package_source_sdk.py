@@ -39,6 +39,8 @@ try:
         coremqtt_lock, mcuboot_lock, st_usb_lock,
         component_lock,
     )
+    from tools.nexus_tooling.vendor_import_identity import reviewed_import, validate_import_record
+    from tools.nexus_tooling.vendor_source import verify as verify_vendor_import
     from tools.configure.metadata import parse_json, snapshot
     from tools.configure import dependencies as configuration_dependencies
     from tools.configure import packages as source_packages
@@ -54,7 +56,7 @@ except ImportError as error:
 ROOT_FILES = {"CMakeLists.txt", "LICENSE", "README.md", "AGENTS.md", ".gitmodules",
               ".clang-format", ".editorconfig", ".clang-format-dirs", ".gersemirc"}
 ROOT_DIRS = {"arch", "boards", "cmake", "dependencies", "core", "io", "os",
-             "components", "tools", "scripts", "soc"}
+             "components", "drivers", "integrations", "platform", "tools", "scripts", "soc"}
 CMSIS_CORE_DIRECTORY = "vendors/arm/CMSIS_6"
 CMSIS_CORE_REQUIRED_HEADERS = (
     "core_cm0.h", "core_cm0plus.h", "core_cm3.h", "core_cm4.h",
@@ -163,8 +165,7 @@ FREERTOS_REQUIRED_FILES = (
 
 MANIFEST = ".nexus-source-sdk.json"
 SDK_TOOL_FILES = (
-    'scripts/ci/vendor_import_identity.py',
-    'scripts/ci/verify_vendor_source.py',
+    *configuration_dependencies.VENDOR_TOOLS,
     'scripts/validation/junit.py',
     'tools/__init__.py',
     'tools/dev/build_lock.py',
@@ -1180,8 +1181,6 @@ def prepare(source, output, development_fixture=False, *, profile=None,
     dependencies = dependency_records(source, dependency_graph, profile,
                                       selection=selection)
     verify_selected_dependencies(source, dependencies)
-    sys.path.insert(0, str(source / "scripts/ci"))
-    from vendor_import_identity import reviewed_import
     imports = [reviewed_import(source / directory, source)
                for directory in reviewed_import_directories(
                    root=source, selection=selection)]
@@ -1373,9 +1372,6 @@ def verify(root):
     for item in closure.values():
         dependency_declarations(root, item)
     verify_selected_dependencies(root, records, source_sdk=True)
-    sys.path.insert(0, str(root / "scripts/ci"))
-    from vendor_import_identity import validate_import_record
-    from verify_vendor_source import verify as verify_vendor_import
     for record in validate_import_records(identity, root=root, selection=selection):
         imported = root / record["path"]
         notices = {item["path"]: regular(imported, item["path"]).read_bytes()

@@ -83,7 +83,7 @@ class USBRemoteCompileSelection(unittest.TestCase):
     def setUp(self):
         self.macro = "NEXUS_STM32F4_USB_REMOTE_WAKEUP"
         self.device = ROOT / (
-            "io/private/dwc_otg_device/usb_device_controller.c")
+            "drivers/ip/dwc_otg_device/usb_device_controller.c")
         self.resolved = deepcopy(self.fixtures[1]["resolved"])
 
     def entry(self, flags=(), *, source=None, owner="nexus_soc_stm32f4"):
@@ -603,6 +603,20 @@ class OutputAdmission(unittest.TestCase):
                     source.write_text("/* Changed during observation. */\n")
                     with self.assertRaisesRegex(EvidenceError, "input changed"):
                         gate.verify_inputs(original)
+                    with self.assertRaisesRegex(EvidenceError, "snapshot"):
+                        gate.verify_snapshot(root, [], original)
+
+    def test_platform_changes_cannot_escape_snapshot_verification(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "CMakeLists.txt").write_text("project(test)\n")
+            for name in ("platform/clock_domain/src/clock_domain.c", "integrations/Power.cmake"):
+                with self.subTest(name=name):
+                    original = gate.source_inputs(root, [])
+                    source = root / name
+                    source.parent.mkdir(parents=True)
+                    source.write_text("# Added during observation.\n" if name.endswith(".cmake")
+                                      else "/* Added during observation. */\n")
                     with self.assertRaisesRegex(EvidenceError, "snapshot"):
                         gate.verify_snapshot(root, [], original)
 

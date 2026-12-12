@@ -10,7 +10,7 @@ nexus_google_test(nexus_common_diagnostics_vendor_test
         "${nexus_google_root}/components/services/common_shell_test.cpp"
         "${nexus_google_root}/components/services/common_fault_m4_test.cpp"
         "${nexus_google_root}/components/services/common_health_resources_test.cpp"
-    LIBRARIES Nexus::RTT Nexus::ShellStorage Nexus::Fault Nexus::Arch
+    LIBRARIES Nexus::RTT Nexus::ShellStorage Nexus::Fault Nexus::Health Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/ext/segger-rtt/RTT"
         "${NEXUS_SOURCE_DIR}/components/services/rtt/profile"
 )

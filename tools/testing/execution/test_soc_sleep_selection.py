@@ -64,12 +64,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_library(nexus_io INTERFACE)
 add_library(nexus_arch INTERFACE)
 add_library(Nexus::Arch ALIAS nexus_arch)
-add_library(nexus_clock_domain INTERFACE)
-add_library(Nexus::ClockDomain ALIAS nexus_clock_domain)
+add_library(nexus_abi_options INTERFACE)
+add_subdirectory("{ROOT / 'core'}" core EXCLUDE_FROM_ALL)
 add_library(nexus_rtc INTERFACE)
 add_library(Nexus::IORTC ALIAS nexus_rtc)
 add_library(nexus_build_options INTERFACE)
 add_library(nexus_owned_warnings INTERFACE)
+add_subdirectory("{ROOT / 'platform/clock_domain'}" clock_domain EXCLUDE_FROM_ALL)
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION {"OFF" if lto else "ON"})
 set(CMAKE_C_COMPILER_LAUNCHER parent-launcher)
 set(CMAKE_CXX_COMPILER_LAUNCHER parent-cxx-launcher)
@@ -152,10 +153,9 @@ endif()
                                   for unit in ("system/sleep.c", "system/power.c")))
         self.assertEqual(properties["sleep_sources"],
                          properties["SOURCES"])
-        private_imports = {
-            provider.as_posix(),
-            (ROOT / "components/runtime/clock_domain/private").as_posix(),
-        }
+        private_imports = {provider.as_posix()}
+        clock_imports = {(ROOT / "platform/clock_domain" / subdir).as_posix()
+                         for subdir in ("include", "private/guard")}
         public_imports = {(provider / "include").as_posix()}
         sdk_imports = {
             (ROOT / "vendors/st/cmsis_device_f4/Include").as_posix(),
@@ -170,36 +170,45 @@ endif()
                          definitions)
         self.assertEqual(set(properties["LINK_LIBRARIES"].split(";")), {
             "Nexus::ClockDomain", "Nexus::IORTC", "Nexus::Arch",
+            "nexus_clock_domain_guard",
             "nexus_build_options",
             "nexus_owned_warnings", "nexus_cmsis_core",
         })
         arguments = properties["compile_arguments"]
         self.assertIn("-DCMSIS_DISABLE_DEPRECATED=1", arguments)
-        includes = set()
-        for index, argument in enumerate(arguments):
-            if argument in {"-I", "-isystem"}:
-                includes.add(arguments[index + 1])
-            elif argument.startswith("-I"):
-                includes.add(argument[2:])
+        includes = self.include_paths(arguments)
         core = (ROOT / "vendors/arm/CMSIS_6/CMSIS/Core/Include").as_posix()
         self.assertEqual(
-            includes, private_imports | public_imports | sdk_imports | {core})
+            includes, private_imports | public_imports | sdk_imports |
+            clock_imports | {core, (ROOT / "core/include").as_posix()})
         self.assertEqual(properties["EXCLUDE_FROM_ALL"], "TRUE")
         self.assertEqual(properties["INTERPROCEDURAL_OPTIMIZATION"], "ON")
         self.assertEqual(properties["C_COMPILER_LAUNCHER"],
                          "scope-launcher;--contract")
         self.assertEqual(properties["CXX_COMPILER_LAUNCHER"],
                          "scope-launcher;--contract")
-        for path in private_imports | sdk_imports:
+        for path in private_imports | sdk_imports | clock_imports:
             self.assertTrue(Path(path).is_dir(), path)
 
+    @staticmethod
+    def include_paths(arguments):
+        includes = set()
+        for index, argument in enumerate(arguments):
+            if argument in {"-I", "-isystem"}:
+                includes.add(arguments[index + 1])
+            elif argument.startswith("-I"):
+                includes.add(argument[2:])
+        return includes
 
-
-
-
-
-
-
+    def test_sleep_imports_guard_without_cold_lifecycle(self):
+        properties = self.configure_properties("stm32f4", True)
+        roots = self.include_paths(properties["compile_arguments"])
+        for header in ("clock_domain_impl.h",
+                       "nexus/platform/clock_domain_lifecycle.h"):
+            self.assertFalse(any((Path(root) / header).is_file() for root in roots),
+                             f"Sleep can import the cold coordinator via {header}")
+        guard = "nexus/platform/clock_domain_guard.h"
+        self.assertTrue(any((Path(root) / guard).is_file() for root in roots))
 
     def test_sleep_rejects_missing_explicit_source_metadata(self):
         process = self.configure_properties("stm32f4", True,

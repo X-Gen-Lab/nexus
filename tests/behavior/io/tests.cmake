@@ -37,7 +37,7 @@ nexus_google_test(nexus_uart_rs485_test SOURCES "${nexus_google_root}/io/uart_rs
 )
 
 nexus_google_test(nexus_io_observer_test SOURCES "${nexus_google_root}/io/io_observer_test.cpp"
-    LIBRARIES Nexus::OwnerObserver Nexus::IO
+    LIBRARIES Nexus::RequestObserver Nexus::OwnerObserver Nexus::IO
 )
 
 nexus_google_test(nexus_io_observation_contract_test
@@ -47,12 +47,12 @@ nexus_google_test(nexus_io_observation_contract_test
 
 nexus_google_test(nexus_io_diagnostic_test
     SOURCES "${nexus_google_root}/io/io_diagnostic_test.cpp"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::RequestObserver Nexus::IO
 )
 
 nexus_google_test(nexus_io_owner_diagnostic_pipeline_test
     SOURCES "${nexus_google_root}/io/io_owner_diagnostic_pipeline_test.cpp"
-    LIBRARIES Nexus::OwnerObserver Nexus::IO Nexus::UARTOwner
+    LIBRARIES Nexus::RequestObserver Nexus::OwnerObserver Nexus::IO Nexus::UARTOwner
         Nexus::SPIAsyncOwner Nexus::NativeModel Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
 )
@@ -68,7 +68,7 @@ nexus_google_test(nexus_spi_dma_transaction_test
 )
 
 nexus_google_test(nexus_io_state_machine_test SOURCES "${nexus_google_root}/io/io_state_machine_test.cpp"
-    LIBRARIES Nexus::OwnerObserver Nexus::IO Nexus::UARTOwner
+    LIBRARIES Nexus::RequestObserver Nexus::OwnerObserver Nexus::IO Nexus::UARTOwner
         Nexus::SPIAsyncOwner Nexus::NativeModel
     INCLUDES "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
 )
