@@ -98,6 +98,8 @@ def source_inputs(root: Path) -> list[dict]:
         'tools/configure/ir.py', 'tools/configure/kernel.py',
         'tools/configure/providers/common.py',
         'cmake/platform/Runtime.cmake', 'cmake/platform/Options.cmake',
+        'cmake/platform/BuildProfile.cmake', 'tools/measurement/build_profile.py',
+        'tools/evidence/common.py', 'dependencies/toolchains.lock.json',
         'cmake/platform/SDK.cmake', 'cmake/toolchains/arm-gcc.cmake',
         'os/freertos/prepare_m7_integer.py',
         'os/freertos/mpu/prepare_port.py',

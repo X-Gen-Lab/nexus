@@ -25,7 +25,7 @@ from tools.measurement.resources import measure, resolved_float_abi
 from tools.measurement.static_storage import inspect_storage
 
 MAX_INPUT = 16 * 1024 * 1024
-PROVENANCE = {"configuration_sha256", "inputs", "source_dependencies",
+PROVENANCE = {"configuration_sha256", "image_sha256", "inputs", "source_dependencies",
               "platform_metadata",
               "limitations", "physical_qualified", "physical_pcb_revision"}
 

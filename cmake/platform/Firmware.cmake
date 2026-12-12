@@ -70,11 +70,16 @@ function(_nexus_firmware_checker output support)
             PROPERTY NEXUS_FIRMWARE_PROJECTION "${anchor}"
         )
     endif()
-    set(${output} "${driver};${anchor}" PARENT_SCOPE)
+    # Keep the full replay digest in the generated graph, outside the bundle.
+    # Embedding it in POST_BUILD would change Ninja's link rule on every audit.
+    set(binding "${CMAKE_BINARY_DIR}/CMakeFiles/nexus-projection.sha256")
+    file(CONFIGURE OUTPUT "${binding}" CONTENT "@anchor@" @ONLY)
+    set(${output} "${driver};--graph;${binding}" PARENT_SCOPE)
+    set(${output}_dependency "${binding}" PARENT_SCOPE)
 endfunction()
 
 function(nexus_add_firmware target)
-    foreach(keyword SOURCES LIBRARIES)
+    foreach(keyword PLATFORM SOURCES LIBRARIES)
         set(keyword_count 0)
         foreach(argument IN LISTS ARGN)
             if(argument STREQUAL keyword)
@@ -85,7 +90,7 @@ function(nexus_add_firmware target)
             message(FATAL_ERROR "nexus_add_firmware has repeated ${keyword}")
         endif()
     endforeach()
-    cmake_parse_arguments(ARG "" "" "SOURCES;LIBRARIES" ${ARGN})
+    cmake_parse_arguments(ARG "" "PLATFORM" "SOURCES;LIBRARIES" ${ARGN})
     if(ARG_UNPARSED_ARGUMENTS)
         message(
             FATAL_ERROR
@@ -107,13 +112,27 @@ function(nexus_add_firmware target)
             "nexus_add_firmware requires a configured Nexus::Platform"
         )
     endif()
+    if(NOT DEFINED ARG_PLATFORM)
+        set(ARG_PLATFORM Nexus::Platform)
+    endif()
+    get_target_property(selected Nexus::Platform ALIASED_TARGET)
+    set(platform "${ARG_PLATFORM}")
+    if(TARGET "${platform}")
+        get_target_property(alias "${platform}" ALIASED_TARGET)
+        if(alias)
+            set(platform "${alias}")
+        endif()
+    endif()
+    if(NOT selected OR NOT platform STREQUAL selected)
+        message(FATAL_ERROR "${ARG_PLATFORM} is not the selected platform")
+    endif()
     if(TARGET "${target}")
         message(FATAL_ERROR "Firmware target ${target} already exists")
     endif()
     nexus_require_build_generator()
     _nexus_firmware_properties(required optional)
     foreach(property IN LISTS required optional)
-        get_property(${property} TARGET Nexus::Platform PROPERTY ${property})
+        get_property(${property} TARGET "${platform}" PROPERTY ${property})
         if(property IN_LIST required AND NOT ${property})
             message(FATAL_ERROR "Nexus::Platform is missing ${property}")
         endif()
@@ -128,7 +147,7 @@ function(nexus_add_firmware target)
     target_link_libraries(
         ${target}
         PRIVATE
-            Nexus::Platform
+            "${ARG_PLATFORM}"
             nexus_build_options
             Nexus::Arch
             Nexus::OS
@@ -168,16 +187,21 @@ function(nexus_add_firmware target)
         )
         target_sources(${target} PRIVATE $<TARGET_OBJECTS:${startup_target}>)
         set_target_properties(${target} PROPERTIES SUFFIX ".elf")
+        set_property(
+            TARGET ${target} ${startup_target}
+            PROPERTY EXPORT_COMPILE_COMMANDS ON
+        )
         set(map "${CMAKE_CURRENT_BINARY_DIR}/bin/${target}.map")
         set(binary "${CMAKE_CURRENT_BINARY_DIR}/bin/${target}.bin")
         set(resources
             "${CMAKE_CURRENT_BINARY_DIR}/bin/${target}.resources.json"
         )
+        _nexus_register_image("${CMAKE_CURRENT_BINARY_DIR}/bin/${target}")
         target_link_options(
             ${target}
             PRIVATE
                 "-T${NEXUS_CONFIG_DIR}/memory.ld"
-                "-Wl,-Map,${map}"
+                "-Wl,-Map,${map}.pending"
                 "-Wl,--fatal-warnings"
         )
         # The checker reconstructs the selection with the same Python modules
@@ -206,6 +230,37 @@ function(nexus_add_firmware target)
             TARGET Nexus::Config
             PROPERTY NEXUS_TEST_SUPPORT
         )
+        # Use the implementation that created this graph even when the
+        # consumer deliberately relocates its independent budget checker.
+        get_target_property(profile Nexus::Config NEXUS_BUILD_PROFILE)
+        cmake_path(GET CMAKE_CURRENT_FUNCTION_LIST_DIR PARENT_PATH cmake_dir)
+        cmake_path(GET cmake_dir PARENT_PATH root)
+        set(audit "${root}/tools/measurement/artifacts.py")
+        set(manifest "${CMAKE_CURRENT_BINARY_DIR}/bin/${target}.manifest.json")
+        set(link_receipt
+            "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${target}.nexus-link.json"
+        )
+        set(manifest_command
+            "${Python3_EXECUTABLE}"
+            -B
+            "${audit}"
+            --build
+            "${CMAKE_BINARY_DIR}"
+            --target
+            "${target}"
+            --platform
+            "${ARG_PLATFORM}"
+            --profile
+            "${profile}"
+            --image
+            "${image}"
+            --resolved
+            "${NEXUS_CONFIG_DIR}/resolved.json"
+            --ninja
+            "${CMAKE_MAKE_PROGRAM}"
+            --readelf
+            "${CMAKE_READELF}"
+        )
         _nexus_firmware_checker(checker_command "${test_support}")
         set(check_arguments
             -B
@@ -227,10 +282,16 @@ function(nexus_add_firmware target)
             OUTPUT "${stamp}"
             COMMAND
                 "${CMAKE_COMMAND}" "-Dstamp=${stamp}" "-Dimage=${image}"
+                "-Dmanifest=${manifest}"
+                "-Dmanifest_command=${manifest_command}"
                 "-Dcommand=${Python3_EXECUTABLE};${check_arguments}" -P
                 "${recheck}"
             DEPENDS
                 "${recheck}"
+                "${audit}"
+                "${profile}"
+                "${CMAKE_BINARY_DIR}/CMakeFiles/nexus-profile.sha256"
+                ${checker_command_dependency}
                 "${checker}"
                 "${NEXUS_CONFIG_DIR}/resolved.json"
                 "${NEXUS_CONFIG_DIR}/input_paths.json"
@@ -262,17 +323,25 @@ function(nexus_add_firmware target)
         add_custom_command(
             TARGET ${target}
             PRE_LINK
-            COMMAND "${CMAKE_COMMAND}" -E rm -f "${binary}" "${resources}"
+            COMMAND
+                "${CMAKE_COMMAND}" -E rm -f "${image}" "${binary}" "${map}"
+                "${map}.pending" "${resources}" "${manifest}" "${link_receipt}"
             VERBATIM
         )
         add_custom_command(
             TARGET ${target}
             POST_BUILD
-            BYPRODUCTS "${binary}" "${map}" "${resources}"
+            BYPRODUCTS
+                "${binary}"
+                "${map}"
+                "${resources}"
+                "${manifest}"
+                "${link_receipt}"
             COMMAND
                 "${CMAKE_COMMAND}" "-Dimage=${image}" "-Dbinary=${binary}"
                 "-Dmap=${map}" "-Dreport=${resources}"
-                "-Dobjcopy=${CMAKE_OBJCOPY}"
+                "-Dobjcopy=${CMAKE_OBJCOPY}" "-Dmanifest=${manifest}"
+                "-Dmanifest_command=${manifest_command}"
                 "-Dcommand=${Python3_EXECUTABLE};${check_arguments}" -P
                 "${finalize}"
             VERBATIM

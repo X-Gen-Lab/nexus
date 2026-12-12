@@ -36,8 +36,11 @@ python -m pip install --no-index --no-deps "$NEXUS_TOOL_WHEEL"
 nx --version
 nx schema assembly
 nx schema soc-package
+nx doctor --sdk-prefix "$NEXUS_SDK_PREFIX" --target tools
 nx sdk verify --sdk-prefix "$NEXUS_SDK_PREFIX" --expected-revision "$NEXUS_EXPECTED_REVISION"
 nx check --sdk-prefix "$NEXUS_SDK_PREFIX" --expected-revision "$NEXUS_EXPECTED_REVISION" --assembly assembly.toml
+nx explain config --sdk-prefix "$NEXUS_SDK_PREFIX" --assembly assembly.toml
+nx explain dependencies --sdk-prefix "$NEXUS_SDK_PREFIX" --assembly assembly.toml --json
 nx configure --sdk-prefix "$NEXUS_SDK_PREFIX" --expected-revision "$NEXUS_EXPECTED_REVISION" --assembly assembly.toml --output build/generated
 ```
 
@@ -63,6 +66,22 @@ ctest --test-dir build/sdk-native --output-on-failure --no-tests=error
 
 成功出口由应用确定：Native 实际运行与 fresh 测试报告，或 ARM 镜像、向量与资源
 报告。配置和链接成功不包含 MCU 实际执行结论。消费后再次运行完整 prefix 校验。
+
+应用完成 CMake 配置后，可在同一目录使用安装版工具。以下命令要求上例已生成 Native 测试图。工具核对 SDK 及构建目录，生成本次测试报告。遇到版本或路径不符时，核对包并重新选择空构建目录。
+
+```sh
+nx build --sdk-prefix "$NEXUS_SDK_PREFIX" --expected-revision "$NEXUS_EXPECTED_REVISION" --build-dir build/sdk-native
+nx test --sdk-prefix "$NEXUS_SDK_PREFIX" --expected-revision "$NEXUS_EXPECTED_REVISION" --build-dir build/sdk-native
+```
+
+对已配置的 ARM 工程，用 `--target` 指定镜像。下面假定应用在顶层声明了 `app`，构建目录为 `build/sdk-arm`。保留构建时的 Ninja、Arm GNU 工具与输入，详见[构建合同](../reference/contracts/build-system.md)。核验失败时，该镜像不能用于交付。
+
+```sh
+nx build --sdk-prefix "$NEXUS_SDK_PREFIX" --build-dir build/sdk-arm --target app
+nx inspect artifact --sdk-prefix "$NEXUS_SDK_PREFIX" --manifest build/sdk-arm/bin/app.manifest.json
+```
+
+比较两份装配时，用 `nx explain impact`，同时提供 `--sdk-prefix`、`--assembly` 和 `--against`。比较结果只说明两份输入的决策变化，完整工程验证另行执行。
 
 ## 升级已有工程
 

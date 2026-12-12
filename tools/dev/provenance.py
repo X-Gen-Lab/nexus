@@ -2,13 +2,69 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import re
 
 from tools.evidence.common import (EvidenceError, atomic_json, file_identity,
                                    load_json, regular_file, stream_digest, command, fields,
-                                   verify_file_identity)
+                                   run_adapter, verify_file_identity)
 from tools.evidence.identity import observe_git_source
+
+
+def selected_firmware(build, targets):
+    """Verify the manifests of the requested Ninja subgraph, including no-op builds."""
+    from tools.measurement.artifacts import verify_manifest
+
+    registry = build / "CMakeFiles/nexus-images.txt"
+    prefixes = (regular_file(registry).read_text(encoding="utf-8").splitlines()
+                if registry.exists() else [])
+    if len(set(prefixes)) != len(prefixes):
+        raise EvidenceError("Incomplete firmware output index")
+    if not all(Path(name).is_absolute() and Path(name).resolve().is_relative_to(build)
+               and Path(name).parent.name == "bin" for name in prefixes):
+        raise EvidenceError("Invalid firmware output directory")
+    if not all(isinstance(name, str) and name and not name.startswith("-") for name in targets):
+        raise EvidenceError("Unsupported build target selection")
+    plan = json.loads(run_adapter(["ninja", "-t", "compdb-targets", "-x", *(targets or ["all"])],
+                                  30, cwd=build, output_limit=64 << 20))
+    # Registration is navigation only. A missing or truncated list must not
+    # suppress verification of an actual firmware link in the requested graph.
+    outputs = {(build / row["output"]).resolve() for row in plan
+               if row["output"].endswith(".elf") and "-Dmanifest=" in row["command"]}
+    if outputs - {Path(name + ".elf") for name in prefixes}:
+        raise EvidenceError("Ninja firmware output missing from image index")
+    selected = []
+    for name in prefixes:
+        if Path(name + ".elf") not in outputs:
+            continue
+        path = Path(name + ".manifest.json")
+        record = verify_manifest(path)
+        selected.append((path, record))
+    if not selected and set(targets) & {Path(name).name for name in prefixes}:
+        raise EvidenceError("No matching firmware in the requested build graph")
+    return selected
+
+
+def build_targets(root, argv):
+    """Explicit CMake targets take precedence over the selected build preset."""
+    requested = []
+    consume = False
+    for arg in argv:
+        if arg == "--":
+            break
+        if arg.startswith("-"):
+            consume = arg in ("-t", "--target")
+            if arg.startswith("--target="):
+                requested.append(arg.split("=", 1)[1])
+        elif consume:
+            requested.append(arg)
+    if not requested and "--preset" in argv:
+        from tools.dev.presets import Presets
+        import os
+        name = argv[argv.index("--preset") + 1]
+        requested = Presets(root, os.environ).selected("build", name).get("targets", [])
+    return [requested] if isinstance(requested, str) else requested
 
 
 def capture(root: Path, build: Path, command_receipt: Path, *, action: str,
@@ -67,15 +123,29 @@ def capture(root: Path, build: Path, command_receipt: Path, *, action: str,
             if path.is_file():
                 generated.append(path)
     inputs.extend(generated)
-    artifacts = [path for path in sorted((build / "bin").glob("*"))
-                 if path.is_file() and not path.is_symlink() and path.stat().st_size
-                 and (path.suffix in (".elf", ".bin", ".map") or
-                      path.name.endswith(".resources.json") or
-                      path.name in ("nexus_firmware", "nexus_firmware.exe"))]
-    # Configuration has no output ELF yet. The cache itself is its real output.
-    if not artifacts:
-        artifacts = [cache]
     resolved = next((path for path in generated if path.name == "resolved.json"), None)
+    if action == "configure":
+        artifacts = [cache]
+    elif ((build / "CMakeFiles/nexus-images.txt").exists() or
+          (resolved is not None and (resolved.parent / "memory.ld").is_file())):
+        images = selected_firmware(build, build_targets(root, execution["command"]))
+        artifacts = []
+        for manifest, image in images:
+            path = verify_file_identity(image["resolved"])
+            if resolved is not None and resolved != path:
+                raise EvidenceError("Build mixes assemblies from different directories")
+            resolved = path
+            artifacts.append(manifest)
+            artifacts.extend(verify_file_identity(item) for item in image["artifacts"].values())
+    else:
+        artifacts = [path for path in sorted((build / "bin").glob("*"))
+                     if path.is_file() and not path.is_symlink() and path.stat().st_size
+                     and (path.suffix in (".elf", ".bin", ".map") or
+                          path.name.endswith(".resources.json") or
+                          path.name in ("nexus_firmware", "nexus_firmware.exe"))]
+        # A plain CMake project with no Nexus assembly can have no executable.
+        if not artifacts and resolved is None and not (build / ".nexus-build-owner.json").exists():
+            artifacts = [cache]
     environment_lock = root / "dependencies/environment.lock.json"
     report = provenance(source, inputs, artifacts, [execution["command"]],
                         configuration=resolved,

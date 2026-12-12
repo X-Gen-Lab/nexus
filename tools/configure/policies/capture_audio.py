@@ -9,11 +9,14 @@ from dataclasses import dataclass
 from fractions import Fraction
 from math import ceil
 
+from tools.configure.dependencies import policy_digest
 from tools.configure.generation.calls import Symbol
 from tools.configure.media_schema import CROP_FIELDS, STANDARDS
 from tools.configure.providers.common import fail, integer, route_dma
 from tools.configure.records import freeze
 from tools.configure.pinmux import NumericPinMuxPolicy
+
+POLICY_SHA256 = policy_digest()
 
 CAPTURE_MODES = ("snapshot-raw", "snapshot-jpeg", "raw-blocks", "jpeg-blocks",
                  "frames-raw", "frames-jpeg")

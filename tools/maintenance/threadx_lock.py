@@ -22,6 +22,9 @@ from tools.configure.metadata import fields, parse_json, snapshot  # noqa: E402
 from tools.maintenance import source_catalogue  # noqa: E402
 
 ORIGIN = "https://github.com/eclipse-threadx/threadx.git"
+# An installed SDK cannot derive the upstream tree from a partial source export.
+SDK_REVISION = ("93387b0a60382a29579bbad5045c68328e3751df",
+                "42be790d602cb76f55090e5a7c418df7ea2b3428")
 PORTS = frozenset({"linux", "cortex_m3", "cortex_m4"})
 # These official Cortex-M helpers are not composed by the reviewed GNU port: Nexus
 # owns bootstrap/exception entry and uses the selected interrupt-control path.

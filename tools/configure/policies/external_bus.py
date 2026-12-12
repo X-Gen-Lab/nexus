@@ -9,10 +9,32 @@ from dataclasses import dataclass
 
 from tools.configure import board_hardware
 from tools.configure.contracts import SERIAL_FLASH_FIELDS
+from tools.configure.dependencies import policy_digest, use_policy
 from tools.configure.pinmux import FixedRoutePinMuxPolicy, NumericPinMuxPolicy
 from tools.configure.providers.common import fail, integer
 from tools.configure.records import freeze
-from . import graphics, parallel_memory, sdram, serial_nor
+
+POLICY_SHA256 = policy_digest()
+
+
+def _sdram_policy():
+    from . import sdram
+    return use_policy(sdram)
+
+
+def _parallel_memory_policy():
+    from . import parallel_memory
+    return use_policy(parallel_memory)
+
+
+def _serial_nor_policy():
+    from . import serial_nor
+    return use_policy(serial_nor)
+
+
+def _graphics_policy():
+    from . import graphics
+    return use_policy(graphics)
 
 
 def _fields(value, required, optional=()):
@@ -102,7 +124,7 @@ def _endpoint(value, controllers):
         if "fixed_parameters" in value:
             hardware = controllers.get(value["controller"], {})
             hclk = hardware.get("max_hclk_hz", 0)
-            sdram.validate(value["fixed_parameters"], hclk_hz=hclk, max_hclk_hz=hclk,
+            _sdram_policy().validate(value["fixed_parameters"], hclk_hz=hclk, max_hclk_hz=hclk,
                            max_row_bits=hardware.get("max_row_bits", 12))
     if protocol == "serial-psram":
         _names(value["functions"], "serial PSRAM functions")
@@ -116,7 +138,7 @@ def _endpoint(value, controllers):
         for name in set(plan) - {"part"}:
             integer(plan[name], 1, 0xffffffff, "Serial PSRAM " + name)
     if "timing" in value:
-        parallel_memory.validate_timing(value["timing"])
+        _parallel_memory_policy().validate_timing(value["timing"])
     if "bus_review" in value:
         review = value["bus_review"]
         _fields(review, {"dc_address_line", "read_timing", "write_timing"})
@@ -124,7 +146,7 @@ def _endpoint(value, controllers):
         if value["data_address"] != value["command_address"] + (2 << line):
             fail("16-bit panel data address must select the exact external D/C address line")
         for key in ("read_timing", "write_timing"):
-            parallel_memory.validate_timing(review[key])
+            _parallel_memory_policy().validate_timing(review[key])
     if value["controller"] not in controllers:
         fail("External endpoint references an undeclared controller")
     expected = ("serial-psram-window-v1" if protocol == "serial-psram" else
@@ -172,10 +194,10 @@ def _endpoint(value, controllers):
         fixed = value["fixed_options"]
         _fields(fixed, {"parameters", "geometry", "ready_delay_us"})
         hardware = controllers[value["controller"]]
-        parallel_memory.validate_parameters(
+        _parallel_memory_policy().validate_parameters(
             fixed["parameters"], True, hclk_hz=hardware["max_hclk_hz"],
             max_burst_hz=hardware["max_burst_hz"], nand_first=_first_nand_bank(hardware))
-        parallel_memory.validate_protocol(fixed, "nand", fixed["parameters"])
+        _parallel_memory_policy().validate_protocol(fixed, "nand", fixed["parameters"])
         integer(fixed["ready_delay_us"], 1, 1000000, "NAND busy assertion bound")
     if protocol == "serial-nor-read":
         if not isinstance(value["part"], str) or not value["part"]:
@@ -226,8 +248,8 @@ def _graphics(value, controllers, *, pinmux):
             integer(profile["drain_us"], 1, (1 << 64) - 2, "Fixed display retirement budget")
             if type(profile["memory_window_required"]) is not bool:
                 fail("Fixed display requires an explicit memory selection policy")
-            graphics.validate_timing(profile["timing"])
-            graphics.validate_layers(profile["layers"], profile["timing"])
+            _graphics_policy().validate_timing(profile["timing"])
+            _graphics_policy().validate_layers(profile["layers"], profile["timing"])
         for name, bits in routes.items():
             if (not isinstance(bits, (tuple, list)) or len(bits) != 3 or
                     any(type(item) is not int or not 1 <= item <= 8 for item in bits)):
@@ -393,8 +415,8 @@ class ExternalBusPolicy:
         if protocol in {"fixed-window", "parallel16"}:
             if "parameters" in device:
                 fail("Legacy SRAM/LCD rejects generic parameters")
-            parallel_memory.validate_timing(device["read_timing"])
-            parallel_memory.validate_timing(device["write_timing"])
+            _parallel_memory_policy().validate_timing(device["read_timing"])
+            _parallel_memory_policy().validate_timing(device["write_timing"])
             if "bus_review" in profile:
                 review = profile["bus_review"]
                 dc = hardware["signal_prefix"] + "A" + str(review["dc_address_line"])
@@ -412,10 +434,10 @@ class ExternalBusPolicy:
             device["mode"] = {"psram": "psram-window", "nor-cfi": "nor-cfi", "raw-nand": profile["modes"][0]}[protocol]
             p = device.get("parameters")
             nand = protocol == "raw-nand"
-            parallel_memory.validate_parameters(p, nand, hclk_hz=hclk,
+            _parallel_memory_policy().validate_parameters(p, nand, hclk_hz=hclk,
                                                 max_burst_hz=hardware["max_burst_hz"], nand_first=_first_nand_bank(hardware))
             self._bank_pins(authored_kind, p, route, hardware, profile)
-            parallel_memory.validate_protocol(device, authored_kind, p)
+            _parallel_memory_policy().validate_protocol(device, authored_kind, p)
             if nand:
                 if p["bank"] != profile["bank"]:
                     fail("NAND bank differs from route")
@@ -426,8 +448,8 @@ class ExternalBusPolicy:
                 device.update(address=hardware["nand_origin"] + (p["bank"] - _first_nand_bank(hardware)) * hardware["nand_stride"],
                               bytes=hardware["nand_window_bytes"])
             else:
-                parallel_memory.validate_timing(device["read_timing"])
-                parallel_memory.validate_timing(device["write_timing"])
+                _parallel_memory_policy().validate_timing(device["read_timing"])
+                _parallel_memory_policy().validate_timing(device["write_timing"])
                 if not p["extended_mode"] and device["read_timing"] != device["write_timing"]:
                     fail("Disabled EXTMOD requires identical read/write timing")
                 device.update(address=hardware["window_origin"] + (p["bank"] - 1) * hardware["bank_stride"], bytes=p["bytes"])
@@ -453,7 +475,7 @@ class ExternalBusPolicy:
                 fail("SDRAM requires one explicit parameter-based bank window")
             if "fixed_parameters" in profile and device["parameters"] != profile["fixed_parameters"]:
                 fail("SDRAM parameters differ from the reviewed fitted device and clock")
-            sdram.validate(device["parameters"], hclk_hz=hclk, max_hclk_hz=hardware["max_hclk_hz"],
+            _sdram_policy().validate(device["parameters"], hclk_hz=hclk, max_hclk_hz=hardware["max_hclk_hz"],
                            max_row_bits=hardware.get("max_row_bits", 12))
             device["address"] = profile["address"]
             suffix = "bank" + str(profile.get("bank", 1)) + "/data-window"
@@ -587,7 +609,7 @@ class ExternalBusPolicy:
         if (hardware["ip"] != "serial-nor-v1" or profile["controller"] != controller or
                 profile["protocol"] != "serial-nor-read" or mode not in profile["modes"]):
             fail("QSPI requires a reviewed exact read profile")
-        serial_nor.validate(parameters, hclk_hz=hclk_hz, max_hclk_hz=hardware["max_hclk_hz"],
+        _serial_nor_policy().validate(parameters, hclk_hz=hclk_hz, max_hclk_hz=hardware["max_hclk_hz"],
                             profile=profile, mapped=mode == "nor-mapped-cpu")
 
     def validate_graphics(self, selection, route):
@@ -626,8 +648,8 @@ class ExternalBusPolicy:
                 selection["drain_us"] != fixed["drain_us"] or
                 (fixed["memory_window_required"] and "memory_window" not in selection)):
             fail("Display selections differ from the fitted panel and memory profile")
-        graphics.validate_timing(selection["timing"])
-        graphics.validate_layers(selection["layers"], selection["timing"])
+        _graphics_policy().validate_timing(selection["timing"])
+        _graphics_policy().validate_layers(selection["layers"], selection["timing"])
 
     def validate_graphics_clock(self, selection, route, clock_plan):
         del selection

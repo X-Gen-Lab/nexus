@@ -29,6 +29,10 @@ GoogleTest／GoogleMock和维护测试实际使用的运行依赖。
 仅显式 `--allow-network` 才允许获取选中闭包，不静默改 origin 或选择更新版本。
 源码消费和发布使用同一锁；安装 SDK 通过自己的完整 manifest 校验原字节。
 
+已安装配套 wheel 时，可在检出根目录执行 `nx prepare --checkout . --assembly tools/configure/assemblies/qiming-baremetal-empty.toml`。缺失来源时先查看所选依赖，允许联网后才加 `--allow-network`。该命令不修改已安装的 SDK。
+
+供应方的导出和校验入口在 `tools/nexus_tooling/packages/suppliers.py`。检出时核对 gitlink 与实际提交，导出时按所选来源锁计算许可和文件闭包。`dependencies/cmsis-core.lock.json` 与 `dependencies/freertos.lock.json` 分别记录内核头文件和操作系统来源。变更供应方时一并验证精确树、文件内容和许可。
+
 ## 更新依赖
 
 1. 固定上游变更及许可证，选择组织托管的精确提交，并核对保留引用与获取方式。

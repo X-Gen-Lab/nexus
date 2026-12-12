@@ -1,7 +1,11 @@
 """Common configuration code is independent of unselected family packages."""
 import hashlib
+import os
 from pathlib import Path
+import py_compile
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -18,6 +22,60 @@ class GeneratorScopeTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(configure.ROOT / name, path)
         return mirror
+
+    def test_conditional_policy_code_changes_only_consuming_generators(self):
+        source = configure.ROOT
+        gpio = source / "tools/configure/assemblies/qiming-baremetal-gpio.toml"
+        sdram = source / "tests/integration/assemblies/stm32f4_sdram/f479ni-sdram.toml"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            mirror = self.generator_mirror(root)
+            output = root / "generated"
+
+            def generate(assembly):
+                configure.configure(assembly, output)
+                codes = configure.load(output / "configuration_code_paths.json")
+                identity = configure.load(output / "generator-identity.json")
+                dependencies.verify(codes, identity)
+                return identity["sha256"]
+
+            with patch.object(dependencies, "ROOT", mirror):
+                selected, unused = generate(sdram), generate(gpio)
+                leaf = mirror / "tools/configure/policies/sdram.py"
+                stamp = leaf.stat().st_mtime_ns
+                original = leaf.read_bytes()
+                leaf.write_bytes(original + b"\n")
+                os.utime(leaf, ns=(stamp, stamp))
+                self.assertEqual(generate(gpio), unused)
+                with self.assertRaisesRegex(ValueError, "Loaded policy.*sdram"):
+                    generate(sdram)
+                self.assertFalse(output.exists())
+                leaf.write_bytes(original)
+                self.assertEqual(generate(sdram), selected)
+                shared = mirror / "tools/configure/resource_graph.py"
+                shared.write_bytes(shared.read_bytes() + b"\n")
+                self.assertNotEqual(generate(sdram), selected)
+                self.assertNotEqual(generate(gpio), unused)
+
+    def test_same_timestamp_cached_policy_cannot_claim_changed_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            mirror = self.generator_mirror(Path(directory))
+            leaf = mirror / "tools/configure/policies/sdram.py"
+            stamp = leaf.stat().st_mtime_ns
+            original = leaf.read_bytes()
+            revised = original.replace(b"SDRAM CAS", b"SDRAM cas")
+            self.assertNotEqual(revised, original)
+            py_compile.compile(str(leaf), doraise=True,
+                               invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP)
+            leaf.write_bytes(revised)
+            os.utime(leaf, ns=(stamp, stamp))
+            result = subprocess.run([
+                sys.executable, "-I", "-B", "-c",
+                "import sys; sys.path.insert(0, sys.argv[1]); "
+                "from tools.configure.policies import sdram",
+                str(mirror)], capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertRegex(result.stderr, "Loaded policy.*sdram")
 
     def test_common_sdk_seals_every_static_assembly_mechanism_it_imports(self):
         names = set(dependencies.source_names("platform", None, sdk=True))

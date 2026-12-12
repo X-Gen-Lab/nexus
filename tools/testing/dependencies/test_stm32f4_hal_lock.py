@@ -258,6 +258,19 @@ class STM32F4OfficialSourceTests(unittest.TestCase):
                                       pending, digest,
                                       verify_sdk=sdk_admission.verify_sdk_package)
 
+    def test_configure_lease_keeps_all_bytes_but_leaves_domain_watches_to_resolver(self):
+        pending = self.root / "pending.json"
+        result = official.begin_configure(self.source, self.lock_path, self.cmsis,
+                                          pending, verify_sdk=sdk_admission.verify_sdk_package)
+        files = json.loads(pending.read_text())["inputs"]["files"]
+        leaf = str(ROOT / "tools/configure/policies/sdram.py")
+        shared = str(ROOT / "tools/configure/configure.py")
+        self.assertIn(leaf, files)
+        self.assertIn(shared, files)
+        self.assertIn(shared, result["configure_inputs"])
+        self.assertNotIn(leaf, result["configure_inputs"])
+        self.end_session(pending, result["configure_snapshot_sha256"])
+
     def test_configure_snapshot_is_pending_inputs_consumed_by_final_proof(self):
         pending, digest = self.begin_session()
         value = json.loads(pending.read_text())

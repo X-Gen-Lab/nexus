@@ -45,6 +45,12 @@ CMAKE_TESTS = ("tools/testing/build/test_cmake_helpers.py",
 LAUNCHER_TESTS = CMAKE_TESTS + ("tools/testing/build/test_target_policy_boundaries.py",)
 FIRMWARE_RESOURCE_TESTS = ("tests/integration/resources/test_build_artifacts.py",
                            "tests/integration/resources/test_measurement_resources.py")
+IMAGE_CONSUMERS = FIRMWARE_RESOURCE_TESTS + (
+    "tests/integration/resources/test_image_manifest.py",
+    "tests/integration/sdk/test_build_system.py",
+    "tests/integration/sdk/test_runtime_sdk.py",
+    "tools/testing/execution/test_installed_tooling.py",
+)
 FACT_TESTS = ("tools/testing/build/test_build_impact.py",
               "tools/configure/tests/resources/peripherals/test_resource_graph.py")
 DEVELOPMENT_INPUTS = {
@@ -72,6 +78,14 @@ COMMIT_ALIASES = {
     )),
     "tests/CMakeLists.txt": LAUNCHER_TESTS,
     "cmake/platform/Options.cmake": LAUNCHER_TESTS,
+    **dict.fromkeys(("cmake/Nexus.cmake", "cmake/platform/CMakeLists.txt",
+                     "cmake/platform/BuildProfile.cmake", "cmake/platform/Firmware.cmake",
+                     "cmake/platform/FinalizeFirmware.cmake", "cmake/platform/RecheckFirmware.cmake",
+                     "cmake/platform/Configure.cmake", "cmake/platform/Runtime.cmake",
+                     "os/freertos/CMakeLists.txt"),
+                    CMAKE_TESTS + IMAGE_CONSUMERS),
+    **dict.fromkeys(("tools/measurement/build_profile.py", "tools/measurement/artifacts.py"),
+                    IMAGE_CONSUMERS),
     **dict.fromkeys(SCOPE_POLICY, POLICY_TESTS),
     **dict.fromkeys(("tools/nexus_tooling/__init__.py",
                      "tools/nexus_tooling/vendor_source.py",
@@ -92,6 +106,7 @@ COMMIT_ALIASES = {
     "docs/development/coding-standards.md": (
         "scripts/ci/test_comment_style.py", "scripts/ci/test_cmake_format.py"),
     "tools/dev/dev.py": ("tools/testing/execution/test_dev.py",
+                         "tools/testing/execution/test_installed_tooling.py",
                          "tools/testing/execution/test_dev_efficiency.py",
                          "tools/testing/build/test_build_workflow.py"),
     "tools/dev/presets.py": ("tools/testing/build/test_build_workflow.py",
@@ -105,8 +120,8 @@ COMMIT_ALIASES = {
     "tools/dev/timings.py": ("tools/testing/execution/test_dev_timings.py",),
     "tools/dev/projects.py": ("tools/testing/sdk/test_dev_projects.py",),
     **dict.fromkeys(("tools/measurement/resources.py", "tools/measurement/build_resources.py"),
-                    FIRMWARE_RESOURCE_TESTS),
-    "tools/measurement/elf.py": FIRMWARE_RESOURCE_TESTS + ("tests/integration/resources/test_image_artifacts.py",),
+                    IMAGE_CONSUMERS),
+    "tools/measurement/elf.py": IMAGE_CONSUMERS + ("tests/integration/resources/test_image_artifacts.py",),
     "tools/testing/arm_links.py": ("tools/testing/execution/test_affected_arm_links.py",
                                   "tools/testing/execution/test_tdd_gate.py"),
     "scripts/ci/assembly_chunks.py": ASSEMBLY_TESTS,
@@ -276,6 +291,12 @@ def commit_tool_plan(names):
         # The isolated CTest fixture imports provenance without a configurator.
         if name == "tools/dev/provenance.py" and not add(("scripts/ci/test_platform_ci.py",)):
             plan["ci"] = None
+        # Keep the full host fallback for shared evidence code. Firmware
+        # consumers exercise the same checks against real ELF and SDK bytes.
+        if name in {"tools/evidence/identity.py", "tools/evidence/common.py",
+                    "tools/dev/process.py", "tools/dev/provenance.py"}:
+            if not add(IMAGE_CONSUMERS):
+                fallback(name, IMAGE_CONSUMERS)
         files = COMMIT_ALIASES.get(name)
         if files is None and name.startswith("tests/behavior/"):
             continue

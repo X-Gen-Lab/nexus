@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: c20353979bbcb26172ceeefdacf9725f2c67de4bded9f01488da09b6db0d3897\n"
+"X-Nexus-Source-SHA256: 91a0aa48012e329695d3888713f70746f9f5a6f04719d2a465471d12c80d72b8\n"
 
 #: ../../../../../../docs/guides/use-source-sdk.md:8
 msgid "使用 Source SDK 与升级工程"
@@ -91,6 +91,18 @@ msgstr ""
 "reports, or ARM images, vectors and resource reports. Successful "
 "configuration and linking do not establish execution on an MCU. After "
 "consumption, verify the complete prefix again."
+
+#: ../../../../../../../docs/guides/use-source-sdk.md:70
+msgid "应用完成 CMake 配置后，可在同一目录使用安装版工具。以下命令要求上例已生成 Native 测试图。工具核对 SDK 及构建目录，生成本次测试报告。遇到版本或路径不符时，核对包并重新选择空构建目录。"
+msgstr "After configuring the application with CMake, use the installed tools from the same directory. The following commands require the Native test graph generated above. The tools check the SDK and build directory and produce a report for this test run. If a version or path differs, check the package and select an empty build directory."
+
+#: ../../../../../../../docs/guides/use-source-sdk.md:77
+msgid "对已配置的 ARM 工程，用 `--target` 指定镜像。下面假定应用在顶层声明了 `app`，构建目录为 `build/sdk-arm`。保留构建时的 Ninja、Arm GNU 工具与输入，详见[构建合同](../reference/contracts/build-system.md)。核验失败时，该镜像不能用于交付。"
+msgstr "For a configured ARM project, specify the image with `--target`. This example assumes the application declared `app` at the top level and uses `build/sdk-arm` as its build directory. Keep the original Ninja and Arm GNU tools and build inputs. See the [build contract](../reference/contracts/build-system.md). An image that fails verification cannot be delivered."
+
+#: ../../../../../../../docs/guides/use-source-sdk.md:84
+msgid "比较两份装配时，用 `nx explain impact`，同时提供 `--sdk-prefix`、`--assembly` 和 `--against`。比较结果只说明两份输入的决策变化，完整工程验证另行执行。"
+msgstr "To compare assemblies, run `nx explain impact` with `--sdk-prefix`, `--assembly` and `--against`. The comparison covers the decision changes between these two inputs. Run full engineering verification separately."
 
 #: ../../../../../../docs/guides/use-source-sdk.md:51
 msgid "升级已有工程"

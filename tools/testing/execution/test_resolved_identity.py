@@ -28,6 +28,35 @@ class ResolvedIdentityTests(unittest.TestCase):
     def write(self, value):
         self.path.write_text(json.dumps(value))
 
+    def test_image_digest_is_derived_and_only_limits_are_audit_inputs(self):
+        image = self.selected["image_sha256"]
+        self.assertRegex(image, r"^[0-9a-f]{64}$")
+        self.assertNotEqual(image, self.selected["configuration_sha256"])
+        header = (self.path.parent / "nexus_config.h").read_text()
+        self.assertIn(f'#define NEXUS_IMAGE_SHA256 "{image}"', header)
+        self.assertNotIn(self.selected["configuration_sha256"], header)
+        for value in (None, self.selected["configuration_sha256"], "0" * 64):
+            with self.subTest(value=value):
+                self.write({**self.selected, "image_sha256": value})
+                with self.assertRaises(EvidenceError):
+                    resolved_identity(self.path)
+        self.write({k: v for k, v in self.selected.items() if k != "image_sha256"})
+        with self.assertRaises(EvidenceError):
+            resolved_identity(self.path)
+        original = self.assembly.read_text()
+        for key, number, stable in (("flash_load_limit_bytes", 61440, True),
+                                    ("static_ram_limit_bytes", 28672, True),
+                                    ("libc_heap_bytes", 64, False),
+                                    ("main_stack_bytes", 3072, False)):
+            with self.subTest(key=key):
+                lines = [f"{key} = {number}" if line.startswith(key + " =") else line
+                         for line in original.splitlines()]
+                self.assembly.write_text("\n".join(lines) + "\n")
+                ir = configure.resolve_ir(self.assembly)
+                self.assertNotEqual(self.selected["configuration_sha256"],
+                                    ir.configuration_sha256)
+                self.assertEqual(ir.image_sha256 == image, stable)
+
     def test_selected_file_preserves_full_configuration_and_file_identity(self):
         selected, artifact = resolved_identity(self.path)
         self.assertEqual(selected, self.selected)

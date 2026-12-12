@@ -114,6 +114,18 @@ SDK manifest 的 `source_exports.members` 保存从选中包导出范围与精�
 也不证明可同时重写所有声明的来源可信。安装验证要求成员齐全、逐文件摘要匹配、
 供应商锁一致，并检查完整 prefix 的移动与消费边界。
 
+供应商来源由 `tools/maintenance/source_catalogue.py` 关联到已审查的锁和许可证。
+`tools/nexus_tooling/packages/suppliers.py` 按所选依赖投影同一份导出集合，供准备和
+安装验证使用。CMSIS Core 与 FreeRTOS 的锁分别位于
+`dependencies/cmsis-core.lock.json` 和 `dependencies/freertos.lock.json`。
+它们绑定对应 gitlink 的提交、树和逐文件内容。FreeRTOS 保留受维护的内建端口，
+嵌套获取的来源审查仍由独立的 transport 锁负责。器件头与启动文件来自所选家族的
+器件目录。扩展已审查的供应商范围时，同步审查锁、来源目录记录和实际消费者。
+
+每次验证重新读取清单和全部来源，并复核文件及目录身份。一次调用中的锁投影
+只用于本次选定的来源，不能作为可变前缀的后续校验证据。搬迁需在两次调用之间
+移动整个前缀，消费期间由调用者保持输入稳定。
+
 ## 完整安装消费者验证
 
 发行自动化验证已有可发布 prefix，不使用开发 opt-in：

@@ -7,7 +7,8 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
 
 from tools.configure import dependencies, sdk
 from tools.evidence.common import EvidenceError, digest, file_identity, load_json
@@ -44,12 +45,14 @@ def check_generator(path):
 def bind(path, *, allow_reference):
     """Replay authoring once, before embedding the digest in the Ninja command."""
     before = fingerprint(path, allow_reference)
-    selected, _ = resolved_identity(path, allow_reference=allow_reference)
+    with dependencies.observe_domains() as domains:
+        selected, _ = resolved_identity(path, allow_reference=allow_reference)
     paths = check_generator(path)
     # A rewritten generator receipt cannot remove or redirect private sources.
     owned, _ = dependencies.snapshot(mode="platform", family=selected["soc_family"],
         sdk=sdk.installed(ROOT), test_support=selected["soc_family"] == "native",
-        backend=selected["backend"], source_dependencies=selected["source_dependencies"])
+        backend=selected["backend"], source_dependencies=selected["source_dependencies"],
+        domains=domains)
     declared = {item["file"]["path"] for item in resolved_input_files(path, selected)}
     if (any(paths.get(label) != origin for label, origin in owned.items()) or
             any(not label.startswith("soc-package/") or paths[label] not in declared
@@ -89,9 +92,10 @@ def main(argv):
         except (EvidenceError, OSError, KeyError, TypeError) as error:
             parser.exit(1, str(error) + "\n")
         return 0
-    if not argv:
-        raise SystemExit("Supply the configured firmware projection digest or --bind")
-    return resources.main(argv[1:], read_inputs=partial(from_graph, expected=argv[0]))
+    if len(argv) < 2 or argv[0] != "--graph":
+        raise SystemExit("Supply the configured firmware graph or --bind")
+    expected = Path(argv[1]).read_text(encoding="ascii").strip()
+    return resources.main(argv[2:], read_inputs=partial(from_graph, expected=expected))
 
 
 if __name__ == "__main__":

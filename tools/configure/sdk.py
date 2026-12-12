@@ -17,11 +17,27 @@ def verify(root, *, snapshots=None):
     """Return a completely verified manifest; never cache a byte proof."""
     if not installed(root):
         return None
-    if snapshots is not None:
-        from tools.configure.metadata import snapshot
-        manifest = Path(root) / MANIFEST
-        snapshots[manifest] = snapshot(manifest)[0]
-    return verify_sdk_package(Path(root))
+    root = Path(root)
+    if snapshots is None:
+        return verify_sdk_package(root)
+
+    # Publish only an input observed unchanged across this verification.
+    from tools.configure.metadata import snapshot
+    manifest = root / MANIFEST
+
+    def stamp():
+        info = manifest.stat()
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_size,
+                info.st_mtime_ns, info.st_ctime_ns)
+
+    before = stamp()
+    data, _ = snapshot(manifest)
+    identity = verify_sdk_package(root)
+    current, _ = snapshot(manifest)
+    if data != current or before != stamp():
+        raise ValueError("Source SDK manifest changed during verification")
+    snapshots[manifest] = data
+    return identity
 
 
 @lru_cache(maxsize=1)

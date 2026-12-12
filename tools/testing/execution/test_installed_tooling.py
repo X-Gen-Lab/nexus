@@ -47,6 +47,7 @@ def wheel(directory):
                         "tools/configure/*.schema.json", "dependencies/platform-compatibility.json",
                         "tools/configure/**/*.py", "tools/nexus_tooling/**/*.py",
                         "tools/evidence/*.py", "tools/maintenance/*.py",
+                        "tools/dev/*.py", "tools/measurement/*.py", "scripts/validation/junit.py",
                         "cmake/package/package_source_sdk.py"):
             for item in ROOT.glob(pattern):
                 relative = item.relative_to(ROOT)
@@ -120,9 +121,161 @@ class InstalledToolingTests(unittest.TestCase):
         self.assertFalse(any(self.sdk.rglob("*.pyc")))
         self.assertEqual(json.loads(self.invoke("sdk", "verify", *self.fixture).stdout), summary)
 
+    def test_prepare_and_export_select_an_explicit_checkout_only(self):
+        report = self.directory / "prepare.json"
+        # Hook snapshots and development checkouts can have pending edits.
+        # Preparation requires committed gitlinks even in offline mode.
+        dirty = run(["git", "status", "--porcelain", "--ignore-submodules=all",
+                     "--untracked-files=all"], ROOT).stdout
+        prepared = self.invoke("prepare", "--checkout", ROOT, "--assembly", self.assembly,
+                               "--report", report, status=1 if dirty else 0)
+        if dirty:
+            self.assertIn("uncommitted", prepared.stderr)
+            self.assertFalse(report.exists())
+        else:
+            selected = json.loads(report.read_bytes())
+            self.assertEqual(selected["scope"], "assembly")
+            self.assertEqual(selected["family"], "stm32f4")
+            self.assertFalse(selected["network_authorized"])
+        export = self.directory / "selected SDK"
+        result = self.invoke("sdk", "export", "--checkout", ROOT, "--output", export,
+                             "--development-fixture")
+        self.assertFalse(json.loads(result.stdout)["publishable"])
+        self.invoke("sdk", "verify", "--sdk-prefix", export, "--allow-development-fixture")
+        self.invoke("prepare", "--checkout", self.sdk, "--assembly", self.assembly, status=1)
+        self.invoke("prepare", "--checkout", ROOT, "--assembly", self.assembly,
+                    "--allow-net", status=2)
+
+    def test_external_elf_build_inspection_and_ctest_use_the_selected_sdk(self):
+        self.assertIn("Verified source SDK", self.invoke("doctor", *self.fixture).stdout)
+        project = self.directory / "consumer"
+        project.mkdir()
+        assembly = project / "app.toml"
+        shutil.copyfile(self.assembly, assembly)
+        (project / "main.c").write_text("int main(void) { return 0; }\n")
+        (project / "CMakeLists.txt").write_text(
+            'cmake_minimum_required(VERSION 3.31)\n'
+            'project(external LANGUAGES C ASM)\n'
+            'find_package(Nexus CONFIG REQUIRED)\n'
+            'nexus_add_platform(ASSEMBLY app.toml)\n'
+            'nexus_add_firmware(image SOURCES main.c)\n'
+            'get_target_property(bundle Nexus::Platform NEXUS_CONFIG_DIR)\n'
+            'file(WRITE "${CMAKE_BINARY_DIR}/config.txt" "${bundle}")\n'
+            'enable_testing()\n'
+            'add_test(NAME measure COMMAND "${Python3_EXECUTABLE}" -I -B\n'
+            '    "${Nexus_SOURCE_DIR}/tools/measurement/resources.py"\n'
+            '    --require-cpu --elf "$<TARGET_FILE:image>"\n'
+            '    --resolved "${bundle}/resolved.json" --budget "${bundle}/resource-budget.json"\n'
+            '    --report "${CMAKE_BINARY_DIR}/ctest-budget.json")\n')
+        build = self.directory / "external build"
+        run(["cmake", "-G", "Ninja", "-S", project, "-B", build,
+             f"-DCMAKE_PREFIX_PATH={self.sdk.parents[2]}",
+             "-DNEXUS_ALLOW_SOURCE_SDK_FIXTURE=ON",
+             f"-DCMAKE_TOOLCHAIN_FILE={self.sdk}/cmake/toolchains/arm-gcc.cmake"], self.empty)
+        args = [*self.fixture, "--build-dir", build]
+        self.invoke("build", *args, "--target", "image")
+        bundle = Path((build / "config.txt").read_text())
+        manifest = build / "bin/image.manifest.json"
+        inspect_manifest = ["inspect", "artifact", *self.fixture, "--manifest", manifest]
+        self.assertEqual(json.loads(self.invoke(*inspect_manifest).stdout),
+                         json.loads(manifest.read_bytes()))
+        self.invoke(*inspect_manifest, "--elf", build / "bin/image.elf", status=2)
+        binary = build / "bin/image.bin"
+        with replaced(binary, b"stale"):
+            self.invoke(*inspect_manifest, status=1)
+            self.invoke("build", *args, "--target", "image", status=2)
+        self.invoke("build", *args, "--target", "image")
+        report = build / "observed.json"
+        inspect = ["inspect", "artifact", *self.fixture, "--elf", build / "bin/image.elf",
+                   "--resolved", bundle / "resolved.json",
+                   "--budget", bundle / "resource-budget.json", "--report", report]
+        self.invoke(*inspect)
+        measured = json.loads(report.read_bytes())
+        self.assertEqual(measured["status"], "passed")
+        self.assertEqual(measured["physical_status"], "not_executed")
+        self.invoke("test", *args)
+        self.assertEqual(json.loads((build / "ctest-budget.json").read_bytes()), measured)
+        receipt = json.loads((build / "ctest-results.execution.json").read_bytes())
+        self.assertEqual(receipt["execution"]["passed"], 1)
+        self.assertFalse(receipt["qualification"])
+        self.assertFalse((self.sdk / "build").exists())
+        with self.subTest(rejection="wrong SDK for resource remeasurement"):
+            other = self.directory / "second SDK"
+            shutil.copytree(self.sdk.parents[2], other)
+            cross = [other if arg == self.sdk.parents[2] else arg for arg in inspect]
+            self.invoke(*cross, status=1)
+            self.assertEqual(json.loads(report.read_bytes())["status"], "failed")
+        with self.subTest(rejection="consumer cache redirected to an identical SDK"):
+            cache = build / "CMakeCache.txt"
+            metadata = cache.stat()
+            old = os.fsencode((self.sdk.parents[2] / "lib/cmake/Nexus").as_posix())
+            new = os.fsencode((other / "lib/cmake/Nexus").as_posix())
+            self.assertIn(old, cache.read_bytes())
+            redirected = [other if arg == self.sdk.parents[2] else arg for arg in args]
+            with replaced(cache, cache.read_bytes().replace(old, new)):
+                os.utime(cache, ns=(metadata.st_atime_ns, metadata.st_mtime_ns))
+                for action in ("build", "test"):
+                    with self.subTest(action=action):
+                        self.invoke(action, *redirected, status=2)
+            os.utime(cache, ns=(metadata.st_atime_ns, metadata.st_mtime_ns))
+        with self.subTest(rejection="omitted registered image"):
+            registry = build / "CMakeFiles/nexus-images.txt"
+            with replaced(registry, (str(build / "bin" / "sibling") + "\n").encode()):
+                self.invoke("build", *args, "--target", "image", status=2)
+            original = registry.read_bytes()
+            try:
+                registry.unlink()
+                with replaced(binary, b"stale"):
+                    self.invoke("build", *args, "--target", "image", status=2)
+            finally:
+                registry.write_bytes(original)
+        with replaced(build / "bin/image.elf", b"not an ELF"):
+            self.invoke(*inspect, status=1)
+            self.assertEqual(json.loads(report.read_bytes())["status"], "failed")
+            self.invoke("test", *args, status=8)
+        cache = build / "CMakeCache.txt"
+        with replaced(cache, cache.read_bytes().replace(b"Nexus_DIR:", b"Other_DIR:")):
+            self.invoke("build", *args, status=2)
+        board = self.sdk / "boards/stm32f407_qiming_v31/board.json"
+        with replaced(board, board.read_bytes() + b"\n"):
+            for command in ("build", "test"):
+                self.invoke(command, *args, status=1)
+
+    def test_explain_uses_the_same_relocated_assembly_and_dependency_graph(self):
+        args = [*self.fixture, "--assembly", self.assembly]
+        config = json.loads(self.invoke("explain", "config", *args, "--json").stdout)
+        deps = json.loads(self.invoke("explain", "dependencies", *args, "--json").stdout)
+        for key in ("board", "part", "backend", "configuration_sha256",
+                    "source_dependencies", "components", "claims", "inputs"):
+            self.assertEqual(deps[key], config[key], key)
+        self.assertEqual(deps["required_io_domains"], ["gpio"])
+        self.assertTrue(deps["source_dependencies"])
+        self.assertIn(deps["source_dependencies"][0]["path"],
+                      self.invoke("explain", "dependencies", *args).stdout)
+        self.assertIn("led0", self.invoke("explain", "config", *args).stdout)
+        other = self.directory / "tighter.toml"
+        other.write_text(self.assembly.read_text().replace("65536", "61440"))
+        delta = json.loads(self.invoke("explain", "impact", *args, "--against",
+                                        other, "--json").stdout)
+        self.assertEqual(delta["before_configuration"], config["configuration_sha256"])
+        self.assertNotEqual(delta["after_configuration"], delta["before_configuration"])
+        self.assertIn("memory_budgets.flash_load_bytes", [c["path"] for c in delta["changes"]])
+        self.invoke("explain", "impact", *args, status=2)
+        self.invoke("explain", "config", *args, "--against", other, status=2)
+        with replaced(other, b"schema = 0\n"):
+            result = self.invoke("explain", "impact", *args, "--against", other,
+                                 "--diagnostics-json", status=1)
+            self.assertIn("code", json.loads(result.stderr))
+        board = self.sdk / "boards/stm32f407_qiming_v31/board.json"
+        with replaced(board, board.read_bytes() + b"\n"):
+            for view in ("dependencies", "config"):
+                result = self.invoke("explain", view, *args, status=1)
+                self.assertIn("identity changed", result.stderr)
+
     def test_only_the_full_development_flag_admits_a_fixture(self):
         output = self.directory / "abbreviated"
         for command in (("sdk", "verify"), ("check", "--assembly", self.assembly),
+                        ("explain", "config", "--assembly", self.assembly),
                         ("configure", "--assembly", self.assembly, "--output", output)):
             for option in ("--a", "--allow", "--allow-development"):
                 with self.subTest(command=command[0], option=option):

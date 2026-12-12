@@ -206,6 +206,15 @@ def _verify_selected_projection(path: Path, resolved: dict, allow_reference: boo
     raise EvidenceError("resolved declared configuration digest mismatch")
 
 
+def verify_input_root(inputs, root: Path) -> None:
+    """An explicit SDK is the sole allowed origin of the resolved policy."""
+    from tools.configure.metadata import POLICY
+
+    paths = [Path(item["file"]["path"]) for item in inputs if item["label"] == POLICY]
+    if paths != [root.resolve(strict=True) / POLICY]:
+        raise EvidenceError("Configuration source root differs from this SDK")
+
+
 def check_identity(identity: dict, path: Path) -> None:
     if identity.get("sha256") != digest(path):
         raise EvidenceError("evidence refers to a different artifact: " + path.name)

@@ -63,6 +63,14 @@ class RuntimeAuditTests(unittest.TestCase):
         self.assertIn(str(root / 'tools/configure/kernel.py'),
                       {item['path'] for item in identities})
 
+    def test_source_manifest_binds_the_actual_abi_probe_and_toolchain_policy(self):
+        root = Path(__file__).resolve().parents[2]
+        paths = {item['path'] for item in gate.source_inputs(root)}
+        required = {str(root / name) for name in (
+            'cmake/platform/BuildProfile.cmake', 'tools/measurement/build_profile.py',
+            'tools/evidence/common.py', 'dependencies/toolchains.lock.json')}
+        self.assertFalse(required - paths, sorted(required - paths))
+
     def test_source_manifest_binds_reviewed_mpu_port_derivation(self):
         root = Path(__file__).resolve().parents[2]
         identities = gate.source_inputs(root)

@@ -2012,6 +2012,7 @@ class ConfigurationIR(Record):
     pwm_shared_owners: tuple[PwmSharedOwnerIR, ...] = ()
     runtime_power: RuntimePowerIR | None = None
     configuration_sha256: str = ""
+    image_sha256: str = ""
     schema_version: int = 1
     provider_context: "ProviderContext | None" = None
     hardware: "BoardHardwareIR | None" = None
@@ -2087,7 +2088,8 @@ class ConfigurationIR(Record):
                   if item.name not in {
                       "kernel", "memory_budget", "physical_part", "fact_references",
                       "pwm_shared_owners", "runtime_power", "clock_plan",
-                      "provider_context", "hardware", "external_memory"}}
+                      "provider_context", "hardware", "external_memory",
+                      "image_sha256"}}
         result.update(backend=self.backend, enum_abi=self.enum_abi,
                       irq=thaw(self.irq), cpu=self.cpu, part=self.part,
                       package=self.package, flash=self.flash, memory=self.memory,

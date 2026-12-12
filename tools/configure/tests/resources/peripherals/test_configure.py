@@ -229,7 +229,25 @@ class ResolverTests(unittest.TestCase):
 
     def test_memory_overlap_rejected(self):
         self.mutate(self.soc_path, lambda item: item["variants"]["NATIVE_MODEL"]["memory"].append({"id":"other","origin":536870912,"size":1,"dma":False,"linker":False}))
-        self.rejected("Overlapping")
+        with self.assertRaisesRegex(gate.ConfigurationError, "Overlapping") as caught:
+            self.resolve()
+        self.assertEqual(caught.exception.details["code"], "resource_conflict")
+        self.assertEqual(caught.exception.details["unit"], "bytes")
+        self.assertEqual([x["owner"] for x in caught.exception.details["claims"]],
+                         ["model-ram", "other"])
+
+    def test_flash_overlap_has_two_authored_claimants(self):
+        self.data["layout"] = "layout.json"
+        self.write(self.root / "layout.json", {"schema_version": 1, "regions": [
+            {"id": "app", "kind": "image", "origin": 134217728, "size": 1048576},
+            {"id": "log", "kind": "data", "origin": 134217728, "size": 1048576}]})
+        with self.assertRaisesRegex(gate.ConfigurationError, "Flash layout overlap") as caught:
+            self.resolve()
+        details = caught.exception.details
+        self.assertEqual(details["code"], "resource_conflict")
+        self.assertEqual(details["unit"], "bytes")
+        self.assertEqual([(x["owner"], x["source"]) for x in details["claims"]],
+                         [("app", "layout.json"), ("log", "layout.json")])
 
     def test_multiple_linker_domains_rejected(self):
         self.mutate(self.soc_path, lambda item: item["variants"]["NATIVE_MODEL"]["memory"].append({"id":"other","origin":268435456,"size":1024,"dma":False,"linker":True}))

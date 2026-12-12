@@ -207,6 +207,106 @@ class ArtifactBuildTests(unittest.TestCase):
             self.assertFalse((build / "bin/graph_app.elf").exists())
             generated.write_bytes(original)
             self.assertIn("ELF budget: passed", graph_build().stdout)
+            graph_elf = build / "bin/graph_app.elf"
+            graph_map = build / "bin/graph_app.map"
+            graph_bin = build / "bin/graph_app.bin"
+            images = (graph_elf, graph_map, graph_bin)
+
+            with self.subTest(change="missing manifest producer"):
+                temporary = root / "copy.elf"
+                stamp = root / "inputs"
+                receipt = root / "copy.manifest.json"
+                temporary.write_bytes(graph_elf.read_bytes())
+                receipt.write_text("{}")
+                stamp.touch()
+                os.utime(stamp, (1, 1))
+                stamp_time = stamp.stat().st_mtime_ns
+                for script in ("RecheckFirmware", "FinalizeFirmware"):
+                    with self.subTest(script=script):
+                        (root / "copy.map.pending").write_bytes(graph_map.read_bytes())
+                        result = run(cmake, f"-Dimage={temporary}", f"-Dstamp={stamp}",
+                                     f"-Dmanifest={receipt}", f"-Dmap={root}/copy.map",
+                                     f"-Dreport={root}/copy.resources.json",
+                                     f"-Dbinary={root}/copy.bin",
+                                     f"-Dobjcopy={shutil.which('arm-none-eabi-objcopy')}",
+                                     f"-Dcommand={cmake};-E;true", "-P",
+                                     str(ROOT / f"cmake/platform/{script}.cmake"),
+                                     success=script == "RecheckFirmware")
+                        if script == "RecheckFirmware":
+                            self.assertFalse(receipt.exists())
+                            self.assertGreater(stamp.stat().st_mtime_ns, stamp_time)
+                        else:
+                            self.assertIn("manifest", result.stderr)
+                            self.assertFalse(temporary.exists())
+
+            def digest(path):
+                return hashlib.sha256(path.read_bytes()).hexdigest()
+
+            def checked():
+                data = json.loads(graph_report.read_bytes())
+                self.assertEqual(data["status"], "passed")
+                self.assertEqual(data["resolved"]["sha256"], digest(generated))
+                self.assertEqual(data["elf"]["sha256"], digest(graph_elf))
+                self.assertEqual(data["budget"]["sha256"], digest(budget))
+                self.assertIn(digest(assembly), [item["file"]["sha256"]
+                              for item in data["configuration_inputs"]])
+                return json.loads(generated.read_bytes())
+
+            author = assembly.read_text()
+            before = checked()
+            initial = [(digest(path), path.stat().st_mtime_ns) for path in images]
+            for flash, ram in ((61440, 32768), (61440, 28672)):
+                with self.subTest(flash=flash, ram=ram):
+                    assembly.write_text(author.replace("65536", str(flash)).replace(
+                        "32768", str(ram)))
+                    log = graph_build().stdout
+                    self.assertIn("ELF budget: passed", log)
+                    self.assertNotIn("Building C object", log)
+                    self.assertNotIn("Linking C executable", log)
+                    after = checked()
+                    self.assertNotEqual(before["configuration_sha256"],
+                                        after["configuration_sha256"])
+                    self.assertEqual(before["image_sha256"], after["image_sha256"])
+                    self.assertEqual([(digest(path), path.stat().st_mtime_ns)
+                                      for path in images], initial)
+                    self.assertIn("no work to do", graph_build().stdout)
+                    before = after
+            with self.subTest(change="layout"):
+                assembly.write_text(author.replace("2048", "3072"))
+                self.assertIn("Linking C executable", graph_build().stdout)
+                changed_layout = checked()
+                self.assertNotEqual(before["image_sha256"], changed_layout["image_sha256"])
+            with self.subTest(change="overrun"):
+                assembly.write_text(author.replace("65536", "64"))
+                self.assertIn("ELF budget: failed", graph_build(success=False).stdout)
+                self.assertTrue(json.loads(graph_report.read_bytes())["violations"])
+                self.assertFalse(any(path.exists() for path in images))
+            assembly.write_text(author)
+            graph_build()
+            checked()
+            with self.subTest(change="invalid assembly"):
+                link = build / "CMakeFiles/graph_app.nexus-link.json"
+                link.touch()
+                assembly.write_text(author + "bad_budget_field = 2\n")
+                rejected = graph_build(success=False)
+                self.assertIn("Configuration rejected", rejected.stdout + rejected.stderr)
+                self.assertFalse(link.exists())
+                self.assertFalse(any(path.exists() for path in (*images, graph_report)))
+            assembly.write_text(author)
+            graph_build()
+            checked()
+            with self.subTest(change="link error"):
+                main = source / "main.c"
+                working = main.read_bytes()
+                main.write_text("extern int missing(void);\n"
+                                "int main(void) { return missing(); }\n")
+                rejected = graph_build(success=False)
+                main.write_bytes(working)
+                self.assertIn("missing", rejected.stdout + rejected.stderr)
+                self.assertFalse(any(path.exists() for path in (*images, graph_report)))
+            graph_build()
+            checked()
+            compile_application()
             destination = os.environ.get("NEXUS_BUILD_CONTRACT_EVIDENCE_DIR")
             if destination:
                 output = Path(destination)

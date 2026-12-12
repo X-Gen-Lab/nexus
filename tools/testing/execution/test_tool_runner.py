@@ -535,7 +535,10 @@ class ChangedDomainTests(unittest.TestCase):
                 self.assertNotIn(None, plan.values())
 
     def test_build_helpers_run_their_actual_firmware_and_workflow_contracts(self):
-        budgets = {"tests/integration/resources/test_build_artifacts.py",
+        budgets = {"tests/integration/resources/test_image_manifest.py",
+                   "tests/integration/sdk/test_build_system.py",
+                   "tests/integration/sdk/test_runtime_sdk.py",
+                   "tests/integration/resources/test_build_artifacts.py",
                    "tests/integration/resources/test_measurement_resources.py"}
         cases = {
             "tools/measurement/resources.py": ("integration", budgets),
@@ -550,8 +553,34 @@ class ChangedDomainTests(unittest.TestCase):
         for path, (domain, modules) in cases.items():
             with self.subTest(path=path):
                 expected = {domain: tuple(sorted(modules))}
-                expected["testing"] = tuple(sorted((*expected.get("testing", ()), HOST_GRAPH)))
+                testing = {*expected.get("testing", ()), HOST_GRAPH}
+                if path.startswith("tools/measurement/"):
+                    testing.add("tools/testing/execution/test_installed_tooling.py")
+                expected["testing"] = tuple(sorted(testing))
                 self.assertEqual(run_tool_tests.commit_tool_plan([path]), expected)
+
+    def test_actual_image_and_abi_changes_retain_per_consumer_checks(self):
+        for name in ("tools/measurement/build_profile.py", "tools/measurement/artifacts.py",
+                     "cmake/platform/BuildProfile.cmake", "cmake/platform/Firmware.cmake",
+                     "cmake/platform/FinalizeFirmware.cmake", "cmake/platform/RecheckFirmware.cmake",
+                     "cmake/Nexus.cmake", "cmake/platform/Configure.cmake",
+                     "tools/evidence/identity.py", "tools/evidence/common.py",
+                     "tools/dev/process.py", "tools/dev/provenance.py",
+                     "os/freertos/CMakeLists.txt"):
+            with self.subTest(path=name):
+                plan = run_tool_tests.commit_tool_plan([name])
+                expected = {"tests/integration/resources/test_image_manifest.py",
+                            "tests/integration/resources/test_build_artifacts.py",
+                            "tests/integration/resources/test_measurement_resources.py",
+                            "tests/integration/sdk/test_build_system.py",
+                            "tests/integration/sdk/test_runtime_sdk.py"}
+                self.assertIn("integration", plan)
+                if plan["integration"] is not None:
+                    self.assertTrue(expected <= set(plan["integration"]), plan)
+                self.assertIn("testing", plan)
+                if plan["testing"] is not None:
+                    self.assertIn("tools/testing/execution/test_installed_tooling.py",
+                                  plan["testing"])
 
     def test_runtime_target_changes_rebuild_external_consumers(self):
         for name in ("core/CMakeLists.txt", "os/CMakeLists.txt", "io/CMakeLists.txt",

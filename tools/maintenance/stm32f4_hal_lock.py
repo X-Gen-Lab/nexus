@@ -30,8 +30,10 @@ from tools.configure.packages import find as find_package  # noqa: E402
 
 ORIGIN = "https://github.com/STMicroelectronics/stm32f4xx-hal-driver.git"
 COMMIT = "b6f0ed3829f3829eb358a2e7417d80bba1a42db7"
+TREE = "c06437ed858db67d09135260d2f56af6261550dd"
 CMSIS_ORIGIN = "https://github.com/STMicroelectronics/cmsis_device_f4.git"
 CMSIS_COMMIT = "3c77349ce04c8af401454cc51f85ea9a50e34fc1"
+CMSIS_TREE = "26649e108263847b8755bfbd57cd2bce99afd629"
 DIRECTORY = "vendors/st/stm32f4_hal"
 CMSIS_DIRECTORY = "vendors/st/cmsis_device_f4"
 LOCK_NAME = "dependencies/stm32f4-hal.lock.json"
@@ -326,9 +328,18 @@ def begin_configure(source, lock_path, cmsis, pending, *, verify_sdk):
             pending.unlink(missing_ok=True)
         raise
     observed = json.loads(before)["files"]
+    # The lease above still checks every byte through end_configure. In a
+    # checkout the platform resolver already registers the selected Python
+    # leaves. Watching all candidates here would reconfigure unrelated images.
+    # Installed SDKs retain the whole payload as a consumption boundary.
+    manifest = source.parents[2] / ".nexus-source-sdk.json"
+    delegated = set()
+    if not manifest.exists() and not manifest.is_symlink():
+        delegated = {str(ROOT / "tools/configure" / (name + ".py"))
+                     for name in dependencies.DOMAIN_LEAVES}
     return {**result, "configure_snapshot_sha256": hashlib.sha256(data).hexdigest(),
             "configure_inputs": [name for name, identity in observed.items()
-                                 if identity is not None],
+                                 if identity is not None and name not in delegated],
             "configure_file_probes": [glob.escape(Path(name).as_posix())
                                       for name, identity in observed.items()
                                       if identity is None]}

@@ -23,6 +23,7 @@ def resolved_projection(result):
     projection = result.projection()
     projection.update(
         schema_version=RESOLVED_SCHEMA_VERSION,
+        image_sha256=result.image_sha256,
         board_bindings=bindings,
         routes={name: result.routes[name] for name in sorted(routes)})
     context = result.provider_context
@@ -75,7 +76,7 @@ def emit_bundle(result, output):
     profile, policy = result.cpu_profile, result.kernel
     header = ["/* Generated from the sole resolved configuration. */",
               "#ifndef NEXUS_CONFIG_H", "#define NEXUS_CONFIG_H",
-              f'#define NEXUS_CONFIG_SHA256 "{result.configuration_sha256}"',
+              f'#define NEXUS_IMAGE_SHA256 "{result.image_sha256}"',
               f'#define NEXUS_EXACT_PART "{result.part}"',
               f'#define NEXUS_CORE_HZ {result.clock["core_hz"]}u',
               f'#define NEXUS_CLOCK_INPUT_HZ {result.clock["input_hz"]}u',

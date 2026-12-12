@@ -25,6 +25,12 @@ def inputs():
     common = {name for scope in ("platform", "runtime")
               for name in dependencies.source_names(scope, None, sdk=True)
               if name.endswith(".py")}
+    common.update({"tools/dev/dev.py", "tools/dev/build_lock.py", "tools/dev/process.py",
+                   "tools/dev/presets.py", "tools/dev/provenance.py", "scripts/validation/junit.py",
+                   "tools/measurement/resources.py", "tools/measurement/elf.py",
+                   "tools/measurement/artifacts.py", "tools/measurement/build_profile.py",
+                   "tools/measurement/build_resources.py",
+                   "tools/evidence/common.py", "tools/evidence/identity.py"})
     paired = {"tools/maintenance/" + item.paired_driver_checker + ".py"
               for item in ALL_DEPENDENCIES if item.paired_driver_checker}
     return common | {metadata.POLICY, *SCHEMAS}, paired

@@ -8,10 +8,13 @@ requires its own reviewed arithmetic contract.
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from tools.configure.dependencies import policy_digest
 from tools.configure import clocks, usb_otg
 from tools.configure.generation.calls import Symbol
 from tools.configure.providers.common import fail, integer
 from tools.configure.records import freeze
+
+POLICY_SHA256 = policy_digest()
 
 
 _PARAMETERS = frozenset(("source", "input_hz", "pll_m", "pll_n", "pll_p", "pll_q",

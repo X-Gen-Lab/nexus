@@ -28,12 +28,12 @@ from tools.configure import cpu as cpu_profiles
 from tools.configure import bundle, dependencies, sdk, enhanced_endpoints, packages
 from tools.configure import integration_package, adc, dac, device_view
 from tools.configure.ir import (
-    CanDomainIR, CanFilterIR, ClockPlanIR, ConfigurationIR, ControllerIR,
+    CanDomainIR, CanFilterIR, ConfigurationIR, ControllerIR,
     CpuProfileIR, KernelProfileIR, ThreadXKernelProfileIR,
     EndpointIR, FactoryOptions, FlashRegionIR, MemoryBudgetIR, PhysicalPartIR, PwmSharedOwnerIR,
     RuntimePowerIR, VendorDeviceIR, freeze, thaw)
 from tools.configure import resource_graph, trigger_graph, dma_topology, board_hardware, gpio_electrical
-from tools.configure import device_graph, component_catalog, validation
+from tools.configure import device_graph, component_catalog, pipeline, validation
 from tools.configure.contracts import (
     COMPONENTS, CONTROLLER_CONTRACTS, CONTROLLER_KINDS,
     CONTROLLER_SELECTION_FIELDS,
@@ -44,7 +44,6 @@ from tools.configure import (
     metadata,
     can,
     usb_device,
-    usb_pma,
     ethernet,
     timer_advanced,
     secondary_controllers,
@@ -188,6 +187,10 @@ def load(path, snapshots=None):
     contents = path.read_bytes()
     if snapshots is not None:
         _capture(snapshots, path, contents)
+    return _decode(path, contents)
+
+
+def _decode(path, contents):
     try:
         return json.loads(contents.decode("utf-8"), object_pairs_hook=pairs,
                           parse_constant=lambda value: fail(f"Invalid number {value}"))
@@ -197,24 +200,20 @@ def load(path, snapshots=None):
                                  **{**details, "source": str(path)}) from error
 
 
-class _SnapshotReader:
-    """One decoded-fact reader with access to the exact bytes it consumed."""
-
-    def __init__(self, snapshots):
-        self.snapshots = snapshots
+class _SnapshotReader(packages.FactReader):
+    """One strict JSON decoder and one byte snapshot per resolution."""
 
     def __call__(self, path):
-        return load(path, self.snapshots)
+        if path.is_symlink() or not path.is_file():
+            fail(f"Input must be a regular file: {path}")
+        return super().__call__(path)
+
+    def _decode(self, path, raw):
+        return _decode(path, raw)
 
     def capture(self, path, contents):
         """Retain exact bytes checked by the selected source verifier."""
         _capture(self.snapshots, path, contents)
-
-    def snapshot_bytes(self, path):
-        if path not in self.snapshots:
-            self.snapshots[path] = path.read_bytes()
-        return self.snapshots[path]
-
 
 
 def address_range(origin, size, context):
@@ -274,7 +273,10 @@ def _validate_physical_variant(value, provider, policy=None):
         obj(region, {"id", "origin", "size", "linker"},
             {"dma", "dma_engines"}, "memory")
     unique([region["id"] for region in memory], "memory IDs")
-    ranges = [(flash["origin"], flash["origin"] + flash["size"], "Flash")]
+    ranges = []
+    resource_graph.reserve_bytes(
+        ranges, "memory", "Flash", "flash.origin",
+        (flash["origin"], flash["origin"] + flash["size"]), "Overlapping physical memory domain:")
     for region in memory:
         identity(region["id"], "memory id")
         physical_facts.memory_access(region,
@@ -282,9 +284,9 @@ def _validate_physical_variant(value, provider, policy=None):
         if type(region["linker"]) is not bool:
             fail("Memory linker facts must be boolean")
         start, end = address_range(region["origin"], region["size"], region["id"])
-        if any(start < old_end and old_start < end for old_start, old_end, _ in ranges):
-            fail(f"Overlapping physical memory domain: {region['id']}")
-        ranges.append((start, end, region["id"]))
+        resource_graph.reserve_bytes(
+            ranges, "memory", region["id"], "memory." + region["id"] + ".origin",
+            (start, end), f"Overlapping physical memory domain: {region['id']}")
     if sum(region["linker"] for region in memory) != 1:
         fail("Exactly one maintained default RAM linker domain is required")
     if policy is not None:
@@ -804,9 +806,8 @@ def _resolve_flash_layout(layout_name, assembly_directory, physical_flash, read,
             if not all(memory_regions.flash_erase_boundary(physical_flash, value)
                        for value in (start, end)):
                 fail("Flash region is not on exact erase boundaries")
-            if any(start < b and a < end for a, b in spans):
-                fail("Flash layout overlap")
-            spans.append((start, end))
+            resource_graph.reserve_bytes(spans, "flash", region["id"], layout_name,
+                                         (start, end), "Flash layout overlap")
             if region["kind"] not in {"image", "data"}:
                 fail("Unknown Flash region kind")
             if region["kind"] == "image":
@@ -1206,6 +1207,94 @@ def _resolve_execution(assembly, facts):
                                 freeze(clock_plan), optimization)
 
 
+@dataclass(frozen=True)
+class _AssemblyPlan:
+    """Join of the admitted branches. No reader or mutable builder escapes."""
+    intent: pipeline.IntentPlan
+    facts: _FactResolution
+    execution: _ExecutionResolution
+    memory: _MemoryResolution
+    graph: device_graph.DeviceGraphResolution
+    target: pipeline.TargetPlan
+    layout: _FlashLayoutResolution
+    sources: _SourceResolution
+    inputs: tuple[Mapping, ...]
+    author_label: str
+    components: tuple[str, ...]
+
+
+def _resolve_intent(assembly_path, root, read, test_support) -> pipeline.IntentPlan:
+    policy_path = contained_file(root, metadata.POLICY)
+    catalogue_path = contained_file(root, component_catalog.CATALOG)
+    component_entries = component_catalog.parse(read(catalogue_path))
+    platform_metadata = metadata.policy_contract(
+        read(policy_path), expected_factory_epoch=factory.FACTORY_ABI_EPOCH)
+    assembly = load_assembly(assembly_path, root, read.snapshots,
+                             test_support=test_support)
+    factory_options = obj(thaw(assembly.factory) if assembly.factory is not None else {}, (),
+                          {"capabilities"}, "factory policy")
+    if ("capabilities" in factory_options and
+            type(factory_options["capabilities"]) is not bool):
+        fail("Factory capabilities must be boolean")
+    return pipeline.IntentPlan(
+        assembly_path, assembly, FactoryOptions(factory_options.get("capabilities", False)),
+        freeze(platform_metadata), component_entries, (assembly_path, policy_path, catalogue_path))
+
+
+def _resolve_graph(root, intent, facts, execution, memory, read):
+    return device_graph.resolve(
+        intent.assembly, root=root, soc=facts.soc, board=facts.board, routes=facts.routes,
+        bindings=facts.bindings, provider=facts.provider, clock=execution.clock,
+        clock_plan=execution.clock_plan, kernel_profile=execution.kernel,
+        irq_profile=execution.cpu.irq, memory=memory, read=read,
+        snapshots=read.snapshots, board_conditions=facts.hardware,
+        binding_policy=facts.provider_context.binding_policy)
+
+
+def _resolve_layout(root, intent, facts, selected_memory, selected_graph, read):
+    assembly, assembly_path = intent.assembly, intent.path
+    board, provider, part, variant = facts.board, facts.provider, facts.part, facts.variant
+    alignment, vector = (memory_regions.offset_image_contract(provider, part)
+                         if not facts.provider_context.external else (None, None))
+    selected_layout = _resolve_flash_layout(
+        assembly.layout, assembly_path.parent, variant["flash"], read,
+        offset_alignment=alignment, vector_symbol=vector,
+        memory_budget=selected_memory.budget)
+    fixed_scope = getattr(provider, "validate_fixed_clock_scope", None)
+    if fixed_scope is not None:
+        fixed_scope(assembly, board["id"], part, selected_graph.controllers,
+                    selected_layout.layout, variant["flash"]["origin"], selected_memory.budget,
+                    package=assembly_path.parent / assembly.board_package, root=root)
+    return selected_layout
+
+
+def _seal_inputs(root, intent, facts, graph, layout, sources, read, input_paths):
+    paths = [*intent.inputs, *facts.inputs, *graph.inputs, *sources.inputs]
+    if layout.input_path is not None:
+        paths.append(layout.input_path)
+    return freeze(bind_input_identities(paths, root, read.snapshots, input_paths,
+                                        facts.provider_context))
+
+
+def _seal_configuration(resolved, author_label):
+    """Keep the full evidence digest and derive the link contract from the same IR."""
+    def digest(value):
+        return hashlib.sha256(json.dumps(
+            value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    projection = resolved.to_dict()
+    del projection["configuration_sha256"]
+    full = digest(projection)
+    # The author file mixes placement, device selection and audit thresholds.
+    # Its resolved semantics and path stay in the image, its exact bytes in full.
+    author = next(row for row in projection["inputs"] if row["path"] == author_label)
+    del author["sha256"]
+    for limit in ("static_ram_bytes", "flash_load_bytes", "regions"):
+        projection["memory_budgets"].pop(limit, None)
+    image = digest({"image_contract": 1, "configuration": projection})
+    return replace(resolved, configuration_sha256=full, image_sha256=image)
+
+
 def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
              allow_legacy_provider=True):
     """Validate all input facts before producing the sole resolved decision."""
@@ -1221,147 +1310,68 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
         fail("Assembly must not be a symlink")
     read = _SnapshotReader(snapshots)
     assembly_path = assembly_path.resolve()
-    policy_path = contained_file(root, metadata.POLICY)
-    catalogue_path = contained_file(root, component_catalog.CATALOG)
-    component_entries = component_catalog.parse(read(catalogue_path))
-    platform_metadata = metadata.policy_contract(
-        read(policy_path), expected_factory_epoch=factory.FACTORY_ABI_EPOCH)
-    assembly = load_assembly(assembly_path, root, snapshots,
-                             test_support=test_support)
-    factory_options = obj(thaw(assembly.factory) if assembly.factory is not None else {}, (),
-                          {"capabilities"}, "factory policy")
-    if ("capabilities" in factory_options and
-            type(factory_options["capabilities"]) is not bool):
-        fail("Factory capabilities must be boolean")
-    facts = _resolve_facts(assembly, root=root,
-                           assembly_directory=assembly_path.parent, read=read,
-                           test_support=test_support, snapshots=snapshots,
+    intent = _resolve_intent(assembly_path, root, read, test_support)
+    assembly = intent.assembly
+    facts = _resolve_facts(assembly, root=root, assembly_directory=intent.path.parent,
+                           read=read, test_support=test_support, snapshots=snapshots,
                            allow_legacy_provider=allow_legacy_provider)
-    board, soc, routes = facts.board, facts.soc, facts.routes
-    family, part, provider = facts.family, facts.part, facts.provider
-    variant, references = facts.variant, facts.references
-    backend = assembly.backend
     execution = _resolve_execution(assembly, facts)
-    cpu_profile, kernel_profile = execution.cpu, execution.kernel
-    clock, clock_plan = execution.clock, execution.clock_plan
-    irq_profile = cpu_profile.irq
-    selected_memory = _resolve_memory(assembly, variant, provider, part)
-    bindings = facts.bindings
-    selected_graph = device_graph.resolve(
-        assembly, root=root, soc=soc, board=board, routes=routes,
-        bindings=bindings, provider=provider, clock=clock, clock_plan=clock_plan,
-        kernel_profile=kernel_profile, irq_profile=irq_profile,
-        memory=selected_memory, read=read,
-        snapshots=snapshots, board_conditions=facts.hardware,
-        binding_policy=facts.provider_context.binding_policy)
-    validate_kernel = getattr(provider, "validate_kernel_assembly", None)
-    if validate_kernel is not None:
-        validate_kernel(assembly, board, cpu_profile, kernel_profile, clock["core_hz"],
-                        selected_graph.controllers, root, assembly_path)
-    hardware_scope = getattr(provider, "validate_hardware_assembly", None)
-    if hardware_scope is not None:
-        hardware_scope(assembly, board, selected_graph.controllers, root, assembly_path)
-    selection_policy = getattr(provider, "SELECTION", None)
-    if selection_policy is not None:
-        selection_policy.validate_assembly_context(
-            backend=backend, clock_profile=assembly.clock_profile,
-            power=assembly.power, controllers=selected_graph.controllers)
-    if references is not None:
-        review = fact_references.select_review(references, variant["device"])
-        profile = fact_references.admit_selection(
-            review, selected_graph.controllers, backend, profiles=provider.REFERENCE_PROFILES)
-        documents = references["documents"]
-        if profile is None:
-            names = (review["manual"],)
-            review_label = review["status"]
-        else:
-            names = (review["manual"], review["document"])
-            review_label = review["software_audit"]["profile"]
-        provenance = "; ".join(
-            documents[name]["document_id"] + " Rev" + documents[name]["revision"]
-            for name in names)
-        clock_plan = {**clock_plan,
-            "reviewed_revision_ids": profile.reviewed_revision_ids if profile else (),
-            "provenance": provenance + "; selected software review " + review_label}
-    consumer_clocks = getattr(provider, "validate_clock_consumers", None)
-    if consumer_clocks is not None:
-        consumer_clocks(clock_plan, selected_graph.controllers)
-    external_memory_policy = getattr(provider, "EXTERNAL_MEMORY", None)
-    external_memory = (external_memory_policy.resolve(
-        selected_memory.budget, selected_graph.devices,
-        assembly=assembly, variant=variant)
-        if external_memory_policy is not None else ())
-    inputs = [assembly_path, *facts.inputs, policy_path, catalogue_path]
-    inputs.extend(selected_graph.inputs)
-    alignment, vector = (memory_regions.offset_image_contract(provider, part)
-                         if not facts.provider_context.external else (None, None))
-    selected_layout = _resolve_flash_layout(
-        assembly.layout, assembly_path.parent, variant["flash"], read,
-        offset_alignment=alignment, vector_symbol=vector,
-        memory_budget=selected_memory.budget)
-    fixed_scope = getattr(provider, "validate_fixed_clock_scope", None)
-    if fixed_scope is not None:
-        fixed_scope(assembly, board["id"], part, selected_graph.controllers,
-                    selected_layout.layout, variant["flash"]["origin"], selected_memory.budget,
-                    package=assembly_path.parent / assembly.board_package, root=root)
-    if selected_layout.input_path is not None:
-        inputs.append(selected_layout.input_path)
-    selected_sources = _resolve_source_dependencies(
-        soc, provider, family, root, backend, read, source_dependency,
-        context=facts.provider_context)
-    inputs.extend(selected_sources.inputs)
-    records = bind_input_identities(inputs, root, snapshots, input_paths,
-                                    facts.provider_context)
-    components = resolve_components(assembly, choices=component_entries)
-    if ({"st-usb-device", "st-usb-host"}.intersection(components) and
-            facts.provider_context.descriptor.vendor == "gigadevice"):
-        fail("ST USB middleware SLA0044 section 4 excludes execution on a GD32 target")
-    if ("st-usb-device" not in components and any(
-            item.mode == usb_pma.NOTIFY for item in selected_graph.controllers)):
-        fail("USB PMA notification requires the ST USB Device component")
+    memory = _resolve_memory(assembly, facts.variant, facts.provider, facts.part)
+    graph = _resolve_graph(root, intent, facts, execution, memory, read)
+    target = pipeline.admit_target(root, intent, facts, execution, memory, graph)
+    layout = _resolve_layout(root, intent, facts, memory, graph, read)
+    sources = _resolve_source_dependencies(
+        facts.soc, facts.provider, facts.family, root, assembly.backend,
+        read, source_dependency, context=facts.provider_context)
+    navigation = {} if input_paths is None else input_paths
+    inputs = _seal_inputs(root, intent, facts, graph, layout, sources, read, navigation)
+    author = next(row["path"] for row in inputs if navigation[row["path"]] == str(intent.path))
+    components = pipeline.admit_components(
+        resolve_components(assembly, choices=intent.component_entries), facts, graph)
+    return _freeze_assembly(_AssemblyPlan(
+        intent, facts, execution, memory, graph, target, layout, sources, inputs, author, components))
+
+
+def _freeze_assembly(plan: _AssemblyPlan) -> ConfigurationIR:
+    """Create the single IR after the final admission step, before emission."""
+    assembly, facts, graph = plan.intent.assembly, plan.facts, plan.graph
+    board, variant = facts.board, facts.variant
     resolved = ConfigurationIR(
-        board=board["id"], soc_family=family,
-        cpu_profile=cpu_profile, kernel=kernel_profile,
-        controllers=selected_graph.controllers, devices=selected_graph.devices,
-        memory_budget=selected_memory.budget,
-        factory=FactoryOptions(factory_options.get("capabilities", False)),
-        can_domain=selected_graph.can_domain,
-        resource_plan=selected_graph.resources, trigger_plan=selected_graph.triggers,
-        dma_topology=selected_graph.dma,
-        clock_plan=(ClockPlanIR.from_validated(clock_plan)
-                    if clock_plan is not None else None),
-        physical_part=PhysicalPartIR(part, variant["package"],
-            freeze(variant["flash"]), selected_memory.regions,
+        board=board["id"], soc_family=facts.family,
+        cpu_profile=plan.execution.cpu, kernel=plan.execution.kernel,
+        controllers=graph.controllers, devices=graph.devices,
+        memory_budget=plan.memory.budget,
+        factory=plan.intent.factory,
+        can_domain=graph.can_domain,
+        resource_plan=graph.resources, trigger_plan=graph.triggers,
+        dma_topology=graph.dma,
+        clock_plan=plan.target.clock_plan,
+        physical_part=PhysicalPartIR(facts.part, variant["package"],
+            freeze(variant["flash"]), plan.memory.regions,
             facts.device.vendor_device, freeze(variant.get("capabilities", {}))),
-        clock=freeze(clock), clock_profile=assembly.clock_profile,
-        layout=selected_layout.layout, board_bindings=freeze(bindings),
-        routes=freeze(routes), platform_metadata=freeze(platform_metadata),
-        inputs=freeze(records), source_dependencies=selected_sources.dependencies,
-        components=tuple(components),
-        can_controllers=(can.domain_topology(soc)[0]
-                         if selected_graph.can_domain is not None else ()),
-        optimization=execution.optimization,
+        clock=plan.execution.clock, clock_profile=assembly.clock_profile,
+        layout=plan.layout.layout, board_bindings=facts.bindings,
+        routes=facts.routes, platform_metadata=plan.intent.platform_metadata,
+        inputs=plan.inputs, source_dependencies=plan.sources.dependencies,
+        components=plan.components,
+        can_controllers=(can.domain_topology(facts.soc)[0]
+                         if graph.can_domain is not None else ()),
+        optimization=plan.execution.optimization,
         physical_pcb_revision=board["physical_pcb_revision"],
         limitations=tuple(board["unknowns"]) + ("Physical qualification not executed",),
         physical_qualified=False,
-        fact_references=freeze(references),
-        pwm_shared_owners=selected_graph.pwm_shared_owners,
+        fact_references=facts.references,
+        pwm_shared_owners=graph.pwm_shared_owners,
         provider_context=facts.provider_context,
-        hardware=facts.hardware, external_memory=external_memory,
-        power_stage_domains=selected_graph.power_stage_domains)
+        hardware=facts.hardware, external_memory=plan.target.external_memory,
+        power_stage_domains=graph.power_stage_domains)
     resolved = resolved.with_integrations()
     if assembly.power is not None:
         from tools.configure import runtime_power
         runtime = runtime_power.resolve(thaw(assembly.power), resolved)
         resolved = replace(resolved, runtime_power=RuntimePowerIR(
             runtime.mode, tuple(runtime.controllers)))
-    projection = resolved.to_dict()
-    del projection["configuration_sha256"]
-    digest = hashlib.sha256(json.dumps(
-        projection, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    return replace(resolved, configuration_sha256=digest)
-
-
+    return _seal_configuration(resolved, plan.author_label)
 
 
 normalize_resource = resource_graph.normalize_resource
@@ -1412,18 +1422,11 @@ def protected_inputs(assembly, root, *, test_support=False):
         except ConfigurationError:
             return paths
     if isinstance(package, str):
-        directory = (assembly.parent / package).resolve()
-        paths.append(directory)
-        try:
-            board = json.loads((directory / "board.json").read_text(encoding="utf-8"))
-            family = board.get("soc_family")
-            if isinstance(family, str):
-                paths.append(root / descriptor.maintained(
-                    family, test_support=test_support).source_directory)
-        except (OSError, ValueError, AttributeError):
-            # This probe only protects output paths; resolve validates the
-            # complete Board and reports malformed or unsupported facts.
-            pass
+        # Internal hardware is already protected by the entire soc tree
+        # (and the Native tree when enabled). External SoC directories came
+        # directly from the authored selector above. Do not resolve hardware
+        # twice just to protect paths before withdrawing an old bundle.
+        paths.append((assembly.parent / package).resolve())
     if isinstance(raw.get("layout"), str):
         paths.append(assembly.parent / raw["layout"])
     return paths
@@ -1447,13 +1450,14 @@ def configure(assembly, output, root=ROOT, *, test_support=False):
             family=dependencies.family_hint(assembly, root, test_support=test_support),
             test_support=test_support)
         input_paths = {}
-        result = resolve_ir(assembly, root, input_paths=input_paths,
-                            test_support=test_support)
+        with dependencies.observe_domains() as domains:
+            result = resolve_ir(assembly, root, input_paths=input_paths,
+                                test_support=test_support)
         dependencies.verify(initial_code_paths, initial_code_identity)
         code_paths, code_identity = dependencies.selected(
             initial_code_paths, initial_code_identity, family=result.soc_family,
             context=result.provider_context, backend=result.backend,
-            source_dependencies=result.source_dependencies)
+            source_dependencies=result.source_dependencies, domains=domains)
         generate(result, temporary)
         (temporary / "input_paths.json").write_text(
             json.dumps(input_paths, indent=2, sort_keys=True) + "\n", encoding="utf-8")

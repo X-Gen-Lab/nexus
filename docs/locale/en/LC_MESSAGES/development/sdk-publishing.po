@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: a099ec3c6aa323b9ee95437ec0c827c6631dfc83f4256dabdbc6574edb460cb3\n"
+"X-Nexus-Source-SHA256: 65afc2810d6d11f786f36b385ccbc6fe2ea7981b62e96e81be5cb2d417121067\n"
 
 #: ../../../../../nexus/docs/development/sdk-publishing.md:8
 msgid "导出与验收 Source SDK"
@@ -93,6 +93,14 @@ msgstr ""
 "licenses, and records the exact source revision/tree. A default package "
 "cannot claim the complete plan while skipping missing consumers; validate a "
 "small package’s integrity and its product consumption scope separately."
+
+#: ../../../../../../../docs/development/sdk-publishing.md:50
+msgid "安装配套主机工具后，可在同一检出根目录用 `nx sdk export --checkout . --output /tmp/nexus-sdk-export --package stm32f4 --backend baremetal` 执行上述导出。维护者先准备依赖。导出按所选包、后端和组件收集供应方声明的文件及许可，拒绝混入 CI 私有脚本。"
+msgstr "With the matching host tools installed, run `nx sdk export --checkout . --output /tmp/nexus-sdk-export --package stm32f4 --backend baremetal` at the same checkout root for this export. Maintainers must prepare dependencies first. The exporter gathers supplier files and licenses for the selected packages, backend and components and rejects private CI scripts."
+
+#: ../../../../../../../docs/development/sdk-publishing.md:52
+msgid "交付与消费期间保持整个前缀不变。验证器核对清单、源码、CMake 入口和目录身份，在返回前再次读取所选文件并核对目录。这个过程只能证明核验期间观测到的状态。独立调用会重新校验，目录名、只读权限和先前成功记录都不能替代当前字节。"
+msgstr "Keep the entire prefix unchanged during delivery and consumption. The verifier checks the manifest, sources, CMake entry points and directory identities. Before returning, it rereads selected files and checks the directories again. This establishes only the state observed during verification. Independent invocations reverify the package. Directory names, read-only permissions and past successes cannot substitute for the current bytes."
 
 #: ../../../../../nexus/docs/development/sdk-publishing.md:50
 msgid "搬迁并核对产品交付"

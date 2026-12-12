@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 05ca1e498eb86268de0d5f1687330d84156ec86ccee6a12a28387914a42d1bd1\n"
+"X-Nexus-Source-SHA256: 8deb8466db21e4209613272c6c6b73c874d6e4bd0e7a2840d42f333326dd5b09\n"
 
 #: ../../../../../../docs/reference/contracts/build-system.md:9
 msgid "构建与镜像合同"
@@ -67,13 +67,13 @@ msgstr ""
 "Validate the selected source and load functions; accept only an exact match "
 "when a version is requested; do not create an assembly"
 
-#: ../../../../../../docs/reference/contracts/build-system.md:0
-msgid "`nexus_add_platform(ASSEMBLY ...)`"
-msgstr "`nexus_add_platform(ASSEMBLY ...)`"
+#: ../../../../../../../docs/reference/contracts/build-system.md:0
+msgid "`nexus_add_platform([NAME name] ASSEMBLY path)`"
+msgstr "`nexus_add_platform([NAME name] ASSEMBLY path)`"
 
-#: ../../../../../../docs/reference/contracts/build-system.md:0
-msgid "显式建立唯一完整平台"
-msgstr "Explicitly create the single complete platform"
+#: ../../../../../../../docs/reference/contracts/build-system.md:0
+msgid "建立唯一平台，可为 `Nexus::Platform` 所指的目标指定别名"
+msgstr "Create the only platform and optionally name an alias for the target referenced by `Nexus::Platform`."
 
 #: ../../../../../../docs/reference/contracts/build-system.md:0
 msgid "`nexus_add_runtime(ASSEMBLY ...)`"
@@ -84,13 +84,13 @@ msgid "显式建立 CPU Runtime 库；与 Platform 互斥"
 msgstr ""
 "Explicitly create a CPU Runtime library; mutually exclusive with Platform"
 
-#: ../../../../../../docs/reference/contracts/build-system.md:0
-msgid "`nexus_add_firmware()`"
-msgstr "`nexus_add_firmware()`"
+#: ../../../../../../../docs/reference/contracts/build-system.md:0
+msgid "`nexus_add_firmware(target [PLATFORM name] SOURCES ... [LIBRARIES ...])`"
+msgstr "`nexus_add_firmware(target [PLATFORM name] SOURCES ... [LIBRARIES ...])`"
 
-#: ../../../../../../docs/reference/contracts/build-system.md:0
-msgid "为该装配创建镜像、启动对象和产物规则"
-msgstr "Create an image, startup objects, and artifact rules for the assembly"
+#: ../../../../../../../docs/reference/contracts/build-system.md:0
+msgid "选用该平台或其别名，省略平台时使用 `Nexus::Platform`。每个镜像分别声明源文件和附加库"
+msgstr "Select the platform or its alias. The default is `Nexus::Platform`. Declare sources and additional libraries separately for each image."
 
 #: ../../../../../../docs/reference/contracts/build-system.md:0
 msgid "`nexus_apply_firmware_policy(target)`"
@@ -180,6 +180,18 @@ msgstr ""
 "private implementation usage requirements are connected separately. Ordinary"
 " components do not introduce additional TOML switches for link targets."
 
+#: ../../../../../../../docs/reference/contracts/build-system.md:46
+msgid "编译与链接证据"
+msgstr "Compilation and link evidence"
+
+#: ../../../../../../../docs/reference/contracts/build-system.md:48
+msgid "构建目录的 `.nexus-build-owner.json` 固定源码根目录、装配路径、后端及已启用语言的编译器。切换装配或工具链时使用新目录。配置阶段通过实际探针检查指针宽度、字节序、枚举宽度和适用的 ARM 浮点调用约定。`Nexus::Config` 的 `NEXUS_BUILD_PROFILE` 属性指向构建记录，其中包括工具身份、CPU、各语言选项、优化、诊断和运行库。"
+msgstr "The build directory's `.nexus-build-owner.json` binds the source root, assembly path, backend and compilers for the enabled languages. Use a new directory when switching assemblies or toolchains. Configuration probes check pointer width, byte order, enum width and, where applicable, the ARM floating-point calling convention. The `NEXUS_BUILD_PROFILE` property of `Nexus::Config` points to the build record, including tool identities, CPU, language options, optimization, diagnostics and runtime libraries."
+
+#: ../../../../../../../docs/reference/contracts/build-system.md:50
+msgid "ARM 镜像在调用目录的 `bin/` 下分别生成 `.elf`、`.bin`、`.map`、`.resources.json` 和 `.manifest.json`。核验清单时保留原构建目录、输入和工具。核对目标的实际 Ninja 命令、对象与头依赖、工具摘要和链接收据。相同源文件在不同宏、选项或头文件下的编译分别计入。CMake File API 描述目标关系，编译数据库记录候选命令，实际依赖和产物决定镜像内容。"
+msgstr "Each ARM image produces `.elf`, `.bin`, `.map`, `.resources.json` and `.manifest.json` files in the calling directory's `bin/`. Keep the original build directory, inputs and tools to verify the manifest. Check the target's actual Ninja commands, objects, header dependencies, tool digests and link receipt. Count compilations of a source with different macros, options or headers separately. The CMake File API describes target relationships. The compilation database lists candidate commands. Actual dependencies and artifacts determine the image contents."
+
 #: ../../../../../../docs/reference/contracts/build-system.md:42
 msgid "公共 I/O 需求"
 msgstr "Common I/O requirements"
@@ -243,13 +255,21 @@ msgstr "Generated content is unchanged"
 msgid "保留文件时间戳，避免无关编译"
 msgstr "Preserve file timestamps to avoid unrelated compilation"
 
-#: ../../../../../../docs/reference/contracts/build-system.md:0
-msgid "预算或检查器修改"
-msgstr "Budget or checker changes"
+#: ../../../../../../../docs/reference/contracts/build-system.md:0
+msgid "仅修改预算阈值"
+msgstr "Only budget thresholds change"
 
-#: ../../../../../../docs/reference/contracts/build-system.md:0
-msgid "重新检查已有 ELF"
-msgstr "Check the existing ELF again"
+#: ../../../../../../../docs/reference/contracts/build-system.md:0
+msgid "按新预算复审已有 ELF，更新报告和清单。复审通过时保留镜像，配置阶段仍检查 ABI"
+msgstr "Recheck the existing ELF against the new budget and update the report and manifest. Keep the image if it passes. Configuration still checks the ABI."
+
+#: ../../../../../../../docs/reference/contracts/build-system.md:0
+msgid "检查器修改"
+msgstr "Checker changes"
+
+#: ../../../../../../../docs/reference/contracts/build-system.md:0
+msgid "按当前检查器重新测量，拒绝陈旧的配置绑定"
+msgstr "Measure again with the current checker and reject stale configuration bindings."
 
 #: ../../../../../../docs/reference/contracts/build-system.md:0
 msgid "布局修改"
@@ -259,9 +279,9 @@ msgstr "Layout changes"
 msgid "触发链接与资源检查"
 msgstr "Trigger linking and resource checks"
 
-#: ../../../../../../docs/reference/contracts/build-system.md:0
-msgid "BIN/map/资源报告缺失"
-msgstr "BIN/map/resource report is missing"
+#: ../../../../../../../docs/reference/contracts/build-system.md:0
+msgid "BIN/map/资源报告/镜像清单缺失"
+msgstr "Missing BIN, map, resource report or image manifest"
 
 #: ../../../../../../docs/reference/contracts/build-system.md:0
 msgid "原固件 target 恢复声明产物"

@@ -47,6 +47,10 @@ python cmake/package/package_source_sdk.py --source . --output /tmp/nexus-sdk-ex
 依赖与许可，记录精确 source revision／tree。默认包不能借完整计划的名义跳过缺失
 消费者；小型包的完整性与其产品消费范围分别验收。
 
+安装配套主机工具后，可在同一检出根目录用 `nx sdk export --checkout . --output /tmp/nexus-sdk-export --package stm32f4 --backend baremetal` 执行上述导出。维护者先准备依赖。导出按所选包、后端和组件收集供应方声明的文件及许可，拒绝混入 CI 私有脚本。
+
+交付与消费期间保持整个前缀不变。验证器核对清单、源码、CMake 入口和目录身份，在返回前再次读取所选文件并核对目录。这个过程只能证明核验期间观测到的状态。独立调用会重新校验，目录名、只读权限和先前成功记录都不能替代当前字节。
+
 ## 搬迁并核对产品交付
 
 ```sh

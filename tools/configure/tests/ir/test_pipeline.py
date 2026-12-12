@@ -1,0 +1,148 @@
+"""The platform pass graph consumes a private snapshot and publishes sealed decisions."""
+from dataclasses import FrozenInstanceError
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from tools.configure import configure, dependencies, packages
+
+ROOT = configure.ROOT
+GPIO = ROOT / "tools/configure/assemblies/qiming-baremetal-gpio.toml"
+SDRAM = ROOT / "tests/integration/assemblies/stm32f4_sdram/f479ni-sdram.toml"
+LEAF = "tools/configure/policies/sdram.py"
+
+
+class PipelineTests(unittest.TestCase):
+    def test_resolution_decodes_selected_facts_once_per_call(self):
+        facts = ROOT / "soc/stm32/stm32f4/facts"
+        watched = {path.read_bytes(): path.name for path in
+                   (facts.parent / "package.json", facts / "soc.json", facts / "bindings.json",
+                    facts / "routes.json", facts / "controllers.json", facts / "clocks.json",
+                    facts / "devices.json")}
+        seen = []
+        loads = json.loads
+
+        def count(data, *args, **kwargs):
+            raw = data.encode() if isinstance(data, str) else data
+            if raw in watched:
+                seen.append(watched[raw])
+            return loads(data, *args, **kwargs)
+
+        with patch.object(json, "loads", count):
+            for _ in range(2):
+                seen.clear()
+                configure.resolve_ir(GPIO)
+                self.assertCountEqual(seen, watched.values())
+            seen.clear()
+            with tempfile.TemporaryDirectory() as directory:
+                configure.configure(GPIO, Path(directory) / "bundle")
+            self.assertCountEqual(seen, watched.values())
+
+    def test_package_reader_checks_fresh_bytes_without_redecoding(self):
+        path = ROOT / "soc/stm32/stm32f4/facts/soc.json"
+        reader = packages.FactReader()
+        with patch.object(json, "loads", wraps=json.loads) as loads:
+            original = reader(path)
+            original["cpu"]["arch"] = "mutated"
+            self.assertNotEqual(reader(path)["cpu"]["arch"], "mutated")
+            self.assertEqual(loads.call_count, 1)
+
+    def test_mutable_views_do_not_edit_the_snapshot_or_hide_replaced_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fact.json"
+            path.write_bytes(b'{"values":[1]}')
+            stamp = path.stat().st_mtime_ns
+            read = configure._SnapshotReader({})
+            read(path)["values"].append(2)
+            self.assertEqual(read(path), {"values": [1]})
+            path.write_bytes(b'{"values":[3]}')
+            os.utime(path, ns=(stamp, stamp))
+            with self.assertRaisesRegex(ValueError, "changed"):
+                read(path)
+            self.assertEqual(configure._SnapshotReader({})(path), {"values": [3]})
+
+    def test_frozen_decisions_reach_the_ir_without_reselecting(self):
+        with patch.object(configure, "_freeze_assembly",
+                          wraps=configure._freeze_assembly) as freeze:
+            result = configure.resolve_ir(GPIO)
+        freeze.assert_called_once()
+        plan, = freeze.call_args.args
+        # Integration attaches provider bindings to new controller records,
+        # retaining the selected IDs and options from the frozen graph.
+        self.assertEqual(len(result.controllers), len(plan.graph.controllers))
+        for actual, declared in zip(result.controllers, plan.graph.controllers):
+            self.assertEqual(actual.id, declared.id)
+            self.assertIs(actual.options, declared.options)
+            self.assertIsNotNone(actual.integration)
+        self.assertIs(result.resource_plan, plan.graph.resources)
+        self.assertIs(result.cpu_profile, plan.execution.cpu)
+        self.assertIs(result.memory_budget, plan.memory.budget)
+        self.assertEqual(result.components, plan.components)
+        with self.assertRaises(FrozenInstanceError):
+            plan.graph = None
+        with self.assertRaises(TypeError):
+            plan.inputs[0]["sha256"] = "invalid"
+        with self.assertRaises(TypeError):
+            plan.intent.assembly.memory_budgets["main_stack_bytes"] = 0
+
+    def test_unselected_sdram_code_is_not_imported_by_gpio(self):
+        script = (
+            "from tools.configure import configure\n"
+            "import sys\n"
+            "configure.resolve_ir(configure.ROOT / sys.argv[1])\n"
+            "print('tools.configure.policies.sdram' in sys.modules)\n")
+        for source, expected in ((GPIO, "False"), (SDRAM, "True")):
+            with self.subTest(source=source):
+                process = subprocess.run(
+                    [sys.executable, "-B", "-c", script, str(source)],
+                    capture_output=True, text=True, cwd=ROOT, timeout=30)
+                self.assertEqual(process.returncode, 0, process.stderr)
+                self.assertEqual(process.stdout.strip(), expected)
+
+    def test_nested_and_warm_passes_retain_only_consumed_rules(self):
+        with dependencies.observe_domains() as outer:
+            with dependencies.observe_domains() as inner:
+                configure.resolve_ir(SDRAM)
+            self.assertIn("policies/sdram", inner)
+            with dependencies.observe_domains() as sibling:
+                configure.resolve_ir(GPIO)
+            self.assertNotIn("policies/sdram", sibling)
+        self.assertIn("policies/sdram", outer)
+        with dependencies.observe_domains() as warm:
+            configure.resolve_ir(SDRAM)
+        self.assertEqual(inner, warm)
+        self.assertIn(LEAF, dependencies.source_names("platform", None))
+
+    def test_failed_observation_does_not_leak_and_unknown_scope_keeps_all(self):
+        with self.assertRaisesRegex(ValueError, "cancel"):
+            with dependencies.observe_domains() as failed:
+                configure.resolve_ir(SDRAM)
+                raise ValueError("cancel")
+        with dependencies.observe_domains() as selected:
+            configure.resolve_ir(GPIO)
+        self.assertIn("policies/sdram", failed)
+        self.assertNotIn("policies/sdram", selected)
+        full = dependencies.source_names("platform", None)
+        self.assertEqual(dependencies.source_names("platform", None, domains={"unknown"}), full)
+
+    def test_installed_and_source_snapshots_agree_with_replayed_domain_scope(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "generated"
+            for source in (SDRAM, GPIO, SDRAM):
+                configure.configure(source, output)
+                code = configure.load(output / "configuration_code_paths.json")
+                with dependencies.observe_domains() as used:
+                    result = configure.resolve_ir(source)
+                for installed in (False, True):
+                    replay, _ = dependencies.snapshot(
+                        mode="platform", family=result.soc_family, sdk=installed,
+                        backend=result.backend, source_dependencies=result.source_dependencies,
+                        domains=used)
+                    self.assertEqual(LEAF in replay, source == SDRAM)
+                    if not installed:
+                        self.assertEqual(code, replay)

@@ -1,7 +1,11 @@
 """Explicit configuration-code inputs, distinct from the CMake source graph."""
+from contextlib import contextmanager
+from contextvars import ContextVar
 import hashlib
+import inspect
 import json
 from pathlib import Path
+import sys
 import tomllib
 
 
@@ -14,6 +18,14 @@ COMMON = (
     "selected_contracts",
     "enhanced_endpoints", "uart_formats", "stream_profiles", "usb_profiles", "usb_pma",
     "usb_host", "usb_otg",
+)
+# Candidates are included until an actual resolution has observed the
+# corresponding branch, independently of Python's process-wide module cache.
+DOMAIN_LEAVES = (
+    "domains/pll_mnpq", "policies/adc_group", "policies/capture_audio",
+    "policies/external_bus", "policies/gpio_phase", "policies/graphics",
+    "policies/parallel_memory", "policies/sdram", "policies/serial_nor",
+    "policies/timer_waveform", "policies/sai", "policies/packet",
 )
 PLATFORM = (
     "device_graph", "gpio_pad_routes", "pinmux", "policies/bxcan",
@@ -30,12 +42,53 @@ PLATFORM = (
     "adc", "dac", "exti", "board_hardware", "hardware_assemblies", "gpio_electrical", "rtc",
     "providers/hardware", "hardware_bindings", "generation/platform_bindings", "startup_memory",
     "i2c_target", "spi_frames", "spi_connections", "uart_wires", "media_schema",
-    "domains/__init__", "domains/fixed_channel_dma", "domains/pll_mnpq",
-    "policies/adc_group", "policies/capture_audio", "policies/external_bus",
-    "policies/gpio_phase", "policies/graphics", "policies/parallel_memory",
-    "policies/sdram", "policies/serial_nor", "policies/selection",
-    "policies/timer_waveform", "policies/sai", "policies/packet",
+    "domains/__init__", "domains/fixed_channel_dma", "policies/selection",
+    "pipeline", *DOMAIN_LEAVES,
 )
+_observers = ContextVar("configuration_inputs", default=())
+
+
+@contextmanager
+def observe_domains():
+    """Track executed policy branches for this resolution and its parents."""
+    selected = set()
+    token = _observers.set((*_observers.get(), selected))
+    try:
+        yield selected
+    finally:
+        _observers.reset(token)
+
+
+def policy_digest():
+    """Bind a leaf at import, including when Python reused timestamp bytecode."""
+    frame = inspect.currentframe()
+    if frame is None or frame.f_back is None:
+        raise ValueError("Cannot identify loaded policy source")
+    code = frame.f_back.f_code
+    del frame
+    source = Path(code.co_filename).read_bytes()
+    if code != compile(source, code.co_filename, "exec", dont_inherit=True):
+        raise ValueError("Loaded policy bytecode differs from source: " + code.co_filename)
+    return hashlib.sha256(source).hexdigest()
+
+
+def _check_policy(name, expected):
+    module = sys.modules.get("tools.configure." + name.replace("/", "."))
+    if module is not None and getattr(module, "POLICY_SHA256", None) != expected:
+        raise ValueError(f"Loaded policy differs from source: {name}.py; restart Python")
+
+
+def use_policy(policy):
+    """Bind a statically imported class or module at its point of use."""
+    module = getattr(policy, "__module__", None) or policy.__name__
+    name = module.removeprefix("tools.configure.").replace(".", "/")
+    observers = _observers.get()
+    if not observers or name not in observers[-1]:
+        source = ROOT / "tools/configure" / (name + ".py")
+        _check_policy(name, hashlib.sha256(source.read_bytes()).hexdigest())
+    for observed in observers:
+        observed.add(name)
+    return policy
 
 
 VENDOR_VERIFIER = "tools/nexus_tooling/vendor_source.py"
@@ -45,6 +98,8 @@ VENDOR_TOOLS = ("tools/nexus_tooling/__init__.py",
 
 SDK = (
     "cmake/package/package_source_sdk.py",
+    "tools/nexus_tooling/packages/__init__.py",
+    "tools/nexus_tooling/packages/suppliers.py",
     "tools/configure/packages.py", "tools/configure/providers/descriptor.py",
     "tools/evidence/common.py", "tools/evidence/identity.py",
     "tools/maintenance/cmsis_device_lock.py",
@@ -69,7 +124,7 @@ def input_trees(source_dependencies):
 
 
 def source_names(mode, family, *, sdk=False, external=False,
-                 test_support=False, backend=None, source_dependencies=()):
+                 test_support=False, backend=None, source_dependencies=(), domains=None):
     """Return declared generator inputs for freshness and SDK admission."""
     if mode not in {"platform", "runtime"}:
         raise ValueError("Unknown configuration-code dependency scope")
@@ -90,7 +145,11 @@ def source_names(mode, family, *, sdk=False, external=False,
         names.append("tools/configure/runtime.py")
     else:
         from tools.configure.providers import descriptor
-        names.extend("tools/configure/" + name + ".py" for name in PLATFORM)
+        omitted = set()
+        if domains is not None and set(domains).issubset(DOMAIN_LEAVES):
+            omitted = set(DOMAIN_LEAVES).difference(domains)
+        names.extend("tools/configure/" + name + ".py"
+                     for name in PLATFORM if name not in omitted)
         native = family == "native" and test_support
         providers = (() if external or not native else
                      (descriptor.maintained(family, test_support=True),))
@@ -118,10 +177,11 @@ def _packaged_checkers():
 
 
 def snapshot(*, mode, family=None, sdk=False, test_support=False, backend=None,
-             source_dependencies=None):
+             source_dependencies=None, domains=None):
     """Bind common code and only the explicitly selected legacy adapter."""
     names = source_names(mode, family, sdk=sdk, test_support=test_support,
-                         backend=backend, source_dependencies=source_dependencies)
+                         backend=backend, source_dependencies=source_dependencies,
+                         domains=domains)
     if sdk:
         names.extend(name for name in _packaged_checkers() if (ROOT / name).is_file())
     paths = {name: str(ROOT / name) for name in sorted(names)}
@@ -137,6 +197,8 @@ def family_hint(assembly, root, *, test_support=False):
     Pure-data packages require only the common engine closure. Resolution still
     validates the exact selectors and their identities independently.
     """
+    if not test_support:
+        return None
     try:
         path = Path(assembly).resolve()
         value = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -160,12 +222,15 @@ def family_hint(assembly, root, *, test_support=False):
 
 
 def selected(paths, identity, *, family=None, context=None, backend=None,
-             source_dependencies=()):
+             source_dependencies=(), domains=None):
     """Retain pre-resolution bytes of the resolved scope, never rehash."""
     scope = (None if context is not None and context.package is not None and
              not context.descriptor.configuration_directory else family)
     mode = identity["scope"]
-    names = source_names(mode, scope, backend=backend,
+    if context is not None and context.external and context.package is None:
+        # Test-only Python providers may import platform policies directly.
+        domains = None
+    names = source_names(mode, scope, backend=backend, domains=domains,
                          source_dependencies=source_dependencies,
                          sdk="cmake/package/package_source_sdk.py" in paths,
                          external=context is not None and context.external,
@@ -179,6 +244,10 @@ def selected(paths, identity, *, family=None, context=None, backend=None,
         raise ValueError("Configuration code dependency closure changed during resolution")
     selected_paths = {name: paths[name] for name in names}
     selected_records = [records[name] for name in names]
+    for policy in DOMAIN_LEAVES:
+        source = "tools/configure/" + policy + ".py"
+        if source in selected_paths:
+            _check_policy(policy, records[source]["sha256"])
     if context is not None and context.external:
         for path, digest in context.input_digests:
             if path.suffix == ".py":

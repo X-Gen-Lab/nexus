@@ -64,6 +64,65 @@ function(_nexus_watch_soc_manifests source)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${manifests})
 endfunction()
 
+# One assembly owns all registered ARM images, including child directories.
+# Publish the list only when CMake generates the complete build graph.
+function(_nexus_register_image prefix)
+    get_target_property(platform Nexus::Platform ALIASED_TARGET)
+    get_property(
+        registered
+        TARGET "${platform}"
+        PROPERTY NEXUS_IMAGE_PREFIXES
+        SET
+    )
+    if(NOT registered)
+        file(
+            GENERATE OUTPUT "${CMAKE_BINARY_DIR}/CMakeFiles/nexus-images.txt"
+            CONTENT
+                "$<JOIN:$<TARGET_PROPERTY:${platform},NEXUS_IMAGE_PREFIXES>,\n>\n"
+        )
+    endif()
+    set_property(
+        TARGET "${platform}"
+        APPEND
+        PROPERTY NEXUS_IMAGE_PREFIXES "${prefix}"
+    )
+endfunction()
+
+function(_nexus_withdraw_images)
+    set(index "${CMAKE_BINARY_DIR}/CMakeFiles/nexus-images.txt")
+    if(NOT EXISTS "${index}" OR IS_SYMLINK "${index}")
+        return()
+    endif()
+    file(REAL_PATH "${CMAKE_BINARY_DIR}" root)
+    file(STRINGS "${index}" prefixes ENCODING UTF-8)
+    foreach(prefix IN LISTS prefixes)
+        file(REAL_PATH "${prefix}" path)
+        cmake_path(IS_PREFIX root "${path}" NORMALIZE owned)
+        if(
+            owned
+            AND path STREQUAL prefix
+            AND path MATCHES "/bin/[A-Za-z0-9_.+-]+$"
+        )
+            cmake_path(GET path FILENAME target)
+            cmake_path(GET path PARENT_PATH bin)
+            cmake_path(GET bin PARENT_PATH owner)
+            if(NOT IS_SYMLINK "${owner}/CMakeFiles")
+                file(REMOVE "${owner}/CMakeFiles/${target}.nexus-link.json")
+            endif()
+            foreach(
+                suffix
+                elf
+                bin
+                map
+                resources.json
+                manifest.json
+            )
+                file(REMOVE "${path}.${suffix}")
+            endforeach()
+        endif()
+    endforeach()
+endfunction()
+
 # A failing configuration removes the previous owned generated bundle.
 function(nexus_resolve_assembly)
     get_cmake_property(assembly_cache_variables CACHE_VARIABLES)
@@ -98,6 +157,7 @@ function(nexus_resolve_assembly)
         ERROR_VARIABLE error
     )
     if(NOT result EQUAL 0)
+        _nexus_withdraw_images()
         message(FATAL_ERROR "Configuration rejected: ${output}${error}")
     endif()
     include("${bundle}/selection.cmake")

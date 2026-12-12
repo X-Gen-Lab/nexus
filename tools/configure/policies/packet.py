@@ -7,11 +7,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from tools.configure.dependencies import policy_digest
 from tools.configure.generation.calls import Symbol
 from tools.configure.pinmux import FixedRoutePinMuxPolicy, NumericPinMuxPolicy
 from tools.configure.providers.common import fail, integer
 from tools.configure.records import freeze
 from tools.configure import usb_pma
+
+POLICY_SHA256 = policy_digest()
 
 
 def _fields(value, required, optional=()):

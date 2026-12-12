@@ -89,6 +89,25 @@ class ExternalPackageTests(unittest.TestCase):
         manifest.update(changes)
         path.write_text(json.dumps(manifest), encoding="utf-8")
 
+    def test_legacy_python_supplier_cannot_omit_a_direct_policy_import(self):
+        package, assembly = self.package()
+        entry = package / "configure/__init__.py"
+        entry.write_text(entry.read_text() +
+                         "\nfrom tools.configure.policies import sdram\n"
+                         "PARTNER_VALIDATOR = sdram.validate\n", encoding="utf-8")
+        self.reseal(package)
+        output = self.root / "generated"
+        configure.configure(assembly, output, test_support=True)
+        paths = configure.load(output / "configuration_code_paths.json")
+        self.assertIn("tools/configure/policies/sdram.py", paths)
+
+        from unittest.mock import patch
+        from tools.configure.policies import sdram
+        with patch.object(sdram, "POLICY_SHA256", "0" * 64, create=True):
+            with self.assertRaisesRegex(ValueError, "Loaded policy.*sdram"):
+                configure.configure(assembly, output, test_support=True)
+        self.assertFalse(output.exists())
+
     def test_independent_family_resolves_and_emits_static_factory(self):
         package, assembly = self.package()
         result = configure.resolve_ir(assembly, test_support=True)

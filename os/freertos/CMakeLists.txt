@@ -200,6 +200,19 @@ add_library(
     "${kernel_root}/list.c"
     ${port_sources}
 )
+# The reviewed overlay lives under the consumer's binary tree. Keep the
+# assertion source readable in Flash without baking in that absolute tree.
+if(NEXUS_FREERTOS_PORT STREQUAL "nexus/ARM_CM7_integer")
+    # Compile this source after the general source-tree prefix map, including
+    # when the caller's binary directory is nested under the source checkout.
+    set_property(
+        SOURCE "${port_root}/port.c"
+        APPEND
+        PROPERTY
+            COMPILE_OPTIONS
+                "-fmacro-prefix-map=${port_root}/=nexus/os/freertos/m7-integer-port/"
+    )
+endif()
 set(kernel_headers
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${kernel_root}/include"

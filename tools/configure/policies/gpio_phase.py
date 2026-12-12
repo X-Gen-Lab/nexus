@@ -7,9 +7,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from tools.configure.dependencies import policy_digest
 from tools.configure.generation.calls import Symbol
 from tools.configure.providers.common import fail, integer, owned_claims
 from tools.configure.generation.static_ir import Array, Declaration, Flags, Record
+
+POLICY_SHA256 = policy_digest()
 
 
 def _fields(value, required, optional=()):

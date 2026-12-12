@@ -4,6 +4,7 @@ Loading a package never imports provider code or constructs a source build
 graph. CMake owns translation units; exports describe package ownership only.
 """
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass
 import hashlib
 import json
@@ -122,15 +123,36 @@ def _pairs(items):
 
 class FactReader:
     """Seal standalone package reads without importing the configure command."""
-    def __init__(self):
-        self.snapshots = {}
+    def __init__(self, snapshots=None):
+        self.snapshots = {} if snapshots is None else snapshots
+        self._decoded = {}
+
+    def _decode(self, path, raw):
+        return json.loads(raw, object_pairs_hook=_pairs)
+
+    def capture(self, path, raw):
+        if self.snapshots.setdefault(path, raw) != raw:
+            fail("Package input changed after its first read: " + str(path))
+
+    def _read(self, path, *, selected):
+        raw = path.read_bytes()
+        if selected:
+            self.capture(path, raw)
+        if path not in self._decoded:
+            self._decoded[path] = raw, self._decode(path, raw)
+        original, document = self._decoded[path]
+        if raw != original:
+            fail("Package input changed after its first read: " + str(path))
+        # Validators may normalize nested dicts and lists. No mutable view
+        # may become the source for another consumer of the same bytes.
+        return deepcopy(document)
 
     def __call__(self, path):
-        raw = path.read_bytes()
-        if path in self.snapshots and self.snapshots[path] != raw:
-            fail("Package input changed after its first read: " + str(path))
-        self.snapshots[path] = raw
-        return json.loads(raw, object_pairs_hook=_pairs)
+        return self._read(path, selected=True)
+
+    def discover_family(self, path):
+        """Discovery observes all manifests without signing unselected inputs."""
+        return self._read(path, selected=False)
 
     def snapshot_bytes(self, path):
         if path not in self.snapshots:
@@ -327,7 +349,8 @@ def find(root, family, *, read=None):
     for path in sorted((Path(root) / "soc").glob("*/*/" + MANIFEST)):
         _contained(path.parent, Path(path.name))
         try:
-            value = json.loads(path.read_bytes(), object_pairs_hook=_pairs)
+            value = (read.discover_family(path) if isinstance(read, FactReader) else
+                     json.loads(path.read_bytes(), object_pairs_hook=_pairs))
         except (ValueError, UnicodeDecodeError) as error:
             fail("Invalid package discovery metadata: " + str(error))
         if isinstance(value, Mapping) and value.get("family") == family:

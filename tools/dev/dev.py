@@ -41,10 +41,11 @@ def executable(name):
     return found
 
 
-def execute(command, environment, *, cancel_event=None):
+def execute(command, environment, *, cancel_event=None, workspace=None):
     """Retain isolated output; publish one atomic latest-result navigation."""
     print("+ " + " ".join(command), flush=True)
-    directory = (ROOT / "build/quality/developer-commands" /
+    quality = (workspace or ROOT / "build") / "quality"
+    directory = (quality / "developer-commands" /
                  (str(time.time_ns()) + "-" + uuid.uuid4().hex))
     log = directory / "command.txt"
     result = process.run(command, cwd=ROOT, env=environment,
@@ -60,7 +61,7 @@ def execute(command, environment, *, cancel_event=None):
                    "log": {"path": str(log), "bytes": log.stat().st_size,
                            "sha256": digest}})
     provenance.atomic_json(
-        ROOT / "build/quality/developer-command.command.json", record)
+        quality / "developer-command.command.json", record)
     print(result.stdout, end="")
     print(result.stderr, end="", file=sys.stderr)
     print("Command log: " + str(log), flush=True)
@@ -247,7 +248,14 @@ def managed_action(args, native, environment, build, selected_test=None):
     command = [executable(tool)]
     if args.action == "build":
         command += ["--build"]
-    command += ["--preset", args.preset]
+    external = getattr(args, "external_build", None)
+    destination = {"workspace": build} if external else {}
+    if external:
+        if args.action == "test":
+            command.append("--test-dir")
+        command.append(str(build))
+    else:
+        command += ["--preset", args.preset]
     if args.action == "test":
         command += ["--output-on-failure", "--no-tests=error"]
     if args.action == "test":
@@ -256,7 +264,7 @@ def managed_action(args, native, environment, build, selected_test=None):
         from scripts.validation.junit import prepare_report, validate_junit
         started = prepare_report(report)
         result = execute(command + ["--output-junit", str(report)] + native,
-                         environment)
+                         environment, **destination)
         if result:
             return result
         evidence = validate_junit(report, not_before_ns=started)
@@ -276,7 +284,8 @@ def managed_action(args, native, environment, build, selected_test=None):
             if key in environment
         }
         focused |= bool(google_selection)
-        scope = "focused-development" if focused else "preset-development"
+        scope = "focused-development" if focused else (
+            "external-development" if external else "preset-development")
         report.with_suffix(".execution.json").write_text(json.dumps({
             "schema": 1, "kind": scope, "preset": args.preset,
             "native_arguments": native, "junit": str(report),
@@ -288,12 +297,42 @@ def managed_action(args, native, environment, build, selected_test=None):
               "qualification "
               "uses check")
         return 0
-    result = execute(command + native, environment)
+    result = execute(command + native, environment, **destination)
     if result == 0 and args.record_provenance:
         capture_provenance(args.action, args.preset, environment, native,
                            getattr(result, "receipt_path", None),
                            command + native, build=build)
     return result
+
+
+def external_action(args, native, environment):
+    """Reuse the managed lease, timeout, logs and JUnit checks outside the SDK."""
+    if (args.action not in {"build", "test"} or args.preset or args.record_provenance or
+            (native and not (args.action == "build" and len(native) == 2 and
+                             native[0] == "--target" and not native[1].startswith("-")))):
+        raise ValueError("External SDK builds accept only build [--target name] or test")
+    from tools.evidence.common import load_json, regular_file
+    from tools.evidence.identity import verify_input_root
+
+    build = args.external_build.resolve(strict=True)
+    prefix = ROOT.parents[2]
+    if not build.is_dir() or build.is_relative_to(prefix) or not workspace_identity():
+        raise ValueError("Expected a configured consumer outside the installed SDK")
+    with build_lock(build):
+        cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
+        for name, expected in (("Nexus_DIR", prefix / "lib/cmake/Nexus"),
+                               ("CMAKE_CACHEFILE_DIR", build)):
+            values = re.findall(rf"^{name}:[^=\n]+=(.+)$", cache, re.MULTILINE)
+            if len(values) != 1 or Path(values[0]).resolve(strict=True) != expected:
+                raise ValueError("Consumer cache differs from the selected " + name)
+        owner = load_json(regular_file(build / ".nexus-build-owner.json"))
+        if owner.get("source_root") != str(ROOT):
+            raise ValueError("Consumer build tree belongs to a different SDK")
+        result = managed_action(args, native, environment, build, {})
+        if result == 0 and args.action == "build":
+            for _, image in provenance.selected_firmware(build, native[1:]):
+                verify_input_root(image["configuration_inputs"], ROOT)
+        return result
 
 
 def main(argv=None):
@@ -305,6 +344,7 @@ def main(argv=None):
                                           "timings", "support",
                                           "matrix"))
     parser.add_argument("--preset")
+    parser.add_argument("--external-build", type=Path)
     parser.add_argument("--record-provenance", action="store_true",
                         help="record verified configure/build identity for "
                              "device operations or delivery")
@@ -325,6 +365,8 @@ def main(argv=None):
             from tools.maintenance import capabilities
             return capabilities.main(native, support_command=True)
         environment = process.execution_environment(os.environ)
+        if args.external_build:
+            return external_action(args, native, environment)
         # Prefer the pinned local tools without requiring shell activation.
         local_bin = ROOT / ".venv" / ("Scripts" if os.name == "nt" else "bin")
         environment["PATH"] = (str(local_bin) + os.pathsep
