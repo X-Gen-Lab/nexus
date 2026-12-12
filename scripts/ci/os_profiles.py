@@ -206,7 +206,7 @@ def execute_variant(root: Path, recorder, selected_tools: dict,
         if not re.search(r'^FAILED:.*nexus_os_kernel_profile\.elf\s*$',
                          diagnostic, flags=re.MULTILINE):
             raise ValueError('The expected hook rejection did not occur at the ELF link')
-        objects = cortex_runtime.compiled_objects(root, build, variant)
+        objects = cortex_runtime.compiled_objects(root, build, variant, request_api='none')
         cortex_runtime.check_kernel_sources(root, build, variant, objects)
         command['expected_outcome'] = 'missing_hook_link_rejection'
         command['qualifies_positive_link'] = False
@@ -245,7 +245,7 @@ def execute_variant(root: Path, recorder, selected_tools: dict,
     hard = bool(re.search(r'Tag_ABI_VFP_args:\s*VFP registers', attributes))
     if hard != (variant['facts']['cpu']['float_abi'] == 'hard'):
         raise ValueError('Linked kernel profile has contradictory floating ABI')
-    objects = cortex_runtime.compiled_objects(root, build, variant)
+    objects = cortex_runtime.compiled_objects(root, build, variant, request_api='none')
     cortex_runtime.check_kernel_sources(root, build, variant, objects)
     resources = recorder.execute([selected_tools['size'], str(elf)],
                                   variant['name'] + '-resources', nonempty=True)

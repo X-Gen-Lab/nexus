@@ -1,4 +1,5 @@
 """Failure-path regressions for the real Cortex-M Runtime graph audit."""
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -135,46 +136,91 @@ class RuntimeAuditTests(unittest.TestCase):
             assembly = gate.write_inputs(directory, variant)
             self.assertEqual(assembly.name, 'runtime.toml')
             self.assertIn('cpu_facts = "cpu.json"', assembly.read_text())
-            import json
             self.assertEqual(json.loads((directory / 'cpu.json').read_text()),
                              variant['facts'])
 
+    @staticmethod
+    def _m7_database(value):
+        directory = Path(value)
+        root, build = directory / 'source', directory / 'build'
+        root.mkdir()
+        build.mkdir()
+        variant = next(item for item in gate.matrix()
+                       if item['backend'] == 'freertos' and
+                       item['facts']['cpu']['arch'] == 'cortex-m7' and
+                       item['facts']['cpu']['fpu'] == 'none')
+        names = ('core/src/request.c', 'core/src/time.c', 'core/src/fault.c',
+                 'arch/arm/cortex_m/nx_arch_cortex_m.c',
+                 'arch/arm/cortex_m/nx_arch_cache.c',
+                 'arch/arm/cortex_m/nx_arch_cache_control.c',
+                 'arch/arm/cortex_m/nx_arch_mpu.c',
+                 'arch/arm/cortex_m/nx_arch_security.c',
+                 'arch/arm/cortex_m/nx_arch_nonsecure.c',
+                 'arch/arm/cortex_m/nx_arch_sleep.c', 'os/wait.c')
+        sources = [root / name for name in names] + [
+            build / 'nexus-runtime/os/freertos/m7-integer-port/port.c']
+        entries = []
+        for index, source in enumerate(sources):
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text('int actual_database_boundary;\n')
+            obj = build / f'actual-{index}.o'
+            obj.write_bytes(b'object boundary')
+            entries.append({'directory': str(build), 'file': str(source),
+                            'arguments': ['arm-none-eabi-gcc',
+                                          *variant['profile']['compile_options'],
+                                          '-o', str(obj), '-c', str(source)]})
+        return root, build, variant, entries
+
+    def test_request_objects_follow_the_consumer_in_the_same_kernel(self):
+        with tempfile.TemporaryDirectory() as value:
+            root, build, variant, entries = self._m7_database(value)
+            # Only an existing object is evidence for an optional Core unit.
+            observer = root / 'core/src/request_observer.c'
+            observer.write_text('int observer;\n')
+            unused = build / 'observer.o'
+            probe = dict(entries[0], file=str(observer))
+            probe['arguments'] = [
+                *entries[0]['arguments'][:-4], '-o', str(unused), '-c', str(observer)]
+            kernel = [e for e in entries
+                      if Path(e['file']).name != 'request.c']
+            database = build / 'compile_commands.json'
+            database.write_text(json.dumps([*kernel, probe]))
+            self.assertEqual(len(gate.compiled_objects(
+                root, build, variant, request_api='none')), len(kernel))
+            with self.assertRaisesRegex(ValueError, 'core/src/request.c'):
+                gate.compiled_objects(root, build, variant)
+            for suffix in ('time.c', 'fault.c', 'nx_arch_sleep.c', 'wait.c'):
+                with self.subTest(missing=suffix):
+                    database.write_text(json.dumps([
+                        e for e in kernel if Path(e['file']).name != suffix]))
+                    with self.assertRaisesRegex(ValueError, 'source closure'):
+                        gate.compiled_objects(root, build, variant, request_api='none')
+            database.write_text(json.dumps([*entries, probe]))
+            with self.assertRaisesRegex(ValueError, 'unselected.*request.c'):
+                gate.compiled_objects(root, build, variant, request_api='none')
+            with self.assertRaisesRegex(ValueError, 'request_observer.c'):
+                gate.compiled_objects(root, build, variant, request_api='observer')
+            unused.write_bytes(b'linked by cost probes')
+            self.assertEqual(len(gate.compiled_objects(
+                root, build, variant, request_api='observer')), len(entries) + 1)
+            with self.assertRaisesRegex(ValueError, 'unselected.*request_observer.c'):
+                gate.compiled_objects(root, build, variant)
+            database.write_text(json.dumps([*kernel, probe]))
+            with self.assertRaisesRegex(ValueError, 'core/src/request.c'):
+                gate.compiled_objects(root, build, variant, request_api='observer')
+            with self.assertRaisesRegex(ValueError, 'request API'):
+                gate.compiled_objects(root, build, variant, request_api='unknown')
+
     def test_generated_m7_kernel_source_is_part_of_the_actual_graph(self):
         with tempfile.TemporaryDirectory() as value:
-            directory = Path(value)
-            root, build = directory / 'source', directory / 'build'
-            root.mkdir()
-            build.mkdir()
-            variant = next(item for item in gate.matrix()
-                           if item['backend'] == 'freertos' and
-                           item['facts']['cpu']['arch'] == 'cortex-m7' and
-                           item['facts']['cpu']['fpu'] == 'none')
-            names = ('core/src/request.c', 'core/src/time.c',
-                     'arch/arm/cortex_m/nx_arch_cortex_m.c',
-                     'arch/arm/cortex_m/nx_arch_cache.c',
-                     'arch/arm/cortex_m/nx_arch_cache_control.c',
-                     'arch/arm/cortex_m/nx_arch_mpu.c',
-                     'arch/arm/cortex_m/nx_arch_security.c',
-                     'arch/arm/cortex_m/nx_arch_nonsecure.c',
-                     'arch/arm/cortex_m/nx_arch_sleep.c', 'os/wait.c')
-            sources = [root / name for name in names] + [
-                build / 'nexus-runtime/os/freertos/m7-integer-port/port.c']
-            entries = []
-            for index, source in enumerate(sources):
-                source.parent.mkdir(parents=True, exist_ok=True)
-                source.write_text('int actual_database_boundary;\n')
-                obj = build / f'actual-{index}.o'
-                obj.write_bytes(b'object boundary')
-                entries.append({'directory': str(build), 'file': str(source),
-                                'arguments': ['arm-none-eabi-gcc',
-                                              *variant['profile']['compile_options'],
-                                              '-o', str(obj), '-c', str(source)]})
-            import json
+            root, build, variant, entries = self._m7_database(value)
             (build / 'compile_commands.json').write_text(json.dumps(entries))
             objects = gate.compiled_objects(root, build, variant)
-            self.assertEqual(len(objects), len(sources))
-            self.assertEqual(objects[-1]['source']['path'], str(sources[-1]))
+            self.assertEqual(len(objects), len(entries))
+            self.assertEqual(objects[-1]['source']['path'], entries[-1]['file'])
             for name in ('drivers/i2c/i2c_v2/i2c_v2.c',
+                         'platform/clock_domain.c',
+                         'integrations/power.c',
                          'soc/stm32/stm32g474/drivers/i2c.c',
                          'boards/probe/startup.c'):
                 with self.subTest(non_runtime_source=name):
