@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 8771c0b3cb85410ccc8189d41eaf69030b27ed168b1d1e6cf417a68c327cd8fc\n"
+"X-Nexus-Source-SHA256: c02572e9b4a32ee932d4293a25337f92484f181f2f83b28ce04656260f9d6599\n"
 
 #: ../../../../../../docs/explanation/design-principles.md:9
 msgid "为什么选择静态、明确的边界"
@@ -30,12 +30,15 @@ msgstr "Decide fixed facts at build time"
 #: ../../../../../../docs/explanation/design-principles.md:15
 msgid ""
 "一个固件通常面向一种精确芯片与 PCB。CPU、路由、时钟、DMA、容量和软件选择在构建期确定，运行期维护真实操作状态。TOML "
-"只表达产品选择；SoC/Board 拥有事实；C 实现拥有行为；CMake 拥有依赖图。"
+"表达产品选择，SoC/Board 拥有事实，C 实现拥有行为，CMake "
+"拥有依赖图。遇到引脚冲突或不支持的模式，配置器拒绝该装配，产品作者可以在构建前纠正选择。"
 msgstr ""
-"Firmware usually targets one exact chip and PCB. CPU, routes, clocks, DMA, "
-"capacities and software selections are decided at build time; runtime "
-"maintains actual operation state. TOML expresses product choices; SoC/Board "
-"own facts; C implementations own behavior; CMake owns the dependency graph."
+"Firmware usually targets a specific chip and PCB. The build fixes the CPU, "
+"routes, clocks, DMA, capacities and software selection. At runtime, the "
+"firmware tracks active operations. TOML expresses product choices, the SoC "
+"and Board own their facts, C implements behavior and CMake owns the "
+"dependency graph. The configurator rejects a pin conflict or unsupported "
+"mode so the product author can correct the assembly before building."
 
 #: ../../../../../../docs/explanation/design-principles.md:17
 msgid "![构建期输入与产物](../assets/diagrams/configuration-generation.svg)"
@@ -73,6 +76,15 @@ msgstr ""
 "their maximum state."
 
 #: ../../../../../../docs/explanation/design-principles.md:25
+msgid "动态需求也应能找到责任者。例如，网络会话的数量可能随运行而变，选择该功能的组件或产品须说明存储来源、容量上限、耗尽时的行为和回收条件。这个需求只影响选用该功能的路径。"
+msgstr ""
+"Dynamic resources also need an owner. For example, the number of network "
+"sessions may change at runtime. The component or product that selects this "
+"feature must specify where storage comes from, its capacity, what happens "
+"when it runs out and when it can be reclaimed. These requirements apply only"
+" to paths that select the feature."
+
+#: ../../../../../../docs/explanation/design-principles.md:27
 msgid ""
 "不以提前交还 DMA buffer、少读 volatile、遗漏屏障或省略错误退出换取性能。优化需要等价配置下的 "
 "ELF、反汇编或测量。间接调用能否消除、CPU 利用率和栈峰值都需要实际证据。"
@@ -83,11 +95,11 @@ msgstr ""
 "Eliminated indirect calls, CPU utilization and peak stack use all require "
 "actual evidence."
 
-#: ../../../../../../docs/explanation/design-principles.md:27
+#: ../../../../../../docs/explanation/design-principles.md:29
 msgid "窄接口保持可替换"
 msgstr "Keep narrow interfaces substitutable"
 
-#: ../../../../../../docs/explanation/design-principles.md:29
+#: ../../../../../../docs/explanation/design-principles.md:31
 msgid ""
 "公共 face 只有领域操作和实例 context。Provider 维持相同单位、错误、借用、完成与失败责任；厂商 "
 "Handle、寄存器编码和可变状态留私有。控制器与子端点分别拥有身份，不能用第一个子设备冒充整个总线。"
@@ -98,7 +110,7 @@ msgstr ""
 "Controllers and child endpoints have distinct identities; the first child "
 "device cannot stand in for the entire bus."
 
-#: ../../../../../../docs/explanation/design-principles.md:31
+#: ../../../../../../docs/explanation/design-principles.md:33
 msgid ""
 "单一职责体现为事实、校验、C "
 "行为、执行和产品策略分别维护。开闭原则依据真实变化点；接口隔离不要求构造统一设备基类或所有内核对象的共同表示。依赖倒置通过窄端口和显式注入实现。"
@@ -109,11 +121,11 @@ msgstr ""
 "common representation of every kernel object. Narrow ports and explicit "
 "injection implement dependency inversion."
 
-#: ../../../../../../docs/explanation/design-principles.md:33
+#: ../../../../../../docs/explanation/design-principles.md:35
 msgid "执行和退出都明确"
 msgstr "Make execution and withdrawal explicit"
 
-#: ../../../../../../docs/explanation/design-principles.md:35
+#: ../../../../../../docs/explanation/design-principles.md:37
 msgid ""
 "平台不创建默认 worker、不替产品启动 scheduler。应用指定唯一执行者，持续 service，提供绝对同域 deadline、请求和 "
 "buffer。停止先关准入，再撤回硬件引用、排空并 join；首次撤回失败保留剩余责任。"
@@ -124,17 +136,17 @@ msgstr ""
 "admission before withdrawing hardware references, draining and joining. The "
 "first withdrawal failure retains all remaining responsibilities."
 
-#: ../../../../../../docs/explanation/design-principles.md:37
+#: ../../../../../../docs/explanation/design-principles.md:39
 msgid "![平台启动和撤回](../assets/diagrams/platform-lifecycle.svg)"
 msgstr ""
 "![Platform startup and withdrawal](../assets/diagrams/platform-"
 "lifecycle.svg)"
 
-#: ../../../../../../docs/explanation/design-principles.md:37
+#: ../../../../../../docs/explanation/design-principles.md:39
 msgid "平台启动和撤回"
 msgstr "Platform startup and withdrawal"
 
-#: ../../../../../../docs/explanation/design-principles.md:39
+#: ../../../../../../docs/explanation/design-principles.md:41
 msgid ""
 "ACCEPTED 与 SETTLED 是借用边界，不是普通函数返回状态。cancel、timeout、DMA TC 或诊断 detach "
 "均不撤销借用。QUARANTINED 状态继续拥有必要存储与恢复责任。"
@@ -144,11 +156,11 @@ msgstr ""
 "revoke a borrow. QUARANTINED retains the required storage and recovery "
 "responsibilities."
 
-#: ../../../../../../docs/explanation/design-principles.md:41
+#: ../../../../../../docs/explanation/design-principles.md:43
 msgid "维护成本也是设计成本"
 msgstr "Maintenance cost is a design cost"
 
-#: ../../../../../../docs/explanation/design-principles.md:43
+#: ../../../../../../docs/explanation/design-principles.md:45
 msgid ""
 "一个事实只有一个作者来源。公开签名由头文件生成，示例引用维护中的真实文件；目录 README "
 "解释自身责任。不要为了统一外观增加转发层、重复状态或第二份源码图。"
@@ -158,13 +170,24 @@ msgstr ""
 "explain local responsibilities. Do not add forwarding layers, duplicated "
 "state or another source graph merely to make structures look uniform."
 
-#: ../../../../../../docs/explanation/design-principles.md:45
+#: ../../../../../../docs/explanation/design-principles.md:47
+msgid "判断一层抽象是否值得保留，先找出需要它的调用方（YAGNI），再选能满足时序和故障约束的最简单实现（KISS）。只有完成语义、撤回顺序和勘误要求都相符，才合并两份硬件行为（DRY）。若公共合同需要破坏性变更，说明具体收益，并同步迁移真实消费者、配置、测试和文档。"
+msgstr ""
+"To decide whether to keep an abstraction, identify a caller that needs it "
+"(YAGNI) and choose the simplest implementation that meets timing and fault "
+"constraints (KISS). Share hardware behavior only when completion semantics, "
+"withdrawal order and errata requirements match (DRY). If a public contract "
+"needs a breaking change, document the concrete benefit and migrate actual "
+"consumers, configuration, tests and documentation together."
+
+#: ../../../../../../docs/explanation/design-principles.md:49
 msgid ""
 "同资源和工作负载下比较成本，按独立实现类保留关键回归。真实 RED–GREEN、源码和配置身份、原始失败与独立评审共同支撑维护。软件行为、ARM "
-"链接、SDK 消费和物理 HIL 是不同范围。"
+"链接、SDK 消费和物理 HIL 各有自己的[证据范围](../reference/platforms/qualification.md)。"
 msgstr ""
-"Compare costs under the same resources and workload, and retain critical "
-"regressions per independent implementation class. Actual RED–GREEN, source "
-"and configuration identities, original failures and independent review "
-"support maintenance. Software behavior, ARM linking, SDK consumption and "
-"physical HIL have distinct scopes."
+"Compare costs under the same resource limits and workload. Keep critical "
+"regressions for each independent implementation class. Actual red–green "
+"runs, source and configuration identities, original failures and independent"
+" review support maintenance. Software behavior, ARM linking, SDK consumption"
+" and physical HIL each have their own [scope of "
+"evidence](../reference/platforms/qualification.md)."

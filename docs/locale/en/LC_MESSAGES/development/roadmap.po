@@ -1,0 +1,342 @@
+# English translation of the Nexus 0.3 Foundation roadmap.
+msgid ""
+msgstr ""
+"Project-Id-Version: Nexus documentation\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Nexus-Reviewed: true\n"
+"X-Nexus-Source-SHA256: fd4b3545c88d0c4ced8b20ec9df0a80d681e00826cea8755b133f80184467042\n"
+
+#: ../../../../../docs/development/roadmap.md:9
+msgid "Nexus 0.3 Foundation 路线图"
+msgstr "Nexus 0.3 Foundation roadmap"
+
+#: ../../../../../docs/development/roadmap.md:11
+msgid "0.3 的验收目标是让同一份应用业务 C 源码和可选组件，在 STM32 与 GD32 的精确装配上使用同一公共合同，并从独立 Source SDK 完成构建。硬件时序、电气行为及故障恢复须在指定参考板上另行测量。以下工作包和门禁供维护者安排实施、审查及发布。"
+msgstr "For 0.3, the same application C source and selected components must build against the same public contracts for exact STM32 and GD32 assemblies, including from a standalone Source SDK. Hardware timing, electrical behavior and fault recovery require separate measurements on the designated reference boards. Maintainers can use the work packages and gates below to plan implementation, review and release."
+
+#: ../../../../../docs/development/roadmap.md:13
+msgid "版本与证据基线"
+msgstr "Versions and evidence baseline"
+
+#: ../../../../../docs/development/roadmap.md:15
+msgid "已发布的 v0.2.1 是软件预览版，标签指向 `b1b903da`。发布附件及其资格声明仅覆盖当时的源码和配置。[v0.2.1 发布记录](https://github.com/X-Gen-Lab/nexus/releases/tag/v0.2.1)"
+msgstr "The published v0.2.1 software preview is tagged at `b1b903da`. Its assets and qualification claims cover the source and configurations used for that release. [v0.2.1 release record](https://github.com/X-Gen-Lab/nexus/releases/tag/v0.2.1)"
+
+#: ../../../../../docs/development/roadmap.md:16
+msgid "规划基线为 main 提交 `8b4f02e2148182da67cd1b037222ce8b9206484e`。其中 STM32F1、STM32F4 按料号、封装、Board 和模式维护，Native 提供主机模型。MCU 物理 HIL 的记录为 `not_executed`。[精确支持范围](../reference/platforms/support.md)和[验证边界](../reference/platforms/qualification.md)"
+msgstr "The planning baseline is main commit `8b4f02e2148182da67cd1b037222ce8b9206484e`. It maintains STM32F1 and STM32F4 support by part, package, board and mode. Native provides host models. Physical MCU HIL is recorded as `not_executed`. [Exact support scope](../reference/platforms/support.md) and [verification boundaries](../reference/platforms/qualification.md)"
+
+#: ../../../../../docs/development/roadmap.md:17
+msgid "GD32F403、GD32F4xx 来自草稿 PR #95 的 `fab04498`。PR 分别引用了 `1aaf8abe` 的料号链接矩阵与 `3ff5880a` 导出的 SDK。整合时须以拟交付源码重新验证。GD32F403 修订相关勘误仍待匹配的供应方资料。[GD32 候选](https://github.com/X-Gen-Lab/nexus/pull/95)及[外部示例候选](https://github.com/X-Gen-Lab/nexus-examples/pull/49)"
+msgstr "The GD32F403 and GD32F4xx candidates come from `fab04498` in draft PR #95. The PR cites an order-code link matrix at `1aaf8abe` and an SDK exported from `3ff5880a`. Integration requires verification on the intended delivery revision. Revision-specific GD32F403 errata still require matching supplier documentation. [GD32 candidate](https://github.com/X-Gen-Lab/nexus/pull/95) and [external example candidate](https://github.com/X-Gen-Lab/nexus-examples/pull/49)"
+
+#: ../../../../../docs/development/roadmap.md:18
+msgid "基线的 Secret scan 失败，两项 CodeQL 与 Python 依赖审计通过。E00.4 复核失败日志，E09.3 在候选源码上重新执行，保留原始结果。[基线安全运行](https://github.com/X-Gen-Lab/nexus/actions/runs/47610561745)"
+msgstr "The baseline secret scan failed. Both CodeQL jobs and the Python dependency audit passed. E00.4 reviews the failure log. E09.3 reruns the checks on the candidate revision and retains the original results. [Baseline security run](https://github.com/X-Gen-Lab/nexus/actions/runs/47610561745)"
+
+#: ../../../../../docs/development/roadmap.md:20
+msgid "实施顺序与退出条件"
+msgstr "Implementation order and exit criteria"
+
+#: ../../../../../docs/development/roadmap.md:22
+msgid "每行的 1–4 对应四个工作包，例如 E00 的第 1 项为 WP00.1。先冻结基线，再收敛公共合同与配置，然后验收跨厂商消费者。文档、测试、安全审查和 HIL 工装从基线阶段开始，表中依赖约束该行的最终验收。"
+msgstr "Each row has four numbered work packages. For example, the first item in E00 is WP00.1. Freeze the baseline, then resolve public contract and configuration issues before qualifying cross-vendor consumers. Documentation, testing, security review and HIL fixture preparation start at baseline. The dependencies in the table apply to closing each row."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "领域"
+msgstr "Area"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "前置"
+msgstr "Prerequisites"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "四个工作包的交付内容"
+msgstr "Four work package deliverables"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "可检查的退出条件"
+msgstr "Exit criteria"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E00 基线"
+msgstr "E00 Baseline"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "起点"
+msgstr "Start"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 固定源码、依赖、配置和运行记录。2 盘点公共 API 与消费者。3 由 include、CMake 和编译闭包核对依赖与重复决策。4 调查失败检查和未决问题。"
+msgstr "1 Pin source, dependencies, configurations and run records. 2 Inventory public APIs and consumers. 3 Check dependencies and duplicated decisions against includes, CMake and compilation inputs. 4 Investigate failed checks and open issues."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "每项差异可定位到源码或原始运行，未关闭项有影响范围和后续工作包。"
+msgstr "Trace each discrepancy to source or an original run. State the affected scope and follow-up work package for each open item."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E01 Core"
+msgstr "E01 Core"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E00"
+msgstr "E00"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 核对错误与 deadline 时间域。2 复核准入、借用和结清。3 验证取消、隔离与恢复。4 核对观察者退出、epoch 和原子发布。"
+msgstr "1 Check errors and deadline time domains. 2 Review admission, borrowing and settlement. 3 Verify cancellation, quarantine and recovery. 4 Check observer exit, epochs and atomic publication."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "拒绝后无遗留引用，已接纳请求在结清前保留存储，迟到观察者退出后才可复用相关存储。行为回归与目标原子指令覆盖所改路径。"
+msgstr "Rejection leaves no references. Accepted requests retain storage until settlement. Related storage can be reused only after late observers exit. Behavioral regression tests and target atomic instruction checks cover changed paths."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E02 Arch 与 OS"
+msgstr "E02 Arch and OS"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E00、E01"
+msgstr "E00, E01"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 核对 CPU 能力与 ABI。2 检查 IRQ 上下文、掩码及屏障。3 复核所选后端的等待、通知及任务退出。4 验证对象、栈与队列的实际成本。"
+msgstr "1 Check CPU capabilities and ABI. 2 Check IRQ contexts, masks and barriers. 3 Review waits, notifications and task exit on selected backends. 4 Verify the actual cost of objects, stacks and queues."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "同一业务源码在选定后端履行约定，配置拒绝缺失能力，裸机基础路径无隐式调度器。复用[OS 交付清单](os-portability-plan.md)。"
+msgstr "The same application source satisfies the contract on selected backends. Configuration rejects missing capabilities. The bare-metal base path has no implicit scheduler. Reuse the [OS delivery checklist](os-portability-plan.md)."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E03 公共 I/O"
+msgstr "E03 Public I/O"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E01、E02"
+msgstr "E01, E02"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 审查各接口的单位与能力。2 明确 controller、endpoint 和缓冲区所有权。3 核对同步、IRQ、DMA 与流式完成点。4 为撤回失败及恢复建立回归。"
+msgstr "1 Review units and capabilities for each interface. 2 Define controller, endpoint and buffer ownership. 3 Check completion points in synchronous, IRQ, DMA and streaming modes. 4 Add regression coverage for failed withdrawal and recovery."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "每个选定模式有真实消费者和拒绝路径，DMA 完成、外设排空与请求结清分别可观察，公共头只暴露 Nexus 类型。"
+msgstr "Each selected mode has a real consumer and a rejection path. DMA completion, peripheral drain and request settlement can be observed separately. Public headers expose only Nexus types."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E04 SoC 与 Board"
+msgstr "E04 SoC and Board"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E02、E03、E05"
+msgstr "E02, E03, E05"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 复核 STM32F1/F4 精确基线。2 审查 GD32F403 与 GD32F4xx 的独立启动、时钟、内存与外设。3 验证封装、勘误和 PCB 授权。4 用同一业务源码构建跨厂商装配。"
+msgstr "1 Review the exact STM32F1/F4 baseline. 2 Audit the distinct GD32F403 and GD32F4xx startup, clock, memory and peripheral implementations. 3 Verify package, errata and PCB authorization. 4 Build cross-vendor assemblies from the same application source."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "同 IP 新料号由包内事实与绑定接入，外部私有 Board 可独立装配。每个结论附精确料号、装配、模式及 ELF，未知修订保持未知。"
+msgstr "New parts using an existing IP are integrated through package-local facts and bindings. An external private board can be assembled independently. Each claim identifies the part, assembly, mode and ELF. Unknown revisions stay unknown."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E05 配置编译器"
+msgstr "E05 Configuration compiler"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E00、E03"
+msgstr "E00, E03"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 冻结 schema-2 TOML 和包事实快照。2 核对引脚、时钟、IRQ、DMA、内存和预算冲突。3 从唯一不可变 typed IR 生成静态连接。4 测试冲突诊断、陈旧输入及生成中断。"
+msgstr "1 Freeze the schema-2 TOML and package facts snapshot. 2 Check pin, clock, IRQ, DMA, memory and budget conflicts. 3 Generate static connections from the single immutable typed IR. 4 Test conflict diagnostics, stale inputs and interrupted generation."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "诊断标识冲突资源及申请方，生成失败不发布半成品，旧输入不能驱动新构建。硬件启停和恢复由 C 实现。"
+msgstr "Diagnostics identify the conflicting resource and claimants. Failed generation publishes no partial output. Stale inputs cannot drive a new build. C implements hardware start, stop and recovery."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E06 组件"
+msgstr "E06 Components"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E03、E05"
+msgstr "E03, E05"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 审查算法、控制、总线、器件、协议与服务的窄端口。2 核对第三方来源与许可。3 验证存储、执行者及停机。4 以器件或控制组件验证跨厂商消费。"
+msgstr "1 Review narrow ports for algorithms, control, buses, devices, protocols and services. 2 Check third-party sources and licenses. 3 Verify storage, executors and shutdown. 4 Exercise a device or control component across vendors."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "未选组件无链接或运行时代价。电机控制分别验证算法输出、提交与硬件采用，F4 的物理采样、输出转入 E10。"
+msgstr "Unselected components add no linked code or runtime cost. Motor control verifies algorithm output, submission and hardware adoption separately. E10 covers physical sampling and output on F4."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E07 构建与开发体验"
+msgstr "E07 Build and developer experience"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E04、E05、E06"
+msgstr "E04, E05, E06"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 核对 Platform 与 CPU Runtime 的 CMake 路径。2 由现有工具提供诊断、查询和最小工程模板。3 在外部工程验证冷构建、离线与增量构建。4 核对镜像身份、烧录、调试和故障解码入口。"
+msgstr "1 Check CMake paths for Platform and CPU Runtime. 2 Provide diagnostics, queries and a minimal project template through existing tools. 3 Verify cold, offline and incremental builds in an external project. 4 Check image identity, flashing, debugging and fault decoding entry points."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "开发者按文档从空工程完成选定构建，缺依赖有可操作的诊断。镜像开销可查，设备步骤绑定实际镜像。"
+msgstr "A developer can complete the selected build from an empty project using the documentation. Missing dependencies yield actionable diagnostics. Image costs can be inspected and device operations identify the actual image."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E08 文档"
+msgstr "E08 Documentation"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E04、E07"
+msgstr "E04, E07"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 根入口指向真实上手路径。2 API、配置和支持查询引用各自权威源。3 架构说明记录重大取舍。4 审查译文、示例和离线站点。"
+msgstr "1 Link the project entry point to a working first-use path. 2 Link API, configuration and support queries to their authoritative sources. 3 Record major tradeoffs in architecture explanations. 4 Review translations, examples and the offline site."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "中英文严格构建通过，真实外部示例可重现，支持声明逐项区分软件和物理范围。"
+msgstr "Strict English and Chinese builds pass. A real external example is reproducible. Each support claim identifies the scope of its software and physical evidence."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E09 质量、安全与性能"
+msgstr "E09 Quality, security and performance"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E01–E07"
+msgstr "E01–E07"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 执行完整适用测试与静态分析。2 用同配置 ELF、map 和反汇编比较 Flash、RAM、栈预算与热路径。3 复核秘密、依赖、许可和供应链。4 测量冷构建及增量耗时，解释资源回归。"
+msgstr "1 Run the full applicable tests and static analysis. 2 Use same-configuration ELFs, maps and disassembly to compare Flash, RAM, stack budgets and hot paths. 3 Review secrets, dependencies, licenses and the supply chain. 4 Measure cold and incremental build times and explain resource regressions."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "报告绑定源码、配置、工具及负载，保留失败与重试，阻断项有处置后的复验。实测时延、抖动和功耗由 E10 提供。"
+msgstr "Reports identify source, configuration, tools and workload. Keep failures and retries and recheck blockers after remediation. E10 supplies measured latency, jitter and power."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E10 物理 HIL"
+msgstr "E10 Physical HIL"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 固定参考板修订、芯片、工装、探针与供电。2 验证启动、UID、GPIO、时钟及 UART。3 按授权路线测量外设、DMA、RTOS、Flash、看门狗与恢复。4 按负载测量定时、功耗及长时运行。"
+msgstr "1 Fix reference board revision, chip, fixture, probe and power supply. 2 Verify startup, UID, GPIO, clock and UART. 3 Measure peripherals, DMA, RTOS, Flash, watchdogs and recovery on authorized routes. 4 Measure timing, power and prolonged operation under stated loads."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "每块指定参考板至少通过基础路径，其余结论逐模式绑定镜像、仪器、运行条件及原始观测。见[测量与 HIL 指南](../guides/performance-hil.md)。"
+msgstr "Each designated reference board passes at least the basic path. Additional mode-specific claims identify the image, instruments, operating conditions and raw observations. See the [measurement and HIL guide](../guides/performance-hil.md)."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E11 Source SDK 与发布"
+msgstr "E11 Source SDK and release"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E07–E10"
+msgstr "E07–E10"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "1 冻结干净源码及交付选择。2 导出并搬迁 SDK，运行独立 C/C++ 消费者。3 核对 manifest、SBOM、校验和、provenance、双语离线文档和发布说明。4 独立审查附件与资格声明。"
+msgstr "1 Freeze clean source and delivery selections. 2 Export and relocate the SDK and run independent C/C++ consumers. 3 Check the manifest, SBOM, checksums, provenance, bilingual offline documentation and release notes. 4 Independently review assets and qualification claims."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "校验和对应实际附件，消费者使用同一归档的内容，所有正式门禁闭合后才标记 v0.3.0。见[SDK 发布流程](sdk-publishing.md)。"
+msgstr "Checksums match the distributed assets. Consumers use the contents of the same archive. Tag v0.3.0 only after all formal gates close. See the [SDK publishing workflow](sdk-publishing.md)."
+
+#: ../../../../../docs/development/roadmap.md:39
+msgid "PR #95 的 53 项原计划按实际改动复用。包、Board 和料号矩阵归 E04，能力选择与静态生成归 E03/E05，独立应用与搬迁 SDK 归 E06/E07/E11，硬件观测归 E10。保留候选原始记录，并在对应工作包中补足目标提交缺少的证据。"
+msgstr "Reuse the 53-work-package plan from PR #95 according to its actual changes. E04 covers packages, boards and the order-code matrix. E03/E05 cover capability selection and static generation. E06/E07/E11 cover standalone applications and relocated SDKs. E10 covers hardware observations. Retain original candidate records and supply any missing evidence for the target revision in the corresponding work package."
+
+#: ../../../../../docs/development/roadmap.md:41
+msgid "基础 HIL 计划覆盖 NUCLEO-F103RB、一块精确修订的 STM32F407 启明或天空星板、GD32403Z-EVAL 和 GD32F470 梁山板。冻结各板接线、供电、测量范围后再执行。设备不可用时，交付工装输入、执行命令与软件结果，并将对应物理范围记为 `not_executed`。"
+msgstr "The basic HIL plan covers NUCLEO-F103RB, an STM32F407 Qiming or Sky board of a specified revision, GD32403Z-EVAL and the GD32F470 Liangshan board. Fix each board's wiring, power and measurement scope before execution. If a device is unavailable, deliver the fixture inputs, execution commands and software results, and record the affected physical scope as `not_executed`."
+
+#: ../../../../../docs/development/roadmap.md:43
+msgid "发布决定"
+msgstr "Release decision"
+
+#: ../../../../../docs/development/roadmap.md:45
+msgid "工作包关闭前须能从需求定位到设计、实际改动、回归和审查结论。新增行为或修复保留真实 RED/GREEN，纯重构保留等价行为及资源比较，纯文档执行文档门禁。原始执行身份和适用范围按[开发流程](workflow.md)记录。"
+msgstr "To close a work package, trace its requirements to design, actual changes, regressions and review findings. Preserve actual RED/GREEN results for new behavior and fixes. Pure refactoring retains evidence of equivalent behavior and a resource comparison. Documentation-only changes use the documentation gate. Record the original run identity and scope under the [development workflow](workflow.md)."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "门禁"
+msgstr "Gate"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "对拟发布源码及产物核验"
+msgstr "Checks on release source and artifacts"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "A 架构"
+msgstr "A Architecture"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "审查真实构建闭包，处置循环依赖、公共厂商耦合和重复事实来源。"
+msgstr "Review the actual build closure. Resolve dependency cycles, public coupling to vendors and duplicated sources of truth."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "B 软件"
+msgstr "B Software"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "完整 Native 矩阵、配置、工具、集成、选定 ARM 链接及适用静态分析通过。"
+msgstr "Pass the full Native matrix, configuration, tooling, integration, selected ARM links and applicable static analysis."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "C 可移植性"
+msgstr "C Portability"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "在 STM32 与 GD32 精确装配上构建同一应用业务源码和选定组件。用真实消费者验证共同的公共合同，并核对每个链接镜像的资源与其装配事实一致。物理行为由门禁 F 验收。"
+msgstr "Build the same application C source and selected components for exact STM32 and GD32 assemblies. Exercise the common public contracts with real consumers and check each linked image’s resources against its assembly facts. Gate F qualifies physical behavior."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "D 构建与 SDK"
+msgstr "D Build and SDK"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "在干净环境准备精确输入，离线构建并搬迁 SDK，由独立消费者实际使用。"
+msgstr "Prepare exact inputs in a clean environment, build offline, relocate the SDK and exercise it from independent consumers."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E 安全"
+msgstr "E Security"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "按实际运行审查秘密、依赖、CodeQL 和供应链结果，所有发布阻断项通过复验。"
+msgstr "Review actual secret scanning, dependency, CodeQL and supply-chain results. Recheck every release blocker after remediation."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "F 物理资格"
+msgstr "F Physical qualification"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "E10 指定参考板的基础物理路径实测通过，每项声明可追溯到原始观测。"
+msgstr "The designated E10 boards pass their basic physical paths. Each claim traces to raw observations."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "G 文档"
+msgstr "G Documentation"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "严格双语站点、离线文档、API、配置、示例和精确支持范围匹配实际交付。"
+msgstr "Strict bilingual sites, offline documentation, APIs, configuration, examples and exact support scope match the delivery."
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "H 最终审查"
+msgstr "H Final review"
+
+#: ../../../../../docs/development/roadmap.md:0
+msgid "独立审查者将需求、源码、配置、依赖、报告和分发附件逐项核对到冻结身份。"
+msgstr "Independent reviewers reconcile requirements, source, configuration, dependencies, reports and distributed assets with the frozen identities."
+
+#: ../../../../../docs/development/roadmap.md:58
+msgid "任一正式门禁未满足时保留未决项。软件证据齐备而物理资格待执行时，可发布明确限定范围的软件预览版。后续 0.4 计划验证非 ARM 架构与小资源配置，0.5 面向外部包与组件生态，0.6–0.9 积累多平台实测和恢复经验，1.0 再界定稳定接口与维护政策。"
+msgstr "Keep outstanding gates open. When the software evidence is complete and physical qualification is pending, a software preview with an explicit scope may be published. The 0.4 plan covers non-ARM validation and resource-constrained configurations. Version 0.5 targets external packages and the component ecosystem. Versions 0.6–0.9 accumulate measurements and recovery experience across platforms. Version 1.0 will define stable interfaces and maintenance policy."

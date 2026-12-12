@@ -94,20 +94,46 @@ and fresh reports in the pull request. A failed, partial or interrupted run keep
 its real result. Local execution does not establish a GitHub Actions status,
 server branch rule, software release or physical HIL result.
 
+## Assign work and review the result
+
+One maintainer handles routine work in one session. Select responsibilities by
+the contracts and risks a change touches. One contributor can cover several.
+For a public interface, ownership, lifecycle, concurrency, IRQ/DMA, clock,
+persistence or recovery change, agree on invariants and acceptance cases before
+implementation and assign an independent reviewer.
+
+| Responsibility | Work and evidence to hand over |
+| --- | --- |
+| Chief Architect | Define the contract, dependency boundaries and acceptance cases. Resolve conflicts across work packages. |
+| Runtime Engineer | Check Core, I/O and OS lifecycle contracts, including borrow lifetime, deadlines, cancellation and shutdown. |
+| Hardware Engineer | Check Arch primitives and identify the exact part, board, provider and mode. Trace clock, IRQ and DMA ordering and record any outstanding board tests. |
+| Configuration Engineer | Trace assembly and hardware facts through validation, typed IR and generated output. Show rejection of conflicting resources. |
+| Component Engineer | Verify the selected component through its public ports, including its failure paths and external product responsibilities. |
+| Toolchain Engineer | Verify configuration, build and link on the selected toolchain and exercise the relocated SDK with an independent consumer when affected. |
+| QA Engineer | Derive regressions from the contract. Retain the original RED and GREEN results and check relevant fault paths. |
+| Security Auditor | Review affected trust boundaries, input validation, dependency provenance and credential handling. Trace each finding to its fix or open risk. |
+| Performance Engineer | Compare Flash, RAM, execution or build cost under the same inputs. Identify the image and workload for measured values. |
+| Documentation Engineer | Check the affected contract, examples, diagrams and translation against the implementation. Run the strict bilingual build. |
+| Release Engineer | Match the delivery claims to the exact source, dependency pins, artifacts and applicable qualification results. Record outstanding physical checks. |
+| Independent Auditor | Compare the integrated diff and raw evidence with the agreed contract. Report blocking findings and recheck corrections. |
+
+Give each parallel task a fixed baseline, disjoint files and a separate build
+directory. Keep total jobs within the available CPU, RAM and disk budgets.
+When QA and implementation are separate, QA hands over the executed RED first,
+with the tested source and binary identities. For each handoff, record the
+contract, base and resulting diff, commands, exit codes and links to original
+logs or artifacts. Name the owner of each open issue and any missing evidence.
+
+The Independent Auditor works in a separate context, receives the contract,
+diff and original evidence, and stays out of implementation discussions and
+edits. When only self-review is available, record it as such and keep required
+independent review pending. Return failed checks and findings to the owner.
+The owner fixes the cause and reruns affected checks. The reviewer verifies the
+revised diff and results. The lead maintainer owns final acceptance, freezes the
+integrated tree with pinned dependencies, runs the applicable gates below and
+accepts only the scope supported by that tree's evidence.
+
 ## Keep feedback fast and evidence complete
-
-Handle routine work in one session. For a change to a public interface,
-ownership, IRQ/DMA, clock or recovery, agree on the invariants and acceptance
-cases before implementation. Give an independent reviewer the contract, exact
-diff and evidence without the implementation discussion. Use scripts for
-repeatable builds, tests and report collection.
-
-Give each parallel task a fixed baseline, clear file ownership and a separate
-build directory. Use a fixed source snapshot with pinned dependencies when an
-audit checks the whole tree. Finish focused checks before freezing the integrated
-tree for final acceptance. A handoff records the base and resulting diff, the
-contract and work scope, the actual RED/GREEN commands and results, and any
-remaining risk or missing evidence. Link to original reports and logs.
 
 Use a focused development run for the behavior being changed, then execute the
 normal complete acceptance gates for the final source. Discover the maintained

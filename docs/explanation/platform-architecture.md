@@ -25,7 +25,7 @@ Nexus 是静态装配的 C11 MCU 平台。构建期选定硬件与容量，运�
 | 可选组件 | 经窄端口复用的算法、设备协议和 owner | 产品协议寄存器、校准、密钥与分区 |
 | 外部产品 | main、worker、预算、区域、执行与恢复 | 平台内部实现 |
 
-Core 不依赖 Arch、SoC 或 OS；I/O 依赖 Core。Provider 依赖公共 I/O、Core、Arch 和私有厂商 SDK。组件通过公共端口访问设备，OS 不成为每次 I/O 的强制中间层。
+图中从 I/O 到 SoC 的箭头是运行时通过接口调用选定实现。编译时，公共 I/O 合同依赖 Core，各领域实现可私有使用 Arch。SoC provider 编译时依赖公共 I/O 和所需的私有厂商 SDK。Core 独立于 Arch、SoC 和 OS。组件通过公共端口访问设备，应用按需选择 OS。[构建模型与目标依赖](build-model.md)
 
 ## 构建期连接
 
@@ -34,6 +34,8 @@ Core 不依赖 Arch、SoC 或 OS；I/O 依赖 Core。Provider 依赖公共 I/O�
 ![配置与原子生成](../assets/diagrams/configuration-generation.svg)
 
 Board 和 SoC 不包含 Python 插件。通用主机工具只做校验与静态连接；硬件顺序、等待、回读、回滚和恢复直接用 C 实现。包、binding 与导出边界见[接入合同](../reference/contracts/integration.md)。
+
+例如，启明 V3.1 裸机参考装配选定 `uart1`、IRQ 模式、115200 baud 和 32 个接收事件的容量。Board 确认 USART1 接到 PA9/PA10，装配选择如何使用这一路串口，SoC 的 C 实现推进实际收发。移到另一块 PCB 时要重新核对它授权的接线。[参考装配](../../tools/configure/assemblies/qiming-baremetal-uart.toml) · [Board 接线](../../boards/stm32f407_qiming_v31/README.md)
 
 ## 运行期访问
 
