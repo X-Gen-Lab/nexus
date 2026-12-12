@@ -138,8 +138,9 @@
         }
       }
     },
+    "image_review": {"$ref": "#/properties/probe/properties/tool"},
     "serial": {
-      "type": "object",
+      "type": ["object", "null"],
       "additionalProperties": false,
       "required": [
         "path",
@@ -158,7 +159,7 @@
           "minimum": 1
         },
         "electrical_mode": {
-          "const": "ttl_3v3"
+          "enum": ["ttl_3v3", "rs232"]
         },
         "wiring_checked": {
           "const": true
@@ -217,6 +218,13 @@
           }
         }
       }
+    }
+  },
+  "if": {"required": ["image_review"]},
+  "then": {"properties": {"chip_uid": {"pattern": "^[0-9a-f]{24}$"}}},
+  "else": {
+    "properties": {
+      "serial": {"type": "object", "properties": {"electrical_mode": {"const": "ttl_3v3"}}}
     }
   }
 }

@@ -66,10 +66,11 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
+    "capture": {"$ref": "#/properties/operations/items/properties/raw"},
     "operations": {
       "type": "array",
       "minItems": 6,
-      "maxItems": 6,
+      "maxItems": 7,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -86,6 +87,7 @@
               "flash",
               "verify_flash",
               "reset",
+              "gpio",
               "serial",
               "cleanup"
             ]

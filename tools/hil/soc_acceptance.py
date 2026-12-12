@@ -4,22 +4,20 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import math
 from pathlib import Path
-import re
 import sys
 from types import MappingProxyType
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.evidence.common import (
-    EvidenceError, atomic_json, fields, file_identity, load_json, regular_file,
+    EvidenceError, atomic_json, fields, file_identity, load_json,
     verify_file_identity,
 )
 from tools.evidence.identity import canonical_digest, resolved_identity
 from tools.hil.acquire import (
-    OPERATIONS, _observation, acquisition_plan, execute_acquisition,
+    acquisition_plan, execute_acquisition, replay_capture,
 )
 from tools.hil.admit import admit, require
 from tools.hil.measure import _freshness
@@ -375,6 +373,13 @@ def _flash_elf(protocol, admission):
                     for item in layout["protected_regions"]),
                 "external layout must protect all admitted firmware LOAD bytes")
 
+
+def _serial_operation(record):
+    serial = [step for step in record["operations"] if step["name"] == "serial"]
+    require(len(serial) == 1, "SoC acquisition requires a serial observation")
+    return serial[0]
+
+
 def capture(protocol_path, recipe_path, admission_path, output):
     """Use the maintained exclusive, bounded acquisition runner; never qualify."""
     admission = load_json(admission_path)
@@ -382,7 +387,7 @@ def capture(protocol_path, recipe_path, admission_path, output):
     protocol = validate_protocol(load_json(protocol_path), fixture, resolved)
     _flash_elf(protocol, admission)
     plan = acquisition_plan(recipe_path, admission_path)
-    serial = next(step for step in plan["operations"] if step["name"] == "serial")
+    serial = _serial_operation(plan)
     identity = file_identity(protocol_path)
     require(identity in serial["inputs"] and str(Path(protocol_path).absolute())
             in serial["arguments"], "serial adapter must bind and receive exact SoC protocol")
@@ -395,102 +400,27 @@ def capture(protocol_path, recipe_path, admission_path, output):
 
 
 def _capture_record(identity, admission, protocol_identity, protocol, now):
-    capture = load_json(verify_file_identity(identity))
-    require(type(capture.get("schema_version")) is int and capture["schema_version"] == 1 and
-            capture.get("kind") == "hil_acquisition_capture" and
-            capture.get("status") == "captured" and
-            capture.get("physical_status") == "executed_unqualified" and
-            capture.get("admission_sha256") == canonical_digest(admission),
-            "actual successful bounded SoC acquisition capture required")
-    recipe_path = verify_file_identity(capture["recipe"])
-    admission_path = verify_file_identity(capture["admission"])
-    plan = acquisition_plan(recipe_path, admission_path)
-    require(plan["admission_sha256"] == canonical_digest(admission),
-            "SoC capture recipe/admission identity mismatch")
-    serial = next(step for step in plan["operations"] if step["name"] == "serial")
+    capture, plan = replay_capture(identity, admission, now)
+    serial = _serial_operation(plan)
     require(protocol_identity in serial["inputs"] and
             protocol_identity["path"] in serial["arguments"],
             "SoC protocol missing from captured adapter closure")
     for instrument in protocol["instruments"].values():
         require(instrument in serial["inputs"], "captured adapter instrument closure incomplete")
     require(capture.get("soc_case_id") == protocol["case_id"] and
-            capture.get("station_quarantined") is False and "failure" not in capture and "cleanup_failure" not in capture,
-            "SoC capture case failed or station quarantined")
-    require(capture.get("soc_protocol") == protocol_identity,
+            capture.get("soc_protocol") == protocol_identity,
             "capture does not bind the exact reviewed SoC protocol")
-    session = capture.get("session")
-    require(isinstance(session, str) and re.fullmatch(r"[0-9a-f]{32}", session),
-            "fresh SoC capture session required")
-    operations = capture.get("operations")
-    require(isinstance(operations, list) and
-            [step.get("name") for step in operations] == list(OPERATIONS),
-            "complete SoC acquisition operation sequence required")
-    from datetime import datetime, timezone
-    _freshness(capture, 86400, now)
-    output = Path(identity["path"]).parent
-    payload = None
-    previous_finish = datetime.fromisoformat(capture["started_utc"].replace("Z", "+00:00"))
-    for step, reviewed in zip(operations, plan["operations"]):
-        record_path = output / (step["name"] + ".observation.json")
-        substitutions = {"{record}": str(record_path), "{session}": session,
-                         "{admission}": str(admission_path),
-                         "{elf}": str(verify_file_identity(admission["elf"])),
-                         "{output}": str(output)}
-        argv = [str(verify_file_identity(reviewed["tool"]))]
-        argv.extend(substitutions.get(arg, arg) for arg in reviewed["arguments"])
-        require(step.get("argv") == argv, "SoC executed argv differs from reviewed recipe")
-        _freshness(step, 86400, now)
-        def instant(value):
-            return datetime.fromisoformat(value.replace("Z", "+00:00"))
-        require(instant(capture["started_utc"]) <= instant(step["started_utc"]) <=
-                instant(step["finished_utc"]) <= instant(capture["finished_utc"]),
-                "SoC operation time leaves capture interval")
-        require(previous_finish <= instant(step["started_utc"]),
-                "SoC acquisition operations overlap or reorder")
-        previous_finish = instant(step["finished_utc"])
-        require(type(step.get("elapsed_s")) in (int, float) and
-                math.isfinite(step["elapsed_s"]) and
-                0 <= step["elapsed_s"] <= reviewed["timeout_s"] + 5,
-                "SoC operation exceeds reviewed timeout and cleanup allowance")
-        require(step.get("status") == "captured" and
-                type(step.get("exit_code")) is int and step["exit_code"] == 0 and
-                step.get("process_started") is True and "failure" not in step and
-                not any(step.get(key) for key in
-                        ("timed_out", "output_exceeded", "residual_processes", "cancelled")),
-                "failed/skipped/unstarted SoC acquisition operation")
-        captured_bytes = 0
-        for stream in ("stdout", "stderr"):
-            stream_identity = step[stream]
-            fields(stream_identity, {"path", "sha256", "size"})
-            path = regular_file(stream_identity["path"], nonempty=False)
-            require(type(stream_identity["size"]) is int and
-                    0 <= stream_identity["size"] <= reviewed["maximum_output_bytes"] and
-                    path.stat().st_size == stream_identity["size"],
-                    "SoC raw stream exceeds reviewed output bound")
-            captured_bytes += stream_identity["size"]
-            data = path.read_bytes()
-            require(type(stream_identity["size"]) is int and
-                    len(data) == stream_identity["size"] and
-                    hashlib.sha256(data).hexdigest() == stream_identity["sha256"],
-                    "SoC acquisition raw stream changed")
-        require(captured_bytes <= reviewed["maximum_output_bytes"],
-                "SoC combined raw streams exceed reviewed output bound")
-        observed_path = verify_file_identity(step["observation"])
-        require(observed_path == record_path, "SoC observation leaves its capture operation")
-        require(_observation(observed_path, reviewed, session, admission) == step["observation"],
-                "SoC observation identity changed")
-        observed = load_json(observed_path)
-        if step["name"] == "serial":
-            payload = observed["observations"].get("soc")
-            fields(payload, {"schema_version", "kind", "case_id", "protocol_sha256",
-                             "context", "observations", "traces"})
-            require(type(payload["schema_version"]) is int and payload["schema_version"] == 1 and
-                    payload["kind"] == "soc_hil_observation" and
-                    payload["case_id"] == protocol["case_id"] and
-                    payload["protocol_sha256"] == protocol_identity["sha256"],
-                    "serial acquisition did not capture the reviewed SoC payload")
-    serial_step = next(step for step in operations if step["name"] == "serial")
-    return session, payload, serial_step["elapsed_s"], capture
+    serial_step = _serial_operation(capture)
+    observed = load_json(verify_file_identity(serial_step["observation"]))
+    payload = observed["observations"].get("soc")
+    fields(payload, {"schema_version", "kind", "case_id", "protocol_sha256",
+                     "context", "observations", "traces"})
+    require(type(payload["schema_version"]) is int and payload["schema_version"] == 1 and
+            payload["kind"] == "soc_hil_observation" and
+            payload["case_id"] == protocol["case_id"] and
+            payload["protocol_sha256"] == protocol_identity["sha256"],
+            "serial acquisition did not capture the reviewed SoC payload")
+    return capture["session"], payload, serial_step["elapsed_s"], capture
 
 
 def validate_record(raw, admission, *, now=None):

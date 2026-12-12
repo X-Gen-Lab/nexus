@@ -543,7 +543,7 @@ def collect(root=ROOT):
         if (path.parent.name.endswith("_assembly") or
                 "schema" in tomllib.loads(path.read_text(encoding="utf-8"))):
             contract_paths.append(path)
-    sdk_paths = (root / "cmake/package/verification/io_evolution").glob("*.toml")
+    sdk_paths = (root / "cmake/package/verification").rglob("*.toml")
     fixture_paths = sorted(set(assembly_paths) | set(contract_paths)
                            | set(sdk_paths))
     for fixture in fixture_paths:

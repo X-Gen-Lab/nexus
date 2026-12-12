@@ -225,6 +225,30 @@ class HilSerialEchoTests(unittest.TestCase):
             Path(self.identities[name]["path"]) for name in
             ("station", "fixture", "elf", "resolved", "resources")])
 
+    def test_rs232_peer_after_transceiver_uses_same_byte_challenge(self):
+        self.station["serial"]["electrical_mode"] = "rs232"
+        path = self.root / "station.json"
+        atomic_json(path, self.station)
+        self.admission["station"] = file_identity(path)
+        atomic_json(self.admission_path, self.admission)
+        self.mock_admit.return_value = copy.deepcopy(self.admission)
+        self.emulator()
+        capture = self.capture()["observations"]
+        self.assertEqual(len(self.observed), 32)
+        self.assertEqual(capture["electrical_mode"], "rs232")
+        self.assertEqual(capture["rx"]["sha256"], capture["tx"]["sha256"])
+
+    def test_gpio_only_admission_rejects_serial_before_io(self):
+        self.station["serial"] = None
+        path = self.root / "station.json"
+        atomic_json(path, self.station)
+        self.admission["station"] = file_identity(path)
+        atomic_json(self.admission_path, self.admission)
+        self.mock_admit.return_value = copy.deepcopy(self.admission)
+        with self.assertRaisesRegex(EvidenceError, "serial"):
+            self.capture()
+        self.mock_alias.assert_not_called()
+
     def test_real_partial_writes_are_retried_and_logged(self):
         self.emulator()
 

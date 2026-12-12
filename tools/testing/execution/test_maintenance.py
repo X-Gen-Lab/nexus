@@ -262,8 +262,8 @@ class CapabilityDocumentationTests(unittest.TestCase):
         capabilities.check_block(document, expected)
 
     def test_redistributed_references_preserve_selected_source_provenance(self):
-        directory = ROOT / "cmake/package/verification/io_evolution"
-        fixtures = sorted(directory.glob("*.toml"))
+        directory = ROOT / "cmake/package/verification"
+        fixtures = sorted(directory.rglob("*.toml"))
         self.assertTrue(fixtures)
         rows = self.rows
         for fixture in fixtures:

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "kind": "hil_image_review",
+  "operator": null,
+  "reviewer": null,
+  "station_sha256": null,
+  "fixture_sha256": null,
+  "elf_sha256": null,
+  "resolved_sha256": null,
+  "pcb_revision": null,
+  "marking": null,
+  "wiring": null,
+  "inspection": {
+    "path": null,
+    "sha256": null,
+    "size": null
+  },
+  "heartbeat_tolerance_us": null
+}

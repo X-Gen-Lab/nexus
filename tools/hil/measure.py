@@ -16,7 +16,7 @@ from tools.evidence.common import (
     verify_file_identity,
 )
 from tools.evidence.identity import canonical_digest, resolved_identity
-from tools.hil.admit import admit, require, validate_fixture
+from tools.hil.admit import admit, require, validate_console, validate_fixture
 from tools.hil import power
 
 
@@ -43,6 +43,8 @@ MEASUREMENT_SCHEMA = 2
 def measurement_plan(fixture: dict, resolved: dict, *, include_power=False) -> dict:
     """An unbound checklist cannot supply budgets or measured values."""
     validate_fixture(fixture)
+    if "image" in fixture:
+        validate_console(fixture, resolved)
     require(resolved["board"] == fixture["board"] and
             resolved["part"] == fixture["part"],
             "measurement fixture/build Board mismatch")

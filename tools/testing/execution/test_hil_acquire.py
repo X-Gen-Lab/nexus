@@ -106,6 +106,17 @@ class HilAcquireTests(unittest.TestCase):
             operation["inputs"][0] = file_identity(self.script)
         self.write_recipe()
 
+    def test_shared_adapter_is_hashed_once_per_review_and_rechecked_next_time(self):
+        from tools.evidence.common import verify_file_identity
+        with patch("tools.hil.acquire.verify_file_identity",
+                   wraps=verify_file_identity) as verify:
+            acquisition_plan(self.recipe_path, self.admission_path)
+        checks = [call for call in verify.call_args_list if call.args == (self.python,)]
+        self.assertEqual(len(checks), 1)
+        self.script.write_text("changed adapter")
+        with self.assertRaises(EvidenceError):
+            acquisition_plan(self.recipe_path, self.admission_path)
+
     def test_plan_never_executes_process_or_creates_station_lock(self):
         with patch("subprocess.Popen") as process:
             result = acquisition_plan(self.recipe_path, self.admission_path)
