@@ -19,13 +19,13 @@ concurrency:
 jobs:
   python-dependency-audit:
     name: Audit resolved Python dependencies
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: '3.11'
+          python-version-file: .github/actions/setup-build/.python-version
       - name: Resolve project dependencies and isolate the scanner
         run: |
           python -m pip install -r dependencies/environment-tools.txt -r dependencies/development-tools.txt
@@ -50,7 +50,7 @@ jobs:
 
   codeql:
     name: CodeQL analysis (${{ matrix.language }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Bound the complete C++ extraction and security query execution.
     timeout-minutes: ${{ matrix.language == 'cpp' && 90 || 45 }}
     permissions:
@@ -95,7 +95,7 @@ jobs:
         if: matrix.language == 'cpp' && steps.cpp-scope.outputs.skip_cpp != 'true'
         uses: ./.github/actions/setup-build
         with:
-          os: ubuntu-latest
+          os: ubuntu-24.04
           preset: native-debug
           arm: 'true'
       - name: Trace the actual native build
@@ -117,7 +117,7 @@ jobs:
 
   secret-scan:
     name: Secret scan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

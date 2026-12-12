@@ -277,6 +277,64 @@ class WorkflowContracts(unittest.TestCase):
                         tool_commands.index('run_tool_tests.py --suite ci'))
 
 
+    def test_ci_environment_uses_one_cpython_patch_and_fixed_runner(self):
+        action = yaml.load((ROOT / '.github/actions/setup-build/action.yml').read_text(),
+                           Loader=yaml.BaseLoader)
+        setups = [action['runs']['steps'][0]]
+        for name in ('ci.yml', 'build-matrix.yml', 'enterprise-tools.yml',
+                     'quality-checks.yml', 'security.yml'):
+            for job in workflow(name)['jobs'].values():
+                if 'uses' in job:
+                    continue
+                with self.subTest(workflow=name, job=job['name']):
+                    self.assertEqual(job['runs-on'], 'ubuntu-24.04')
+                setups.extend(step for step in job['steps']
+                              if step.get('uses', '').startswith('actions/setup-python@'))
+        self.assertEqual(len(setups), 3)
+        for setup in setups:
+            self.assertNotIn('python-version', setup['with'])
+            self.assertEqual(setup['with']['python-version-file'],
+                             '.github/actions/setup-build/.python-version')
+        pin = (ROOT / setups[0]['with']['python-version-file']).read_text().strip()
+        self.assertRegex(pin, r'^3\.11\.\d+$')
+
+    def test_build_setup_rejects_native_driver_drift_before_preparation(self):
+        action = yaml.load((ROOT / '.github/actions/setup-build/action.yml').read_text(),
+                           Loader=yaml.BaseLoader)
+        steps = action['runs']['steps']
+        checks = [step for step in steps if '-dumpfullversion' in step.get('run', '')]
+        self.assertEqual(len(checks), 1)
+        check = checks[0]
+        self.assertLess(steps.index(check), next(i for i, step in enumerate(steps)
+                        if 'install_dev_tools.py' in step.get('run', '')))
+        self.assertNotIn('if', check)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            drivers = ('cc', 'c++', 'gcc', 'g++')
+            for name in drivers:
+                path = root / name
+                path.write_text('#!/bin/sh\n[ "$1" = -dumpfullversion ] || exit 8\n'
+                                'if [ "${0##*/}" = "$DRIFT" ]; then echo 13.2.0; '
+                                'else echo 13.3.0; fi\n')
+                path.chmod(0o755)
+            (root / 'sha256sum').symlink_to(shutil.which('sha256sum'))
+            for drift in ('', *drivers):
+                with self.subTest(drift=drift):
+                    output = root / 'next step.env'
+                    output.write_text('')
+                    run = subprocess.run([shutil.which('bash'), '-ec', check['run']],
+                                         env={'PATH': directory, 'DRIFT': drift,
+                                              'CC': 'clang', 'CXX': 'g++-14',
+                                              'GITHUB_ENV': str(output)},
+                                         capture_output=True, text=True, timeout=5)
+                    self.assertEqual(run.returncode == 0, not drift, run.stderr)
+                    if drift:
+                        self.assertIn(drift, run.stderr)
+                        self.assertEqual(output.read_text(), '')
+                    else:
+                        self.assertEqual(output.read_text().splitlines(),
+                                         [f"CC={root / 'cc'}", f"CXX={root / 'c++'}"])
+
     def test_docs_validation_has_no_deployment_permissions(self):
         document = workflow('docs-build.yml')
         self.assertEqual(document['permissions'], {'contents': 'read'})
@@ -793,8 +851,11 @@ class WorkflowContracts(unittest.TestCase):
                                      'Keep the runner-managed APT sandbox and lists permissions')
             self.assertEqual(calls[0]['options']['APT::Update::Error-Mode'], 'any')
             arguments = calls[1]['argv']
-            self.assertEqual(arguments[arguments.index('install'):],
-                             ['install', '-y', 'clang-tidy-14', 'cppcheck'])
+            command = arguments[arguments.index('install'):]
+            self.assertEqual(command[:2], ['install', '-y'])
+            self.assertEqual(len(command), 4)
+            self.assertRegex(command[2], r'^clang-tidy-14=1:14\.0\.6-\S+$')
+            self.assertRegex(command[3], r'^cppcheck=2\.13\.0-\S+$')
 
     def test_analyzer_installation_propagates_update_and_install_failures(self):
         for update, install, expected, operations in (

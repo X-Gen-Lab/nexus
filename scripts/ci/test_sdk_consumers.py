@@ -1,5 +1,6 @@
 """Test SDK change admission and the committed, relocated consumer handoff."""
 
+import importlib.util
 import json
 from pathlib import Path
 import shutil
@@ -10,6 +11,15 @@ import unittest
 
 from scripts.ci import sdk_consumers
 from tools.maintenance.consumer_profiles import consumer_plan
+
+
+def load_packaging_tool(name):
+    """Load the checkout even when the CMake wheel owns the cmake package."""
+    path = sdk_consumers.ROOT / "cmake/package" / (name + ".py")
+    spec = importlib.util.spec_from_file_location(name, path)
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    return tool
 
 
 class SDKChangeTests(unittest.TestCase):
@@ -23,27 +33,27 @@ class SDKChangeTests(unittest.TestCase):
             self.assertIn(name, sdk_consumers.sdk_changes([private, name]))
 
     def test_installed_ci_checkers_expand_a_device_change_to_the_full_sdk(self):
-        import importlib.util
-
-        def load(name):
-            path = sdk_consumers.ROOT / "cmake/package" / (name + ".py")
-            spec = importlib.util.spec_from_file_location(name, path)
-            tool = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(tool)
-            return tool
-
-        package_source_sdk = load("package_source_sdk")
-        verify_consumers = load("verify_consumers")
+        package_source_sdk = load_packaging_tool("package_source_sdk")
         exported = {name for name in package_source_sdk.SDK_TOOL_FILES
                     if name.startswith("scripts/ci/")}
         self.assertTrue({"scripts/ci/verify_vendor_source.py",
                          "scripts/ci/vendor_import_identity.py"} <= exported)
+        self.assert_shared_inputs(exported)
+
+    def test_build_environment_changes_require_the_full_sdk(self):
+        setup = ".github/actions/setup-build/"
+        self.assertEqual(sdk_consumers.sdk_changes([setup + "README.md"]), [])
+        shared = {setup + name for name in ("action.yml", ".python-version", "future.lock")}
+        self.assert_shared_inputs(shared)
+
+    def assert_shared_inputs(self, inputs):
+        verify_consumers = load_packaging_tool("verify_consumers")
         device = "components/devices/tmp117/src/tmp117.c"
         test_only = "scripts/ci/test_verify_vendor_source.py"
         self.assertEqual(sdk_consumers.sdk_changes([test_only]), [])
         full = consumer_plan(sdk_consumers.FULL_CONSUMER_PACKAGES)
-        for name in sorted(exported):
-            with self.subTest(checker=name):
+        for name in sorted(inputs):
+            with self.subTest(shared_input=name):
                 self.assertEqual(sdk_consumers.sdk_changes([name]), [name])
                 changed = sdk_consumers.sdk_changes([device, name, test_only])
                 self.assertEqual(changed, sorted([name, device]))

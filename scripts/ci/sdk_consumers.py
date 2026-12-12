@@ -35,7 +35,9 @@ def sdk_changes(paths):
         if name.startswith(DEVICE_INPUTS) or name in SDK_GENERATOR_INPUTS:
             selected.append(name)
             continue
-        if name in ("scripts/ci/sdk_consumers.py", ".github/workflows/enterprise-tools.yml"):
+        if (name in ("scripts/ci/sdk_consumers.py", ".github/workflows/enterprise-tools.yml")
+                or (name.startswith(".github/actions/setup-build/")
+                    and Path(name).suffix.lower() not in {".md", ".rst"})):
             selected.append(name)
             continue
         path = Path(name)
