@@ -1,0 +1,14 @@
+schema = 2
+board = "gd32f403z_eval"
+backend = "baremetal"
+clock = "irc8"
+optimization = "Os"
+
+[hardware]
+ctc_reference = "running-lxtal32768"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 65536
+static_ram_limit_bytes = 16384

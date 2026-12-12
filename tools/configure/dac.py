@@ -54,20 +54,25 @@ def _trigger(sources, alias, label="trigger"):
 
 
 def _pin_channels(route, provider):
-    """Resolve DAC channel authority from reviewed wiring and its pinmux."""
-    if isinstance(getattr(provider, "PINMUX_POLICY", None), FixedRoutePinMuxPolicy):
-        channels = {}
-        for pin in route["pins"]:
-            role = re.fullmatch(r"out([12])", pin["function"])
-            if role is None:
-                fail("Fixed DAC route requires an explicit analog channel role")
-            channels[pin["pin"]] = int(role[1])
-        return channels
+    """Use authoritative legacy maps or complete reviewed route roles."""
     mapping = getattr(provider, "DAC_PIN_CHANNELS", None)
-    if mapping is None:
-        fail("DAC provider lacks a reviewed channel/pad map")
-    return {pin["pin"]: mapping.get((route["controller"], pin["pin"]))
-            for pin in route["pins"]}
+    explicit = (isinstance(getattr(provider, "PINMUX_POLICY", None),
+                           FixedRoutePinMuxPolicy) or not mapping)
+    channels = {}
+    for pin in route["pins"]:
+        role = re.fullmatch(r"out([12])", pin.get("function", ""))
+        if explicit:
+            if role is None:
+                fail("DAC route requires an explicit analog channel role")
+            channel = int(role[1])
+        else:
+            channel = mapping.get((route["controller"], pin["pin"]))
+            if role is not None and channel != int(role[1]):
+                fail("DAC route role contradicts its reviewed channel map")
+        if pin["pin"] in channels or channel in channels.values():
+            fail("DAC route requires distinct physical pads and channels")
+        channels[pin["pin"]] = channel
+    return channels
 
 
 def validate_selection(selection, route, provider):

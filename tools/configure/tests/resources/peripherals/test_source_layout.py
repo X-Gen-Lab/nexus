@@ -2,6 +2,7 @@
 from tools.configure.tests.native_fixture import native_fixture
 from pathlib import Path
 import importlib.util
+import json
 import tempfile
 import unittest
 
@@ -10,30 +11,28 @@ from tools.configure.providers import descriptor
 
 
 ROOT = Path(__file__).resolve().parents[5]
-DIRECTORIES = {
-    'stm32f1': 'soc/stm32/stm32f1',
-    'stm32f4': 'soc/stm32/stm32f4',
-}
 
 
 class SourceLayoutTests(unittest.TestCase):
     def test_exact_family_descriptors_resolve_manufacturer_fact_paths(self):
-        self.assertEqual({item.family for item in descriptor.families()},
-                         set(DIRECTORIES))
-        for family, directory in DIRECTORIES.items():
+        sources = {}
+        for path in (ROOT / "soc").glob("*/*/package.json"):
+            manifest = json.loads(path.read_text())
+            if manifest.get("scope", "production") == "production":
+                sources[manifest["family"]] = (path, manifest)
+        self.assertEqual({item.family for item in descriptor.families()}, set(sources))
+        for family, (path, manifest) in sources.items():
             with self.subTest(family=family):
                 item = descriptor.maintained(family)
-                self.assertEqual(item.source_directory, directory)
-                self.assertTrue({directory + "/facts/soc.json",
-                                 directory + "/facts/controllers.json",
-                                 directory + "/facts/clocks.json",
-                                 directory + "/facts/routes.json",
-                                 directory + "/package.json"}.issubset(item.fact_files))
+                directory = path.parent.relative_to(ROOT)
+                self.assertEqual(item.source_directory, directory.as_posix())
+                expected = {(directory / name).as_posix() for name in manifest["facts"].values()}
+                self.assertTrue((expected | {path.relative_to(ROOT).as_posix()}).issubset(item.fact_files))
+                if family in {"stm32f1", "stm32f4"}:
+                    self.assertTrue({"controllers", "clocks"}.issubset(manifest["facts"]))
                 self.assertEqual(item.configuration_modules, ())
-                self.assertTrue(all((ROOT / path).is_file()
-                                    for path in item.fact_files))
-                if family != "native":
-                    self.assertFalse((ROOT / "soc" / family).exists())
+                self.assertTrue(all((ROOT / name).is_file() for name in item.fact_files))
+                self.assertFalse((ROOT / "soc" / family).exists())
 
     def test_platform_generation_exports_selected_source_directory(self):
         assembly = ROOT / (

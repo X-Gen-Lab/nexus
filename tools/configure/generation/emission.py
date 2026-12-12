@@ -63,9 +63,9 @@ def emit_bundle(result, output):
     layer alone combines the complete compiler, linker and binding projections.
     """
     from tools.configure import cpu as cpu_profiles
-    from tools.configure import kernel, memory as memory_regions, metadata
+    from tools.configure import dependencies, kernel, memory as memory_regions, metadata
     from tools.configure.ir import thaw
-    from tools.configure.providers import descriptor, for_selection
+    from tools.configure.providers import controller_constructions, descriptor
     from tools.configure.ir import ConfigurationIR
     if not isinstance(result, ConfigurationIR):
         raise TypeError("Bundle emission requires ConfigurationIR")
@@ -100,19 +100,21 @@ def emit_bundle(result, output):
                   "pll48_hz", "flash_wait_states"):
         if field in result.clock:
             header.append(f'#define NEXUS_CLOCK_{field.upper()} {result.clock[field]}u')
-    provider = for_selection(result)
+    provider = result.selected_provider
     header.extend(provider.configuration_header(result))
     context = result.provider_context
-    selected = (context.descriptor if context is not None else
-                descriptor.maintained(result.soc_family))
-    source = (context.source_directory.as_posix() if context is not None and
-              context.external else selected.source_directory)
-    modules = (tuple(path.as_posix() for path in context.inputs
-                     if path.suffix == ".py") if context is not None and
-               context.external else selected.configuration_modules)
+    selected = context.descriptor
+    source = (context.source_directory.as_posix() if context.external
+              else selected.source_directory)
+    modules = (tuple(path.as_posix() for path in context.inputs if path.suffix == ".py")
+               if context.external else selected.configuration_modules)
+    pad_banks = sorted({item.kind + "/" + pad.registers for item in result.controllers
+                        if item.integration is not None for pad in item.integration.pads})
     cmake = [f'set(NEXUS_SOC_FAMILY "{result.soc_family}")',
              'set(NEXUS_SOC_SOURCE_DIRECTORY "' +
              source + '")',
+             'set(NEXUS_INPUT_TREES "' +
+             ';'.join(dependencies.input_trees(result.source_dependencies)) + '")',
              f'set(NEXUS_EXACT_PART "{result.part}")',
              'set(NEXUS_PROVIDER_CONFIG_MODULES "' + ';'.join(
                  modules)
@@ -122,6 +124,9 @@ def emit_bundle(result, output):
              *memory_regions.selection_lines(result),
              f'set(NEXUS_CONFIG_SHA256 "{result.configuration_sha256}")',
              f'set(NEXUS_OPTIMIZATION "{result.optimization}")',
+             'set(NEXUS_SELECTED_DEVICE_DRIVERS "' +
+             ';'.join(sorted({item.driver for item in result.devices})) + '")',
+             'set(NEXUS_SELECTED_PAD_BANKS "' + ';'.join(pad_banks) + '")',
              f'set(NEXUS_SELECTED_CONTROLLERS "{controller_selection(result.controllers)}")',
              'set(NEXUS_SELECTED_KINDS "' + ';'.join(sorted(
                  {item.kind for item in result.controllers} |
@@ -131,24 +136,24 @@ def emit_bundle(result, output):
              'set(NEXUS_REQUIRED_IO_DOMAINS "' +
              ';'.join(result.required_io_domains) + '")',
              'set(NEXUS_SELECTED_COMPONENTS "' + ';'.join(result.components) + '")']
-    choices, reserved_pins, clock = "", "", ""
+    choices, reserved_pins = "", ""
+    clock = result.clock_profile
+    safe_owner = re.compile(r"[A-Za-z0-9_.-]+")
+    if not safe_owner.fullmatch(clock):
+        raise ValueError("Invalid selected clock profile identity")
     if result.hardware is not None and result.hardware.selected:
         choices = ";".join(f"{item.option}={item.value}"
                            for item in result.hardware.selected)
         safe_pin = re.compile(r"pin:[A-Za-z0-9_.-]+")
-        safe_owner = re.compile(r"[A-Za-z0-9_.-]+")
         reserved_pins = ";".join(f"{claim.key}={claim.owner}" for claim in result.claims
             if claim.mode == "reserved" and safe_pin.fullmatch(claim.key)
             and safe_owner.fullmatch(claim.owner))
-        clock = result.clock_profile
-        if not safe_owner.fullmatch(clock):
-            raise ValueError("Invalid selected clock profile identity")
     cmake.extend((f'set(NEXUS_SELECTED_BOARD_HARDWARE "{choices}")',
                   f'set(NEXUS_BOARD_RESERVED_PINS "{reserved_pins}")',
                   f'set(NEXUS_SELECTED_CLOCK_PROFILE "{clock}")'))
-    if context is None or not context.external or provider.MODEL:
+    if not context.external or provider.MODEL:
         cmake.append("set(NEXUS_DISCOVER_SOC_PACKAGES ON)")
-    package = context.package if context is not None else None
+    package = context.package
     if package is not None:
         cmake += [
             f'set(NEXUS_SOC_PACKAGE_ID "{package.id}")',
@@ -207,10 +212,11 @@ def emit_bundle(result, output):
     write("selection.cmake", "\n".join(cmake) + "\n")
     from tools.configure.generation.bindings import emit
     from tools.configure.generation.factory import emit as emit_factory, emit_strong, emit_smbus
-    factory_header, factory_source = emit_factory(result)
+    constructions = controller_constructions(result)
+    factory_header, factory_source = emit_factory(result, constructions=constructions)
     write("nexus_factory.h", factory_header)
     write("nexus_factory_strong.h", emit_strong(result))
-    bindings_header, bindings_source = emit(result)
+    bindings_header, bindings_source = emit(result, constructions=constructions)
     bindings_source += "\n" + factory_source
     smbus_header, smbus_source = emit_smbus(result)
     if smbus_header:

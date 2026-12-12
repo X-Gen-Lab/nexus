@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "kind": "hil_fixture",
+  "scope": "image_profile",
+  "image": "eval_f403_com0",
+  "board": "gd32f403z-eval",
+  "part": "GD32F403ZET6",
+  "assembly": "boards/gd32f403z_eval/assemblies/com0.toml",
+  "wiring": {
+    "board_design": "GD32403Z-EVAL-V1.1",
+    "clock": "IRC8M",
+    "JP5": "1-2",
+    "JP6": "1-2",
+    "peer": "MAX3232-DB9-RS232",
+    "USBFS": "disconnected"
+  },
+  "transport": "swd",
+  "probe_interfaces": [
+    "jlink"
+  ],
+  "serial": {
+    "controller": "USART0",
+    "tx": "PA9",
+    "rx": "PA10",
+    "baudrate": 115200,
+    "electrical_mode": "rs232"
+  },
+  "required_tests": [
+    "probe_identity",
+    "flash_readback",
+    "reset",
+    "uart_echo"
+  ],
+  "physical_status": "not_executed",
+  "pending_qualification": [
+    {
+      "id": "station_binding",
+      "fixture": "Inspect package, PCB revision, target UID, clock, supply, ground, isolated outputs, SWD and NRST. Retain review and inspection records for this exact image.",
+      "budget": null,
+      "unit": "count"
+    },
+    {
+      "id": "uart_irq_echo",
+      "fixture": "After reset and quiet drain, send a fresh 32-byte binary challenge at 115200 8N1. Retain TX, RX, stop bit and load trace. Match all bytes and observe the admitted electrical path.",
+      "budget": null,
+      "unit": "us"
+    }
+  ]
+}

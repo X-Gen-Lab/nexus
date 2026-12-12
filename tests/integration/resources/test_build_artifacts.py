@@ -103,6 +103,11 @@ class ArtifactBuildTests(unittest.TestCase):
                          for suffix in (".elf", ".bin", ".map", ".resources.json")]
             for artifact in artifacts:
                 self.assertTrue(artifact.is_file(), artifact)
+            # __FILE__ is part of loadable fault diagnostics, even without DWARF.
+            image = artifacts[1].read_bytes()
+            self.assertFalse(os.fsencode(ROOT) in image, "absolute Nexus prefix in flash")
+            self.assertTrue(b"nexus/soc/stm32/stm32f4/system/clock.c\0" in image,
+                          "clock fault must retain its source identity")
             elf_digest = hashlib.sha256(artifacts[0].read_bytes()).hexdigest()
             report = json.loads(artifacts[-1].read_text())
             self.assertEqual(report["status"], "passed")

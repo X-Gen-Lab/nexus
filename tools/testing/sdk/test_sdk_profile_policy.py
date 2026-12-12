@@ -53,6 +53,16 @@ class SDKProfilePolicyTests(unittest.TestCase):
                 self.assertIn(path + '/' + source, required)
                 self.assertIn(path + '/' + notice, required)
 
+    def test_each_gd32_package_exports_its_timer_without_a_sibling(self):
+        header = 'soc/gd32/common/timebase/timer1.h'
+        for family in ('gd32f403', 'gd32f4xx', 'stm32f4'):
+            with self.subTest(family=family):
+                profile = self.packager.source_profile(packages=(family,))
+                required = set(self.packager.required_files(ROOT, profile))
+                selected = self.packager.selected(header, root=ROOT, profile=profile)
+                self.assertEqual(selected, family != 'stm32f4')
+                self.assertEqual(header in required, selected)
+
     def test_native_controls_require_explicit_host_support_export(self):
         controls = ('model.h', 'rtc_lptim_model.h', 'spi_dma_model.h')
         for host_support in (False, True):

@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-dci-jpeg-reference",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F470 DS Rev2.3 / GD32F4xx UM Rev3.5 / F47x errata Rev1.7 §2.3.2",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "sensor",
+      "controller": "DCI",
+      "route": "dci8-jpeg-external-sync-dma1-ch1",
+      "requires": {
+        "source": "external-jpeg-8bit"
+      }
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "External JPEG source provides the eight-bit compressed stream and hardware sync. No codec, camera programming or observed sample is implied."
+  ],
+  "provenance": [],
+  "hardware_options": {
+    "source": [
+      "unknown",
+      "external-jpeg-8bit"
+    ]
+  }
+}

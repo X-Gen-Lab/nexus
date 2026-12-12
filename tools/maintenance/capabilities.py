@@ -324,6 +324,13 @@ def _arm_images(report):
             inputs = image["inputs"]
             if image["runtime_executed"] is False and image["resources"]:
                 yield consumer, inputs["resolved"], inputs["elf"], image["resources"]
+        elif "eeprom_image" in consumer:
+            image = consumer["eeprom_image"]
+            if image["runtime_executed"] is False and image["status"] == "passed":
+                for language in ("c", "cpp"):
+                    files = image["images"][language]
+                    yield (consumer, image["inputs"]["resolved"], files["elf"],
+                           files["resources.json"])
         elif "selected_image" in consumer:
             image = consumer["selected_image"]
             if "artifacts" in image:
@@ -417,7 +424,7 @@ def ops_definitions(source):
                           c_code(source)))
 
 
-def source_ops(path, root=ROOT):
+def source_ops(path, root=ROOT, *, packages=None, headers=None):
     """Reuse the ELF observer's exact source specialization contract.
 
     This source projection is not execution evidence. Conditional, ambiguous,
@@ -429,7 +436,7 @@ def source_ops(path, root=ROOT):
                     path.read_text(encoding="utf-8"), flags=re.DOTALL)
     return set().union(*(ops_definitions(initializer)
                          for initializer, _ in provider_initializers(
-                             path, source, root)))
+                             path, source, root, packages=packages, headers=headers)))
 
 
 def _checkout(root):
@@ -444,29 +451,68 @@ def _checkout(root):
     return root
 
 
+def _child_operations(typed, provider, item):
+    """Follow routed public child faces to their actual static operations table."""
+    from tools.configure import selected_contracts
+    from tools.configure.generation.calls import Address
+    from tools.configure.generation.factory import symbol
+    from tools.configure.generation.static_ir import Record
+
+    children = [child for child in typed.devices if child.controller == item.id
+                and getattr(child.options, "binding", None) in typed.board_bindings]
+    if not children:
+        return
+    construction = provider.constructor(item, typed, typed.board_bindings,
+                                        typed.routes, typed.devices)
+    declarations = {entry.name: entry.initializer for entry in construction.static_declarations}
+    for child in children:
+        public = "nx_device_" + symbol(child.id)
+        if public not in declarations:
+            continue
+        address = declarations[public]
+        face = declarations.get(address.name) if isinstance(address, Address) else None
+        ops = dict(face.fields).get("ops") if isinstance(face, Record) else None
+        if not isinstance(ops, Address):
+            raise ValueError(f"Public endpoint has no static operations table: {child.id}")
+        contract = selected_contracts.describe(item, child)
+        binding = typed.board_bindings[child.options.binding]
+        route = typed.routes[binding["route"]]
+        if ((route["controller"], route["kind"]) != (contract.controller, contract.kind)
+                or contract.mode not in route["modes"]):
+            raise ValueError(f"Public endpoint contract differs from its selected route: {child.id}")
+        yield contract.controller, contract.kind, contract.mode, ops.name
+
+
 def collect(root=ROOT):
     """Reject failed resolution or missing selected production definitions."""
     root = Path(root).resolve()
     from tools.configure import matrix
     from tools.configure.providers import for_selection
+    from tools.measurement.retention import private_headers
+    owners = []
     facts = {}
-    routes = {}
+    reviewed_routes = defaultdict(set)
     declared = defaultdict(set)
     exports = {}
-    production_sources = set((root / "io/src").rglob("*.c"))
+    production_sources = {source for directory in ("io/src", "io/private")
+                          for source in (root / directory).rglob("*.c")}
     for view in matrix.package_views(root):
+        owners.append(view.package)
         family = view.package.family
-        facts[family] = {part.part: part.facts.device for part in view.parts}
-        route_index = {}
+        facts[family] = {part.part: part for part in view.parts}
         for part in view.parts:
-            route_index.update(part.routes)
-        routes[family] = route_index
+            for route in part.routes.values():
+                if part.part in route["variants"]:
+                    for mode in route["modes"]:
+                        key = family, route["controller"], route["kind"], mode
+                        reviewed_routes[key].add(route["id"])
         production_sources.update(
             source for directory in view.package.export_roots
             for source in directory.rglob("*.c") if view.package.exports(source))
     # Several packages can export one shared provider source. Scan each file once.
+    headers = private_headers(root, packages=owners)
     for source in sorted(production_sources):
-        for symbol in source_ops(source, root):
+        for symbol in source_ops(source, root, packages=owners, headers=headers):
             if symbol in exports:
                 raise ValueError(f"Duplicate ops definition: {symbol}")
             exports[symbol] = source.relative_to(root).as_posix()
@@ -480,7 +526,7 @@ def collect(root=ROOT):
         if family not in facts or board["soc"] not in facts[family]:
             raise ValueError(f"Board has no maintained part: {board_path}")
         for binding in board["bindings"]:
-            route = routes[family].get(binding["route"])
+            route = facts[family][board["soc"]].routes.get(binding["route"])
             if (route is None or route["controller"] != binding["controller"]
                     or board["soc"] not in route["variants"]):
                 raise ValueError("Board binding contradicts route: "
@@ -488,7 +534,8 @@ def collect(root=ROOT):
             for mode in route["modes"]:
                 declared[(family, binding["controller"], route["kind"], mode)].add(board["id"])
     selected = defaultdict(lambda: {"fixtures": set(), "exports": set()})
-    assembly_paths = (root / "tools/configure/assemblies").glob("*.toml")
+    assembly_paths = [*(root / "tools/configure/assemblies").glob("*.toml"),
+                      *(root / "boards").glob("*/assemblies/*.toml")]
     contract_paths = []
     for path in (root / "tests/integration").rglob("*.toml"):
         # Authored inputs carry schema even outside the assembly directories.
@@ -496,7 +543,7 @@ def collect(root=ROOT):
         if (path.parent.name.endswith("_assembly") or
                 "schema" in tomllib.loads(path.read_text(encoding="utf-8"))):
             contract_paths.append(path)
-    sdk_paths = (root / "cmake/package/verification/io_evolution").glob("*.toml")
+    sdk_paths = (root / "cmake/package/verification").rglob("*.toml")
     fixture_paths = sorted(set(assembly_paths) | set(contract_paths)
                            | set(sdk_paths))
     for fixture in fixture_paths:
@@ -514,19 +561,22 @@ def collect(root=ROOT):
             raise ValueError("Production capability collection requires a production package")
         provider = for_selection(typed)
         for item in typed.controllers:
-            operations = provider.operations(item)
-            if (not isinstance(operations, str)
-                    or not re.fullmatch(r'nx_\w+_ops', operations)
-                    or operations not in exports):
-                raise ValueError("Selected ops has no production definition: "
-                                 + f"{fixture}:{item.id}")
-            key = (typed.soc_family, item.controller, item.kind, item.mode)
-            selected[key]["fixtures"].add(fixture.relative_to(root).as_posix())
-            selected[key]["exports"].add(exports[operations])
+            faces = [(item.controller, item.kind, item.mode, provider.operations(item)),
+                     *_child_operations(typed, provider, item)]
+            for controller, kind, mode, operations in faces:
+                if (not isinstance(operations, str)
+                        or not re.fullmatch(r'nx_\w+_ops', operations)
+                        or operations not in exports):
+                    raise ValueError("Selected ops has no production definition: "
+                                     + f"{fixture}:{item.id}")
+                key = (typed.soc_family, controller, kind, mode)
+                selected[key]["fixtures"].add(fixture.relative_to(root).as_posix())
+                selected[key]["exports"].add(exports[operations])
     rows = []
     for family, parts in sorted(facts.items()):
         personalities = set()
-        for view in parts.values():
+        for part in parts.values():
+            view = part.facts.device
             for controller, hardware in view.controllers.items():
                 policy = view.modes[controller]
                 interfaces = [(hardware.kind, policy.modes)]
@@ -536,12 +586,9 @@ def collect(root=ROOT):
                                      for mode in modes)
         for controller, kind, mode in sorted(personalities):
             key = family, controller, kind, mode
-            reviewed = [route["id"] for route in routes[family].values()
-                        if route["controller"] == controller and
-                        route["kind"] == kind and mode in route["modes"]]
             row = {"family": family, "controller": controller,
                    "kind": kind, "mode": mode,
-                   "routes": sorted(reviewed),
+                   "routes": sorted(reviewed_routes[key]),
                    "boards": sorted(declared[key]),
                    "fixtures": sorted(selected[key]["fixtures"]),
                    "exports": sorted(selected[key]["exports"])}
@@ -580,6 +627,41 @@ def check_block(document, expected):
         raise ValueError("Stale capability document; use --write to update")
 
 
+def selection_summary(result, language):
+    """Localize labels only. Keep identifiers, evidence states and facts exact."""
+    def label(zh, en):
+        return zh if language == "zh_CN" else en
+
+    selected = result["selection"]
+    rows = [
+        (label("板卡", "Board"), selected["board"]),
+        (label("实板修订", "PCB revision"), selected["physical_pcb_revision"]),
+        (label("器件", "Part"), selected["part"]),
+        (label("封装", "Package"), selected["package"]),
+        (label("运行后端", "Backend"), selected["backend"]),
+        (label("时钟", "Clock"), selected["clock_profile"]),
+        (label("配置摘要", "Configuration SHA-256"), result["configuration_sha256"])]
+    for item in result["controllers"]:
+        values = [item["id"], item["controller"], item["kind"], item["mode"]]
+        rows.append((label("控制器", "Controller"), " / ".join(values)))
+    for item in result["endpoints"]:
+        rows.append((label("端点", "Endpoint"),
+                     f"{item['id']} / {item['controller']}"))
+    for axis, zh, en in (
+            ("configuration", "装配验证", "Configuration"),
+            ("host_models", "主机模型", "Host models"),
+            ("arm_image", "ARM 镜像", "ARM image"),
+            ("installed_sdk", "已安装 SDK", "Installed SDK"),
+            ("physical_hil", "实板资格", "Physical qualification")):
+        rows.append((label(zh, en), result["validation"][axis]))
+    missing = label("未记录", "Unrecorded")
+    lines = [f"{name}  {missing if value is None else value}" for name, value in rows]
+    lines.append(label("本次只查询装配。证据身份匹配不代表资格通过。完整限制见 JSON。",
+                       "Selection only. Matching evidence identities do not establish "
+                       "qualification. See JSON for full limitations."))
+    return "\n".join(lines)
+
+
 def main(arguments=None, *, support_command=False):
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
@@ -588,7 +670,10 @@ def main(arguments=None, *, support_command=False):
     action.add_argument("--assembly", type=Path,
                         help="print exact selected support JSON, not execution "
                              "qualification")
-    parser.add_argument("--json", action="store_true")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true")
+    output.add_argument("--language", choices=("zh_CN", "en"),
+                        help="print a localized assembly summary instead of JSON")
     parser.add_argument("--evidence", type=Path, action="append", default=[],
                         help="associate an existing resource/provenance report by identity")
     parser.add_argument("--root", type=Path, default=ROOT)
@@ -597,13 +682,16 @@ def main(arguments=None, *, support_command=False):
     args = parser.parse_args(arguments)
     if support_command and (args.assembly is None or args.write or args.check):
         parser.error("support requires --assembly and is a read-only query")
+    if args.language and args.assembly is None:
+        parser.error("--language requires an exact --assembly")
     if args.evidence and args.assembly is None:
         parser.error("--evidence requires an exact --assembly")
     try:
         if args.assembly is not None:
             result = selection(args.assembly, args.root,
                                test_support=args.test_support, evidence=args.evidence)
-            print(json.dumps(result, indent=2, sort_keys=True))
+            print(selection_summary(result, args.language) if args.language
+                  else json.dumps(result, indent=2, sort_keys=True))
             return 0
         root = _checkout(args.root)
         from tools.configure import documentation

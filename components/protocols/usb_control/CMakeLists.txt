@@ -46,3 +46,15 @@ target_link_libraries(
     PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::USBRole ALIAS nexus_usb_role)
+
+add_library(nexus_usb_msc STATIC EXCLUDE_FROM_ALL src/usb_msc.c)
+target_include_directories(
+    nexus_usb_msc
+    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
+)
+target_link_libraries(
+    nexus_usb_msc
+    PUBLIC Nexus::IOUSBDevice Nexus::IOBlock
+    PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
+)
+add_library(Nexus::USBMSC ALIAS nexus_usb_msc)

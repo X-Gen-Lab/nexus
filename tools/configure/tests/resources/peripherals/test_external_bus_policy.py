@@ -59,6 +59,21 @@ class ExternalBusPolicyTests(unittest.TestCase):
         from tools.configure.policies.external_bus import ExternalBusPolicy
         return ExternalBusPolicy.from_validated(facts() if value is None else value, pinmux=f4_pinmux())
 
+    def test_package_owns_nand_bank_numbers_separately_from_pc_card(self):
+        value = facts()
+        value["controllers"]["MEMORY_A"]["nand_chip_selects"] = {"1":"CE1","2":"CE2"}
+        value["endpoints"]["page"] = dict(controller="MEMORY_A", kind="nand",
+                                             modes=["raw-read-page"], protocol="raw-nand",bank=1)
+        self.policy(value)
+        for bank in (0, 3):
+            value["endpoints"]["page"]["bank"] = bank
+            with self.subTest(bank=bank), self.assertRaises(ValueError):
+                self.policy(value)
+        value["endpoints"]["page"]["bank"] = 1
+        value["controllers"]["MEMORY_A"]["nand_chip_selects"] = {"2":"CE2","3":"CE3"}
+        with self.assertRaises(ValueError):
+            self.policy(value)
+
     @staticmethod
     def endpoint():
         return {"id": "ram", "driver": "memory_window-endpoint", "binding": "ram",

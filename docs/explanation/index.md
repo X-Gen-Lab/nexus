@@ -13,6 +13,7 @@ source_language: zh_CN
 ```{toctree}
 :maxdepth: 2
 
+project-vision
 platform-architecture
 design-principles
 factory

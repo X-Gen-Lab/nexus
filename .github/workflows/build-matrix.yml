@@ -32,6 +32,10 @@ jobs:
       - name: Configure actual target graph
         run: .venv/bin/python tools/dev/dev.py configure --preset "${{ matrix.preset }}"
       - name: Build platform and register models
+        # Cold sanitizer builds can exceed the CLI default of 30 minutes.
+        # Reserve 15 minutes of the existing job for setup, tests and upload.
+        env:
+          NEXUS_COMMAND_TIMEOUT: '2700'
         run: .venv/bin/python tools/dev/dev.py build --preset "${{ matrix.preset }}" --parallel 4
       - name: Execute the complete CTest and GoogleTest contracts once
         run: >-

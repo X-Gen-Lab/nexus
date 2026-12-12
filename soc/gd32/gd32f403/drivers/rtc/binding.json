@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "rtc",
+      "mode": "backup-adopt",
+      "implementation": "rtc",
+      "headers": [
+        "drivers/rtc/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd403_rtc_t",
+        "ops": "nx_gd403_rtc_ops",
+        "declarations": [],
+        "calls": {
+          "admit": [],
+          "prepare": {
+            "function": "nx_gd403_rtc_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd403_rtc_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "rtc",
+      "mode": "backup-adopt-counter",
+      "implementation": "rtc",
+      "headers": [
+        "drivers/rtc/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd403_rtc_t",
+        "ops": "nx_gd403_rtc_counter_ops",
+        "declarations": [],
+        "calls": {
+          "admit": [],
+          "prepare": {
+            "function": "nx_gd403_rtc_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd403_rtc_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    }
+  ]
+}

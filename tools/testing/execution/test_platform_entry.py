@@ -22,7 +22,7 @@ class PlatformEntryTests(unittest.TestCase):
                 "project(public_consumer LANGUAGES C ASM)\n"
                 f'set(Python3_EXECUTABLE "{sys.executable}")\n'
                 f'set(Nexus_DIR "{ROOT}/cmake")\n'
-                "find_package(Nexus 0.2.1 EXACT CONFIG REQUIRED)\n" + body)
+                "find_package(Nexus 0.3.0 EXACT CONFIG REQUIRED)\n" + body)
             return subprocess.run(
                 [shutil.which("cmake"), "-S", str(source), "-B",
                  str(source / "build"), "-G", "Ninja"],

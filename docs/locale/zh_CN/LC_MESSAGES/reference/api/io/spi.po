@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 3c6d9ffa5b74cf47134769670cd5373cef6040cb582150c6d453f967b38761f9\n"
+"X-Nexus-Source-SHA256: cb00498fb1b7a41839643770e94e6a8632b1767d921eed7d311003c246f57c04\n"
 
 #: ../../../../../../docs/reference/api/io/spi.md:10
 msgid "SPI controllers, transactions and DMA"
@@ -965,3 +965,55 @@ msgstr "只读共享方法；每个实例由唯一执行者持有。"
 #: ../../../../../../docs/reference/api/io/spi.md:45
 msgid "Immutable controller face; lookup acquires no resources."
 msgstr "不可变 controller face；lookup 不取得资源。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:49
+msgid "spi_multiline.h"
+msgstr "spi_multiline.h"
+
+#: ../../../../../../docs/reference/api/io/spi.md:51
+msgid "A multiline port changes the number and direction of data lanes between byte segments while the same chip select stays asserted. The selected controller defines the supported lane counts and the peer supplies any required external bias and turnaround time."
+msgstr "多线 SPI 端口可以在字节段之间切换数据线数量和方向，整个事务期间保持同一次片选。可用线数由选定的控制器决定，对端电路提供所需的外部偏置，并留出换向时间。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:56
+msgid "Byte phases with explicit data-lane widths and one chip select."
+msgstr "为每个字节段显式指定数据线宽度，在同一次片选内执行。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:56
+msgid "Execute byte phases with a single statically selected chip select."
+msgstr "使用一个静态选定的片选执行各个字节段。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:56
+msgid "[in] Selected peer, clock mode and maximum serial clock."
+msgstr "[in] 选定的对端、时钟模式和串行时钟上限。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:56
+msgid "[in] Immutable byte segments. Single-lane phases use ordinary SPI. For multiple lanes, TX drives all lanes and RX releases them. Both spans absent generates input clocks with the lanes released. Simultaneous TX and RX on several lanes is invalid."
+msgstr "[in] 不可变的字节段。单线阶段采用普通 SPI。多线阶段中，TX 驱动全部数据线，RX 释放全部数据线。两个缓冲区均为空时，在释放数据线的状态下产生输入时钟。多线阶段要求收发方向互斥。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:56
+msgid "[in] One width per segment, expressed in data pins (1, 2 or 4). Unsupported widths are rejected before asserting chip select."
+msgstr "[in] 每段使用的数据引脚数，可取 1、2 或 4。断言片选前检查并拒绝不支持的宽度。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:56
+msgid "[in] Positive phase count, at most NX_SPI_MAX_SEGMENTS."
+msgstr "[in] 正数阶段数，最大为 NX_SPI_MAX_SEGMENTS。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:56
+msgid "[in] Finite absolute deadline including direction and tail."
+msgstr "[in] 有限绝对截止时间，包括方向切换和末帧收尾。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:56
+msgid "[out] Bytes whose completed frames the controller observed. Unchanged on admission rejection. Caller spans are released on return. A failed wire drain can retain static CS until explicit recovery succeeds."
+msgstr "[out] 控制器已确认传输结束的字节数。准入被拒绝时保留原值，调用返回时释放调用方的缓冲区。总线收尾失败后会保留静态片选，直到显式恢复成功。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:56
+msgid "Re-establish idle and inactive CS after a failed operation."
+msgstr "操作失败后恢复空闲状态并撤销片选。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:56
+msgid "Bounded transfer and recovery for one statically selected peer."
+msgstr "为一个静态选定的对端提供有界传输和恢复方法。"
+
+#: ../../../../../../docs/reference/api/io/spi.md:56
+msgid "Immutable port bound to a single software executor."
+msgstr "绑定到单一软件执行者的不可变端口。"

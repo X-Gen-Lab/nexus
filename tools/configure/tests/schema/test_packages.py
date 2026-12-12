@@ -52,6 +52,17 @@ class PackageTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             selected.facts["soc"] = "other.json"
 
+    def test_exports_respect_whole_path_components_and_exclusions(self):
+        selected = self.load()
+        self.assertTrue(selected.exports(self.package))
+        self.assertTrue(selected.exports(self.package / "tests_extra/source.c"))
+        for path in (self.package.with_name("family_other") / "source.c",
+                     self.package / "tests", self.package / "tests/sub/file.c",
+                     self.package / ".git/file", self.package / "__pycache__/data",
+                     self.package / "../other/source.c"):
+            with self.subTest(path=path):
+                self.assertFalse(selected.exports(path))
+
     def test_shared_exports_stay_inside_the_same_vendor_common_tree(self):
         shared = self.package.parent / "common/bxcan"
         shared.mkdir(parents=True)

@@ -72,6 +72,7 @@ class PacketBinding:
     power: PacketPowerBinding | None = None
     ethernet_region: Mapping | None = None
     rx_storage_extent: int = 0
+    msc: bool = False
     mii: bool = False
     usb_factory: UsbFactoryBinding | None = None
 
@@ -84,6 +85,11 @@ class PacketPolicy:
     def from_validated(cls, value, *, pinmux):
         if not isinstance(pinmux, (NumericPinMuxPolicy, FixedRoutePinMuxPolicy)):
             fail("Packet policy requires a selected pinmux policy")
+        if isinstance(value, Mapping) and set(value) == {"schema_version", "ethernet_memory"}:
+            if type(value["schema_version"]) is not int or value["schema_version"] != 1:
+                fail("Unsupported packet policy schema")
+            Symbol(value["ethernet_memory"])
+            return cls(freeze(value))
         _fields(value, {"schema_version", "usb_modes", "host_modes", "dma_alignment",
                         "setup_slots", "setup_bytes"}, {"ethernet_memory", "admission", "faces"})
         if type(value["schema_version"]) is not int or value["schema_version"] != 1:
@@ -124,7 +130,13 @@ class PacketPolicy:
                 common = {"controller", "pins", "engines", "ulpi_clock_hz", "minimum_core_hz"}
                 specific = ({"remote_wakeup", "rx_fifo_words"} if kind == "device" else
                     {"channel_count", "fifo_words", "fifo_minima", "dma_reserved_words"})
-                _fields(row, common | specific)
+                _fields(row, common | specific, {"minimum_clock_timeout_us", "vbus_sensing"} if kind == "device" else {"minimum_init_timeout_us"})
+                if "vbus_sensing" in row and type(row["vbus_sensing"]) is not bool:
+                    fail("USB B-session sensing capability requires an explicit boolean")
+                if "minimum_init_timeout_us" in row:
+                    integer(row["minimum_init_timeout_us"],1,context="USB Host cold budget")
+                if "minimum_clock_timeout_us" in row:
+                    integer(row["minimum_clock_timeout_us"], 1, context="USB cold clock budget")
                 Symbol(row["controller"])
                 if not isinstance(row["pins"], (tuple, list)) or not row["pins"]:
                     fail("USB capability requires a reviewed pin tuple")
@@ -210,7 +222,9 @@ class PacketPolicy:
             return PacketBinding(ethernet_region=memory,
                 rx_storage_extent=integer(item.options.rx_count * item.options.rx_storage_bytes,
                     1, context="Ethernet RX storage extent"),
-                mii=mii_selected(item.mode))
+                msc=item.mode == "raw-rmii-msc", mii=mii_selected(item.mode))
+        if "usb_modes" not in self.data:
+            fail("The selected packet policy supplies only an Ethernet DMA region")
         if item.mode in usb_pma.MODES:
             entries = tuple(PacketEndpointBinding(child, None, False)
                             for child in configuration.devices

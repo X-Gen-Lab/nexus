@@ -572,6 +572,62 @@ nx_stm32f1_platform_no_resources(const nx_stm32f1_platform_config_t* config) {
     return config != NULL ? NX_SUCCESS : NX_ERROR_INVALID;
 }
 
+/** \brief Recheck the selected run profile without modifying retained clocks.
+ */
+static bool run_clock_ready(void) {
+#if defined(NX_STM32F1_PROFILE_CORE_HZ)
+    const uint32_t sources = RCC_CR_HSION | RCC_CR_HSIRDY | RCC_CR_HSEON |
+                             RCC_CR_HSERDY | RCC_CR_CSSON | RCC_CR_PLLON |
+                             RCC_CR_PLLRDY;
+    const uint32_t bypass = NEXUS_CLOCK_HSE_BYPASS ? RCC_CR_HSEBYP : 0U;
+    const uint32_t fields =
+        PLL_FIELDS | BUS_FIELDS | RCC_CFGR_SW | RCC_CFGR_SWS;
+    const uint32_t settings =
+        RUN_CLOCK_SETTINGS | RCC_CFGR_SW_PLL | RCC_CFGR_SWS_PLL;
+#if defined(NX_STM32F1_CONNECTIVITY_PLL2)
+    const uint32_t pll2 = RCC_CR_PLL2ON | RCC_CR_PLL2RDY;
+    if ((RCC->CR & pll2) != pll2 || (RCC->CFGR2 & PLL2_FIELDS) != PLL2_SETTINGS)
+        return false;
+#endif
+#if defined(NX_STM32F1_RMII_MCO)
+    const uint32_t pll3 = RCC_CR_PLL3ON | RCC_CR_PLL3RDY;
+    if ((RCC->CR & pll3) != pll3 ||
+        (RCC->CFGR2 & RCC_CFGR2_PLL3MUL) != RCC_CFGR2_PLL3MUL10 ||
+        (RCC->CFGR & RCC_CFGR_MCO) != RCC_CFGR_MCO_PLL3CLK)
+        return false;
+#endif
+    return SystemCoreClock == NX_STM32F1_PROFILE_CORE_HZ &&
+           (RCC->CR & (sources | RCC_CR_HSEBYP)) == (sources | bypass) &&
+           (RCC->CFGR & fields) == settings &&
+           (FLASH->ACR & (FLASH_ACR_LATENCY | FLASH_ACR_HLFCYA)) ==
+               FLASH_LATENCY &&
+           (FLASH->SR & FLASH_SR_BSY) == 0U;
+#else
+    return SystemCoreClock == 8000000U && hsi8_ready();
+#endif
+}
+
+nx_result_t nx_stm32f1_platform_resources_resume(
+    const nx_stm32f1_platform_config_t* config) {
+    if (config == NULL)
+        return NX_ERROR_INVALID;
+    if (!nx_stm32f1_cold_context())
+        return NX_ERROR_CONTEXT;
+#if defined(NX_STM32F1_TIMEBASE_LOWPOWER)
+    if (nx_stm32f1_lowpower_busy())
+        return NX_ERROR_BUSY;
+#endif
+    if (!nx_stm32f1_system_live() || !run_clock_ready() ||
+        (RCC->APB1ENR & RCC_APB1ENR_TIM2EN) == 0U ||
+        (RCC->APB1RSTR & RCC_APB1RSTR_TIM2RST) != 0U ||
+        TIM2->CR1 != TIM_CR1_CEN || TIM2->SMCR != 0U ||
+        TIM2->PSC != TIMER_PRESCALER || TIM2->ARR != UINT16_MAX ||
+        TIM2->DIER != TIM_DIER_UIE || NVIC_GetEnableIRQ(TIM2_IRQn) == 0U ||
+        NVIC_GetPriority(TIM2_IRQn) != 0U)
+        return NX_ERROR_STATE;
+    return NX_SUCCESS;
+}
+
 nx_result_t
 nx_stm32f1_platform_system_release(const nx_stm32f1_platform_config_t* config,
                                    bool started) {

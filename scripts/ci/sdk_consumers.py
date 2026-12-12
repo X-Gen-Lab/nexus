@@ -11,8 +11,10 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from tools.configure.dependencies import SDK as SDK_GENERATOR_INPUTS
 from tools.dev.change_paths import changed_paths, path_role
-from tools.maintenance.consumer_profiles import (FULL_CONSUMER_PACKAGES,
+from tools.maintenance.consumer_profiles import (DEFAULT_CONSUMER_PACKAGES,
+                                                 FULL_CONSUMER_PACKAGES,
                                                  SERVICE_CONSUMERS, service_directory)
 from tools.maintenance.source_catalogue import ALL_SOURCE_DEPENDENCIES
 
@@ -29,7 +31,8 @@ def sdk_changes(paths):
     for name in paths:
         if path_role(name) == "behavior-test":
             continue
-        if name.startswith(DEVICE_INPUTS):
+        # Installed vendor checkers live in scripts/ci alongside CI-only tools.
+        if name.startswith(DEVICE_INPUTS) or name in SDK_GENERATOR_INPUTS:
             selected.append(name)
             continue
         if name in ("scripts/ci/sdk_consumers.py", ".github/workflows/enterprise-tools.yml"):
@@ -63,10 +66,12 @@ def full_components(root):
 def verify_checkout(root, head, changes, output, *, allow_network=False, run=subprocess.run):
     """Use a fresh publisher output and bind both consumer domains to its revision."""
     minimal = changes and all(name.startswith(DEVICE_INPUTS) for name in changes)
-    profile = ["--backend", "baremetal" if minimal else "freertos", "--host-support"]
-    if not minimal:
-        for component in full_components(root):
-            profile.extend(("--component", component))
+    backend = "baremetal" if minimal else "freertos"
+    packages = DEFAULT_CONSUMER_PACKAGES if minimal else FULL_CONSUMER_PACKAGES
+    components = () if minimal else full_components(root)
+    profile = ["--backend", backend, "--host-support"]
+    for component in components:
+        profile.extend(("--component", component))
     with tempfile.TemporaryDirectory(prefix="nexus-sdk-check-") as temporary:
         directory = Path(temporary)
         exported, relocated = directory / "export", directory / "relocated sdk"
@@ -77,10 +82,11 @@ def verify_checkout(root, head, changes, output, *, allow_network=False, run=sub
              *network], cwd=root, check=True)
         package_options = []
         if not minimal:
-            run([*prepare, "--family", "stm32f1", "--backend", "baremetal",
-                 "--report", str(directory / "dependencies-stm32f1.json"),
-                 *network], cwd=root, check=True)
-            for package in FULL_CONSUMER_PACKAGES:
+            for package in packages:
+                if package not in DEFAULT_CONSUMER_PACKAGES:
+                    run([*prepare, "--family", package, "--backend", "baremetal",
+                         "--report", str(directory / f"dependencies-{package}.json"),
+                         *network], cwd=root, check=True)
                 package_options.extend(("--package", package))
         run([python, "-B", "cmake/package/package_source_sdk.py", "--source", str(root),
              "--output", str(exported), *profile, *package_options], cwd=root, check=True)
@@ -89,13 +95,18 @@ def verify_checkout(root, head, changes, output, *, allow_network=False, run=sub
         if (identity.get("source_revision") != head or identity.get("source_dirty") is not False
                 or identity.get("publishable") is not True):
             raise ValueError("Relocated SDK revision differs from the committed change")
+        if identity.get("profile") != {"backend": backend, "host_support": True,
+                                       "packages": sorted(packages), "components": list(components)}:
+            raise ValueError("Relocated SDK profile differs from the requested selection")
         verify = [python, "-B", "cmake/package/verify_consumers.py",
                   "--prefix", str(relocated), "--output", str(output)]
+        if not minimal:
+            verify.append("--archive")
         # For the initial commit or an enormous change use the complete plan.
         if changes is not None and len(changes) <= 128:
             for path in changes:
                 verify.extend(("--changed-path", path))
-        run(verify, cwd=root, check=True)
+        run(verify, cwd=relocated / "share/nexus/src", check=True)
 
 
 def main(argv=None):

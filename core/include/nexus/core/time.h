@@ -45,19 +45,22 @@ typedef struct {
  * \note            Physical providers require successful platform startup and
  *                  a privileged task/configurable IRQ; NMI/HardFault callers
  *                  are unsupported. No OS, allocation or wait. Physical clocks
- *                  return zero outside a successfully started live epoch; zero
- *                  alone cannot prove readiness. Startup status is
- * authoritative. All consumers join before clock withdrawal. Stop/restart or a
- * clock change invalidates every old deadline, even if a new epoch has the same
- * numerical value. UINT64_MAX is reserved; clock exhaustion requires controlled
- * restart. An observed hardware overflow acknowledgement failure ends the live
- * epoch and is terminal, even when finite source isolation succeeds. The
- * provider retains ownership, masks interrupts, calls nx_fault_observe and
- * parks if the observer returns. It never resumes deadline consumers with
- * invalid zero time. Observation neither releases loans nor proves safe
- * outputs; products own separately reviewed non-returning recovery. Ordinary
- * shutdown still requires every consumer and optional low-power owner joined
- * first.
+ *                  return zero before acquisition and after full withdrawal.
+ *                  Zero is also valid in a live epoch. Check lifecycle and
+ *                  device admission separately. Providers that signal
+ *                  retained clock failure return UINT64_MAX. This value
+ *                  expires every finite deadline and is rejected by
+ *                  nx_deadline_finite_after.
+ *                  Never treat this sentinel as a valid clock sample.
+ *                  Stop/restart or a clock change invalidates old deadlines,
+ *                  even if a new epoch yields the same numerical value.
+ *                  Join all consumers and low-power owners before withdrawal.
+ *                  Exhaustion requires controlled restart. A failed hardware
+ *                  overflow acknowledgement ends the epoch even if source
+ *                  isolation succeeds. The provider retains ownership, masks
+ *                  interrupts, calls nx_fault_observe and parks if it returns.
+ *                  Observation does not release loans or prove safe outputs.
+ *                  Products own separately reviewed non-returning recovery.
  */
 nx_time_us_t nx_time_now_us(void);
 /**

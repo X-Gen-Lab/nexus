@@ -20,7 +20,7 @@
       "baremetal"
     ],
     "headers": [
-      "gd32_reference.h"
+      "gd32f4xx_provider.h"
     ],
     "bindings": [
       {

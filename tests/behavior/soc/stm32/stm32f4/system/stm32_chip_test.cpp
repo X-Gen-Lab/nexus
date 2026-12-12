@@ -8,6 +8,7 @@
  */
 extern "C" {
 #include "nexus/io/chip.h"
+#include "nexus/io/chip_silicon.h"
 #include "stm32f4xx.h"
 uint32_t g_nx_chip_model_uid[3];
 alignas(uint16_t) uint16_t g_nx_chip_model_flash;
@@ -113,4 +114,18 @@ TEST_F(Stm32Chip, UidRejectionKeepsCallerOutputsAndRegistersUnchanged) {
     EXPECT_EQ(NX_ERROR_CONTEXT, nx_chip_uid_read(bytes, sizeof(bytes), &size));
     EXPECT_EQ(123U, size);
     EXPECT_EQ(0x55U, bytes[0]);
+}
+
+TEST_F(Stm32Chip, PreflightReadsDocumentedGroupRevisionAndPhysicalDensity) {
+    nx_silicon_identity_t silicon{};
+    ASSERT_EQ(
+        nx_chip_silicon_source.read(nx_chip_silicon_source.context, &silicon),
+        NX_SUCCESS);
+    EXPECT_EQ(silicon.device_id, 0x413U);
+    EXPECT_EQ(silicon.revision_id, 0x100fU);
+    EXPECT_TRUE(silicon.revision_known);
+    EXPECT_EQ(silicon.flash_bytes, 512U * 1024U);
+    g_nx_chip_model_flash = UINT16_MAX;
+    EXPECT_EQ(nx_chip_silicon_source.read(nullptr, &silicon), NX_ERROR_IO);
+    EXPECT_EQ(silicon.flash_bytes, 512U * 1024U);
 }

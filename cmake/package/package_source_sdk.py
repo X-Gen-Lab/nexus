@@ -202,6 +202,16 @@ SDK_TOOL_FILES = (
 )
 
 SDK_VERIFICATION_FILES = (
+    'cmake/package/verification/at24c02/CMakeLists.txt',
+    'cmake/package/verification/at24c02/application.c',
+    'cmake/package/verification/at24c02/application.h',
+    'cmake/package/verification/at24c02/main.c',
+    'cmake/package/verification/at24c02/main.cpp',
+    'cmake/package/verification/at24c02/f103rb.toml',
+    'cmake/package/verification/at24c02/f407zg.toml',
+    'cmake/package/verification/at24c02/f470zg.toml',
+    'cmake/package/verification/at24c02/native.toml',
+    'cmake/package/verification/at24c02/native/board.json',
     'cmake/package/verification/foc_control/CMakeLists.txt',
     'cmake/package/verification/foc_control/main.c',
     'cmake/package/verification/foc_control/native.toml',
@@ -352,6 +362,7 @@ class SourceSelection:
     semantic_version: str | None
     configuration_files: frozenset
     device_inputs: Mapping
+    catalog_core_commits: Mapping
 
     @property
     def profile(self):
@@ -439,6 +450,7 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
         raise SDKError("Invalid source SDK selection: " + str(error)) from error
     inputs = dict(policy_inputs)
     device_inputs = {}
+    catalog_core_commits = {}
     for package in chosen:
         paths = [package.manifest_path, package.fact("soc")]
         catalog_path = (package.fact("device_catalog")
@@ -449,13 +461,37 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
             name = path.relative_to(root).as_posix()
             raw, receipt = stable_file(root, name)
             if path == catalog_path:
-                from tools.configure.providers.common import vendor_device_catalog
+                from tools.configure.providers.common import (
+                    validate_archive_members, vendor_device_catalog)
                 catalog = parse_json(raw)
                 vendor_device_catalog(catalog)
                 supplier = catalog["sdk"]
-                selected_id = dict(package.dependencies).get(supplier["dependency"])
-                if selected_id is None or dependency(selected_id).path != supplier["directory"]:
-                    raise SDKError("Device catalog supplier differs from its package")
+                aliases = dict(package.dependencies)
+                if "source_lock_sha256" in supplier:
+                    lock = supplier["directory"] + "/source.lock.json"
+                    core = aliases.get(supplier["core_dependency"])
+                    if (package.import_lock != lock or core is None or
+                            dependency(core).path != supplier["core_directory"]):
+                        raise SDKError("Device catalog archive differs from its package")
+                    lock_data, lock_receipt = stable_file(root, lock)
+                    if lock_receipt[0] != supplier["source_lock_sha256"]:
+                        raise SDKError("Device catalog source lock digest differs")
+                    try:
+                        validate_archive_members(catalog, parse_json(lock_data))
+                    except ValueError as error:
+                        raise SDKError(str(error)) from error
+                    inputs[lock] = lock_receipt
+                    core_path, commit = supplier["core_directory"], supplier["core_commit"]
+                    if catalog_core_commits.setdefault(core_path, commit) != commit:
+                        raise SDKError("Conflicting device catalog Core commits")
+                    if entries is not None:
+                        pin = entries.get(core_path)
+                        if pin != ("160000", "commit", commit):
+                            raise SDKError("Device catalog Core commit differs from its gitlink")
+                else:
+                    selected_id = aliases.get(supplier["dependency"])
+                    if selected_id is None or dependency(selected_id).path != supplier["directory"]:
+                        raise SDKError("Device catalog supplier differs from its package")
                 for relative, expected in catalog["inputs"].items():
                     member = supplier["directory"] + "/" + relative
                     if device_inputs.setdefault(member, expected["sha256"]) != expected["sha256"]:
@@ -490,7 +526,8 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
                 configuration_files.add("tools/maintenance/" + checker + ".py")
     selection = SourceSelection(root, backend, tuple(sorted(components)), host_support,
                                 chosen, tuple(sorted(inputs.items())), semantic_version,
-                                frozenset(configuration_files), MappingProxyType(device_inputs))
+                                frozenset(configuration_files), MappingProxyType(device_inputs),
+                                MappingProxyType(catalog_core_commits))
     if profile is not None and selection.profile != profile:
         raise SDKError("Source SDK dependency selection is not canonical")
     return selection
@@ -598,14 +635,17 @@ def safe_relative(name):
 
 
 def regular(root, name):
-    rel = safe_relative(name)
-    path = root / Path(*rel.parts)
-    for index in range(1, len(rel.parts) + 1):
-        if (root / Path(*rel.parts[:index])).is_symlink():
+    """Check each component on every read, including the selected root."""
+    path = os.fspath(root)
+    if os.path.islink(path):
+        raise SDKError(f"Source SDK cannot follow symlinks: {name}")
+    for part in safe_relative(name).parts:
+        path = os.path.join(path, part)
+        if os.path.islink(path):
             raise SDKError(f"Source SDK cannot follow symlinks: {name}")
-    if not path.is_file():
+    if not os.path.isfile(path):
         raise SDKError(f"Missing source SDK file: {name}")
-    return path
+    return Path(path)
 
 
 def filesystem_identity(path):
@@ -638,10 +678,13 @@ def git_environment(*, parent_index=False):
     return environment
 
 
-def git(root, *args, parent_index=False):
+def git(root, *args, parent_index=False, index_file=None):
+    environment = git_environment(parent_index=parent_index)
+    if index_file is not None:
+        environment["GIT_INDEX_FILE"] = str(index_file)
     result = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C",
                              str(root), *args], capture_output=True,
-                            env=git_environment(parent_index=parent_index))
+                            env=environment)
     if result.returncode:
         raise SDKError("A complete Git checkout is required: " + result.stderr.decode(errors="replace").strip())
     return result.stdout
@@ -658,6 +701,18 @@ def tree_entries(root, revision="HEAD"):
     return entries
 
 
+def staged_tree(root):
+    """Read the owning index without taking its mandatory write-tree lock."""
+    # Resolve hook and linked-worktree indexes through Git. Each verification
+    # reads a fresh snapshot so a concurrent staging change remains observable.
+    path = git(root, "rev-parse", "--path-format=absolute", "--git-path", "index",
+               parent_index=True).removesuffix(b"\n")
+    with tempfile.TemporaryDirectory(prefix="nexus-sdk-index-") as directory:
+        index = Path(directory) / "index"
+        shutil.copyfile(os.fsdecode(path), index)
+        return git(root, "write-tree", index_file=index).decode().strip()
+
+
 def dependency_snapshot(root, development_fixture=False):
     """Bind only explicit development dependencies to the real stage-0 index.
 
@@ -665,8 +720,7 @@ def dependency_snapshot(root, development_fixture=False):
     overlay. write-tree rejects conflicts and never stages or changes entries.
     Published sources continue to require the exact committed HEAD graph.
     """
-    index = (git(root, "write-tree", parent_index=True).decode().strip()
-             if development_fixture else None)
+    index = staged_tree(root) if development_fixture else None
     return tree_entries(root, index if index is not None else "HEAD"), index
 
 
@@ -674,7 +728,7 @@ def verify_preparation_snapshot(root, revision, index, *, selection=None, files=
     """Reject source or staged dependency changes across package preparation."""
     if git(root, "rev-parse", "HEAD").decode().strip() != revision:
         raise SDKError("Source commit changed while preparing the package")
-    if index is not None and git(root, "write-tree", parent_index=True).decode().strip() != index:
+    if index is not None and staged_tree(root) != index:
         raise SDKError("Source index changed while preparing the development fixture")
     if index is None and git(root, "status", "--porcelain",
                              "--untracked-files=normal", parent_index=True).strip():
@@ -1297,6 +1351,9 @@ def verify(root):
         path = str(safe_relative(record["path"]))
         if path in paths or any(not isinstance(record[key], str) or not HEX40.fullmatch(record[key]) for key in ("commit", "tree")):
             raise SDKError("Invalid or duplicate source SDK dependency identity")
+        if (path in selection.catalog_core_commits and
+                record["commit"] != selection.catalog_core_commits[path]):
+            raise SDKError("Device catalog Core commit differs from its installed dependency")
         if not any(name.startswith(path + "/") for name in files):
             raise SDKError("Dependency provenance has no packaged source")
         paths.add(path)

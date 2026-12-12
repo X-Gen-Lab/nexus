@@ -6,12 +6,11 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
-from unittest.mock import patch
 
 from tools.configure.tests.assembly_fixture import render_toml
 from tools.configure import configure as gate, gpio_phase
 from tools.configure.generation import bindings
-from tools.configure.providers import for_selection
+from tools.configure.providers import controller_constructions
 
 
 class ColdPinStorageTests(unittest.TestCase):
@@ -78,20 +77,11 @@ class ColdPinStorageTests(unittest.TestCase):
     def test_constructor_cannot_lend_storage_for_an_unselected_physical_pin(self):
         result = self.resolve(
             "tests/integration/assemblies/multi_controller_assembly/stm32-ve.toml")
-        provider = for_selection(result)
-
-        class InvalidSnapshotView:
-            def __getattr__(self, name):
-                return getattr(provider, name)
-
-            def constructor(self, *args):
-                return replace(provider.constructor(*args),
-                               pin_snapshots={"PH0": "unowned_storage[0]"})
-
-        with patch.object(bindings, "for_selection",
-                          return_value=InvalidSnapshotView()):
-            with self.assertRaisesRegex(ValueError, "unselected.*pin|pin.*unselected"):
-                bindings.emit(result)
+        constructions = {
+            name: replace(owner, pin_snapshots={"PH0": "unowned_storage[0]"})
+            for name, owner in controller_constructions(result).items()}
+        with self.assertRaisesRegex(ValueError, "unselected.*pin|pin.*unselected"):
+            bindings.emit(result, constructions=constructions)
 
     def test_reserved_owner_names_do_not_transfer_unselected_physical_pins(self):
         for identity, custom_reservation in (("board-reserved", False),

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "f470-is61wv51216-async-software",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "package-reference-v1",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "exmc",
+      "controller": "EXMC",
+      "route": "exmc-async16"
+    },
+    {
+      "id": "sram",
+      "controller": "EXMC",
+      "route": "exmc-ne2-is61wv51216bll"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Assumes a single 3.3 V IS61WV51216BLL-10MLI on NE2 with byte enables and address A0–A18 wired. No target PCB, signal integrity, load or RAM contents measured."
+  ],
+  "provenance": [
+    "https://www.issi.com/WW/pdf/61-64WV51216.pdf"
+  ],
+  "backend_support": [
+    "baremetal"
+  ]
+}

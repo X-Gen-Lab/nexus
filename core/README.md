@@ -57,10 +57,10 @@ pre-C 永久 SRAM、不可逆 watchdog 和 RTC／备份域责任不能直接放�
 
 `nx_platform_lifecycle_plan_t` 连接只读回调和物理 controller 顺序，
 `nx_platform_lifecycle_state_t` 由调用者首次清零并独占。默认生成代码只保留静态
-连接、按索引选择的固定 typed call，以及公共 start／stop／diagnosed 薄入口；
+连接、按索引选择的固定 typed call，以及公共生命周期与诊断入口。
 `private/platform_lifecycle_impl.h` 在手写 C 中维护执行顺序与失败状态。
 固定装配在同一编译单元使用该实现，让编译器消除恒定校验和未选择的分支。
-公共 `nx_platform_lifecycle_start/stop` 以运行期参数调用同一实现，保留完整检查。
+公共 start、stop、suspend、resume 以运行期参数调用同一实现，保留完整检查。
 产品仍只包含公共头；私有实现不成为产品 include 依赖。
 
 启动先检查上下文，再完成全部 controller 准入，之后依次取得 System、共享资源和
@@ -81,21 +81,48 @@ controller 顺序中的 ordinal；共享物理 owner 使用首个成员的 ordin
 primary 和 cleanup 的 phase／位置独立，成功清空诊断。同步回调重入返回 BUSY，不改
 调用者诊断；该保护不是任务锁。调用者仍须串行执行，并先等待退出借用者与直接使用者。
 
-每个平台持有一份协调状态；具体收条仍由原驱动持有，没有每 controller 新增的可变
-协调记录。状态保存身份、16-bit 剩余前缀、started、operating 和挂起阶段；最多
-65535 个物理 controller，超出在任何 owner 回调前拒绝。当前布局按维护 Core
-编译命令生成实际对象，通过符号大小测得：
+### 业务准入和失败重试
 
-| 编译上下文 | 状态大小 | 状态对齐 | 挂起阶段偏移 |
+首次清零后阶段为 OFF。只有全部取得成功才进入 RUNNING。调用者把业务准入和
+生命周期变更串行化，固定装配调用 `nx_platform_ready()`，自建平台调用
+`nx_platform_lifecycle_ready(&state)`。两者在同步回调内均返回 false。
+调用者仅在结果为 true 且具体端口也准入时提交新业务。查询只读协调状态，
+不轮询硬件。正在撤回时继续服务未结清请求、诊断和恢复操作。
+
+| 阶段 | 责任与允许的下一步 |
+| --- | --- |
+| OFF | 无协调器绑定。可以 start，重复 stop 仍执行上下文和永久资源检查。 |
+| STARTING | 正在取得 System、共享资源或 controller。外部重入返回 BUSY。 |
+| RUNNING | 已有完整平台。可 stop 或 suspend。重复 start 或 resume 返回 STATE。 |
+| STOPPING | 启动回滚或撤回尚未完成。保留同一 plan，仅允许重试 stop。 |
+| SUSPENDING | 暂停或恢复后的回滚尚未排空。仅允许重试 suspend。 |
+| SUSPENDED | System 仍绑定。重复 suspend 只检查上下文。恢复时先由 SoC 建立有效时钟域，再调用 resume。 |
+| RESUMING | 共享资源和 controller 依次恢复。失败后退回 SUSPENDED，若排空失败则保留 SUSPENDING。 |
+
+主动 stop 或 suspend 的上下文拒绝发生在撤回前，原阶段保持不变。启动和恢复
+失败时，即使清理上下文拒绝，也要保留对应的待清理阶段。System 启动报告
+清理失败即绑定责任，缺失效果掩码时补通用责任位。若同时报告启动成功和清理
+失败，主结果为 STATE，保留清理错误且不进入后续取得。恢复不重放旧请求。
+`resources_resume` 或其后备 `resources_acquire` 必须先确认 System 已恢复，
+包括没有物理 controller 的装配。
+
+### 状态迁移和布局
+
+`nx_platform_lifecycle_state_t` 继续首次清零。原 `started` 与 `suspend_phase`
+已移除。阶段零值改为 OFF。观察清理责任用 `bound != NULL`，观察阶段用 `stage`，类型为
+`nx_platform_lifecycle_stage_t`。新业务只用上述准入查询。前缀 `initialized`
+即使等于 controller 总数，也可能包含取得失败后仍有责任的末项。
+最多 65535 个物理 controller，超出上限在调用 owner 前拒绝。每个平台只需一份
+状态，具体收条仍由原驱动持有。固定装配使用独有静态 token，通用入口绑定
+原 plan 地址。两种入口不能混用同一状态。消费者须重新生成装配并与 Core 一起
+编译，旧预编译库或不同 enum／指针 ABI 不能混用。
+
+沿用下列装配的 Core 编译参数生成对象，由符号大小测得 C ABI 布局。
+
+| 编译上下文 | 状态大小 | 状态对齐 | stage 偏移 |
 | --- | --- | --- | --- |
-| ARM GCC 14.3.1，Cortex-M4 hard-float，`-fshort-enums`，F407VE／ZG | 12 字节 | 4 字节 | 8 字节 |
-| Native 64 位 GCC 14.2.0，Debug／Release，默认 enum ABI | 16 字节 | 8 字节 | 12 字节 |
-
-这只测量当前头的 C ABI 布局，不代表重跑整幅固件或物理测量；挂起阶段已经占用
-状态，不能再沿用加入它之前的 8 字节声明。固定装配使用独有静态 token 绑定身份，
-避免仅为保存 plan 地址而保留回调表；通用入口仍以原 plan 地址绑定身份。
-两种入口不能混用同一状态。消费者必须连同 Core 和相关对象重新编译，不能将
-新头与旧预编译库混用；不同 enum、指针或编译器 ABI 必须单独核对。
+| ARM GCC 14.3.1，F407ZG UART，Cortex-M4 hard-float，`-fshort-enums` | 8 字节 | 4 字节 | 7 字节 |
+| Native 64 位 GCC 14.2.0，Debug，默认 enum ABI | 16 字节 | 8 字节 | 12 字节 |
 
 实际链接成本按所选 ABI 和装配测量，不能据此声明零 RAM 或更快的 I/O。
 该机制不分配内存、不查找设备、不启动 scheduler，也不转发正常 I/O。
@@ -114,7 +141,13 @@ SETTLED；release 发布 SETTLED 是具体实现最后一次访问请求／有�
 SETTLED 实例代次；它无法发现适配器借用、控制命令或观察者，责任者
 必须先等待退出它们。准入和推进由一个串行执行者完成；原子状态通过 release／acquire 形成可观察的判定条件，不是多生产者准入锁，也不依赖通知必达。
 
-完整关闭顺序：
+状态发布用对齐的 32 位原子读写。初始化仅用于尚未发布的存储，SETTLED
+之前先写结果和完成量，观察者 acquire 读到 SETTLED 才可取结果。ARMv6-M
+须针对实际编译器检查这些操作没有库辅助调用。64 位稳定槽位代次依赖适配器的
+串行保护，不能假定在 32 位 MCU 上一次原子完成。DMA TC 只报告传输阶段，
+仍须按设备合同等待线上完成并撤回 IRQ、DMA 和延后回调引用。
+
+关闭顺序如下。
 
 1. 关闭新准入，停止新增控制命令和观察绑定。
 2. 保持唯一执行者取消并排空硬件／IRQ／DMA／延后引用。失败保留
@@ -144,6 +177,12 @@ SETTLED 实例代次；它无法发现适配器借用、控制命令或观察者
 快照与完全未推进无法区分，辅助函数不能检测漏圈。预算包含空闲阶段、屏蔽状态区间、
 Flash 维护、睡眠和责任者最坏延迟。成功时一起提交计数扩展与输出；非法参数、
 别名或耗尽不改二者，输出须与完整扩展状态分离。
+
+物理时钟在取得前及完整撤回后读零，活动时基的首个刻度同样可能为零。GD32F403
+和 GD32F4xx 仍持有时基却无法确认计数条件时，读数返回 \`UINT64_MAX\`。此时
+有限截止时间均已到期，构造新有限截止时间会失败。不能将该值作为新时间戳，
+也不因此撤销已接受的借用。两族 TIMER1 更新确认失败或达到保留上界时，责任者
+保留时钟，屏蔽中断，隔离更新源并调用故障观察。观察者返回后停驻。
 
 物理时钟另有受审溢出／推进服务合同，通用扩展不能证明具体实现就绪状态。
 停止、重启、换源、改频产生新域；撤销旧域前等待退出全部截止时间使用者。

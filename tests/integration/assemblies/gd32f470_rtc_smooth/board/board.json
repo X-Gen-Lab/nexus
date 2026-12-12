@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "f470-retained-smooth-software",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "software-reference-v1",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "lse_hz": 32768
+  },
+  "bindings": [
+    {
+      "id": "calendar",
+      "controller": "RTC",
+      "route": "retained-smooth-bkp0"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Requires a commissioned 32768 Hz LXTAL and BKP0 marker in an exclusive backup domain.",
+    "No physical PCB, RTC calibration or backup supply has been qualified."
+  ],
+  "provenance": [],
+  "backend_support": [
+    "baremetal"
+  ]
+}

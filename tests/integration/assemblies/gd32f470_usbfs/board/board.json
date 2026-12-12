@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-usbfs-reference",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F470 DS Rev2.3 / GD32F4xx UM Rev3.5 / F47x errata Rev1.7 §2.3.2",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "usb",
+      "controller": "USBFS",
+      "route": "usbfs-pa11-pa12",
+      "requires": {
+        "usb_power": "bus-powered-isolated-pa9"
+      }
+    }
+  ],
+  "reserved_resources": [
+    "PA9",
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Software design assumes a bus-powered device, PA9 isolated from 5 V, a 25 MHz crystal and 3.3 V supply. No connector, enumeration or signal measurement observed."
+  ],
+  "provenance": [],
+  "hardware_options": {
+    "usb_power": [
+      "unknown",
+      "bus-powered-isolated-pa9"
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "kind": "hil_fixture",
+  "scope": "image_profile",
+  "image": "eval_f403_led",
+  "board": "gd32f403z-eval",
+  "part": "GD32F403ZET6",
+  "assembly": "boards/gd32f403z_eval/assemblies/user-led.toml",
+  "wiring": {
+    "board_design": "GD32403Z-EVAL-V1.1",
+    "clock": "IRC8M",
+    "DB9": "disconnected",
+    "USBFS": "disconnected"
+  },
+  "transport": "swd",
+  "probe_interfaces": [
+    "jlink"
+  ],
+  "status_gpio": {
+    "controller": "GPIOF",
+    "pin": "PF0",
+    "active_high": true
+  },
+  "serial": null,
+  "required_tests": [
+    "probe_identity",
+    "flash_readback",
+    "reset",
+    "gpio_level"
+  ],
+  "physical_status": "not_executed",
+  "pending_qualification": [
+    {
+      "id": "station_binding",
+      "fixture": "Inspect package, PCB revision, target UID, clock, supply, ground, isolated outputs, SWD and NRST. Retain review and inspection records for this exact image.",
+      "budget": null,
+      "unit": "count"
+    },
+    {
+      "id": "heartbeat",
+      "fixture": "Capture NRST and at least two complete LED periods with a calibrated logic analyzer. Check initial inactive level, polarity and successive edges 500 ms apart within reviewed clock and capture tolerances.",
+      "budget": null,
+      "unit": "us"
+    }
+  ]
+}

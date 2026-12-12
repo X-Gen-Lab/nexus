@@ -7,6 +7,7 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/io/chip.h"
+#include "nexus/io/chip_silicon.h"
 /** \brief Preserve caller storage rather than inventing physical identity. */
 nx_result_t nx_chip_info_read(nx_chip_info_t* info) {
     return info == NULL ? NX_ERROR_INVALID : NX_ERROR_UNSUPPORTED;
@@ -25,3 +26,11 @@ nx_result_t nx_chip_uid_read(void* output, size_t capacity, size_t* bytes) {
     }
     return NX_ERROR_UNSUPPORTED;
 }
+
+static nx_result_t read_silicon(const void* context,
+                                nx_silicon_identity_t* out) {
+    return context != NULL || out == NULL ? NX_ERROR_INVALID
+                                          : NX_ERROR_UNSUPPORTED;
+}
+
+const nx_silicon_source_t nx_chip_silicon_source = {.read = read_silicon};

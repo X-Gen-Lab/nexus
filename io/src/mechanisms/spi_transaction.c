@@ -7,6 +7,7 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/io/spi_transaction.h"
+#include "nexus/io/spi_multiline.h"
 
 /** \brief Query only spans already proved not to wrap the address domain. */
 static bool overlap(const void* a, size_t an, const void* b, size_t bn) {
@@ -129,4 +130,40 @@ nx_spi_transaction_transfer(const nx_spi_transaction_endpoint_t* endpoint,
                ? NX_ERROR_UNSUPPORTED
                : endpoint->ops->transfer(endpoint->context, segments, count,
                                          word_bits, deadline, transferred);
+}
+
+nx_result_t nx_spi_multiline_transfer(const nx_spi_multiline_port_t* port,
+                                      const nx_spi_segment_t* phases,
+                                      const uint8_t* lanes, size_t count,
+                                      nx_time_us_t deadline, size_t* complete) {
+    if (!port || !port->ops || !port->context ||
+        deadline == NX_DEADLINE_NEVER || !lanes ||
+        !valid_span(lanes, count, 1U) ||
+        !output_safe(phases, count, 8U, complete) ||
+        overlap(complete, sizeof(*complete), lanes, count) ||
+        overlap(complete, sizeof(*complete), port, sizeof(*port)) ||
+        overlap(complete, sizeof(*complete), port->ops, sizeof(*port->ops)))
+        return NX_ERROR_INVALID;
+    nx_result_t result = nx_spi_transaction_validate(phases, count, 8U);
+    if (result != NX_SUCCESS)
+        return result;
+    for (size_t i = 0U; i < count; ++i) {
+        const nx_spi_segment_t* phase = &phases[i];
+        if ((lanes[i] != 1U && lanes[i] != 2U && lanes[i] != 4U) ||
+            (lanes[i] != 1U && phase->rx && phase->tx) ||
+            overlap(phase->rx, phase->words, lanes, count) ||
+            overlap(phase->rx, phase->words, port, sizeof(*port)) ||
+            overlap(phase->rx, phase->words, port->ops, sizeof(*port->ops)))
+            return NX_ERROR_INVALID;
+    }
+    return port->ops->transfer
+               ? port->ops->transfer(port->context, phases, lanes, count,
+                                     deadline, complete)
+               : NX_ERROR_UNSUPPORTED;
+}
+nx_result_t nx_spi_multiline_recover(const nx_spi_multiline_port_t* port) {
+    if (!port || !port->ops || !port->context)
+        return NX_ERROR_INVALID;
+    return port->ops->recover ? port->ops->recover(port->context)
+                              : NX_ERROR_UNSUPPORTED;
 }

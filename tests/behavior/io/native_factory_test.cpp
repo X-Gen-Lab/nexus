@@ -369,7 +369,9 @@ TEST_F(NativeFactory, StopRevokesOperationsAndRestartRetainsStaticIdentity) {
 
 TEST_F(NativeFactory, StopRetainsQuarantinedBorrowUntilProviderDrain) {
     const nx_uart_port_t* uart = nx_factory_uart(NX_UART_ID_LINK_A);
+    EXPECT_FALSE(nx_platform_ready());
     ASSERT_EQ(nx_platform_start().primary, NX_SUCCESS);
+    ASSERT_TRUE(nx_platform_ready());
     uint8_t bytes[] = {1, 2};
     nx_uart_tx_request_t request = {};
     nx_request_initialize(&request.base);
@@ -377,14 +379,18 @@ TEST_F(NativeFactory, StopRetainsQuarantinedBorrowUntilProviderDrain) {
     nx_native_uart_model_fault(uart, false, true);
     ASSERT_EQ(nx_uart_port_submit(uart, &request), NX_SUCCESS);
     EXPECT_EQ(nx_platform_stop(), NX_ERROR_BUSY);
+    EXPECT_FALSE(nx_platform_ready());
     EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
     EXPECT_EQ(nx_factory_uart(NX_UART_ID_LINK_A), uart);
     EXPECT_EQ(nx_uart_tx_prepare(&request, bytes, 2, 100), NX_ERROR_STATE);
     EXPECT_EQ(nx_platform_start().primary, NX_ERROR_STATE);
+    EXPECT_FALSE(nx_platform_ready());
     nx_native_uart_model_fault(uart, false, false);
     nx_uart_port_service(uart);
     EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    EXPECT_FALSE(nx_platform_ready());
     EXPECT_EQ(nx_platform_stop(), NX_SUCCESS);
+    EXPECT_FALSE(nx_platform_ready());
     EXPECT_EQ(nx_native_uart_model_receive(uart, 1, 0), NX_ERROR_STATE);
 }
 

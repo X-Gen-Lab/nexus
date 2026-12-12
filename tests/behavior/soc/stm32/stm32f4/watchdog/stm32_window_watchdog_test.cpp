@@ -276,7 +276,9 @@ TEST_F(WindowWatchdog, RealPlatformStopsBeforeSystemWithdrawalAfterActivation) {
     EXPECT_EQ(NX_ERROR_UNSUPPORTED,
               nx_platform_lifecycle_stop(&plan, &lifecycle, nullptr));
     EXPECT_EQ(0U, system_releases);
-    EXPECT_TRUE(lifecycle.started);
+    EXPECT_EQ(&plan, lifecycle.bound);
+    EXPECT_EQ(NX_PLATFORM_STOPPING, lifecycle.stage);
+    EXPECT_FALSE(nx_platform_lifecycle_ready(&lifecycle));
     EXPECT_EQ(1U, lifecycle.initialized);
     EXPECT_NE(0U, RCC->APB1ENR & RCC_APB1ENR_WWDGEN);
 }

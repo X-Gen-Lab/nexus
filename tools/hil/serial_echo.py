@@ -19,9 +19,10 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.evidence.common import (
-    EvidenceError, atomic_json, fields, file_identity, load_json,
+    EvidenceError, file_identity, load_json,
     verify_file_identity,
 )
+from tools.evidence.identity import canonical_digest
 from tools.hil.admit import admit, require
 from tools.dev.serial import (_device, _json_new, _new_stream, _path,
                               _serial_name)
@@ -197,10 +198,11 @@ def capture_serial(admission_path: Path, session: str, record_path: Path,
                                    (admission_path, record_path))
     admission, station = _reviewed(admission_path)
     serial = station["serial"]
+    require(isinstance(serial, dict), "image has no serial route")
     _serial_name(serial["path"])
     require(serial["baudrate"] == 115200 and
-            serial["electrical_mode"] == "ttl_3v3",
-            "admitted serial configuration must be 115200 TTL 3.3V")
+            serial["electrical_mode"] in ("ttl_3v3", "rs232"),
+            "admitted 115200 serial electrical route required")
     directory = _path(record_path.with_name(record_path.name + ".serial"))
     protected = [admission_path, *[Path(admission[name]["path"]) for name in
                  ("station", "fixture", "elf", "resolved", "resources")]]
@@ -219,6 +221,8 @@ def capture_serial(admission_path: Path, session: str, record_path: Path,
         "schema_version": 1, "kind": "hil_serial_capture", "status": "failed",
         "session": session, "admission": original_admission,
         "started_utc": datetime.now(timezone.utc).isoformat(),
+        "admission_sha256": canonical_digest(admission),
+        "electrical_mode": serial["electrical_mode"],
         "backend": "posix_termios", "serial_path": serial["path"],
         "timing_scope": TIMING_SCOPE, "timeout_s": timeout_s,
         "quiet_s": quiet_s, "qualification": "not_established",
@@ -255,7 +259,7 @@ def capture_serial(admission_path: Path, session: str, record_path: Path,
         "schema_version": 1, "kind": "hil_adapter_observation",
         "operation": "serial", "session": session,
         "observations": {key: value for key, value in report.items() if key in
-            ("status", "backend", "serial_path", "device", "admission",
+            ("status", "backend", "admission_sha256", "electrical_mode", "serial_path", "device", "admission",
              "tx", "rx", "drain", "events", "elapsed_host_us", "timing_scope",
              "qualification", "timeout_s", "quiet_s")},
     }

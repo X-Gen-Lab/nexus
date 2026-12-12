@@ -28,7 +28,10 @@ static bool facts(const nx_usb_device_profile_t* p) {
                p->speed == NX_USB_PROFILE_FULL_SPEED;
     }
     const bool fs = p->fifo_words == 320U && p->endpoint_numbers == 4U;
-    const bool hs = p->fifo_words == 1024U && p->endpoint_numbers == 6U;
+    const bool hs =
+        (p->fifo_words == 1024U ||
+         (p->fifo_words == 1280U && p->engine == NX_USB_PROFILE_PIO)) &&
+        p->endpoint_numbers == 6U;
     if ((!fs && !hs) || p->endpoint_count > (size_t)p->endpoint_numbers * 2U ||
         p->rx_fifo_words < 48U || p->rx_fifo_words >= p->fifo_words ||
         (fs && p->rx_fifo_words > 256U) || p->role != NX_USB_PROFILE_DEVICE ||

@@ -347,6 +347,23 @@ TEST_F(ClassicCan, HardwareOverrunReportsLowerBoundWithoutInventedExactCount) {
     EXPECT_EQ(output.lost, 1U);
     EXPECT_NE(output.flags & NX_CAN_LOSS_HARDWARE_LOWER_BOUND, 0U);
 }
+TEST_F(ClassicCan, BusOffRecoveryPollDoesNotRestartTheRecessiveSequence) {
+    model.hardware.hold_bus_off_recovery = true;
+    nx_native_can_error(&model, true, 255U, 0U, 0U);
+    nx_can_controller_irq(&model.controller);
+    const uint32_t initial_entries = model.hardware.init_entries;
+    EXPECT_EQ(nx_can_port_recover(&port), NX_ERROR_BUSY);
+    EXPECT_EQ(model.hardware.init_entries, initial_entries + 1U);
+    EXPECT_EQ(nx_can_port_recover(&port), NX_ERROR_BUSY);
+    EXPECT_EQ(model.hardware.init_entries, initial_entries + 1U);
+    nx_native_can_error(&model, false, 0U, 0U, 0U);
+    EXPECT_EQ(nx_can_port_recover(&port), NX_SUCCESS);
+    EXPECT_EQ(model.hardware.init_entries, initial_entries + 1U);
+    nx_native_can_error(&model, true, 255U, 0U, 0U);
+    nx_can_controller_irq(&model.controller);
+    EXPECT_EQ(nx_can_port_recover(&port), NX_ERROR_BUSY);
+    EXPECT_EQ(model.hardware.init_entries, initial_entries + 2U);
+}
 TEST_F(ClassicCan, BusOffRemainsAuthoritativeWhenTheRingIsFull) {
     Receive();
     Receive();
@@ -424,6 +441,28 @@ TEST_F(ClassicCan, WrongFilterOwnerAndNonintegralTimingRejectBeforeEffects) {
     EXPECT_EQ(domain.active_mask, 0U);
 }
 
+TEST_F(ClassicCan, DualFilterSplitPreservesUnownedResetFields) {
+    ASSERT_EQ(nx_can_port_stop(&port), NX_SUCCESS);
+    ASSERT_EQ(nx_can_filter_domain_stop(&domain), NX_SUCCESS);
+    constexpr uint32_t reset = UINT32_C(0x2A1C0E01);
+    constexpr uint32_t owned = UINT32_C(0x3F01);
+    model.hardware.registers[0x200U / 4U] = reset;
+    domain.split = 28U;
+    ASSERT_EQ(nx_can_filter_domain_initialize(&domain), NX_SUCCESS);
+    const uint32_t actual = model.hardware.registers[0x200U / 4U];
+    EXPECT_EQ(actual & ~owned, reset & ~owned);
+    EXPECT_EQ(actual & owned, 28U << 8U);
+}
+TEST_F(ClassicCan, SingleFilterBlockKeepsItsUnownedSplitField) {
+    ASSERT_EQ(nx_can_port_stop(&port), NX_SUCCESS);
+    ASSERT_EQ(nx_can_filter_domain_stop(&domain), NX_SUCCESS);
+    constexpr uint32_t reset = UINT32_C(0x2A1C0E01);
+    model.hardware.registers[0x200U / 4U] = reset;
+    domain.secondary_clock_mask = 0U;
+    domain.split = 14U;
+    ASSERT_EQ(nx_can_filter_domain_initialize(&domain), NX_SUCCESS);
+    EXPECT_EQ(model.hardware.registers[0x200U / 4U], reset & ~1U);
+}
 TEST_F(ClassicCan, PrimaryClockIsActuallyAcquiredForTheFilterDomain) {
     EXPECT_NE(model.hardware.clock_enable & (1U << 25U), 0U);
 }

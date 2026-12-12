@@ -7,10 +7,16 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/io/chip.h"
+#include "nexus/io/chip_silicon.h"
 #include <cstring>
 #include <gtest/gtest.h>
 
 TEST(NativeChip, UnsupportedReadPreservesTheCompleteCallerStorage) {
+    nx_silicon_identity_t silicon{7U, 8U, 9U, true};
+    EXPECT_EQ(
+        nx_chip_silicon_source.read(nx_chip_silicon_source.context, &silicon),
+        NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(silicon.flash_bytes, 9U);
     nx_chip_info_t output;
     std::memset(&output, 0x55, sizeof(output));
     nx_chip_info_t before;

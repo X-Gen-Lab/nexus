@@ -24,6 +24,26 @@
       "raw_sha256": "9a093f5f3e01a3ecdb52be1d02ecbf1701b7f242bb7b84e360572cd8f7d59661",
       "context_sha256": "0f811a1c35010c474caab9fc995a2c56c5ac560d20e4b90e14e95769866095d0",
       "reason": "Public synthetic example.invalid credential URI in the dependency remote-error regression verifies that private Git diagnostics are not exposed; no live account or endpoint is represented."
+    },
+    {
+      "detector": "URI",
+      "detector_type": 17,
+      "source_type": 16,
+      "path": "tools/testing/test_dependency_proposals.py",
+      "function": "test_upstream_origin_without_public_allowed_host_rejects_before_request",
+      "raw_sha256": "1340e191f197d87f9a6b772ca28aab13ba201dcff4036b49b531df0945c3a66a",
+      "context_sha256": "bd3dc68cf4b2e52351178d8ba7d40471b7cfd7bf2c3194aa60d18f2e3feee0b1",
+      "reason": "Historical a07a2dd8 negative test uses the reserved evil.example host and fails on any request. Only its synthetic URI in this exact rejection context is reviewed."
+    },
+    {
+      "detector": "URI",
+      "detector_type": 17,
+      "source_type": 16,
+      "path": "tools/testing/test_dependency_proposals.py",
+      "function": "test_sources_with_credentials_or_non_https_reject",
+      "raw_sha256": "8d3331ee208c72c30fba199e4e2b8a65d69a5034e49875a2f20dbea3a4f2f976",
+      "context_sha256": "56211b4ee3d342cb108261592c0c16398492446a281d1f4a64b2bc9cf0ee6ca5",
+      "reason": "Historical a07a2dd8 negative fixture on reserved example.com verifies source proposal rejection. Match only this synthetic URI and its exact rejection function."
     }
   ]
 }

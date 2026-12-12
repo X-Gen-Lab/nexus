@@ -307,6 +307,81 @@ class SourceSDKSelectionTests(unittest.TestCase):
                         sorted(required - set(source_sdk.required_files(ROOT))))
         self.assertTrue(all(source_sdk.selected(name) for name in required))
 
+    def test_cross_vendor_consumer_payload_is_required_and_host_is_opt_in(self):
+        required = ["cmake/package/verification/at24c02/" + name for name in (
+            "CMakeLists.txt", "application.c", "application.h", "main.c",
+            "main.cpp", "f103rb.toml", "f407zg.toml", "f470zg.toml")]
+        self.assertTrue(set(required).issubset(source_sdk.SDK_VERIFICATION_FILES))
+        self.assertTrue(set(required).issubset(source_sdk.required_files(ROOT)))
+        for name in ("native.toml", "native/board.json"):
+            path = "cmake/package/verification/at24c02/" + name
+            self.assertFalse(source_sdk.selected(path))
+            self.assertTrue(source_sdk.selected(
+                path, profile=source_sdk.source_profile(host_support=True)))
+
+    def test_sdk_input_rechecks_each_path_component_after_a_successful_read(self):
+        with tempfile.TemporaryDirectory(prefix="nexus sdk ") as tmp:
+            root = Path(tmp)
+            sdk = root / "sdk"
+            member = sdk / "subdir/manifest"
+            member.parent.mkdir(parents=True)
+            member.write_bytes(b"unchanged bytes")
+            for segment in (member, member.parent, sdk):
+                with self.subTest(segment=segment.name):
+                    contents, _ = source_sdk.stable_file(sdk, "subdir/manifest")
+                    self.assertEqual(contents, member.read_bytes())
+                    original = segment.with_name(segment.name + "-original")
+                    segment.rename(original)
+                    segment.symlink_to(original, target_is_directory=original.is_dir())
+                    with self.assertRaisesRegex(ValueError, "symlink"):
+                        source_sdk.stable_file(sdk, "subdir/manifest")
+                    segment.unlink()
+                    original.rename(segment)
+
+    def test_archived_consumer_input_relocates_exact_reproducible_bytes(self):
+        import tarfile
+
+        with tempfile.TemporaryDirectory(prefix="nexus sdk archive ") as tmp:
+            folder = Path(tmp)
+            prefix = folder / "export"
+            installed = prefix / "share/nexus/src"
+            policy = installed / "dependencies/platform-compatibility.json"
+            policy.parent.mkdir(parents=True)
+            shutil.copyfile(ROOT / policy.relative_to(installed), policy)
+            manifest = installed / ".nexus-source-sdk.json"
+            manifest.write_text(json.dumps({
+                "files_sha256": {"dependencies/platform-compatibility.json":
+                                 consumer_gate.file_identity(policy)["sha256"]},
+                "package_files_sha256": {}}))
+            fingerprints = []
+            for name in ("one", "two"):
+                output = folder / name
+                output.mkdir()
+                scratch = folder / ("scratch-" + name)
+                scratch.mkdir()
+                relocated, archive = consumer_gate.archive_sdk(prefix, output, scratch)
+                self.assertNotEqual(prefix, relocated)
+                self.assertEqual(relocated.parent, output)
+                shutil.rmtree(scratch)
+                self.assertIn(" ", relocated.name)
+                self.assertEqual((relocated / manifest.relative_to(prefix)).read_bytes(),
+                                 manifest.read_bytes())
+                with tarfile.open(archive["path"], "r:gz") as contents:
+                    self.assertEqual(len(contents.getmembers()), 2)
+                fingerprints.append(archive["sha256"])
+                os.utime(manifest, (2000, 2000))
+            self.assertEqual(*fingerprints)
+            extra = prefix / "unreviewed.txt"
+            extra.write_bytes(b"local file outside the installed source root")
+            scratch = folder / "extra"
+            scratch.mkdir()
+            with self.assertRaisesRegex(ValueError, "unreviewed|unexpected"):
+                consumer_gate.archive_sdk(prefix, folder, scratch)
+            extra.unlink()
+            (installed / "unexpected").symlink_to(manifest)
+            with self.assertRaisesRegex(ValueError, "regular|symlink"):
+                consumer_gate.archive_sdk(prefix, folder, prefix.parent)
+
     def test_development_preset_catalogue_is_not_a_partial_sdk_payload(self):
         self.assertFalse(source_sdk.selected("CMakePresets.json"))
         for name in ("base", "native", "stm32", "gd32", "verification"):
@@ -794,6 +869,33 @@ class SourceSDKDevelopmentSnapshotTests(unittest.TestCase):
             "tools/configure/configure.py"})
         self.assertEqual(self.git("write-tree"), before)
 
+    def test_development_snapshot_respects_an_existing_index_lock(self):
+        revision = self.git("rev-parse", "HEAD").decode().strip()
+        default = self.repository / ".git/index"
+        hook = self.repository / ".git/hook_index"
+        shutil.copy2(default, hook)
+        name = "core/new source.c"
+        for path in (default, hook):
+            with self.subTest(index=path.name), mock_patch.dict(self.environment):
+                if path == hook:
+                    self.environment["GIT_INDEX_FILE"] = str(hook)
+                with mock_patch.dict(os.environ, self.environment, clear=True):
+                    _, previous = source_sdk.dependency_snapshot(self.repository, True)
+                    self.write(name, f"int {path.name};\n")
+                    self.git("add", name)
+                    staged = self.git("rev-parse", ":" + name).decode().strip()
+                    self.write(name, "int unstaged;\n")
+                    before = path.read_bytes()
+                    lock = path.with_suffix(".lock")
+                    lock.write_bytes(b"another Git writer")
+                    entries, current = source_sdk.dependency_snapshot(self.repository, True)
+                    self.assertEqual(entries[name], ("100644", "blob", staged))
+                    source_sdk.verify_preparation_snapshot(self.repository, revision, current)
+                    with self.assertRaisesRegex(ValueError, "index changed"):
+                        source_sdk.verify_preparation_snapshot(self.repository, revision, previous)
+                    self.assertEqual(path.read_bytes(), before)
+                    self.assertEqual(lock.read_bytes(), b"another Git writer")
+
     def test_publishable_snapshot_uses_only_original_committed_blobs(self):
         names = source_sdk.snapshot_files(
             self.repository, self.entries, development_fixture=False)
@@ -837,6 +939,84 @@ class SourceSDKDevelopmentSnapshotTests(unittest.TestCase):
                 self.assertNotIn(staged[1], names)
                 self.assertEqual(untracked[1] in names, development)
         self.assertEqual(self.git("write-tree"), index_before)
+
+
+class SourceSDKPortableConsumerTests(unittest.TestCase):
+    """Use real packaged toolchains and consumers, never a synthetic SDK."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="SDK portable ")
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+
+    def export(self, packages):
+        export = self.directory / "export"
+        command = [sys.executable, "-B", str(ROOT / "cmake/package/package_source_sdk.py"),
+                   "--source", str(ROOT), "--output", str(export), "--development-fixture",
+                   "--backend", "baremetal", "--host-support"]
+        for package in packages:
+            command.extend(["--package", package])
+        SourceSDKTests.run_ok(command)
+        prefix = self.directory / "moved prefix"
+        export.rename(prefix)
+        sdk = prefix / "share/nexus/src"
+        identity = json.loads((sdk / ".nexus-source-sdk.json").read_text())
+        self.assertFalse(identity["publishable"])
+        self.assertEqual(set(identity["profile"]["packages"]), set(packages))
+        return prefix, sdk, identity
+
+    def test_eeprom_assemblies_resolve_the_reviewed_board_in_place(self):
+        import tomllib
+        from tools.maintenance.consumer_profiles import EEPROM_CONSUMERS
+
+        for item in EEPROM_CONSUMERS:
+            with self.subTest(package=item.package):
+                assembly = ROOT / item.assembly
+                config = tomllib.loads(assembly.read_text())
+                if item.board:
+                    board = assembly.parent / config["board_package"] / "board.json"
+                    self.assertEqual(board.resolve(), ROOT / item.board)
+                else:
+                    board = ROOT / "boards" / config["board"] / "board.json"
+                facts = json.loads(board.read_bytes())
+                self.assertEqual(facts["soc_family"], item.package)
+                self.assertEqual(facts["soc"], item.part)
+
+    def test_f1_only_baremetal_and_host_support_runs_native_gpio_uart(self):
+        prefix, sdk, identity = self.export(("stm32f1",))
+        self.assertFalse((sdk / "soc/stm32/stm32f4").exists())
+        source, build, command = consumer_gate.prepare_consumer(
+            prefix, self.directory, "native starter", SourceSDKTests.run_ok,
+            chip="native", expected_revision=identity["source_revision"], fixture=True)
+        assembly = source / "assembly.toml"
+        assembly.write_text(
+            'schema=2\nboard="native_reference"\nbackend="native"\nclock="model"\n'
+            '[memory]\nmain_stack_bytes=2048\nlibc_heap_bytes=0\n'
+            '[gpio.status]\nactive_high=true\nbinding="led0"\nmode="output"\n'
+            '[uart.console]\nbinding="uart0"\nmode="irq"\nbaud=115200\n'
+            '[uart.console.rx]\nformat="events"\ncapacity=32\n'
+            '[uart.console.irq]\npriority=5\n')
+        SourceSDKTests.run_ok([arg for arg in command if not arg.startswith(
+            "-DNEXUS_ASSEMBLY_FILE=")] + [f"-DNEXUS_ASSEMBLY_FILE={assembly}"])
+        SourceSDKTests.run_ok(["cmake", "--build", str(build), "--parallel", "1",
+                              "--target", "installed_c"])
+        SourceSDKTests.run_ok([str(build / "bin/installed_c")])
+        self.assertEqual((build / "resolved-sdk.txt").read_text(), str(sdk))
+        self.assertNotIn("soc/stm32/stm32f4", (build / "compile_commands.json").read_text())
+
+    def test_relocated_cross_vendor_sdk_runs_shared_native_application(self):
+        from tools.maintenance.consumer_profiles import FULL_CONSUMER_PACKAGES, consumer_plan
+
+        prefix, _, identity = self.export(FULL_CONSUMER_PACKAGES)
+        selected = [item for kind, item in consumer_plan(FULL_CONSUMER_PACKAGES)
+                    if kind == "at24c02" and item.package == "native"]
+        self.assertEqual(len(selected), 1)
+        result = consumer_gate.verify_eeprom(
+            prefix, self.directory, selected[0], identity, SourceSDKTests.run_ok, fixture=True)
+        self.assertEqual(result["part"], "NATIVE_MODEL")
+        self.assertTrue(result["runtime_executed"])
+        self.assertEqual(set(result["images"]), {"c", "cpp"})
+        self.assertEqual(result["physical_status"], "not_executed")
 
 
 class SourceSDKTests(unittest.TestCase):
@@ -1000,6 +1180,24 @@ class SourceSDKTests(unittest.TestCase):
                 "--facts", str(directory / "cpu.json"), "--backend", "baremetal",
                 "--output", str(directory / "cpu-generated")],
         }
+
+    @_isolated_sdk_prefix
+    def test_checkout_resolver_leaves_relocated_sdk_read_only(self):
+        # A product tool may import the resolver under ordinary Python.
+        program = """
+from pathlib import Path
+import sys
+from tools.configure import sdk
+
+root = Path(sys.argv[1])
+before = list(sys.path)
+manifest = sdk.verify(root)
+assert manifest['files_sha256']
+assert sys.path == before
+assert not sys.dont_write_bytecode
+"""
+        self.run_ok([sys.executable, "-E", "-c", program, str(self.sdk)], cwd=ROOT)
+        self.assertEqual(self.verify().returncode, 0)
 
     @_isolated_sdk_prefix
     def test_standalone_resolvers_reject_source_byte_tamper(self):
@@ -1497,17 +1695,17 @@ class SourceSDKTests(unittest.TestCase):
             'core/src/fault.c',
             'core/include/nexus/core/fault.h',
             'io/include/nexus/io/usb_device.h',
-            'soc/stm32/common/dwc_otg_device/usb_device_controller.c',
-            'soc/stm32/common/dwc_otg_device/usb_device_controller.h',
+            'io/private/dwc_otg_device/usb_device_controller.c',
+            'io/private/dwc_otg_device/usb_device_controller.h',
             'tests/support/native/drivers/usb_device_access.h',
             'io/include/nexus/io/ethernet.h',
-            'soc/stm32/common/dwmac/eth_mac.c',
-            'soc/stm32/common/dwmac/eth_mac.h',
+            'io/private/dwmac/eth_mac.c',
+            'io/private/dwmac/eth_mac.h',
             'io/include/nexus/io/mdio.h',
             'soc/stm32/stm32f4/drivers/usb/usb_device.c',
             'soc/stm32/stm32f4/drivers/can/stm32f407_can.h',
-            'soc/stm32/common/bxcan/can_controller.c',
-            'soc/stm32/common/bxcan/can_controller.h',
+            'io/private/bxcan/can_controller.c',
+            'io/private/bxcan/can_controller.h',
             'io/include/nexus/io/advanced_pwm.h',
             'soc/stm32/stm32f4/drivers/ip/advanced_timer/timer_advanced_controller.h',
             'os/freertos/timebase_lowpower.c',

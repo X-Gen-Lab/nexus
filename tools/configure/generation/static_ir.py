@@ -6,142 +6,17 @@ type checking. Expressions, statements and runtime initializer calls are absent.
 """
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import Union
 
-from tools.configure.generation.calls import Address, DirectCall, Symbol
-
-
-def _sequence(values, purpose):
-    if not isinstance(values, (tuple, list)):
-        raise ValueError(f"{purpose} requires an ordered sequence")
-    return tuple(values)
+# Keep the existing static scalar imports available to recipe consumers.
+from tools.configure.generation.calls import (
+    Address, ArrayElementAddress, ConstantMacro, DirectCall, Flags,
+    PointerMemberAddress, ScalarValue, Signed32, Symbol, Unsigned64, is_scalar,
+    ordered_values, render_value)
 
 
 def _value(value):
-    if isinstance(value, (Symbol, Address, PointerMemberAddress,
-                          ArrayElementAddress, Flags, Signed32, Unsigned64,
-                          ConstantMacro, Record, Array)):
-        return
-    if value is None or type(value) is bool:
-        return
-    if type(value) is int and 0 <= value <= 0xffffffff:
-        return
-    raise ValueError("Static initialization requires typed constants or references")
-
-
-def _render(value):
-    if value is None:
-        return "NULL"
-    if type(value) is bool:
-        return "true" if value else "false"
-    if type(value) is int:
-        return str(value) + "u"
-    return value.render()
-
-
-@dataclass(frozen=True)
-class PointerMemberAddress:
-    """Address of one named member through a declared static pointer symbol."""
-
-    base: Symbol
-    member: str
-
-    def __post_init__(self):
-        if not isinstance(self.base, Symbol):
-            raise ValueError("Static pointer member requires a Symbol base")
-        Symbol(self.member)
-
-    def render(self):
-        return "&" + self.base.render() + "->" + self.member
-
-
-@dataclass(frozen=True)
-class ArrayElementAddress:
-    """Address of one static array element at a nonnegative constant index."""
-
-    array: Symbol
-    index: int
-
-    def __post_init__(self):
-        if not isinstance(self.array, Symbol):
-            raise ValueError("Static array element requires a Symbol array")
-        if type(self.index) is not int or not 0 <= self.index <= 0xffffffff:
-            raise ValueError("Static array element requires a uint32 index")
-
-    def render(self):
-        return "&" + self.array.render() + "[" + str(self.index) + "u]"
-
-
-@dataclass(frozen=True)
-class Flags:
-    """A constant OR of reviewed enum symbols, without executable expressions."""
-
-    values: tuple[Symbol, ...]
-
-    def __post_init__(self):
-        values = _sequence(self.values, "Static flags")
-        if (not values or any(not isinstance(value, Symbol) for value in values)
-                or len(set(values)) != len(values)):
-            raise ValueError("Static flags require unique ordered enum symbols")
-        object.__setattr__(self, "values", values)
-
-    def render(self):
-        return " | ".join(value.render() for value in self.values)
-
-
-@dataclass(frozen=True)
-class Unsigned64:
-    """An explicit unsigned 64-bit literal checked before C11 rendering."""
-
-    value: int
-
-    def __post_init__(self):
-        if type(self.value) is not int or not 0 <= self.value <= 0xffffffffffffffff:
-            raise ValueError("Wide static constant requires a uint64 value")
-
-    def render(self):
-        return "UINT64_C(" + str(self.value) + ")"
-
-
-@dataclass(frozen=True)
-class Signed32:
-    """An explicit signed 32-bit literal, including private IRQ sentinels."""
-
-    value: int
-
-    def __post_init__(self):
-        if type(self.value) is not int or not -(2**31) <= self.value < 2**31:
-            raise ValueError("Signed static constant requires an int32 value")
-
-    def render(self):
-        return "INT32_C(" + str(self.value) + ")"
-
-
-@dataclass(frozen=True)
-class ConstantMacro:
-    """One reviewed C constant encoder applied to finite static values.
-
-    Selected C headers own the encoding; the target compiler checks that the
-    resulting initializer is constant. This node cannot contain source text,
-    runtime calls, aggregate values or configuration expressions.
-    """
-
-    symbol: Symbol
-    arguments: tuple[StaticValue, ...]
-
-    def __post_init__(self):
-        if not isinstance(self.symbol, Symbol):
-            raise ValueError("Static macro requires a Symbol name")
-        arguments = _sequence(self.arguments, "Static macro arguments")
-        for value in arguments:
-            _value(value)
-            if isinstance(value, (Record, Array)):
-                raise ValueError("Static macro requires scalar arguments")
-        object.__setattr__(self, "arguments", arguments)
-
-    def render(self):
-        return self.symbol.render() + "(" + ", ".join(
-            _render(value) for value in self.arguments) + ")"
+    if type(value) not in (Record, Array) and not is_scalar(value):
+        raise ValueError("Static initialization requires typed constants or references")
 
 
 @dataclass(frozen=True)
@@ -153,7 +28,7 @@ class Record:
     def __post_init__(self):
         fields = []
         names = set()
-        for item in _sequence(self.fields, "Record fields"):
+        for item in ordered_values(self.fields, "Record fields"):
             if not isinstance(item, (tuple, list)) or len(item) != 2:
                 raise ValueError("Record fields require name/value pairs")
             name, value = item
@@ -168,7 +43,7 @@ class Record:
     def render(self):
         if not self.fields:
             return "{0}"
-        return "{ " + ", ".join("." + name + " = " + _render(value)
+        return "{ " + ", ".join("." + name + " = " + render_value(value)
                                  for name, value in self.fields) + " }"
 
 
@@ -179,7 +54,7 @@ class Array:
     values: tuple[StaticValue, ...]
 
     def __post_init__(self):
-        values = _sequence(self.values, "Array elements")
+        values = ordered_values(self.values, "Array elements")
         if not values:
             raise ValueError("Static arrays require at least one element")
         for value in values:
@@ -187,12 +62,10 @@ class Array:
         object.__setattr__(self, "values", values)
 
     def render(self):
-        return "{ " + ", ".join(_render(value) for value in self.values) + " }"
+        return "{ " + ", ".join(render_value(value) for value in self.values) + " }"
 
 
-StaticValue = Union[bool, int, None, Symbol, Address, PointerMemberAddress,
-                    ArrayElementAddress, Flags, Signed32, Unsigned64,
-                    ConstantMacro, Record, Array]
+StaticValue = ScalarValue | Record | Array
 
 
 @dataclass(frozen=True)
@@ -213,10 +86,16 @@ class Declaration:
     pointer: bool = False
     pointee_const: bool = False
     extern: bool = False
+    owner_role: tuple[str, str] | None = None
 
     def __post_init__(self):
         Symbol(self.type_name)
         Symbol(self.name)
+        if self.owner_role is not None:
+            if (not isinstance(self.owner_role, tuple) or len(self.owner_role) != 2
+                    or not isinstance(self.owner_role[0], str) or not self.owner_role[0]):
+                raise ValueError("Static role requires an explicit owner and role")
+            Symbol(self.owner_role[1])
         _value(self.initializer)
         if any(type(value) is not bool for value in (
                 self.const, self.static, self.pointer, self.pointee_const,
@@ -256,7 +135,7 @@ class Declaration:
         if self.extern:
             return [f"extern {type_name} {self.name}{count};"]
         initializer = ("{0}" if self.initializer is None
-                       else _render(self.initializer))
+                       else render_value(self.initializer))
         return [f"{alignment}{storage}{type_name} {self.name}{count}"
                 f" = {initializer};"]
 
@@ -271,7 +150,7 @@ class IrqConnection:
 
     def __post_init__(self):
         Symbol(self.name)
-        calls = _sequence(self.calls, "IRQ connections")
+        calls = ordered_values(self.calls, "IRQ connections")
         if not calls or any(not isinstance(call, DirectCall) for call in calls):
             raise ValueError("IRQ connection requires nonempty fixed direct calls")
         if self.exit_barrier is not None and not isinstance(

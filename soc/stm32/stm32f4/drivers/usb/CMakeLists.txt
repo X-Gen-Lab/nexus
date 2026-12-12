@@ -9,7 +9,7 @@ if(usb_device_modes)
         PRIVATE
             "${CMAKE_CURRENT_LIST_DIR}/usb_device.c"
             "${CMAKE_CURRENT_LIST_DIR}/usb_clock.c"
-            "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_device/usb_device_controller.c"
+            "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device/usb_device_controller.c"
     )
     if(
         "device-hs-fs" IN_LIST usb_device_modes

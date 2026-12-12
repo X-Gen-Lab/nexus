@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "adc",
+      "mode": "single-shot",
+      "implementation": "adc",
+      "headers": [
+        "drivers/adc/adc.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd470_adc_t",
+        "ops": "nx_gd_adc_ops",
+        "declarations": [],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd470_adc_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd470_adc_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      }
+    },
+    {
+      "kind": "adc",
+      "implementation": "adc_stream",
+      "headers": [
+        "drivers/adc/finite.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd_adc_finite_t",
+        "ops": "nx_gd_adc_finite_ops",
+        "declarations": [
+          {
+            "role": "dma_regions",
+            "type": "nx_dma_memory_region_t",
+            "const": true,
+            "value": {
+              "map": {
+                "source": "selected.memory_regions",
+                "limit": 16,
+                "value": {
+                  "record": [
+                    [
+                      "begin",
+                      {
+                        "source": "entry.begin"
+                      }
+                    ],
+                    [
+                      "size",
+                      {
+                        "source": "entry.size"
+                      }
+                    ],
+                    [
+                      "permissions",
+                      {
+                        "source": "entry.permissions",
+                        "as": "static"
+                      }
+                    ]
+                  ]
+                }
+              }
+            },
+            "count": {
+              "length": "selected.memory_regions",
+              "limit": 16
+            }
+          },
+          {
+            "role": "config",
+            "type": "nx_gd_adc_finite_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "regions",
+                  {
+                    "ref": "dma_regions",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "region_count",
+                  {
+                    "length": "selected.memory_regions",
+                    "limit": 16
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "item.options.irq.priority"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd_adc_finite_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_adc_finite_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "name": {
+              "source": "selected.dma_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd_adc_finite_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ],
+        "retain_on_failed_init": true
+      },
+      "mode": "trigger-dma",
+      "io_domains": [
+        "adc_stream"
+      ]
+    }
+  ]
+}

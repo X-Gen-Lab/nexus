@@ -98,6 +98,48 @@ class DacTriggerFactTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 dac.trigger_facts(value)
 
+    def test_empty_numeric_map_consumes_complete_explicit_channel_roles(self):
+        provider = self.provider()
+        provider.DAC_PIN_CHANNELS = {}
+        route = {**self.route(), "pins": [
+            {"pin": "PA4", "function": "out1", "af": 0},
+            {"pin": "PA5", "function": "out2", "af": 0}]}
+        selected = {**self.selection(), "channels": [1, 2], "idle_codes": [0, 0]}
+        dac.validate_selection(selected, route, provider)
+        self.assertEqual(dac.selected_route(selected, route, provider)["pins"], route["pins"])
+        wrong = ([{"pin": "PA4", "function": "out1", "af": 0}],
+                 [{"pin": "PA4", "function": "out1", "af": 0},
+                  {"pin": "PA5", "function": "out1", "af": 0}],
+                 [{"pin": "PA4", "function": "out1", "af": 0},
+                  {"pin": "PA5", "function": "SPI_MOSI", "af": 0}],
+                 [{"pin": "PA4", "function": "out1", "af": 0},
+                  {"pin": "PA4", "function": "out2", "af": 0}])
+        for pins in wrong:
+            with self.subTest(pins=pins), self.assertRaises(ValueError):
+                dac.validate_selection(selected, {**route, "pins": pins}, provider)
+
+    def test_legacy_mapping_stays_authoritative_and_disallows_role_mismatch(self):
+        provider = self.provider()
+        route = {**self.route(), "pins": [{"pin": "PA4", "function": "out2", "af": 0}]}
+        with self.assertRaises(ValueError):
+            dac.validate_selection(self.selection(), route, provider)
+        route["pins"][0]["function"] = "out1"
+        dac.validate_selection(self.selection(), route, provider)
+        provider.DAC_PIN_CHANNELS = {("OTHER", "PA4"): 1}
+        with self.assertRaises(ValueError):
+            dac.validate_selection(self.selection(), route, provider)
+
+    def test_explicit_roles_never_alias_two_pads_to_one_authorized_channel(self):
+        from tools.configure.pinmux import FixedRoutePinMuxPolicy
+        provider = self.provider()
+        provider.PINMUX_POLICY = FixedRoutePinMuxPolicy()
+        provider.DAC_PIN_CHANNELS = {}
+        route = {**self.route(), "pins": [
+            {"pin": "PA4", "function": "out1"},
+            {"pin": "PA5", "function": "out1"}]}
+        with self.assertRaises(ValueError):
+            dac.validate_selection(self.selection(), route, provider)
+
     def test_editor_accepts_ordinary_aliases_without_mcu_specific_enum(self):
         properties = {}
         dac.editor_schema(properties)

@@ -139,7 +139,7 @@ def device_reviews(values, documents, variants, *, profiles):
         fail("Reference device reviews leave an unused manual or errata")
 
 
-def _documents(documents):
+def _documents(documents, *, unassessed=False):
     if not isinstance(documents, dict) or not documents:
         fail("Reference documents require a named source index")
     kinds = []
@@ -166,19 +166,56 @@ def _documents(documents):
         for anchor, value in anchors.items():
             text(anchor, "Reference anchor")
             text(value, "Reference section")
-    if not {"datasheet", "reference_manual", "errata"}.issubset(kinds):
+    if unassessed and set(kinds) != {"datasheet", "reference_manual"}:
+        fail("An unassessed source index requires only datasheet and manual identities")
+    if not unassessed and not {"datasheet", "reference_manual", "errata"}.issubset(kinds):
         fail("Reference documents require datasheets, manuals and errata")
     return documents
 
 
+def _unassessed_reviews(rows, documents, variants):
+    """Restrict the software reference when a device-specific errata is unavailable."""
+    if not isinstance(rows, list) or not rows:
+        fail("Unassessed source index requires explicit software scopes")
+    devices, manuals = set(), set()
+    for row in rows:
+        fields(row, {"manual", "devices", "status", "identification", "backends",
+                     "clock_policies", "maintained_modes"}, "unassessed software scope")
+        if row["status"] != "errata_not_assessed":
+            fail("An unassessed reference must disclose its errata status")
+        text(row["identification"], "Unassessed silicon identification")
+        for key in ("devices", "backends", "clock_policies", "maintained_modes"):
+            values = row[key]
+            if (not isinstance(values, list) or not values or
+                    any(not isinstance(item, str) or not item.strip() for item in values) or
+                    len(set(values)) != len(values)):
+                fail("Unassessed source index requires distinct names for " + key)
+        if (not isinstance(row["manual"], str) or
+                documents.get(row["manual"], {}).get("kind") != "reference_manual"):
+            fail("Unassessed source index requires the exact manual")
+        if (set(row["backends"]) - {"baremetal", "freertos", "threadx"} or
+                any(not re.fullmatch(r"[a-z][a-z0-9_]*:[a-z0-9][a-z0-9-]*", item)
+                    for item in row["maintained_modes"])):
+            fail("Unassessed software scope requires exact modes and backends")
+        if devices.intersection(row["devices"]):
+            fail("Unassessed software scopes overlap")
+        devices.update(row["devices"])
+        manuals.add(row["manual"])
+    if (devices != {variant["device"] for variant in variants.values()} or
+            manuals != {key for key, doc in documents.items() if doc["kind"] == "reference_manual"}):
+        fail("Unassessed source index must cover the selected devices and manuals")
+
+
 def validate(data, variants, *, profiles):
     """Validate source scope separately from physical silicon observations."""
-    if not isinstance(profiles, reference_profiles.ProfileSet):
-        fail("Reference validation requires an explicit selected profile set")
     fields(data, {"schema_version", "documents", "package_review",
                   "device_reviews", "limitations"}, "index")
-    integer(data["schema_version"], 2, 2, "Reference schema")
-    documents = _documents(data["documents"])
+    unassessed = integer(data["schema_version"], 2, 3, "Reference schema") == 3
+    if unassessed and profiles is not None:
+        fail("An unassessed reference cannot replace independent review profiles")
+    if not unassessed and not isinstance(profiles, reference_profiles.ProfileSet):
+        fail("Reference validation requires an explicit selected profile set")
+    documents = _documents(data["documents"], unassessed=unassessed)
     packages = data["package_review"]
     if not isinstance(packages, list) or not packages:
         fail("Reference package review requires explicit document/part groups")
@@ -195,11 +232,11 @@ def validate(data, variants, *, profiles):
                 len(set(parts)) != len(parts) or not set(parts).issubset(variants) or
                 reviewed_parts.intersection(parts)):
             fail("Reference package variants require disjoint maintained parts")
-        profile = profiles.datasheet(documents[name])
+        profile = None if unassessed else profiles.datasheet(documents[name])
         for part in parts:
             variant = variants[part]
             device = variant.get("device") if isinstance(variant, Mapping) else None
-            if not isinstance(device, str) or device not in profile.devices:
+            if not isinstance(device, str) or (profile is not None and device not in profile.devices):
                 fail("Reference datasheet does not cover the exact part/device")
         reviewed_parts.update(parts)
         if package["status"] != "package_gpio_reviewed":
@@ -207,7 +244,10 @@ def validate(data, variants, *, profiles):
         text(package["scope"], "Reference package scope")
     if reviewed_parts != set(variants):
         fail("Reference package variants do not cover exact maintained parts")
-    device_reviews(data["device_reviews"], documents, variants, profiles=profiles)
+    if unassessed:
+        _unassessed_reviews(data["device_reviews"], documents, variants)
+    else:
+        device_reviews(data["device_reviews"], documents, variants, profiles=profiles)
     limits = data["limitations"]
     if not isinstance(limits, list) or not limits:
         fail("Reference review must retain its qualification limitations")
@@ -222,11 +262,15 @@ def admit_selection(review, controllers, backend, *, profiles):
     The whole family inventory and the existence of an implementation cannot
     authorize an unreviewed peripheral, backend or different manual group.
     """
-    audit = review["software_audit"]
-    profile = profiles.select(audit["profile"])
-    if backend not in profile.backends:
+    if review.get("status") == "errata_not_assessed":
+        profile = None
+        backends, modes = review["backends"], review["maintained_modes"]
+    else:
+        audit = review["software_audit"]
+        profile = profiles.select(audit["profile"])
+        backends, modes = profile.backends, audit["maintained_modes"]
+    if backend not in backends:
         fail("Selected device has no reviewed backend in its software slice")
-    modes = set(audit["maintained_modes"])
     if any(f"{item.kind}:{item.mode}" not in modes for item in controllers):
         fail("Selected device has no reviewed mode in its software slice")
     return profile
@@ -234,8 +278,11 @@ def admit_selection(review, controllers, backend, *, profiles):
 
 def admit_clock_policy(review, policy, *, profiles):
     """An authored profile name cannot substitute a different reviewed scope."""
-    selected = profiles.select(review["software_audit"]["profile"])
-    if policy not in selected.clock_policies:
+    if review.get("status") == "errata_not_assessed":
+        policies = review["clock_policies"]
+    else:
+        policies = profiles.select(review["software_audit"]["profile"]).clock_policies
+    if policy not in policies:
         fail("Selected device has no reviewed clock policy in its software slice")
 
 
@@ -249,7 +296,7 @@ def read_package(package, variants, provider, *, read):
     data = read(package.fact("references"))
     if not isinstance(data, dict) or type(data.get("schema_version")) is not int:
         fail("Reference schema must be explicit")
-    if data["schema_version"] == 2:
+    if data["schema_version"] in (2, 3):
         return validate(data, variants, profiles=profiles)
     if data["schema_version"] != 1 or package.scope != "reference":
         fail("Reference schema 1 requires an explicit reference package")

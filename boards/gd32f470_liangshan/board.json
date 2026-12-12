@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-liangshan",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "LCKFB Liangshan GD32F470ZGT6 (C5162177), after the 2022-12-05 MCU change",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false,
+    "lse_hz": 32768,
+    "lse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "status",
+      "controller": "GPIOD",
+      "route": "gpio-pd7",
+      "mask": 128,
+      "initial": 0,
+      "electrical": {
+        "mode": "output",
+        "initial": 0
+      }
+    },
+    {
+      "id": "console",
+      "controller": "USART0",
+      "route": "usart0-pa9-pa10"
+    },
+    {
+      "id": "checksum",
+      "controller": "CRC",
+      "route": "crc-internal"
+    },
+    {
+      "id": "reset_watchdog",
+      "controller": "FWDGT",
+      "route": "fwdgt-irc32k"
+    },
+    {
+      "id": "can_self_test",
+      "controller": "CAN0",
+      "route": "can0-internal-silent"
+    },
+    {
+      "id": "can1_self_test",
+      "controller": "CAN1",
+      "route": "can1-internal-silent"
+    },
+    {
+      "id": "physical_flash",
+      "controller": "FMC",
+      "route": "fmc-read"
+    },
+    {
+      "id": "sdram_controller",
+      "controller": "EXMC_SDRAM",
+      "route": "exmc-sdram-device0",
+      "requires": {
+        "sdram_u2": "w9825g6kh-6i-v01"
+      }
+    },
+    {
+      "id": "sdram_u2",
+      "controller": "EXMC_SDRAM",
+      "route": "exmc-sdram-u2-w9825g6kh",
+      "requires": {
+        "sdram_u2": "w9825g6kh-6i-v01"
+      }
+    },
+    {
+      "id": "rgb_panel",
+      "controller": "TLI",
+      "route": "tli-fpc2-rgb565",
+      "requires": {
+        "fpc2": "c7380512-rgb565",
+        "sdram_u2": "w9825g6kh-6i-v01"
+      }
+    },
+    {
+      "id": "panel_backlight",
+      "controller": "GPIOD",
+      "route": "pad-pd13",
+      "mask": 8192,
+      "initial": 0,
+      "electrical": {
+        "mode": "output",
+        "initial": 0
+      },
+      "requires": {
+        "fpc2": "c7380512-rgb565"
+      }
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14",
+    {
+      "key": "pin:PA0",
+      "owner": "key-up"
+    },
+    {
+      "key": "pin:PC14",
+      "owner": "lxtal"
+    },
+    {
+      "key": "pin:PC15",
+      "owner": "lxtal"
+    }
+  ],
+  "backend_support": [
+    "baremetal",
+    "freertos"
+  ],
+  "unknowns": [
+    "Installed PCB and silicon revisions, probe connection, oscillator tolerance and UART timing have not been observed.",
+    "The SPI NOR, TF slot and optional display have no binding in this board assembly.",
+    "The U2 assembly requires an installed W9825G6KH-6I matching the published core V0.1 drawing. Fitted top mark, 3.3 V ramp, SDCLK, DQM and refresh retention are unmeasured.",
+    "FPC2 scanout requires the optional C7380512 panel and its power and backlight. Timings reproduce the published board software. Module revision, signal margins, colors, luminance and observed refresh rate await a physical run."
+  ],
+  "provenance": [
+    {
+      "scope": "C5162177 board components and debug connector",
+      "file": "6B1DB78304135B42B965394F965429D1.pdf",
+      "sha256": "866265e6ac42f0118605c6c7c9ac057bd6aaa6011a349e1a5b190780a10e4a76",
+      "pages": [
+        3
+      ],
+      "url": "https://atta.szlcsc.com/upload/public/pdf/source/20230213/6B1DB78304135B42B965394F965429D1.pdf"
+    },
+    {
+      "scope": "Section 1.2 LED schematic and section 1.3 active-high PD7",
+      "url": "https://wiki.lckfb.com/zh-hans/lspi/beginner/led-principle.html"
+    },
+    {
+      "scope": "USART0 TX PA9 and RX PA10 use AF7",
+      "url": "https://wiki.lckfb.com/zh-hans/lspi/beginner/uart.html"
+    },
+    {
+      "scope": "F470 example board with 25 MHz external oscillator",
+      "url": "https://wiki.lckfb.com/zh-hans/lspi/project/environmental.html"
+    },
+    {
+      "scope": "Section 16 identifies the F450 to F470 change. Its step 3.4 explicitly selects the 240 MHz startup configuration on the F470 board.",
+      "url": "https://wiki.lckfb.com/zh-hans/lspi/question/"
+    },
+    {
+      "scope": "KEY_UP schematic connects the pushbutton to 3.3 V and PA0 with an external 10 kOhm pull-down. Pressing generates a rising edge.",
+      "url": "https://wiki.lckfb.com/zh-hans/lspi/beginner/key-principle.html"
+    },
+    {
+      "scope": "Board RTC example enables the 32768 Hz LXTAL crystal and waits for stability. The CTC assembly adopts this already commissioned source.",
+      "url": "https://wiki.lckfb.com/zh-hans/lspi/beginner/rtc.html"
+    },
+    {
+      "scope": "Liangshan JLCPCB-001 core V0.1 U2 W9825G6KH-6I; GD32F470xx Rev2.3 Table 2-4 and Tables 2-10 to 2-13; UM Rev3.5 sections 25.3.6 and 25.4.3. EXMC_A14 and A15 select SDRAM BA0 and BA1.",
+      "url": "https://www.szlcsc.com/info/14439.html"
+    },
+    {
+      "scope": "Winbond W9825G6KH Rev A04 sections 7.1, 9.5 and 11.2, industrial -6I grade",
+      "url": "https://datasheet.lcsc.com/lcsc/1811101710_Winbond-Elec-W9825G6KH-6I_C97572.pdf"
+    },
+    {
+      "scope": "Optional FPC2 C7380512 LCKFB-LSP-RGB-4.3inch-screen 800 x 480 module. Manufacturer links the V0.1 RGB breakout and this module; 5V power, cable orientation and backlight are board preparation.",
+      "url": "https://wiki.lckfb.com/zh-hans/lspi/project/rgb-screen.html"
+    },
+    {
+      "scope": "C7380512 manufacturer three-page product sheet",
+      "url": "https://atta.szlcsc.com/upload/public/pdf/source/20230526/A0C973B913327DDD76F33FA12A6CC026.pdf"
+    }
+  ],
+  "hardware_options": {
+    "stop_wakeup": [
+      "key-up-pa0"
+    ],
+    "ctc_reference": [
+      "running-lxtal32768"
+    ],
+    "sdram_u2": [
+      "w9825g6kh-6i-v01"
+    ],
+    "fpc2": [
+      "c7380512-rgb565"
+    ]
+  }
+}

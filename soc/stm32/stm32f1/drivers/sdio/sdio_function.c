@@ -544,7 +544,8 @@ static nx_result_t selected_limits(const void* context,
                               .max_block_bytes = max,
                               .buffer_alignment = 4U,
                               .unit_bytes_multiple = unit_bytes_multiple(state),
-                              .power_of_two_block_bytes = true};
+                              .power_of_two_block_bytes = true,
+                              .power_of_two_byte_bytes = true};
     return NX_SUCCESS;
 }
 

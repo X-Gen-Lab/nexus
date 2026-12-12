@@ -237,20 +237,38 @@ def load_hardware(package, *, read=None, pinmux=None):
     from tools.configure.packages import read_soc
     hardware = bindings_document["hardware"]
     if isinstance(hardware, Mapping) and "protocol" not in hardware:
-        facts = _fields(hardware, {"adc_triggers"})
-        for name in ("soc", "controllers", "clocks"):
-            if name in package.facts:
+        facts = _fields(hardware, set(), {"adc_triggers", "adc_channels", "pwm_timers", "pwm_channel_bounds"})
+        if (not facts or ("pwm_timers" in facts) != ("pwm_channel_bounds" in facts)
+                or ("adc_channels" in facts and "adc_triggers" not in facts)):
+            fail("Partial hardware requires complete timer or ADC facts")
+        for name in ("soc", "controllers", "clocks", "routes"):
+            if name in package.facts and (name != "routes" or "pwm_timers" in facts):
                 document(name)
         paths = {package.fact(name): name for name in documents}
         soc = read_soc(package, read=lambda path: documents[paths[path]])
-        controllers = set(soc.get("controllers", ()))
+        controllers = dict(soc.get("controllers", {}))
         for group in soc.get("controller_groups", {}).values():
             controllers.update(group["controllers"])
-        triggers = _adc_triggers(facts["adc_triggers"], controllers)
+        empty = MappingProxyType({})
+        triggers = _adc_triggers(facts["adc_triggers"], controllers) if "adc_triggers" in facts else empty
+        adc_pins = empty
+        if "adc_channels" in facts:
+            adc_controllers = {name: details for name, details in controllers.items()
+                               if details["kind"] == "adc"}
+            adc_pins = MappingProxyType(_pin_channels(facts["adc_channels"], adc_controllers,
+                                                      bindings_document["pads"], 0, 15))
+        timers, channels = empty, empty
+        if "pwm_timers" in facts:
+            bounds = facts["pwm_channel_bounds"]
+            if not isinstance(bounds, list) or len(bounds) != 2:
+                fail("PWM channel bounds require a minimum and maximum")
+            low = integer(bounds[0], 0, 31, "PWM channel minimum")
+            high = integer(bounds[1], low, 31, "PWM channel maximum")
+            routes = {row["id"]: row for row in documents["routes"]["routes"]}
+            timers, channels = _pwm(facts["pwm_timers"], controllers, routes, {"pwm": (low, high)}, pinmux)
         if any(path.read_bytes() != raw for path, raw in original.items()):
             fail("Hardware facts changed during loading")
-        empty = MappingProxyType({})
-        return HardwareFacts(empty, empty, empty, empty, empty, triggers, empty,
+        return HardwareFacts(adc_pins, empty, empty, timers, channels, triggers, empty,
                              (), (), empty, MappingProxyType(identities))
     data = _fields(hardware, {
         "protocol", "channel_bounds", "controller_group", "irq_device",

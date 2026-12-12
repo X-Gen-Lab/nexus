@@ -14,7 +14,7 @@ source_language: zh_CN
 
 默认导出是精简 F4 裸机源码包；Native 模型和中间件须明确选入。包内容来源于
 package 导出声明、选中依赖和许可记录，CMake 继续拥有源码／链接图。
-完整维护消费者计划覆盖 STM32F1 和 STM32F4，并准备 FreeRTOS、Native 和所用组件的
+完整维护消费者计划覆盖 STM32F1、STM32F4、GD32F403 和 GD32F4xx，并准备 FreeRTOS、Native 和所用组件的
 供应方。在干净、已提交的完整检出根目录运行下列命令。
 
 ```sh
@@ -22,8 +22,8 @@ NEXUS_BUILD_JOBS=2 python scripts/ci/sdk_consumers.py --all --allow-network \
   --output build/quality/sdk-consumers
 ```
 
-入口从维护消费者的装配声明及显式 CMake helper 需求选择供应方，准备依赖、导出并
-搬迁临时 SDK，核对源码提交后执行完整计划。未被消费者选择的库存不进入这份 SDK。
+入口从维护消费者的装配声明及显式 CMake helper 需求选择供应方，准备依赖并导出 SDK。
+核对导出源码身份，归档并在新目录解包。校验交付归档摘要和解包后的 SDK 后运行完整计划。未被消费者选择的库存不进入这份 SDK。
 `NEXUS_BUILD_JOBS` 是本次消费者执行的总 worker 预算；同时执行其他工作时由协调者
 分配预算。
 

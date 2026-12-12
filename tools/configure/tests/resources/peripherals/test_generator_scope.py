@@ -1,5 +1,7 @@
 """Common configuration code is independent of unselected family packages."""
+import hashlib
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -9,6 +11,14 @@ from tools.configure.providers import descriptor
 
 
 class GeneratorScopeTests(unittest.TestCase):
+    def generator_mirror(self, root):
+        mirror = root / "generator"
+        for name in dependencies.source_names("platform", None, sdk=True):
+            path = mirror / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(configure.ROOT / name, path)
+        return mirror
+
     def test_common_sdk_seals_every_static_assembly_mechanism_it_imports(self):
         names = set(dependencies.source_names("platform", None, sdk=True))
         required = {"tools/configure/generation/" + name + ".py" for name in (
@@ -25,8 +35,65 @@ class GeneratorScopeTests(unittest.TestCase):
                 "Unselected family metadata was loaded")):
             names = dependencies.source_names("platform", None, sdk=True)
         self.assertIn("tools/configure/data_provider.py", names)
+        self.assertIn("tools/configure/hardware_assemblies.py", names)
         self.assertFalse(any(name.startswith("tools/configure/stm32f4/")
                              for name in names))
+
+    def test_import_verifier_is_reloaded_and_failure_withdraws_the_bundle(self):
+        source = configure.ROOT
+        archive = source / "boards/gd32f403z_eval/assemblies/com0.toml"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            output = root / "bundle"
+            mirror = self.generator_mirror(root)
+            with patch.object(dependencies, "ROOT", mirror):
+                configure.configure(archive, output)
+                script = mirror / "scripts/ci/verify_vendor_source.py"
+                script.write_text(script.read_text() + '\nraise ValueError("revised verifier")\n')
+                with self.assertRaisesRegex(ValueError, "revised verifier"):
+                    configure.configure(archive, output)
+                self.assertFalse(output.exists())
+
+    def test_import_verification_is_bound_only_for_the_selected_source(self):
+        verifier = "scripts/ci/verify_vendor_source.py"
+        source = configure.ROOT
+        archive = source / "boards/gd32f403z_eval/assemblies/com0.toml"
+        git = source / "tools/configure/assemblies/qiming-baremetal-empty.toml"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            output = root / "bundle"
+            mirror = self.generator_mirror(root)
+
+            def generate(assembly):
+                configure.configure(assembly, output)
+                paths = configure.load(output / "configuration_code_paths.json")
+                identity = configure.load(output / "generator-identity.json")
+                self.assertEqual(set(paths), {row["path"] for row in identity["files"]})
+                dependencies.verify(paths, identity)
+                return paths, identity["sha256"]
+
+            with patch.object(dependencies, "ROOT", mirror):
+                paths, previous = generate(archive)
+                self.assertEqual(paths.get(verifier), str(mirror / verifier))
+                selection = output / "selection.cmake"
+                self.assertIn('set(NEXUS_INPUT_TREES "vendors/gigadevice/gd32f403/Firmware")',
+                              selection.read_text())
+                inputs = configure.load(output / "input_paths.json")
+                lock = "vendors/gigadevice/gd32f403/source.lock.json"
+                members = configure.load(source / lock)["files"]
+                for entry in members:
+                    member = Path(lock).parent / entry["path"]
+                    self.assertEqual(inputs[member.as_posix()], str(source / member))
+                unselected, before = generate(git)
+                self.assertNotIn(verifier, unselected)
+                self.assertIn('set(NEXUS_INPUT_TREES "")', selection.read_text())
+                script = mirror / verifier
+                script.write_bytes(script.read_bytes() + b"\n# verified edit\n")
+                self.assertEqual(generate(git)[1], before)
+                self.assertNotEqual(generate(archive)[1], previous)
+                records = configure.load(output / "generator-identity.json")["files"]
+                self.assertIn({"path": verifier,
+                    "sha256": hashlib.sha256(script.read_bytes()).hexdigest()}, records)
 
     def test_data_selection_seals_common_engine_and_package_facts(self):
         path = configure.ROOT / "tools/configure/assemblies/qiming-baremetal-uart-dma.toml"
@@ -37,6 +104,7 @@ class GeneratorScopeTests(unittest.TestCase):
             resolved = configure.resolve_ir(path)
         names = {row["path"] for row in identity["files"]}
         self.assertIn("tools/configure/data_provider.py", names)
+        self.assertIn("tools/configure/hardware_assemblies.py", names)
         self.assertFalse(any(name.startswith("tools/configure/stm32f4")
                              for name in names))
         inputs = {row["path"] for row in resolved.inputs}

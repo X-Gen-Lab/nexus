@@ -20,7 +20,73 @@ ROOT = Path(__file__).resolve().parents[3]
 ASSEMBLIES = ROOT / "tools/configure/assemblies"
 
 
+class GD32SupportTests(unittest.TestCase):
+    def test_format_matches_reviewed_mode_and_physical_controller(self):
+        boards = ROOT / "boards"
+        examples = ROOT / "tests/integration/assemblies"
+        for source, kind, key, value in (
+                (boards / "gd32f403z_eval/assemblies/eeprom-read.toml",
+                 "i2c", "address_bits", 7),
+                (boards / "gd32f403z_eval/assemblies/can-loopback.toml",
+                 "can", "hardware_tx_mailboxes", 3),
+                (boards / "gd32f470_liangshan/assemblies/led-console.toml",
+                 "uart", "requested_baud", 115200),
+                (examples / "gd32f470_spi_dma/assembly.toml",
+                 "spi", "configured_max_hz", 1000000),
+                (examples / "gd32f470_adc_finite/assembly.toml",
+                 "adc", "storage_bits", 16)):
+            with self.subTest(source=source):
+                result = capabilities.selection(source, ROOT)
+                selected, = [row for row in result["controllers"]
+                             if row["kind"] == kind]
+                self.assertEqual(selected["contract"]["fields"][key], value)
+                self.assertIs(result["physical_qualified"], False)
+
+    def test_program_unit_matches_flash_geometry_even_on_read_only_binding(self):
+        result = capabilities.selection(
+            ROOT / "boards/gd32f470_liangshan/assemblies/flash-read.toml", ROOT)
+        flash, = result["controllers"]
+        self.assertEqual(flash["mode"], "read-only")
+        self.assertEqual(flash["contract"]["unit_bytes"], 4)
+        self.assertEqual(flash["contract"]["buffer_alignment"], 1)
+
+    def test_bilingual_query_preserves_identity_and_does_not_upgrade_evidence(self):
+        assembly = ROOT / "boards/gd32f403z_eval/assemblies/eeprom-read.toml"
+        args = ["--assembly", str(assembly)]
+        for language, heading in (("zh_CN", "实板资格"), ("en", "Physical qualification")):
+            with self.subTest(language=language), redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(capabilities.main(
+                    args + ["--language", language], support_command=True), 0)
+                text = out.getvalue()
+                self.assertIn(heading, text)
+                self.assertIn("GD32F403ZET6", text)
+                self.assertIn("poll-messages", text)
+                self.assertIn("eeprom", text)
+                self.assertIn("not_assessed", text)
+                self.assertIn(capabilities.selection(assembly)["configuration_sha256"], text)
+
+    def test_summary_requires_a_selection_and_cannot_replace_explicit_json(self):
+        for args in ([], ["--assembly", "sample.toml", "--json"]):
+            with self.subTest(args=args), self.assertRaises(SystemExit) as raised:
+                capabilities.main([*args, "--language", "zh_CN"])
+            self.assertEqual(raised.exception.code, 2)
+
+
 class ExactSupportSelectionTests(unittest.TestCase):
+    def test_sdk_arm_inventory_includes_both_eeprom_images_but_no_host_run(self):
+        images = {lang: {"elf": lang + ".elf", "resources.json": lang + ".json"}
+                  for lang in ("c", "cpp")}
+        observed = {"status": "passed", "runtime_executed": False,
+                    "inputs": {"resolved": "resolved.json"}, "images": images}
+        arm = {"status": "passed", "eeprom_image": observed}
+        host = {"status": "passed", "eeprom_image": dict(observed, runtime_executed=True)}
+        failed = dict(arm, status="failed")
+        report = {"consumers": [host, arm, failed]}
+        self.assertEqual(list(capabilities._arm_images(report)), [
+            (arm, "resolved.json", "c.elf", "c.json"),
+            (arm, "resolved.json", "cpp.elf", "cpp.json")])
+
+
     def test_os_profile_projects_exact_kernel_abi_tick_and_stack_policy(self):
         result = capabilities.selection(
             ASSEMBLIES / "qiming-freertos-uart.toml", ROOT, test_support=native_fixture(ASSEMBLIES / "qiming-freertos-uart.toml"))

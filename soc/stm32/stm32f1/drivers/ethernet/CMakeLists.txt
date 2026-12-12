@@ -6,7 +6,7 @@ if("clause22" IN_LIST mdio_modes)
     target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOMDIO)
 endif()
 if(f1_eth OR f1_eth_frames)
-    set(dwmac "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwmac")
+    set(dwmac "${NEXUS_SOURCE_DIR}/io/private/dwmac")
     target_sources(
         nexus_soc_stm32f1
         PRIVATE "${CMAKE_CURRENT_LIST_DIR}/raw.c" "${dwmac}/eth_mac.c"

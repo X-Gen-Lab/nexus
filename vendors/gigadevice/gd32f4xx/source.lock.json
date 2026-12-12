@@ -3,7 +3,7 @@
   "package": "GD32F4xx Firmware Library",
   "version": "3.3.3",
   "catalog": "https://www.gd32mcu.com/en/download?kw=GD32F4xx",
-  "source_url": "https://www.gd32mcu.com/download/down/document_id/247/path_type/1",
+  "source_url": "https://www.gd32mcu.com/data/documents/toolSoftware/GD32F4xx_Firmware_Library_V3.3.3.7z",
   "download_sha256": "17cbe7e0d03b00255109197bb320ca4d4f796f6df937deeab997e214961753d3",
   "nested_archive_sha256": "8dd2fd5f310ec175082074a656143dfaecd1159dd7e7eae1bf038d1c924595a5",
   "scope": "Unmodified Firmware subtree only; examples and tools excluded",

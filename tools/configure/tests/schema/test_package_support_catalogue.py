@@ -104,7 +104,11 @@ class PackageSupportCatalogueTests(unittest.TestCase):
             rows = capabilities.collect(root)
         self.assertTrue(rows)
         self.assertEqual({row["family"] for row in rows}, {"stm32f4"})
-        scan.assert_called_once_with(directory / "provider.c", root)
+        scan.assert_called_once()
+        self.assertEqual(scan.call_args.args, (directory / "provider.c", root))
+        self.assertEqual(
+            [package.manifest_path for package in scan.call_args.kwargs["packages"]],
+            [manifest])
 
     def test_exact_reference_query_keeps_scope_and_unassessed_execution(self):
         selected = capabilities.selection(configure.ROOT /

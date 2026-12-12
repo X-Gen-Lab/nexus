@@ -474,7 +474,7 @@ class _Declaration:
     def active(self, context, roles):
         return _active(self.enabled, context, roles)
 
-    def resolve(self, context, roles):
+    def resolve(self, context, roles, *, owner=None):
         if self.symbol is not None and roles[self.role] != self.symbol:
             raise ValueError("Static declaration symbol differs from its role binding")
         return Declaration(self.type_name, roles[self.role],
@@ -482,4 +482,5 @@ class _Declaration:
             const=self.const,
             count=self.count.resolve(context, roles) if self.count is not None else None,
             alignment=self.alignment, pointer=self.pointer, static=self.static,
-            pointee_const=self.pointee_const, extern=self.extern)
+            pointee_const=self.pointee_const, extern=self.extern,
+            owner_role=(owner, self.role) if owner is not None else None)

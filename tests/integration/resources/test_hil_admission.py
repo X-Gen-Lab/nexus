@@ -72,6 +72,8 @@ class HilAdmissionTests(unittest.TestCase):
         actual = [path for path in fixtures
                   if path.name != "station.template.json"]
         expected = {
+            ("gd32f403z-eval", "GD32F403ZET6", "software_reference"),
+            ("gd32f470-liangshan", "GD32F470ZGT6", "software_reference"),
             ("stm32f407zg-qiming-v31", "STM32F407ZGT6", None),
             ("stm32f407ve-sky-qingchun", "STM32F407VET6", None),
             ("stm32f407zg-qiming-core", "STM32F407ZGT6", "software_reference"),

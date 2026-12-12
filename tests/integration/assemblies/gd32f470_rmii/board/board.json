@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470zgt6-dp83848-software",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "Software wiring reference v1 (GD32F470ZGT6 LQFP144 and DP83848CVV)",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "mac",
+      "controller": "ENET",
+      "route": "enet-rmii-a-c-g",
+      "requires": {
+        "phy_wiring": "dp83848-external-50mhz"
+      }
+    },
+    {
+      "id": "timed_mac",
+      "controller": "ENET",
+      "route": "enet-ptp-rmii-a-c-g",
+      "requires": {
+        "phy_wiring": "dp83848-external-50mhz"
+      }
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "backend_support": [
+    "baremetal"
+  ],
+  "hardware_options": {
+    "phy_wiring": [
+      "unknown",
+      "dp83848-external-50mhz"
+    ]
+  },
+  "unknowns": [
+    "No physical PCB or PHY has been observed. Supply 3.3 V MCU and PHY I/O, a 25 MHz MCU crystal, external PHY reset with the required strap/clock timing, and one separate continuous 50 MHz ±50 ppm CMOS oscillator to PA1 and PHY X1. Strap RMII, PHY address 1 and auto-negotiation. Install an external MDIO pull-up. The PHY and oscillator remain powered through MAC retirement."
+  ],
+  "provenance": [
+    {
+      "scope": "TI DP83848C SNLS266E RMII CMOS oscillator distribution, reset and strap timing, address selection, MDIO ID and negotiated mode.",
+      "url": "https://www.ti.com/lit/ds/symlink/dp83848c.pdf",
+      "file": "dp83848c.pdf",
+      "sha256": "26f73bda03a2f5dbdf550fee7c823cc4c68cf8abed14b2cb833932979636d149",
+      "pages": [
+        5,
+        7,
+        12,
+        24,
+        26,
+        39,
+        42,
+        54
+      ]
+    },
+    {
+      "scope": "GD32F470Zx LQFP144 pinout and AF11 RMII signal functions, 3.3 V operating point.",
+      "url": "https://www.gd32mcu.com/data/documents/datasheet/GD32F470xx_Datasheet_Rev2.3.pdf",
+      "file": "GD32F470xx_Datasheet_Rev2.3.pdf",
+      "sha256": "ba2041c52ce6660ac2c8203ca258121ecdc2a812dfef3c134fd9895409d4f611",
+      "pages": [
+        30,
+        31,
+        32,
+        36,
+        37,
+        53,
+        55,
+        59
+      ]
+    }
+  ]
+}

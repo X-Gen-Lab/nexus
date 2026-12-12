@@ -12,6 +12,7 @@ extern "C" {
 #include "nexus_factory.h"
 #include "system/stm32f407_system.h"
 nx_platform_start_result_t nx_empty_platform_start(void);
+bool nx_empty_platform_ready(void);
 nx_result_t nx_empty_platform_stop(void);
 nx_platform_start_result_t
 nx_empty_platform_start_diagnosed(nx_platform_diagnostic_t* diagnostic);
@@ -168,10 +169,21 @@ TEST_P(PhysicalPlatformFactory, SuspendAndResumeUseTheActualStaticPinOwners) {
     auto suspend =
         GetParam() ? &nx_platform_suspend : &nx_empty_platform_suspend;
     auto resume = GetParam() ? &nx_platform_resume : &nx_empty_platform_resume;
+    auto ready = GetParam() ? &nx_platform_ready : &nx_empty_platform_ready;
+    EXPECT_FALSE(ready());
     ASSERT_NE(nullptr, suspend);
     ASSERT_NE(nullptr, resume);
     ASSERT_EQ(NX_SUCCESS, start().primary);
+    ASSERT_TRUE(ready());
     g_nx_stm32_system.started = true;
+    g_nx_stm32_system.time_epoch = 1U;
+    g_nx_stm32_system.timer = NEXUS_STM32_TIMEBASE_TIMER;
+    RCC->APB1ENR |= NEXUS_STM32_TIMEBASE_GATE;
+    g_nx_stm32_system.timer->PSC = NEXUS_APB1_TIMER_HZ / 1000000U - 1U;
+    g_nx_stm32_system.timer->ARR = UINT32_MAX;
+    g_nx_stm32_system.timer->DIER = TIM_DIER_UIE;
+    g_nx_stm32_system.timer->CR1 = TIM_CR1_CEN;
+    NVIC_EnableIRQ(NEXUS_STM32_TIMEBASE_IRQ);
     g_nx_stm32_system.core_hz = 168000000U;
     RCC->CR = RCC_CR_HSEON | RCC_CR_HSERDY | RCC_CR_PLLON | RCC_CR_PLLRDY;
     RCC->PLLCFGR = 8U | (336U << 6U) | RCC_PLLCFGR_PLLSRC_HSE | (7U << 24U);
@@ -180,12 +192,24 @@ TEST_P(PhysicalPlatformFactory, SuspendAndResumeUseTheActualStaticPinOwners) {
     unsigned starts = s_starts;
     unsigned stops = s_stops;
     ASSERT_EQ(NX_SUCCESS, suspend());
+    EXPECT_FALSE(ready());
     EXPECT_EQ(stops, s_stops);
     EXPECT_TRUE(g_nx_stm32_system.started);
     if (GetParam()) {
         EXPECT_EQ(0U, selected_gpio_gate() & (1U << SELECTED_GPIO));
     }
+    g_nx_stm32_system.timer->CR1 = 0U;
+    const auto failed = resume();
+    EXPECT_EQ(NX_ERROR_STATE, failed.primary);
+    EXPECT_EQ(NX_SUCCESS, failed.cleanup);
+    EXPECT_NE(0U, failed.remaining_effects);
+    EXPECT_FALSE(ready());
+    if (GetParam()) {
+        EXPECT_EQ(0U, selected_gpio_gate() & (1U << SELECTED_GPIO));
+    }
+    g_nx_stm32_system.timer->CR1 = TIM_CR1_CEN;
     ASSERT_EQ(NX_SUCCESS, resume().primary);
+    EXPECT_TRUE(ready());
     EXPECT_EQ(starts, s_starts);
     EXPECT_EQ(stops, s_stops);
     if (GetParam()) {

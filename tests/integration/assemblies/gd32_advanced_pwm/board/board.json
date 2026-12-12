@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470-timer0-logic-pair",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "GD32F470xx Datasheet Rev2.3 LQFP144",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "pwm0",
+      "controller": "TIMER0",
+      "route": "timer0-pa8-pa7-pa6"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Logic-level software reference. PA6 needs a driven inactive break before output enable. External power stage, timing, wiring and board load are unmeasured."
+  ],
+  "provenance": []
+}

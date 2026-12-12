@@ -7,7 +7,7 @@ from operator import getitem
 import tempfile
 import unittest
 
-from tools.configure import configure
+from tools.configure import configure, memory
 from tools.configure.generation import emission, factory
 from tools.configure.ir import ConfigurationIR, ControllerIR, EndpointIR
 
@@ -22,6 +22,12 @@ class UnifiedIrTests(unittest.TestCase):
             "tests/support/native/assemblies/native.toml", test_support=True)
         self.assertIsInstance(result, ConfigurationIR)
         self.assertFalse(hasattr(configure, "resolve"))
+
+    def test_linker_cannot_reload_package_facts_for_a_detached_selection(self):
+        result = configure.resolve_ir(configure.ROOT /
+            "tools/configure/assemblies/qiming-baremetal-empty.toml")
+        with self.assertRaisesRegex(ValueError, "provider context"):
+            memory.linker(replace(result, provider_context=None))
 
     def test_named_decisions_are_the_only_serialized_values(self):
         result = self.resolve()

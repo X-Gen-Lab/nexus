@@ -101,7 +101,7 @@ python -m tools.configure.packages --schema
 | `domain_policies.py`、`policies/` | 通用领域校验；具体能力和限制由选中包的数据声明 |
 | `generation/static_recipe.py`、`generation/static_ir.py` | 有限类型化静态对象、连接、调用与 IRQ，不承载硬件算法 |
 | `generation/emission.py` 等公共生成代码 | 精确静态配置、存储、face、factory 与固定连接 |
-| 根目录 `soc/stm32/stm32f4/` | 实际硬件 C、生命周期、时钟、IRQ／DMA 与私有 SDK |
+| 根目录 `soc/<vendor>/<family>/` | 选中芯片族的硬件 C、生命周期、时钟、IRQ／DMA 与私有 SDK |
 | `assemblies/` | 受维护 F407 软件参考，不是产品策略 |
 
 生产输入是 schema-2 TOML 与只读事实。完整 typed IR 及其 schema-1 审计投影用于
@@ -113,7 +113,10 @@ python -m tools.configure.packages --schema
 构建按选中实例定容，不创建最大对象池、运行时设备注册表或默认 worker。factory
 只为有实例的类别生成 ID、getter 和强类型包装；该类别定义 `NX_FACTORY_HAS_<CLASS>`，
 未选类别不定义。装配代码用 `defined` 判断可选类别，组件继续接收公共端口参数。
-已选类别的非法 ID 与可选扩展仍按合同返回 NULL。查询只返回已有 face；日常 I/O
+已选类别的非法 ID 与缺失的可选扩展按合同返回 NULL。静态对象与 factory 共享同一份
+不可变构造结果。每个选中声明保留所有者 ID、角色、C 类型和实际符号。例如
+`block_async` 必须引用同一块设备的 `const nx_block_async_port_t` 对象。私有符号
+可以重命名，重名角色或不匹配的类型会中止生成。查询只返回已有 face，日常 I/O
 直接调用共享只读 ops 和实例 context。应用拥有
 调度、service、buffer 和关闭；ACCEPTED 借用直到 acquire 观察 SETTLED，失败排空
 保留责任。
@@ -126,7 +129,11 @@ python -m tools.configure.packages --schema
 失效范围。CPU runtime 不依赖平台装配专用引擎；已验证的非 ThreadX 后端不包含
 ThreadX 策略模块，非 FreeRTOS 后端不包含其 lowpower 策略叶子模块。
 仍无条件导入的 factory／I/O 公共模块与 SDK 校验器的导入闭包
-继续记录。解析前保守保存代码快照，解析后只选择原始摘要，发布前再次验证，
+继续记录。使用归档导入的装配会把 `scripts/ci/verify_vendor_source.py` 计入代码身份，
+把锁文件和逐项核验过的供应商文件计入 `input_paths.json`。CMake 监听这两份路径表，
+并根据 `NEXUS_INPUT_TREES` 检测已选导入目录下文件的增加与删除。
+已安装 Source SDK 的平台与 CPU runtime 同时跟踪清单和校验器。
+解析前保守保存代码快照，解析后只选择原始摘要，发布前再次验证，
 不重算来接纳执行中的修改。范围收窄不跳过未选领域的未知字段、非法策略或事实校验。
 
 Board／SoC 不含 Python 插件。完整配置生成由集中 Python 工具承担，

@@ -86,6 +86,7 @@ void NEXUS_STM32_TIMEBASE_HANDLER(void) {
 #define NX_STM32_POLL(system) ((void)(system))
 #endif
 
+#define NX_STM32_TIMER_PERIOD_US    (UINT64_C(1) << 32U)
 #define NX_STM32_EFFECT_CLOCK       1U
 #define NX_STM32_EFFECT_TIMER       2U
 #define NX_STM32_EFFECT_TIMER_GATE  4U
@@ -143,8 +144,8 @@ static int timer_irq_isolate(IRQn_Type irq) {
     NVIC_ClearPendingIRQ(irq);
     nx_arch_dsb();
     nx_arch_isb();
-    /* The caller is this vector: its own ACTIVE bit must remain set until
-     * exception return. Task withdrawal still requires ACTIVE to clear. */
+    /* When called from this vector, ACTIVE remains set until exception
+     * return. Terminal isolation never proves ordinary owner withdrawal. */
     if (NVIC_GetEnableIRQ(irq) != 0U || NVIC_GetPendingIRQ(irq) != 0U)
         return -1;
 #else
@@ -156,9 +157,8 @@ static int timer_irq_isolate(IRQn_Type irq) {
 #endif
 
 /** \brief Retain masks and effects after loss of the monotonic time domain. */
-static _Noreturn void timer_park(void) {
-    (void)nx_arch_irq_save();
-    nx_fault_observe(NX_FAULT_PLATFORM, NX_ERROR_IO, __FILE__, __LINE__);
+static _Noreturn void timer_park(nx_result_t reason) {
+    nx_fault_observe(NX_FAULT_PLATFORM, reason, __FILE__, __LINE__);
     for (;;) {
     }
 }
@@ -427,7 +427,7 @@ void nx_stm32_system_css_irq(nx_stm32_system_t* system) {
         }
         nx_arch_dsb();
     }
-    timer_park();
+    timer_park(NX_ERROR_IO);
 }
 
 #if NEXUS_CLOCK_CSS
@@ -704,6 +704,26 @@ int nx_stm32_system_stop(nx_stm32_system_t* system, uint32_t poll_limit) {
     return 0;
 }
 
+/** \brief End the epoch without releasing outstanding deadline consumers. */
+static _Noreturn void timer_fault(nx_stm32_system_t* system,
+                                  nx_result_t reason) {
+    (void)nx_arch_irq_save();
+    system->started = false;
+    system->timer_error = reason;
+    (void)write_checked(&system->timer->DIER, 0U, UINT32_MAX);
+    (void)write_checked(&system->timer->CR1, 0U, TIM_CR1_CEN);
+    (void)NX_STM32_IRQ_ISOLATE(NEXUS_STM32_TIMEBASE_IRQ);
+    timer_park(reason);
+}
+
+/** \brief Reserve UINT64_MAX in both the live snapshot and the IRQ commit. */
+static uint64_t timer_extend(nx_stm32_system_t* system, uint64_t elapsed) {
+    const uint64_t base = system->overflow_us;
+    if (elapsed >= UINT64_MAX - base)
+        timer_fault(system, NX_ERROR_EXHAUSTED);
+    return base + elapsed;
+}
+
 /** \brief Count a hardware overflow once, clearing only the update source. */
 void nx_stm32_system_timer_irq(nx_stm32_system_t* system) {
     if (system != NULL &&
@@ -715,22 +735,13 @@ void nx_stm32_system_timer_irq(nx_stm32_system_t* system) {
         NX_STM32_TIMEBASE_ACK(system, ~(uint32_t)TIM_SR_UIF);
         nx_arch_dsb();
         if ((system->timer->SR & TIM_SR_UIF) != 0U) {
-            /* An unconfirmed wrap invalidates all old deadlines. Retain the
-             * timer and clock through terminal observation; never count twice.
-             */
-            system->started = false;
-            system->timer_error = NX_ERROR_IO;
-            (void)write_checked(&system->timer->DIER, 0U, UINT32_MAX);
-            (void)write_checked(&system->timer->CR1, 0U, TIM_CR1_CEN);
-            (void)NX_STM32_IRQ_ISOLATE(NEXUS_STM32_TIMEBASE_IRQ);
-            /* Isolation cannot recover deadlines already held by consumers.
-             * Always observe the lost domain and retain terminal ownership. */
-            timer_park();
+            timer_fault(system, NX_ERROR_IO);
         }
         /* Retained IRQs still acknowledge their level source during failed
          * withdrawal; that does not make a withdrawn epoch valid again. */
         if (system->started) {
-            system->overflow_us += (UINT64_C(1) << 32U);
+            system->overflow_us =
+                timer_extend(system, NX_STM32_TIMER_PERIOD_US);
         }
     }
 }
@@ -746,14 +757,14 @@ uint64_t nx_stm32_system_now(nx_stm32_system_t* system) {
         nx_arch_irq_restore(mask);
         return 0U;
     }
-    uint64_t high = system->overflow_us;
-    uint32_t count = system->timer->CNT;
+    uint64_t elapsed = system->timer->CNT;
     if ((system->timer->SR & TIM_SR_UIF) != 0U) {
-        high += (UINT64_C(1) << 32U);
-        count = system->timer->CNT;
+        /* Re-read the low word in the pending epoch before testing the sum. */
+        elapsed = NX_STM32_TIMER_PERIOD_US + system->timer->CNT;
     }
+    const uint64_t now = timer_extend(system, elapsed);
     nx_arch_irq_restore(mask);
-    return high + count;
+    return now;
 }
 
 /** \brief Validate both sides of the snapshot; valid zero remains observable.

@@ -8,6 +8,7 @@
  */
 #include "drivers/crc/instance.h"
 #include "nexus/io/chip.h"
+#include "nexus/io/chip_silicon.h"
 #include "system/platform.h"
 #include <cstring>
 #include <gtest/gtest.h>
@@ -145,6 +146,11 @@ TEST_F(F1CrcUid, UidRejectsAliasAndDiagnosticDoesNotReadDebugOnlyRegisters) {
     EXPECT_EQ(bytes, 62U);
     EXPECT_EQ(nx_chip_uid_read(reinterpret_cast<void*>(UID_BASE), 12U, &bytes),
               NX_ERROR_INVALID);
+    nx_silicon_identity_t silicon{7U, 8U, 9U, true};
+    EXPECT_EQ(
+        nx_chip_silicon_source.read(nx_chip_silicon_source.context, &silicon),
+        NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(silicon.flash_bytes, 9U);
     nx_chip_info_t info{{1U, 2U, 3U}, 4U, 5U, 6U};
     EXPECT_EQ(nx_chip_info_read(&info), NX_ERROR_UNSUPPORTED);
     EXPECT_EQ(info.device_id, 4U);

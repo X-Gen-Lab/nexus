@@ -1,0 +1,20 @@
+schema = 2
+board_package = "board"
+backend = "baremetal"
+clock = "irc16"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 32768
+static_ram_limit_bytes = 8192
+
+[dac.output]
+binding = "dac_out"
+mode = "triggered"
+channels = [1]
+format = "u12-right"
+idle_codes = [2048]
+output_buffer = true
+trigger = "timer5-trgo"

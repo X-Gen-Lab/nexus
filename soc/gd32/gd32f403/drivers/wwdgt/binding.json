@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "watchdog",
+      "mode": "window",
+      "implementation": "window_watchdog",
+      "static_recipe": {
+        "state_type": "nx_gd_window_t",
+        "ops": "nx_gd_window_ops",
+        "declarations": [],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_gd_window_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "source": "item.options.window_ticks"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_gd_window_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.window_ticks"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_window_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      },
+      "headers": [
+        "window.h"
+      ],
+      "controllers": [
+        "WWDGT"
+      ],
+      "limits": {
+        "window_ticks": [
+          1,
+          62
+        ]
+      }
+    },
+    {
+      "kind": "watchdog",
+      "mode": "window-early-warning",
+      "implementation": "window_watchdog",
+      "static_recipe": {
+        "state_type": "nx_gd_window_t",
+        "ops": "nx_gd_window_ops",
+        "declarations": [],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_gd_window_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "source": "item.options.window_ticks"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_gd_window_prepare_warning",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.window_ticks"
+              },
+              {
+                "source": "item.options.irq.priority"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_window_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      },
+      "headers": [
+        "window.h"
+      ],
+      "controllers": [
+        "WWDGT"
+      ],
+      "limits": {
+        "window_ticks": [
+          1,
+          62
+        ]
+      }
+    }
+  ]
+}

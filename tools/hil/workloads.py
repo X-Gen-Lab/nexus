@@ -363,7 +363,7 @@ def workload_plan(fixture: dict, resolved: dict, workload: dict | None = None):
     protocols = ({item["id"]: item for item in reviewed["cases"]}
                  if reviewed else {})
     cases = []
-    definitions = _definitions(resolved)
+    definitions = _definitions(resolved, fixture)
     for name, definition in definitions.items():
         availability, gaps = _selection(name, definition, resolved)
         protocol = protocols.get(name)
@@ -397,9 +397,17 @@ def _text(value, label):
             "nonempty bounded " + label + " description required")
 
 
-def _definitions(resolved):
-    return ({**WORKLOADS, **threadx.workload_definitions(_definition)}
-            if resolved["backend"] == "threadx" else WORKLOADS)
+def _definitions(resolved, fixture):
+    if resolved["backend"] == "threadx":
+        return {**WORKLOADS, **threadx.workload_definitions(_definition)}
+    if "image" in fixture:
+        binding = dict(WORKLOADS["station_binding"])
+        binding["instruments"] = (
+            "debug_probe", "supply_meter",
+            *(("logic_analyzer",) if "status_gpio" in fixture else ()),
+            *(("serial_capture",) if fixture["serial"] else ()))
+        return {**WORKLOADS, "station_binding": binding}
+    return WORKLOADS
 
 
 def _descriptions(value, names, label):
@@ -449,7 +457,7 @@ def validate_workload(workload: dict, fixture: dict, resolved: dict):
             workload["part"] == plan["part"],
             "workload fixture/build Board or part mismatch")
     cases = workload["cases"]
-    definitions = _definitions(resolved)
+    definitions = _definitions(resolved, fixture)
     require(isinstance(cases, list) and 0 < len(cases) <= len(definitions),
             "nonempty bounded workload cases required")
     selected = {item["id"]: item for item in resolved["controllers"]}

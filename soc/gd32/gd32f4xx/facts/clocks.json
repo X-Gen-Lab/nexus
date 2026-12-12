@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "clock_profiles": {
+    "hxtal8-pll168": {
+      "source": "hse",
+      "input_hz": 8000000,
+      "hse_bypass": false,
+      "core_hz": 168000000,
+      "apb1_hz": 42000000,
+      "apb2_hz": 84000000,
+      "apb1_timer_hz": 84000000,
+      "apb2_timer_hz": 168000000,
+      "pll48_hz": 48000000,
+      "flash_wait_states": 0
+    },
+    "irc16": {
+      "source": "hsi",
+      "input_hz": 16000000,
+      "core_hz": 16000000,
+      "apb1_hz": 16000000,
+      "apb2_hz": 16000000,
+      "apb1_timer_hz": 16000000,
+      "apb2_timer_hz": 16000000
+    },
+    "hxtal25-pll240": {
+      "source": "hse",
+      "input_hz": 25000000,
+      "hse_bypass": false,
+      "core_hz": 240000000,
+      "apb1_hz": 60000000,
+      "apb2_hz": 120000000,
+      "apb1_timer_hz": 120000000,
+      "apb2_timer_hz": 240000000,
+      "pll48_hz": 48000000,
+      "flash_wait_states": 0
+    },
+    "hxtal25-pll240-rgb32": {
+      "source": "hse",
+      "input_hz": 25000000,
+      "hse_bypass": false,
+      "core_hz": 240000000,
+      "apb1_hz": 60000000,
+      "apb2_hz": 120000000,
+      "apb1_timer_hz": 120000000,
+      "apb2_timer_hz": 240000000,
+      "pll48_hz": 48000000,
+      "flash_wait_states": 0,
+      "pixel_hz": 32000000
+    }
+  }
+}

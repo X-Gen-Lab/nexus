@@ -1,0 +1,557 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "eth",
+      "implementation": "eth",
+      "headers": [
+        "drivers/ethernet/raw.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_eth_mac_t",
+        "ops": "nx_eth_mac_ops",
+        "declarations": [
+          {
+            "use": "f470-eth-ring"
+          },
+          {
+            "use": "f470-rmii-config"
+          },
+          {
+            "role": "mdio_face",
+            "type": "nx_mdio_port_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "ops",
+                  {
+                    "address": "nx_eth_mdio_ops"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "use": "f470-mdio-export"
+          },
+          {
+            "role": "eth_counters",
+            "type": "nx_eth_counters_port_t",
+            "const": true,
+            "enabled": {
+              "source": "selected.constants.packet.msc"
+            },
+            "value": {
+              "record": [
+                [
+                  "read",
+                  {
+                    "symbol": "nx_gd32_eth_msc_read"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_eth_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "eth_config",
+                "as": "address"
+              },
+              {
+                "ref": "eth_receipt",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_eth_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "eth_config",
+                  "as": "address"
+                },
+                {
+                  "ref": "eth_receipt",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 2,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_eth_mac_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ],
+        "exports_from": [
+          "mdio_binding"
+        ],
+        "retain_on_failed_init": true
+      },
+      "modes": [
+        "raw-rmii",
+        "raw-rmii-msc",
+        "raw-rmii-wum"
+      ]
+    },
+    {
+      "kind": "eth_frames",
+      "implementation": "eth_frames",
+      "headers": [
+        "drivers/ethernet/raw.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_eth_frames_mac_t",
+        "ops": "nx_eth_frames_mac_ops",
+        "declarations": [
+          {
+            "use": "f470-timed-ring"
+          },
+          {
+            "use": "f470-rmii-config"
+          },
+          {
+            "role": "mdio_face",
+            "type": "nx_mdio_port_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "ops",
+                  {
+                    "address": "nx_eth_frames_mdio_ops"
+                  }
+                ],
+                [
+                  "context",
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "use": "f470-mdio-export"
+          }
+        ],
+        "calls": {
+          "prepare": {
+            "function": "nx_gd32_eth_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "eth_config",
+                "as": "address"
+              },
+              {
+                "ref": "eth_receipt",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_eth_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "eth_config",
+                  "as": "address"
+                },
+                {
+                  "ref": "eth_receipt",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "irq": [
+          {
+            "map": {
+              "source": "selected.vector_bindings",
+              "limit": 2,
+              "value": {
+                "name": {
+                  "source": "entry.handler",
+                  "as": "symbol"
+                },
+                "calls": [
+                  {
+                    "function": "nx_eth_frames_mac_irq",
+                    "args": [
+                      {
+                        "ref": "port",
+                        "as": "address"
+                      }
+                    ]
+                  }
+                ],
+                "barrier": "nx_arch_dsb"
+              }
+            }
+          }
+        ],
+        "exports_from": [
+          "mdio_binding"
+        ],
+        "retain_on_failed_init": true
+      },
+      "modes": [
+        "rmii-vlan-sg-ptp"
+      ]
+    }
+  ],
+  "static_fragments": {
+    "declarations": {
+      "f470-eth-ring": [
+        {
+          "role": "eth_tx",
+          "type": "nx_eth_descriptor_t",
+          "const": false,
+          "count": {
+            "source": "item.options.tx_count"
+          }
+        },
+        {
+          "role": "eth_rx",
+          "type": "nx_eth_descriptor_t",
+          "const": false,
+          "count": {
+            "source": "item.options.rx_count"
+          }
+        },
+        {
+          "role": "eth_tx_slots",
+          "type": "nx_eth_tx_slot_t",
+          "const": false,
+          "count": {
+            "source": "item.options.tx_count"
+          }
+        },
+        {
+          "role": "eth_rx_slots",
+          "type": "nx_eth_rx_slot_t",
+          "const": false,
+          "count": {
+            "source": "item.options.rx_count"
+          }
+        }
+      ],
+      "f470-timed-ring": [
+        {
+          "role": "eth_tx",
+          "type": "nx_eth_frames_descriptor_t",
+          "const": false,
+          "count": {
+            "source": "item.options.tx_count"
+          }
+        },
+        {
+          "role": "eth_rx",
+          "type": "nx_eth_frames_descriptor_t",
+          "const": false,
+          "count": {
+            "source": "item.options.rx_count"
+          }
+        },
+        {
+          "role": "eth_tx_slots",
+          "type": "nx_eth_frames_tx_slot_t",
+          "const": false,
+          "count": {
+            "source": "item.options.tx_count"
+          }
+        },
+        {
+          "role": "eth_rx_slots",
+          "type": "nx_eth_frames_rx_slot_t",
+          "const": false,
+          "count": {
+            "source": "item.options.rx_count"
+          }
+        }
+      ],
+      "f470-rmii-config": [
+        {
+          "role": "eth_storage",
+          "type": "uint8_t",
+          "const": false,
+          "count": {
+            "source": "selected.constants.packet.rx_storage_extent"
+          },
+          "alignment": 4
+        },
+        {
+          "role": "eth_receipt",
+          "type": "nx_gd32_eth_receipt_t",
+          "const": false
+        },
+        {
+          "role": "eth_regions",
+          "type": "nx_dma_memory_region_t",
+          "const": true,
+          "value": {
+            "array": [
+              {
+                "record": [
+                  [
+                    "begin",
+                    {
+                      "source": "selected.constants.packet.ethernet_region.origin"
+                    }
+                  ],
+                  [
+                    "size",
+                    {
+                      "source": "selected.constants.packet.ethernet_region.size"
+                    }
+                  ],
+                  [
+                    "permissions",
+                    {
+                      "flags": {
+                        "array": [
+                          {
+                            "symbol": "NX_DMA_MEMORY_READ"
+                          },
+                          {
+                            "symbol": "NX_DMA_MEMORY_WRITE"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                ]
+              }
+            ]
+          },
+          "count": 1
+        },
+        {
+          "role": "eth_config",
+          "type": "nx_gd32_eth_config_t",
+          "const": true,
+          "value": {
+            "record": [
+              [
+                "regions",
+                {
+                  "ref": "eth_regions",
+                  "as": "symbol"
+                }
+              ],
+              [
+                "tx_descriptors",
+                {
+                  "ref": "eth_tx",
+                  "as": "symbol"
+                }
+              ],
+              [
+                "rx_descriptors",
+                {
+                  "ref": "eth_rx",
+                  "as": "symbol"
+                }
+              ],
+              [
+                "tx_slots",
+                {
+                  "ref": "eth_tx_slots",
+                  "as": "symbol"
+                }
+              ],
+              [
+                "rx_slots",
+                {
+                  "ref": "eth_rx_slots",
+                  "as": "symbol"
+                }
+              ],
+              [
+                "storage",
+                {
+                  "ref": "eth_storage",
+                  "as": "symbol"
+                }
+              ],
+              [
+                "rx_storage_bytes",
+                {
+                  "source": "item.options.rx_storage_bytes"
+                }
+              ],
+              [
+                "tx_count",
+                {
+                  "source": "item.options.tx_count"
+                }
+              ],
+              [
+                "rx_count",
+                {
+                  "source": "item.options.rx_count"
+                }
+              ],
+              [
+                "init_timeout_us",
+                {
+                  "source": "item.options.init_timeout_us"
+                }
+              ],
+              [
+                "drain_timeout_us",
+                {
+                  "source": "item.options.drain_timeout_us"
+                }
+              ],
+              [
+                "irq_policy",
+                {
+                  "record": [
+                    [
+                      "kernel",
+                      {
+                        "source": "selected.kernel_policy",
+                        "as": "symbol"
+                      }
+                    ],
+                    [
+                      "external_irq_count",
+                      {
+                        "source": "selected.irq_profile.external_count"
+                      }
+                    ],
+                    [
+                      "priority_bits",
+                      {
+                        "source": "selected.irq_profile.priority_bits"
+                      }
+                    ],
+                    [
+                      "syscall_ceiling",
+                      {
+                        "source": "selected.irq_profile.syscall_priority",
+                        "default": 0
+                      }
+                    ]
+                  ]
+                }
+              ],
+              [
+                "priority",
+                {
+                  "source": "item.options.irq.priority"
+                }
+              ],
+              [
+                "mii",
+                {
+                  "source": "selected.constants.packet.mii"
+                }
+              ],
+              [
+                "checksum_offload",
+                {
+                  "source": "item.options.checksum_offload",
+                  "default": false
+                }
+              ],
+              [
+                "clock_domain",
+                {
+                  "source": "item.options.clock_domain",
+                  "default": 0
+                }
+              ],
+              [
+                "address",
+                {
+                  "map": {
+                    "source": "item.options.address",
+                    "limit": 6,
+                    "value": {
+                      "source": "entry"
+                    }
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      ],
+      "f470-mdio-export": [
+        {
+          "role": "mdio_binding",
+          "type": "nx_mdio_port_t",
+          "const": true,
+          "value": {
+            "ref": "mdio_face",
+            "as": "address"
+          },
+          "static": false,
+          "pointer": true,
+          "pointee_const": true
+        }
+      ]
+    }
+  }
+}

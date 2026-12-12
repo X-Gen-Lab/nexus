@@ -6,10 +6,10 @@ foreach(eth_frames_family common stm32)
     set(eth_frames_target "nexus_${eth_frames_family}_ethernet_frames_test")
     nexus_google_test(${eth_frames_target}
         SOURCES "${nexus_google_root}/soc/stm32/stm32f4/ethernet/ethernet_frames_mac_test.cpp"
-            "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/legacy_mac/eth_frames_mac.c"
+            "${NEXUS_SOURCE_DIR}/io/private/dwmac/eth_frames_mac.c"
         LIBRARIES Nexus::IO Nexus::Arch
         INCLUDES
-        "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/legacy_mac" "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwmac" "${NEXUS_SOURCE_DIR}/io/private"
+        "${NEXUS_SOURCE_DIR}/io/private/dwmac" "${NEXUS_SOURCE_DIR}/io/private"
     )
     target_compile_options(
         ${eth_frames_target}
@@ -48,10 +48,10 @@ endforeach()
 nexus_google_test(nexus_ethernet_frames_native_test
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/ethernet/ethernet_frames_native_test.cpp"
         "${NEXUS_SOURCE_DIR}/tests/support/native/drivers/ethernet_frames.c"
-        "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/legacy_mac/eth_frames_mac.c"
+        "${NEXUS_SOURCE_DIR}/io/private/dwmac/eth_frames_mac.c"
     LIBRARIES Nexus::NativeModel Nexus::Arch
     INCLUDES
-        "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/legacy_mac" "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwmac" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+        "${NEXUS_SOURCE_DIR}/io/private/dwmac" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
         "${NEXUS_SOURCE_DIR}/io/private"
 )
 target_compile_definitions(

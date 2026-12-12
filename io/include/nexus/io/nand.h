@@ -36,12 +36,14 @@ typedef struct {
 /** \brief Explicit opaque ECC encoding identity, not a portable decoder. */
 typedef enum {
     NX_NAND_ECC_UNKNOWN = 0,
-    NX_NAND_ECC_STM32_FSMC_RAW32
+    NX_NAND_ECC_STM32_FSMC_RAW32,
+    NX_NAND_ECC_GD32_EXMC_RAW32
 } nx_nand_ecc_encoding_t;
 /** \brief Selected ECC step and output container without correction policy.
  * \note step_bytes is main data covered by one code. code_bytes describes
  *       storage, not meaningful parity bits. STM32_FSMC_RAW32 is one numeric
- *       uint32_t per step, not a serialized byte sequence or a standard codec.
+ *       uint32_t per step. GD32_EXMC_RAW32 holds the numeric EXMC_NECCx value
+ *       for that step; both encodings keep the provider-specific bit packing.
  *       Placement, comparison, correction and bad-block policy stay external.
  */
 typedef struct {

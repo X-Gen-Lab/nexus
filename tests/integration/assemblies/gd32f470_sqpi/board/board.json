@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "gd32f470zgt6-aps6404l-sqpi-software",
+  "soc": "GD32F470ZGT6",
+  "soc_family": "gd32f4xx",
+  "source_revision": "External 3.3 V software wiring reference Rev1",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 25000000,
+    "hse_bypass": false
+  },
+  "bindings": [
+    {
+      "id": "exmc",
+      "controller": "EXMC_SQPI",
+      "route": "exmc-sqpi-bank0"
+    },
+    {
+      "id": "psram",
+      "controller": "EXMC_SQPI",
+      "route": "exmc-ne0-aps6404l",
+      "requires": {
+        "memory_wiring": "aps6404l-3sqr-sn-cold-spi"
+      }
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "backend_support": [
+    "baremetal"
+  ],
+  "hardware_options": {
+    "memory_wiring": [
+      "unknown",
+      "aps6404l-3sqr-sn-cold-spi"
+    ]
+  },
+  "unknowns": [
+    "External reference requires a stable 3.3 V supply, 25 MHz MCU crystal and an exclusive standard-grade SOP8 APS6404L-3SQR-SN. Pull CE# high with the supply and CLK/D0-D3 low during power-up. No target board, signal timing or readback has been observed."
+  ],
+  "provenance": [
+    "https://cdn-shop.adafruit.com/product-files/6130/APM_PSRAM_E3_QSPI%20%28APS6404L-3SQR%20KGD_PKG%29%20v2.7.pdf",
+    "https://www.gd32mcu.com/data/documents/userManual/GD32F4xx_User_Manual_Rev3.5.pdf"
+  ]
+}

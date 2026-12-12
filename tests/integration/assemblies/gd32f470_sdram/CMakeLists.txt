@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.31)
+project(nexus_gd32f470_sdram LANGUAGES C ASM)
+find_package(Nexus CONFIG REQUIRED)
+nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
+nexus_add_firmware(nexus_gd32f470_sdram SOURCES main.c)
+nexus_target_warnings(nexus_gd32f470_sdram STRICT)

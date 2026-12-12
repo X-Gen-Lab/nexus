@@ -42,7 +42,12 @@ class SelectedContractAuthorityTests(unittest.TestCase):
         parts = {}
         for row in rows:
             parts.setdefault(row.family, set()).add(row.part)
+        reviewed = json.loads((configure.ROOT / "tests/integration/assemblies/gd32_family_matrix/cases.json").read_text())
+        gd_parts = {}
+        for case in reviewed["cases"]:
+            gd_parts.setdefault(case["family"], set()).add(case["part"])
         self.assertEqual(parts, {
+            **gd_parts,
             "stm32f1": {
                 "STM32F100RBT6B", "STM32F100ZET6B",
                 "STM32F101C6T6A", "STM32F101RBT6", "STM32F101ZET6",

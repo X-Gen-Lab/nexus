@@ -6,7 +6,7 @@ from types import MappingProxyType
 from tools.configure.domains.fixed_channel_dma import FixedChannelDmaPolicy
 from tools.configure.generation.calls import Symbol
 from tools.configure.pinmux import NumericPinMuxPolicy, PinMuxPolicy, load_pinmux_policy
-from tools.configure.providers.common import fail, integer
+from tools.configure.providers.common import fail, integer, mode_traits
 from tools.configure.resource_graph import identifier, normalize_resource
 
 
@@ -45,11 +45,12 @@ class ModeExclusion:
     equals: bool | int | str
     message: str
     part: str | None = None
+    modes: tuple[str, ...] = ()
 
     @classmethod
     def create(cls, value):
         _fields(value, ("device", "kind", "option", "equals", "message"),
-                ("part",))
+                ("part", "modes"))
         if "part" in value:
             identifier(value["part"], "Mode exclusion exact part")
         for name in ("device", "kind", "option"):
@@ -58,7 +59,15 @@ class ModeExclusion:
             fail("Mode exclusion requires one scalar comparison value")
         if not isinstance(value["message"], str) or not value["message"].strip():
             fail("Mode exclusion requires its reviewed reason")
-        return cls(**value)
+        modes = value.get("modes", ())
+        if "modes" in value:
+            if (not isinstance(modes, (list, tuple)) or not modes or
+                    any(type(mode) is not str for mode in modes) or
+                    len(set(modes)) != len(modes)):
+                fail("Mode exclusion scope requires distinct implemented modes")
+            for mode in modes:
+                mode_traits(value["kind"], mode)
+        return cls(**{**value, "modes": tuple(modes)})
 
 
 @dataclass(frozen=True)
@@ -78,7 +87,7 @@ class BindingPolicy:
     @classmethod
     def from_validated(cls, value, *, pinmux=None, fixed_dma=None):
         _fields(value, {"schema_version", "custom_clock_profile", "pinmux_policy", "system",
-                        "mode_exclusions"}, {"pinmux", "software", "hardware", "domains", "pads"})
+                        "mode_exclusions"}, {"pinmux", "software", "hardware", "domains", "pads", "dma_lanes"})
         if type(value["schema_version"]) is not int or value["schema_version"] != 1:
             fail("Unsupported binding policy schema")
         declared = load_pinmux_policy(value["pinmux_policy"])
@@ -131,7 +140,12 @@ class BindingPolicy:
             integer(row["port_index"], 0, 255, "Pad port index")
             integer(row["number"], 0, 31, "Pad number")
             pads[name] = MappingProxyType(dict(row))
-        for name, row in hardware.get("dma_lanes", {}).items():
+        if "dma_lanes" in value and "dma_lanes" in hardware:
+            fail("DMA lane bindings must have one source")
+        lane_rows = value.get("dma_lanes", hardware.get("dma_lanes", {}))
+        if not isinstance(lane_rows, Mapping):
+            fail("DMA lane bindings require a named mapping")
+        for name, row in lane_rows.items():
             identifier(name, "DMA binding identity")
             _fields(row, {"registers", "stream", "irq", "handler", "flag_bank",
                           "flag_shift", "status_member", "clear_member"})
@@ -191,6 +205,10 @@ class BindingPolicy:
             if lane.physical_key not in self.dma_facts:
                 fail("Selected DMA lane lacks a private static binding")
             row = self.dma_facts[lane.physical_key]
+            key = normalize_resource("irq:" + row["irq"]).removeprefix("irq:")
+            vector = self.irq_facts.get(key)
+            if vector is None or (vector.enum, vector.handler) != (row["irq"], row["handler"]):
+                fail("Selected DMA lane must name its reviewed IRQ and startup handler")
             result.append(DmaBindingIR(lane.engine, lane.lane, lane.request,
                 lane.physical_key, **row))
         return tuple(result)
@@ -232,6 +250,7 @@ class BindingPolicy:
         for rule in self.exclusions:
             actual = options.get(rule.option)
             if (rule.device == device and rule.kind == kind and
+                    (not rule.modes or options.get("mode") in rule.modes) and
                     (rule.part is None or rule.part == part) and
                     type(actual) is type(rule.equals) and actual == rule.equals):
                 fail(rule.message)

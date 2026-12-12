@@ -10,13 +10,13 @@ PARAMETERS = frozenset((
     "timing",
 ))
 
-def validate(parameters, *, hclk_hz, max_hclk_hz):
+def validate(parameters, *, hclk_hz, max_hclk_hz, max_row_bits=12):
     """Reject unrepresentable minima; preserve original explicit units in IR."""
     if not isinstance(parameters, dict) or set(parameters) != PARAMETERS:
         fail("SDRAM requires every explicit endpoint geometry and timing field")
     p = parameters
     integer(hclk_hz, 1, max_hclk_hz, "SDRAM selected HCLK")
-    integer(p["row_bits"], 11, 12, "SDRAM row_bits")
+    integer(p["row_bits"], 11, max_row_bits, "SDRAM row_bits")
     integer(p["column_bits"], 8, 11, "SDRAM column_bits")
     if type(p["internal_banks"]) is not int or p["internal_banks"] not in {2, 4}:
         fail("SDRAM requires two or four internal banks")

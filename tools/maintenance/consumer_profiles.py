@@ -3,9 +3,10 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-CONSUMER_POLICY = "nexus-sdk-consumers-v36"
+CONSUMER_POLICY = "nexus-sdk-consumers-v37"
 DEFAULT_CONSUMER_PACKAGES = ("stm32f4",)
-FULL_CONSUMER_PACKAGES = ("stm32f1", *DEFAULT_CONSUMER_PACKAGES)
+FULL_CONSUMER_PACKAGES = ("stm32f1", *DEFAULT_CONSUMER_PACKAGES,
+                          "gd32f403", "gd32f4xx")
 BASE_CONSUMERS = (("native", False, "native"), ("stm32", True, "stm32"))
 MODERN_CONSUMERS = ()
 SELECTED_CONSUMERS = (
@@ -33,6 +34,39 @@ class ServiceConsumer:
     domain: str
     arm: bool
     scenario: str = "common_services"
+
+
+@dataclass(frozen=True)
+class EEPROMConsumer:
+    """One public application, with wiring supplied by the selected board."""
+
+    package: str
+    part: str
+    assembly: str
+    board: str | None = None
+
+    @property
+    def arm(self):
+        return self.package != "native"
+
+    @property
+    def name(self):
+        return self.part + " at24c02"
+
+
+EEPROM_DIRECTORY = "cmake/package/verification/at24c02"
+EEPROM_SOURCES = ("CMakeLists.txt", "application.c", "application.h", "main.c", "main.cpp")
+EEPROM_CONSUMERS = (
+    EEPROMConsumer("stm32f1", "STM32F103RBT6", EEPROM_DIRECTORY + "/f103rb.toml",
+                   "tests/integration/assemblies/stm32f1_buses/board/board.json"),
+    EEPROMConsumer("stm32f4", "STM32F407ZGT6", EEPROM_DIRECTORY + "/f407zg.toml"),
+    EEPROMConsumer("gd32f403", "GD32F403ZET6",
+                   "boards/gd32f403z_eval/assemblies/eeprom-read.toml"),
+    EEPROMConsumer("gd32f4xx", "GD32F470ZGT6", EEPROM_DIRECTORY + "/f470zg.toml",
+                   "tests/integration/assemblies/gd32f4xx_startup/board/board.json"),
+    EEPROMConsumer("native", "NATIVE_MODEL", EEPROM_DIRECTORY + "/native.toml",
+                   EEPROM_DIRECTORY + "/native/board.json"),
+)
 
 
 SERVICE_CONSUMERS = (
@@ -174,6 +208,9 @@ def selected_domain(specification):
 
 def consumer_plan(packages=DEFAULT_CONSUMER_PACKAGES, *, host_support=True):
     """Select one ordered consumer plan from the exported packages and host support."""
+    # Preserve small single-vendor plans. Every GD32 profile exercises its
+    # exact MCU and the same application on every other exported family.
+    cross_vendor = bool({"gd32f403", "gd32f4xx"}.intersection(packages))
     f4 = "stm32f4" in packages
     return (tuple(("base", item) for item in BASE_CONSUMERS
                   if (f4 if item[1] else host_support))
@@ -182,7 +219,10 @@ def consumer_plan(packages=DEFAULT_CONSUMER_PACKAGES, *, host_support=True):
                     if (host_support if item[2] in NATIVE_TIME_SMOKES else f4))
             + tuple(("services", item) for item in SERVICE_CONSUMERS
                     if (f4 if item.arm else host_support))
-            + ((("services", F103RB_CONSUMER),) if "stm32f1" in packages else ()))
+            + ((("services", F103RB_CONSUMER),) if "stm32f1" in packages else ())
+            + tuple(("at24c02", item) for item in EEPROM_CONSUMERS
+                    if cross_vendor and (host_support if item.package == "native"
+                                         else item.package in packages)))
 
 
 def service_directory(sdk, specification):

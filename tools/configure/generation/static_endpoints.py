@@ -191,7 +191,7 @@ class _ChildGroup:
         context["counts"].update({item.role:
             _uint(item.count.resolve(context, roles), "Child array count", 1)
             for item in active if item.count is not None})
-        declarations = tuple(item.resolve(context, roles) for item in active)
+        declarations = tuple(item.resolve(context, roles, owner=child.id) for item in active)
         if self.face is not None:
             type_name, operations, face_context = self.face
             declarations += _export(type_name, identifier,

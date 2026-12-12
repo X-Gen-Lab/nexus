@@ -661,6 +661,15 @@ class WorkflowContracts(unittest.TestCase):
         self.assertEqual(set(dependencies.required_submodules('native')),
                          active)
 
+    def test_cold_native_build_leaves_time_for_tests_and_evidence(self):
+        native = workflow('build-matrix.yml')['jobs']['native']
+        build, = [step for step in native['steps']
+                  if 'tools/dev/dev.py build' in step.get('run', '')]
+        budget = int(build.get('env', {}).get('NEXUS_COMMAND_TIMEOUT', 0))
+        self.assertGreater(budget, 30 * 60)
+        self.assertLessEqual(budget, (int(native['timeout-minutes']) - 15) * 60)
+        self.assertNotIn('NEXUS_COMMAND_TIMEOUT', native.get('env', {}))
+
     def test_native_executes_complete_ctest_and_google_plan_once(self):
         native = workflow('build-matrix.yml')['jobs']['native']
         commands = '\n'.join(step.get('run', '') for step in native['steps'])

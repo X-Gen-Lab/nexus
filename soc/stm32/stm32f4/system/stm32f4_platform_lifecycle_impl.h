@@ -134,15 +134,30 @@ static inline nx_result_t nx_stm32f4_platform_resources_release_local(
                                               config->syscfg_added);
 }
 
+/** \brief Confirm the restored deadline clock before reactivating any pins. */
+static inline bool
+nx_stm32f4_platform_run_ready_local(const nx_stm32_system_t* system) {
+    const TIM_TypeDef* timer = system->timer;
+    return system->started && system->time_epoch != 0U &&
+           system->core_hz == NEXUS_CORE_HZ &&
+           system->timer_error == NX_SUCCESS &&
+           nx_stm32_clock_profile_matches(system->rcc, system->flash) &&
+           (system->rcc->APB1ENR & NEXUS_STM32_TIMEBASE_GATE) != 0U &&
+           (system->rcc->APB1RSTR & NEXUS_STM32_TIMEBASE_RESET) == 0U &&
+           timer != NULL && timer->CR1 == TIM_CR1_CEN && timer->SMCR == 0U &&
+           timer->PSC == NEXUS_APB1_TIMER_HZ / 1000000U - 1U &&
+           timer->ARR == UINT32_MAX && (timer->DIER & TIM_DIER_UIE) != 0U &&
+           NVIC_GetEnableIRQ(NEXUS_STM32_TIMEBASE_IRQ) != 0U &&
+           NVIC_GetPriority(NEXUS_STM32_TIMEBASE_IRQ) == 0U;
+}
+
 /** \brief Reacquire real shared pins after System has restored a RUN epoch. */
 static inline nx_result_t nx_stm32f4_platform_resources_resume_local(
     const nx_stm32f4_platform_config_t* config) {
     nx_result_t result = nx_stm32f4_platform_admit_local(config);
     if (result != NX_SUCCESS)
         return result;
-    if (!config->system->started || config->system->core_hz != NEXUS_CORE_HZ ||
-        config->system->timer_error != NX_SUCCESS ||
-        !nx_stm32_clock_profile_matches(config->system->rcc, NULL))
+    if (!nx_stm32f4_platform_run_ready_local(config->system))
         return NX_ERROR_STATE;
     if (config->pins != NULL) {
         result = config->pin_owner->preflight(config->selected);

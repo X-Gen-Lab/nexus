@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "gpio",
+      "mode": "output",
+      "implementation": "gpio",
+      "state_type": "nx_gd32_gpio_state_t",
+      "config_type": "nx_gd32_gpio_config_t",
+      "ops": "nx_gd32_gpio_ops",
+      "prepare": "nx_gd32_gpio_prepare",
+      "close": "nx_gd32_gpio_close",
+      "fields": [
+        {
+          "name": "registers",
+          "source": "controller",
+          "type": "symbol"
+        },
+        {
+          "name": "mask",
+          "source": "options.mask",
+          "type": "u32"
+        },
+        {
+          "name": "initial",
+          "source": "options.initial",
+          "type": "u32"
+        },
+        {
+          "name": "output_type",
+          "source": "options.output_type",
+          "type": "symbol",
+          "values": {
+            "push-pull": "GPIO_OTYPE_PP",
+            "open-drain": "GPIO_OTYPE_OD"
+          }
+        }
+      ],
+      "admit": "nx_gd32_gpio_admit"
+    },
+    {
+      "kind": "gpio",
+      "mode": "input",
+      "implementation": "gpio",
+      "state_type": "nx_gd32_gpio_input_t",
+      "config_type": "nx_gd32_gpio_input_config_t",
+      "ops": "nx_gd32_gpio_input_ops",
+      "prepare": "nx_gd32_gpio_input_prepare",
+      "close": "nx_gd32_gpio_input_close",
+      "fields": [
+        {
+          "name": "registers",
+          "source": "controller",
+          "type": "symbol"
+        },
+        {
+          "name": "mask",
+          "source": "options.mask",
+          "type": "u32"
+        },
+        {
+          "name": "pull",
+          "source": "options.pull",
+          "type": "symbol",
+          "values": {
+            "none": "GPIO_PUPD_NONE",
+            "up": "GPIO_PUPD_PULLUP",
+            "down": "GPIO_PUPD_PULLDOWN"
+          }
+        }
+      ],
+      "admit": "nx_gd32_gpio_input_admit"
+    }
+  ]
+}

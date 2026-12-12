@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "kind": "hil_fixture",
+  "scope": "image_profile",
+  "image": "qiming_f407_v31",
+  "board": "stm32f407zg-qiming-v31",
+  "part": "STM32F407ZGT6",
+  "assembly": "tests/integration/resources/hil_smoke/qiming.toml",
+  "wiring": {
+    "board_design": "Qiming-V3.1",
+    "clock": "HSE8-PLL168",
+    "P14": "MAX232-isolated",
+    "peer": "MCU-TTL-3V3"
+  },
+  "transport": "swd",
+  "probe_interfaces": [
+    "stlink",
+    "cmsis-dap"
+  ],
+  "status_gpio": {
+    "controller": "GPIOE",
+    "pin": "PE3",
+    "active_high": false
+  },
+  "serial": {
+    "controller": "USART1",
+    "tx": "PA9",
+    "rx": "PA10",
+    "baudrate": 115200,
+    "electrical_mode": "ttl_3v3"
+  },
+  "required_tests": [
+    "probe_identity",
+    "flash_readback",
+    "reset",
+    "gpio_level",
+    "uart_echo"
+  ],
+  "physical_status": "not_executed",
+  "pending_qualification": [
+    {
+      "id": "station_binding",
+      "fixture": "Inspect package, PCB revision, target UID, clock, supply, ground, isolated outputs, SWD and NRST. Retain review and inspection records for this exact image.",
+      "budget": null,
+      "unit": "count"
+    },
+    {
+      "id": "heartbeat",
+      "fixture": "Capture NRST and at least two complete LED periods with a calibrated logic analyzer. Check initial inactive level, polarity and successive edges 500 ms apart within reviewed clock and capture tolerances.",
+      "budget": null,
+      "unit": "us"
+    },
+    {
+      "id": "uart_irq_echo",
+      "fixture": "After reset and quiet drain, send a fresh 32-byte binary challenge at 115200 8N1. Retain TX, RX, stop bit and load trace. Match all bytes and observe the admitted electrical path.",
+      "budget": null,
+      "unit": "us"
+    }
+  ]
+}

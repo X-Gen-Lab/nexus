@@ -1,0 +1,33 @@
+schema = 2
+board = "gd32f470_liangshan"
+backend = "baremetal"
+clock = "irc16"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 65536
+static_ram_limit_bytes = 16384
+
+[can_domain]
+split = 28
+filters = [
+    {controller="diagnostic", bank=0, id=291, mask=2047, format="standard", fifo=0, remote=false, match_remote=true, tag=1},
+    {controller="diagnostic", bank=27, id=536870911, mask=536870911, format="extended", fifo=1, remote=false, match_remote=true, tag=2}
+]
+
+[can.diagnostic]
+binding = "can_self_test"
+mode = "classic-irq"
+operation = "silent-loopback"
+event_capacity = 8
+bitrate = 500000
+timing = {prescaler=2, segment1=13, segment2=2, sjw=1}
+fifo_order = false
+drain_timeout_us = 1000
+poll_limit = 1024
+
+[can.diagnostic.irq]
+priority = 5
+calls_os = false

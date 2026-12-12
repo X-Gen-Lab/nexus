@@ -10,7 +10,7 @@ foreach(selector STM32F105xC STM32F107xC)
             "${f1}/drivers/gpio/gpio.c"
         INCLUDES
             "${f1}"
-            "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwc_otg_device"
+            "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device"
             "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
             "${NEXUS_SOURCE_DIR}/arch/include"
         LIBRARIES Nexus::NativeModel Nexus::Core Nexus::IOUSBDevice

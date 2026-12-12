@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "f403-adc0-pc0-software",
+  "soc": "GD32F403ZET6",
+  "soc_family": "gd32f403",
+  "source_revision": "software-reference-v1",
+  "physical_pcb_revision": null,
+  "clocks": {},
+  "bindings": [
+    {
+      "id": "input",
+      "controller": "ADC0",
+      "route": "adc0-pc0-in10"
+    }
+  ],
+  "reserved_resources": [
+    "PA13",
+    "PA14"
+  ],
+  "unknowns": [
+    "Package-level PC0 input, nominal 3300 mV reference. Analog supply, source impedance, PCB access and sample accuracy are unmeasured."
+  ],
+  "provenance": []
+}

@@ -2,7 +2,7 @@
 
 两个软件参考装配选择裸机 Device、EP0 IN/OUT 和已审核的 25 MHz 晶体时钟。
 应用通过 typed factory 获得配置过的 Device 和双向控制端点。适配复用
-`soc/stm32/common/dwc_otg_device` 的生产 DWC 机制，以同一套设备、
+`io/private/dwc_otg_device` 的生产 DWC 机制，以同一套设备、
 端点和请求合同解释排队、SETUP、地址生效及关闭。
 
 | 接线 | 接入要求 |

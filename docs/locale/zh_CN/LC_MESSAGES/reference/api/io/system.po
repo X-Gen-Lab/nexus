@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: d93571b34566f18191184a0bfbe59a4ddc5deb2b810ca3708e6ce6336b103d65\n"
+"X-Nexus-Source-SHA256: f1a698fed1267998011def6b0caab84086b0081de4170d7fac1d198ce4ebb7c7\n"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/io/system.md:10
 msgid "Chip information, integrity and entropy faces"
@@ -1091,3 +1091,82 @@ msgid ""
 "Face and state outlive callers, IRQs and retained borrows. Factory lookup "
 "neither initializes nor acquires hardware."
 msgstr "接口和状态的生命周期覆盖调用方、IRQ 及保留的借用。工厂查找既不初始化，也不取得硬件。"
+
+msgid "chip_silicon.h"
+msgstr "chip_silicon.h"
+
+msgid "Pass `nx_chip_silicon_source` to `nx_silicon_preflight` in privileged thread context to compare the observed device group and Flash capacity against a product policy. GD32F403 and GD32F4xx expose a 32-bit debug identity without a documented revision field. A policy requiring a known revision returns `NX_SILICON_REVISION_NOT_OBSERVED`. The package and board revision come from separate records."
+msgstr "在特权线程中将 `nx_chip_silicon_source` 传给 `nx_silicon_preflight`，即可将实测器件组和 Flash 容量与产品策略对照。GD32F403 和 GD32F4xx 的手册给出完整的 32 位调试标识。由于手册没有定义硅修订号字段，要求修订号的策略会得到 `NX_SILICON_REVISION_NOT_OBSERVED`。封装与板卡版本来自独立记录。"
+
+msgid "1.0.0"
+msgstr "1.0.0"
+
+msgid "2026-12-01"
+msgstr "2026-12-01"
+
+msgid "Author  Nexus Team   Version  1.0.0   Date  2026-12-01   Copyright  Copyright (c) 2026 Nexus Team"
+msgstr "作者  Nexus Team   版本  1.0.0   日期  2026-12-01   版权  Copyright (c) 2026 Nexus Team"
+
+msgid "Cold physical identity for software admission."
+msgstr "软件准入时使用的冷态芯片身份。"
+
+msgid "Copyright (c) 2026 Nexus Team"
+msgstr "Copyright (c) 2026 Nexus Team"
+
+msgid "Pass this immutable source to nx_silicon_preflight from a privileged Thread. The source leaves caller output intact on error. GD32 publishes the complete DBG_ID word and sets revision_known to false. Exact package and board identity come from the assembly."
+msgstr "在特权线程中将此只读数据源传给 nx_silicon_preflight。读取失败时保留调用者的原始输出。GD32 提供完整的 DBG_ID 字并将 revision_known 设为 false。精确封装和板卡身份来自装配声明。"
+
+msgid "Read the selected device group's ID and physical Flash size."
+msgstr "读取所选器件组的标识和物理 Flash 容量。"
+
+msgid "Variables"
+msgstr "变量"
+
+msgid "current_ref.h"
+msgstr "current_ref.h"
+
+msgid "Signed nominal current-reference settings in microamperes."
+msgstr "以微安为单位的有符号标称参考电流设置。"
+
+msgid ""
+"Program positive source current, negative sink current, or disable with "
+"zero."
+msgstr "设置正值源电流、负值灌电流，或以零禁用输出。"
+
+msgid "[in] Prepared current reference. One task serializes calls and stop."
+msgstr "[in] 已准备好的参考电流接口。由同一任务串行调用和停止。"
+
+msgid "[in] Signed nominal uA. Magnitude must be an exact step."
+msgstr "[in] 有符号标称电流，单位为微安。幅值必须是步进值的整数倍。"
+
+msgid ""
+"SUCCESS after digital readback, INVALID for an unrepresentable request, "
+"CONTEXT, STATE or IO. On IO the owner can require stop before reuse."
+msgstr ""
+"数字读回确认后返回 SUCCESS，无法表示的请求返回 INVALID，另可返回 CONTEXT、STATE 或 IO。出现 IO "
+"后，所有者可要求先停止再使用。"
+
+msgid ""
+"Copy the digital setting and the selected range in nominal microamperes."
+msgstr "复制数字设定值及所选量程，单位为标称微安。"
+
+msgid ""
+"Voltage compliance, external load, accuracy and actual current require "
+"measurement."
+msgstr "顺从电压、外部负载、精度和实际电流均需测量确认。"
+
+msgid "[in] Prepared reference owned by the calling task."
+msgstr "[in] 由调用任务持有的已准备参考电流接口。"
+
+msgid ""
+"[out] Updated only after successful readback. Zero indicates disabled."
+msgstr "[out] 仅在读回成功后更新。零表示禁用。"
+
+msgid "SUCCESS or INVALID, CONTEXT, STATE, UNSUPPORTED or IO."
+msgstr "返回 SUCCESS、INVALID、CONTEXT、STATE、UNSUPPORTED 或 IO。"
+
+msgid "Digital output setting and limits of the selected range."
+msgstr "数字输出设定值及所选量程的界限。"
+
+msgid "Static methods of one prepared current-reference output."
+msgstr "一个已准备好的参考电流输出的静态方法。"

@@ -7,12 +7,12 @@
 ## 工具关系与准备
 
 `prepare.py` 将生成的 `resolved.json` 和维护 fixture 转为未绑定计划，验证精确
-part 与 smoke console pins，保留 selected controller modes。每个物理 case 均为
+part、所选 LED 管脚与极性、串口收发管脚与帧格式，保留 selected controller modes。每个物理 case 均为
 `not_executed`，不建立 station readiness 或 hardware qualification。
 
 `admit.py` 在设备操作前检查 observed station、精确 ELF、配置和重算资源预算，
 也按同一 admission 校验 raw physical records。模型、复制报告、空执行、变化 ELF
-或 stale record 不认证硬件。四项 smoke 只验证记录范围；DMA、IRQ、stream、ADC、
+或 stale record 不认证硬件。smoke 只验证所选观察项。DMA、IRQ、stream、ADC、
 cancel、timing、power-loss 须各自物理测量。
 
 ```text
@@ -62,7 +62,7 @@ HIL 的编辑参考 schema 由本目录就近维护：
 这些文件供编辑与记录编写使用，不是第二份准入权威。工具继续校验文件身份、
 物理条件、时间与数值关系；不增加默认 JSON Schema 运行依赖。
 
-当前维护四份 F407 fixture，均未取得实板观察。文件名、Board 和精确 part 必须与
+基础目录维护四份 F407 fixture，均未取得实板观察。文件名、Board 和精确 part 必须与
 同一构建的 `resolved.json` 一致，不能交换核心板、底板、V3.1 或天空星的身份。
 
 | Fixture | 精确 part | 当前准入边界 |
@@ -78,11 +78,147 @@ hash 都不能升级资格；未审核的 revision、器件实装、跳线、电
 ILI9341／XPT2046 型号确认不代表模块安装、电气时序或实物操作已观察。
 
 HIL 的原始 trace、测量和 OS 记录分别准入。某个 packet／timer／DMA 模型通过，
-不提供设备 ready、PHY／cache coherence、波形、唤醒或掉电证明。已退出生产选择的
-GD32、G474、H743 和 U575 历史记录按原固定源码读取，不用于当前 F407 工装。
+不提供设备 ready、PHY／cache coherence、波形、唤醒或掉电证明。历史 GD32、G474、H743 和 U575 记录按原固定源码读取。
 
 STM32F103RB 另有离线准备 fixture。STM32F103RB、STM32F103ZE 和 STM32F107 的
 镜像、接线、复位、断电和通过条件见 [STM32F1 实板交接](stm32f1-handoff.md)。
+
+### GD32 板级离线准备
+
+用 `nexus-examples/recipes/gd32-board-bringup` 构建各自的 ELF 后，在 SDK 仓库执行。
+`examples_build` 指向示例说明中包含两个板卡子目录的 `build` 目录。
+
+```sh
+examples_build=/absolute/path/to/nexus-examples/recipes/gd32-board-bringup/build
+for board in gd32f403z_eval gd32f470_liangshan; do
+    python tools/hil/prepare.py --fixture "tools/hil/fixtures/$board.json" \
+        --resolved "$examples_build/$board/nexus/generated/resolved.json" \
+        --report "$examples_build/$board/hil-preparation.json" || exit 1
+done
+```
+
+| Fixture | 待采集的信号和接线 |
+| --- | --- |
+| [GD32403Z-EVAL](fixtures/gd32f403z_eval.json) | 冷启动采集 NRST 与 PF0，LED2 高亮，预期每 500 ms 翻转。此固件无 UART。记录 JP5/JP6；1–2 接 MAX3232 的 DB9 RS-232，2–3 接 USBFS。 |
+| [立创梁山派 F470](fixtures/gd32f470_liangshan.json) | 冷启动采集 NRST、PD7 与 USART0 的启动行。外部串口接 3.3 V TTL 和公共地，PA9 发、PA10 收。启动行结束后核对独立的 32 字节二进制挑战和 IRQ 回显，保留原始收发字节及最后停止位。 |
+
+JSON 报告包含灯的极性、串口接线或 `null`、原始输入文件摘要和待测项目。
+两份 fixture 的 scope 均为 `software_reference`，准备结果为 `prepared_unbound`，
+实测状态为 `not_executed`。台架观测还需核对样板顶标、版号、供电、探针及固件摘要。
+
+## 四块参考板的逐镜像烟测
+
+`fixtures/images/` 下的五份 `image_profile` 各自指定装配、接线和观察项。
+基础 `software_reference` 仍限离线准备。现场须重新观察 PCB 修订、器件顶标、
+UID 和接线。下表给出设计要求，当前所有物理结果均为 `not_executed`。
+
+| 镜像名与芯片 | SWD、板型与时钟要求 | LED 和串口线路 |
+| --- | --- | --- |
+| `nucleo_f103rb` STM32F103RBT6 | ST-LINK，MB1136，HSI 8 MHz | PA5 高亮，SB21 闭。USART2 PA2/PA3 走 ST-LINK VCP，SB13/14 闭、SB62/63 开 |
+| `qiming_f407_v31` STM32F407ZGT6 | ST-LINK 或 CMSIS-DAP，启明 V3.1，8 MHz HSE、PLL 168 MHz | PE3 低亮。隔离 P14 的 MAX232，USART1 PA9/PA10 接 3.3 V TTL |
+| `eval_f403_led` GD32F403ZET6 | J-Link，GD32403Z-EVAL V1.1 设计，IRC8M | PF0 高亮。断开 DB9、USBFS，记录 JP5/JP6，`serial` 为 `null` |
+| `eval_f403_com0` GD32F403ZET6 | J-Link，同一板型，IRC8M | 无 LED。JP5/JP6 均 1–2，USBFS 断开，USART0 PA9/PA10 经 MAX3232，DB9 端只接 RS-232 |
+| `liangshan_f470` GD32F470ZGT6 | CMSIS-DAP，C5162177 的 F470 实装，排除 F450，IRC16M | PD7 高亮。USART0 PA9/PA10 接 3.3 V TTL |
+
+串口管脚按 MCU 发、收列出，外部收发交叉、共地，接线前排除双驱动与反向供电。
+只有具备相应电平转换的端口可接 RS-232。断电后变更跳线和接线，再独立复核。
+同一块 EVAL 的两次烧录须使用各自的证据目录、准入、读回和记录。
+
+在已准备锁定工具链和相应供应商源码的仓库根目录运行。替换 `image` 即可选择
+另一份装配。此处仅构建 [烟测程序](../../tests/integration/resources/hil_smoke/main.c)
+并离线生成计划。
+
+```sh
+image=eval_f403_com0
+fixture="$PWD/tools/hil/fixtures/images/$image.json"
+assembly=$(python -c 'import json, sys; print(json.load(open(sys.argv[1]))["assembly"])' "$fixture")
+out="$PWD/build/hil/$image"
+cmake -S tests/integration/resources/hil_smoke -B "$out" -G Ninja \
+  -DNexus_DIR="$PWD/cmake" \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/arm-gcc.cmake" \
+  -DNEXUS_ASSEMBLY_FILE="$PWD/$assembly"
+cmake --build "$out" --target hil_smoke --parallel 1
+resolved="$out/nexus/generated/resolved.json"
+python tools/hil/prepare.py --fixture "$fixture" --resolved "$resolved" \
+  --report "$out/preparation.json"
+python tools/hil/workloads.py plan --fixture "$fixture" --resolved "$resolved" \
+  --report "$out/workload-plan.json"
+```
+
+### 从现场检查到准入
+
+1. 复制 `fixtures/station.template.json` 到站点目录，按实物填写。UID 按站点
+   规定且前后一致的字节顺序，写为 24 位小写十六进制。排除全零与全 F。
+   串口镜像只用单个稳定 `/dev/serial/by-id/` 名称，电平模式与 fixture 一致。
+   留存测量方法、校准信息与原始检查记录，给每项实测指标填写带单位的审定限值。
+2. 独立复核者检查实物及本次二进制，按 [检查模板](templates/image-review.json)
+   填写 `hil_image_review`。记录不同的操作和复核人员标识、真实 PCB 修订、芯片
+   顶标及与工装逐项一致的 `wiring`。有 LED 时要先审定相邻边沿间隔的允许偏差
+   `heartbeat_tolerance_us`，整数微秒，大于零且小于 500000。COM0 镜像删除该键。
+   `inspection` 绑定原始现场检查文件。工具只检查记录一致性，人员身份和检查
+   真实性由站点负责。
+3. `station_sha256` 计算尚未加入 `image_review` 的 station 对象摘要。
+   `fixture_sha256` 同样对 JSON 对象调用 `tools.evidence.identity.canonical_digest`。
+   `elf_sha256`、`resolved_sha256` 取文件原始字节摘要。将检查文件写好后，
+   在 station 加入 `image_review`，值为该 JSON 文件的身份。全部文件身份均由
+   `tools.evidence.common.file_identity(Path(...))` 生成，包含绝对路径、摘要和大小。
+4. 用 `templates/workload.json` 编写独立的 `station_binding`，按计划保留所选 case，
+   填写刺激、观察、安全措施和真实仪器文件。固定 `debug_probe` 与 `supply_meter`，
+   有 LED 时增加 `logic_analyzer`，有串口时增加 `serial_capture`。
+   `identity_mismatches` 单位为 `count`，上限为 0。单独编制下文的采集配方。
+
+以下离线准入命令使用上面的构建目录，`station` 指向本次独立存档目录。
+报告须使用新路径，保留失败记录与所有原件。
+
+```sh
+station=/absolute/path/to/reviewed-attempt
+python tools/hil/admit.py --station "$station/station.json" --fixture "$fixture" \
+  --elf "$out/bin/hil_smoke.elf" --resolved "$resolved" \
+  --resources "$out/bin/hil_smoke.resources.json" --report "$station/admission.json"
+```
+
+### 采集记录与镜像验收
+
+按下文配方先 `plan`，现场复核后才可显式 `execute`。各步适配器均须在
+`observations` 记录 `admission_sha256`，取 admission 对象的 canonical 摘要。
+另按下表记录实测值和文件身份。站点提供经审核的探针、仪表与清理适配器。
+
+| 步骤 | 必须观察到的事实或文件 |
+| --- | --- |
+| `identify` | `part`、`chip_uid`、`probe_serial`、`pcb_revision` 和原始 `trace`。不符立即停止烧录 |
+| `flash` | `elf_sha256` 和编程 `trace`。只写授权测试板，按 `load_image` 核对 BIN 起址、长度与 SHA-256，含间隙填充字节 |
+| `verify_flash` | 数值 `origin` 与完整回读 `readback` 文件身份。长度、内容摘要均与由 ELF 推导的 `load_image` 相同 |
+| `reset` | `trace` 保留复位和启动记录。在释放 NRST 前启动仪器，采集期间禁用断点 |
+| `gpio` | `pin`、`idle_high`、`edge_us`、`trace`。初始为非点灯电平，至少 5 个连续翻转边沿，整数微秒，逐间隔为 500000 µs 加减审定偏差 |
+| `serial` | 下文 `serial_echo.py` 保留路径、电平、事件及独立的 TX、RX 原件。每次新生成 32 字节挑战，8N1、115200、无流控，逐字节回显 |
+| `cleanup` | 撤销刺激，确认安全退场，`outputs_disconnected` 为 true。失败保持隔离 |
+
+按 `physical-hil-evidence.schema.json` 记录 `physical_hil`，额外的 `capture`
+指向同一次 `capture.json` 的文件身份，起止时间与捕获记录完全一致。
+每个 `operations[].raw` 对应本步 observation 文件身份，`tests` 覆盖全部
+`required_tests`。测试的 `raw` 也须指向对应 observation，依次为
+`probe_identity` 对应 `identify`、`flash_readback` 对应 `verify_flash`、
+`reset` 对应 `reset`、`gpio_level` 对应 `gpio`、`uart_echo` 对应 `serial`。
+`metrics` 与 station budgets 逐项对应。基础烟测可选择以下计数，校验时从本次
+捕获重新计算。`raw` 必须是对应步骤的 observation 文件身份。
+
+| 指标 | 单位 | 观察来源 |
+| --- | --- | --- |
+| `identity_mismatches` | count | identify 已核对全部身份，成功时为 0 |
+| `flash_readback_bytes` | bytes | verify_flash 的完整回读长度 |
+| `gpio_edges` | count | gpio 的实测边沿数 |
+| `uart_echo_bytes` | bytes | serial 核对后收到的字节数 |
+
+其他烟测项由对应适配器在 `observations.metrics` 中按名称唯一登记
+`{value, unit}`，可加 `raw` 明确指定文件身份。未指定时使用该步 observation。
+值、单位和原件身份须与记录逐项一致。不得用未关联的旧文件替换，内容相同也拒绝。
+时延、功率等 `measure.py` 指标需独立审核预算和原始采样，通过专用测量流程校验。
+
+用同一组准入输入，
+加 `--raw-evidence "$station/raw.json"` 及全新的 `--report` 重放校验。
+只接受 24 小时内完成的完整记录，重查命令行、时间顺序、原始输出、观测和站点
+绑定。通过范围仅为 `physical_validation` 的已记录项目。时钟精度、实际 IRQ
+延迟、波形、其他负载和掉电恢复仍需独立测量。
 
 ## 通用测量与前后比较
 
@@ -351,8 +487,10 @@ python tools/hil/acquire.py plan --recipe station/acquisition.json \
 ```
 
 strict schema-1 `hil_acquisition_recipe` 包含 `admission_sha256`、workload identity、
-absolute station-owned `station_lock`，以及精确六步 `identify`、`flash`、
-`verify_flash`、`reset`、`serial`、`cleanup`。每步提供 content-pinned executable
+absolute station-owned `station_lock` 和有序操作。先 `identify`、`flash`、
+`verify_flash`、`reset`，再依次执行所选的 `gpio`、`serial`，最后 `cleanup`。
+仅 `gpio_level` 需要 `gpio`，仅 `uart_echo` 需要 `serial`。
+每步提供 content-pinned executable
 `tool`、非空 pinned `inputs`、`arguments`、整数 `timeout_s`（1..3600）和
 `maximum_output_bytes`（1..16777216）；probe 步骤绑定准入 tool。审核真实 scripts
 和完整 tool／config closure；hash 不沙箱任意 station script。
@@ -400,8 +538,7 @@ wrong／incomplete echo、output 超限、device replacement、admission 失败�
 recipe 的 serial step 须 pin Python executable 和 `serial_echo.py` inputs，传
 `--admission {admission}`、`--session {session}`、`--record {record}`，placeholder
 为独立整参数。审核 `--timeout-s`／`--quiet-s`，默认是 host I/O 上界，不是产品性能
-预算。`platform_reference` firmware 才提供 byte echo，UART owner workload 是另一
-应用，不能拿来当 echo fixture。
+预算。`platform_reference` 和上述梁山派固件都提供 byte echo。UART owner workload 需要自己的测试对端。
 
 host arrival／close timestamps 不证明 MCU cycles、IRQ latency 或 UART TC。waveform、
 clock、Flash power-loss、OS context 需要真实 station instrument 与 reviewed workload。
@@ -433,7 +570,7 @@ software-reference fixture 仍不能准入物理 station。
 
 正常 admit 和 reviewed workload 后，station serial／instrument operation 以整参数
 接绝对 SoC protocol path，recipe inputs 固定 protocol／instrument／calibration。
-其他步骤保持 identify／flash／verify_flash／reset／serial／cleanup 顺序。
+SoC 采集要求 serial 步骤，有 gpio 时按配方在 serial 前执行。
 
 ```sh
 python tools/hil/soc_acceptance.py capture \

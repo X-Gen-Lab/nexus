@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.31)
+project(gd32f470_clock LANGUAGES C ASM)
+find_package(Nexus CONFIG REQUIRED)
+nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
+nexus_add_firmware(gd32f470_clock SOURCES main.c)
+nexus_target_warnings(gd32f470_clock STRICT)

@@ -28,7 +28,7 @@ target_compile_options(
 
 # Exercise the shared normal descriptors with F107 reset-based ownership.
 set(raw_model "${nexus_google_root}/soc/stm32/stm32f4/ethernet")
-set(raw_dwmac "${NEXUS_SOURCE_DIR}/soc/stm32/common/dwmac")
+set(raw_dwmac "${NEXUS_SOURCE_DIR}/io/private/dwmac")
 nexus_google_test(nexus_stm32f107_raw_mac_test
     SOURCES "${raw_model}/ethernet_mac_test.cpp" "${raw_dwmac}/eth_mac.c"
     LIBRARIES Nexus::IOEthernet Nexus::Arch

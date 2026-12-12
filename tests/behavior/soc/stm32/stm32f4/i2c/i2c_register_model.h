@@ -22,6 +22,9 @@ void nx_i2c_model_address_cleared(void* port);
 #ifdef __cplusplus
 }
 #endif
+/* Apply SR1 write-zero-to-clear behavior to the host register image. */
+#define NX_STM32_I2C_CLEAR_ERRORS(port, errors)                                \
+    ((port)->registers->SR1 &= ~(uint32_t)(errors))
 #define NX_STM32_IO_POLL(kind, port)         nx_i2c_model_poll(port)
 #define NX_STM32_I2C_WRITE_DATA(port, value) nx_i2c_model_write(port, value)
 #define NX_STM32_I2C_READ_DATA(port)         nx_i2c_model_read(port)

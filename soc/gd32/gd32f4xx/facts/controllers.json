@@ -1,0 +1,1710 @@
+{
+  "schema_version": 1,
+  "controller_groups": {
+    "common-gpio": {
+      "controllers": {
+        "GPIOA": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PA0",
+            "PA1",
+            "PA2",
+            "PA3",
+            "PA4",
+            "PA5",
+            "PA6",
+            "PA7",
+            "PA8",
+            "PA9",
+            "PA10",
+            "PA11",
+            "PA12",
+            "PA13",
+            "PA14",
+            "PA15"
+          ]
+        },
+        "GPIOB": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PB0",
+            "PB1",
+            "PB2",
+            "PB3",
+            "PB4",
+            "PB5",
+            "PB6",
+            "PB7",
+            "PB8",
+            "PB9",
+            "PB10",
+            "PB11",
+            "PB12",
+            "PB13",
+            "PB14",
+            "PB15"
+          ]
+        },
+        "GPIOC": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PC0",
+            "PC1",
+            "PC2",
+            "PC3",
+            "PC4",
+            "PC5",
+            "PC6",
+            "PC7",
+            "PC8",
+            "PC9",
+            "PC10",
+            "PC11",
+            "PC12",
+            "PC13",
+            "PC14",
+            "PC15"
+          ]
+        },
+        "GPIOD": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PD0",
+            "PD1",
+            "PD2",
+            "PD3",
+            "PD4",
+            "PD5",
+            "PD6",
+            "PD7",
+            "PD8",
+            "PD9",
+            "PD10",
+            "PD11",
+            "PD12",
+            "PD13",
+            "PD14",
+            "PD15"
+          ]
+        },
+        "GPIOE": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PE0",
+            "PE1",
+            "PE2",
+            "PE3",
+            "PE4",
+            "PE5",
+            "PE6",
+            "PE7",
+            "PE8",
+            "PE9",
+            "PE10",
+            "PE11",
+            "PE12",
+            "PE13",
+            "PE14",
+            "PE15"
+          ]
+        },
+        "GPIOF": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PF0",
+            "PF1",
+            "PF2",
+            "PF3",
+            "PF4",
+            "PF5",
+            "PF6",
+            "PF7",
+            "PF8",
+            "PF9",
+            "PF10",
+            "PF11",
+            "PF12",
+            "PF13",
+            "PF14",
+            "PF15"
+          ]
+        },
+        "GPIOG": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PG0",
+            "PG1",
+            "PG2",
+            "PG3",
+            "PG4",
+            "PG5",
+            "PG6",
+            "PG7",
+            "PG8",
+            "PG9",
+            "PG10",
+            "PG11",
+            "PG12",
+            "PG13",
+            "PG14",
+            "PG15"
+          ]
+        },
+        "GPIOH": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PH0",
+            "PH1",
+            "PH2",
+            "PH3",
+            "PH4",
+            "PH5",
+            "PH6",
+            "PH7",
+            "PH8",
+            "PH9",
+            "PH10",
+            "PH11",
+            "PH12",
+            "PH13",
+            "PH14",
+            "PH15"
+          ]
+        },
+        "EXTI0": {
+          "kind": "exti",
+          "irq": [
+            "EXTI0_IRQn"
+          ],
+          "irq_numbers": [
+            6
+          ],
+          "pins": [
+            "PA0",
+            "PB0",
+            "PC0",
+            "PD0",
+            "PE0",
+            "PF0",
+            "PG0",
+            "PH0",
+            "PI0"
+          ],
+          "resources": [
+            "exti:line:0"
+          ]
+        },
+        "EXTI1": {
+          "kind": "exti",
+          "irq": [
+            "EXTI1_IRQn"
+          ],
+          "irq_numbers": [
+            7
+          ],
+          "pins": [
+            "PA1",
+            "PB1",
+            "PC1",
+            "PD1",
+            "PE1",
+            "PF1",
+            "PG1",
+            "PH1",
+            "PI1"
+          ],
+          "resources": [
+            "exti:line:1"
+          ]
+        },
+        "EXTI2": {
+          "kind": "exti",
+          "irq": [
+            "EXTI2_IRQn"
+          ],
+          "irq_numbers": [
+            8
+          ],
+          "pins": [
+            "PA2",
+            "PB2",
+            "PC2",
+            "PD2",
+            "PE2",
+            "PF2",
+            "PG2",
+            "PH2",
+            "PI2"
+          ],
+          "resources": [
+            "exti:line:2"
+          ]
+        },
+        "EXTI3": {
+          "kind": "exti",
+          "irq": [
+            "EXTI3_IRQn"
+          ],
+          "irq_numbers": [
+            9
+          ],
+          "pins": [
+            "PA3",
+            "PB3",
+            "PC3",
+            "PD3",
+            "PE3",
+            "PF3",
+            "PG3",
+            "PH3",
+            "PI3"
+          ],
+          "resources": [
+            "exti:line:3"
+          ]
+        },
+        "EXTI4": {
+          "kind": "exti",
+          "irq": [
+            "EXTI4_IRQn"
+          ],
+          "irq_numbers": [
+            10
+          ],
+          "pins": [
+            "PA4",
+            "PB4",
+            "PC4",
+            "PD4",
+            "PE4",
+            "PF4",
+            "PG4",
+            "PH4",
+            "PI4"
+          ],
+          "resources": [
+            "exti:line:4"
+          ]
+        },
+        "EXTI5": {
+          "kind": "exti",
+          "irq": [
+            "EXTI5_9_IRQn"
+          ],
+          "irq_numbers": [
+            23
+          ],
+          "pins": [
+            "PA5",
+            "PB5",
+            "PC5",
+            "PD5",
+            "PE5",
+            "PF5",
+            "PG5",
+            "PH5",
+            "PI5"
+          ],
+          "resources": [
+            "exti:line:5"
+          ]
+        },
+        "EXTI6": {
+          "kind": "exti",
+          "irq": [
+            "EXTI5_9_IRQn"
+          ],
+          "irq_numbers": [
+            23
+          ],
+          "pins": [
+            "PA6",
+            "PB6",
+            "PC6",
+            "PD6",
+            "PE6",
+            "PF6",
+            "PG6",
+            "PH6",
+            "PI6"
+          ],
+          "resources": [
+            "exti:line:6"
+          ]
+        },
+        "EXTI7": {
+          "kind": "exti",
+          "irq": [
+            "EXTI5_9_IRQn"
+          ],
+          "irq_numbers": [
+            23
+          ],
+          "pins": [
+            "PA7",
+            "PB7",
+            "PC7",
+            "PD7",
+            "PE7",
+            "PF7",
+            "PG7",
+            "PH7",
+            "PI7"
+          ],
+          "resources": [
+            "exti:line:7"
+          ]
+        },
+        "EXTI8": {
+          "kind": "exti",
+          "irq": [
+            "EXTI5_9_IRQn"
+          ],
+          "irq_numbers": [
+            23
+          ],
+          "pins": [
+            "PA8",
+            "PB8",
+            "PC8",
+            "PD8",
+            "PE8",
+            "PF8",
+            "PG8",
+            "PH8",
+            "PI8"
+          ],
+          "resources": [
+            "exti:line:8"
+          ]
+        },
+        "EXTI9": {
+          "kind": "exti",
+          "irq": [
+            "EXTI5_9_IRQn"
+          ],
+          "irq_numbers": [
+            23
+          ],
+          "pins": [
+            "PA9",
+            "PB9",
+            "PC9",
+            "PD9",
+            "PE9",
+            "PF9",
+            "PG9",
+            "PH9",
+            "PI9"
+          ],
+          "resources": [
+            "exti:line:9"
+          ]
+        },
+        "EXTI10": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA10",
+            "PB10",
+            "PC10",
+            "PD10",
+            "PE10",
+            "PF10",
+            "PG10",
+            "PH10",
+            "PI10"
+          ],
+          "resources": [
+            "exti:line:10"
+          ]
+        },
+        "EXTI11": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA11",
+            "PB11",
+            "PC11",
+            "PD11",
+            "PE11",
+            "PF11",
+            "PG11",
+            "PH11",
+            "PI11"
+          ],
+          "resources": [
+            "exti:line:11"
+          ]
+        },
+        "EXTI12": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA12",
+            "PB12",
+            "PC12",
+            "PD12",
+            "PE12",
+            "PF12",
+            "PG12",
+            "PH12"
+          ],
+          "resources": [
+            "exti:line:12"
+          ]
+        },
+        "EXTI13": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA13",
+            "PB13",
+            "PC13",
+            "PD13",
+            "PE13",
+            "PF13",
+            "PG13",
+            "PH13"
+          ],
+          "resources": [
+            "exti:line:13"
+          ]
+        },
+        "EXTI14": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA14",
+            "PB14",
+            "PC14",
+            "PD14",
+            "PE14",
+            "PF14",
+            "PG14",
+            "PH14"
+          ],
+          "resources": [
+            "exti:line:14"
+          ]
+        },
+        "EXTI15": {
+          "kind": "exti",
+          "irq": [
+            "EXTI10_15_IRQn"
+          ],
+          "irq_numbers": [
+            40
+          ],
+          "pins": [
+            "PA15",
+            "PB15",
+            "PC15",
+            "PD15",
+            "PE15",
+            "PF15",
+            "PG15",
+            "PH15"
+          ],
+          "resources": [
+            "exti:line:15"
+          ]
+        }
+      },
+      "modes": {
+        "GPIOA": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOB": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOC": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOD": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOE": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOF": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOG": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "GPIOH": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        },
+        "EXTI0": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI1": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI2": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI3": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI4": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI5": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI6": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI7": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI8": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI9": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI10": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI11": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI12": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI13": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI14": {
+          "modes": [
+            "edge-event"
+          ]
+        },
+        "EXTI15": {
+          "modes": [
+            "edge-event"
+          ]
+        }
+      }
+    },
+    "f470-console": {
+      "controllers": {
+        "USART0": {
+          "kind": "uart",
+          "irq": [
+            "USART0"
+          ],
+          "irq_numbers": [
+            37
+          ],
+          "pins": [
+            "PA9",
+            "PA10"
+          ],
+          "clock_hz": 16000000
+        },
+        "SPI0": {
+          "kind": "spi",
+          "irq": [],
+          "pins": [
+            "PA5",
+            "PA6",
+            "PA7"
+          ],
+          "max_hz": 8000000,
+          "clock_hz": 16000000,
+          "clock_domain": "apb2"
+        },
+        "I2C0": {
+          "kind": "i2c",
+          "irq": [
+            "I2C0_EV_IRQn",
+            "I2C0_ER_IRQn"
+          ],
+          "pins": [
+            "PB6",
+            "PB7",
+            "PB5"
+          ],
+          "max_hz": 100000,
+          "clock_hz": 16000000,
+          "clock_domain": "apb1"
+        },
+        "SPI1": {
+          "kind": "spi",
+          "irq": [],
+          "pins": [
+            "PB13",
+            "PB14",
+            "PB15"
+          ],
+          "max_hz": 8000000,
+          "clock_hz": 16000000,
+          "clock_domain": "apb1"
+        }
+      },
+      "modes": {
+        "USART0": {
+          "modes": [
+            "irq-byte-event",
+            "dma-tx",
+            "irq-wire",
+            "rx-dma-idle"
+          ]
+        },
+        "SPI0": {
+          "modes": [
+            "short-poll",
+            "dma"
+          ]
+        },
+        "I2C0": {
+          "modes": [
+            "poll-messages",
+            "smbus-host-poll"
+          ],
+          "interfaces": {
+            "i2c_target": [
+              "target-rx-irq",
+              "target-tx-irq"
+            ]
+          }
+        },
+        "SPI1": {
+          "modes": [
+            "short-poll"
+          ]
+        }
+      }
+    },
+    "crc-fixed-polynomial": {
+      "controllers": {
+        "CRC": {
+          "kind": "crc",
+          "irq": [],
+          "pins": []
+        }
+      },
+      "modes": {
+        "CRC": {
+          "modes": [
+            "crc32-words"
+          ]
+        }
+      }
+    },
+    "f470-retained-calendar": {
+      "controllers": {
+        "RTC": {
+          "kind": "rtc",
+          "irq": [],
+          "pins": []
+        }
+      },
+      "modes": {
+        "RTC": {
+          "modes": [
+            "adopt-retained",
+            "retained-calendar-alarm",
+            "retained-calendar-smooth"
+          ]
+        }
+      }
+    },
+    "f470-watchdog": {
+      "controllers": {
+        "FWDGT": {
+          "kind": "watchdog",
+          "irq": [],
+          "pins": []
+        },
+        "WWDGT": {
+          "kind": "watchdog",
+          "irq": [
+            "WWDGT"
+          ],
+          "irq_numbers": [
+            0
+          ],
+          "pins": []
+        }
+      },
+      "modes": {
+        "FWDGT": {
+          "modes": [
+            "independent"
+          ]
+        },
+        "WWDGT": {
+          "modes": [
+            "window",
+            "window-early-warning"
+          ]
+        }
+      }
+    },
+    "classic-can": {
+      "controllers": {
+        "CAN0": {
+          "kind": "can",
+          "irq": [
+            "CAN0_TX_IRQn",
+            "CAN0_RX0_IRQn",
+            "CAN0_RX1_IRQn",
+            "CAN0_EWMC_IRQn"
+          ],
+          "irq_numbers": [
+            19,
+            20,
+            21,
+            22
+          ],
+          "irq_sources": {
+            "tx": "CAN0_TX_IRQn",
+            "rx0": "CAN0_RX0_IRQn",
+            "rx1": "CAN0_RX1_IRQn",
+            "error": "CAN0_EWMC_IRQn"
+          },
+          "pins": [],
+          "clock_domain": "apb1"
+        },
+        "CAN1": {
+          "kind": "can",
+          "irq": [
+            "CAN1_TX_IRQn",
+            "CAN1_RX0_IRQn",
+            "CAN1_RX1_IRQn",
+            "CAN1_EWMC_IRQn"
+          ],
+          "irq_numbers": [
+            63,
+            64,
+            65,
+            66
+          ],
+          "irq_sources": {
+            "tx": "CAN1_TX_IRQn",
+            "rx0": "CAN1_RX0_IRQn",
+            "rx1": "CAN1_RX1_IRQn",
+            "error": "CAN1_EWMC_IRQn"
+          },
+          "pins": [],
+          "clock_domain": "apb1"
+        }
+      },
+      "modes": {
+        "CAN0": {
+          "modes": [
+            "classic-irq"
+          ]
+        },
+        "CAN1": {
+          "modes": [
+            "classic-irq"
+          ]
+        }
+      }
+    },
+    "timer2-pwm": {
+      "controllers": {
+        "TIMER2": {
+          "kind": "pwm",
+          "irq": [],
+          "pins": [
+            "PA6"
+          ],
+          "clock_hz": 16000000,
+          "clock_domain": "apb1_timer"
+        }
+      },
+      "modes": {
+        "TIMER2": {
+          "modes": [
+            "fixed-pwm"
+          ]
+        }
+      }
+    },
+    "f470-adc": {
+      "controllers": {
+        "ADC0": {
+          "kind": "adc",
+          "irq": [],
+          "pins": [
+            "PC0"
+          ],
+          "clock_domain": "apb2"
+        }
+      },
+      "modes": {
+        "ADC0": {
+          "modes": [
+            "single-shot",
+            "trigger-dma"
+          ]
+        }
+      }
+    },
+    "programmable-current-reference": {
+      "controllers": {
+        "IREF": {
+          "kind": "current_ref",
+          "irq": [],
+          "pins": [
+            "PB0"
+          ]
+        }
+      },
+      "modes": {
+        "IREF": {
+          "modes": [
+            "microamp-step",
+            "eight-microamp-step"
+          ]
+        }
+      }
+    },
+    "direct-dac": {
+      "controllers": {
+        "DAC0": {
+          "kind": "dac",
+          "irq": [],
+          "pins": [
+            "PA4",
+            "PA5"
+          ]
+        }
+      },
+      "modes": {
+        "DAC0": {
+          "modes": [
+            "direct",
+            "triggered"
+          ]
+        }
+      }
+    },
+    "f470-rmii": {
+      "controllers": {
+        "ENET": {
+          "kind": "eth",
+          "irq": [
+            "ENET_IRQn"
+          ],
+          "irq_numbers": {
+            "ENET_IRQn": 61
+          },
+          "clock_hz": 240000000,
+          "clock_domain": "core",
+          "pins": [
+            "PC1",
+            "PA2",
+            "PA1",
+            "PA7",
+            "PC4",
+            "PC5",
+            "PG11",
+            "PG13",
+            "PG14"
+          ],
+          "resources": [
+            "peripheral:ENET",
+            "clock:ENET_AHB1",
+            "irq:ENET_IRQn"
+          ]
+        }
+      },
+      "modes": {
+        "ENET": {
+          "modes": [
+            "raw-rmii",
+            "raw-rmii-msc",
+            "raw-rmii-wum"
+          ],
+          "interfaces": {
+            "eth_frames": [
+              "rmii-vlan-sg-ptp"
+            ]
+          }
+        }
+      }
+    },
+    "f470-usbfs": {
+      "controllers": {
+        "USBFS": {
+          "kind": "usb_device",
+          "irq": [
+            "USBFS_IRQn"
+          ],
+          "irq_numbers": [
+            67
+          ],
+          "pins": [
+            "PA11",
+            "PA12"
+          ],
+          "clock_hz": 48000000,
+          "fifo_words": 320,
+          "endpoint_numbers": 4,
+          "resources": [
+            "clock:USBFS48"
+          ],
+          "channel_count": 8
+        },
+        "USBHS": {
+          "kind": "usb_device",
+          "irq": [
+            "USBHS_IRQn"
+          ],
+          "irq_numbers": [
+            77
+          ],
+          "pins": [
+            "PB14",
+            "PB15",
+            "PA5",
+            "PA3",
+            "PB0",
+            "PB1",
+            "PB10",
+            "PB11",
+            "PB12",
+            "PB13",
+            "PB5",
+            "PC0",
+            "PC2",
+            "PC3"
+          ],
+          "clock_hz": 48000000,
+          "fifo_words": 1280,
+          "endpoint_numbers": 6,
+          "resources": [
+            "clock:USBHS"
+          ],
+          "channel_count": 12
+        }
+      },
+      "modes": {
+        "USBFS": {
+          "modes": [
+            "device-fs"
+          ],
+          "interfaces": {
+            "usb_host": [
+              "host-fs"
+            ]
+          }
+        },
+        "USBHS": {
+          "modes": [
+            "device-hs-fs",
+            "device-hs-ulpi"
+          ],
+          "interfaces": {
+            "usb_host": [
+              "host-hs-fs",
+              "host-hs-ulpi"
+            ]
+          }
+        }
+      }
+    },
+    "f470-sd-readonly": {
+      "controllers": {
+        "SDIO": {
+          "kind": "block",
+          "irq": [
+            "SDIO_IRQn"
+          ],
+          "irq_numbers": [
+            49
+          ],
+          "pins": [
+            "PC8",
+            "PC9",
+            "PC10",
+            "PC11",
+            "PC12",
+            "PD2"
+          ]
+        }
+      },
+      "modes": {
+        "SDIO": {
+          "modes": [
+            "sdio-mmc-poll",
+            "sdio-poll",
+            "sdio-cmd52-poll",
+            "sdio-cmd53-read-poll",
+            "sdio-cmd53-write-poll",
+            "sdio-poll-write",
+            "sdio-poll-4bit",
+            "sdio-poll-4bit-write",
+            "sdio-rx-dma-poll",
+            "sdio-tx-dma-poll"
+          ]
+        }
+      }
+    },
+    "async-sram-exmc": {
+      "controllers": {
+        "EXMC": {
+          "kind": "external_bus",
+          "irq": [],
+          "pins": [
+            "PF0",
+            "PF1",
+            "PF2",
+            "PF3",
+            "PF4",
+            "PF5",
+            "PF12",
+            "PF13",
+            "PF14",
+            "PF15",
+            "PG0",
+            "PG1",
+            "PG2",
+            "PG3",
+            "PG4",
+            "PG5",
+            "PD11",
+            "PD12",
+            "PD13",
+            "PD14",
+            "PD15",
+            "PD0",
+            "PD1",
+            "PE7",
+            "PE8",
+            "PE9",
+            "PE10",
+            "PE11",
+            "PE12",
+            "PE13",
+            "PE14",
+            "PE15",
+            "PD8",
+            "PD9",
+            "PD10",
+            "PD4",
+            "PD5",
+            "PE0",
+            "PE1",
+            "PG10"
+          ]
+        }
+      },
+      "modes": {
+        "EXMC": {
+          "modes": [
+            "async16"
+          ],
+          "interfaces": {
+            "memory_window": [
+              "cpu-window"
+            ]
+          }
+        }
+      }
+    },
+    "gpio-bank-i": {
+      "controllers": {
+        "GPIOI": {
+          "kind": "gpio",
+          "irq": [],
+          "pins": [
+            "PI0",
+            "PI1",
+            "PI2",
+            "PI3",
+            "PI4",
+            "PI5",
+            "PI6",
+            "PI7",
+            "PI8",
+            "PI9",
+            "PI10",
+            "PI11"
+          ]
+        }
+      },
+      "modes": {
+        "GPIOI": {
+          "modes": [
+            "input",
+            "output"
+          ]
+        }
+      }
+    },
+    "timer0-complementary": {
+      "controllers": {
+        "TIMER0": {
+          "kind": "advanced_pwm",
+          "irq": [
+            "TIMER0_BRK_TIMER8_IRQn"
+          ],
+          "irq_numbers": [
+            24
+          ],
+          "pins": [
+            "PA8",
+            "PA7",
+            "PA6",
+            "PE9",
+            "PE8",
+            "PE11",
+            "PE10",
+            "PE13",
+            "PE12",
+            "PE15"
+          ],
+          "clock_hz": 16000000,
+          "clock_domain": "apb2_timer",
+          "resources": [
+            "timer:TIMER0"
+          ]
+        }
+      },
+      "modes": {
+        "TIMER0": {
+          "modes": [
+            "complementary-pwm"
+          ],
+          "interfaces": {
+            "pwm_group": [
+              "coherent-pwm"
+            ]
+          }
+        }
+      }
+    },
+    "main-flash": {
+      "controllers": {
+        "FMC": {
+          "kind": "flash",
+          "pins": [],
+          "irq": []
+        }
+      },
+      "modes": {
+        "FMC": {
+          "modes": [
+            "read-only",
+            "poll-word"
+          ]
+        }
+      }
+    },
+    "internal-trng": {
+      "controllers": {
+        "TRNG": {
+          "kind": "entropy",
+          "irq": [],
+          "pins": []
+        }
+      },
+      "modes": {
+        "TRNG": {
+          "modes": [
+            "rng-words"
+          ]
+        }
+      }
+    },
+    "timer3-pb6-capture": {
+      "controllers": {
+        "TIMER3": {
+          "kind": "timer_capture",
+          "pins": [
+            "PB6"
+          ],
+          "irq": [
+            "TIMER3_IRQn"
+          ],
+          "resources": [
+            "timer:TIMER3"
+          ],
+          "clock_hz": 16000000,
+          "clock_domain": "apb1_timer",
+          "irq_numbers": [
+            30
+          ]
+        }
+      },
+      "modes": {
+        "TIMER3": {
+          "modes": [
+            "edge-capture"
+          ]
+        }
+      }
+    },
+    "timer4-pa0-pa1-quadrature": {
+      "controllers": {
+        "TIMER4": {
+          "kind": "encoder",
+          "pins": [
+            "PA0",
+            "PA1"
+          ],
+          "irq": [],
+          "resources": [
+            "timer:TIMER4"
+          ],
+          "clock_hz": 16000000,
+          "clock_domain": "apb1_timer"
+        }
+      },
+      "modes": {
+        "TIMER4": {
+          "modes": [
+            "quadrature"
+          ]
+        }
+      }
+    },
+    "f470-sdram": {
+      "controllers": {
+        "EXMC_SDRAM": {
+          "kind": "external_bus",
+          "irq": [],
+          "pins": [
+            "PF0",
+            "PF1",
+            "PF2",
+            "PF3",
+            "PF4",
+            "PF5",
+            "PF12",
+            "PF13",
+            "PF14",
+            "PF15",
+            "PG0",
+            "PG1",
+            "PG2",
+            "PG4",
+            "PG5",
+            "PD14",
+            "PD15",
+            "PD0",
+            "PD1",
+            "PE7",
+            "PE8",
+            "PE9",
+            "PE10",
+            "PE11",
+            "PE12",
+            "PE13",
+            "PE14",
+            "PE15",
+            "PD8",
+            "PD9",
+            "PD10",
+            "PE0",
+            "PE1",
+            "PC0",
+            "PC2",
+            "PC3",
+            "PF11",
+            "PG8",
+            "PG15"
+          ]
+        }
+      },
+      "modes": {
+        "EXMC_SDRAM": {
+          "modes": [
+            "sdram-controller"
+          ],
+          "interfaces": {
+            "memory_window": [
+              "cpu-window",
+              "cpu-graphics-exclusive"
+            ]
+          }
+        }
+      }
+    },
+    "f470-ipa": {
+      "controllers": {
+        "IPA": {
+          "kind": "image",
+          "irq": [],
+          "pins": []
+        }
+      },
+      "modes": {
+        "IPA": {
+          "modes": [
+            "polled-fill-copy",
+            "polled-compose",
+            "polled-indexed-l8"
+          ]
+        }
+      }
+    },
+    "f470-dci": {
+      "controllers": {
+        "DCI": {
+          "kind": "capture",
+          "irq": [
+            "DCI_IRQn"
+          ],
+          "irq_numbers": [
+            78
+          ],
+          "pins": [
+            "PA6",
+            "PA4",
+            "PB7",
+            "PC6",
+            "PC7",
+            "PC8",
+            "PC9",
+            "PC11",
+            "PB6",
+            "PB8",
+            "PB9"
+          ]
+        }
+      },
+      "modes": {
+        "DCI": {
+          "modes": [
+            "snapshot-raw",
+            "snapshot-jpeg",
+            "frames-raw",
+            "frames-jpeg",
+            "raw-blocks",
+            "jpeg-blocks"
+          ]
+        }
+      }
+    },
+    "f470-tli": {
+      "controllers": {
+        "TLI": {
+          "kind": "display",
+          "irq": [
+            "TLI",
+            "TLI_ER"
+          ],
+          "pins": [
+            "PG7",
+            "PC6",
+            "PA4",
+            "PF10",
+            "PB0",
+            "PA11",
+            "PA12",
+            "PA8",
+            "PG6",
+            "PA6",
+            "PG10",
+            "PB10",
+            "PB11",
+            "PC7",
+            "PD3",
+            "PG11",
+            "PG12",
+            "PA3",
+            "PB8",
+            "PB9"
+          ]
+        }
+      },
+      "modes": {
+        "TLI": {
+          "modes": [
+            "rgb-scanout"
+          ]
+        }
+      }
+    },
+    "spi5-quad": {
+      "controllers": {
+        "SPI5": {
+          "kind": "spi",
+          "irq": [],
+          "pins": [
+            "PG13",
+            "PG14",
+            "PG12",
+            "PG10",
+            "PG11",
+            "PG8"
+          ],
+          "max_hz": 1000000,
+          "clock_hz": 16000000,
+          "clock_domain": "apb2"
+        }
+      },
+      "modes": {
+        "SPI5": {
+          "modes": [
+            "multiline-poll"
+          ]
+        }
+      }
+    },
+    "f470-nand": {
+      "controllers": {
+        "EXMC_NAND": {
+          "kind": "external_bus",
+          "irq": [],
+          "pins": [
+            "PD14",
+            "PD15",
+            "PD0",
+            "PD1",
+            "PE7",
+            "PE8",
+            "PE9",
+            "PE10",
+            "PD11",
+            "PD12",
+            "PD7",
+            "PD4",
+            "PD5",
+            "PG6"
+          ]
+        }
+      },
+      "modes": {
+        "EXMC_NAND": {
+          "modes": [
+            "external-memory"
+          ],
+          "interfaces": {
+            "nand": [
+              "raw-read-page"
+            ]
+          }
+        }
+      }
+    },
+    "f470-sqpi": {
+      "controllers": {
+        "EXMC_SQPI": {
+          "kind": "external_bus",
+          "irq": [],
+          "pins": [
+            "PD3",
+            "PD7",
+            "PD14",
+            "PD15",
+            "PD0",
+            "PD1"
+          ]
+        }
+      },
+      "modes": {
+        "EXMC_SQPI": {
+          "modes": [
+            "sqpi-psram"
+          ],
+          "interfaces": {
+            "memory_window": [
+              "cpu-window"
+            ]
+          }
+        }
+      }
+    },
+    "f470-pccard": {
+      "controllers": {
+        "EXMC_PCCARD": {
+          "kind": "block",
+          "irq": [],
+          "pins": [
+            "PF0",
+            "PF1",
+            "PF2",
+            "PF3",
+            "PF4",
+            "PF5",
+            "PF12",
+            "PF13",
+            "PF14",
+            "PF15",
+            "PG0",
+            "PD14",
+            "PD15",
+            "PD0",
+            "PD1",
+            "PE7",
+            "PE8",
+            "PE9",
+            "PE10",
+            "PE11",
+            "PE12",
+            "PE13",
+            "PE14",
+            "PE15",
+            "PD8",
+            "PD9",
+            "PD10",
+            "PG10",
+            "PG11",
+            "PD4",
+            "PD5",
+            "PD6",
+            "PF6",
+            "PF7",
+            "PF8",
+            "PF9",
+            "PF10"
+          ]
+        }
+      },
+      "modes": {
+        "EXMC_PCCARD": {
+          "modes": [
+            "cf-pio-read"
+          ]
+        }
+      }
+    },
+    "f470-lcd8080": {
+      "controllers": {
+        "EXMC_LCD": {
+          "kind": "external_bus",
+          "irq": [],
+          "pins": [
+            "PD14",
+            "PD15",
+            "PD0",
+            "PD1",
+            "PE7",
+            "PE8",
+            "PE9",
+            "PE10",
+            "PE11",
+            "PE12",
+            "PE13",
+            "PE14",
+            "PE15",
+            "PD8",
+            "PD9",
+            "PD10",
+            "PD4",
+            "PD5",
+            "PG10",
+            "PD11"
+          ]
+        }
+      },
+      "modes": {
+        "EXMC_LCD": {
+          "modes": [
+            "async16"
+          ],
+          "interfaces": {
+            "parallel16": [
+              "8080-16"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "can_domain": {
+    "primary": "CAN0",
+    "controllers": [
+      "CAN0",
+      "CAN1"
+    ],
+    "filter_banks": 28,
+    "exclusive_owner": true
+  }
+}

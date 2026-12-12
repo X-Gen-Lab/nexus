@@ -61,6 +61,19 @@ typedef enum {
     NX_SMBUS_PEC_ERROR
 } nx_smbus_pec_state_t;
 
+/** \brief Execute one PEC packet through the binding's blocking transaction.
+ * Supply the same caller-owned payload/tail storage as nx_smbus_prepare.
+ * The single unmasked task owns the binding until return. Transport failures
+ * leave received bytes untrusted and integrity NOT_CHECKED. A complete bad
+ * PEC returns IO and PEC_ERROR. A verified read returns SUCCESS and PEC_VALID.
+ * A write returns its transport outcome with NOT_CHECKED. Binding, opaque
+ * provider metadata, output and all wire buffers must remain disjoint.
+ */
+nx_result_t nx_smbus_transaction(const nx_smbus_binding_t* binding,
+                                 nx_smbus_tx_t tx, nx_smbus_rx_t rx,
+                                 nx_time_us_t deadline,
+                                 nx_smbus_pec_state_t* integrity);
+
 typedef struct nx_smbus nx_smbus_t;
 
 /** \brief One finite packet, borrowed through acquire-observed SETTLED.

@@ -6,8 +6,10 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
+import math
 import os
 from pathlib import Path
+import re
 import secrets
 import selectors
 import signal
@@ -18,14 +20,15 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.evidence.common import (
-    EvidenceError, atomic_json, fields, file_identity, load_json,
+    EvidenceError, atomic_json, fields, file_identity, load_json, regular_file,
     verify_file_identity,
 )
 from tools.evidence.identity import canonical_digest
-from tools.hil.admit import admit, require
+from tools.hil import smoke
+from tools.hil.measure import _freshness
+from tools.hil.admit import PROBE_OPERATIONS, admit, operation_names, require
 
 
-OPERATIONS = ("identify", "flash", "verify_flash", "reset", "serial", "cleanup")
 PLACEHOLDERS = {"{record}", "{session}", "{admission}", "{elf}", "{output}"}
 LOCK_FAILURE = "station lock ownership changed; stop equipment actions"
 
@@ -57,26 +60,42 @@ def _reviewed(recipe_path: Path, admission_path: Path) -> tuple[dict, dict]:
             "acquisition recipe is not bound to admission")
     # Reuse the single protocol validator before any station adapter can run.
     from tools.hil.workloads import admitted_workload
-    admitted_workload(recipe["workload"], admission)
+    workload = admitted_workload(recipe["workload"], admission)
+    if "image" in admission:
+        require(any(case["id"] == "station_binding" and
+                    case["limits"]["identity_mismatches"]["maximum"] == 0
+                    for case in workload["cases"]),
+                "image smoke requires station binding with zero mismatches")
     lock = recipe["station_lock"]
     require(isinstance(lock, str) and Path(lock).is_absolute(),
             "absolute station-owned exclusive lock required")
     _path(Path(lock))
     steps = recipe["operations"]
     require(isinstance(steps, list) and
-            [step.get("name") for step in steps] == list(OPERATIONS),
+            [step.get("name") for step in steps] == operation_names(admission),
             "complete ordered acquisition operations required")
     station = load_json(paths[0])
+
+    # The same executable and scripts commonly occur in every adapter. Each
+    # pre/post operation review re-reads the full set of distinct identities.
+    checked = {}
+
+    def reviewed_file(identity):
+        key = canonical_digest(identity)
+        if key not in checked:
+            checked[key] = verify_file_identity(identity)
+        return checked[key]
+
     for step in steps:
         fields(step, {"name", "tool", "inputs", "arguments", "timeout_s",
                       "maximum_output_bytes"})
-        tool = verify_file_identity(step["tool"])
+        tool = reviewed_file(step["tool"])
         require(os.access(tool, os.X_OK), "adapter tool is not executable")
         require(isinstance(step["inputs"], list) and
                 0 < len(step["inputs"]) <= 64,
                 "adapter input closure must be explicit and bounded")
         for identity in step["inputs"]:
-            verify_file_identity(identity)
+            reviewed_file(identity)
         arguments = step["arguments"]
         require(isinstance(arguments, list) and 0 < len(arguments) <= 128 and
                 all(isinstance(arg, str) and 0 < len(arg) <= 4096 and
@@ -90,7 +109,7 @@ def _reviewed(recipe_path: Path, admission_path: Path) -> tuple[dict, dict]:
         require(type(step["maximum_output_bytes"]) is int and
                 1 <= step["maximum_output_bytes"] <= 16 * 1024 * 1024,
                 "bounded adapter output required")
-        if step["name"] in OPERATIONS[:4]:
+        if step["name"] in PROBE_OPERATIONS:
             identities = [step["tool"], *step["inputs"]]
             require(station["probe"]["tool"] in identities,
                     "probe operation must bind the admitted tool bytes")
@@ -220,25 +239,90 @@ def _command(step: dict, substitutions: dict, output: Path) -> dict:
 
 
 def _observation(path: Path, step: dict, token: str, admission: dict) -> dict:
-    value = load_json(path)
-    fields(value, {"schema_version", "kind", "operation", "session",
-                   "observations"})
-    require(type(value["schema_version"]) is int and
-            value["schema_version"] == 1
-            and value["kind"] == "hil_adapter_observation" and
-            value["operation"] == step["name"] and value["session"] == token,
-            "adapter observation is stale or not bound to this operation")
-    facts = value["observations"]
-    require(isinstance(facts, dict) and bool(facts),
-            "nonempty raw instrument observations required")
-    if step["name"] == "identify":
-        station = load_json(verify_file_identity(admission["station"]))
-        for name in ("part", "chip_uid"):
-            require(facts.get(name) == admission[name],
-                    "observed target identity mismatch: " + name)
-        require(facts.get("probe_serial") == station["probe"]["serial"],
-                "observed probe serial mismatch")
+    smoke.observation(path, step["name"], token, admission)
     return file_identity(path)
+
+
+def replay_capture(identity, admission, now, maximum_age_s=86400):
+    """Rebuild the exact recipe and inspect command streams without execution."""
+    capture = load_json(verify_file_identity(identity))
+    require(type(capture.get("schema_version")) is int and capture["schema_version"] == 1 and
+            capture.get("kind") == "hil_acquisition_capture" and
+            capture.get("status") == "captured" and
+            capture.get("physical_status") == "executed_unqualified" and
+            capture.get("admission_sha256") == canonical_digest(admission),
+            "actual successful bounded acquisition capture required")
+    recipe_path = verify_file_identity(capture["recipe"])
+    admission_path = verify_file_identity(capture["admission"])
+    plan = acquisition_plan(recipe_path, admission_path)
+    require(plan["admission_sha256"] == canonical_digest(admission) and
+            capture.get("workload") == plan["workload"],
+            "capture recipe/admission identity mismatch")
+    require(capture.get("station_quarantined") is False and
+            not any(key in capture for key in ("failure", "cleanup_failure", "cancelled")),
+            "failed acquisition or station quarantined")
+    session = capture.get("session")
+    require(isinstance(session, str) and re.fullmatch(r"[0-9a-f]{32}", session),
+            "fresh capture session required")
+    operations = capture.get("operations")
+    require(isinstance(operations, list) and
+            [step.get("name") for step in operations] == operation_names(admission),
+            "complete acquisition operation sequence required")
+    _freshness(capture, maximum_age_s, now)
+    output = Path(identity["path"]).parent
+
+    def instant(value):
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+    previous_finish = instant(capture["started_utc"])
+    for step, reviewed in zip(operations, plan["operations"]):
+        record_path = output / (step["name"] + ".observation.json")
+        substitutions = {"{record}": str(record_path), "{session}": session,
+                         "{admission}": str(admission_path),
+                         "{elf}": str(verify_file_identity(admission["elf"])),
+                         "{output}": str(output)}
+        argv = [str(verify_file_identity(reviewed["tool"]))]
+        argv.extend(substitutions.get(arg, arg) for arg in reviewed["arguments"])
+        require(step.get("argv") == argv, "executed argv differs from reviewed recipe")
+        _freshness(step, maximum_age_s, now)
+        require(instant(capture["started_utc"]) <= instant(step["started_utc"]) <=
+                instant(step["finished_utc"]) <= instant(capture["finished_utc"]),
+                "operation time leaves capture interval")
+        require(previous_finish <= instant(step["started_utc"]),
+                "acquisition operations overlap or reorder")
+        previous_finish = instant(step["finished_utc"])
+        require(type(step.get("elapsed_s")) in (int, float) and
+                math.isfinite(step["elapsed_s"]) and
+                0 <= step["elapsed_s"] <= reviewed["timeout_s"] + 5,
+                "operation exceeds reviewed timeout and cleanup allowance")
+        require(step.get("status") == "captured" and
+                type(step.get("exit_code")) is int and step["exit_code"] == 0 and
+                step.get("process_started") is True and "failure" not in step and
+                not any(step.get(key) for key in
+                        ("timed_out", "output_exceeded", "residual_processes", "cancelled")),
+                "failed/skipped/unstarted acquisition operation")
+        captured_bytes = 0
+        for stream in ("stdout", "stderr"):
+            stream_identity = step[stream]
+            fields(stream_identity, {"path", "sha256", "size"})
+            path = regular_file(stream_identity["path"], nonempty=False)
+            require(path == output / (step["name"] + "." + stream + ".bin") and
+                    type(stream_identity["size"]) is int and
+                    0 <= stream_identity["size"] <= reviewed["maximum_output_bytes"] and
+                    path.stat().st_size == stream_identity["size"],
+                    "raw stream exceeds reviewed output bound")
+            captured_bytes += stream_identity["size"]
+            data = path.read_bytes()
+            require(len(data) == stream_identity["size"] and
+                    hashlib.sha256(data).hexdigest() == stream_identity["sha256"],
+                    "acquisition raw stream changed")
+        require(captured_bytes <= reviewed["maximum_output_bytes"],
+                "combined raw streams exceed reviewed output bound")
+        observed_path = verify_file_identity(step["observation"])
+        require(observed_path == record_path, "observation leaves its capture operation")
+        require(_observation(observed_path, reviewed, session, admission) == step["observation"],
+                "observation identity changed")
+    return capture, plan
 
 
 def _owns_station(lock: Path, token: str) -> bool:

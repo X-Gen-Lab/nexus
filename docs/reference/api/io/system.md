@@ -22,6 +22,8 @@ authorize full entropy credit for a cryptographic library. See the selected
 Platform lifecycle and clock prerequisites. Other retained SDKs do not grant an
 entropy provider.
 
+Pass `nx_chip_silicon_source` to `nx_silicon_preflight` in privileged thread context to compare the observed device group and Flash capacity against a product policy. GD32F403 and GD32F4xx expose a 32-bit debug identity without a documented revision field. A policy requiring a known revision returns `NX_SILICON_REVISION_NOT_OBSERVED`. The package and board revision come from separate records.
+
 ## Sign an existing digest without exporting the key
 
 `Nexus::IOP256Signer` exposes an existing selected signing-key face. The caller
@@ -47,6 +49,12 @@ device/slot; its existence does not establish an opaque-key TLS integration.
 :project: nexus
 ```
 
+### chip_silicon.h
+
+```{doxygenfile} io/include/nexus/io/chip_silicon.h
+:project: nexus
+```
+
 ### cipher.h
 
 ```{doxygenfile} io/include/nexus/io/cipher.h
@@ -56,6 +64,12 @@ device/slot; its existence does not establish an opaque-key TLS integration.
 ### crc.h
 
 ```{doxygenfile} io/include/nexus/io/crc.h
+:project: nexus
+```
+
+### current_ref.h
+
+```{doxygenfile} io/include/nexus/io/current_ref.h
 :project: nexus
 ```
 

@@ -142,7 +142,7 @@ class PowerRtcIntegration : public testing::Test {
             EXPECT_EQ(NX_SUCCESS,
                       nx_rtc_port_standby_restore(&rtc_port, &standby));
         }
-        if (platform.suspend_phase == NX_PLATFORM_SUSPENDED) {
+        if (platform.stage == NX_PLATFORM_SUSPENDED) {
             EXPECT_EQ(NX_SUCCESS,
                       nx_platform_lifecycle_resume(&plan, &platform, nullptr)
                           .primary);

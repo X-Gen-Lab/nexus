@@ -1,7 +1,6 @@
 """Providers explicitly own private storage and failed-init cleanup contracts."""
 from tools.configure.tests.native_fixture import native_fixture
 from dataclasses import FrozenInstanceError, replace
-from types import SimpleNamespace
 from operator import getitem
 import unittest
 from unittest.mock import patch
@@ -26,6 +25,8 @@ class ConstructionContractTests(unittest.TestCase):
         for relative in (
                 "tests/support/native/assemblies/native.toml",
                 "tools/configure/assemblies/qiming-baremetal.toml",
+                "boards/gd32f403z_eval/assemblies/user-led.toml",
+                "boards/gd32f470_liangshan/assemblies/led-console.toml",
                 "tests/integration/assemblies/stm32f1_family/f103rb-baremetal.toml"):
             with self.subTest(relative=relative):
                 result = self.resolve(relative)
@@ -69,18 +70,11 @@ class ConstructionContractTests(unittest.TestCase):
 
     def test_storage_type_is_provider_owned_without_prefix_inference(self):
         result = self.resolve("tests/support/native/assemblies/native-gpio.toml")
-        provider = for_selection(result)
         construction = self.construction(result, result.controllers[0])
         construction = replace(construction,
                                state_type="nx_alternate_gpio_state_t")
-        explicit = SimpleNamespace(
-            MODEL=True, includes=provider.includes,
-            state_declarations=provider.state_declarations,
-            instance_declarations=provider.instance_declarations,
-            operations=provider.operations, shared_irqs=provider.shared_irqs,
-            constructor=lambda *args: construction)
-        with patch.object(bindings, "for_selection", return_value=explicit):
-            source = bindings.emit(result)[1]
+        source = bindings.emit(
+            result, constructions={result.controllers[0].id: construction})[1]
         self.assertIn("static nx_alternate_gpio_state_t s_nx_port_led0;",
                       source)
 

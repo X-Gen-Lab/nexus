@@ -6,6 +6,7 @@
  * \date            2026-11-28
  * \copyright       Copyright (c) 2026 Nexus Team
  */
+#include "../../../at24c02_polling.h"
 #include "drivers/i2c/instance.h"
 #include "nexus/arch/arch.h"
 #include "nexus/core/time.h"
@@ -46,6 +47,10 @@ static struct {
     uint32_t controls_after_loss;
     uint32_t lost_start_index;
     uint32_t nack_address_index;
+    uint32_t address_error;
+    uint32_t stop_error;
+    bool lose_master_on_nack;
+    uint8_t peer;
     uint32_t arbitration_address_index;
     uint32_t add10_reads;
     size_t address_count;
@@ -56,6 +61,7 @@ static struct {
     bool arbitration;
     bool lose_start;
     bool hold_stop;
+    bool lose_master_after_tx;
     bool false_busy;
     bool read_direction;
     bool observe_recovery;
@@ -177,6 +183,7 @@ extern "C" void f103_i2c_write(volatile uint32_t* field, uint32_t value) {
         }
         if ((value & I2C_CR1_STOP) != 0U) {
             ++bus.stops;
+            I2C1->SR1 |= bus.stop_error;
             if (!bus.hold_stop) {
                 I2C1->SR2 = 0U;
                 value &= ~(uint32_t)I2C_CR1_STOP;
@@ -214,7 +221,15 @@ extern "C" void f103_i2c_write(volatile uint32_t* field, uint32_t value) {
                 I2C1->SR1 = I2C_SR1_ADD10;
             }
         } else if (start) {
-            EXPECT_EQ(address, value >> 1U);
+            EXPECT_EQ(bus.peer, value >> 1U);
+            if (++bus.address_count == bus.nack_address_index) {
+                I2C1->SR1 = I2C_SR1_AF | bus.address_error;
+                if (bus.lose_master_on_nack ||
+                    (bus.address_error & I2C_SR1_ARLO))
+                    I2C1->SR2 = 0U;
+                *field = value;
+                return;
+            }
             bus.read_direction = (value & 1U) != 0U;
             if (bus.read_direction) {
                 ++bus.address_reads;
@@ -228,6 +243,8 @@ extern "C" void f103_i2c_write(volatile uint32_t* field, uint32_t value) {
             }
         } else {
             ++bus.bytes_sent;
+            if (bus.lose_master_after_tx)
+                I2C1->SR2 = I2C_SR2_BUSY;
             I2C1->SR1 = bus.bytes_sent == bus.nack_tx_index
                             ? I2C_SR1_AF
                             : (I2C_SR1_BTF | I2C_SR1_TXE);
@@ -294,6 +311,7 @@ class F103I2C : public testing::Test {
 
     void SetUp() override {
         bus = {};
+        bus.peer = address;
         I2C1->CR1 = 0U;
         I2C1->CR2 = 0U;
         I2C1->SR1 = 0U;
@@ -309,6 +327,115 @@ class F103I2C : public testing::Test {
         ASSERT_EQ(NX_SUCCESS, nx_stm32f1_i2c_prepare(&state, 8000000U, 80000U));
     }
 };
+
+TEST_F(F103I2C, At24c02RetriesAddressNackAfterStopWithoutReplayingTheWrite) {
+    bus.peer = NX_AT24C02_ADDRESS;
+    addressed.address = bus.peer;
+    bus.read_length = 1U;
+    bus.nack_address_index = 2U;
+    const auto resets = bus.resets;
+    expect_at24c02_write_cycle(&face);
+    EXPECT_EQ(3U, bus.starts);
+    EXPECT_EQ(3U, bus.stops);
+    EXPECT_EQ(1U, bus.reads);
+    EXPECT_EQ(2U, bus.bytes_sent);
+    EXPECT_EQ(resets, bus.resets);
+}
+
+TEST_F(F103I2C, At24c02RetainsUncertainWriteUntilRecoverThenSync) {
+    bus.peer = NX_AT24C02_ADDRESS;
+    addressed.address = bus.peer;
+    bus.read_length = 1U;
+    bus.hold_stop = true;
+    expect_at24c02_write_recovery(&face, &controller, bus.hold_stop);
+    EXPECT_EQ(2U, bus.starts);
+    EXPECT_EQ(2U, bus.stops);
+    EXPECT_EQ(2U, bus.bytes_sent);
+    EXPECT_EQ(1U, bus.reads);
+}
+
+TEST_F(F103I2C, BusErrorWithAddressNackOrAtStopBlocksUntilRecovery) {
+    const uint8_t data = 8U;
+    auto message = nx_i2c_message_write(&data, 1U);
+    size_t progress = 0U;
+    const auto transfer = [&] {
+        return nx_i2c_endpoint_transaction(&face, &message, 1U, bus.now + 100U,
+                                           &progress);
+    };
+    constexpr std::array<uint32_t, 2> errors{I2C_SR1_BERR, I2C_SR1_OVR};
+    for (uint32_t error : errors) {
+        for (bool at_stop : {false, true}) {
+            SCOPED_TRACE(error);
+            SCOPED_TRACE(at_stop);
+            const auto starts = bus.starts;
+            const auto stops = bus.stops;
+            bus.nack_address_index = starts + 1U;
+            bus.address_error = at_stop ? 0U : error;
+            bus.stop_error = at_stop ? error : 0U;
+            EXPECT_EQ(NX_ERROR_IO, transfer());
+            EXPECT_EQ(0U, progress);
+            EXPECT_EQ(stops + 1U, bus.stops);
+            EXPECT_EQ(0U, I2C1->SR1 & (I2C_SR1_AF | error));
+            bus.address_error = bus.stop_error = 0U;
+            EXPECT_EQ(NX_ERROR_STATE, transfer());
+            EXPECT_EQ(starts + 1U, bus.starts);
+            ASSERT_EQ(NX_SUCCESS, nx_i2c_port_recover(&controller));
+            ASSERT_EQ(NX_SUCCESS, transfer());
+            EXPECT_EQ(1U, progress);
+        }
+    }
+}
+
+TEST_F(F103I2C, LostArbitrationWithAddressNackAndBusErrorForbidsStop) {
+    const uint8_t data = 8U;
+    auto message = nx_i2c_message_write(&data, 1U);
+    bus.nack_address_index = 1U;
+    bus.address_error = I2C_SR1_ARLO | I2C_SR1_BERR;
+    size_t progress = 0U;
+    EXPECT_EQ(NX_ERROR_ARBITRATION,
+              nx_i2c_endpoint_transaction(&face, &message, 1U, bus.now + 100U,
+                                          &progress));
+    EXPECT_EQ(0U, bus.stops);
+    EXPECT_EQ(0U, progress);
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_i2c_endpoint_transaction(&face, &message, 1U, bus.now + 100U,
+                                          &progress));
+    EXPECT_EQ(1U, bus.starts);
+    EXPECT_EQ(NX_SUCCESS, nx_i2c_port_recover(&controller));
+}
+
+TEST_F(F103I2C, AddressNackWithoutMasterCannotProveStopOrAllowReuse) {
+    const uint8_t data = 8U;
+    auto message = nx_i2c_message_write(&data, 1U);
+    bus.nack_address_index = 1U;
+    bus.lose_master_on_nack = true;
+    size_t progress = 0U;
+    const auto transfer = [&] {
+        return nx_i2c_endpoint_transaction(&face, &message, 1U, bus.now + 100U,
+                                           &progress);
+    };
+    EXPECT_EQ(NX_ERROR_NACK, transfer());
+    EXPECT_EQ(0U, bus.stops);
+    EXPECT_EQ(0U, progress);
+    EXPECT_EQ(NX_ERROR_STATE, transfer());
+    EXPECT_EQ(1U, bus.starts);
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_port_recover(&controller));
+    EXPECT_EQ(NX_SUCCESS, transfer());
+}
+
+TEST_F(F103I2C, MissingMasterBeforeFinalWriteStopCannotReportSuccess) {
+    bus.lose_master_after_tx = true;
+    const uint8_t data = 8U;
+    nx_i2c_message_t message = nx_i2c_message_write(&data, 1U);
+    size_t progress = 0U;
+    EXPECT_EQ(NX_ERROR_IO, nx_i2c_endpoint_transaction(
+                               &face, &message, 1U, bus.now + 100U, &progress));
+    EXPECT_EQ(1U, progress);
+    EXPECT_EQ(0U, bus.stops);
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_i2c_endpoint_transaction(&face, &message, 1U, bus.now + 100U,
+                                          &progress));
+}
 
 TEST_F(F103I2C, SupportsWriteRepeatedStartAndShortReads) {
     ASSERT_TRUE(nx_i2c_endpoint_on_port(&face, &controller));

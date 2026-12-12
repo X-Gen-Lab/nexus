@@ -75,6 +75,38 @@ class SDKExportOwnershipTests(unittest.TestCase):
         self.assertIn("vendors/st/cmsis_device_f4/Source/Templates/gcc/"
                       "startup_stm32f446xx.s", required)
 
+    def test_archive_catalog_members_match_the_locked_import(self):
+        self.default_scope()
+        manifest = self.package / "package.json"
+        data = json.loads(manifest.read_text())
+        data["dependencies"] = {"cmsis_core": "cmsis_core"}
+        data["facts"]["device_catalog"] = "devices.json"
+        manifest.write_text(json.dumps(data))
+        catalog = json.loads((ROOT / "soc/gd32/gd32f4xx/facts/devices.json").read_bytes())
+        lock = Path(catalog["sdk"]["directory"]) / "source.lock.json"
+        (self.root / lock).parent.mkdir(parents=True)
+        (self.root / lock).write_bytes((ROOT / lock).read_bytes())
+        (self.package / "soc.json").write_text(json.dumps({"source_lock": lock.as_posix()}))
+        path = self.package / "devices.json"
+        path.write_text(json.dumps(catalog))
+        startup = catalog["devices"][-1]["startup"]
+        expected = catalog["inputs"][startup]
+        selected = self.sdk.resolve_selection(self.root)
+        self.assertEqual(selected.device_inputs[(lock.parent / startup).as_posix()],
+                         expected["sha256"])
+        supplier = catalog["sdk"]
+        self.assertEqual(selected.catalog_core_commits,
+                         {supplier["core_directory"]: supplier["core_commit"]})
+        with self.assertRaisesRegex(self.sdk.SDKError, "Core commit"):
+            self.sdk.resolve_selection(self.root, entries={
+                supplier["core_directory"]: ("160000", "commit", "0" * 40)})
+        for change in ({"bytes": expected["bytes"] + 1}, {"sha256": "0" * 64}):
+            with self.subTest(change=change):
+                catalog["inputs"][startup] = {**expected, **change}
+                path.write_text(json.dumps(catalog))
+                with self.assertRaisesRegex(self.sdk.SDKError, "catalog member"):
+                    self.sdk.resolve_selection(self.root)
+
     def test_unrelated_package_does_not_export_f4_verification_fixtures(self):
         self.default_scope()
         self.assertFalse(self.sdk.selected(

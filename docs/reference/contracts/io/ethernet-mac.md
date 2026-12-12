@@ -145,6 +145,8 @@ normal descriptors, TxDMA default flow and DMA process-state/FIFO controls.
 The first four descriptor words and all registers used by this mechanism match
 those definitions; enhanced descriptor/PTP mode remains disabled in the raw face.
 
+The GD32F470ZGT6 RMII software reference also uses the four-word DWMAC engine and a DP83848C PHY. Its optional `raw-rmii-msc` mode exposes six 32-bit hardware counters through `nexus/io/eth_counters.h`. Sequential reads preserve each count and acknowledge its threshold indication. A count of 0xffffffff is a lower bound. The selected MAC must be running when the counters are read. The register definitions and read semantics are documented in GD32F4xx User Manual Rev3.5 sections 27.4.23–27.4.33.
+
 DP83848 register truth comes from TI SNLS266E (March2015), Tables6-9/10/11/12/13/18
 and https://www.ti.com/lit/ds/symlink/dp83848c.pdf. The documented TI model/revision
 is 0x20005ca2. The explicit TI and NS ID distinction is independently confirmed
@@ -164,7 +166,7 @@ route and electrical handoff before enabling hardware.
 
 The F4 binding is `soc/stm32/stm32f4/drivers/ethernet/ethernet.c`. The STM32F4 and
 STM32F107 raw Ethernet providers share the four-word DWMAC engine in
-`soc/stm32/common/dwmac/eth_mac.c`. GoogleTest/GoogleMock tests execute
+`io/private/dwmac/eth_mac.c`. GoogleTest/GoogleMock tests execute
 that mechanism, the SDK-checked F407 binding and explicit Native
 ingress/egress/MDIO models in `tests/support/native/drivers/`, including W1C and stuck
 reset/engine/OWN/FIFO/IRQ sources. Native hardware uses caller PHY register files,

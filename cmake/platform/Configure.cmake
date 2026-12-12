@@ -135,4 +135,14 @@ function(nexus_resolve_assembly)
     # Every authored and fact input comes from the same resolver snapshot.
     # CMake consumes identities; it never parses or normalizes authored TOML.
     _nexus_watch_configuration_inputs("${bundle}" input_paths)
+    # A sealed import also depends on membership. Recheck only the selected
+    # trees for added or missing files. No glob supplies target sources.
+    foreach(tree IN LISTS NEXUS_INPUT_TREES)
+        file(
+            GLOB_RECURSE inventory
+            LIST_DIRECTORIES FALSE
+            CONFIGURE_DEPENDS
+            "${NEXUS_SOURCE_DIR}/${tree}/*"
+        )
+    endforeach()
 endfunction()

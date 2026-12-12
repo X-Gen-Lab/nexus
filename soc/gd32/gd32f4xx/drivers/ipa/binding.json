@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "image",
+      "mode": "polled-fill-copy",
+      "implementation": "ipa",
+      "static_recipe": {
+        "state_type": "nx_gd_ipa_state_t",
+        "ops": "nx_gd_ipa_ops",
+        "declarations": [],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_gd_ipa_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_gd_ipa_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.drain_us",
+                "as": "u64"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_ipa_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      },
+      "headers": [
+        "drivers/ipa/ipa.h"
+      ],
+      "controllers": [
+        "IPA"
+      ]
+    },
+    {
+      "kind": "image",
+      "mode": "polled-compose",
+      "implementation": "ipa",
+      "static_recipe": {
+        "state_type": "nx_gd_ipa_state_t",
+        "ops": "nx_gd_ipa_ops",
+        "declarations": [],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_gd_ipa_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_gd_ipa_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.drain_us",
+                "as": "u64"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_ipa_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      },
+      "headers": [
+        "drivers/ipa/ipa.h"
+      ],
+      "controllers": [
+        "IPA"
+      ]
+    },
+    {
+      "kind": "image",
+      "mode": "polled-indexed-l8",
+      "implementation": "ipa",
+      "static_recipe": {
+        "state_type": "nx_gd_ipa_state_t",
+        "ops": "nx_gd_ipa_ops",
+        "declarations": [],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_gd_ipa_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_gd_ipa_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "source": "item.options.drain_us",
+                "as": "u64"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd_ipa_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true
+      },
+      "headers": [
+        "drivers/ipa/ipa.h"
+      ],
+      "controllers": [
+        "IPA"
+      ]
+    }
+  ]
+}

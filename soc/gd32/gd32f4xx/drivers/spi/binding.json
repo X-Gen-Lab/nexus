@@ -1,0 +1,454 @@
+{
+  "schema_version": 1,
+  "bindings": [
+    {
+      "kind": "spi",
+      "mode": "short-poll",
+      "implementation": "spi",
+      "controllers": [
+        "SPI0",
+        "SPI1"
+      ],
+      "headers": [
+        "drivers/spi/instance.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd32_spi_t",
+        "ops": "nx_gd32_spi_ops",
+        "declarations": [
+          {
+            "role": "spi_config",
+            "type": "nx_gd32_spi_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "registers",
+                  {
+                    "source": "item.controller",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "gpio",
+                  {
+                    "source": "selected.constants.spi.endpoints.0.cs.registers",
+                    "as": "symbol"
+                  }
+                ],
+                [
+                  "clock_hz",
+                  {
+                    "source": "selected.clock_hz"
+                  }
+                ],
+                [
+                  "sck",
+                  {
+                    "source": "selected.named_pads.sck.number"
+                  }
+                ],
+                [
+                  "miso",
+                  {
+                    "source": "selected.named_pads.miso.number"
+                  }
+                ],
+                [
+                  "mosi",
+                  {
+                    "source": "selected.named_pads.mosi.number"
+                  }
+                ],
+                [
+                  "cs",
+                  {
+                    "source": "selected.constants.spi.endpoints.0.cs.number"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_gd32_spi_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "spi_config",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_gd32_spi_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "spi_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_spi_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "child_groups": {
+          "limit": 1,
+          "bindings": "selected.constants.spi.endpoint_bindings",
+          "cases": {
+            "spi-endpoint": {
+              "parents": {
+                "controller": "port"
+              },
+              "declarations": [
+                {
+                  "use": "gd-spi-poll-endpoint"
+                }
+              ],
+              "calls": {
+                "prepare": [],
+                "close": []
+              },
+              "face": {
+                "type": "nx_spi_endpoint_t",
+                "ops": "nx_gd32_spi_endpoint_ops",
+                "context": {
+                  "ref": "endpoint",
+                  "as": "address"
+                }
+              }
+            },
+            "spi-transaction": {
+              "parents": {
+                "controller": "port"
+              },
+              "declarations": [
+                {
+                  "use": "gd-spi-poll-endpoint"
+                }
+              ],
+              "calls": {
+                "prepare": [],
+                "close": []
+              },
+              "face": {
+                "type": "nx_spi_transaction_endpoint_t",
+                "ops": "nx_gd32_spi_transaction_ops",
+                "context": {
+                  "ref": "endpoint",
+                  "as": "address"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "spi",
+      "mode": "dma",
+      "implementation": "spi_dma",
+      "controllers": [
+        "SPI0"
+      ],
+      "headers": [
+        "drivers/spi/dma.h"
+      ],
+      "static_recipe": {
+        "state_type": "nx_gd32_spi_dma_t",
+        "ops": "nx_gd32_spi_dma_ops",
+        "declarations": [
+          {
+            "role": "dma_config",
+            "type": "nx_gd32_spi_dma_config_t",
+            "const": true,
+            "value": {
+              "record": [
+                [
+                  "spi",
+                  {
+                    "record": [
+                      [
+                        "registers",
+                        {
+                          "source": "item.controller",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "gpio",
+                        {
+                          "source": "selected.constants.spi.endpoints.0.cs.registers",
+                          "as": "symbol"
+                        }
+                      ],
+                      [
+                        "clock_hz",
+                        {
+                          "source": "selected.clock_hz"
+                        }
+                      ],
+                      [
+                        "sck",
+                        {
+                          "source": "selected.named_pads.sck.number"
+                        }
+                      ],
+                      [
+                        "miso",
+                        {
+                          "source": "selected.named_pads.miso.number"
+                        }
+                      ],
+                      [
+                        "mosi",
+                        {
+                          "source": "selected.named_pads.mosi.number"
+                        }
+                      ],
+                      [
+                        "cs",
+                        {
+                          "source": "selected.constants.spi.endpoints.0.cs.number"
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                [
+                  "primary",
+                  {
+                    "record": [
+                      [
+                        "begin",
+                        {
+                          "source": "selected.readable_regions.0.begin"
+                        }
+                      ],
+                      [
+                        "size",
+                        {
+                          "source": "selected.readable_regions.0.size"
+                        }
+                      ],
+                      [
+                        "permissions",
+                        {
+                          "source": "selected.readable_regions.0.permissions",
+                          "as": "static"
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                [
+                  "endpoint_hz",
+                  {
+                    "source": "selected.constants.spi.endpoints.0.child.options.max_hz"
+                  }
+                ],
+                [
+                  "endpoint_mode",
+                  {
+                    "source": "selected.constants.spi.endpoints.0.child.options.mode"
+                  }
+                ],
+                [
+                  "lsb_first",
+                  {
+                    "source": "selected.constants.spi.endpoints.0.child.options.lsb_first"
+                  }
+                ],
+                [
+                  "priority",
+                  {
+                    "source": "selected.irq.priority"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "admit": [
+            {
+              "function": "nx_gd32_spi_dma_admit",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                },
+                {
+                  "ref": "dma_config",
+                  "as": "address"
+                }
+              ]
+            }
+          ],
+          "prepare": {
+            "function": "nx_gd32_spi_dma_prepare",
+            "args": [
+              {
+                "ref": "port",
+                "as": "address"
+              },
+              {
+                "ref": "dma_config",
+                "as": "address"
+              }
+            ]
+          },
+          "close": [
+            {
+              "function": "nx_gd32_spi_dma_close",
+              "args": [
+                {
+                  "ref": "port",
+                  "as": "address"
+                }
+              ]
+            }
+          ]
+        },
+        "retain_on_failed_init": true,
+        "child_groups": {
+          "limit": 1,
+          "bindings": "selected.constants.spi.endpoint_bindings",
+          "cases": {
+            "spi-endpoint": {
+              "parents": {
+                "controller": "port"
+              },
+              "declarations": [],
+              "calls": {
+                "prepare": [],
+                "close": []
+              },
+              "face": {
+                "type": "nx_spi_endpoint_t",
+                "ops": "nx_gd32_spi_dma_endpoint_ops",
+                "context": {
+                  "ref": "controller",
+                  "as": "address"
+                }
+              }
+            }
+          }
+        },
+        "irq": [
+          {
+            "name": {
+              "source": "selected.dma_bindings.0.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd32_spi_dma_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  },
+                  0
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          },
+          {
+            "name": {
+              "source": "selected.dma_bindings.1.handler",
+              "as": "symbol"
+            },
+            "calls": [
+              {
+                "function": "nx_gd32_spi_dma_irq",
+                "args": [
+                  {
+                    "ref": "port",
+                    "as": "address"
+                  },
+                  1
+                ]
+              }
+            ],
+            "barrier": "nx_arch_dsb"
+          }
+        ]
+      }
+    }
+  ],
+  "static_fragments": {
+    "declarations": {
+      "gd-spi-poll-endpoint": [
+        {
+          "role": "endpoint",
+          "type": "nx_gd32_spi_endpoint_t",
+          "const": false,
+          "value": {
+            "record": [
+              [
+                "port",
+                {
+                  "ref": "controller",
+                  "as": "address"
+                }
+              ],
+              [
+                "cs_gpio",
+                {
+                  "source": "item.binding.cs.registers",
+                  "as": "symbol"
+                }
+              ],
+              [
+                "max_hz",
+                {
+                  "source": "item.child.options.max_hz"
+                }
+              ],
+              [
+                "cs_pin",
+                {
+                  "source": "item.binding.cs.number"
+                }
+              ],
+              [
+                "mode",
+                {
+                  "source": "item.child.options.mode"
+                }
+              ],
+              [
+                "lsb_first",
+                {
+                  "source": "item.child.options.lsb_first"
+                }
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

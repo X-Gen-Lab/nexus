@@ -16,7 +16,11 @@ class MaintainedMatrixTests(unittest.TestCase):
         contract = matrix.check_contracts()
         self.assertEqual(set(contract["kinds"]), configure.KINDS)
         self.assertEqual(contract["components"], sorted(matrix.COMPONENTS))
-        self.assertEqual(contract["families"], ["stm32f1", "stm32f4"])
+        manifests = (configure.ROOT / "soc").glob("*/*/package.json")
+        production = sorted(row["family"] for path in manifests
+                            if (row := json.loads(path.read_text())).get("scope", "production") == "production")
+        self.assertEqual(contract["families"], production)
+        self.assertNotIn("native", production)
 
     def test_shared_component_catalogue_drift_is_rejected(self):
         name = "components/catalog.json"
@@ -86,7 +90,9 @@ class MaintainedMatrixTests(unittest.TestCase):
         references = result["references"]
         self.assertTrue(references)
         self.assertEqual(len({item["assembly"] for item in references}), len(references))
-        self.assertEqual({item["family"] for item in references}, {"stm32f1", "stm32f4"})
+        board_families = {json.loads(path.read_text())["soc_family"]
+                          for path in (configure.ROOT / "boards").glob("*/board.json")}
+        self.assertEqual({item["family"] for item in references}, board_families)
         for item in references:
             self.assertEqual(item["physical_status"], "not_executed")
             self.assertEqual(item["scope"], "public_reference")

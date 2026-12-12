@@ -27,7 +27,7 @@ int main(void) {
         limits.max_block_bytes == FIXTURE_MAX_BLOCK_BYTES &&
         limits.buffer_alignment == 4U &&
         limits.unit_bytes_multiple == FIXTURE_UNIT_BYTES_MULTIPLE &&
-        limits.power_of_two_block_bytes;
+        limits.power_of_two_block_bytes && limits.power_of_two_byte_bytes;
 #endif
     bool discovered = false;
     if (nx_deadline_finite_after(nx_time_now_us(), 1500000U, &deadline) ==

@@ -55,10 +55,14 @@ python tools/hil/measure.py plan --fixture "$fixture_file" \
   --report "$output/hil-measurement-plan.json"
 ```
 
-报告预期 `prepared_unbound` 和 `not_executed`。当前 F103RB fixture 的
+报告预期 `prepared_unbound` 和 `not_executed`。上述 F103RB 基础 fixture 的
 `software_reference` 范围只支持准备，禁止站点准入。F103ZE SDIO 和 F107 Ethernet
 装配使用探针和外部仪器观察，当前烟测要求精确的 8N1 echo 串口。这些物理结果归入
 独立台架记录，保留原件供后续维护相应的准入路径。[HIL 工具说明](README.md)
+
+若需 PA5 心跳与 USART2 VCP 二进制回显，请按 [逐镜像烟测](README.md)
+使用 `fixtures/images/nucleo_f103rb.json`、专用装配和 `hil_smoke`。
+上表中的串口参考只发送一次 `NX`，不能用于 32 字节挑战。两份镜像独立取证。
 
 ## 接线、复位和退场
 

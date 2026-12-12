@@ -81,6 +81,18 @@ if(NOT MSVC)
         INTERFACE "-${optimize}" -ffunction-sections -fdata-sections
     )
 endif()
+# Keep flash diagnostics useful when a Source SDK moves. Only the Nexus
+# source root is remapped. Product source paths and DWARF remain caller-owned.
+if(
+    NOT NEXUS_CPU_ARCH STREQUAL "native"
+    AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang"
+)
+    target_compile_options(
+        nexus_build_options
+        INTERFACE
+            "$<$<COMPILE_LANGUAGE:C,CXX>:-fmacro-prefix-map=${NEXUS_SOURCE_DIR}/=nexus/>"
+    )
+endif()
 if(NEXUS_OPTIMIZATION MATCHES "-lto$")
     include(CheckIPOSupported)
     set(saved_exe_flags "${CMAKE_EXE_LINKER_FLAGS}")

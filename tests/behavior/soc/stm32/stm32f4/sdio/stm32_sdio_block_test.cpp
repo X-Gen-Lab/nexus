@@ -2109,6 +2109,7 @@ TEST_F(SdioIo, LimitsDescribePreparedHostWithoutDiscoveringOrStartingACard) {
     EXPECT_EQ(4U, limits.buffer_alignment);
     EXPECT_EQ(1U, limits.unit_bytes_multiple);
     EXPECT_TRUE(limits.power_of_two_block_bytes);
+    EXPECT_FALSE(limits.power_of_two_byte_bytes);
     EXPECT_EQ(before_writes, writes);
     EXPECT_EQ(before_time, time_calls);
     EXPECT_TRUE(commands.empty());

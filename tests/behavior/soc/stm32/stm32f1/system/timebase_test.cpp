@@ -236,6 +236,20 @@ TEST_F(F103Timebase, ShallowWfiRefusesInheritedSleepOnExitOrDeepSleep) {
 }
 #endif
 
+TEST_F(F103Timebase, ResumeRequiresALiveSystemAndTimebase) {
+    EXPECT_EQ(NX_ERROR_STATE, nx_stm32f1_platform_resources_resume(&rb));
+    ASSERT_EQ(NX_SUCCESS, nx_stm32f1_platform_system_start(&rb).primary);
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_platform_resources_resume(&rb));
+    TIM2->CR1 = 0U;
+    EXPECT_EQ(NX_ERROR_STATE, nx_stm32f1_platform_resources_resume(&rb));
+    TIM2->CR1 = TIM_CR1_CEN;
+    const uint32_t clock = RCC->CFGR;
+    RCC->CFGR |= RCC_CFGR_PPRE1_DIV16;
+    EXPECT_EQ(NX_ERROR_STATE, nx_stm32f1_platform_resources_resume(&rb));
+    RCC->CFGR = clock;
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_platform_resources_resume(&rb));
+}
+
 TEST_F(F103Timebase, WrongDensityDoesNotAcquireTimer) {
     EXPECT_EQ(nx_stm32f1_platform_system_start(&c8).primary, NX_ERROR_IO);
     EXPECT_EQ(f1_test_rcc.APB1ENR, 0U);

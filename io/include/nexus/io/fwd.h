@@ -33,6 +33,7 @@ typedef struct nx_hash_port nx_hash_port_t;
 typedef struct nx_display_port nx_display_port_t;
 typedef struct nx_image_port nx_image_port_t;
 typedef struct nx_encoder nx_encoder_t;
+typedef struct nx_current_ref_port nx_current_ref_port_t;
 typedef struct nx_entropy_port nx_entropy_port_t;
 typedef struct nx_eth_frames_port nx_eth_frames_port_t;
 typedef struct nx_eth_port nx_eth_port_t;

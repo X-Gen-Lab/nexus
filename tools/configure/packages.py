@@ -173,10 +173,12 @@ class Package:
     def exports(self, path):
         """Check an owned path; no development subtree is implicitly exported."""
         path = Path(path).absolute()
-        return (any(path.is_relative_to(root) for root in self.export_roots) and
-                not any(path.is_relative_to(root)
-                        for root in self.export_excludes) and
-                not any(part in {".git", "__pycache__"} for part in path.parts))
+        if {"..", ".git", "__pycache__"}.intersection(path.parts):
+            return False
+        # Inspect the same ancestry once for all shared roots and exclusions.
+        ancestry = {path, *path.parents}
+        return (not ancestry.isdisjoint(self.export_roots) and
+                ancestry.isdisjoint(self.export_excludes))
 
 
 def load(path, *, read=None):

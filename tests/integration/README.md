@@ -15,7 +15,7 @@
 | `resources/` | 静态尺寸、内存区域、ELF 预算、报告及 HIL 工装准入 |
 
 Native 构建将独立 C11 程序与行为测试一起注册到完整 CTest 图。真实 FreeRTOS
-POSIX port 和 STM32 模型有各自执行目标；仅配置输入和独立 ARM 工程由工具域及
+POSIX port 和 STM32、GD32 模型有各自执行目标；仅配置输入和独立 ARM 工程由工具域及
 相应叶入口驱动。读取每个场景的源码、编译宏与 README 确定其验证范围。
 
 在仓库根、锁定工具与选定依赖准备完成后，配置并构建 Native 目标，再执行完整
@@ -38,5 +38,5 @@ SDK 携带的规范消费者由 `cmake/package/verification` 与包导出声明�
 并验证同一份输入。外部应用示例由 `nexus-examples` 维护其装配和产品组合。
 
 `providers/declarative_gd32f470` 是显式跨厂家软件参考，当前生产 SoC 范围为
-STM32F4。主机模型观察软件行为，ARM ELF 观察编译、链接和资源，物理 HIL 需要
+STM32F1、STM32F4、GD32F403 和 GD32F4xx。主机模型观察软件行为，ARM ELF 观察编译、链接和资源，物理 HIL 需要
 绑定实际 PCB、station 与镜像。每次保留实际命令、返回码和对应产物。

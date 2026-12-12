@@ -307,9 +307,7 @@ def board_catalogue(gate, root, *, board=None, board_package=None,
         gate.fail("Board SoC family differs from the package identity")
     routes_path = (context.package.fact("routes") if context.package is not None else
                    gate.contained_file(soc_dir, "routes.json"))
-    routes_doc = gate.obj(read(routes_path),
-                          {"schema_version", "routes"}, (), "routes")
-    gate.integer(routes_doc["schema_version"], 1, 1, "routes schema")
+    routes_doc = read(routes_path)
     routes = gate.resolve_routes(routes_doc, soc, part, provider,
                                  controller_profiles=selected.controller_profiles)
     bindings = gate.resolve_bindings(board_data, routes, part, hardware_conditions,
