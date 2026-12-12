@@ -42,7 +42,7 @@ typedef struct {
     uint64_t epoch;
     nx_gd_exmc_pad_snapshot_t saved[4];
     uint32_t owned_gpio;
-    bool syscfg, exmc, pads, registers, live;
+    bool syscfg, exmc, exclusive, pads, registers, live;
 } nx_gd_exmc_t;
 
 nx_result_t nx_gd_exmc_prepare(nx_gd_exmc_t* state,

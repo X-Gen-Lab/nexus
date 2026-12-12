@@ -33,18 +33,18 @@ nx_result_t nx_gd_lcd_prepare(nx_gd_exmc_t* s, const nx_gd_lcd_config_t* c) {
         return NX_ERROR_INVALID;
     return nx_gd_exmc_prepare(s, &c->bank);
 }
-static nx_result_t admit(nx_gd_exmc_t* s, nx_time_us_t end) {
+static nx_result_t admit(nx_gd_exmc_t* s, nx_time_us_t end, bool first_word) {
     if (!task())
         return NX_ERROR_CONTEXT;
     if (!s || end == NX_DEADLINE_NEVER)
         return NX_ERROR_INVALID;
-    if (!nx_gd_lcd_live(s))
+    if (!nx_gd_lcd_live(s, first_word))
         return NX_ERROR_STATE;
     return nx_deadline_expired(end, nx_time_now_us()) ? NX_ERROR_TIMEOUT
                                                       : NX_SUCCESS;
 }
 static nx_result_t command(void* p, uint16_t word, nx_time_us_t end) {
-    nx_result_t r = admit(p, end);
+    nx_result_t r = admit(p, end, true);
     if (r == NX_SUCCESS) {
         NX_GD_LCD_WRITE16(COMMAND, word);
         nx_arch_dsb();
@@ -86,7 +86,7 @@ static nx_result_t transfer(nx_gd_exmc_t* s, const uint16_t* src, uint16_t* dst,
         return NX_ERROR_INVALID;
     *done = 0;
     while (*done < count) {
-        nx_result_t r = admit(s, end);
+        nx_result_t r = admit(s, end, *done == 0U);
         if (r != NX_SUCCESS)
             return r;
         if (dst)

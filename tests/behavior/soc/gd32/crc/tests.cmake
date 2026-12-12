@@ -17,6 +17,7 @@ foreach(gd_crc_part IN ITEMS GD32F403 GD32F470)
     set(gd_crc_vendor "${gd_crc_spl}/Source/${gd_crc_package}_crc.c")
     set(gd_crc_rcu "${gd_crc_spl}/Source/${gd_crc_package}_rcu.c")
     set(gd_crc_test "nexus_${gd_crc_package}_crc_test")
+    set(nexus_behavior_domain "soc;${gd_crc_package};crc")
     nexus_google_test(${gd_crc_test}
         SOURCES "${CMAKE_CURRENT_LIST_DIR}/crc_test.cpp"
             "${gd_crc_common}/crc.c" "${gd_crc_vendor}" "${gd_crc_rcu}"

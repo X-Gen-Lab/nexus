@@ -74,7 +74,7 @@ static bool clear_job(nx_result_t* result) {
         *result = NX_ERROR_IO;
     IPA_INTC = seen;
     nx_arch_dsb();
-    return neutral();
+    return accessible() && neutral();
 }
 nx_result_t nx_gd_ipa_admit(const nx_gd_ipa_state_t* s) {
     if (!s)
@@ -147,13 +147,20 @@ static nx_result_t query(void* context, nx_image_kind_t kind,
     return NX_SUCCESS;
 }
 bool nx_gd_ipa_bank(const void* data, size_t capacity, size_t stride,
-                    size_t width, size_t pixel, const nx_gd_ipa_state_t* s) {
+                    size_t width, size_t pixel, const nx_gd_ipa_state_t* s,
+                    uint32_t* row_skip) {
     uintptr_t addr = (uintptr_t)data;
-    return nx_graphics_span(data, capacity, pixel) && addr >= SRAM0_BEGIN &&
-           addr < SRAM0_END && capacity <= SRAM0_END - addr &&
-           stride % pixel == 0U && stride / pixel >= width &&
-           stride / pixel - width <= WIDTH_MAX &&
-           !nx_graphics_overlap(data, capacity, s, sizeof(*s));
+    if (!pixel || !nx_graphics_span(data, capacity, pixel) ||
+        addr < SRAM0_BEGIN || addr >= SRAM0_END ||
+        capacity > SRAM0_END - addr || stride % pixel ||
+        nx_graphics_overlap(data, capacity, s, sizeof(*s)))
+        return false;
+    /* Admit the register value once, before accepting any request loan. */
+    size_t pixels = stride / pixel;
+    if (pixels < width || pixels - width > WIDTH_MAX)
+        return false;
+    *row_skip = (uint32_t)(pixels - width);
+    return true;
 }
 static uint32_t format_code(nx_image_format_t format) {
     return format == NX_IMAGE_RGB565 ? IPA_DPF_RGB565 : IPA_DPF_ARGB8888;
@@ -169,19 +176,14 @@ static uint32_t alpha_control(nx_image_alpha_t mode, uint8_t constant) {
                                            : IPA_FG_ALPHA_MODE_2) |
            ((uint32_t)constant << 24U);
 }
-static bool program(const nx_image_operation_t* op) {
+static bool program(const nx_image_operation_t* op, uint32_t skip,
+                    uint32_t back_skip, uint32_t out_skip) {
     const bool input = op->kind != NX_IMAGE_FILL;
     const uint32_t format = format_code(op->destination.format);
-    const size_t px = nx_graphics_pixel_bytes(op->destination.format);
     uint32_t mode = input ? IPA_FGTODE : IPA_FILL_UP_DE;
     uint32_t from = input ? (uint32_t)(uintptr_t)op->foreground.data : 0U;
-    uint32_t skip =
-        input ? (uint32_t)(op->foreground.stride_bytes /
-                               nx_graphics_pixel_bytes(op->foreground.format) -
-                           op->width)
-              : 0U;
     uint32_t foreground = input ? format_code(op->foreground.format) : 0U;
-    uint32_t behind = 0U, back_skip = 0U, background = 0U;
+    uint32_t behind = 0U, background = 0U;
     if (NX_GD_IPA_COMPOSE && op->kind == NX_IMAGE_CONVERT)
         mode = IPA_FGTODE_PF_CONVERT;
     if (NX_GD_IPA_COMPOSE && op->kind == NX_IMAGE_BLEND) {
@@ -189,10 +191,6 @@ static bool program(const nx_image_operation_t* op) {
         foreground |=
             alpha_control(op->foreground_alpha_mode, op->foreground_alpha);
         behind = (uint32_t)(uintptr_t)op->background.data;
-        back_skip =
-            (uint32_t)(op->background.stride_bytes /
-                           nx_graphics_pixel_bytes(op->background.format) -
-                       op->width);
         background =
             format_code(op->background.format) |
             alpha_control(op->background_alpha_mode, op->background_alpha);
@@ -203,8 +201,6 @@ static bool program(const nx_image_operation_t* op) {
         IPA_BPCTL = background;
     }
     uint32_t to = (uint32_t)(uintptr_t)op->destination.data;
-    uint32_t out_skip =
-        (uint32_t)(op->destination.stride_bytes / px - op->width);
     uint32_t geometry = ((uint32_t)op->width << 16U) | (uint32_t)op->height;
     ipa_pixel_format_convert_mode_set(mode);
     IPA_DMADDR = to;
@@ -227,7 +223,10 @@ static bool program(const nx_image_operation_t* op) {
 static void drain(nx_gd_ipa_state_t* s, nx_result_t reason) {
     if (nx_request_state(s->active) == NX_REQUEST_ACTIVE) {
         s->result = reason;
-        s->stop_deadline = nx_deadline_after(nx_time_now_us(), s->drain_us);
+        /* An unrepresentable grace period cannot excuse a retained address. */
+        if (nx_deadline_finite_after(nx_time_now_us(), s->drain_us,
+                                     &s->stop_deadline) != NX_SUCCESS)
+            s->stop_deadline = 0U;
         (void)nx_request_transition(s->active, NX_REQUEST_DRAINING);
     }
 }
@@ -278,19 +277,23 @@ static nx_result_t submit(void* context, nx_image_request_t* req) {
                    op->destination.format))
         return NX_ERROR_UNSUPPORTED;
     size_t px = nx_graphics_pixel_bytes(op->destination.format);
+    uint32_t skip = 0U, back_skip = 0U, out_skip;
     if (op->width > WIDTH_MAX || op->height > HEIGHT_MAX ||
         !nx_gd_ipa_bank(op->destination.data, op->destination.capacity,
-                        op->destination.stride_bytes, op->width, px, s) ||
+                        op->destination.stride_bytes, op->width, px, s,
+                        &out_skip) ||
         (op->kind != NX_IMAGE_FILL &&
          !nx_gd_ipa_bank(op->foreground.data, op->foreground.capacity,
                          op->foreground.stride_bytes, op->width,
-                         nx_graphics_pixel_bytes(op->foreground.format), s)) ||
+                         nx_graphics_pixel_bytes(op->foreground.format), s,
+                         &skip)) ||
         req->base.deadline == NX_DEADLINE_NEVER)
         return NX_ERROR_INVALID;
     if (NX_GD_IPA_COMPOSE && op->kind == NX_IMAGE_BLEND) {
         if (!nx_gd_ipa_bank(op->background.data, op->background.capacity,
                             op->background.stride_bytes, op->width,
-                            nx_graphics_pixel_bytes(op->background.format), s))
+                            nx_graphics_pixel_bytes(op->background.format), s,
+                            &back_skip))
             return NX_ERROR_INVALID;
         if (op->destination.format == NX_IMAGE_RGB565 &&
             !guaranteed_alpha(&op->foreground, op->foreground_alpha,
@@ -307,7 +310,8 @@ static nx_result_t submit(void* context, nx_image_request_t* req) {
     s->active = &req->base;
     s->output_bytes = op->width * op->height * px;
     nx_gd_ipa_kick(s, req->base.deadline,
-                   program(op) ? NX_SUCCESS : NX_ERROR_IO);
+                   program(op, skip, back_skip, out_skip) ? NX_SUCCESS
+                                                          : NX_ERROR_IO);
     return NX_SUCCESS;
 }
 static nx_result_t progress(nx_gd_ipa_state_t* s) {
@@ -340,14 +344,17 @@ static nx_result_t progress(nx_gd_ipa_state_t* s) {
             ipa_transfer_stop_enable();
         nx_arch_dsb();
     }
-    if (!idle() || !clear_job(&s->result)) {
-        if (nx_deadline_expired(s->stop_deadline, nx_time_now_us())) {
-            (void)nx_request_transition(req, NX_REQUEST_QUARANTINED);
-            return NX_ERROR_IO;
-        }
-        return NX_ERROR_BUSY;
-    }
+    /* Zero address readbacks only prove withdrawal on a live IPA bus. */
+    const bool detached = accessible() && idle() && clear_job(&s->result);
     nx_arch_dsb();
+    if (!accessible() || !nx_gd32_system_ready() || foreign_irq() ||
+        (!detached &&
+         nx_deadline_expired(s->stop_deadline, nx_time_now_us()))) {
+        (void)nx_request_transition(req, NX_REQUEST_QUARANTINED);
+        return NX_ERROR_IO;
+    }
+    if (!detached)
+        return NX_ERROR_BUSY;
     nx_result_t result = s->result;
     size_t bytes = result == NX_SUCCESS ? s->output_bytes : 0U;
     s->output_bytes = 0U;

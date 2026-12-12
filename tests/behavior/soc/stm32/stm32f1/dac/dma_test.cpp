@@ -312,6 +312,35 @@ TEST_F(F103DacDma, RefusedWithdrawalKeepsTheBorrowUntilSafeStop) {
     EXPECT_EQ(NX_SUCCESS, nx_stm32f1_dac_dma_close(&owner));
 }
 
+TEST_F(F103DacDma, ExhaustedGraceRetainsTheFetchedPrefixUntilDmaWithdraws) {
+    ASSERT_NO_FATAL_FAILURE(Prepare());
+    now = NX_DEADLINE_NEVER - 280U;
+    ASSERT_NO_FATAL_FAILURE(Submit(2U, 270U));
+    ASSERT_NO_FATAL_FAILURE(Update());
+    refuse_dma_disable = true;
+    ASSERT_EQ(NX_SUCCESS, nx_dac_tx_port_cancel(&tx, &request));
+    nx_dac_tx_port_service(&tx);
+    EXPECT_EQ(NX_REQUEST_QUARANTINED, nx_request_state(&request.base));
+    EXPECT_EQ(sram, DMA2_Channel3->CMAR);
+    EXPECT_NE(NX_SUCCESS, nx_stm32f1_dac_dma_close(&owner));
+    refuse_dma_disable = false;
+    Service(16U);
+    ASSERT_NO_FATAL_FAILURE(ExpectSettled(NX_ERROR_CANCELLED, sizeof(*frames)));
+    EXPECT_EQ(idle_code, DAC->DOR1);
+    EXPECT_EQ(NX_SUCCESS, nx_dac_port_stop(&dac, now + 50U));
+    EXPECT_EQ(NX_SUCCESS, nx_stm32f1_dac_dma_close(&owner));
+}
+
+TEST_F(F103DacDma, MissingTimePreventsReleaseBeforeTheLastPossibleLatch) {
+    ASSERT_NO_FATAL_FAILURE(Prepare());
+    ASSERT_NO_FATAL_FAILURE(Submit());
+    now = NX_DEADLINE_NEVER;
+    nx_dac_tx_port_service(&tx);
+    EXPECT_EQ(NX_REQUEST_QUARANTINED, nx_request_state(&request.base));
+    EXPECT_EQ(sram, DMA2_Channel3->CMAR);
+    EXPECT_NE(NX_SUCCESS, nx_stm32f1_dac_dma_close(&owner));
+}
+
 TEST_F(F103DacDma, TimeoutDoesNotTellTheCallerThatAStalledFramePlayed) {
     ASSERT_NO_FATAL_FAILURE(Prepare());
     ASSERT_NO_FATAL_FAILURE(Submit(1U, 60U));
@@ -456,7 +485,8 @@ extern "C" bool nx_stm32f1_system_live(void) {
 }
 
 extern "C" nx_time_us_t nx_time_now_us(void) {
-    advance();
+    if (now != NX_DEADLINE_NEVER)
+        advance();
     return now;
 }
 

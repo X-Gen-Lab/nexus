@@ -197,6 +197,22 @@ class SpiDma : public testing::Test {
     }
 };
 
+TEST_F(SpiDma, RetainedVectorPrefixPreventsColdAdmission) {
+    ASSERT_EQ(nx_gd32_spi_dma_close(&owner), NX_SUCCESS);
+    owner.vector_count = 1U;
+    EXPECT_EQ(nx_gd32_spi_dma_admit(&owner, &config), NX_ERROR_BUSY);
+    EXPECT_EQ(owner.vector_count, 1U);
+}
+
+TEST_F(SpiDma, PartialAcquisitionMutesOnlyTheClaimedVectorOnClockLoss) {
+    owner.vector_count = 1U;
+    transient_dma_loss(&owner);
+    EXPECT_EQ(NVIC_GetEnableIRQ(DMA1_Channel5_IRQn), 0U);
+    EXPECT_NE(NVIC_GetEnableIRQ(DMA1_Channel0_IRQn), 0U);
+    EXPECT_EQ(owner.vector_count, 1U);
+    EXPECT_TRUE(owner.ownership_lost);
+}
+
 TEST_F(SpiDma, BothDmaEndsDoNotAllowCsReleaseUntilWireIdle) {
     Submit();
     ASSERT_NE(dma_started, 0U);
@@ -236,6 +252,34 @@ TEST_F(SpiDma, DelayedChannelDisableRetainsBorrowThroughQuarantine) {
     nx_spi_port_service(&port);
     Result(NX_ERROR_CANCELLED, 0U);
     EXPECT_EQ(nx_gd32_spi_dma_close(&owner), NX_SUCCESS);
+}
+
+TEST_F(SpiDma, ExhaustedGraceQuarantinesAnOutstandingChannelImmediately) {
+    Submit();
+    ASSERT_EQ(nx_request_state(&request.base), NX_REQUEST_ACTIVE);
+    hold_rx_disable = true;
+    now = NX_DEADLINE_NEVER - 100U;
+    ASSERT_EQ(nx_spi_port_cancel(&port, &request), NX_SUCCESS);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    EXPECT_EQ(GPIO_OCTL(GPIOA) & selected_cs, 0U);
+    EXPECT_NE(DMA_CH0M0ADDR(DMA1), 0U);
+    EXPECT_EQ(nx_spi_port_stop(&port), NX_ERROR_BUSY);
+    hold_rx_disable = false;
+    nx_spi_port_service(&port);
+    Result(NX_ERROR_CANCELLED, 0U);
+    EXPECT_NE(GPIO_OCTL(GPIOA) & selected_cs, 0U);
+    EXPECT_EQ(nx_gd32_spi_dma_close(&owner), NX_SUCCESS);
+}
+
+TEST_F(SpiDma, MissingTimeAfterAdmissionKeepsTheBorrowAndChipSelect) {
+    Submit();
+    hold_rx_disable = true;
+    now = NX_DEADLINE_NEVER;
+    ASSERT_EQ(nx_spi_port_cancel(&port, &request), NX_SUCCESS);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    EXPECT_EQ(GPIO_OCTL(GPIOA) & selected_cs, 0U);
+    EXPECT_NE(DMA_CH0M0ADDR(DMA1), 0U);
+    EXPECT_EQ(nx_spi_port_stop(&port), NX_ERROR_BUSY);
 }
 
 TEST_F(SpiDma, StaleDmaMappingNeverStartsActiveChannels) {

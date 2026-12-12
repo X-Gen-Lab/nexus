@@ -17,7 +17,7 @@ typedef struct {
 } nx_gd_lcd_config_t;
 nx_result_t nx_gd_lcd_prepare(nx_gd_exmc_t* state,
                               const nx_gd_lcd_config_t* config);
-bool nx_gd_lcd_live(const nx_gd_exmc_t* state);
+bool nx_gd_lcd_live(const nx_gd_exmc_t* state, bool first_word);
 extern const nx_parallel16_ops_t nx_gd_lcd_ops;
 #ifdef __cplusplus
 }

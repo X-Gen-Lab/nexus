@@ -64,6 +64,17 @@ class Lcd8080 : public testing::Test {
         return nx_gd_lcd_prepare(&s, &config);
     }
 };
+TEST_F(Lcd8080, LostAlternateFunctionRefusesNewAccessBeforeBusActivity) {
+    ASSERT_EQ(open(), NX_SUCCESS);
+    GPIO_AFSEL1(GPIOG) ^= 1U << 8U;
+    EXPECT_EQ(nx_parallel16_endpoint_command(&panel, 0x11, 100),
+              NX_ERROR_STATE);
+    EXPECT_EQ(nx_parallel16_endpoint_write(&panel, words, 1, done, 100),
+              NX_ERROR_STATE);
+    EXPECT_TRUE(writes.empty());
+    GPIO_AFSEL1(GPIOG) ^= 1U << 8U;
+    EXPECT_EQ(nx_external_bus_port_stop(&ext), NX_SUCCESS);
+}
 TEST_F(Lcd8080, WidthAddressStrideAndSeparateTimingReachThePublicFace) {
     ASSERT_EQ(open(), NX_SUCCESS);
     EXPECT_EQ(EXMC_SNCTL2, 0x5091U);

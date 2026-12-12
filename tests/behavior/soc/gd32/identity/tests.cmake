@@ -3,6 +3,7 @@ foreach(pair IN ITEMS "gd32f403;0" "gd32f4xx;16")
     list(GET pair 0 family)
     list(GET pair 1 shift)
     set(target "nexus_${family}_identity_test")
+    set(nexus_behavior_domain "soc;${family};identity")
     nexus_google_test(
         ${target}
         SOURCES

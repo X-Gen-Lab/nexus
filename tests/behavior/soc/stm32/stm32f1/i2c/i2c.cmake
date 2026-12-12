@@ -7,7 +7,7 @@ nexus_google_test(
         "${CMAKE_CURRENT_LIST_DIR}/i2c_test.cpp"
         "${f1_package}/drivers/i2c/i2c.c"
         "${f1_package}/drivers/gpio/gpio.c"
-    LIBRARIES Nexus::IOI2C Nexus::IOGPIO
+    LIBRARIES Nexus::IOI2C Nexus::IOGPIO Nexus::AT24C02
     INCLUDES
         "${f1_package}"
         "${NEXUS_SOURCE_DIR}/io/private"

@@ -57,18 +57,10 @@ static bool exclusive(void) {
            !((EXMC_SDCTL0 | EXMC_SDCTL1) & EXMC_SDCTL_SDCLK) && !EXMC_SDARI &&
            !EXMC_SDSTAT;
 }
-static bool pads_live(void) {
-    uint32_t modes = fields(PINS, 2, 0);
-    return (GPIO_CTL(GPIOD) & modes) == (UINT32_C(0xaaaaaaaa) & modes) &&
-           !(GPIO_OMODE(GPIOD) & PINS) && !(GPIO_PUD(GPIOD) & modes) &&
-           (GPIO_OSPD(GPIOD) & modes) == (UINT32_C(0xaaaaaaaa) & modes) &&
-           !((GPIO_AFSEL0(GPIOD) ^ UINT32_C(0xcccccccc)) &
-             fields(PINS, 4, 0)) &&
-           !((GPIO_AFSEL1(GPIOD) ^ UINT32_C(0xcccccccc)) & fields(PINS, 4, 1));
-}
 static bool owned(void) {
     return accessible() && exclusive() && EXMC_SNCTL0 == BANK &&
-           EXMC_SNTCFG0 == TIMING && pads_live() && accessible();
+           EXMC_SNTCFG0 == TIMING &&
+           exmc_pads_live(ports, masks, 1U, GPIO_OSPEED_50MHZ) && accessible();
 }
 static bool ready(void) {
     return owned() &&

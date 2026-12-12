@@ -524,9 +524,8 @@ static nx_result_t service(void* ctx) {
     else {
         observe(s);
         if ((s->dma_events & DMA_ERRORS) ||
-            (s->frame_events & (DCI_STAT1_OVRF | DCI_STAT1_ESEF)))
-            begin_drain(s, NX_ERROR_IO);
-        else if (!s->draining && !matches_dma(s))
+            (s->frame_events & (DCI_STAT1_OVRF | DCI_STAT1_ESEF)) ||
+            (!s->draining && !matches_dma(s)))
             begin_drain(s, NX_ERROR_IO);
         else if ((s->frame_events & DCI_STAT1_EFF) &&
                  ((s->dma_events & DMA_INTF_FTFIF) ||

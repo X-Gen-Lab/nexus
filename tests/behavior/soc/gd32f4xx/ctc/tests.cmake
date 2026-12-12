@@ -12,6 +12,7 @@ foreach(device IN ITEMS GD32F403 GD32F470)
     endif()
     set(vendor "${NEXUS_SOURCE_DIR}/vendors/gigadevice/${family}/Firmware")
     set(target "${part}_ctc_test")
+    set(nexus_behavior_domain "soc;${family};ctc")
     nexus_google_test(
         ${target}
         SOURCES "${CMAKE_CURRENT_LIST_DIR}/ctc_test.cpp" "${ctc}/ctc.c"

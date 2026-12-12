@@ -69,7 +69,8 @@ nx_result_t nx_gd_ipa_scrub_palette(nx_gd_ipa_state_t* state) {
 }
 static nx_result_t validate(const nx_image_port_t* port,
                             const nx_gd32_ipa_l8_t* op, nx_request_t* req,
-                            nx_time_us_t deadline) {
+                            nx_time_us_t deadline, uint32_t* src_skip,
+                            uint32_t* dst_skip) {
     if (!nx_graphics_span(req, sizeof(*req), _Alignof(nx_request_t)) ||
         !nx_graphics_span(op, sizeof(*op), _Alignof(nx_gd32_ipa_l8_t)) ||
         nx_graphics_overlap(op, sizeof(*op), port, sizeof(*port)) ||
@@ -111,10 +112,10 @@ static nx_result_t validate(const nx_image_port_t* port,
         return rc;
     const nx_gd_ipa_state_t* state = port->context;
     if (!nx_gd_ipa_bank(op->indices, op->index_capacity, op->index_stride_bytes,
-                        op->width, 1U, state) ||
+                        op->width, 1U, state, src_skip) ||
         !nx_gd_ipa_bank(op->destination.data, op->destination.capacity,
-                        op->destination.stride_bytes, op->width, pixel,
-                        state) ||
+                        op->destination.stride_bytes, op->width, pixel, state,
+                        dst_skip) ||
         !separate(port, op, req, op->indices, op->index_capacity) ||
         !separate(port, op, req, op->destination.data,
                   op->destination.capacity) ||
@@ -127,14 +128,11 @@ static nx_result_t validate(const nx_image_port_t* port,
     return nx_deadline_expired(deadline, nx_time_now_us()) ? NX_ERROR_TIMEOUT
                                                            : NX_SUCCESS;
 }
-static nx_result_t indexed(const nx_gd32_ipa_l8_t* op) {
+static nx_result_t indexed(const nx_gd32_ipa_l8_t* op, uint32_t src_skip,
+                           uint32_t dst_skip) {
     uint32_t geometry = ((uint32_t)op->width << 16U) | (uint32_t)op->height;
     uint32_t from = (uint32_t)(uintptr_t)op->indices,
              to = (uint32_t)(uintptr_t)op->destination.data;
-    uint32_t src_skip = (uint32_t)(op->index_stride_bytes - op->width);
-    size_t px = nx_graphics_pixel_bytes(op->destination.format);
-    uint32_t dst_skip =
-        (uint32_t)(op->destination.stride_bytes / px - op->width);
     uint32_t fmt = op->destination.format == NX_IMAGE_RGB565 ? IPA_DPF_RGB565
                                                              : IPA_DPF_ARGB8888;
     ipa_pixel_format_convert_mode_set(IPA_FGTODE_PF_CONVERT);
@@ -165,7 +163,8 @@ nx_result_t nx_gd32_ipa_l8_submit(const nx_image_port_t* port,
     rc = nx_gd_ipa_accepting(state);
     if (rc != NX_SUCCESS)
         return rc;
-    rc = validate(port, job, req, deadline);
+    uint32_t src_skip, dst_skip;
+    rc = validate(port, job, req, deadline, &src_skip, &dst_skip);
     if (rc != NX_SUCCESS)
         return rc;
     rc = nx_request_prepare(req, deadline);
@@ -179,7 +178,7 @@ nx_result_t nx_gd32_ipa_l8_submit(const nx_image_port_t* port,
     state->palette_owned = true;
     rc = table(job->palette, deadline);
     if (rc == NX_SUCCESS)
-        rc = indexed(job);
+        rc = indexed(job, src_skip, dst_skip);
     nx_gd_ipa_kick(state, deadline, rc);
     return NX_SUCCESS;
 }

@@ -566,6 +566,10 @@ channel3，EV／ER IRQ 为 72／73。C 冷态 owner 从 controller 身份取得�
 bank，逆序恢复每个引脚，再恢复原有三个 gate 位；6 字节 receipt 与热路径状态均
 不增长。失败保留原 gate／snapshot 和撤回责任，后续 close 可重试。
 
+I2C 轮询主机在地址 NACK 后等待 STOP 完成和主机释放，确认无其他错误后允许再次寻址。
+仲裁丢失优先于同时观察到的 NACK 或超时，丢失仲裁时不发送 STOP。
+发送结束时失去主机身份且没有仲裁标志、总线错误、溢出或 STOP 无法结清时，控制器须显式恢复。
+
 I2C recover 同时检查 BUSY 与已保留 SCL/SDA GPIO 实时输入；即使 BUSY 清除，只要
 线路低就返回 IO。局部 reset 不打 GPIO 恢复脉冲、不重放事务、不保证未来总线可用；
 缺线路事实时在寄存器写入前拒绝。

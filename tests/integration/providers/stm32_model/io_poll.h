@@ -59,4 +59,7 @@ void nx_stm32_model_nvic_clear(int irq);
 #define NX_STM32_NVIC_DISABLE(irq)      nx_stm32_model_nvic_disable((int)(irq))
 #define NX_STM32_NVIC_CLEAR(irq)        nx_stm32_model_nvic_clear((int)(irq))
 #define NX_STM32_GPIO_CLOCK_READ(reg)   nx_stm32_model_gpio_clock_read(reg)
+/* A zero written to an I2C error bit clears only that flag. */
+#define NX_STM32_I2C_CLEAR_ERRORS(port, errors)                                \
+    NX_STM32_CLEAR_FLAGS((port)->registers->SR1, (errors))
 #endif

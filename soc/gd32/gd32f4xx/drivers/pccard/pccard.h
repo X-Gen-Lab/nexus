@@ -20,7 +20,7 @@ typedef struct {
     uint32_t cold, edges;
     unsigned remaining;
     nx_block_state_t state;
-    bool syscfg, clock, pads, bank, configured, pending, removed;
+    bool syscfg, clock, exclusive, pads, bank, configured, pending, removed;
 } nx_gd_cf_t;
 nx_result_t nx_gd_cf_prepare(nx_gd_cf_t* s, const nx_gd_cf_config_t* config);
 nx_result_t nx_gd_cf_close(nx_gd_cf_t* s);

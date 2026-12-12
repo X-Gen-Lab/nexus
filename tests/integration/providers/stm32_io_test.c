@@ -151,18 +151,30 @@ void nx_stm32_model_io_poll(unsigned kind, void* raw) {
         }
     } else if (kind == 2U) {
         nx_stm32_i2c_state_t* port = raw;
-        if (s_fault == 3U) {
-            port->registers->SR1 = I2C_SR1_AF;
+        I2C_TypeDef* regs = port->registers;
+        if ((regs->CR1 & I2C_CR1_START) != 0U) {
+            /* Each START, including a repeated START, completes before
+             * the address is sent. */
+            regs->CR1 &= ~(uint32_t)I2C_CR1_START;
+            regs->SR2 |= I2C_SR2_MSL | I2C_SR2_BUSY;
+            regs->SR1 = I2C_SR1_SB;
+        } else if ((regs->CR1 & I2C_CR1_STOP) != 0U) {
+            assert((regs->SR2 & I2C_SR2_MSL) != 0U);
+            if (s_fault != 6U) {
+                regs->CR1 &= ~(uint32_t)I2C_CR1_STOP;
+                regs->SR2 &= ~(uint32_t)(I2C_SR2_MSL | I2C_SR2_BUSY);
+            }
+            /* A one-byte receive requests STOP before the final RXNE. */
+            regs->SR1 = s_fault == 0U || s_fault == 6U ? I2C_SR1_RXNE : 0U;
+        } else if (s_fault == 3U) {
+            regs->SR1 = I2C_SR1_AF;
         } else if (s_fault == 4U) {
-            port->registers->SR1 = I2C_SR1_ARLO;
+            regs->SR2 &= ~(uint32_t)(I2C_SR2_MSL | I2C_SR2_BUSY);
+            regs->SR1 = I2C_SR1_ARLO;
         } else if (s_fault == 5U) {
-            port->registers->SR1 = 0U;
+            regs->SR1 = 0U;
         } else {
-            port->registers->SR1 = I2C_SR1_SB | I2C_SR1_ADDR | I2C_SR1_TXE |
-                                   I2C_SR1_BTF | I2C_SR1_RXNE;
-        }
-        if (s_fault != 6U) {
-            port->registers->CR1 &= ~(uint32_t)I2C_CR1_STOP;
+            regs->SR1 = I2C_SR1_ADDR | I2C_SR1_TXE | I2C_SR1_BTF | I2C_SR1_RXNE;
         }
     } else if (kind == 3U) {
         nx_stm32_flash_state_t* port = raw;
@@ -522,6 +534,8 @@ static void i2c_test(void) {
                                            s_time + 100U,
                                            &transferred) == NX_SUCCESS);
         assert(transferred == length + 1U && !port.active);
+        assert(!port.fault &&
+               (registers.SR2 & (I2C_SR2_MSL | I2C_SR2_BUSY)) == 0U);
     }
     for (unsigned fault = 3U; fault <= 5U; ++fault) {
         s_fault = fault;
@@ -531,6 +545,10 @@ static void i2c_test(void) {
                           : fault == 4U ? NX_ERROR_ARBITRATION
                                         : NX_ERROR_TIMEOUT));
         assert(!port.active);
+        assert(!port.fault && transferred == 0U);
+        assert((registers.CR1 & (I2C_CR1_START | I2C_CR1_STOP)) == 0U);
+        assert((registers.SR2 & (I2C_SR2_MSL | I2C_SR2_BUSY)) == 0U);
+        assert((registers.SR1 & (I2C_SR1_AF | I2C_SR1_ARLO)) == 0U);
     }
     s_fault = 6U;
     assert(nx_i2c_endpoint_transaction(&endpoint_api, messages, 2U,

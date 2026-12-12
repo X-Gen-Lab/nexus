@@ -57,6 +57,17 @@ class Sram : public testing::Test {
         return nx_external_bus_port_stop(&bus);
     }
 };
+TEST_F(Sram, LostAlternateFunctionRefusesNewAccessBeforeBusActivity) {
+    ASSERT_EQ(start(), NX_SUCCESS);
+    GPIO_AFSEL1(GPIOG) ^= 1U << 8U;
+    nx_memory_window_lease_t loan{};
+    EXPECT_EQ(nx_external_bus_port_state(&bus),
+              NX_EXTERNAL_BUS_CLEANUP_PENDING);
+    EXPECT_EQ(nx_memory_window_port_acquire(&window, &loan), NX_ERROR_STATE);
+    EXPECT_EQ(loan.owner, nullptr);
+    GPIO_AFSEL1(GPIOG) ^= 1U << 8U;
+    EXPECT_EQ(stop(), NX_SUCCESS);
+}
 TEST_F(Sram,
        ProgramsOnlyRegionTwoWithoutWaitOrSdramAndRestoresSharedRegisters) {
     RCU_AHB1EN = RCU_AHB1EN_PDEN | RCU_AHB1EN_PAEN;
@@ -160,6 +171,59 @@ TEST_F(Sram, RejectsInvalidClockContextGenerationAndDuplicatePad) {
     state.epoch = 0;
     RCU_CFG0 = 2;
     EXPECT_EQ(nx_memory_window_port_acquire(&window, &loan), NX_ERROR_STATE);
+    EXPECT_EQ(stop(), NX_SUCCESS);
+}
+TEST_F(Sram, ResetOrForeignBankAfterStartRefusesANewCpuLease) {
+    ASSERT_EQ(start(), NX_SUCCESS);
+    for (const auto& edge :
+         std::array<std::pair<volatile uint32_t*, uint32_t>, 6>{
+             {{&RCU_AHB1RST, RCU_AHB1RST_PDRST},
+              {&RCU_AHB3RST, RCU_AHB3RST_EXMCRST},
+              {&RCU_APB2RST, RCU_APB2RST_SYSCFGRST},
+              {&EXMC_SNCTL0, EXMC_SNCTL_NRBKEN},
+              {&EXMC_NPCTL1, EXMC_NPCTL_NDBKEN},
+              {&EXMC_SDARI, 240U}}}) {
+        const uint32_t saved = *edge.first;
+        *edge.first |= edge.second;
+        nx_memory_window_lease_t loan{};
+        nx_memory_window_geometry_t geometry{};
+        EXPECT_EQ(nx_external_bus_port_state(&bus),
+                  NX_EXTERNAL_BUS_CLEANUP_PENDING);
+        EXPECT_EQ(nx_memory_window_port_geometry(&window, &geometry),
+                  NX_ERROR_STATE);
+        EXPECT_EQ(nx_memory_window_port_acquire(&window, &loan),
+                  NX_ERROR_STATE);
+        EXPECT_EQ(loan.owner, nullptr);
+        *edge.first = saved;
+        if (loan.owner) {
+            ASSERT_EQ(nx_memory_window_port_release(&window, &loan, loan.epoch),
+                      NX_SUCCESS);
+        }
+    }
+    EXPECT_EQ(state.epoch, 0U);
+    EXPECT_EQ(stop(), NX_SUCCESS);
+}
+TEST_F(Sram, AForeignRefreshCannotLoseTheSharedGateDuringStop) {
+    ASSERT_EQ(start(), NX_SUCCESS);
+    EXMC_SDARI = 240U;
+    EXPECT_EQ(stop(), NX_ERROR_BUSY);
+    EXPECT_NE(RCU_AHB3EN & RCU_AHB3EN_EXMCEN, 0U);
+    EXPECT_NE(EXMC_SNCTL2 & EXMC_SNCTL_NRBKEN, 0U);
+    EXPECT_EQ(EXMC_SDARI, 240U);
+    EXMC_SDARI = 0U;
+    EXPECT_EQ(stop(), NX_SUCCESS);
+    EXPECT_EQ(RCU_AHB3EN, 0U);
+}
+TEST_F(Sram, AStopRetryRechecksTheOtherBanksBeforeChangingRegisters) {
+    ASSERT_EQ(start(), NX_SUCCESS);
+    stick = true;
+    ASSERT_EQ(stop(), NX_ERROR_IO);
+    stick = false;
+    EXMC_NPCTL1 = EXMC_NPCTL_NDBKEN;
+    EXPECT_EQ(stop(), NX_ERROR_BUSY);
+    EXPECT_NE(RCU_AHB3EN & RCU_AHB3EN_EXMCEN, 0U);
+    EXPECT_NE(EXMC_SNCTL2 & EXMC_SNCTL_NRBKEN, 0U);
+    EXMC_NPCTL1 = 0U;
     EXPECT_EQ(stop(), NX_SUCCESS);
 }
 TEST_F(Sram, UnconfirmedDisableRetainsPadsAndGateForExplicitRetry) {

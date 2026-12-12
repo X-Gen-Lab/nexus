@@ -19,6 +19,7 @@ foreach(gd_can_device IN ITEMS GD32F403 GD32F405 GD32F470)
     )
     string(TOLOWER "${gd_can_device}" gd_can_lower)
     set(gd_can_target "nexus_${gd_can_lower}_can_test")
+    set(nexus_behavior_domain "soc;${gd_can_family};can")
     nexus_google_test(${gd_can_target}
         SOURCES "${CMAKE_CURRENT_LIST_DIR}/can_test.cpp" "${gd_can_driver}/can.c"
             "${gd_can_shared}/can_controller.c" "${gd_can_model}/can.c"

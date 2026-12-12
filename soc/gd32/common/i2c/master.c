@@ -43,12 +43,10 @@ static nx_result_t error_flags(uint32_t flags) {
     if (flags & I2C_STAT0_SMBTO)
         return NX_ERROR_TIMEOUT;
 #endif
-    if (flags & I2C_STAT0_AERR)
-        return NX_ERROR_NACK;
     if (flags &
         (I2C_STAT0_BERR | I2C_STAT0_OUERR | I2C_STAT0_PECERR | I2C_STAT0_SMBTO))
         return NX_ERROR_IO;
-    return NX_SUCCESS;
+    return (flags & I2C_STAT0_AERR) ? NX_ERROR_NACK : NX_SUCCESS;
 }
 
 /** \brief Allow legal clock stretching until the deadline; detect a stopped
@@ -87,7 +85,7 @@ static nx_result_t wait_event(uint32_t flag, nx_time_us_t deadline) {
     }
 }
 
-/** \brief Wait for withdrawal of our STOP even if a data NACK remains latched.
+/** \brief Wait for our STOP even if a NACK remains latched.
  */
 static nx_result_t wait_stop(nx_time_us_t deadline, bool aborting) {
     poll_clock_t clock = {0};
@@ -103,8 +101,11 @@ static nx_result_t wait_stop(nx_time_us_t deadline, bool aborting) {
         if (error != NX_SUCCESS)
             return error;
         if (!(I2C_CTL0(I2C0) & (I2C_CTL0_START | I2C_CTL0_STOP)) &&
-            !(I2C_STAT1(I2C0) & I2C_STAT1_MASTER))
-            return NX_SUCCESS;
+            !(I2C_STAT1(I2C0) & I2C_STAT1_MASTER)) {
+            /* STOP can retire concurrently with an error. */
+            error = error_flags(I2C_STAT0(I2C0));
+            return aborting && error == NX_ERROR_NACK ? NX_SUCCESS : error;
+        }
     }
 }
 
@@ -223,6 +224,9 @@ static nx_result_t transmit(const nx_i2c_message_t* message,
             return result;
         ++*progress;
     }
+    /* A completed data byte alone does not authorize a STOP or restart. */
+    if (!(I2C_STAT1(I2C0) & I2C_STAT1_MASTER))
+        return NX_ERROR_IO;
     finish(next);
     return NX_SUCCESS;
 }
@@ -288,8 +292,52 @@ static nx_result_t recover(void* context) {
     return NX_SUCCESS;
 }
 
-/** \brief A failed call returns its original bus error and never stores a
- * payload pointer. */
+/** \brief Reopen only a retired address phase with no residual error. */
+static nx_result_t release_address_nack(uint32_t pclk) {
+    if (!nx_gd32_i2c_route_ready())
+        return NX_ERROR_IO;
+    /* STAT0 is W0C. An SPL read-modify-write could erase a concurrent
+     * bus error, arbitration loss or SMBus alert along with AERR. */
+    I2C_STAT0(I2C0) = I2C_STAT0_BERR | I2C_STAT0_LOSTARB | I2C_STAT0_OUERR |
+                      I2C_STAT0_PECERR | I2C_STAT0_SMBTO | I2C_STAT0_SMBALT;
+    i2c_ack_config(I2C0, I2C_ACK_DISABLE);
+    i2c_ackpos_config(I2C0, I2C_ACKPOS_CURRENT);
+    nx_arch_dsb();
+    if (!nx_gd32_i2c_route_ready() || !role_ready(pclk) ||
+        (I2C_STAT1(I2C0) & I2C_STAT1_MASTER))
+        return NX_ERROR_IO;
+    nx_result_t result = error_flags(I2C_STAT0(I2C0));
+    return result == NX_ERROR_NACK ? NX_ERROR_IO : result;
+}
+
+/** \brief Only the owner can send STOP. A data abort can retain pipeline
+ * state, so it still requires explicit local recovery. Never replay data. */
+static nx_result_t abort_message(nx_gd32_i2c_t* port, nx_result_t result,
+                                 bool address_nack, nx_time_us_t deadline) {
+    if (nx_gd32_i2c_route_ready()) {
+        if (I2C_STAT0(I2C0) & I2C_STAT0_LOSTARB)
+            result = NX_ERROR_ARBITRATION;
+        if (result != NX_ERROR_ARBITRATION &&
+            !(I2C_CTL0(I2C0) & (I2C_CTL0_START | I2C_CTL0_STOP)) &&
+            (I2C_STAT1(I2C0) & I2C_STAT1_MASTER)) {
+            i2c_stop_on_bus(I2C0);
+            nx_result_t drained = wait_stop(deadline, true);
+            if (drained == NX_ERROR_ARBITRATION || drained == NX_ERROR_IO)
+                result = drained;
+            if (address_nack && drained == NX_SUCCESS) {
+                result = release_address_nack(port->pclk_hz);
+                if (result == NX_SUCCESS)
+                    return NX_ERROR_NACK;
+            }
+        }
+    }
+    port->fault = true;
+    if (nx_gd32_i2c_route_ready())
+        (void)nx_gd32_i2c_reset();
+    return result;
+}
+
+/** \brief A failed call never retains a payload pointer. */
 static nx_result_t transaction(void* context, nx_i2c_message_t* messages,
                                size_t count, nx_time_us_t deadline,
                                size_t* progress) {
@@ -327,6 +375,7 @@ static nx_result_t transaction(void* context, nx_i2c_message_t* messages,
         return NX_ERROR_TIMEOUT;
     port->active = true;
     *progress = 0U;
+    bool address_nack = false;
     start(messages);
     for (size_t i = 0; i < count && result == NX_SUCCESS; ++i) {
         result = wait_event(I2C_STAT0_SBSEND, deadline);
@@ -338,8 +387,10 @@ static nx_result_t transaction(void* context, nx_i2c_message_t* messages,
                               messages[i].read ? I2C_RECEIVER
                                                : I2C_TRANSMITTER);
         result = wait_event(I2C_STAT0_ADDSEND, deadline);
-        if (result != NX_SUCCESS)
+        if (result != NX_SUCCESS) {
+            address_nack = result == NX_ERROR_NACK;
             break;
+        }
         const nx_i2c_message_t* next =
             i + 1U < count ? &messages[i + 1U] : NULL;
         result = messages[i].read
@@ -352,25 +403,7 @@ static nx_result_t transaction(void* context, nx_i2c_message_t* messages,
         i2c_ack_config(I2C0, I2C_ACK_DISABLE);
         i2c_ackpos_config(I2C0, I2C_ACKPOS_CURRENT);
     } else {
-        port->fault = true;
-#if defined(NX_GD32_SMBUS_HOST)
-        if (!nx_gd32_i2c_route_ready()) {
-            /* No DMA holds application memory. Keep the exclusive hardware
-             * receipt for recover/close after the peripheral is accessible. */
-            port->active = false;
-            return result;
-        }
-#endif
-        /* Never inject a STOP after losing arbitration or replay a pending
-         * START. */
-        if (result != NX_ERROR_ARBITRATION &&
-            !(I2C_STAT0(I2C0) & I2C_STAT0_LOSTARB) &&
-            !(I2C_CTL0(I2C0) & (I2C_CTL0_START | I2C_CTL0_STOP)) &&
-            (I2C_STAT1(I2C0) & I2C_STAT1_MASTER)) {
-            i2c_stop_on_bus(I2C0);
-            (void)wait_stop(deadline, true);
-        }
-        (void)nx_gd32_i2c_reset();
+        result = abort_message(port, result, address_nack, deadline);
     }
     port->active = false;
     return result;

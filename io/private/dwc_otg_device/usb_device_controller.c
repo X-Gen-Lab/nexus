@@ -1309,10 +1309,10 @@ static void control_wire_complete(nx_usb_endpoint_t* ep, nx_result_t result,
             c->control_stage = NX_USB_STATUS;
         }
     } else {
+#if NEXUS_STM32F4_USB_REMOTE_WAKEUP
         const nx_usb_setup_t* setup = &c->snapshot.setup;
-        if (NEXUS_STM32F4_USB_REMOTE_WAKEUP && ep->in && c->remote != NULL &&
-            setup->request_type == 0U && setup->index == 0U &&
-            setup->length == 0U) {
+        if (ep->in && c->remote != NULL && setup->request_type == 0U &&
+            setup->index == 0U && setup->length == 0U) {
             nx_usb_remote_runtime_t* remote = c->remote;
             if (setup->request == 9U && setup->value <= 255U) {
                 remote->flags &=
@@ -1327,6 +1327,7 @@ static void control_wire_complete(nx_usb_endpoint_t* ep, nx_result_t result,
                     remote->flags &= (uint8_t)~REMOTE_AUTHORIZED;
             }
         }
+#endif
         if (ep->in && c->address_pending) {
             uint32_t value = (NX_USB_READ(c->registers, CONFIG) & ~0x7F0U) |
                              ((uint32_t)c->pending_address << 4U);

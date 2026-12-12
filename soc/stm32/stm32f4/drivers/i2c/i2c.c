@@ -118,31 +118,41 @@ nx_result_t nx_stm32_i2c_initialize(nx_stm32_i2c_state_t* port) {
     return NX_SUCCESS;
 }
 
+#ifndef NX_STM32_I2C_CLEAR_ERRORS
+/* SR1 error flags are W0C. Preserve errors arriving after the snapshot. */
+#define NX_STM32_I2C_CLEAR_ERRORS(port, errors)                                \
+    WRITE_REG((port)->registers->SR1, ~(uint32_t)(errors))
+#endif
+
+/** \brief Loss of ownership outranks even a simultaneous NACK or timeout. */
+static nx_result_t polling_error(nx_stm32_i2c_state_t* port, uint32_t status) {
+    const uint32_t errors =
+        status & (I2C_SR1_ARLO | I2C_SR1_BERR | I2C_SR1_OVR | I2C_SR1_AF);
+    if (errors == 0U)
+        return NX_SUCCESS;
+    NX_STM32_I2C_CLEAR_ERRORS(port, errors);
+    const bool bus_error = (errors & (I2C_SR1_BERR | I2C_SR1_OVR)) != 0U;
+    if (bus_error)
+        port->fault = true;
+    if (errors & I2C_SR1_ARLO)
+        return NX_ERROR_ARBITRATION;
+    return bus_error ? NX_ERROR_IO : NX_ERROR_NACK;
+}
+
 /** \brief Observe real status flags and retain the original hardware error. */
 static nx_result_t wait_flag(nx_stm32_i2c_state_t* port, uint32_t mask,
                              nx_time_us_t deadline) {
     for (;;) {
         NX_STM32_IO_POLL(2U, port);
+        uint32_t status = port->registers->SR1;
+        nx_result_t error = polling_error(port, status);
+        if (error != NX_SUCCESS)
+            return error;
         if (nx_deadline_expired(deadline, nx_time_now_us())) {
             return NX_ERROR_TIMEOUT;
-        }
-        uint32_t status = port->registers->SR1;
-        if ((status & I2C_SR1_AF) != 0U) {
-            LL_I2C_ClearFlag_AF(port->registers);
-            return NX_ERROR_NACK;
-        }
-        if ((status & I2C_SR1_ARLO) != 0U) {
-            LL_I2C_ClearFlag_ARLO(port->registers);
-            return NX_ERROR_ARBITRATION;
-        }
-        if ((status & (I2C_SR1_BERR | I2C_SR1_OVR)) != 0U) {
-            return NX_ERROR_IO;
         }
         if ((status & mask) == mask) {
             return NX_SUCCESS;
-        }
-        if (nx_deadline_expired(deadline, nx_time_now_us())) {
-            return NX_ERROR_TIMEOUT;
         }
     }
 }
@@ -244,7 +254,7 @@ static bool drain_stop(nx_stm32_i2c_state_t* port) {
     if (nx_deadline_finite_after(nx_time_now_us(), 1000U, &deadline) !=
         NX_SUCCESS)
         deadline = 0U;
-    while ((port->registers->CR1 & I2C_CR1_STOP) != 0U ||
+    while ((port->registers->CR1 & (I2C_CR1_START | I2C_CR1_STOP)) != 0U ||
            (port->registers->SR2 & I2C_SR2_MSL) != 0U) {
         NX_STM32_IO_POLL(2U, port);
         if (nx_deadline_expired(deadline, nx_time_now_us())) {
@@ -256,6 +266,36 @@ static bool drain_stop(nx_stm32_i2c_state_t* port) {
         }
     }
     return true;
+}
+
+/** \brief Issue STOP only while still master. A completed final receive
+ * already requested STOP in its last byte window. */
+static nx_result_t settle(nx_stm32_i2c_state_t* port, nx_result_t result,
+                          bool final_read) {
+    if (result == NX_ERROR_ARBITRATION)
+        return result;
+    I2C_TypeDef* regs = port->registers;
+    if (result != NX_SUCCESS || !final_read) {
+        if (!(regs->CR1 & (I2C_CR1_START | I2C_CR1_STOP)) &&
+            (regs->SR2 & I2C_SR2_MSL) && !(regs->SR1 & I2C_SR1_ARLO)) {
+            LL_I2C_GenerateStopCondition(regs);
+        } else if (!(regs->SR1 & I2C_SR1_ARLO) &&
+                   (result == NX_SUCCESS ||
+                    (result == NX_ERROR_NACK && !(regs->CR1 & I2C_CR1_STOP)))) {
+            /* No STOP was issued. Retain a primary NACK, but forbid reuse. */
+            port->fault = true;
+            if (result == NX_SUCCESS)
+                result = NX_ERROR_IO;
+        }
+    }
+    if (!drain_stop(port))
+        return result == NX_SUCCESS ? NX_ERROR_IO : result;
+    /* Catch errors latched between the last event and STOP release. */
+    nx_result_t late = polling_error(port, regs->SR1);
+    if (result == NX_SUCCESS || late == NX_ERROR_ARBITRATION ||
+        late == NX_ERROR_IO)
+        return late;
+    return result;
 }
 
 /** \brief Polling owns both complete GPIO banks behind its IDR bindings. */
@@ -440,22 +480,20 @@ nx_result_t nx_stm32_i2c_endpoint_transaction(void* context,
                 }
                 ++*transferred;
             }
+            /* Check ownership before the next message requests START. */
+            if (result == NX_SUCCESS && message + 1U < count &&
+                !(port->registers->SR2 & I2C_SR2_MSL)) {
+                port->fault = true;
+                result = NX_ERROR_IO;
+            }
         }
         if (result != NX_SUCCESS) {
             break;
         }
     }
-    if (result != NX_ERROR_ARBITRATION) {
-        /* A successful final receive already requested STOP in its final
-         * byte window; do not issue a second STOP after master release. */
-        if (result != NX_SUCCESS || !messages[count - 1U].read) {
-            LL_I2C_GenerateStopCondition(port->registers);
-        }
-        if (!drain_stop(port) && result == NX_SUCCESS) {
-            result = NX_ERROR_IO;
-        }
-    }
-    port->registers->CR1 &= ~(uint32_t)(I2C_CR1_ACK | I2C_CR1_POS);
+    result = settle(port, result, messages[count - 1U].read);
+    if (result != NX_ERROR_ARBITRATION)
+        port->registers->CR1 &= ~(uint32_t)(I2C_CR1_ACK | I2C_CR1_POS);
     port->active = false;
     if (result == NX_SUCCESS &&
         nx_deadline_expired(deadline, nx_time_now_us())) {

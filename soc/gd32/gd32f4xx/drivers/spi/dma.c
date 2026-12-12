@@ -123,7 +123,7 @@ nx_result_t nx_gd32_spi_dma_admit(nx_gd32_spi_dma_t* owner,
     nx_result_t result = nx_gd32_spi_admit(&owner->spi, &c->spi);
     if (result != NX_SUCCESS)
         return result;
-    if (owner->config != NULL)
+    if (owner->config != NULL || owner->vector_count != 0U)
         return NX_ERROR_BUSY;
     for (unsigned lane = TX; lane <= RX; ++lane) {
         if (NVIC_GetEnableIRQ(vectors[lane]) || NVIC_GetActive(vectors[lane]) ||
@@ -163,7 +163,8 @@ nx_result_t nx_gd32_spi_dma_prepare(nx_gd32_spi_dma_t* owner,
  * Mute our core vectors without writing the now-untrusted DMA registers. */
 static void lose_ownership(nx_gd32_spi_dma_t* owner) {
     __atomic_store_n(&owner->ownership_lost, true, __ATOMIC_RELAXED);
-    for (unsigned lane = 0U; lane < owner->vector_count; ++lane)
+    /* A partial prepare owns only its prefix of the two fixed IRQs. */
+    for (unsigned lane = TX; lane <= RX && lane < owner->vector_count; ++lane)
         NVIC_DisableIRQ(vectors[lane]);
     nx_arch_dsb();
 }
@@ -258,7 +259,10 @@ static void begin_drain(nx_gd32_spi_dma_t* owner, nx_result_t result) {
     if (!owner->draining) {
         owner->draining = true;
         owner->result = result;
-        owner->drain_deadline = nx_deadline_after(nx_time_now_us(), 100U);
+        /* No finite grace means no waiting for either channel to detach. */
+        if (nx_deadline_finite_after(nx_time_now_us(), 100U,
+                                     &owner->drain_deadline) != NX_SUCCESS)
+            owner->drain_deadline = 0U;
         (void)nx_request_transition(&owner->request->base, NX_REQUEST_DRAINING);
     } else if (owner->result == NX_SUCCESS || result == NX_ERROR_IO) {
         owner->result = result;
@@ -538,6 +542,8 @@ nx_result_t nx_gd32_spi_dma_close(nx_gd32_spi_dma_t* owner) {
         return result;
     while (owner->vector_count != 0U) {
         const unsigned lane = owner->vector_count - 1U;
+        if (lane > RX)
+            return NX_ERROR_STATE;
         IRQn_Type irq = vectors[lane];
         NVIC_DisableIRQ(irq);
         NVIC_ClearPendingIRQ(irq);

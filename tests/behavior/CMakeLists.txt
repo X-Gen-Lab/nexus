@@ -21,32 +21,69 @@ foreach(
 )
     include("${nexus_google_root}/${nexus_behavior_domain}/tests.cmake")
 endforeach()
-set(nexus_behavior_domain soc)
-include("${nexus_google_root}/soc/gd32/can/tests.cmake")
-include("${nexus_google_root}/soc/gd32/crc/tests.cmake")
-include("${nexus_google_root}/soc/gd32/watchdog/tests.cmake")
-include("${nexus_google_root}/soc/gd32/pwm/tests.cmake")
-include("${nexus_google_root}/soc/gd32/identity/tests.cmake")
-include("${nexus_google_root}/soc/gd32/debug_hold/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/gpio/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/exti/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/spi_quad/tests.cmake")
-include("${nexus_google_root}/soc/gd32/spi_words/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/system/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/fwdgt/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/stop/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/uart/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/flash/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/i2c/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/adc/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/audio/tests.cmake")
-include("${nexus_google_root}/soc/gd32f403/rtc/tests.cmake")
+# Include one family and group at a time. A leaf can refine its labels
+# without leaking them into the next suite in this directory.
+foreach(
+    group
+    can
+    crc
+    watchdog
+    pwm
+    identity
+    debug_hold
+    spi_words
+    wwdgt
+)
+    block()
+        set(nexus_behavior_domain "soc;gd32f4xx;${group}")
+        include("${nexus_google_root}/soc/gd32/${group}/tests.cmake")
+    endblock()
+endforeach()
+
+foreach(
+    group
+    gpio
+    exti
+    spi_quad
+    system
+    fwdgt
+    stop
+    uart
+    flash
+    i2c
+    adc
+    audio
+    rtc
+)
+    block()
+        set(nexus_behavior_domain "soc;gd32f403;${group}")
+        include("${nexus_google_root}/soc/gd32f403/${group}/tests.cmake")
+    endblock()
+endforeach()
+
 include("${nexus_google_root}/soc/gd32f4xx/tests.cmake")
 include("${nexus_google_root}/soc/stm32/stm32f4/tests.cmake")
 include("${nexus_google_root}/soc/stm32/stm32f4/shared_models.cmake")
 include("${nexus_google_root}/soc/stm32/stm32f1/tests.cmake")
+# Check the public CTest selectors after all includes. Keep this independent
+# of the domain used to register each test, including mixed-family suites.
+get_property(contracts DIRECTORY PROPERTY TESTS)
+foreach(contract IN LISTS contracts)
+    if(contract MATCHES "^(nexus_)?gd(32f)?403_")
+        set(family gd32f403)
+    elseif(contract MATCHES "^(nexus_)?gd32f4([0-9][0-9]|xx)_")
+        set(family gd32f4xx)
+    else()
+        continue()
+    endif()
+    get_property(labels TEST "${contract}" PROPERTY LABELS)
+    list(FILTER labels INCLUDE REGEX "^(gd32|stm32)")
+    if(NOT labels STREQUAL family)
+        message(
+            FATAL_ERROR
+            "${contract} requires exactly the family label ${family}, got '${labels}'"
+        )
+    endif()
+endforeach()
+
 include("${NEXUS_SOURCE_DIR}/tests/cmake/GooglePlan.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/soc/gd32f4xx/usbfs/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/soc/gd32f4xx/usbhs/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/soc/gd32f4xx/usbhost/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/soc/gd32f4xx/dci/tests.cmake")

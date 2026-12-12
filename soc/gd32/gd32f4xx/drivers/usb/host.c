@@ -425,7 +425,7 @@ static void terminal(nx_gd32_usb_host_t* h, nx_result_t result) {
         if (nx_deadline_finite_after(nx_time_now_us(),
                                      h->config->drain_timeout_us,
                                      &h->drain_until) != NX_SUCCESS)
-            h->drain_until = nx_time_now_us();
+            h->drain_until = 0U;
     } else if (h->terminal == NX_SUCCESS && result != NX_SUCCESS)
         h->terminal = result;
 }
@@ -543,8 +543,13 @@ static void channel_progress(nx_gd32_usb_host_t* h) {
             return;
         }
     }
-    if (now >= h->drain_until &&
-        nx_request_state(&h->request->base) == NX_REQUEST_DRAINING)
+}
+/* Check the retained packet even when the host register bank is inaccessible
+ * or a channel mask readback prevented retirement. */
+static void check_drain(nx_gd32_usb_host_t* h) {
+    if (h->request && h->terminal_set &&
+        nx_request_state(&h->request->base) == NX_REQUEST_DRAINING &&
+        nx_deadline_expired(h->drain_until, nx_time_now_us()))
         (void)nx_request_transition(&h->request->base, NX_REQUEST_QUARANTINED);
 }
 static nx_result_t progress(nx_gd32_usb_host_t* h) {
@@ -558,6 +563,7 @@ static nx_result_t progress(nx_gd32_usb_host_t* h) {
         if (h->power_on)
             (void)source(h, false);
         h->state.closing = true;
+        check_drain(h);
         return NX_ERROR_BUSY;
     }
     if (fault_or_off(h) || !nx_gd32_otg_pins_live(&h->io)) {
@@ -589,6 +595,7 @@ static nx_result_t progress(nx_gd32_usb_host_t* h) {
         h->state.closing = true;
         terminal(h, NX_ERROR_IO);
     }
+    check_drain(h);
     return h->state.closing ? NX_ERROR_BUSY : NX_SUCCESS;
 }
 void nx_gd32_usb_host_irq(nx_gd32_usb_host_t* h) {
@@ -688,9 +695,11 @@ static nx_result_t requirements(const void* ctx, nx_usb_host_pipe_id_t id,
     nx_arch_irq_state_t guard = nx_arch_irq_save();
     nx_result_t r = NX_SUCCESS;
     const nx_usb_host_pipe_t* p = &h->pipes[id];
-    if (!outside_request(h, out, sizeof(*out)))
-        r = NX_ERROR_INVALID;
-    else if (!h->state.started || h->state.closing || !h->open[id])
+    if (!outside_request(h, out, sizeof(*out))) {
+        nx_arch_irq_restore(guard);
+        return NX_ERROR_INVALID;
+    }
+    if (!h->state.started || h->state.closing || !h->open[id])
         r = NX_ERROR_STATE;
     else if (n > p->max_packet)
         r = NX_ERROR_INVALID;
@@ -803,6 +812,7 @@ static nx_result_t cancel(void* ctx, nx_usb_host_pipe_id_t id,
         terminal(h, NX_ERROR_CANCELLED);
         if (host_mode(h))
             channel_progress(h);
+        check_drain(h);
         r = NX_SUCCESS;
     }
     nx_arch_irq_restore(guard);
@@ -879,10 +889,10 @@ static nx_result_t stop_port(void* ctx) {
     /* Withdraw board power independently of host-clock or wake ownership. */
     if (h->power_on)
         (void)source(h, false);
+    terminal(h, NX_ERROR_CANCELLED);
     if (h->io.gate && nx_gd32_otg_wake_used(h->io.core))
         goto out;
     if (h->request) {
-        terminal(h, NX_ERROR_CANCELLED);
         if (host_mode(h)) {
             receive(h);
             channel_progress(h);
@@ -1003,6 +1013,7 @@ static nx_result_t stop_port(void* ctx) {
         goto out;
     *h = (nx_gd32_usb_host_t){0};
 out:
+    check_drain(h);
     nx_arch_irq_restore(guard);
     return r;
 }

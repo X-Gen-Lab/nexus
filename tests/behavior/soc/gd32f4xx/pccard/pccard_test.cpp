@@ -21,6 +21,7 @@ namespace {
 constexpr uint32_t attribute = 0x98000000, io = 0x9c000000;
 constexpr uintptr_t ram = 0x20060000;
 std::map<uint32_t, uint32_t> regs;
+bool hold_gate;
 std::array<uint8_t, 16> taskfile;
 std::vector<uint8_t> commands;
 std::vector<uint32_t> lbas;
@@ -39,6 +40,7 @@ class PcCard : public testing::Test {
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0),
             MAP_FAILED);
         regs.clear();
+        hold_gate = false;
         commands.clear();
         lbas.clear();
         taskfile.fill(0);
@@ -66,6 +68,14 @@ class PcCard : public testing::Test {
                                   1, t);
     }
 };
+TEST_F(PcCard, LostAlternateFunctionRefusesNewAccessBeforeBusActivity) {
+    ASSERT_EQ(open(), NX_SUCCESS);
+    GPIO_AFSEL0(GPIOD) ^= 1U;
+    EXPECT_EQ(activate(), NX_ERROR_IO);
+    EXPECT_EQ(cf_access, 0U);
+    GPIO_AFSEL0(GPIOD) ^= 1U;
+    EXPECT_EQ(nx_gd_cf_close(&s), NX_SUCCESS);
+}
 TEST_F(PcCard, CommonAttributeIoHaveDistinctWidthsAndLastSectorUsesLba) {
     ASSERT_EQ(open(), NX_SUCCESS);
     EXPECT_EQ(cf_access, 0U);
@@ -192,6 +202,20 @@ TEST_F(PcCard, FrozenClockAndPostCommandBusyHaveFiniteExit) {
     stuck = false;
     EXPECT_EQ(nx_gd_cf_close(&s), NX_SUCCESS);
 }
+TEST_F(PcCard, SharedClockRetryRejectsANewForeignBank) {
+    ASSERT_EQ(open(), NX_SUCCESS);
+    hold_gate = true;
+    ASSERT_EQ(nx_gd_cf_close(&s), NX_ERROR_IO);
+    hold_gate = false;
+    EXMC_SNCTL2 = EXMC_SNCTL_NRBKEN;
+    EXPECT_EQ(nx_gd_cf_close(&s), NX_ERROR_BUSY);
+    EXPECT_NE(RCU_AHB3EN & RCU_AHB3EN_EXMCEN, 0U);
+    EXPECT_EQ(EXMC_SNCTL2, EXMC_SNCTL_NRBKEN);
+    EXMC_SNCTL2 = 0U;
+    EXPECT_EQ(nx_gd_cf_close(&s), NX_SUCCESS);
+    EXPECT_EQ(RCU_AHB3EN & RCU_AHB3EN_EXMCEN, 0U);
+    EXPECT_EQ(cf_access, 0U);
+}
 } /* namespace */
 extern "C" volatile uint32_t* nx_test_exmc_register(uint32_t a) {
     return &regs[a];
@@ -278,4 +302,6 @@ extern "C" nx_time_us_t nx_time_now_us(void) {
     return tick;
 }
 extern "C" void nx_arch_dsb(void) {
+    if (hold_gate)
+        RCU_AHB3EN |= RCU_AHB3EN_EXMCEN;
 }

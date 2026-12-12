@@ -17,6 +17,26 @@ static uint32_t fields(uint16_t pins, unsigned width, unsigned part) {
             result |= ((1U << width) - 1U) << (i * width);
     return result;
 }
+static bool exmc_pad_group_live(uint32_t port, uint16_t pins, uint32_t speed,
+                                uint32_t af) {
+    const uint32_t modes = fields(pins, 2, 0);
+    const uint32_t repeated = UINT32_C(0x11111111) * af;
+    return (GPIO_CTL(port) & modes) == (UINT32_C(0xaaaaaaaa) & modes) &&
+           !(GPIO_OMODE(port) & pins) && !(GPIO_PUD(port) & modes) &&
+           (GPIO_OSPD(port) & modes) ==
+               ((UINT32_C(0x55555555) * speed) & modes) &&
+           !((GPIO_AFSEL0(port) ^ repeated) & fields(pins, 4, 0)) &&
+           !((GPIO_AFSEL1(port) ^ repeated) & fields(pins, 4, 1));
+}
+/* A restored clock and deasserted reset do not prove that the bus still
+ * reaches its pins. Recheck the selected AF12 groups before new access. */
+static inline bool exmc_pads_live(const uint32_t* ports, const uint16_t* masks,
+                                  size_t count, uint32_t speed) {
+    for (size_t g = 0; g < count; ++g)
+        if (!exmc_pad_group_live(ports[g], masks[g], speed, GPIO_AF_12))
+            return false;
+    return true;
+}
 static bool exmc_claim_pads(nx_gd_exmc_pad_snapshot_t* saved, bool* claimed,
                             const uint32_t* ports, const uint16_t* masks,
                             size_t count, uint32_t speed,
@@ -35,18 +55,13 @@ static bool exmc_claim_pads(nx_gd_exmc_pad_snapshot_t* saved, bool* claimed,
     }
     *claimed = true;
     for (unsigned g = 0; g < count; ++g) {
-        uint32_t p = ports[g], pins = masks[g], modes = fields(masks[g], 2, 0);
+        uint32_t p = ports[g];
+        uint16_t pins = masks[g];
         uint32_t af = alternates ? alternates[g] : GPIO_AF_12;
-        uint32_t repeated = UINT32_C(0x11111111) * af;
         gpio_af_set(p, af, pins);
         gpio_output_options_set(p, GPIO_OTYPE_PP, speed, pins);
         gpio_mode_set(p, GPIO_MODE_AF, GPIO_PUPD_NONE, pins);
-        if ((GPIO_CTL(p) & modes) != (UINT32_C(0xaaaaaaaa) & modes) ||
-            (GPIO_OMODE(p) & pins) != 0U || (GPIO_PUD(p) & modes) != 0U ||
-            (GPIO_OSPD(p) & modes) !=
-                ((UINT32_C(0x55555555) * speed) & modes) ||
-            ((GPIO_AFSEL0(p) ^ repeated) & fields(masks[g], 4, 0)) ||
-            ((GPIO_AFSEL1(p) ^ repeated) & fields(masks[g], 4, 1)))
+        if (!exmc_pad_group_live(p, pins, speed, af))
             return false;
     }
     return true;

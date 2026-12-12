@@ -191,23 +191,28 @@ nx_result_t nx_stm32f1_i2c_close(nx_stm32f1_i2c_t* state) {
 }
 
 /** \brief Acknowledge only errors in the observed SR1 snapshot. */
-static nx_result_t acknowledge_error(uint32_t status) {
+static nx_result_t acknowledge_error(nx_stm32f1_i2c_t* state, uint32_t status) {
     const uint32_t errors = status & ERROR_FLAGS;
     if (errors == 0U) {
         return NX_SUCCESS;
     }
     WRITE_REG(I2C1->SR1, ~errors);
+    /* The local fault survives even if arbitration decides the bus result. */
+    const bool bus_error = (errors & (I2C_SR1_BERR | I2C_SR1_OVR)) != 0U;
+    if (bus_error) {
+        state->effects |= FAULT;
+    }
     if ((errors & I2C_SR1_ARLO) != 0U) {
         return NX_ERROR_ARBITRATION;
     }
-    return (errors & (I2C_SR1_BERR | I2C_SR1_OVR)) != 0U ? NX_ERROR_IO
-                                                         : NX_ERROR_NACK;
+    return bus_error ? NX_ERROR_IO : NX_ERROR_NACK;
 }
 
-static nx_result_t wait_event(uint32_t mask, nx_time_us_t deadline) {
+static nx_result_t wait_event(nx_stm32f1_i2c_t* state, uint32_t mask,
+                              nx_time_us_t deadline) {
     while (!nx_deadline_expired(deadline, nx_time_now_us())) {
         const uint32_t status = READ_REG(I2C1->SR1);
-        const nx_result_t error = acknowledge_error(status);
+        const nx_result_t error = acknowledge_error(state, status);
         if (error != NX_SUCCESS) {
             return error;
         }
@@ -302,7 +307,7 @@ static nx_result_t receive(nx_stm32f1_i2c_t* state, uint8_t* data,
         if (!release_scl(state)) {
             return NX_ERROR_IO;
         }
-        nx_result_t ready = wait_event(I2C_SR1_BTF, deadline);
+        nx_result_t ready = wait_event(state, I2C_SR1_BTF, deadline);
         if (ready != NX_SUCCESS) {
             return ready;
         }
@@ -315,14 +320,14 @@ static nx_result_t receive(nx_stm32f1_i2c_t* state, uint8_t* data,
         clear_address();
         /* BTF stretches the clock if task or IRQ latency outlasts RXNE. */
         while (remaining > 3U) {
-            nx_result_t ready = wait_event(I2C_SR1_BTF, deadline);
+            nx_result_t ready = wait_event(state, I2C_SR1_BTF, deadline);
             if (ready != NX_SUCCESS) {
                 return ready;
             }
             read_byte(data++, moved);
             --remaining;
         }
-        nx_result_t ready = wait_event(I2C_SR1_BTF, deadline);
+        nx_result_t ready = wait_event(state, I2C_SR1_BTF, deadline);
         if (ready != NX_SUCCESS) {
             return ready;
         }
@@ -337,24 +342,30 @@ static nx_result_t receive(nx_stm32f1_i2c_t* state, uint8_t* data,
     if (!release_scl(state)) {
         return NX_ERROR_IO;
     }
-    nx_result_t ready = wait_event(I2C_SR1_RXNE, deadline);
+    nx_result_t ready = wait_event(state, I2C_SR1_RXNE, deadline);
     if (ready == NX_SUCCESS) {
         read_byte(data, moved);
     }
     return ready;
 }
 
-static nx_result_t transmit(const uint8_t* data, size_t length, uint32_t end,
-                            nx_time_us_t deadline, size_t* moved) {
+static nx_result_t transmit(nx_stm32f1_i2c_t* state, const uint8_t* data,
+                            size_t length, uint32_t end, nx_time_us_t deadline,
+                            size_t* moved) {
     clear_address();
-    nx_result_t ready = wait_event(I2C_SR1_TXE, deadline);
+    nx_result_t ready = wait_event(state, I2C_SR1_TXE, deadline);
     for (size_t index = 0U; index < length && ready == NX_SUCCESS; ++index) {
         WRITE_REG(I2C1->DR, data[index]);
         ++*moved;
         /* A completed byte stretches SCL until the next software write. */
-        ready = wait_event(I2C_SR1_BTF, deadline);
+        ready = wait_event(state, I2C_SR1_BTF, deadline);
     }
     if (ready == NX_SUCCESS) {
+        /* An unowned bus cannot be stopped or restarted by this port. */
+        if ((READ_REG(I2C1->SR2) & I2C_SR2_MSL) == 0U) {
+            state->effects |= FAULT;
+            return NX_ERROR_IO;
+        }
         command(end);
     }
     return ready;
@@ -365,17 +376,20 @@ static bool master_active(void) {
            (READ_REG(I2C1->SR2) & I2C_SR2_MSL) != 0U;
 }
 
-/** \brief Preserve an earlier error while honoring loss of bus ownership. */
-static nx_result_t settle_error(nx_result_t earlier) {
-    const nx_result_t latest = acknowledge_error(READ_REG(I2C1->SR1));
-    return (earlier == NX_SUCCESS || latest == NX_ERROR_ARBITRATION) ? latest
-                                                                     : earlier;
+/** \brief A late arbitration loss or bus fault supersedes a protocol NACK. */
+static nx_result_t settle_error(nx_stm32f1_i2c_t* state, nx_result_t earlier) {
+    const nx_result_t latest = acknowledge_error(state, READ_REG(I2C1->SR1));
+    if (earlier == NX_SUCCESS || latest == NX_ERROR_ARBITRATION ||
+        latest == NX_ERROR_IO) {
+        return latest;
+    }
+    return earlier;
 }
 
 static nx_result_t settle(nx_stm32f1_i2c_t* state, nx_result_t result,
                           bool awaiting_start) {
     if (result != NX_ERROR_ARBITRATION) {
-        result = settle_error(result);
+        result = settle_error(state, result);
     }
     if (result == NX_ERROR_ARBITRATION) {
         if (!release_scl(state)) {
@@ -390,13 +404,17 @@ static nx_result_t settle(nx_stm32f1_i2c_t* state, nx_result_t result,
         state->effects |= FAULT;
         return local_reset(state) ? result : NX_ERROR_IO;
     }
-    if (result != NX_SUCCESS && (READ_REG(I2C1->CR1) & I2C_CR1_STOP) == 0U &&
-        master_active()) {
-        command(I2C_CR1_STOP);
+    if (result != NX_SUCCESS && (READ_REG(I2C1->CR1) & I2C_CR1_STOP) == 0U) {
+        if ((READ_REG(I2C1->SR2) & I2C_SR2_MSL) != 0U) {
+            command(I2C_CR1_STOP);
+        } else if (result == NX_ERROR_NACK) {
+            /* No STOP was issued. Keep the NACK and require recovery. */
+            state->effects |= FAULT;
+        }
     }
     const nx_time_us_t start = nx_time_now_us();
     while (master_active()) {
-        result = settle_error(result);
+        result = settle_error(state, result);
         if (result == NX_ERROR_ARBITRATION) {
             return result;
         }
@@ -407,7 +425,7 @@ static nx_result_t settle(nx_stm32f1_i2c_t* state, nx_result_t result,
         }
     }
     /* STOP retirement alone cannot prove the last payload was error-free. */
-    result = settle_error(result);
+    result = settle_error(state, result);
     if (result != NX_ERROR_ARBITRATION) {
         command(0U);
     }
@@ -484,22 +502,22 @@ static nx_result_t address_phase(const nx_stm32f1_i2c_endpoint_t* endpoint,
     if (endpoint->address_bits == 7U) {
         command(mode);
         WRITE_REG(I2C1->DR, ((uint32_t)endpoint->address << 1U) | direction);
-        return wait_event(I2C_SR1_ADDR, deadline);
+        return wait_event(endpoint->port, I2C_SR1_ADDR, deadline);
     }
 
     const uint32_t header = 0xf0U | (((uint32_t)endpoint->address >> 7U) & 6U);
     if (message->read && already_selected) {
         command(mode);
         WRITE_REG(I2C1->DR, header | 1U);
-        return wait_event(I2C_SR1_ADDR, deadline);
+        return wait_event(endpoint->port, I2C_SR1_ADDR, deadline);
     }
     command(I2C_CR1_ACK);
     WRITE_REG(I2C1->DR, header);
-    nx_result_t result = wait_event(I2C_SR1_ADD10, deadline);
+    nx_result_t result = wait_event(endpoint->port, I2C_SR1_ADD10, deadline);
     if (result != NX_SUCCESS)
         return result;
     WRITE_REG(I2C1->DR, endpoint->address & 0xffU);
-    result = wait_event(I2C_SR1_ADDR, deadline);
+    result = wait_event(endpoint->port, I2C_SR1_ADDR, deadline);
     if (result != NX_SUCCESS || !message->read)
         return result;
 
@@ -508,13 +526,13 @@ static nx_result_t address_phase(const nx_stm32f1_i2c_endpoint_t* endpoint,
     clear_address();
     *awaiting_start = true;
     command(I2C_CR1_START | I2C_CR1_ACK);
-    result = wait_event(I2C_SR1_SB, deadline);
+    result = wait_event(endpoint->port, I2C_SR1_SB, deadline);
     if (result != NX_SUCCESS)
         return result;
     *awaiting_start = false;
     command(mode);
     WRITE_REG(I2C1->DR, header | 1U);
-    return wait_event(I2C_SR1_ADDR, deadline);
+    return wait_event(endpoint->port, I2C_SR1_ADDR, deadline);
 }
 
 static nx_result_t transaction(void* context, nx_i2c_message_t* messages,
@@ -551,7 +569,7 @@ static nx_result_t transaction(void* context, nx_i2c_message_t* messages,
     command(I2C_CR1_START);
     bool awaiting_start = true;
     for (size_t index = 0U; index < count; ++index) {
-        result = wait_event(I2C_SR1_SB, deadline);
+        result = wait_event(state, I2C_SR1_SB, deadline);
         if (result != NX_SUCCESS) {
             break;
         }
@@ -563,10 +581,11 @@ static nx_result_t transaction(void* context, nx_i2c_message_t* messages,
             break;
         }
         const uint32_t end = index + 1U == count ? I2C_CR1_STOP : I2C_CR1_START;
-        result = message->read ? receive(state, message->buffer.rx,
-                                         message->length, end, deadline, moved)
-                               : transmit(message->buffer.tx, message->length,
-                                          end, deadline, moved);
+        result = message->read
+                     ? receive(state, message->buffer.rx, message->length, end,
+                               deadline, moved)
+                     : transmit(state, message->buffer.tx, message->length, end,
+                                deadline, moved);
         if (result != NX_SUCCESS) {
             break;
         }

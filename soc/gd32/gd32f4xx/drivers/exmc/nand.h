@@ -28,7 +28,7 @@ typedef struct {
     size_t offset;
     unsigned phase;
     uint32_t saved_edges;
-    bool syscfg, exmc, pads, programmed, live, closing, ecc;
+    bool syscfg, exmc, exclusive, pads, programmed, live, closing, ecc;
 } nx_gd_nand_t;
 nx_result_t nx_gd_nand_open(nx_gd_nand_t* owner,
                             const nx_gd_nand_config_t* config);

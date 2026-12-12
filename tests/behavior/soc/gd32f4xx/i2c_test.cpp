@@ -23,6 +23,9 @@ extern "C" {
 #include "nexus/soc/gd32_smbus_host.h"
 #endif
 }
+#if !defined(NX_GD32_SMBUS_HOST)
+#include "../at24c02_polling.h"
+#endif
 #include <gtest/gtest.h>
 #include <sys/mman.h>
 #include <vector>
@@ -52,10 +55,11 @@ constexpr uint32_t idle_control = I2C_CTL0_I2CEN;
 struct Bus {
     uint64_t now{};
     unsigned stop_ticks{}, stops{}, released{}, resets{}, reads{};
+    uint32_t address_errors{}, stop_errors{}, clear_errors{};
     unsigned nack_data{}, nack_address{}, stall_address{}, fail_after_reads{},
         stall_after_reads{};
     bool masked{}, receiver{}, lose_arbitration{}, foreign{}, stall_stop{},
-        bad_reset{};
+        bad_reset{}, lose_master_after_tx{}, hold_nack{};
     std::vector<bool> start_poap, address_ack, address_poap, read_ack;
     std::vector<unsigned> reads_at_finish;
     std::vector<uint32_t> addresses, bytes;
@@ -141,6 +145,14 @@ extern "C" bool __wrap_nx_gd32_smbus_alert_low(void) {
 }
 #endif
 extern "C" void nx_arch_dsb(void) {
+    /* STAT0 errors are W0C. Model an error concurrent with clearing AERR. */
+    constexpr uint32_t clear_ack = I2C_STAT0_BERR | I2C_STAT0_LOSTARB |
+                                   I2C_STAT0_OUERR | I2C_STAT0_PECERR |
+                                   I2C_STAT0_SMBTO | I2C_STAT0_SMBALT;
+    if (I2C_STAT0(I2C0) == clear_ack) {
+        I2C_STAT0(I2C0) = (wire.clear_errors & clear_ack) |
+                          (wire.hold_nack ? I2C_STAT0_AERR : 0U);
+    }
 #if defined(NX_GD32_SMBUS_HOST)
     constexpr uint32_t preserved = I2C_STAT0_BERR | I2C_STAT0_LOSTARB |
                                    I2C_STAT0_AERR | I2C_STAT0_OUERR |
@@ -160,6 +172,7 @@ extern "C" nx_time_us_t nx_time_now_us(void) {
     if (wire.stop_ticks && !wire.stall_stop && --wire.stop_ticks == 0U) {
         I2C_CTL0(I2C0) &= ~static_cast<uint32_t>(I2C_CTL0_STOP);
         I2C_STAT1(I2C0) = wire.foreign ? I2C_STAT1_I2CBSY : 0U;
+        I2C_STAT0(I2C0) |= wire.stop_errors;
         ++wire.released;
     }
     return ++wire.now;
@@ -208,7 +221,7 @@ extern "C" void __wrap_i2c_master_addressing(uint32_t base, uint32_t addr,
     wire.receiver = direction == I2C_RECEIVER;
     I2C_STAT0(base) = I2C_STAT0_ADDSEND;
     if (wire.nack_address == wire.addresses.size())
-        I2C_STAT0(base) = I2C_STAT0_AERR;
+        I2C_STAT0(base) = I2C_STAT0_AERR | wire.address_errors;
     if (wire.stall_address == wire.addresses.size())
         I2C_STAT0(base) = 0;
 #if defined(NX_GD32_SMBUS_HOST)
@@ -242,6 +255,8 @@ extern "C" void __wrap_i2c_data_transmit(uint32_t base, uint8_t data) {
     __real_i2c_data_transmit(base, data);
     wire.bytes.push_back(static_cast<uint32_t>(I2C_DATA(base)));
     I2C_STAT0(base) = I2C_STAT0_TBE | I2C_STAT0_BTC;
+    if (wire.lose_master_after_tx)
+        I2C_STAT1(base) = I2C_STAT1_I2CBSY;
     if (wire.nack_data == wire.bytes.size())
         I2C_STAT0(base) |= I2C_STAT0_AERR;
 }
@@ -304,6 +319,136 @@ TEST_F(Gd32I2c, OneTwoThreeAndFiveByteReceiveTailsRespectSolutionB) {
     EXPECT_EQ(wire.stops, 1U);
     EXPECT_EQ(d[4], 0x4a);
 }
+
+#if !defined(NX_GD32_SMBUS_HOST)
+TEST_F(Gd32I2c, At24c02RetriesAddressNackAfterStopWithoutReplayingTheWrite) {
+    ASSERT_NO_FATAL_FAILURE(prepare());
+    child.address = NX_AT24C02_ADDRESS;
+    wire.nack_address = 2U;
+    const auto resets = wire.resets;
+    expect_at24c02_write_cycle(&device);
+    EXPECT_EQ(wire.addresses, (std::vector<uint32_t>{0xa0U, 0xa1U, 0xa1U}));
+    EXPECT_EQ(wire.bytes, (std::vector<uint32_t>{4U, 0x57U}));
+    EXPECT_EQ(wire.stops, 3U);
+    EXPECT_EQ(wire.released, 3U);
+    EXPECT_EQ(wire.resets, resets);
+    EXPECT_EQ(wire.reads, 1U);
+}
+TEST_F(Gd32I2c, At24c02RetainsUncertainWriteUntilRecoverThenSync) {
+    ASSERT_NO_FATAL_FAILURE(prepare());
+    child.address = NX_AT24C02_ADDRESS;
+    wire.stop_errors = I2C_STAT0_BERR;
+    expect_at24c02_write_recovery(&device, &bus, wire.stop_errors);
+    EXPECT_EQ(wire.addresses, (std::vector<uint32_t>{0xa0U, 0xa1U}));
+    EXPECT_EQ(wire.bytes, (std::vector<uint32_t>{4U, 0x57U}));
+    EXPECT_EQ(wire.reads, 1U);
+}
+#endif
+
+TEST_F(Gd32I2c, MissingMasterBeforeFinalWriteStopCannotReportSuccess) {
+    ASSERT_NO_FATAL_FAILURE(prepare());
+    wire.lose_master_after_tx = true;
+    nx_i2c_message_t msg = nx_i2c_message_write(input, 1U);
+    EXPECT_EQ(NX_ERROR_IO, transfer(&msg, 1U));
+    EXPECT_EQ(1U, count);
+    EXPECT_EQ(0U, wire.stops);
+    EXPECT_TRUE(owner.fault);
+}
+
+TEST_F(Gd32I2c, RefusedNackClearCannotReopenThePort) {
+    ASSERT_NO_FATAL_FAILURE(prepare());
+    wire.nack_address = 1U;
+    wire.hold_nack = true;
+    nx_i2c_message_t msg = nx_i2c_message_read(output, 1U);
+    EXPECT_EQ(NX_ERROR_IO, transfer(&msg, 1U));
+    EXPECT_EQ(1U, wire.released);
+    EXPECT_TRUE(owner.fault);
+    EXPECT_EQ(NX_ERROR_STATE, transfer(&msg, 1U));
+}
+
+TEST_F(Gd32I2c, AddressNackOnRepeatedStartReleasesPortForAnotherEndpoint) {
+    ASSERT_NO_FATAL_FAILURE(prepare());
+    nx_i2c_message_t messages[]{nx_i2c_message_write(input, 1U),
+                                nx_i2c_message_read(output, 2U)};
+    wire.nack_address = 2U;
+    wire.foreign = true;
+    const auto resets = wire.resets;
+    EXPECT_EQ(NX_ERROR_NACK, transfer(messages, 2U));
+    EXPECT_EQ(1U, count);
+    EXPECT_EQ(1U, wire.released);
+    EXPECT_EQ(idle_control, I2C_CTL0(I2C0));
+    EXPECT_EQ(0U, I2C_STAT0(I2C0) & I2C_STAT0_AERR);
+    EXPECT_EQ(resets, wire.resets);
+    EXPECT_FALSE(owner.fault);
+    nx_gd32_i2c_endpoint_t other{&owner, 0x51U, 7U};
+    nx_i2c_endpoint_t second{&nx_gd32_i2c_endpoint_ops, &other};
+    EXPECT_TRUE(nx_i2c_endpoint_on_port(&second, &bus));
+    EXPECT_EQ(NX_ERROR_BUSY,
+              nx_i2c_endpoint_transaction(&second, messages, 1U, 200U, &count));
+    EXPECT_EQ(2U, wire.addresses.size());
+    wire.foreign = false;
+    I2C_STAT1(I2C0) = 0U;
+    EXPECT_EQ(NX_SUCCESS,
+              nx_i2c_endpoint_transaction(&second, messages, 1U, 200U, &count));
+    EXPECT_EQ(wire.addresses,
+              (std::vector<uint32_t>{peer * 2U, peer * 2U + 1U, 0xa2U}));
+    EXPECT_EQ(2U, wire.released);
+}
+
+TEST_F(Gd32I2c, AddressNackWithStalledStopRetainsRecoveryResponsibility) {
+    ASSERT_NO_FATAL_FAILURE(prepare());
+    wire.nack_address = 1U;
+    wire.stall_stop = true;
+    nx_i2c_message_t msg = nx_i2c_message_read(output, 1U);
+    EXPECT_EQ(NX_ERROR_NACK, transfer(&msg, 1U, 20U));
+    EXPECT_EQ(0U, count);
+    EXPECT_EQ(0U, wire.released);
+    EXPECT_EQ(1U, wire.stops);
+    EXPECT_TRUE(owner.fault);
+    EXPECT_EQ(NX_ERROR_STATE, transfer(&msg, 1U));
+    wire.stall_stop = false;
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_port_recover(&bus));
+    EXPECT_EQ(NX_SUCCESS, transfer(&msg, 1U));
+    EXPECT_EQ(1U, wire.reads);
+}
+
+TEST_F(Gd32I2c, BusErrorAlongsideNackCannotBeMistakenForAnOrdinaryProbe) {
+    ASSERT_NO_FATAL_FAILURE(prepare());
+    wire.nack_address = 1U;
+    wire.address_errors = I2C_STAT0_BERR;
+    nx_i2c_message_t msg = nx_i2c_message_read(output, 1U);
+    EXPECT_EQ(NX_ERROR_IO, transfer(&msg, 1U));
+    EXPECT_EQ(NX_ERROR_STATE, transfer(&msg, 1U));
+    EXPECT_TRUE(owner.fault);
+}
+
+TEST_F(Gd32I2c, ErrorOnStopReleaseCannotTurnAcknowledgedDataIntoSuccess) {
+    ASSERT_NO_FATAL_FAILURE(prepare());
+    wire.stop_errors = I2C_STAT0_BERR;
+    nx_i2c_message_t msg = nx_i2c_message_write(input, 1U);
+    EXPECT_EQ(NX_ERROR_IO, transfer(&msg, 1U));
+    EXPECT_EQ(1U, count);
+    EXPECT_EQ(1U, wire.stops);
+    EXPECT_EQ(1U, wire.released);
+    EXPECT_TRUE(owner.fault);
+    EXPECT_EQ(NX_ERROR_STATE, transfer(&msg, 1U));
+}
+
+TEST_F(Gd32I2c, ErrorDuringStopOrNackClearPreventsReuse) {
+    ASSERT_NO_FATAL_FAILURE(prepare());
+    nx_i2c_message_t msg = nx_i2c_message_read(output, 1U);
+    for (bool during_stop : {true, false}) {
+        SCOPED_TRACE(during_stop);
+        wire.nack_address = static_cast<unsigned>(wire.addresses.size()) + 1U;
+        wire.stop_errors = during_stop ? I2C_STAT0_BERR : 0U;
+        wire.clear_errors = during_stop ? 0U : I2C_STAT0_BERR;
+        EXPECT_EQ(NX_ERROR_IO, transfer(&msg, 1U));
+        EXPECT_TRUE(owner.fault);
+        EXPECT_EQ(NX_ERROR_STATE, transfer(&msg, 1U));
+        EXPECT_EQ(NX_SUCCESS, nx_i2c_port_recover(&bus));
+    }
+}
+
 TEST_F(Gd32I2c, NackStopsAndDrainsBeforeResetAndPreservesAcknowledgedProgress) {
     ASSERT_NO_FATAL_FAILURE(prepare());
     wire.nack_data = 2;
@@ -338,13 +483,21 @@ TEST_F(Gd32I2c, AddressNackRemainsNackIfCleanupCannotReset) {
     ASSERT_NO_FATAL_FAILURE(prepare());
     wire.nack_address = 1;
     wire.bad_reset = true;
+    wire.stall_stop = true;
     nx_i2c_message_t msg = nx_i2c_message_read(output, 1);
     EXPECT_EQ(transfer(&msg, 1), NX_ERROR_NACK);
     EXPECT_EQ(count, 0U);
     EXPECT_EQ(wire.reads, 0U);
+    EXPECT_TRUE(owner.fault);
     EXPECT_EQ(nx_i2c_port_recover(&bus), NX_ERROR_IO);
     EXPECT_TRUE(owner.fault);
-    EXPECT_EQ(wire.released, 1U);
+    EXPECT_EQ(wire.released, 0U);
+    EXPECT_EQ(wire.stops, 1U);
+    EXPECT_EQ(transfer(&msg, 1U), NX_ERROR_STATE);
+    wire.bad_reset = false;
+    wire.stall_stop = false;
+    ASSERT_EQ(nx_i2c_port_recover(&bus), NX_SUCCESS);
+    EXPECT_EQ(transfer(&msg, 1U, wire.now + 100U), NX_SUCCESS);
 }
 TEST_F(Gd32I2c, AdmissionTimeoutAndStorageRejectionsHaveNoBusSideEffects) {
     ASSERT_NO_FATAL_FAILURE(prepare());

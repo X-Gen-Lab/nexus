@@ -197,7 +197,12 @@ static nx_result_t progress(nx_gd_tli_t* s) {
     }
     if (s->phase == COMMIT || s->phase == BLANK) {
         if (!(ev & PROOF)) {
-            if (now < s->stage_at || now - s->stage_at >= s->config->drain_us)
+            /* Two missing timestamps compare equal but give no reload bound. */
+            nx_time_us_t until;
+            if (now < s->stage_at ||
+                nx_deadline_finite_after(s->stage_at, s->config->drain_us,
+                                         &until) != NX_SUCCESS ||
+                nx_deadline_expired(until, now))
                 return quarantine(s, NX_ERROR_TIMEOUT);
             return NX_ERROR_BUSY;
         }

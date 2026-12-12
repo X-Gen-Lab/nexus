@@ -204,8 +204,8 @@ static nx_result_t verify(uint8_t address, nx_smbus_tx_t tx, nx_smbus_rx_t rx,
     if (result == NX_SUCCESS && actual != wire_bytes)
         result = NX_ERROR_IO;
     if (result == NX_SUCCESS && rx.payload_bytes != 0U) {
-        uint8_t pec =
-            byte_pec(tx_pec(address, tx), (uint8_t)((address << 1U) | 1U));
+        uint8_t pec = byte_pec(tx_pec(address, tx),
+                               (uint8_t)(((unsigned)address << 1U) | 1U));
         for (size_t i = 0U; i < rx.payload_bytes; ++i)
             pec = byte_pec(pec, rx.data[i]);
         bool valid = pec == rx.data[rx.payload_bytes];

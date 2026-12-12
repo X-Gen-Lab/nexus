@@ -85,22 +85,32 @@ static bool valid_config(const nx_gd_exmc_config_t* c) {
             return false;
     return true;
 }
-static bool quiet_bus(void) {
-    return ((EXMC_SNCTL0 | EXMC_SNCTL1 | EXMC_SNCTL2 | EXMC_SNCTL3) &
-            EXMC_SNCTL_NRBKEN) == 0U &&
+static bool controller_accessible(void) {
+    return (RCU_AHB3EN & RCU_AHB3EN_EXMCEN) != 0U &&
+           (RCU_AHB3RST & RCU_AHB3RST_EXMCRST) == 0U;
+}
+static bool peers_idle(void) {
+    return ((EXMC_SNCTL0 | EXMC_SNCTL1 | EXMC_SNCTL3) & EXMC_SNCTL_NRBKEN) ==
+               0U &&
            ((EXMC_NPCTL1 | EXMC_NPCTL2 | EXMC_NPCTL3) & EXMC_NPCTL_NDBKEN) ==
                0U &&
            ((EXMC_SDCTL0 | EXMC_SDCTL1) & EXMC_SDCTL_SDCLK) == 0U &&
            EXMC_SDARI == 0U && EXMC_SDSTAT == 0U;
 }
-static bool bank_ready(void) {
-    return clock_ready() && (RCU_AHB3EN & RCU_AHB3EN_EXMCEN) != 0U &&
+static bool bus_live(void) {
+    return clock_ready() && controller_accessible() &&
            (RCU_AHB1EN & GPIO_GATES) == GPIO_GATES &&
+           (RCU_AHB1RST & GPIO_GATES) == 0U &&
            (RCU_APB2EN & RCU_APB2EN_SYSCFGEN) != 0U &&
+           (RCU_APB2RST & RCU_APB2RST_SYSCFGRST) == 0U &&
            (SYSCFG_CFG0 & SYSCFG_CFG0_EXMC_SWP) == 0U &&
-           (MPU->CTRL & MPU_CTRL_ENABLE_Msk) == 0U &&
+           (MPU->CTRL & MPU_CTRL_ENABLE_Msk) == 0U && peers_idle() &&
            EXMC_SNCTL2 == (CONTROL_ASYNC16 | EXMC_SNCTL_NRBKEN) &&
            EXMC_SNTCFG2 == TIMING_ASYNC16 && EXMC_SNWTCFG2 == WRITE_TIMING;
+}
+static bool bank_ready(void) {
+    return bus_live() &&
+           exmc_pads_live(ports, masks, PORT_COUNT, GPIO_OSPEED_25MHZ);
 }
 nx_result_t nx_gd_exmc_prepare(nx_gd_exmc_t* s, const nx_gd_exmc_config_t* c) {
     if (!task())
@@ -124,11 +134,14 @@ nx_result_t nx_gd_exmc_prepare(nx_gd_exmc_t* s, const nx_gd_exmc_config_t* c) {
     s->exmc = true;
     rcu_periph_clock_enable(RCU_EXMC);
     nx_arch_dsb();
-    if (!(RCU_AHB3EN & RCU_AHB3EN_EXMCEN))
+    if (!controller_accessible())
         return NX_ERROR_IO;
-    if (!quiet_bus() || EXMC_SNCTL2 != CONTROL_RESET ||
+    if (!peers_idle() || EXMC_SNCTL2 != CONTROL_RESET ||
         EXMC_SNTCFG2 != TIMING_RESET || EXMC_SNWTCFG2 != TIMING_RESET)
         return NX_ERROR_BUSY;
+    /* A refused cold probe only restores the initial off gate. Once the
+     * bus is claimed, recheck its peers through the last cleanup retry. */
+    s->exclusive = true;
     s->owned_gpio = GPIO_GATES & ~RCU_AHB1EN;
     for (unsigned g = 0; g < PORT_COUNT; ++g)
         if (s->owned_gpio & gate_bit(g))
@@ -185,18 +198,24 @@ nx_result_t nx_gd_exmc_stop(nx_gd_exmc_t* s) {
 #ifdef NX_GD_EXMC_LCD_8080
     /* Keep the live owner if any address/timing/peer changed after publication.
      * A consumer's stopped phase alone does not establish bus ownership. */
-    if (s->live && !nx_gd_lcd_live(s))
+    if (s->live && !bank_ready())
         return NX_ERROR_BUSY;
 #endif
+    if (s->exclusive) {
+        nx_arch_dsb();
+        if (!controller_accessible())
+            return NX_ERROR_IO;
+        if (!peers_idle())
+            return NX_ERROR_BUSY;
+    }
     s->live = false;
     if (s->registers) {
-        if (!(RCU_AHB3EN & RCU_AHB3EN_EXMCEN))
-            return NX_ERROR_IO;
-        nx_arch_dsb();
         exmc_norsram_disable(REGION);
         nx_arch_dsb();
-        if (EXMC_SNCTL2 & EXMC_SNCTL_NRBKEN)
+        if (!controller_accessible() || (EXMC_SNCTL2 & EXMC_SNCTL_NRBKEN))
             return NX_ERROR_IO;
+        if (!peers_idle())
+            return NX_ERROR_BUSY;
         EXMC_SNTCFG2 = TIMING_RESET;
         EXMC_SNWTCFG2 = TIMING_RESET;
         EXMC_SNCTL2 = CONTROL_RESET;
@@ -216,10 +235,14 @@ nx_result_t nx_gd_exmc_stop(nx_gd_exmc_t* s) {
         return NX_ERROR_IO;
     s->owned_gpio = 0;
     if (s->exmc) {
+        if (s->exclusive && (!controller_accessible() || !peers_idle() ||
+                             (EXMC_SNCTL2 & EXMC_SNCTL_NRBKEN)))
+            return NX_ERROR_BUSY;
         rcu_periph_clock_disable(RCU_EXMC);
         if (RCU_AHB3EN & RCU_AHB3EN_EXMCEN)
             return NX_ERROR_IO;
         s->exmc = false;
+        s->exclusive = false;
     }
     if (s->syscfg) {
         rcu_periph_clock_disable(RCU_SYSCFG);
@@ -234,13 +257,8 @@ static nx_external_bus_state_t state(const void* context) {
     const nx_gd_exmc_t* s = context;
     if (!s)
         return NX_EXTERNAL_BUS_UNAVAILABLE;
-    if (s->live) {
-#ifdef NX_GD_EXMC_LCD_8080
-        if (!nx_gd_lcd_live(s))
-            return NX_EXTERNAL_BUS_CLEANUP_PENDING;
-#endif
+    if (s->live && bank_ready())
         return NX_EXTERNAL_BUS_PREPARED;
-    }
     return s->config ? NX_EXTERNAL_BUS_CLEANUP_PENDING
                      : NX_EXTERNAL_BUS_STOPPED;
 }
@@ -249,14 +267,8 @@ static nx_result_t stop(void* context) {
 }
 const nx_external_bus_ops_t nx_gd_exmc_ops = {state, stop};
 #ifdef NX_GD_EXMC_LCD_8080
-bool nx_gd_lcd_live(const nx_gd_exmc_t* s) {
-    return s && s->live && bank_ready() && !(RCU_AHB1RST & GPIO_GATES) &&
-           !(RCU_AHB3RST & RCU_AHB3RST_EXMCRST) &&
-           !(RCU_APB2RST & RCU_APB2RST_SYSCFGRST) &&
-           !((EXMC_SNCTL0 | EXMC_SNCTL1 | EXMC_SNCTL3) & EXMC_SNCTL_NRBKEN) &&
-           !((EXMC_NPCTL1 | EXMC_NPCTL2 | EXMC_NPCTL3) & EXMC_NPCTL_NDBKEN) &&
-           !((EXMC_SDCTL0 | EXMC_SDCTL1) & EXMC_SDCTL_SDCLK) && !EXMC_SDARI &&
-           !EXMC_SDSTAT;
+bool nx_gd_lcd_live(const nx_gd_exmc_t* s, bool first_word) {
+    return s && s->live && (first_word ? bank_ready() : bus_live());
 }
 #else
 static bool caller_storage(const nx_gd_exmc_t* s, const void* p, size_t bytes,
@@ -298,7 +310,7 @@ static nx_result_t geometry(const void* context,
         (s->loan &&
          nx_io_dispatch_overlap(out, sizeof(*out), s->loan, sizeof(*s->loan))))
         return NX_ERROR_INVALID;
-    if (!s->live)
+    if (!s->live || !bank_ready())
         return NX_ERROR_STATE;
     *out = (nx_memory_window_geometry_t){BANK_ADDRESS, BANK_BYTES, false};
     return NX_SUCCESS;

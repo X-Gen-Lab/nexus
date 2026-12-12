@@ -68,13 +68,16 @@ static void byte_write(uint32_t address, uint8_t value) {
     NX_GD_CF_WRITE8(address, value);
     nx_arch_dsb();
 }
-static nx_result_t available(nx_time_us_t end) {
+static nx_result_t available(nx_time_us_t end, bool first_access) {
     if (end == NX_DEADLINE_NEVER)
         return NX_ERROR_INVALID;
     nx_time_us_t now = nx_time_now_us();
     if (nx_deadline_expired(end, now))
         return NX_ERROR_TIMEOUT;
-    return bank() && present() ? NX_SUCCESS : NX_ERROR_IO;
+    if (!bank() || !present() ||
+        (first_access && !exmc_pads_live(ports, masks, 4U, GPIO_OSPEED_25MHZ)))
+        return NX_ERROR_IO;
+    return NX_SUCCESS;
 }
 nx_result_t nx_gd_cf_prepare(nx_gd_cf_t* s, const nx_gd_cf_config_t* config) {
     if (!task())
@@ -108,6 +111,8 @@ nx_result_t nx_gd_cf_prepare(nx_gd_cf_t* s, const nx_gd_cf_config_t* config) {
         EXMC_NPATCFG3 != UINT32_MAX || EXMC_PIOTCFG3 != UINT32_MAX ||
         !(EXMC_NPINTEN3 & EXMC_NPINTEN_FFEPT) || (EXMC_NPINTEN3 & EVENTS))
         return NX_ERROR_BUSY;
+    /* Distinguish a rejected cold probe from a claimed shared bus. */
+    s->exclusive = true;
     if (!exmc_claim_pads(s->saved, &s->pads, ports, masks, 4, GPIO_OSPEED_25MHZ,
                          NULL))
         return NX_ERROR_BUSY;
@@ -132,7 +137,7 @@ nx_result_t nx_gd_cf_prepare(nx_gd_cf_t* s, const nx_gd_cf_config_t* config) {
 static nx_result_t status(nx_gd_cf_t* s, uint32_t region, nx_time_us_t end,
                           bool data, bool draining) {
     for (uint32_t i = 0; i < s->config->poll_budget; ++i) {
-        nx_result_t r = available(end);
+        nx_result_t r = available(end, i == 0U);
         if (r != NX_SUCCESS)
             return r;
         nx_time_us_t now = nx_time_now_us();
@@ -171,13 +176,13 @@ static nx_result_t data_in(nx_gd_cf_t* s, nx_time_us_t end, uint8_t* dst) {
     if (r != NX_SUCCESS)
         return r;
     while (s->remaining) {
-        r = available(end);
+        r = available(end, false);
         if (r != NX_SUCCESS)
             return r;
         uint8_t current = NX_GD_CF_READ8(IO + ALT);
         if ((current & (BUSY | READY | DRQ | ERRORS)) != (READY | DRQ))
             return NX_ERROR_IO;
-        unsigned i = 256U - s->remaining;
+        size_t i = 256U - s->remaining;
         uint16_t word = NX_GD_CF_READ16(IO);
         if (dst) {
             dst[2U * i] = (uint8_t)word;
@@ -210,7 +215,7 @@ static nx_result_t activate(void* p, nx_time_us_t end) {
     if (!s || !s->config || !s->bank || s->configured || s->pending ||
         (s->state != NX_BLOCK_UNAVAILABLE && s->state != NX_BLOCK_STOPPED))
         return NX_ERROR_STATE;
-    nx_result_t r = available(end);
+    nx_result_t r = available(end, true);
     if (r != NX_SUCCESS)
         return r;
     /* Rev12 CIS 6-1: MANFID tuple 0x0045/product 0x0401 at even offsets. */
@@ -269,7 +274,7 @@ static nx_block_io_result_t read_sector(void* p, uint64_t lba, void* buffer,
         nx_io_dispatch_overlap(buffer, 512, s, sizeof(*s)) ||
         nx_io_dispatch_overlap(buffer, 512, s->config, sizeof(*s->config)))
         return out;
-    out.result = available(end);
+    out.result = available(end, true);
     if (out.result != NX_SUCCESS) {
         if (out.result == NX_ERROR_IO)
             s->state = NX_BLOCK_UNCERTAIN;
@@ -391,6 +396,9 @@ nx_result_t nx_gd_cf_close(nx_gd_cf_t* s) {
         s->pads = false;
     }
     if (s->clock) {
+        if (s->exclusive &&
+            (!clocks() || !peers_idle() || (EXMC_NPCTL3 & EXMC_NPCTL_NDBKEN)))
+            return NX_ERROR_BUSY;
         rcu_periph_clock_disable(RCU_EXMC);
         nx_arch_dsb();
         if (RCU_AHB3EN & RCU_AHB3EN_EXMCEN)

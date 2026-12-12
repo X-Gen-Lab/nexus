@@ -177,7 +177,9 @@ static nx_result_t withdraw(nx_gd_dci_blocks_t* s, bool reset) {
 }
 static bool in_window(const nx_gd_dci_blocks_t* s, nx_time_us_t since,
                       nx_time_us_t now) {
-    return now >= since && now - since <= s->base.config->max_gap_us;
+    /* A missing timestamp cannot prove that DMA stayed on the other bank. */
+    return now != NX_DEADLINE_NEVER && now >= since &&
+           now - since <= s->base.config->max_gap_us;
 }
 static nx_result_t advance(nx_gd_dci_blocks_t* s) {
     nx_time_us_t now = nx_time_now_us();
@@ -280,9 +282,11 @@ static nx_result_t start_blocks(void* ctx, nx_stream_t* stream) {
      * words, and both AHB port beats before spending two service windows. */
     uint64_t rate = (uint64_t)s->base.config->pixel_clock_hz * 4U;
     uint64_t windows = (uint64_t)s->base.config->max_gap_us * 2U + 2U;
-    if (bytes <= 44U || bytes > 65535U * 4U || bytes % 4U ||
+    if (bytes <= 44U || bytes > (size_t)65535U * 4U || bytes % 4U ||
         ((uint64_t)bytes - 44U) * 1000000U <= rate * windows)
         return NX_ERROR_INVALID;
+    if (nx_time_now_us() == NX_DEADLINE_NEVER)
+        return NX_ERROR_STATE;
     r = nx_stream_post_initialize(&s->base.posted, stream);
     if (r != NX_SUCCESS)
         return r;
@@ -334,6 +338,10 @@ static nx_result_t start_blocks(void* ctx, nx_stream_t* stream) {
     }
     WRITE(DCI_CTL, s->base.format | DCI_CTL_DCIEN);
     s->observed = nx_time_now_us();
+    if (s->observed == NX_DEADLINE_NEVER) {
+        terminal(s, NX_ERROR_IO);
+        goto done;
+    }
     WRITE(DCI_CTL, s->base.format | DCI_CTL_DCIEN | DCI_CTL_CAP);
     nx_arch_dsb();
     if (READ(DCI_CTL) != (s->base.format | DCI_CTL_DCIEN | DCI_CTL_CAP) ||

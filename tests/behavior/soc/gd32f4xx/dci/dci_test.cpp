@@ -20,7 +20,7 @@ namespace {
 bool freeze_dma, freeze_cap, pending_reset, inject_clock, freeze_dci_w1c;
 nx_time_us_t tick;
 unsigned fifo_words, reset_count, late_error;
-bool change_bank_on_write;
+bool change_bank_on_write, lose_time_on_write, lose_time_on_enable;
 uint8_t* const storage = reinterpret_cast<uint8_t*>(0x20000000U);
 class Dci : public testing::Test {
   protected:
@@ -61,7 +61,7 @@ class Dci : public testing::Test {
         std::memset(dci_prio, 11, sizeof(dci_prio));
         tick = 5;
         fifo_words = reset_count = late_error = 0;
-        change_bank_on_write = false;
+        change_bank_on_write = lose_time_on_write = lose_time_on_enable = false;
         freeze_dma = freeze_cap = pending_reset = inject_clock =
             freeze_dci_w1c = false;
         RCU_CTL = RCU_CTL_IRC16MSTB | RCU_CTL_IRC16MEN;
@@ -155,6 +155,16 @@ extern "C" uint32_t gd_dci_read(volatile uint32_t* p) {
     return *p;
 }
 extern "C" void gd_dci_write(volatile uint32_t* p, uint32_t v) {
+    if (lose_time_on_enable && p == &DMA_CH1CTL(DMA1) &&
+        (v & DMA_CHXCTL_CHEN)) {
+        lose_time_on_enable = false;
+        tick = NX_DEADLINE_NEVER;
+    }
+    if (lose_time_on_write && p == &DMA_CH1M0ADDR(DMA1) && v &&
+        (DMA_CH1CTL(DMA1) & DMA_CHXCTL_CHEN)) {
+        lose_time_on_write = false;
+        tick = NX_DEADLINE_NEVER;
+    }
     if (change_bank_on_write &&
         (p == &DMA_CH1M0ADDR(DMA1) || p == &DMA_CH1M1ADDR(DMA1)) && v &&
         (DMA_CH1CTL(DMA1) & DMA_CHXCTL_CHEN)) {
@@ -591,6 +601,58 @@ TEST_F(Dci,
         ASSERT_EQ(nx_gd_dci_blocks_close(&b.s), NX_SUCCESS);
     }
 }
+TEST_F(Dci, ContinuousCaptureNeedsAnObservableServiceWindowBeforeAdmission) {
+    Blocks b{c};
+    ASSERT_EQ(nx_stream_initialize(&b.stream, b.slots, 4), NX_SUCCESS);
+    ASSERT_EQ(nx_gd_dci_blocks_prepare(&b.s, &b.c), NX_SUCCESS);
+    tick = NX_DEADLINE_NEVER;
+    EXPECT_EQ(nx_capture_port_start_blocks(&b.port, &b.stream), NX_ERROR_STATE);
+    EXPECT_EQ(b.stream.outstanding, 0U);
+    EXPECT_EQ(DMA_CH1CTL(DMA1) & DMA_CHXCTL_CHEN, 0U);
+    EXPECT_EQ(DCI_CTL & DCI_CTL_CAP, 0U);
+    EXPECT_EQ(nx_gd_dci_blocks_close(&b.s), NX_SUCCESS);
+}
+
+TEST_F(Dci, FailedClockAfterDmaArmingKeepsBothLoansWithoutStartingCapture) {
+    Blocks b{c};
+    ASSERT_EQ(nx_stream_initialize(&b.stream, b.slots, 4), NX_SUCCESS);
+    ASSERT_EQ(nx_gd_dci_blocks_prepare(&b.s, &b.c), NX_SUCCESS);
+    lose_time_on_enable = true;
+    EXPECT_EQ(nx_capture_port_start_blocks(&b.port, &b.stream), NX_ERROR_IO);
+    EXPECT_EQ(DCI_CTL & DCI_CTL_CAP, 0U);
+    EXPECT_EQ(b.stream.outstanding, 2U);
+    freeze_dma = true;
+    EXPECT_EQ(nx_capture_port_stop(&b.port), NX_ERROR_BUSY);
+    EXPECT_EQ(b.stream.outstanding, 2U);
+    freeze_dma = false;
+    EXPECT_EQ(nx_capture_port_stop(&b.port), NX_SUCCESS);
+    EXPECT_EQ(b.stream.outstanding, 0U);
+    EXPECT_EQ(nx_gd_dci_blocks_close(&b.s), NX_SUCCESS);
+}
+
+TEST_F(Dci, MissingTimeBeforeOrDuringBankReplacementCannotPublishAChunk) {
+    for (bool during : {false, true}) {
+        Blocks b{c, during};
+        tick = NX_DEADLINE_NEVER - 50U;
+        ASSERT_NO_FATAL_FAILURE(b.start());
+        b.boundary(0x55);
+        if (during)
+            lose_time_on_write = true;
+        else
+            tick = NX_DEADLINE_NEVER;
+        freeze_dma = true;
+        EXPECT_EQ(nx_capture_port_service(&b.port), NX_ERROR_BUSY);
+        EXPECT_EQ(b.stream.outstanding, during ? 3U : 2U);
+        EXPECT_GE(b.stream.losses, 1U);
+        nx_stream_block_t invalid{};
+        EXPECT_EQ(nx_stream_acquire(&b.stream, &invalid), NX_ERROR_EMPTY);
+        freeze_dma = false;
+        EXPECT_EQ(nx_capture_port_service(&b.port), NX_ERROR_OVERFLOW);
+        EXPECT_EQ(b.stream.outstanding, 0U);
+        EXPECT_EQ(nx_gd_dci_blocks_close(&b.s), NX_SUCCESS);
+    }
+}
+
 TEST_F(Dci,
        NoSpareBlockAndMissedServiceAreExplicitLossWithoutConsumerOverwrite) {
     for (bool delayed : {false, true}) {

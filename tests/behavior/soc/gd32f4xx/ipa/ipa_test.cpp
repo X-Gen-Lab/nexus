@@ -19,7 +19,7 @@
 #include <gtest/gtest.h>
 #include <sys/mman.h>
 namespace {
-bool hold_stop, live, fault_on_clear, keep_address;
+bool hold_stop, live, fault_on_clear, gate_on_clear, keep_address;
 uint64_t now;
 constexpr uintptr_t base = 0x20000000U;
 #if defined(NX_GD_IPA_LOOKUP)
@@ -51,7 +51,7 @@ class Ipa : public ::testing::Test {
             timeout_during_table = false;
 #endif
         live = true;
-        hold_stop = fault_on_clear = keep_address = false;
+        hold_stop = fault_on_clear = gate_on_clear = keep_address = false;
         now = 100;
         nx_request_initialize(&request.base);
         std::fill_n(dst - 1, 32, static_cast<uint16_t>(0xbeefU));
@@ -227,6 +227,38 @@ TEST_F(Ipa,
               NX_ERROR_UNSUPPORTED);
     EXPECT_EQ(nx_gd_ipa_close(&state), NX_SUCCESS);
 }
+TEST_F(Ipa, MissingTimeCannotLeaveACancelledTransferDraining) {
+    ASSERT_EQ(nx_gd_ipa_prepare(&state, 8U), NX_SUCCESS);
+    submit(op(NX_IMAGE_FILL));
+    ASSERT_EQ(nx_request_state(&request.base), NX_REQUEST_ACTIVE);
+    hold_stop = true;
+    now = NX_DEADLINE_NEVER;
+    ASSERT_EQ(nx_image_port_cancel(&port, &request), NX_SUCCESS);
+    EXPECT_EQ(nx_image_port_service(&port), NX_ERROR_IO);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    EXPECT_NE(IPA_DMADDR, 0U);
+    EXPECT_NE(nx_gd_ipa_close(&state), NX_SUCCESS);
+    hold_stop = false;
+    EXPECT_EQ(nx_image_port_service(&port), NX_SUCCESS);
+    result(NX_ERROR_CANCELLED, 0U);
+    EXPECT_EQ(nx_gd_ipa_close(&state), NX_SUCCESS);
+}
+
+TEST_F(Ipa, ExhaustedGraceCannotReleaseAnUnclearedOutputAddress) {
+    ASSERT_EQ(nx_gd_ipa_prepare(&state, 8U), NX_SUCCESS);
+    submit(op(NX_IMAGE_FILL));
+    emulate_rows(2);
+    keep_address = true;
+    now = NX_DEADLINE_NEVER - 8U;
+    EXPECT_EQ(nx_image_port_service(&port), NX_ERROR_IO);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    EXPECT_NE(IPA_DMADDR, 0U);
+    keep_address = false;
+    EXPECT_EQ(nx_image_port_service(&port), NX_SUCCESS);
+    result(NX_SUCCESS, 12U);
+    EXPECT_EQ(nx_gd_ipa_close(&state), NX_SUCCESS);
+}
+
 TEST_F(Ipa, TimeoutAndCancelReturnZeroAfterVerifiedStop) {
     ASSERT_EQ(nx_gd_ipa_prepare(&state, 8U), NX_SUCCESS);
     submit(op(NX_IMAGE_FILL));
@@ -239,6 +271,26 @@ TEST_F(Ipa, TimeoutAndCancelReturnZeroAfterVerifiedStop) {
     result(NX_ERROR_CANCELLED, 0U);
     EXPECT_EQ(nx_gd_ipa_close(&state), NX_SUCCESS);
 }
+TEST_F(Ipa, ClockLossDuringFinalClearCannotProveBufferWithdrawal) {
+    ASSERT_EQ(nx_gd_ipa_prepare(&state, 8U), NX_SUCCESS);
+    submit(op(NX_IMAGE_FILL));
+    emulate_rows(2);
+    gate_on_clear = true;
+    EXPECT_EQ(nx_image_port_service(&port), NX_ERROR_IO);
+    ASSERT_EQ(RCU_AHB1EN & RCU_AHB1EN_IPAEN, 0U);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    EXPECT_EQ(state.active, &request.base);
+    EXPECT_NE(nx_gd_ipa_close(&state), NX_SUCCESS);
+    RCU_AHB1EN |= RCU_AHB1EN_IPAEN;
+    keep_address = true;
+    EXPECT_NE(nx_image_port_service(&port), NX_SUCCESS);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    keep_address = false;
+    ASSERT_EQ(nx_image_port_service(&port), NX_SUCCESS);
+    result(NX_SUCCESS, 12U);
+    EXPECT_EQ(nx_gd_ipa_close(&state), NX_SUCCESS);
+}
+
 TEST_F(Ipa, LastBusFaultSurvivesFlagAcknowledgeAndRetainsZeroValidBytes) {
     ASSERT_EQ(nx_gd_ipa_prepare(&state, 8U), NX_SUCCESS);
     submit(op(NX_IMAGE_FILL));
@@ -548,6 +600,10 @@ extern "C" void nx_arch_dsb(void) {
         }
         IPA_INTF &= ~IPA_INTC;
         IPA_INTC = 0;
+        if (gate_on_clear) {
+            RCU_AHB1EN &= ~static_cast<uint32_t>(RCU_AHB1EN_IPAEN);
+            gate_on_clear = false;
+        }
     }
     if (keep_address && !IPA_DMADDR)
         IPA_DMADDR = base + 512U;

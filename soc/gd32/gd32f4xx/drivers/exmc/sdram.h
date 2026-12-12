@@ -28,7 +28,7 @@ typedef struct {
     nx_gd_exmc_pad_snapshot_t saved[5];
     uint32_t saved_dqm;
     unsigned phase;
-    bool syscfg, exmc, pads, dqm, parked, live, scanout_reserved;
+    bool syscfg, exmc, exclusive, pads, dqm, parked, live, scanout_reserved;
 } nx_gd_sdram_t;
 
 typedef struct {

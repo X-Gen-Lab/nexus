@@ -1,5 +1,11 @@
 # Run the production GPIO, USART0 and TIMER1 paths with real GD32F4xx SPL.
-include("${CMAKE_CURRENT_LIST_DIR}/spi_dma/tests.cmake")
+# Keep each leaf's domain local while retaining the directory's source properties.
+function(nexus_gd4_suite group)
+    set(nexus_behavior_domain "soc;gd32f4xx;${group}")
+    include("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/${group}/tests.cmake")
+endfunction()
+
+nexus_gd4_suite(spi_dma)
 set(nexus_behavior_domain "soc;gd32f4xx")
 set(gd4_soc "${NEXUS_SOURCE_DIR}/soc/gd32/gd32f4xx")
 set(gd4_sdk "${NEXUS_SOURCE_DIR}/vendors/gigadevice/gd32f4xx/Firmware")
@@ -134,6 +140,7 @@ target_compile_definitions(
     gd32f470_i2c_target_tx_test
     PRIVATE NX_GD32_I2C_TARGET_TX=1
 )
+target_link_libraries(gd32f4xx_i2c_test PRIVATE Nexus::AT24C02)
 target_link_libraries(gd32f470_smbus_test PRIVATE Nexus::SMBus)
 target_include_directories(
     gd32f470_smbus_test
@@ -203,8 +210,8 @@ set_property(
     PROPERTY COMPILE_OPTIONS -Wno-conversion
 )
 
-include("${CMAKE_CURRENT_LIST_DIR}/rtc/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/uart_rx_dma/tests.cmake")
+nexus_gd4_suite(rtc)
+nexus_gd4_suite(uart_rx_dma)
 
 # The two independent publishers borrow the same finite descriptor through TC.
 set(nexus_behavior_domain "soc;gd32f4xx;uart;dma")
@@ -237,13 +244,15 @@ set_property(
     PROPERTY COMPILE_OPTIONS -Wno-conversion
 )
 
-include("${CMAKE_CURRENT_LIST_DIR}/entropy/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/ipa/tests.cmake")
+set(nexus_behavior_domain "soc;gd32f4xx")
+nexus_gd4_suite(entropy)
+nexus_gd4_suite(ipa)
 
-include("${CMAKE_CURRENT_LIST_DIR}/adc/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/adc_finite/tests.cmake")
+nexus_gd4_suite(adc)
+nexus_gd4_suite(adc_finite)
 
 function(nexus_gd4_clock_contract target device profile)
+    set(nexus_behavior_domain "soc;gd32f4xx;clock")
     nexus_google_test(
         ${target}
         SOURCES
@@ -282,8 +291,9 @@ endfunction()
 nexus_gd4_clock_contract(gd32f470_pll240_test GD32F470 NX_GD32_PLL240)
 nexus_gd4_clock_contract(gd32f407_pll168_test GD32F407 NX_GD32_PLL168)
 
-include("${CMAKE_CURRENT_LIST_DIR}/iref/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/dac/tests.cmake")
+nexus_gd4_suite(iref)
+nexus_gd4_suite(dac)
+set(nexus_behavior_domain "soc;gd32f4xx;sleep")
 nexus_google_test(
     gd32f470_shallow_sleep_test
     SOURCES
@@ -308,8 +318,9 @@ target_include_directories(
     PRIVATE "${gd4_sdk}/CMSIS/GD/GD32F4xx/Include" "${gd4_spl}/Include"
 )
 
-include("${CMAKE_CURRENT_LIST_DIR}/ethernet/tests.cmake")
+nexus_gd4_suite(ethernet)
 
+set(nexus_behavior_domain "soc;gd32f4xx;stop")
 nexus_google_test(
     gd32f470_stop_test
     SOURCES
@@ -332,12 +343,13 @@ target_include_directories(
     PRIVATE "${gd4_sdk}/CMSIS/GD/GD32F4xx/Include" "${gd4_spl}/Include"
 )
 
-include("${CMAKE_CURRENT_LIST_DIR}/ctc/tests.cmake")
+nexus_gd4_suite(ctc)
 
-include("${CMAKE_CURRENT_LIST_DIR}/sdio/tests.cmake")
+nexus_gd4_suite(sdio)
 
-include("${CMAKE_CURRENT_LIST_DIR}/exmc/tests.cmake")
+nexus_gd4_suite(exmc)
 
+set(nexus_behavior_domain "soc;gd32f4xx;exti")
 nexus_google_test(
     gd32f4xx_exti_test
     SOURCES "${CMAKE_CURRENT_LIST_DIR}/exti/exti_test.cpp" "${gd4_soc}/drivers/exti/exti.c"
@@ -359,23 +371,25 @@ target_include_directories(
     PRIVATE "${gd4_sdk}/CMSIS/GD/GD32F4xx/Include" "${gd4_spl}/Include"
 )
 
-include("${CMAKE_CURRENT_LIST_DIR}/advanced_pwm/tests.cmake")
+nexus_gd4_suite(advanced_pwm)
 
-include("${CMAKE_CURRENT_LIST_DIR}/flash/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/timer_inputs/tests.cmake")
+nexus_gd4_suite(flash)
+nexus_gd4_suite(timer_inputs)
 
-include("${CMAKE_CURRENT_LIST_DIR}/pwm_group/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/sdram/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/nand/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/sqpi/tests.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/sdio_function/tests.cmake")
+nexus_gd4_suite(pwm_group)
+nexus_gd4_suite(sdram)
+nexus_gd4_suite(nand)
+nexus_gd4_suite(sqpi)
+nexus_gd4_suite(sdio_function)
 
 target_link_options(
     gd32f470_smbus_test
     PRIVATE -Wl,--wrap=nx_gd32_smbus_alert_low
 )
-include("${CMAKE_CURRENT_LIST_DIR}/pccard/tests.cmake")
+nexus_gd4_suite(pccard)
 
-include("${CMAKE_CURRENT_LIST_DIR}/../gd32/wwdgt/tests.cmake")
-
-include("${CMAKE_CURRENT_LIST_DIR}/lcd8080/tests.cmake")
+nexus_gd4_suite(lcd8080)
+nexus_gd4_suite(usbfs)
+nexus_gd4_suite(usbhs)
+nexus_gd4_suite(usbhost)
+nexus_gd4_suite(dci)

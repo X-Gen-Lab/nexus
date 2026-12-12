@@ -163,6 +163,42 @@ TEST_F(DMA, UndrainedCancelQuarantinesThenSettlesAfterDisableAndWire) {
     EXPECT_EQ(request.base.transferred, 0U);
     EXPECT_EQ(nx_uart_port_stop(&port), NX_SUCCESS);
 }
+TEST_F(DMA, MissingTimeAfterAdmissionCannotExtendTheWireBorrowForever) {
+    start();
+    ASSERT_EQ(nx_request_state(&request.base), NX_REQUEST_ACTIVE);
+    USART_STAT0(USART0) = 0U;
+    now = NX_DEADLINE_NEVER;
+    finish_memory();
+    nx_uart_port_service(&port);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    EXPECT_EQ(state.uart.active, &request);
+    EXPECT_EQ(nx_uart_port_stop(&port), NX_ERROR_BUSY);
+    finish_wire();
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    EXPECT_EQ(request.base.result, NX_ERROR_IO);
+    EXPECT_EQ(request.base.transferred, 0U);
+    EXPECT_EQ(nx_uart_port_stop(&port), NX_SUCCESS);
+}
+
+TEST_F(DMA, ExhaustedGraceCannotHideAnEnabledCompletionInterrupt) {
+    start();
+    USART_STAT0(USART0) = 0U;
+    now = NX_DEADLINE_NEVER - 1U;
+    finish_memory();
+    hold_tc_enable = true;
+    USART_STAT0(USART0) = USART_STAT0_TC;
+    nx_uart_port_service(&port);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
+    EXPECT_EQ(state.uart.active, &request);
+    EXPECT_NE(USART_CTL0(USART0) & USART_CTL0_TCIE, 0U);
+    hold_tc_enable = false;
+    nx_uart_port_service(&port);
+    EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
+    EXPECT_EQ(request.base.result, NX_ERROR_IO);
+    EXPECT_EQ(request.base.transferred, 0U);
+    EXPECT_EQ(nx_uart_port_stop(&port), NX_SUCCESS);
+}
+
 TEST_F(DMA, UnclockedOrAlreadyBorrowedLaneCannotBeStarted) {
     RCU_AHB1EN = 0U;
     EXPECT_EQ(nx_gd32_uart_dma_prepare(&state, &config), NX_ERROR_STATE);

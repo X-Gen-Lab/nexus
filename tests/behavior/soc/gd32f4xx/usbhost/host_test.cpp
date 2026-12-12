@@ -27,7 +27,7 @@ constexpr uint32_t enable = 1U << 31, halt = 1U << 30, flush_tx = 1U << 5,
 nx_time_us_t tick, reset_start, reset_width;
 bool lost_power_good, cut_final_power_sample, backfeed_final_power_sample,
     middle_voltage, good, overcurrent, foreign_vbus, hold_discharge,
-    hold_channel, hold_flush, hold_force;
+    hold_channel, hold_flush, hold_force, hold_mask;
 std::array<uint32_t, 0x1000U / 4U> regs;
 std::deque<uint32_t> rx_status, rx_fifo, tx[2];
 int unclocked, host_bank_while_device;
@@ -143,7 +143,7 @@ class GdHost : public testing::Test {
         gd_host_fs = middle_voltage = cut_final_power_sample =
             backfeed_final_power_sample = false;
         overcurrent = foreign_vbus = hold_discharge = hold_channel =
-            hold_flush = hold_force = false;
+            hold_flush = hold_force = hold_mask = false;
         emulate_device = cut_halt_read = halt_read_armed = cut_global_read =
             global_read_armed = false;
         setup_count = data_offset = data_length = device_address = 0;
@@ -303,6 +303,8 @@ extern "C" void nx_gd_host_model_write(uintptr_t base, uint32_t off,
             EXPECT_EQ(value & ((1U << 2) | (1U << 6)), 0U);
         }
     }
+    if (off == ch(0, 12) && !value && hold_mask)
+        return;
     if (off == ch(0, 12) && !value && cut_halt_read) {
         cut_halt_read = false;
         halt_read_armed = true;
@@ -532,6 +534,10 @@ TEST_F(GdHost,
     RCU_AHB1EN &= ~(1U << 30);
     EXPECT_EQ(nx_usb_host_service(&port), NX_ERROR_BUSY);
     EXPECT_EQ(nx_request_state(&q.base), NX_REQUEST_DRAINING);
+    tick += 2000U;
+    EXPECT_EQ(nx_usb_host_service(&port), NX_ERROR_BUSY);
+    EXPECT_EQ(nx_request_state(&q.base), NX_REQUEST_QUARANTINED);
+    EXPECT_EQ(h.request, &q);
     EXPECT_EQ(nx_usb_host_stop(&port), NX_ERROR_BUSY);
     EXPECT_TRUE(h.io.gate);
     EXPECT_EQ(unclocked, 0);
@@ -595,6 +601,39 @@ TEST_F(GdHost, UnreadableOrReassertedVbusDuringRoleDelayRetainsPortOwnership) {
     EXPECT_TRUE(h.io.gate);
     foreign_vbus = false;
     observe_power();
+    EXPECT_EQ(stop(), NX_SUCCESS);
+}
+
+TEST_F(GdHost, RefusedChannelMaskQuarantinesTheHaltedPacketUntilReadback) {
+    ASSERT_EQ(start(), NX_SUCCESS);
+    connect();
+    pipes();
+    uint8_t setup[8] = {};
+    nx_usb_host_request_t q{};
+    nx_request_initialize(&q.base);
+    ASSERT_EQ(nx_usb_host_prepare(&q, setup, sizeof(setup), 8, true, false,
+                                  tick + 5000U),
+              NX_SUCCESS);
+    ASSERT_EQ(nx_usb_host_submit(&port, 0, &q), NX_SUCCESS);
+    hold_mask = true;
+    acknowledge(0, 1U);
+    nx_gd32_usb_host_irq(&h);
+    EXPECT_EQ(nx_request_state(&q.base), NX_REQUEST_DRAINING);
+    tick += 2000U;
+    (void)nx_usb_host_service(&port);
+    EXPECT_EQ(nx_request_state(&q.base), NX_REQUEST_QUARANTINED);
+    EXPECT_NE(regs[ch(0, 12) / 4], 0U);
+    EXPECT_EQ(h.request, &q);
+    EXPECT_EQ(nx_usb_host_close(&port, 0), NX_ERROR_BUSY);
+    hold_mask = false;
+    (void)nx_usb_host_service(&port);
+    nx_result_t wire;
+    size_t count;
+    ASSERT_EQ(nx_request_result(&q.base, &wire, &count), NX_SUCCESS);
+    EXPECT_EQ(wire, NX_SUCCESS);
+    EXPECT_EQ(count, sizeof(setup));
+    EXPECT_EQ(regs[ch(0, 12) / 4], 0U);
+    EXPECT_EQ(h.request, nullptr);
     EXPECT_EQ(stop(), NX_SUCCESS);
 }
 
@@ -718,7 +757,9 @@ TEST_F(GdHost, FsCancelWhileClockLostWaitsForOwnWakeAndHaltReceipts) {
     hold_channel = true;
     ASSERT_EQ(nx_usb_host_cancel(&port, 0, &q), NX_SUCCESS);
     RCU_AHB2EN &= ~RCU_AHB2EN_USBFSEN;
+    tick += 2000U;
     EXPECT_EQ(nx_usb_host_stop(&port), NX_ERROR_BUSY);
+    EXPECT_EQ(nx_request_state(&q.base), NX_REQUEST_QUARANTINED);
     EXPECT_EQ(h.request, &q);
     EXPECT_EQ(unclocked, 0);
     RCU_AHB2EN |= RCU_AHB2EN_USBFSEN;

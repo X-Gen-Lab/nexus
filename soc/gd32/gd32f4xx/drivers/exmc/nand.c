@@ -53,7 +53,8 @@ static bool bank(const nx_gd_nand_t* s) {
     return clocks() && peers_idle() &&
            EXMC_NPCTL1 == (CONTROL | (s->ecc ? EXMC_NPCTL_ECCEN : 0U)) &&
            EXMC_NPCTCFG1 == TIMING && EXMC_NPATCFG1 == TIMING &&
-           !(EXMC_NPINTEN1 & EVENTS);
+           !(EXMC_NPINTEN1 & EVENTS) &&
+           exmc_pads_live(ports, masks, 3U, GPIO_OSPEED_25MHZ);
 }
 static bool ready(void) {
     return (GPIO_ISTAT(GPIOG) & GPIO_PIN_6) != 0U;
@@ -139,6 +140,8 @@ nx_result_t nx_gd_nand_open(nx_gd_nand_t* s, const nx_gd_nand_config_t* c) {
         EXMC_NPCTCFG1 != UINT32_MAX || EXMC_NPATCFG1 != UINT32_MAX ||
         (EXMC_NPINTEN1 & EVENTS) || !(EXMC_NPINTEN1 & FIFO))
         return NX_ERROR_BUSY;
+    /* Distinguish a rejected cold probe from a claimed shared bus. */
+    s->exclusive = true;
     if (!exmc_claim_pads(s->saved, &s->pads, ports, masks, 3, GPIO_OSPEED_25MHZ,
                          NULL))
         return s->pads ? NX_ERROR_IO : NX_ERROR_BUSY;
@@ -422,7 +425,7 @@ nx_result_t nx_gd_nand_close(nx_gd_nand_t* s) {
             return r;
     }
     if (s->programmed) {
-        if (!clocks() || !(EXMC_NPINTEN1 & FIFO))
+        if (!clocks() || !peers_idle() || !(EXMC_NPINTEN1 & FIFO))
             return NX_ERROR_BUSY;
         exmc_nand_disable(BANK);
         nx_arch_dsb();
@@ -450,6 +453,9 @@ nx_result_t nx_gd_nand_close(nx_gd_nand_t* s) {
         s->pads = false;
     }
     if (s->exmc) {
+        if (s->exclusive &&
+            (!clocks() || !peers_idle() || (EXMC_NPCTL1 & EXMC_NPCTL_NDBKEN)))
+            return NX_ERROR_BUSY;
         rcu_periph_clock_disable(RCU_EXMC);
         nx_arch_dsb();
         if (RCU_AHB3EN & RCU_AHB3EN_EXMCEN)

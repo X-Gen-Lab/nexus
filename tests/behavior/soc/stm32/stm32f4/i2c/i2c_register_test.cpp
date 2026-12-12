@@ -17,6 +17,7 @@ extern "C" {
 #include "nexus/arch/arch.h"
 #include "nexus/core/time.h"
 }
+#include "../../../at24c02_polling.h"
 #include <cstring>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -52,6 +53,13 @@ bool model_complete_on_last_read;
 bool model_stop_completed;
 uint32_t model_error;
 size_t model_error_after;
+size_t model_failed_address;
+uint32_t model_address_error;
+uint32_t model_stop_error;
+size_t model_data_writes;
+bool model_lose_master_after_tx;
+bool model_lose_master_on_nack;
+size_t model_nack_data;
 size_t model_stall_after;
 std::vector<nx_i2c_message_t> model_messages;
 testing::MockFunction<void(size_t, bool)>* model_boundary;
@@ -114,6 +122,12 @@ class I2CRegisters : public testing::Test {
         model_stop_completed = false;
         model_error = 0;
         model_error_after = 0;
+        model_failed_address = 0;
+        model_address_error = 0;
+        model_stop_error = 0;
+        model_data_writes = model_nack_data = 0;
+        model_lose_master_after_tx = false;
+        model_lose_master_on_nack = false;
         model_stall_after = SIZE_MAX;
         model_messages.clear();
         model_boundary = &boundary;
@@ -216,6 +230,7 @@ extern "C" void nx_i2c_model_poll(void* raw) {
             if (!model_hold_master) {
                 state->registers->SR2 = 0;
             }
+            status(state) |= model_stop_error;
         }
         return;
     }
@@ -251,12 +266,27 @@ extern "C" void nx_i2c_model_poll(void* raw) {
         return;
     }
     if (model_address) {
+        if (model_failed_address == model_address_bytes.size()) {
+            model_address = false;
+            status(state) = model_address_error;
+            state->registers->SR2 = I2C_SR2_BUSY;
+            if (model_lose_master_on_nack) {
+                state->registers->SR2 = 0U;
+            } else if (!(model_address_error & arbitration)) {
+                state->registers->SR2 |= I2C_SR2_MSL;
+            }
+            return;
+        }
         status(state) = I2C_SR1_ADDR;
         state->registers->SR2 = I2C_SR2_MSL | I2C_SR2_BUSY;
         return;
     }
     if (model_low_address) {
         status(state) = I2C_SR1_ADD10;
+        return;
+    }
+    if (model_nack_data != 0U && model_data_writes == model_nack_data) {
+        status(state) = nack;
         return;
     }
     status(state) = rbne | btc;
@@ -287,6 +317,10 @@ extern "C" void nx_i2c_model_write(void* raw, uint32_t value) {
         model_low_address = false;
         model_address = true;
         model_transmitter_address = model_messages[model_message].read;
+    } else {
+        ++model_data_writes;
+        if (model_lose_master_after_tx)
+            state->registers->SR2 = I2C_SR2_BUSY;
     }
     state->registers->DR = value;
 }
@@ -318,6 +352,166 @@ extern "C" void nx_i2c_model_address_cleared(void* raw) {
         }
     }
     model_boundary->Call(model_message, message.read);
+}
+
+TEST_F(I2CRegisters,
+       At24c02RetriesAddressNackAfterStopWithoutReplayingTheWrite) {
+    model_messages = {nx_i2c_message_write(data, 2U),
+                      nx_i2c_message_read(data, 1U),
+                      nx_i2c_message_read(data, 1U)};
+    model_failed_address = 2U;
+    model_address_error = nack;
+    EXPECT_CALL(boundary, Call(0U, false));
+    EXPECT_CALL(boundary, Call(2U, true));
+    expect_at24c02_write_cycle(&endpoint);
+    EXPECT_EQ(model_address_bytes, (std::vector<uint8_t>{0xa0U, 0xa1U, 0xa1U}));
+    EXPECT_EQ(3U, model_stop_polls);
+    EXPECT_EQ(1U, model_received);
+    EXPECT_FALSE(state.fault);
+}
+
+TEST_F(I2CRegisters, At24c02RetainsUncertainWriteUntilRecoverThenSync) {
+    model_messages = {nx_i2c_message_write(data, 2U),
+                      nx_i2c_message_read(data, 1U)};
+    model_stop_error = bus_error;
+    EXPECT_CALL(boundary, Call(0U, false));
+    EXPECT_CALL(boundary, Call(1U, true));
+    expect_at24c02_write_recovery(&endpoint, &port, model_stop_error);
+    EXPECT_EQ(model_address_bytes, (std::vector<uint8_t>{0xa0U, 0xa1U}));
+    EXPECT_EQ(2U, model_data_writes);
+    EXPECT_EQ(1U, model_received);
+}
+
+TEST_F(I2CRegisters, AddressNackWithoutMasterCannotProveStopOrAllowReuse) {
+    model_failed_address = 1U;
+    model_address_error = nack;
+    model_lose_master_on_nack = true;
+    auto message = nx_i2c_message_write(data, 1U);
+    EXPECT_EQ(NX_ERROR_NACK, transact({message}));
+    EXPECT_EQ(0U, transferred);
+    EXPECT_EQ(0U, model_stop_polls);
+    EXPECT_EQ(0U, registers.CR1 & stop);
+    EXPECT_TRUE(state.fault);
+    model_starts = 0U;
+    model_failed_address = 0U;
+    EXPECT_EQ(NX_ERROR_STATE, transact({message}));
+    EXPECT_EQ(0U, model_starts);
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_port_recover(&port));
+    model_starts = 0U;
+    EXPECT_CALL(boundary, Call(0U, false));
+    EXPECT_EQ(NX_SUCCESS, transact({message}));
+}
+
+TEST_F(I2CRegisters, BusErrorAtStopOverridesAddressNackUntilRecovery) {
+    model_failed_address = 1U;
+    model_address_error = nack;
+    model_stop_error = I2C_SR1_OVR;
+    auto message = nx_i2c_message_write(data, 1U);
+    EXPECT_EQ(NX_ERROR_IO, transact({message}));
+    EXPECT_EQ(0U, transferred);
+    EXPECT_EQ(1U, model_stop_polls);
+    EXPECT_TRUE(state.fault);
+    EXPECT_EQ(NX_ERROR_STATE, transact({message}));
+    EXPECT_EQ(1U, model_starts);
+    model_stop_error = 0U;
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_port_recover(&port));
+}
+
+TEST_F(I2CRegisters, MissingMasterBeforeFinalWriteStopCannotReportSuccess) {
+    model_lose_master_after_tx = true;
+    EXPECT_CALL(boundary, Call(0U, false));
+    EXPECT_EQ(NX_ERROR_IO, transact({nx_i2c_message_write(data, 1U)}));
+    EXPECT_EQ(1U, transferred);
+    EXPECT_EQ(0U, model_stop_polls);
+    EXPECT_TRUE(state.fault);
+}
+
+TEST_F(I2CRegisters, ErrorOnStopReleaseCannotTurnAcknowledgedDataIntoSuccess) {
+    model_stop_error = bus_error;
+    EXPECT_CALL(boundary, Call(0U, false));
+    EXPECT_EQ(NX_ERROR_IO, transact({nx_i2c_message_write(data, 1U)}));
+    EXPECT_EQ(1U, transferred);
+    EXPECT_EQ(1U, model_stop_polls);
+    EXPECT_TRUE(state.fault);
+    EXPECT_FALSE(state.active);
+}
+
+TEST_F(I2CRegisters, DataNackReportsOnlyTheAcknowledgedPrefix) {
+    model_nack_data = 2U;
+    EXPECT_CALL(boundary, Call(0U, false));
+    EXPECT_EQ(NX_ERROR_NACK, transact({nx_i2c_message_write(data, 3U)}));
+    EXPECT_EQ(1U, transferred);
+    EXPECT_EQ(2U, model_data_writes);
+    EXPECT_EQ(1U, model_stop_polls);
+}
+
+TEST_F(I2CRegisters, ArbitrationAtDeadlineStillForbidsStop) {
+    model_failed_address = 1U;
+    model_address_error = arbitration;
+    EXPECT_EQ(NX_ERROR_ARBITRATION,
+              transact({nx_i2c_message_write(data, 1U)}, 3U));
+    EXPECT_EQ(0U, transferred);
+    EXPECT_EQ(0U, model_stop_polls);
+    EXPECT_EQ(0U, registers.CR1 & stop);
+}
+
+TEST_F(I2CRegisters, LostArbitrationDominatesAddressNackAndForbidsStop) {
+    model_failed_address = 1U;
+    model_address_error = arbitration | nack;
+    EXPECT_EQ(NX_ERROR_ARBITRATION, transact({nx_i2c_message_write(data, 1U)}));
+    EXPECT_EQ(0U, transferred);
+    EXPECT_EQ(0U, model_stop_polls);
+    EXPECT_EQ(0U, registers.CR1 & stop);
+    EXPECT_EQ(NX_ERROR_BUSY, transact({nx_i2c_message_write(data, 1U)}));
+    EXPECT_EQ(1U, model_starts);
+}
+
+TEST_F(I2CRegisters, BusErrorAlongsideAddressNackIsNotAnOrdinaryProbe) {
+    model_failed_address = 1U;
+    model_address_error = bus_error | nack;
+    EXPECT_EQ(NX_ERROR_IO, transact({nx_i2c_message_read(data, 1U)}));
+    EXPECT_EQ(0U, transferred);
+    EXPECT_TRUE(state.fault);
+    EXPECT_EQ(NX_ERROR_STATE, transact({nx_i2c_message_read(data, 1U)}));
+    EXPECT_EQ(1U, model_starts);
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_port_recover(&port));
+}
+
+TEST_F(I2CRegisters, AddressNackAfterRepeatedStartAllowsAnotherEndpoint) {
+    model_failed_address = 2U;
+    model_address_error = nack;
+    EXPECT_CALL(boundary, Call(0U, false));
+    EXPECT_EQ(NX_ERROR_NACK, transact({nx_i2c_message_write(data, 1U),
+                                       nx_i2c_message_read(data + 1U, 2U)}));
+    EXPECT_EQ(1U, transferred);
+    EXPECT_EQ(1U, model_stop_polls);
+    EXPECT_FALSE(state.fault);
+    EndpointState other{&state, 0x51U, 7U};
+    nx_i2c_endpoint_t second{&nx_stm32_i2c_endpoint_ops, &other};
+    EXPECT_TRUE(nx_i2c_endpoint_on_port(&second, &port));
+    model_endpoint_address = other.address;
+    model_messages.push_back(nx_i2c_message_write(data, 1U));
+    EXPECT_CALL(boundary, Call(2U, false));
+    EXPECT_EQ(NX_SUCCESS,
+              nx_i2c_endpoint_transaction(&second, &model_messages.back(), 1U,
+                                          200U, &transferred));
+    EXPECT_EQ(2U, model_stop_polls);
+    EXPECT_EQ(model_address_bytes, (std::vector<uint8_t>{0xa0U, 0xa1U, 0xa2U}));
+}
+
+TEST_F(I2CRegisters, AddressNackWithStalledStopRetainsRecoveryResponsibility) {
+    model_hold_stop = true;
+    model_failed_address = 1U;
+    model_address_error = nack;
+    EXPECT_EQ(NX_ERROR_NACK, transact({nx_i2c_message_read(data, 1U)}));
+    EXPECT_EQ(0U, transferred);
+    EXPECT_TRUE(state.fault);
+    EXPECT_FALSE(state.active);
+    model_hold_stop = false;
+    registers.SR2 = 0U;
+    EXPECT_EQ(NX_ERROR_STATE, transact({nx_i2c_message_read(data, 1U)}));
+    EXPECT_EQ(1U, model_starts);
+    ASSERT_EQ(NX_SUCCESS, nx_i2c_port_recover(&port));
 }
 
 TEST_F(I2CRegisters, TenBitReadAddressesTwiceBeforeExistingReceiveWindows) {

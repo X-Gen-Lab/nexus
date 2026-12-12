@@ -93,7 +93,8 @@ static bool exclusive(void) {
 static bool bank_ready(void) {
     return accessible() && exclusive() && EXMC_SDCTL0 == CONTROL &&
            EXMC_SDTCFG0 == TIMING && EXMC_SDARI == (REFRESH_COUNT << 1) &&
-           !(EXMC_SDSTAT & (EXMC_SDSDAT_STA0 | EXMC_SDSDAT_REIF));
+           !(EXMC_SDSTAT & (EXMC_SDSDAT_STA0 | EXMC_SDSDAT_REIF)) &&
+           exmc_pads_live(ports, masks, 5U, GPIO_OSPEED_MAX);
 }
 static nx_result_t check_time(nx_time_us_t begin, nx_time_us_t* now) {
     if (!accessible() || !exclusive() || EXMC_SDCTL0 != CONTROL ||
@@ -235,6 +236,8 @@ nx_result_t nx_gd_sdram_prepare(nx_gd_sdram_t* s,
         EXMC_SDTCFG0 != TIMING_RESET || EXMC_SDARI ||
         (EXMC_SDSTAT != 0U && !(s->parked && EXMC_SDSTAT == 2U)))
         return NX_ERROR_BUSY;
+    /* Distinguish a rejected cold probe from a claimed shared bus. */
+    s->exclusive = true;
     if (!exmc_claim_pads(s->saved, &s->pads, ports, masks, 5U, GPIO_OSPEED_MAX,
                          NULL))
         return s->pads ? NX_ERROR_IO : NX_ERROR_BUSY;
@@ -319,6 +322,9 @@ nx_result_t nx_gd_sdram_stop(nx_gd_sdram_t* s) {
         s->dqm = false;
     }
     if (s->exmc) {
+        if (s->exclusive && (!accessible() || !exclusive() || EXMC_SDARI ||
+                             (EXMC_SDCTL0 & EXMC_SDCTL_SDCLK)))
+            return NX_ERROR_BUSY;
         if ((RCU_AHB3EN & RCU_AHB3EN_EXMCEN) &&
             (EXMC_SDSTAT & EXMC_SDSDAT_NRDY))
             return NX_ERROR_BUSY;
@@ -327,6 +333,7 @@ nx_result_t nx_gd_sdram_stop(nx_gd_sdram_t* s) {
         if (RCU_AHB3EN & RCU_AHB3EN_EXMCEN)
             return NX_ERROR_IO;
         s->exmc = false;
+        s->exclusive = false;
     }
     if (s->syscfg) {
         rcu_periph_clock_disable(RCU_SYSCFG);

@@ -15,6 +15,7 @@ foreach(window_family IN ITEMS gd32f403 gd32f4xx)
     set(window_spl "${window_sdk}/${window_firmware}_standard_peripheral")
     foreach(window_mode IN ITEMS poll warning)
         set(suite "${window_family}_wwdgt_${window_mode}_test")
+        set(nexus_behavior_domain "soc;${window_family};wwdgt")
         nexus_google_test(${suite} SOURCES
             "${CMAKE_CURRENT_LIST_DIR}/window_test.cpp"
             "${gd_window_driver}/window.c"

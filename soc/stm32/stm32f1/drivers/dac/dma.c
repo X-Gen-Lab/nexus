@@ -148,7 +148,10 @@ static void begin_drain(nx_stm32f1_dac_dma_t* state, nx_result_t result,
         state->phase = DRAIN;
         state->terminal = result;
         state->check_at = 0U;
-        state->drain_deadline = nx_deadline_after(now, DRAIN_US);
+        /* Expire the grace period without bypassing the DAC latch guard. */
+        if (nx_deadline_finite_after(now, DRAIN_US, &state->drain_deadline) !=
+            NX_SUCCESS)
+            state->drain_deadline = 0U;
         (void)nx_request_transition(&state->request->base, NX_REQUEST_DRAINING);
     } else if (result == NX_ERROR_IO) {
         state->terminal = NX_ERROR_IO;

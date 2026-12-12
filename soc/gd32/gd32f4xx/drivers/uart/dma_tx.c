@@ -237,8 +237,11 @@ static void drain(nx_gd32_uart_dma_state_t* state, nx_result_t reason) {
     if (!uart->draining) {
         uart->draining = true;
         uart->terminal_result = reason;
-        state->drain_deadline = nx_deadline_after(
-            nx_time_now_us(), 20000000U / uart->config->baud + 100U);
+        /* With no finite grace, service must prove detach or quarantine. */
+        if (nx_deadline_finite_after(nx_time_now_us(),
+                                     20000000U / uart->config->baud + 100U,
+                                     &state->drain_deadline) != NX_SUCCESS)
+            state->drain_deadline = 0U;
         (void)nx_request_transition(&uart->active->base, NX_REQUEST_DRAINING);
     } else if (reason == NX_ERROR_IO ||
                (reason != NX_SUCCESS && uart->terminal_result == NX_SUCCESS)) {

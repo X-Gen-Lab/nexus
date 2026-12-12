@@ -41,6 +41,7 @@ foreach(i2c_suite IN ITEMS gd32f403_i2c_test gd32f403_smbus_test)
             -Wl,--wrap=i2c_data_transmit,--wrap=i2c_data_receive
     )
 endforeach()
+target_link_libraries(gd32f403_i2c_test PRIVATE Nexus::AT24C02)
 target_link_libraries(gd32f403_smbus_test PRIVATE Nexus::SMBus)
 target_compile_definitions(gd32f403_smbus_test PRIVATE NX_GD32_SMBUS_HOST=1)
 target_include_directories(

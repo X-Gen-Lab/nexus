@@ -12,6 +12,7 @@ foreach(family IN ITEMS gd32f403 gd32f4xx)
     set(firmware "${NEXUS_SOURCE_DIR}/vendors/gigadevice/${family}/Firmware")
     set(spl "${firmware}/${standard}_standard_peripheral")
     set(target "${family}_spi_words_test")
+    set(nexus_behavior_domain "soc;${family};spi_words")
     nexus_google_test(${target}
         SOURCES "${CMAKE_CURRENT_LIST_DIR}/spi_words_test.cpp"
             "${owner}/spi.c" "${owner}/gd_spi_core_ops.c" "${pads}/pads.c"
