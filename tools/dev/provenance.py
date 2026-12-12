@@ -8,7 +8,7 @@ import re
 from tools.evidence.common import (EvidenceError, atomic_json, file_identity,
                                    load_json, regular_file, stream_digest, command, fields,
                                    verify_file_identity)
-from tools.evidence.identity import observe_git_source, verify_sdk_package
+from tools.evidence.identity import observe_git_source
 
 
 def capture(root: Path, build: Path, command_receipt: Path, *, action: str,
@@ -40,6 +40,7 @@ def capture(root: Path, build: Path, command_receipt: Path, *, action: str,
         raw.append(actual)
     inputs = [command_receipt]
     if (root / ".nexus-source-sdk.json").exists():
+        from tools.configure.sdk import verify_sdk_package
         package = verify_sdk_package(root)
         source = {"kind": "source_sdk", "source_revision": package["source_revision"],
                   "source_tree": package["source_tree"],

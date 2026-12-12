@@ -8,6 +8,7 @@ import tempfile
 import tomllib
 
 from tools.configure import configure, runtime
+from tools.documentation.page_sources import sources
 
 FENCE = re.compile(r"^```(?P<language>toml|json)[ \t]*\n"
                    r"(?P<body>.*?)^```[ \t]*$", re.MULTILINE | re.DOTALL)
@@ -107,10 +108,9 @@ def check_document(document, root=configure.ROOT, *, contents=None):
 
 def check(root=configure.ROOT):
     """Check current site examples and the configuration tool introduction."""
-    from tools.documentation import check as current_docs
     root = Path(root).resolve()
     paths = {root / "tools/configure/README.md"}
-    paths.update(current_docs.sources(root))
+    paths.update(sources(root))
     records = []
     for path in sorted(paths):
         if path.is_file():

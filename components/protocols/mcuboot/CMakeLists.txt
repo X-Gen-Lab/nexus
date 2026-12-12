@@ -70,7 +70,8 @@ function(_nexus_mcuboot_admit_source output)
     foreach(
         input
         tools/maintenance/mcuboot_lock.py
-        tools/dev/dependencies.py
+        tools/maintenance/source_checkout.py
+        tools/evidence/common.py
         tools/maintenance/source_catalogue.py
         tools/configure/metadata.py
     )

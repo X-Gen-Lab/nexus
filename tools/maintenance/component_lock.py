@@ -16,8 +16,8 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.configure.metadata import fields, parse_json, snapshot
-from tools.dev.dependencies import verify_selected_checkout
 from tools.maintenance.source_catalogue import ALL_SOURCE_DEPENDENCIES, dependency
+from tools.maintenance.source_checkout import verify_selected_checkout
 
 IDENTIFIERS = frozenset(item.identifier for item in ALL_SOURCE_DEPENDENCIES
                         if item.component_source)
@@ -92,6 +92,9 @@ def verify(root, identifier, *, source_sdk=False):
     return {"path": str(source), "commit": lock["commit"], "tree": lock["tree"],
             "configure_inputs": [str(root / item.source_lock),
                                  str(root / "tools/maintenance/source_catalogue.py"),
+                                 str(root / "tools/maintenance/source_checkout.py"),
+                                 str(root / "tools/configure/metadata.py"),
+                                 str(root / "tools/evidence/common.py"),
                                  str(Path(__file__).absolute()),
                                  *[str(path) for path in observed]]}
 

@@ -6,7 +6,7 @@ import math
 from tools.evidence.common import (
     EvidenceError, fields, identifier, load_json, verify_file_identity,
 )
-from tools.hil.admit import require
+from tools.hil.records import require
 
 METRICS = {"power_mean": ("W", "mean_power_w"),
            "power_peak": ("W", "sampled_peak_power_w"),

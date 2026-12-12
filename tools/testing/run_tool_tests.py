@@ -252,6 +252,9 @@ def commit_tool_plan(names):
     for name in names:
         if not behavioral(name):
             continue
+        # The isolated CTest fixture imports provenance without a configurator.
+        if name == "tools/dev/provenance.py" and not add(("scripts/ci/test_platform_ci.py",)):
+            plan["ci"] = None
         files = COMMIT_ALIASES.get(name)
         if files is None and name.startswith("tests/behavior/"):
             continue
@@ -297,7 +300,7 @@ def commit_tool_plan(names):
             files = ASSEMBLY_TESTS + ("scripts/ci/test_lint_workflows.py",
                                       "scripts/ci/test_action_pins.py",
                                       "scripts/ci/test_native_cache.py")
-        directory = NAMESPACE_TESTS.get(str(Path(name).parent))
+        directory = NAMESPACE_TESTS.get(Path(name).parent.as_posix())
         if files is None and directory is not None and Path(name).suffix == ".py":
             domain = next((suite for suite, path in CI_SUITES.items()
                            if path == directory), None)
@@ -305,6 +308,9 @@ def commit_tool_plan(names):
             matches = tuple(module for module in modules or ()
                             if Path(module).name == "test_" + Path(name).stem + ".py")
             files = matches if len(matches) == 1 else ()
+        # Even a narrow alias can introduce a cross-domain import cycle.
+        if files and name.endswith(".py") and module_domain(name) is None:
+            files = (*files, "tools/testing/execution/test_host_dependencies.py")
         if files and add(files):
             continue
         fallback(name, files or ())
@@ -391,6 +397,28 @@ def execute_directory(directory, suite, *, files=None, record_cases=False,
     return {**record, "status": "passed"}
 
 
+def run_modules(suite, files, jobs):
+    """Validate the complete selection before starting isolated workers."""
+    from tools.testing.module_workers import run
+    started = perf_counter()
+    if files is None:
+        selected = discover_modules(suite)
+        if selected is None:
+            record = execute(suite)
+            record["duration_seconds"] = perf_counter() - started
+            return record
+    else:
+        selected = sorted(set(files))
+    if not selected:
+        raise ValueError("Select existing test modules from one tool domain")
+    for name in selected:
+        module_source(suite, name)
+    record = run(suite, selected, jobs, root=ROOT,
+                 directory=CI_SUITES[suite], full=files is None)
+    record["duration_seconds"] = perf_counter() - started
+    return record
+
+
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=tuple(CI_SUITES), required=True)
@@ -403,9 +431,8 @@ def main(arguments=None):
     args.report.unlink(missing_ok=True)
     try:
         from tools.dev.process import parallel_jobs
-        from tools.testing.module_workers import run
         jobs = parallel_jobs(os.environ, requested=args.jobs)
-        record = run(args.suite, args.files, jobs)
+        record = run_modules(args.suite, args.files, jobs)
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(record, indent=2) + "\n")
     except (ValueError, OSError) as error:

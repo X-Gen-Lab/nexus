@@ -18,3 +18,7 @@
 
 配置工具回归位于 `configure/tests/`；CI 回归位于 `scripts/ci/`；文档回归由独立锁定
 环境运行。`testing/run_tool_tests.py` 保持各完整工具域的统一执行和结果准入。
+
+[主机依赖测试](testing/execution/test_host_dependencies.py)检查库之间的导入方向，
+涵盖函数内导入、字面量模块加载、Native 适配器及 SDK 打包器与配对检查器。
+脚本入口可以组合多个库，库不能反向依赖入口。测试不推断任意动态 Python 调用。

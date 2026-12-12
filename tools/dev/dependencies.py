@@ -27,6 +27,10 @@ from tools.maintenance.source_catalogue import (
     ALL_SOURCE_DEPENDENCIES, SOURCE_DEPENDENCIES,
 )
 from tools.maintenance import source_catalogue
+from tools.maintenance.source_checkout import (
+    check_configured_source, check_origin, check_transport, git as _git,
+    gitlinks, require_clean_repository, require_safe_directory,
+)
 
 MODULES = tuple(dependency.path for dependency in ALL_SOURCE_DEPENDENCIES)
 RUNTIME_MODULES = tuple(dependency.path for dependency in SOURCE_DEPENDENCIES)
@@ -58,7 +62,8 @@ def required_submodules(scope: str, family: str | None = None,
             if len(defaults) != 1:
                 raise ValueError("Select one explicit dependency family")
             family = load(root / defaults[0]).family
-        return tuple(item.path for item in source_catalogue.runtime_selection(
+        from tools.maintenance.source_selection import runtime_selection
+        return tuple(item.path for item in runtime_selection(
             family, backend=backend, components=components, root=root,
             test_support=(family == "native" and test_support)))
     except (OSError, ValueError) as error:
@@ -69,157 +74,6 @@ def _runtime_children(parent):
     # F4 uses built-in GCC ports. Retain third-party declarations in inventory
     # without fetching or requiring unrelated port repositories.
     return () if parent == "ext/freertos" else source_catalogue.children(parent)
-
-
-def _git(root: Path, *arguments: str, check: bool = True,
-         parent_index: bool = False):
-    """Keep untrusted Git diagnostics and credential-bearing remotes private."""
-    environment = {key: value for key, value in os.environ.items()
-                   if not key.startswith("GIT_")}
-    environment.update({"GIT_CONFIG_NOSYSTEM": "1",
-                        "GIT_CONFIG_GLOBAL": os.devnull,
-                        "GIT_OPTIONAL_LOCKS": "0",
-                        "GIT_NO_REPLACE_OBJECTS": "1"})
-    if parent_index and "GIT_INDEX_FILE" in os.environ:
-        environment["GIT_INDEX_FILE"] = os.environ["GIT_INDEX_FILE"]
-    try:
-        result = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C",
-                                 str(root), *arguments], env=environment,
-                                capture_output=True, text=True, timeout=300,
-                                check=False)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise EvidenceError("dependency Git operation could not complete") from error
-    if check and result.returncode:
-        raise EvidenceError("dependency Git operation failed: " + arguments[0])
-    return result
-
-
-def _safe_directory(path: Path):
-    if (not path.is_absolute() or ".." in path.parts or
-            any(part.is_symlink() for part in (path, *path.parents))):
-        raise EvidenceError("dependency directory must be canonical and not symlinked")
-    if path.exists() and not path.is_dir():
-        raise EvidenceError("dependency directory collides with an existing file")
-
-
-def _clean_repository(path: Path):
-    if (path / ".git").is_symlink():
-        raise EvidenceError("dependency Git marker must not be symlinked")
-    actual = _git(path, "rev-parse", "--show-toplevel").stdout.strip()
-    if actual != str(path):
-        raise EvidenceError("dependency directory is not its own Git root")
-    if _git(path, "diff", "--cached", "--quiet", "HEAD", check=False).returncode:
-        raise EvidenceError("dependency index contains uncommitted changes")
-    dirty = _git(path, "status", "--porcelain", "--untracked-files=all",
-                 "--ignore-submodules=all").stdout
-    if dirty:
-        raise EvidenceError("dependency source contains uncommitted files")
-
-
-def _gitlinks(path: Path, parent: str | None, *, upstream: bool = False):
-    declaration = _git(path, "show", "HEAD:.gitmodules", check=False)
-    expected = source_catalogue.children(parent)
-    if declaration.returncode and expected:
-        raise EvidenceError("dependency module declaration is missing")
-    try:
-        source_catalogue.declared_modules(declaration.stdout.encode(), parent,
-                                         upstream=upstream)
-    except ValueError as error:
-        raise EvidenceError("dependency module declaration differs from catalogue") from error
-    links = {}
-    for entry in _git(path, "ls-tree", "-rz", "HEAD").stdout.split("\0"):
-        if entry:
-            metadata, relative = entry.split("\t", 1)
-            mode, kind, commit = metadata.split()
-            if mode == "160000":
-                if kind != "commit":
-                    raise EvidenceError("dependency Gitlink has an invalid kind")
-                links[relative] = commit
-    try:
-        return source_catalogue.verify_gitlinks(links, parent)
-    except ValueError as error:
-        raise EvidenceError("dependency Gitlinks differ from declared graph") from error
-
-
-def _source_origin(path: Path, item, *, migrating: bool):
-    result = _git(path, "config", "--get-all", "remote.origin.url", check=False)
-    accepted = {item.fetch_url}
-    if migrating:
-        accepted.add(item.upstream_url)
-    urls = result.stdout.splitlines()
-    if result.returncode or len(urls) != 1 or urls[0] not in accepted:
-        raise EvidenceError("dependency origin is not approved: " + item.path)
-    _exact_transport(path, item)
-
-
-def verify_selected_checkout(root: Path, source: Path, identifier: str,
-                             commit: str, tree: str, *,
-                             parent_index: bool = False,
-                             development: bool = False) -> dict:
-    """Read one catalogue-owned checkout and its explicit parent index link.
-
-    Child observations always use the child's own Git context. Only the two
-    owning-index reads may inherit a hook's GIT_INDEX_FILE when requested.
-    Development permits an external location/official origin, never a changed
-    selected revision, dirty source or unreviewed child dependency graph.
-    """
-    from tools.configure.metadata import snapshot
-    root, source = Path(root).absolute(), Path(source).absolute()
-    _safe_directory(root)
-    _safe_directory(source)
-    try:
-        item = source_catalogue.dependency(identifier)
-    except ValueError as error:
-        raise EvidenceError("selected source requires a catalogue identity") from error
-    if item.parent is not None:
-        raise EvidenceError("selected checkout must be a top-level source")
-    if any(not isinstance(value, str) or
-           re.fullmatch(r"[0-9a-f]{40}", value) is None
-           for value in (commit, tree)):
-        raise EvidenceError("selected source requires exact commit/tree identities")
-    if not development and source != root / item.path:
-        raise EvidenceError("selected source requires canonical placement")
-    _clean_repository(source)
-    _source_origin(source, item, migrating=development)
-    if (_git(source, "rev-parse", "HEAD").stdout.strip() != commit or
-            _git(source, "rev-parse", "HEAD^{tree}").stdout.strip() != tree):
-        raise EvidenceError("selected source commit/tree differs: " + item.path)
-    _gitlinks(source, item.path)
-    if not development:
-        if _git(root, "rev-parse", "--show-toplevel").stdout.strip() != str(root):
-            raise EvidenceError("selected source requires its owning checkout")
-        declaration, observed = snapshot(root / ".gitmodules")
-        indexed = _git(root, "show", ":.gitmodules",
-                       parent_index=parent_index).stdout.encode()
-        if declaration != indexed:
-            raise EvidenceError("source declaration differs from owning index")
-        try:
-            source_catalogue.declared_modules(declaration)
-        except ValueError as error:
-            raise EvidenceError("source declaration differs from catalogue") from error
-        _configured_source(root, item, migrating=False)
-        selected = _git(root, "ls-files", "--stage", "--", item.path,
-                        parent_index=parent_index).stdout.strip()
-        if selected != "160000 " + commit + " 0\t" + item.path:
-            raise EvidenceError("selected source owning Gitlink differs")
-        if snapshot(root / ".gitmodules")[1] != observed:
-            raise EvidenceError("source declaration changed during observation")
-    return {"path": item.path, "commit": commit, "tree": tree,
-            "scope": ("explicit_development_only" if development else
-                      "organization_gitlink")}
-
-
-def _configured_source(owner: Path, item, *, migrating: bool):
-    key = "submodule." + source_catalogue.module_name(item) + ".url"
-    result = _git(owner, "config", "--get-all", key, check=False)
-    if result.returncode == 1 and not result.stdout:
-        return
-    accepted = {item.fetch_url}
-    if migrating:
-        accepted.add(item.upstream_url)
-    urls = result.stdout.splitlines()
-    if result.returncode or len(urls) != 1 or urls[0] not in accepted:
-        raise EvidenceError("cached dependency URL is not approved: " + item.path)
 
 
 def _revisions(root: Path, item, expected: str, actual: str, *, migrating: bool):
@@ -254,17 +108,17 @@ def _revisions(root: Path, item, expected: str, actual: str, *, migrating: bool)
 
 
 def _inspect_sources(root: Path, selected, *, migrating: bool):
-    _safe_directory(root)
-    _clean_repository(root)
-    top = _gitlinks(root, None)
+    require_safe_directory(root)
+    require_clean_repository(root)
+    top = gitlinks(root, None)
     records = []
     identities = []
 
     def visit(item, expected):
         path = root / item.path
         owner = root if item.parent is None else root / item.parent
-        _configured_source(owner, item, migrating=migrating)
-        _safe_directory(path)
+        check_configured_source(owner, item, migrating=migrating)
+        require_safe_directory(path)
         initialized = (path / ".git").exists()
         if not initialized:
             if path.exists() and any(path.iterdir()):
@@ -273,13 +127,13 @@ def _inspect_sources(root: Path, selected, *, migrating: bool):
                 raise EvidenceError("dependency is missing: " + item.path)
             records.append({"path": item.path, "commit": expected})
             return
-        _clean_repository(path)
-        _source_origin(path, item, migrating=migrating)
+        require_clean_repository(path)
+        check_origin(path, item, migrating=migrating)
         actual = _git(path, "rev-parse", "HEAD").stdout.strip()
         allowed = _revisions(root, item, expected, actual, migrating=migrating)
         if actual != expected and (not migrating or actual not in allowed):
             raise EvidenceError("dependency revision is not approved: " + item.path)
-        links = _gitlinks(path, item.path, upstream=actual != expected)
+        links = gitlinks(path, item.path, upstream=actual != expected)
         records.append({"path": item.path, "commit": expected})
         identities.append({"path": item.path, "commit": expected,
             "tree": _git(path, "rev-parse", "HEAD^{tree}").stdout.strip()})
@@ -299,14 +153,8 @@ def _inspect_sources(root: Path, selected, *, migrating: bool):
     return records
 
 
-def _exact_transport(root: Path, item):
-    effective = _git(root, "ls-remote", "--get-url", item.fetch_url).stdout.strip()
-    if effective != item.fetch_url:
-        raise EvidenceError("dependency fetch URL must not be rewritten: " + item.path)
-
-
 def _advertised(root: Path, item, commit: str):
-    _exact_transport(root, item)
+    check_transport(root, item)
     reference = "refs/tags/nexus/pins/" + commit
     arguments = ("ls-remote", "--exit-code", item.fetch_url)
     if item.fetch_url != item.upstream_url:

@@ -10,10 +10,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from typing import get_type_hints
 import unittest
 from unittest.mock import patch
 
 from tools.configure import dependencies, integration_package
+from tools.configure.providers import descriptor
 from tools.configure.tests.schema import test_external_package as external_tests
 
 
@@ -66,6 +68,18 @@ class ProviderManifestTests(unittest.TestCase):
             "'Static external metadata imported unselected builtin source'",
             str(self.package)], cwd=external_tests.ROOT,
             capture_output=True, text=True, timeout=30)
+        self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
+
+    def test_provider_context_is_available_without_the_package_loader(self):
+        context = getattr(descriptor, "ProviderContext", None)
+        self.assertIs(context, integration_package.ProviderContext)
+        self.assertIs(get_type_hints(context)["descriptor"], descriptor.FamilyDescriptor)
+        process = subprocess.run([
+            sys.executable, "-B", "-c",
+            "import sys; from tools.configure.providers.descriptor import ProviderContext; "
+            "assert 'tools.configure.integration_package' not in sys.modules; "
+            "assert 'tools.configure.data_provider' not in sys.modules"],
+            cwd=external_tests.ROOT, capture_output=True, text=True, timeout=30)
         self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
 
     def test_check_is_readonly_and_refresh_only_updates_declared_hashes(self):

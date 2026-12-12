@@ -441,7 +441,7 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
         raise SDKError("SDK host support requires an explicit boolean")
     chosen, policy_inputs, semantic_version = _packages_for_root(
         root, packages, package_records)
-    from tools.maintenance.source_catalogue import runtime_selection
+    from tools.maintenance.source_selection import runtime_selection
     try:
         for package in chosen:
             runtime_selection(package.family, backend=backend,
@@ -951,7 +951,7 @@ def snapshot_files(source, entries, development_fixture=False, *, profile=None,
 
 def runtime_dependency_closure(profile=None, *, root=SOURCE_ROOT, selection=None):
     """Expand declared package suppliers and explicitly selected services."""
-    from tools.maintenance.source_catalogue import runtime_selection
+    from tools.maintenance.source_selection import runtime_selection
     selection = resolve_selection(root, profile) if selection is None else selection
     profile = selection.profile
     records = {}

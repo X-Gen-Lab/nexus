@@ -13,7 +13,8 @@ import tomllib
 from types import SimpleNamespace
 
 from tools.dev.change_paths import classify
-from tools.maintenance.source_catalogue import ALL_SOURCE_DEPENDENCIES, runtime_selection
+from tools.maintenance.source_catalogue import ALL_SOURCE_DEPENDENCIES
+from tools.maintenance.source_selection import runtime_selection
 
 
 _ASSEMBLY_ROOTS = ("boards/", "tools/configure/assemblies/",
@@ -141,6 +142,7 @@ def _inventory(files, *, previous=(), suppliers=False):
 
 def _common_build(name):
     if name in {"CMakeLists.txt", "tools/maintenance/source_catalogue.py",
+                "tools/maintenance/source_selection.py",
                 "dependencies/toolchains.lock.json", "os/reviewed_patch.py"}:
         return True
     if name.startswith(("cmake/platform/", "cmake/toolchains/")):

@@ -13,13 +13,13 @@ from tools.configure.usb_pma import PmaEp1Layout, PmaEp2Layout, PmaLayout
 from tools.configure.resource_graph import ResourceClaimIR, ResourcePlanIR
 from tools.configure.trigger_graph import TriggerPlanIR
 from tools.configure.dma_topology import DmaLaneIR, DmaMemoryBindingIR, DmaTopologyIR
-from tools.configure.providers.common import CAN_FIXED_POLL_MODES
+from tools.configure.providers.common import CAN_FIXED_POLL_MODES, context_provider
 from tools.configure.records import Record, freeze, thaw
 
 if TYPE_CHECKING:
     from tools.configure.board_hardware import BoardHardwareIR
-    from tools.configure.providers.hardware import ControllerBinding
-    from tools.configure.integration_package import ProviderContext
+    from tools.configure.hardware_bindings import ControllerBinding
+    from tools.configure.providers.descriptor import ProviderContext
 
 
 @dataclass(frozen=True)
@@ -2063,10 +2063,7 @@ class ConfigurationIR(Record):
     @property
     def selected_provider(self):
         """Emission must reuse the provider that resolved this assembly."""
-        from tools.configure.providers import for_selection
-        if self.provider_context is None:
-            raise ValueError("Resolved assembly requires its provider context")
-        return for_selection(self)
+        return context_provider(self)
 
     @property
     def required_io_domains(self):

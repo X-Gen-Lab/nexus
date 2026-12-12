@@ -148,7 +148,7 @@ def verify(source, lock_path, cmsis_source, *, packaged_commit=None,
     }
 
 
-def main(arguments=None):
+def main(arguments=None, *, verify_sdk):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--lock", required=True, type=Path)
@@ -162,7 +162,7 @@ def main(arguments=None):
         manifest_path = sdk / ".nexus-source-sdk.json"
         packaged = {}
         if manifest_path.exists() or manifest_path.is_symlink():
-            manifest = cmsis_device_lock.verify_sdk(sdk)
+            manifest = verify_sdk(sdk)
             dependencies = {item["path"]: item["commit"]
                             for item in manifest["dependencies"]}
             packaged = {
@@ -181,4 +181,5 @@ def main(arguments=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from tools.configure.sdk import verify_sdk_package
+    raise SystemExit(main(verify_sdk=verify_sdk_package))

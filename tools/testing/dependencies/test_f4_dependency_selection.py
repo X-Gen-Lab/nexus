@@ -7,13 +7,14 @@ import unittest
 import unittest.mock as mock
 
 from tools.maintenance import source_catalogue as catalogue
+from tools.maintenance.source_selection import runtime_selection
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
 class SelectedDependencyTests(unittest.TestCase):
     def test_baremetal_f4_uses_only_its_reviewed_core_and_device_sources(self):
-        records = catalogue.runtime_selection("stm32f4", backend="baremetal")
+        records = runtime_selection("stm32f4", backend="baremetal")
         self.assertEqual({item.identifier for item in records}, {
             "cmsis_core", "stm32f4_cmsis", "stm32f4_hal"})
         self.assertEqual(catalogue.dependency("stm32h7_hal").path,
@@ -25,7 +26,7 @@ class SelectedDependencyTests(unittest.TestCase):
         f1 = SimpleNamespace(family="stm32f1", dependencies=(
             ("cmsis_core", "cmsis_core"), ("device", "stm32f1_cmsis"),
             ("hal", "stm32f1_hal")))
-        selected = catalogue.runtime_selection("stm32f1", backend="freertos",
+        selected = runtime_selection("stm32f1", backend="freertos",
                                               package=f1)
         self.assertEqual({item.identifier for item in selected}, {
             "cmsis_core", "stm32f1_cmsis", "stm32f1_hal", "freertos"})
@@ -33,11 +34,11 @@ class SelectedDependencyTests(unittest.TestCase):
         self.assertEqual(item.paired_driver_checker, "stm32f1_hal_lock")
 
     def test_backend_and_component_dependencies_are_explicit(self):
-        records = catalogue.runtime_selection("stm32f4", backend="freertos",
+        records = runtime_selection("stm32f4", backend="freertos",
                                               components=("network",))
         self.assertEqual({item.identifier for item in records}, {
             "cmsis_core", "stm32f4_cmsis", "stm32f4_hal", "freertos", "lwip"})
-        records = catalogue.runtime_selection("stm32f4", backend="threadx",
+        records = runtime_selection("stm32f4", backend="threadx",
                                               components=("mqtt", "tls"))
         self.assertEqual({item.identifier for item in records}, {
             "cmsis_core", "stm32f4_cmsis", "stm32f4_hal", "threadx",
@@ -51,7 +52,7 @@ class SelectedDependencyTests(unittest.TestCase):
         base = {"cmsis_core", "stm32f4_cmsis", "stm32f4_hal"}
         for component, supplier in suppliers.items():
             with self.subTest(component=component):
-                selected = catalogue.runtime_selection(
+                selected = runtime_selection(
                     "stm32f4", backend="baremetal", components=(component,))
                 self.assertEqual({item.identifier for item in selected},
                                  base | {supplier})
@@ -62,7 +63,7 @@ class SelectedDependencyTests(unittest.TestCase):
                        {"family": "stm32f4", "backend": "baremetal",
                         "components": ("guess-a-library",)}):
             with self.subTest(selection=kwargs), self.assertRaises(ValueError):
-                catalogue.runtime_selection(**kwargs)
+                runtime_selection(**kwargs)
 
 
 class PresetDependencySelectionTests(unittest.TestCase):
@@ -132,10 +133,10 @@ class PresetDependencySelectionTests(unittest.TestCase):
 
 class AssemblyDependencySelectionTests(unittest.TestCase):
     def test_native_application_requires_only_selected_runtime_suppliers(self):
-        empty = catalogue.runtime_selection(
+        empty = runtime_selection(
             "native", backend="native", test_support=True)
         self.assertEqual(empty, ())
-        selected = catalogue.runtime_selection(
+        selected = runtime_selection(
             "native", backend="native", test_support=True,
             components=("network", "tls"))
         self.assertEqual({item.identifier for item in selected},
@@ -145,7 +146,7 @@ class AssemblyDependencySelectionTests(unittest.TestCase):
         for options in ({"backend": "native"},
                         {"backend": "freertos", "test_support": True}):
             with self.subTest(options=options), self.assertRaises(ValueError):
-                catalogue.runtime_selection("native", **options)
+                runtime_selection("native", **options)
 
     def test_assembly_selection_records_the_actual_native_inputs(self):
         from tools.dev import dependencies

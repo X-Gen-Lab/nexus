@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 import re
 import sys
 import tempfile
-from types import MappingProxyType, ModuleType
+from types import MappingProxyType
 
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
@@ -27,6 +27,7 @@ if __package__ in (None, ""):
 
 from tools.configure.providers import descriptor, maintained
 from tools.configure.providers.common import fail
+from tools.configure.providers.descriptor import ProviderContext
 
 
 MANIFEST = "nexus-soc.json"
@@ -104,29 +105,6 @@ class PackageManifest:
                                  "family": self.family, "vendor": self.vendor,
                                  "manifest_sha256": self.manifest_sha256,
                                  "interface_version": self.interface_version})
-
-
-@dataclass(frozen=True)
-class ProviderContext:
-    """One selected implementation and its exact integration input owner."""
-
-    directory: Path
-    descriptor: descriptor.FamilyDescriptor
-    provider: ModuleType
-    inputs: tuple[Path, ...] = ()
-    identity: object = None
-    input_digests: tuple[tuple[Path, str], ...] = ()
-    package: object = None
-    binding_policy: object = None
-    domain_policies: object = None
-
-    @property
-    def external(self):
-        return self.identity is not None
-
-    @property
-    def source_directory(self):
-        return self.directory / self.descriptor.source_directory
 
 
 def directory(path):

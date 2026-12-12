@@ -250,6 +250,23 @@ class BuildTests(unittest.TestCase):
         self.assertTrue(all(stage.startswith("documentation-html-")
                             for stage, _args in self.commands))
 
+    def test_shared_page_and_diagram_inputs_invalidate_preview(self):
+        tools = self.root / "tools/documentation"
+        tools.mkdir(parents=True)
+        pages = tools / "page_sources.py"
+        assets = tools / "diagram_assets.py"
+        for path in (pages, assets):
+            path.write_text("# original\n")
+        self.invoke(mode="preview")
+        pages.write_text("# changed page metadata\n")
+        result = self.invoke(mode="preview")
+        self.assertFalse(result.get("gettext_cache_hit", False))
+        self.assertTrue(result["diagram_cache_hit"])
+        assets.write_text("# changed glyph rendering\n")
+        result = self.invoke(mode="preview")
+        self.assertFalse(result.get("diagram_cache_hit", False))
+        self.assertTrue(result["api_cache_hit"])
+
     def test_success_report_contains_actual_stage_timings(self):
         result = self.invoke()
         timings = result["timings_seconds"]

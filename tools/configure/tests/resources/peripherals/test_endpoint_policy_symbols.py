@@ -1,16 +1,32 @@
 """Endpoint assembly consumes explicit symbols and validated GPIO masks."""
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
-from tools.configure import configure, enhanced_endpoints
+from tools.configure import configure, enhanced_endpoints, packages
 from tools.configure.generation.calls import Symbol
 from tools.configure.domain_policies import _endpoints
 from tools.configure.providers.common import EndpointPolicy
 
 
 class EndpointPolicySymbolTests(unittest.TestCase):
+    def test_enhanced_faces_and_dma_owners_never_rediscover_a_provider(self):
+        result = configure.resolve_ir(configure.ROOT /
+            "tests/integration/assemblies/io_evolution_assembly/native-spi-dma-transaction.toml",
+            test_support=True)
+        device = next(item for item in result.devices if item.driver == "spi-dma-transaction")
+        owner = next(item for item in result.controllers if item.id == device.controller)
+        with patch.object(packages, "find", side_effect=AssertionError("package rediscovery")):
+            self.assertTrue(enhanced_endpoints.face(device, "state", "unused", result))
+            self.assertTrue(enhanced_endpoints.emit_owner_factory(result)[1])
+            with self.subTest(path="face"), self.assertRaisesRegex(ValueError, "provider context"):
+                enhanced_endpoints.face(device, "state", "unused",
+                                        replace(result, provider_context=None))
+            with self.subTest(path="owner"), self.assertRaisesRegex(ValueError, "provider context"):
+                enhanced_endpoints.emit_owner_factory(replace(
+                    result, controllers=(replace(owner, provider_context=None),)))
+
     def test_owner_factory_uses_both_selected_symbols_without_prefix_inference(self):
         result = configure.resolve_ir(configure.ROOT /
             "tests/integration/assemblies/io_evolution_assembly/f407-spi-dma-transaction.toml")
@@ -55,12 +71,15 @@ class EndpointPolicySymbolTests(unittest.TestCase):
                                 spi_transaction_ops=Symbol("reviewed_polling_ops"))
         provider = SimpleNamespace(MODEL=True, ENDPOINT_POLICY=policy,
                                    PREFIX="not_an_operations_namespace")
-        with patch.object(enhanced_endpoints, "for_selection", return_value=provider):
-            source = "\n".join(enhanced_endpoints.face(endpoint, "state", "unused", object()))
-            self.assertIn("&reviewed_polling_ops, &state", source)
-            provider.MODEL = False
-            with self.assertRaisesRegex(ValueError, "Native|model"):
-                enhanced_endpoints.face(endpoint, "state", "unused", object())
+        result = configure.resolve_ir(configure.ROOT /
+            "tests/support/native/assemblies/native-spi.toml", test_support=True)
+        context = replace(result.provider_context, provider=provider)
+        selected = replace(result, provider_context=context)
+        source = "\n".join(enhanced_endpoints.face(endpoint, "state", "unused", selected))
+        self.assertIn("&reviewed_polling_ops, &state", source)
+        provider.MODEL = False
+        with self.assertRaisesRegex(ValueError, "Native|model"):
+            enhanced_endpoints.face(endpoint, "state", "unused", selected)
 
     def test_cs_uses_the_validated_mask_without_a_pin_naming_convention(self):
         provider = SimpleNamespace(MODEL=True, ENDPOINT_POLICY=EndpointPolicy(),

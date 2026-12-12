@@ -15,9 +15,9 @@ from tools.evidence.common import (
     verify_file_identity,
 )
 from tools.evidence.identity import canonical_digest, resolved_identity
-from tools.hil.admit import admit, require
-from tools.hil.measure import _freshness, _identity_paths
-from tools.hil import threadx
+from tools.hil.records import check_freshness, identity_paths, require
+from tools.hil.station import admit
+from tools.hil import threadx, workloads
 
 CASES = {
     "irq_wake": "OS49: capture IRQ latch and actual resumed-task timestamps",
@@ -121,8 +121,7 @@ def _context(identity, admission):
             context["kind"] == "os_hil_context" and
             context["admission_sha256"] == canonical_digest(admission),
             "OS context must bind the exact admission")
-    from tools.hil.workloads import admitted_workload
-    workload = admitted_workload(context["workload"], admission)
+    workload = workloads.admitted_workload(context["workload"], admission)
     verify_file_identity(context["instrument"])
     for key in ("load", "executor"):
         require(isinstance(context[key], str) and
@@ -292,7 +291,7 @@ def validate_os_run(raw, admission, *, now=None, maximum_age_s=86400):
     rebuilt = admit(*inputs)
     require(all(admission.get(key) == value for key, value in rebuilt.items()),
             "OS hardware admission is stale or inconsistent")
-    _freshness(raw, maximum_age_s, now or datetime.now(timezone.utc))
+    check_freshness(raw, maximum_age_s, now or datetime.now(timezone.utc))
     for key in ("station_id", "board", "part", "chip_uid"):
         require(raw[key] == admission[key], "OS hardware identity mismatch")
     require(raw["admission_sha256"] == canonical_digest(admission) and
@@ -367,11 +366,11 @@ def main(argv=None):
             report = {**os_plan(resolved), "resolved": identity}
         else:
             admission, raw = (load_json(path) for path in inputs)
-            protected |= _identity_paths(raw) | _identity_paths(admission)
+            protected |= identity_paths(raw) | identity_paths(admission)
             for identity in (raw.get("context"), admission.get("station"),
                              admission.get("resources")):
                 if isinstance(identity, dict) and isinstance(identity.get("path"), str):
-                    protected |= _identity_paths(load_json(identity["path"]))
+                    protected |= identity_paths(load_json(identity["path"]))
             if args.report.resolve() in protected:
                 parser.exit(1, "OS report cannot overwrite retained nested inputs\n")
             report = validate_os_run(raw, admission)

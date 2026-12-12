@@ -82,7 +82,7 @@ def verify(root, role, *, source_sdk=False):
             "configure_inputs": inputs}
 
 
-def main(argv=None):
+def main(argv=None, *, verify_sdk):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--role", choices=tuple(REVIEWED), required=True)
@@ -91,9 +91,7 @@ def main(argv=None):
         manifest_path = arguments.root / ".nexus-source-sdk.json"
         packaged = manifest_path.exists() or manifest_path.is_symlink()
         if packaged:
-            sys.path.insert(0, str(arguments.root / "cmake/package"))
-            import package_source_sdk
-            manifest = package_source_sdk.verify(arguments.root)
+            manifest = verify_sdk(arguments.root)
             path = "vendors/st/usb_" + arguments.role
             records = [record for record in manifest["dependencies"]
                        if record["path"] == path]
@@ -109,4 +107,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from tools.configure.sdk import verify_sdk_package
+    raise SystemExit(main(verify_sdk=verify_sdk_package))

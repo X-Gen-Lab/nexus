@@ -57,6 +57,16 @@ class ToolWorkersTests(unittest.TestCase):
         output, _ = proc.communicate(timeout=20)
         return proc.returncode, output
 
+    def test_pool_import_does_not_load_suite_discovery(self):
+        # The parent already loaded the runner as __main__. Importing the
+        # pool must not execute the discovery policy a second time.
+        probe = subprocess.run([
+            sys.executable, "-B", "-c",
+            "import sys; from tools.testing import module_workers; "
+            "assert 'tools.testing.run_tool_tests' not in sys.modules"],
+            cwd=self.root, capture_output=True, text=True, timeout=10)
+        self.assertEqual(probe.returncode, 0, probe.stdout + probe.stderr)
+
     def test_module_wall_time_includes_import_and_class_fixtures(self):
         (self.directory / "test_cost.py").write_text(
             "import time, unittest\n"

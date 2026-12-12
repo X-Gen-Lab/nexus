@@ -48,6 +48,15 @@ class HardwareImpactTests(unittest.TestCase):
         selected = build_impact.plan_hardware(self.root, ["boards/alpha/board.json"])
         self.assertEqual(selected["assemblies"], ["tools/configure/assemblies/alpha.toml"])
 
+    def test_change_to_shared_source_selection_rechecks_both_families(self):
+        path = "tools/maintenance/source_selection.py"
+        self.write(path, "# New selection policy\n")
+        self.git("add", path)
+        selected = build_impact.plan_hardware(self.root, [path])
+        self.assertEqual(selected["assemblies"], [
+            "tools/configure/assemblies/alpha.toml",
+            "tools/configure/assemblies/beta.toml"])
+
     def test_board_move_selects_both_trees_and_no_unrelated_family(self):
         self.assembly("alpha", "beta")
         self.assembly("new", "alpha")

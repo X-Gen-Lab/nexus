@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.documentation import diagrams
+from tools.documentation import diagram_assets, diagrams
 
 
 class DiagramLocalizationTests(unittest.TestCase):
@@ -115,7 +115,7 @@ class DiagramLocalizationTests(unittest.TestCase):
             source.write_text(self.source, encoding="utf-8")
             (folder / "flow.labels.json").write_text(json.dumps(self.mapping),
                                                  encoding="utf-8")
-            with patch.object(diagrams, "render", return_value=b"svg"):
+            with patch.object(diagram_assets, "render", return_value=b"svg"):
                 with self.assertRaisesRegex(ValueError, "source"):
                     self.module.write(folder, env={}, output=root,
                                       languages=("en",))
@@ -157,7 +157,7 @@ class DiagramLocalizationTests(unittest.TestCase):
             (folder / "flow.labels.json").write_text(json.dumps(self.mapping), encoding="utf-8")
             output = root / "generated"
             svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>'
-            with patch.object(diagrams, "render", return_value=svg) as render:
+            with patch.object(diagram_assets, "render", return_value=svg) as render:
                 self.module.write(folder, env={}, output=output, languages=("en",))
                 self.assertEqual(render.call_count, 1)
             self.assertEqual(self.module.check(folder, output=output, languages=("en",)),

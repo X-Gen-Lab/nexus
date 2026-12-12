@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch as mock_patch
+from tools.configure import sdk as sdk_admission
 from tools.maintenance import cmsis_device_lock, source_catalogue
 
 from tools.testing.support.inventory_fixtures import write_files
@@ -79,7 +80,8 @@ class DeviceLockContracts:
 
     def cli(self):
         return cmsis_device_lock.main(["--source", str(self.source),
-                                       "--lock", str(self.lock_path)])
+                                       "--lock", str(self.lock_path)],
+                                      verify_sdk=sdk_admission.verify_sdk_package)
 
     def test_complete_reviewed_closure_verifies_without_hardware_claim(self):
         result = self.verify()
@@ -320,7 +322,7 @@ class DeviceLockContracts:
         sdk = self.relocate_to_sdk()
         (sdk / ".nexus-source-sdk.json").write_text("{}\n")
         failure = ValueError("full SDK failed")
-        with mock_patch.object(cmsis_device_lock, "verify_sdk",
+        with mock_patch.object(sdk_admission, "verify_sdk_package",
                                side_effect=failure) as sdk_check:
             with mock_patch.object(cmsis_device_lock, "verify") as component:
                 with mock_patch("sys.stderr",
@@ -337,7 +339,7 @@ class DeviceLockContracts:
         record = {"path": "vendors/st/cmsis_device_" + self.family,
                   "commit": self.lock["commit"], "tree": "e" * 40}
         manifest = {"dependencies": [record]}
-        with mock_patch.object(cmsis_device_lock, "verify_sdk",
+        with mock_patch.object(sdk_admission, "verify_sdk_package",
                                return_value=manifest) as checked:
             with mock_patch("sys.stdout", new_callable=io.StringIO) as output:
                 self.assertEqual(self.cli(), 0)
@@ -348,7 +350,7 @@ class DeviceLockContracts:
                         [{**record, "path": "vendors/st/other_device"}]):
             manifest = {"dependencies": records}
             with self.subTest(records=records), mock_patch.object(
-                    cmsis_device_lock, "verify_sdk", return_value=manifest):
+                    sdk_admission, "verify_sdk_package", return_value=manifest):
                 with mock_patch("sys.stderr", new_callable=io.StringIO):
                     self.assertEqual(self.cli(), 1)
 
@@ -356,7 +358,7 @@ class DeviceLockContracts:
         sdk = self.relocate_to_sdk()
         marker = sdk / ".nexus-source-sdk.json"
         marker.symlink_to(sdk / "missing.json")
-        with mock_patch.object(cmsis_device_lock, "verify_sdk") as checked:
+        with mock_patch.object(sdk_admission, "verify_sdk_package") as checked:
             with mock_patch("sys.stderr", new_callable=io.StringIO):
                 self.assertEqual(self.cli(), 1)
         checked.assert_not_called()
@@ -364,7 +366,7 @@ class DeviceLockContracts:
         marker.write_text("{}\n")
         self.lock_path.rename(self.folder / "outside.lock.json")
         self.lock_path = self.folder / "outside.lock.json"
-        with mock_patch.object(cmsis_device_lock, "verify_sdk") as checked:
+        with mock_patch.object(sdk_admission, "verify_sdk_package") as checked:
             with mock_patch("sys.stderr", new_callable=io.StringIO):
                 self.assertEqual(self.cli(), 1)
         checked.assert_not_called()
@@ -385,7 +387,7 @@ class DeviceLockContracts:
                                        "commit": self.lock["commit"],
                                        "tree": "e" * 40}]}
 
-        with mock_patch.object(cmsis_device_lock, "verify_sdk",
+        with mock_patch.object(sdk_admission, "verify_sdk_package",
                                side_effect=rewritten):
             with mock_patch("sys.stderr", new_callable=io.StringIO):
                 with mock_patch("sys.stdout", new_callable=io.StringIO):

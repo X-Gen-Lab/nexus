@@ -1111,7 +1111,7 @@ class CTestAdmission(unittest.TestCase):
             cmake = 'cmake_minimum_required(VERSION 3.31)\nproject(admission NONE)\nenable_testing()\n'
             if kind != 'empty':
                 exit_code = {'pass': 0, 'failure': 1, 'skip': 7}[kind]
-                cmake += f'add_test(NAME contract COMMAND "{sys.executable}" -c "raise SystemExit({exit_code})")\n'
+                cmake += f'add_test(NAME contract COMMAND "{Path(sys.executable).as_posix()}" -c "raise SystemExit({exit_code})")\n'
                 if kind == 'skip':
                     cmake += 'set_tests_properties(contract PROPERTIES SKIP_RETURN_CODE 7)\n'
             (root / 'CMakeLists.txt').write_text(cmake)

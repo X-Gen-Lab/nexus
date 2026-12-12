@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.maintenance import source_catalogue
+from tools.maintenance.source_selection import runtime_selection
 from tools.maintenance import st_usb_lock
 
 ROOT = Path(source_catalogue.__file__).resolve().parents[2]
@@ -39,19 +40,19 @@ class StUsbInventoryTests(unittest.TestCase):
         for backend in ("baremetal", "freertos", "threadx"):
             for components in ((), ("network", "tls", "mqtt", "mcuboot")):
                 with self.subTest(backend=backend, components=components):
-                    selected = source_catalogue.runtime_selection(
+                    selected = runtime_selection(
                         "stm32f4", backend=backend, components=components)
                     self.assertFalse(inventory & {item.path for item in selected})
 
     def test_explicit_host_component_selects_only_the_host_middleware(self):
-        selected = source_catalogue.runtime_selection(
+        selected = runtime_selection(
             "stm32f4", backend="baremetal", components=("st-usb-host",))
         paths = {item.path for item in selected}
         self.assertIn("vendors/st/usb_host", paths)
         self.assertNotIn("vendors/st/usb_device", paths)
 
     def test_explicit_device_component_selects_only_device_middleware(self):
-        selected = source_catalogue.runtime_selection(
+        selected = runtime_selection(
             "stm32f4", backend="baremetal", components=("st-usb-device",))
         paths = {item.path for item in selected}
         self.assertIn("vendors/st/usb_device", paths)
