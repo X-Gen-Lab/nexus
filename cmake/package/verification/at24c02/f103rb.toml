@@ -1,0 +1,22 @@
+# Software reference. Requires a powered AT24C02 at 0x50 and bus pull-ups.
+schema = 2
+board_package = "../../../../tests/integration/assemblies/stm32f1_buses/board"
+backend = "baremetal"
+clock = "hsi8"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+flash_load_limit_bytes = 32768
+static_ram_limit_bytes = 8192
+
+[i2c.bus]
+binding = "i2c1"
+mode = "poll-messages"
+max_hz = 80000
+
+[i2c_device.eeprom]
+controller = "bus"
+driver = "i2c-endpoint"
+address = 0x50

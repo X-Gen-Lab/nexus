@@ -73,7 +73,7 @@ class SDKSecurePolicyTests(unittest.TestCase):
                     prefix, base, profile, self.execute,
                     expected_revision="a" * 40, fixture=True)
                 cmake = (source / "CMakeLists.txt").read_text()
-                self.assertIn("find_package(Nexus 0.2.1 EXACT", cmake)
+                self.assertIn("find_package(Nexus 0.3.0 EXACT", cmake)
                 self.assertIn("nexus_add_tls()", cmake)
                 self.assertIn("nexus_add_coremqtt()", cmake)
                 self.assertIn("Nexus::TLSStorage", cmake)

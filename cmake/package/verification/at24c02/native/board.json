@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "native-eeprom",
+  "soc": "NATIVE_MODEL",
+  "soc_family": "native",
+  "source_revision": "native-model-eeprom-v1",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 1000000
+  },
+  "bindings": [
+    {
+      "id": "i2c0",
+      "controller": "I2C0",
+      "route": "i2c0"
+    }
+  ],
+  "reserved_resources": [],
+  "unknowns": [
+    "The host byte model cannot qualify physical timing or electrical behavior."
+  ],
+  "provenance": [
+    "Maintained host model"
+  ]
+}

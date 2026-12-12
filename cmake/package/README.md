@@ -1,6 +1,6 @@
 # 可移位源码 SDK
 
-当前版本为 Nexus 0.2.1，版本值不建立发布、软件或硬件资格。消费者拥有装配、应用、
+当前版本为 Nexus 0.3.0，版本值不建立发布、软件或硬件资格。消费者拥有装配、应用、
 编译器／ABI、工作任务与资源预算；vendor 头和具体 provider 状态私有，不导出通用
 预编译 MCU ABI 或应用生成器。版本唯一权威是
 `dependencies/platform-compatibility.json`；CMake、生成头、安装包从它派生。
@@ -34,8 +34,9 @@ python cmake/package/package_source_sdk.py --source . --output /tmp/nexus-sdk
 副本中删掉该料号的启动文件执行 `--verify`，核验正常路径和失败诊断。
 
 包记录源码 commit／tree、每个文件摘要、所选依赖 commit／tree 和许可通知。
-受审导入仍按当前 provider 声明精确验证；当前 F4 使用锁定 Git 依赖，导入记录为空，
-不自动携带历史 GD32 源码或消费者。Native 模型控制头仅随显式 host 支撑导出，
+受审导入仍按当前 provider 声明精确验证；默认 STM32F4 使用锁定 Git 依赖。
+完整消费者归档显式包含 stm32f1、stm32f4、gd32f403 和 gd32f4xx 四个包，
+按包校验供应商导入和锁定依赖。Native 模型控制头仅随显式 host 支撑导出，
 普通 MCU 包不携带这些测试端口。安装 CMake 在配置前验证全部字节；修改、缺失、
 额外或 symlink 文件拒绝。
 准备／校验不下载缺失依赖。dirty 源仅可用 `--development-fixture` 生成不可发布包，
@@ -46,7 +47,7 @@ python cmake/package/package_source_sdk.py --source . --output /tmp/nexus-sdk
 ```cmake
 cmake_minimum_required(VERSION 3.31)
 project(my_device LANGUAGES C ASM)
-find_package(Nexus 0.2.1 EXACT CONFIG REQUIRED)
+find_package(Nexus 0.3.0 EXACT CONFIG REQUIRED)
 nexus_add_platform(ASSEMBLY "${CMAKE_CURRENT_SOURCE_DIR}/assembly.toml")
 nexus_add_firmware(my_device SOURCES main.c)
 ```

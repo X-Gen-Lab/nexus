@@ -118,6 +118,25 @@ class SDKPublicCompileInputTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0,
                                  result.stdout + result.stderr)
 
+    def test_eeprom_cpp_requires_the_recorded_source_and_embedded_flags(self):
+        profile = next(item for item in self.consumer.EEPROM_CONSUMERS if not item.arm)
+        source = self.root / "main.cpp"
+        flags = ["c++", "-std=c++17", "-fno-exceptions", "-fno-rtti"]
+
+        def verify(arguments):
+            rows = [{"file": str(source), "directory": str(self.build),
+                     "arguments": flags + arguments}]
+            self.consumer.check_service_compiles(
+                rows, rows, self.sdk, {"enum_abi": "native-int"}, profile,
+                cpp_source=source)
+
+        verify(["-c", str(source)])
+        for arguments in (["-c", str(self.root / "another.cpp")],
+                          ["-frtti", "-c", str(source)],
+                          ["-fexceptions", "-c", str(source)]):
+            with self.subTest(arguments=arguments), self.assertRaises(ValueError):
+                verify(arguments)
+
     def test_f407_soc_public_export_accepts_directories_and_headers(self):
         for root in (self.sdk, ROOT):
             public = root / "soc/stm32/stm32f4/include"
@@ -1182,11 +1201,24 @@ class SDKConsumerParallelTests(unittest.TestCase):
                          retained)
         self.assertEqual(len(commands), len(retained))
 
+    def test_explicit_command_timeout_bounds_every_consumer_process(self):
+        with mock_patch.dict(os.environ, {"NEXUS_COMMAND_TIMEOUT": "301"}), \
+                mock_patch.object(self, "external_run", wraps=self.external_run) as calls:
+            status, report = self.execute(("--consumer", "native tmp117"))
+        self.assertEqual(status, 0)
+        self.assertTrue(report["commands"])
+        self.assertEqual([call.kwargs["timeout"] for call in calls.call_args_list],
+                         [301] * len(report["commands"]))
+
     def test_named_consumers_keep_plan_order_and_verify_sdk_after_use(self):
         status, report = self.execute(("--consumer", "f407 tmp117",
                                        "--consumer", "native tmp117"))
         self.assertEqual(status, 0)
         self.assertEqual(report["scope"], "selected-consumers")
+        saved = self.output / "source-sdk-manifest.json"
+        self.assertTrue(saved.is_file())
+        self.assertEqual(saved.read_bytes(), (self.sdk / ".nexus-source-sdk.json").read_bytes())
+        self.assertEqual(report["manifest"], file_identity(saved))
         self.assertEqual([item["name"] for item in report["consumers"]],
                          ["native tmp117", "f407 tmp117"])
         self.assertEqual(len(self.builds()), 2)

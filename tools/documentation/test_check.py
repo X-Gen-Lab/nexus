@@ -371,7 +371,8 @@ class SourceSDKInstructionTests(unittest.TestCase):
                 path = (Path(argv[argv.index("--output") + 1]) /
                         "share/nexus/src")
                 path.mkdir(parents=True)
-                (path / ".nexus-source-sdk.json").write_text(json.dumps(result))
+                (path / ".nexus-source-sdk.json").write_text(json.dumps(
+                    {**result, "profile": selection_for(argv).profile}))
 
         sdk_consumers.verify_checkout(*verify_checkout.call_args.args,
                                       **verify_checkout.call_args.kwargs, run=run)

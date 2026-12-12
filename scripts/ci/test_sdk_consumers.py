@@ -22,6 +22,34 @@ class SDKChangeTests(unittest.TestCase):
                      "core/include/nexus/core.h", "soc/family/package.json"):
             self.assertIn(name, sdk_consumers.sdk_changes([private, name]))
 
+    def test_installed_ci_checkers_expand_a_device_change_to_the_full_sdk(self):
+        import importlib.util
+
+        def load(name):
+            path = sdk_consumers.ROOT / "cmake/package" / (name + ".py")
+            spec = importlib.util.spec_from_file_location(name, path)
+            tool = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(tool)
+            return tool
+
+        package_source_sdk = load("package_source_sdk")
+        verify_consumers = load("verify_consumers")
+        exported = {name for name in package_source_sdk.SDK_TOOL_FILES
+                    if name.startswith("scripts/ci/")}
+        self.assertTrue({"scripts/ci/verify_vendor_source.py",
+                         "scripts/ci/vendor_import_identity.py"} <= exported)
+        device = "components/devices/tmp117/src/tmp117.c"
+        test_only = "scripts/ci/test_verify_vendor_source.py"
+        self.assertEqual(sdk_consumers.sdk_changes([test_only]), [])
+        full = consumer_plan(sdk_consumers.FULL_CONSUMER_PACKAGES)
+        for name in sorted(exported):
+            with self.subTest(checker=name):
+                self.assertEqual(sdk_consumers.sdk_changes([name]), [name])
+                changed = sdk_consumers.sdk_changes([device, name, test_only])
+                self.assertEqual(changed, sorted([name, device]))
+                plan, _ = verify_consumers.consumers_for_changes(full, changed)
+                self.assertEqual(plan, full)
+
     def test_private_behavior_tests_do_not_requalify_the_sdk(self):
         root = Path(__file__).resolve().parents[2]
         behavior = ("tests/behavior/core/atomic_native_test.cpp",
@@ -56,6 +84,23 @@ class SDKChangeTests(unittest.TestCase):
         self.assertTrue(profile.arm)
         self.assertEqual(dual, f4 + f1)
 
+    def test_full_sdk_exercises_each_exported_eeprom_family_and_native(self):
+        from tools.maintenance.consumer_profiles import FULL_CONSUMER_PACKAGES
+
+        def selected(packages, host):
+            return [(profile.package, profile.part)
+                    for kind, profile in consumer_plan(packages, host_support=host)
+                    if kind == "at24c02"]
+
+        expected = [("stm32f1", "STM32F103RBT6"), ("stm32f4", "STM32F407ZGT6"),
+                    ("gd32f403", "GD32F403ZET6"), ("gd32f4xx", "GD32F470ZGT6")]
+        self.assertEqual(selected(FULL_CONSUMER_PACKAGES, False), expected)
+        self.assertEqual(selected(FULL_CONSUMER_PACKAGES, True),
+                         expected + [("native", "NATIVE_MODEL")])
+        for package, part in expected[2:]:
+            with self.subTest(package=package):
+                self.assertEqual(selected((package,), False), [(package, part)])
+
     def test_fresh_sdk_is_moved_and_revision_checked_before_consumption(self):
         with tempfile.TemporaryDirectory() as parent:
             root = Path(parent) / "checkout"
@@ -72,6 +117,7 @@ class SDKChangeTests(unittest.TestCase):
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(source, target)
             fake_head = [head]
+            mismatch = {}
             actions = []
 
             def run(command, **options):
@@ -79,8 +125,17 @@ class SDKChangeTests(unittest.TestCase):
                 if "cmake/package/package_source_sdk.py" in command:
                     path = Path(command[command.index("--output") + 1]) / "share/nexus/src"
                     path.mkdir(parents=True)
+                    profile = {
+                        "packages": sorted(command[index + 1] for index, flag in enumerate(command)
+                                           if flag == "--package") or ["stm32f4"],
+                        "components": [command[index + 1] for index, flag in enumerate(command)
+                                       if flag == "--component"],
+                        "host_support": "--host-support" in command,
+                        "backend": command[command.index("--backend") + 1],
+                        **mismatch}
                     (path / ".nexus-source-sdk.json").write_text(json.dumps(
-                        {"source_revision": fake_head[0], "publishable": True, "source_dirty": False}))
+                        {"source_revision": fake_head[0], "publishable": True,
+                         "source_dirty": False, "profile": profile}))
                 if "cmake/package/verify_consumers.py" in command:
                     moved = Path(command[command.index("--prefix") + 1])
                     self.assertTrue((moved / "share/nexus/src/.nexus-source-sdk.json").is_file())
@@ -94,12 +149,15 @@ class SDKChangeTests(unittest.TestCase):
             self.assertFalse(any("stm32f1" in call for call in actions))
             actions.clear()
             sdk_consumers.verify_checkout(root, head, None, Path(parent) / "full", run=run)
-            f1_prepare, = [call for call in actions if "--family" in call]
-            self.assertEqual(f1_prepare[f1_prepare.index("--family") + 1], "stm32f1")
-            self.assertEqual(f1_prepare[f1_prepare.index("--backend") + 1], "baremetal")
+            extra = [call for call in actions if "--family" in call]
+            self.assertEqual([call[call.index("--family") + 1] for call in extra],
+                             ["stm32f1", "gd32f403", "gd32f4xx"])
+            for call in extra:
+                self.assertEqual(call[call.index("--backend") + 1], "baremetal")
             publisher, = [call for call in actions if "cmake/package/package_source_sdk.py" in call]
             self.assertEqual([publisher[index + 1] for index, flag in enumerate(publisher)
-                              if flag == "--package"], ["stm32f1", "stm32f4"])
+                              if flag == "--package"], ["stm32f1", "stm32f4", "gd32f403", "gd32f4xx"])
+            self.assertIn("--archive", actions[-1])
             required = {"mcuboot", "mqtt", "network", "network-loaned-rx",
                         "st-usb-device", "st-usb-host", "tls"}
             consumers = (Path(__file__).resolve().parents[2] /
@@ -110,7 +168,7 @@ class SDKChangeTests(unittest.TestCase):
                     required.update(tomllib.loads(path.read_text())["components"])
             path = consumers.parent / "mcuboot_swap/assembly.toml"
             required.update(tomllib.loads(path.read_text())["components"])
-            for call in (call for call in actions[:3] if "--family" not in call):
+            for call in (call for call in actions[:-1] if "--family" not in call):
                 components = {call[index + 1] for index, item in enumerate(call)
                               if item == "--component"}
                 self.assertEqual(components, required)
@@ -124,11 +182,19 @@ class SDKChangeTests(unittest.TestCase):
             actions.clear()
             sdk_consumers.verify_checkout(root, head, None,
                                          Path(parent) / "changed", run=run)
-            for call in (call for call in actions[:3] if "--family" not in call):
+            for call in (call for call in actions[:-1] if "--family" not in call):
                 components = {call[index + 1] for index, item in enumerate(call)
                               if item == "--component"}
                 self.assertEqual(components,
                                  required - {"cmsis-nn"} | {"ov2640"})
+            for mismatch in ({"packages": ["stm32f1", "stm32f4"]},
+                             {"host_support": False}, {"components": []},
+                             {"backend": "baremetal"}):
+                actions.clear()
+                with self.subTest(mismatch=mismatch), self.assertRaisesRegex(ValueError, "profile"):
+                    sdk_consumers.verify_checkout(root, head, None, Path(parent) / "bad", run=run)
+                self.assertFalse(any("cmake/package/verify_consumers.py" in call for call in actions))
+            mismatch.clear()
             actions.clear()
             fake_head[0] = "c" * 40
             with self.assertRaisesRegex(ValueError, "revision"):
@@ -145,3 +211,6 @@ class SDKChangeTests(unittest.TestCase):
         self.assertIn("scripts/ci/sdk_consumers.py", commands)
         self.assertIn("--plan", commands)
         self.assertIn("--output build/quality/sdk-consumers", commands)
+        upload = steps[-1]["with"]["path"].splitlines()
+        self.assertIn("build/quality/sdk-consumers/nexus-source-sdk-*.tar.gz", upload)
+        self.assertIn("build/quality/sdk-consumers/* build/bin/*", upload)

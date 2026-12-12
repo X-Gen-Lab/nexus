@@ -2,6 +2,7 @@
 """Verify independent consumers of an existing publishable source SDK prefix."""
 import argparse
 import concurrent.futures
+import gzip
 import json
 import re
 import shlex
@@ -10,8 +11,10 @@ from pathlib import Path, PurePosixPath
 import shutil
 import signal
 import sys
-import tomllib
+import tarfile
+import tempfile
 import threading
+import tomllib
 
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
@@ -20,7 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.configure.metadata import load_policy  # noqa: E402
 from tools.dev import process  # noqa: E402
 from tools.evidence.common import file_identity, regular_file  # noqa: E402
-from tools.maintenance.consumer_profiles import (BASE_CONSUMERS, F103RB_CONSUMER,
+from tools.maintenance.consumer_profiles import (BASE_CONSUMERS, EEPROM_CONSUMERS,
+                                     EEPROM_DIRECTORY, EEPROM_SOURCES,
+                                     EEPROMConsumer, F103RB_CONSUMER,
                                      FULL_CONSUMER_PACKAGES, MODERN_CONSUMERS,
                                      SELECTED_CONSUMERS, SERVICE_CONSUMERS,
                                      ServiceConsumer, consumer_plan, service_directory,
@@ -1142,12 +1147,28 @@ def service_scope(specification):
             "no measured stack, timing, physical network or Flash.")
 
 
-def check_service_compiles(commands, public, sdk, resolved, specification):
+def check_compile_source(entry):
+    """Bind the compiler's source argument to the declared compile database row."""
+    argv = entry.get("arguments") or shlex.split(entry["command"])
+    if argv.count("-c") != 1 or argv[-1] == "-c":
+        raise ValueError("Service compile row has no unique -c source")
+    selected = Path(argv[argv.index("-c") + 1])
+    if not selected.is_absolute():
+        selected = Path(entry["directory"]) / selected
+    if selected.resolve() != Path(entry["file"]).resolve():
+        raise ValueError("Service compile row source and -c disagree")
+
+
+def check_service_compiles(commands, public, sdk, resolved, specification, *,
+                           cpp_source=None):
     """Audit actual C11/CPU/ABI argv and the narrow public-only API boundary."""
-    kernel_includes = (() if specification.scenario != "f4_freertos_stop" else
+    eeprom = isinstance(specification, EEPROMConsumer)
+    kernel_includes = (() if eeprom or specification.scenario != "f4_freertos_stop" else
         tuple(Path(sdk) / "ext/freertos" / directory for directory in
               ("include", "portable/GCC/ARM_CM4F")))
     for entry in public:
+        if eeprom:
+            check_compile_source(entry)
         argv = entry.get("arguments") or shlex.split(entry["command"])
         # Public-only callers may not opt into either supplier's storage layout.
         private = tuple(root / "components/protocols/mcuboot" / directory
@@ -1164,9 +1185,10 @@ def check_service_compiles(commands, public, sdk, resolved, specification):
                         argv[index + 1].split("=")[0] == "NEXUS_LWIP_LOANED_RX")
                     for index, argument in enumerate(argv))):
             raise ValueError("Service private inputs leaked into product")
-    f1 = specification == F103RB_CONSUMER
-    family, cpu, fpu, float_abi = (("stm32f1", "cortex-m3", "none", "soft") if f1 else
-                                  ("stm32f4", "cortex-m4", "fpv4-sp-d16", "hard"))
+    family = (specification.package if eeprom else
+              "stm32f1" if specification == F103RB_CONSUMER else "stm32f4")
+    cpu, fpu, float_abi = (("cortex-m3", "none", "soft") if family == "stm32f1"
+                           else ("cortex-m4", "fpv4-sp-d16", "hard"))
     expected = set()
     if specification.arm:
         expected.update({f"-mcpu={cpu}", "-mthumb", f"-mfloat-abi={float_abi}", "-fshort-enums"})
@@ -1181,12 +1203,19 @@ def check_service_compiles(commands, public, sdk, resolved, specification):
             resolved["cpu"].get("fpu") != fpu):
         raise ValueError("Service CPU ABI differs from its profile")
     for entry in commands:
-        if Path(entry["file"]).suffix in {".cpp", ".cc", ".cxx", ".C"}:
+        path = Path(entry["file"])
+        cpp = path.suffix in {".cpp", ".cc", ".cxx", ".C"}
+        if cpp and (not eeprom or path != cpp_source):
             raise ValueError("Service firmware must remain C11")
-        if Path(entry["file"]).suffix != ".c":
+        if not cpp and path.suffix != ".c":
             continue
         argv = entry.get("arguments") or shlex.split(entry["command"])
-        if [item for item in argv if item.startswith("-std=")] != ["-std=c11"]:
+        standard = [item for item in argv if item.startswith("-std=")]
+        if cpp:
+            if (standard != ["-std=c++17"] or not {"-fno-rtti", "-fno-exceptions"} <= set(argv)
+                    or {"-frtti", "-fexceptions"}.intersection(argv)):
+                raise ValueError("EEPROM consumer requires the embedded C++17 policy")
+        elif standard != ["-std=c11"]:
             raise ValueError("Service requires actual C11 translation units")
         options = {item for item in argv if item.startswith((
             "-mcpu=", "-mfpu=", "-mfloat-abi=")) or item in {
@@ -1278,14 +1307,7 @@ def check_service_image(sdk, source, build, specification, run_checked):
                 and file != config / "bindings.c"):
             raise ValueError("Service compilation consumed an unreviewed source")
         if file in owned or file == config / "bindings.c":
-            argv = entry.get("arguments") or shlex.split(entry["command"])
-            if argv.count("-c") != 1:
-                raise ValueError("Service compile row has no unique -c source")
-            selected = Path(argv[argv.index("-c") + 1])
-            if not selected.is_absolute():
-                selected = Path(entry["directory"]) / selected
-            if selected.resolve() != file:
-                raise ValueError("Service compile row source and -c disagree")
+            check_compile_source(entry)
     if sum(Path(entry["file"]).resolve() == config / "bindings.c"
            for entry in commands) != 1:
         raise ValueError("Service generated bindings have no unique compile row")
@@ -1380,6 +1402,113 @@ def check_service_image(sdk, source, build, specification, run_checked):
             "scope": service_scope(specification)}
 
 
+def verify_eeprom(prefix, output, specification, identity, run_checked, *, fixture=False):
+    """Build one C application and the C++ ABI consumer from installed sources."""
+    if specification not in EEPROM_CONSUMERS:
+        raise ValueError("Unreviewed EEPROM source selection")
+    sdk = prefix / "share/nexus/src"
+    source = output / (specification.name + " source")
+    build = output / (specification.name + " build")
+    files = {name: sdk / EEPROM_DIRECTORY / name for name in EEPROM_SOURCES}
+    # Preserve authored board_package paths in a standalone project.
+    files[specification.assembly] = sdk / specification.assembly
+    if specification.board:
+        files[specification.board] = sdk / specification.board
+    source.mkdir()
+    run_checked(["git", "init", "--quiet", str(source)])
+    inputs = {}
+    for name, path in files.items():
+        destination = source / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(regular_file(path), destination)
+        inputs[name] = file_identity(destination)
+        if identity["files_sha256"][path.relative_to(sdk).as_posix()] != inputs[name]["sha256"]:
+            raise ValueError("EEPROM consumer differs from the installed source")
+    command = ["cmake", "-S", str(source), "-B", str(build), "-G", "Ninja",
+               "-DCMAKE_BUILD_TYPE=Release", f"-DNexus_DIR={prefix / 'lib/cmake/Nexus'}",
+               f"-DNEXUS_ASSEMBLY_FILE={source / specification.assembly}",
+               "-DNEXUS_EXPECTED_SOURCE_REVISION=" + identity["source_revision"]]
+    if specification.arm:
+        command.append(f"-DCMAKE_TOOLCHAIN_FILE={sdk / 'cmake/toolchains/arm-gcc.cmake'}")
+    else:
+        command.append("-DNEXUS_TEST_SUPPORT=ON")
+    if fixture:
+        command.append("-DNEXUS_ALLOW_SOURCE_SDK_FIXTURE=ON")
+    run_checked(command)
+    run_checked(["cmake", "--build", str(build), "--parallel", "1", "--target",
+                 "eeprom_c", "eeprom_cpp"])
+    config = build / "nexus/generated"
+    if ((build / "resolved-sdk.txt").read_text() != str(sdk)
+            or (build / "resolved-config.txt").read_text() != str(config)):
+        raise ValueError("EEPROM consumer resolved an unexpected SDK or build directory")
+    inputs["sdk_manifest"] = file_identity(sdk / ".nexus-source-sdk.json")
+    inputs["compile_commands"] = file_identity(build / "compile_commands.json")
+    inputs["resolved"] = file_identity(config / "resolved.json")
+    inputs["bindings"] = file_identity(config / "bindings.c")
+    resolved = json.loads((config / "resolved.json").read_text())
+    if (resolved["soc_family"] != specification.package or resolved["part"] != specification.part
+            or resolved["backend"] != ("baremetal" if specification.arm else "native")
+            or len(resolved["controllers"]) != 1 or len(resolved["devices"]) != 1
+            or resolved["controllers"][0]["mode"] != "poll-messages"
+            or resolved["devices"][0]["id"] != "eeprom"
+            or resolved["devices"][0]["address"] != 0x50):
+        raise ValueError("EEPROM assembly resolved another device or backend")
+    commands = json.loads((build / "compile_commands.json").read_text())
+    public = []
+    bindings = []
+    for row in commands:
+        path = Path(row["file"]).resolve()
+        if path.is_relative_to(source):
+            public.append(row)
+        elif path == config / "bindings.c":
+            bindings.append(row)
+        elif not path.is_relative_to(sdk):
+            raise ValueError("EEPROM build compiled a source outside the consumer and SDK")
+    expected = [source / name for name in ("application.c", "application.c", "main.c", "main.cpp")]
+    if sorted(Path(row["file"]).resolve() for row in public) != expected or len(bindings) != 1:
+        raise ValueError("EEPROM bindings, application and both language consumers must compile")
+    check_compile_source(bindings[0])
+    check_service_compiles(commands, public, sdk, resolved, specification,
+                           cpp_source=source / "main.cpp")
+    images = {}
+    for language in ("c", "cpp"):
+        target = "eeprom_" + language
+        executable = build / "bin" / (target + (".elf" if specification.arm else ""))
+        image = {"elf": file_identity(executable)}
+        if specification.arm:
+            for suffix in ("bin", "map", "resources.json"):
+                image[suffix] = file_identity(build / "bin" / f"{target}.{suffix}")
+            retention = build / f"{target}-retention.json"
+            run_checked([sys.executable, "-B", str(sdk / "tools/measurement/retention.py"),
+                         "--elf", str(executable), "--bindings", str(config / "bindings.c"),
+                         "--resolved", str(config / "resolved.json"), "--output", str(retention)])
+            image["retention"] = file_identity(retention)
+            for key in ("resources.json", "retention"):
+                report = json.loads(Path(image[key]["path"]).read_text())
+                if (report["status"] != "passed" or report.get("violations")
+                        or report["elf"] != image["elf"] or report["resolved"] != inputs["resolved"]):
+                    raise ValueError("EEPROM observation differs from its image or configuration")
+        else:
+            run_checked([str(executable)])
+        observed = run_checked(["arm-none-eabi-nm" if specification.arm else "nm",
+                                "--defined-only", "--format=posix", str(executable)])
+        symbols = {line.split()[0] for line in observed.stdout.splitlines() if line.split()}
+        if not {"nx_at24c02_init", "nx_at24c02_read", "nx_at24c02_stop",
+                "nx_factory_i2c_device", "read_eeprom"}.issubset(symbols):
+            raise ValueError("EEPROM application lost a required implementation")
+        if specification.arm:
+            from tools.measurement.retention import secure_forbidden_symbols
+            if any(secure_forbidden_symbols(symbols).values()):
+                raise ValueError("EEPROM application retained heap or C++ runtime")
+        images[language] = image
+    for item in [*inputs.values(), *(item for image in images.values() for item in image.values())]:
+        if file_identity(item["path"]) != item:
+            raise ValueError("EEPROM inputs changed during observation")
+    return {"name": specification.name, "part": specification.part, "status": "passed",
+            "inputs": inputs, "images": images, "runtime_executed": not specification.arm,
+            "physical_status": "not_executed"}
+
+
 def positive_parallel(value):
     """Require a canonical positive job count, without a policy maximum."""
     try:
@@ -1416,6 +1545,8 @@ def verify_consumer(kind, specification, prefix, output, identity, run_checked):
         else:
             for application in ("installed_c", "installed_cpp"):
                 run_checked([str(build / "bin" / application)])
+    elif kind == "at24c02":
+        return verify_eeprom(prefix, output, specification, identity, run_checked)
     elif kind == "services":
         source, build, command = prepare_service_consumer(
             prefix, output, specification, run_checked,
@@ -1460,7 +1591,7 @@ class ConsumerCommandError(ValueError):
 
 def consumer_name(kind, specification):
     """Use the same public name for selection and execution reports."""
-    if kind == "services":
+    if kind in {"services", "at24c02"}:
         return specification.name
     if kind == "modern":
         return specification[0] + " " + specification[1]
@@ -1501,9 +1632,63 @@ def consumers_for_changes(plan, paths):
     return select_consumers(plan, names), "changed SDK consumer inputs"
 
 
+def archive_sdk(prefix, output, scratch):
+    """Re-open a normalized source archive before running any consumer."""
+    sdk = prefix / "share/nexus/src"
+    version = load_policy(sdk)["semantic_version"]
+    manifest = sdk / ".nexus-source-sdk.json"
+    identity = json.loads(regular_file(manifest).read_bytes())
+    expected = {manifest, *(sdk / path for path in identity["files_sha256"]),
+                *(prefix / path for path in identity["package_files_sha256"])}
+    name = f"nexus-source-sdk-{version}"
+    target = output / (name + ".tar.gz")
+    staged = scratch / target.name
+    with staged.open("xb") as raw, gzip.GzipFile(
+            filename="", fileobj=raw, mode="wb", compresslevel=6, mtime=0) as compressed, \
+            tarfile.open(fileobj=compressed, mode="w") as archive:
+        for path in sorted(prefix.rglob("*")):
+            if path.is_dir() and not path.is_symlink():
+                continue
+            with regular_file(path, nonempty=False).open("rb") as stream:
+                if path not in expected:
+                    raise ValueError("SDK archive would include an unreviewed file")
+                expected.remove(path)
+                metadata = os.fstat(stream.fileno())
+                member = tarfile.TarInfo(name + "/" + path.relative_to(prefix).as_posix())
+                member.mode = 0o755 if metadata.st_mode & 0o111 else 0o644
+                member.size = metadata.st_size
+                archive.addfile(member, stream)
+    if expected:
+        raise ValueError("SDK archive is missing a required file")
+    # The only accepted input here is the just-written archive. Reject any
+    # unexpected member type before extracting to a fresh temporary directory.
+    with tarfile.open(staged, "r:gz") as archive:
+        for member in archive:
+            path = PurePosixPath(member.name)
+            if (not member.isfile() or path.parts[:1] != (name,)
+                    or ".." in path.parts or path.as_posix() != member.name):
+                raise ValueError("SDK archive contains an unexpected member")
+            destination = scratch / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with archive.extractfile(member) as source, destination.open("xb") as out:
+                shutil.copyfileobj(source, out)
+            destination.chmod(member.mode & 0o755)
+    # Keep the verified prefix with its receipts. Later support queries need
+    # the exact inputs recorded in resolved.json, even after scratch cleanup.
+    relocated = output / "relocated sdk"
+    (scratch / name).rename(relocated)
+    shutil.copyfile(staged, target)
+    identity = file_identity(target)
+    if identity["sha256"] != file_identity(staged)["sha256"]:
+        raise ValueError("SDK archive changed during delivery")
+    return relocated, identity
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prefix", required=True, type=Path)
+    parser.add_argument("--archive", action="store_true",
+                        help="retain a normalized tar.gz and verify its unpacked bytes")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--parallel", type=positive_parallel,
                         help="Total concurrent consumer jobs; default inherits "
@@ -1518,6 +1703,7 @@ def main(argv=None):
     try:
         select_consumers(consumer_plan(FULL_CONSUMER_PACKAGES), args.consumer)
         args.parallel = process.parallel_jobs(os.environ, requested=args.parallel)
+        timeout = process.command_timeout(os.environ, default=180)
     except ValueError as error:
         parser.error(str(error))
     prefix, output = args.prefix.absolute(), args.output.absolute()
@@ -1526,8 +1712,9 @@ def main(argv=None):
               "prefix": str(prefix), "status": "failed",
               "physical_status": "not_executed", "commands": records,
               "selected_images": [], "service_images": [],
-              "parallel_jobs": args.parallel}
+              "parallel_jobs": args.parallel, "timeout_seconds": timeout}
     output_prepared = False
+    scratch = None
     cancel = threading.Event()
     failure_lock = threading.Lock()
     failures = []
@@ -1553,7 +1740,7 @@ def main(argv=None):
                                CMAKE_BUILD_PARALLEL_LEVEL="1",
                                CTEST_PARALLEL_LEVEL="1")
             result = process.run(command, cwd=Path.cwd(), env=environment,
-                                 log=log, timeout=180,
+                                 log=log, timeout=timeout,
                                  stage="source-sdk-consumer",
                                  cancel_event=cancel)
             receipt = json.loads(result.receipt_path.read_text())
@@ -1596,12 +1783,27 @@ def main(argv=None):
                       str(sdk / "cmake/package/package_source_sdk.py"),
                       "--verify", str(sdk)]
         command_runner(0, records)(verify_sdk)
-        identity = json.loads((sdk / ".nexus-source-sdk.json").read_text())
+        manifest_data = regular_file(sdk / ".nexus-source-sdk.json").read_bytes()
+        identity = json.loads(manifest_data)
         if identity["publishable"] is not True or identity["source_dirty"]:
             raise ValueError(
                 "Formal consumer verification requires a publishable committed "
                 "source SDK")
+        manifest = output / "source-sdk-manifest.json"
+        manifest.write_bytes(manifest_data)
+        report["manifest"] = file_identity(manifest)
+        if args.archive:
+            scratch = tempfile.TemporaryDirectory(prefix="nexus-archive-", dir=output)
+            prefix, report["archive"] = archive_sdk(prefix, output, Path(scratch.name))
+            sdk = prefix / "share/nexus/src"
+            report["prefix"] = str(prefix)
+            verify_sdk = [sys.executable, "-B", str(sdk / "cmake/package/package_source_sdk.py"),
+                          "--verify", str(sdk)]
+            command_runner(0, records)(verify_sdk)
+            if file_identity(sdk / ".nexus-source-sdk.json")["sha256"] != report["manifest"]["sha256"]:
+                raise ValueError("Archived SDK differs from the committed export")
         profile = identity["profile"]
+        report["profile"] = profile
         full_plan = consumer_plan(profile["packages"], host_support=profile["host_support"])
         if not full_plan:
             raise ValueError("Installed source SDK has no maintained public consumer")
@@ -1633,8 +1835,8 @@ def main(argv=None):
                                             position + 1, local_records[position]))
                 outcome["status"] = "passed"
                 if image is not None:
-                    outcome["service_image" if kind == "services" else
-                            "selected_image"] = image
+                    outcome[{"services": "service_image", "at24c02": "eeprom_image",
+                             "selected": "selected_image"}[kind]] = image
             except ConsumerCancelled as error:
                 outcome["error"] = str(error)
             except Exception as error:
@@ -1702,6 +1904,8 @@ def main(argv=None):
                 for index, item in enumerate(results)]
             report["selected_images"] = [item["selected_image"] for item in results
                 if item is not None and "selected_image" in item]
+            report["eeprom_images"] = [item["eeprom_image"] for item in results
+                if item is not None and "eeprom_image" in item]
             report["service_images"] = [item["service_image"] for item in results
                 if item is not None and "service_image" in item]
         if interrupted:
@@ -1716,6 +1920,11 @@ def main(argv=None):
                 item is None or item["status"] != "passed" for item in results):
             raise ValueError("Consumer plan was not completely joined and verified")
         command_runner(0, records)(verify_sdk)
+        if (file_identity(sdk / ".nexus-source-sdk.json")["sha256"] != report["manifest"]["sha256"]
+                or file_identity(manifest) != report["manifest"]):
+            raise ValueError("Installed manifest changed during consumer verification")
+        if args.archive and file_identity(report["archive"]["path"]) != report["archive"]:
+            raise ValueError("Source archive changed during consumer verification")
         report["status"] = "passed"
     except Exception as error:
         if not failures:
@@ -1725,6 +1934,9 @@ def main(argv=None):
         report["error"] = failures[0]["error"]
         print(f"Source SDK consumers rejected: {report['error']}",
               file=sys.stderr)
+    finally:
+        if scratch is not None:
+            scratch.cleanup()
     if (output_prepared and output.is_dir() and
             (output / ".nexus-sdk-consumer-check").is_file()):
         (output / "verification.json").write_text(

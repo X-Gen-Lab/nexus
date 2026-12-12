@@ -143,6 +143,13 @@ jobs:
           name: source-sdk-consumers
           path: |
             build/quality/sdk-consumers/verification.json
+            build/quality/sdk-consumers/source-sdk-manifest.json
             build/quality/sdk-consumers/command-*.log
+            build/quality/sdk-consumers/command-*.attempts/**
+            build/quality/sdk-consumers/nexus-source-sdk-*.tar.gz
+            build/quality/sdk-consumers/* build/bin/*
+            build/quality/sdk-consumers/* build/compile_commands.json
+            build/quality/sdk-consumers/* build/nexus/generated/resolved.json
+            build/quality/sdk-consumers/* build/*retention*.json
           if-no-files-found: error
           retention-days: 30

@@ -324,6 +324,13 @@ def _arm_images(report):
             inputs = image["inputs"]
             if image["runtime_executed"] is False and image["resources"]:
                 yield consumer, inputs["resolved"], inputs["elf"], image["resources"]
+        elif "eeprom_image" in consumer:
+            image = consumer["eeprom_image"]
+            if image["runtime_executed"] is False and image["status"] == "passed":
+                for language in ("c", "cpp"):
+                    files = image["images"][language]
+                    yield (consumer, image["inputs"]["resolved"], files["elf"],
+                           files["resources.json"])
         elif "selected_image" in consumer:
             image = consumer["selected_image"]
             if "artifacts" in image:
@@ -620,6 +627,41 @@ def check_block(document, expected):
         raise ValueError("Stale capability document; use --write to update")
 
 
+def selection_summary(result, language):
+    """Localize labels only. Keep identifiers, evidence states and facts exact."""
+    def label(zh, en):
+        return zh if language == "zh_CN" else en
+
+    selected = result["selection"]
+    rows = [
+        (label("板卡", "Board"), selected["board"]),
+        (label("实板修订", "PCB revision"), selected["physical_pcb_revision"]),
+        (label("器件", "Part"), selected["part"]),
+        (label("封装", "Package"), selected["package"]),
+        (label("运行后端", "Backend"), selected["backend"]),
+        (label("时钟", "Clock"), selected["clock_profile"]),
+        (label("配置摘要", "Configuration SHA-256"), result["configuration_sha256"])]
+    for item in result["controllers"]:
+        values = [item["id"], item["controller"], item["kind"], item["mode"]]
+        rows.append((label("控制器", "Controller"), " / ".join(values)))
+    for item in result["endpoints"]:
+        rows.append((label("端点", "Endpoint"),
+                     f"{item['id']} / {item['controller']}"))
+    for axis, zh, en in (
+            ("configuration", "装配验证", "Configuration"),
+            ("host_models", "主机模型", "Host models"),
+            ("arm_image", "ARM 镜像", "ARM image"),
+            ("installed_sdk", "已安装 SDK", "Installed SDK"),
+            ("physical_hil", "实板资格", "Physical qualification")):
+        rows.append((label(zh, en), result["validation"][axis]))
+    missing = label("未记录", "Unrecorded")
+    lines = [f"{name}  {missing if value is None else value}" for name, value in rows]
+    lines.append(label("本次只查询装配。证据身份匹配不代表资格通过。完整限制见 JSON。",
+                       "Selection only. Matching evidence identities do not establish "
+                       "qualification. See JSON for full limitations."))
+    return "\n".join(lines)
+
+
 def main(arguments=None, *, support_command=False):
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
@@ -628,7 +670,10 @@ def main(arguments=None, *, support_command=False):
     action.add_argument("--assembly", type=Path,
                         help="print exact selected support JSON, not execution "
                              "qualification")
-    parser.add_argument("--json", action="store_true")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true")
+    output.add_argument("--language", choices=("zh_CN", "en"),
+                        help="print a localized assembly summary instead of JSON")
     parser.add_argument("--evidence", type=Path, action="append", default=[],
                         help="associate an existing resource/provenance report by identity")
     parser.add_argument("--root", type=Path, default=ROOT)
@@ -637,13 +682,16 @@ def main(arguments=None, *, support_command=False):
     args = parser.parse_args(arguments)
     if support_command and (args.assembly is None or args.write or args.check):
         parser.error("support requires --assembly and is a read-only query")
+    if args.language and args.assembly is None:
+        parser.error("--language requires an exact --assembly")
     if args.evidence and args.assembly is None:
         parser.error("--evidence requires an exact --assembly")
     try:
         if args.assembly is not None:
             result = selection(args.assembly, args.root,
                                test_support=args.test_support, evidence=args.evidence)
-            print(json.dumps(result, indent=2, sort_keys=True))
+            print(selection_summary(result, args.language) if args.language
+                  else json.dumps(result, indent=2, sort_keys=True))
             return 0
         root = _checkout(args.root)
         from tools.configure import documentation
