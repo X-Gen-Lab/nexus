@@ -44,7 +44,7 @@ class Window : public ::testing::Test {
     nx_watchdog_state_t report{};
     void* maps[3]{};
     void SetUp() override {
-        uintptr_t addresses[] = {0x40000000, 0xe000e000, 0xe0042000};
+        uintptr_t addresses[] = {0x40000000, SCS_BASE, DBG_BASE};
         size_t sizes[] = {0x30000, 0x1000, 0x1000};
         for (unsigned i = 0; i < 3; i++) {
             maps[i] =

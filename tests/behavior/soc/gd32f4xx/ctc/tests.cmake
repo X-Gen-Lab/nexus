@@ -20,6 +20,7 @@ foreach(device IN ITEMS GD32F403 GD32F470)
         LIBRARIES Nexus::IO Nexus::Arch Nexus::Core
     )
     nexus_use_cmsis_core(${target})
+    nexus_gd32_scs(${target})
     target_compile_definitions(${target} PRIVATE ${device})
     target_compile_options(
         ${target}

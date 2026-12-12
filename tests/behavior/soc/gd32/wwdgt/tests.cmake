@@ -25,6 +25,8 @@ foreach(window_family IN ITEMS gd32f403 gd32f4xx)
             INCLUDES "${gd_window_driver}" "${gd_window_driver}/include" "${window_soc}" "${window_soc}/private"
         )
         nexus_use_cmsis_core(${suite})
+        nexus_gd32_scs(${suite})
+        target_compile_options(${suite} PRIVATE -includegd32_debug.h)
         target_compile_definitions(${suite} PRIVATE ${window_macro})
         target_include_directories(
             ${suite}

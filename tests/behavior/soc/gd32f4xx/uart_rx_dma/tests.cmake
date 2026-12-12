@@ -22,6 +22,7 @@ nexus_google_test(
 )
 include("${NEXUS_SOURCE_DIR}/tests/cmake/CMSISHostModel.cmake")
 nexus_use_cmsis_core(gd32f470_uart_rx_dma_test)
+nexus_gd32_scs(gd32f470_uart_rx_dma_test)
 target_compile_definitions(gd32f470_uart_rx_dma_test PRIVATE GD32F470)
 target_include_directories(
     gd32f470_uart_rx_dma_test

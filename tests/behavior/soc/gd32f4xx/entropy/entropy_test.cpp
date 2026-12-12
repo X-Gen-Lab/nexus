@@ -45,7 +45,7 @@ class Gd32Entropy : public testing::Test {
                    PROT_READ | PROT_WRITE, flags, -1, 0);
         registers = mmap(reinterpret_cast<void*>(TRNG_BASE & ~0xfffU), 4096U,
                          PROT_READ | PROT_WRITE, flags, -1, 0);
-        cortex = mmap(reinterpret_cast<void*>(0xe000e000U), 4096U,
+        cortex = mmap(reinterpret_cast<void*>(SCS_BASE), 4096U,
                       PROT_READ | PROT_WRITE, flags, -1, 0);
         ASSERT_NE(rcu, MAP_FAILED);
         ASSERT_NE(registers, MAP_FAILED);

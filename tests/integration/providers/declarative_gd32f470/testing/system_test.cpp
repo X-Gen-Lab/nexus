@@ -42,9 +42,10 @@ class Gd32System : public testing::Test {
   protected:
     void* mapping{MAP_FAILED};
     void SetUp() override {
-        mapping = mmap(reinterpret_cast<void*>(0x40000000U), 0x30000U,
-                       PROT_READ | PROT_WRITE,
-                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+        mapping =
+            mmap(reinterpret_cast<void*>(0x40000000U), 0x30000U,
+                 PROT_READ | PROT_WRITE,
+                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
         ASSERT_NE(mapping, MAP_FAILED);
         std::memset(mapping, 0, 0x30000U);
         std::memset(enabled, 0, sizeof enabled);

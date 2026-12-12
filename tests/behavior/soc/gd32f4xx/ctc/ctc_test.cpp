@@ -53,12 +53,13 @@ class Gd32Ctc : public testing::Test {
     void* cortex{MAP_FAILED};
     nx_gd32_ctc_capture_t sample{123U, 61U, false};
     void SetUp() override {
-        peripheral = mmap(reinterpret_cast<void*>(0x40000000U), 0x30000U,
-                          PROT_READ | PROT_WRITE,
-                          MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
-        cortex = mmap(reinterpret_cast<void*>(0xe000e000U), 0x2000U,
+        peripheral =
+            mmap(reinterpret_cast<void*>(0x40000000U), 0x30000U,
+                 PROT_READ | PROT_WRITE,
+                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+        cortex = mmap(reinterpret_cast<void*>(SCS_BASE), 0x2000U,
                       PROT_READ | PROT_WRITE,
-                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
         ASSERT_NE(peripheral, MAP_FAILED);
         ASSERT_NE(cortex, MAP_FAILED);
         live = true;

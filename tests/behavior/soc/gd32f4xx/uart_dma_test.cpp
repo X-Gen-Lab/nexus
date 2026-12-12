@@ -42,7 +42,7 @@ class DMA : public testing::Test {
         const int flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE;
         periph = mmap(reinterpret_cast<void*>(0x40000000U), 0x30000U,
                       PROT_READ | PROT_WRITE, flags, -1, 0);
-        cortex = mmap(reinterpret_cast<void*>(0xe000e000U), 0x1000U,
+        cortex = mmap(reinterpret_cast<void*>(SCS_BASE), 0x1000U,
                       PROT_READ | PROT_WRITE, flags, -1, 0);
         ram = mmap(reinterpret_cast<void*>(region.begin), region.size,
                    PROT_READ | PROT_WRITE, flags, -1, 0);

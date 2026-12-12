@@ -26,6 +26,7 @@ foreach(family IN ITEMS gd32f403 gd32f4xx)
         PRIVATE "${firmware}/CMSIS/GD/${standard}/Include" "${spl}/Include"
     )
     nexus_use_cmsis_core(${target})
+    nexus_gd32_scs(${target})
     target_compile_definitions(${target} PRIVATE ${device})
     target_link_options(
         ${target}

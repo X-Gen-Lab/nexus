@@ -13,6 +13,7 @@ foreach(
         INCLUDES "${gd4_soc}/private" "${gd4_soc}/drivers/ipa" "${NEXUS_SOURCE_DIR}/io/private"
     )
     nexus_use_cmsis_core(${ipa_suite})
+    nexus_gd32_scs(${ipa_suite})
     target_compile_definitions(${ipa_suite} PRIVATE GD32F470)
     target_include_directories(
         ${ipa_suite}

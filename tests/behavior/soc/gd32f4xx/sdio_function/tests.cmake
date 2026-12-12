@@ -16,6 +16,7 @@ nexus_google_test(gd32f4xx_sdio_function_test
 )
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")
 nexus_use_cmsis_core(gd32f4xx_sdio_function_test)
+nexus_gd32_scs(gd32f4xx_sdio_function_test)
 target_compile_definitions(gd32f4xx_sdio_function_test PRIVATE GD32F470)
 target_include_directories(
     gd32f4xx_sdio_function_test

@@ -15,6 +15,7 @@ nexus_google_test(
         "${NEXUS_SOURCE_DIR}/io/private"
 )
 nexus_use_cmsis_core(gd32f470_entropy_test)
+nexus_gd32_scs(gd32f470_entropy_test)
 target_compile_definitions(gd32f470_entropy_test PRIVATE GD32F470)
 target_include_directories(
     gd32f470_entropy_test

@@ -50,7 +50,16 @@ def prepare(output):
     groups = (
         (engine, implementation,
          ('provider.cmake', 'private/gd32f4xx_provider.h', 'private/gd32f4xx_libopt.h',
-          'drivers/gpio/gpio.c', 'system/system.c')),
+          'drivers/gpio/gpio.c', 'system/system.c',
+          'drivers/exti/exti.c', 'drivers/exti/exti.h',
+          'drivers/exmc/exmc.c', 'drivers/exmc/exmc.h',
+          'drivers/exmc/exmc_pads.h', 'drivers/exmc/exmc_window.h')),
+        (engine.parent / 'common/timebase', output / 'provider/common/timebase',
+         ('timer1.h',)),
+        (engine.parent / 'common/exti', output / 'provider/common/exti',
+         ('gd_exti.h', 'gd_exti_impl.h', 'gd_exti_ops.c', 'gd_exti_registers.h')),
+        (REPOSITORY / 'tests/behavior/soc/gd32f4xx', output / 'provider/testing',
+         ('exti/model.h',)),
         (engine.parent / 'common/uart', output / 'provider/common/uart',
          ('gd_uart.h', 'uart.c')),
     )

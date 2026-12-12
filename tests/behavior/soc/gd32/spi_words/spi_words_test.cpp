@@ -51,10 +51,10 @@ class SpiWords : public testing::Test {
     void SetUp() override {
         mmio = mmap(reinterpret_cast<void*>(0x40000000U), 0x30000,
                     PROT_READ | PROT_WRITE,
-                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
-        core = mmap(reinterpret_cast<void*>(0xe000e000U), 0x2000,
+                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+        core = mmap(reinterpret_cast<void*>(SCS_BASE), 0x2000,
                     PROT_READ | PROT_WRITE,
-                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
         ASSERT_NE(mmio, MAP_FAILED);
         ASSERT_NE(core, MAP_FAILED);
         ticks = 0;

@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NEXUS_INSTALLED_SOURCE)
     set(NEXUS_SOURCE_ROOT "${NEXUS_INSTALLED_SOURCE}")
+    set(gd_exti_model "${CMAKE_CURRENT_LIST_DIR}/exti/model.h")
     if(NOT NEXUS_EXPECTED_SOURCE_REVISION)
         message(
             FATAL_ERROR
@@ -51,6 +52,9 @@ else()
         "${CMAKE_CURRENT_LIST_DIR}/../../../../.."
         ABSOLUTE
     )
+    set(gd_exti_model
+        "${NEXUS_SOURCE_ROOT}/tests/behavior/soc/gd32f4xx/exti/model.h"
+    )
     set(NEXUS_GTEST_ROOT "${NEXUS_SOURCE_ROOT}/ext/googletest")
     set(NEXUS_CMSIS_HOST_ROOT
         "${NEXUS_SOURCE_ROOT}/tests/support/arm/cmsis_host"
@@ -78,7 +82,12 @@ add_executable(
 )
 target_compile_definitions(
     nexus_gd32_reference_test
-    PRIVATE GD32F470 NEXUS_CMSIS_HOST_MODEL=1
+    PRIVATE
+        GD32F470
+        NEXUS_CMSIS_HOST_MODEL=1
+        CMSIS_VECTAB_VIRTUAL=1
+        CMSIS_VECTAB_VIRTUAL_HEADER_FILE=\"gd32_scs.h\"
+        NX_GD32_USART0_LIN=1
 )
 target_include_directories(
     nexus_gd32_reference_test
@@ -113,7 +122,10 @@ target_compile_options(
         "-include${CMAKE_CURRENT_LIST_DIR}/model.h"
         "$<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes;-Wmissing-prototypes;-Wno-int-to-pointer-cast>"
 )
-target_link_options(nexus_gd32_reference_test PRIVATE -Wl,--gc-sections)
+target_link_options(
+    nexus_gd32_reference_test
+    PRIVATE -Wl,--gc-sections -Wl,--wrap=gpio_output_options_set
+)
 target_link_libraries(nexus_gd32_reference_test PRIVATE GTest::gmock_main)
 enable_testing()
 add_test(NAME gd32_reference COMMAND nexus_gd32_reference_test)
@@ -130,7 +142,13 @@ add_executable(
     nexus_gd32_system_test
     system_test.cpp
     "${gd_engine}/system/system.c"
+    "${gd_engine}/drivers/exmc/exmc.c"
+    "${gd_engine}/drivers/exti/exti.c"
+    "${gd_engine}/../common/exti/gd_exti_ops.c"
     "${NEXUS_SOURCE_ROOT}/core/src/fault.c"
+    "${NEXUS_SOURCE_ROOT}/io/src/api/external_bus.c"
+    "${NEXUS_SOURCE_ROOT}/io/src/api/exti.c"
+    "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_exmc.c"
     "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_gpio.c"
     "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_rcu.c"
     "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_timer.c"
@@ -140,13 +158,20 @@ target_compile_definitions(
     PRIVATE
         GD32F470
         NEXUS_CMSIS_HOST_MODEL=1
-        NX_GD32_GPIO_GATES=9
+        CMSIS_VECTAB_VIRTUAL=1
+        CMSIS_VECTAB_VIRTUAL_HEADER_FILE=\"gd32_scs.h\"
+        NX_GD32_GPIO_GATES=511
         NX_GD32_UART_SELECTED=1
+        NX_GD32_SHARED_SYSCFG=1
 )
 target_include_directories(
     nexus_gd32_system_test
     PRIVATE
+        "${gd_engine}"
         "${gd_engine}/private"
+        "${gd_engine}/../common/exti"
+        "${CMAKE_CURRENT_LIST_DIR}"
+        "${NEXUS_SOURCE_ROOT}/io/private"
         "${NEXUS_SOURCE_ROOT}/core/include"
         "${NEXUS_SOURCE_ROOT}/io/include"
         "${NEXUS_SOURCE_ROOT}/arch/include"
@@ -173,7 +198,7 @@ target_compile_options(
         -ffunction-sections
         -fdata-sections
         "-include${NEXUS_CMSIS_HOST_ROOT}/compiler.h"
-        "-include${CMAKE_CURRENT_LIST_DIR}/system_model.h"
+        "-include${gd_exti_model}"
         "$<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes;-Wmissing-prototypes;-Wno-int-to-pointer-cast>"
 )
 target_link_options(
@@ -183,6 +208,7 @@ target_link_options(
 target_link_libraries(nexus_gd32_system_test PRIVATE GTest::gmock_main)
 add_test(NAME gd32_system COMMAND nexus_gd32_system_test)
 set_source_files_properties(
+    "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_exmc.c"
     "${gd_sdk}/GD32F4xx_standard_peripheral/Source/gd32f4xx_timer.c"
     PROPERTIES COMPILE_OPTIONS "-Wno-conversion"
 )

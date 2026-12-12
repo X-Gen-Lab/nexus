@@ -51,7 +51,7 @@ class ReceiveDMA : public testing::Test {
         const int flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE;
         peripheral = mmap(reinterpret_cast<void*>(0x40000000U), 0x30000U,
                           PROT_READ | PROT_WRITE, flags, -1, 0);
-        cortex = mmap(reinterpret_cast<void*>(0xe000e000U), 0x1000U,
+        cortex = mmap(reinterpret_cast<void*>(SCS_BASE), 0x1000U,
                       PROT_READ | PROT_WRITE, flags, -1, 0);
         ram = mmap(reinterpret_cast<void*>(ram_base), ram_size,
                    PROT_READ | PROT_WRITE, flags, -1, 0);

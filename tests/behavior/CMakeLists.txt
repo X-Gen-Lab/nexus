@@ -21,6 +21,17 @@ foreach(
 )
     include("${nexus_google_root}/${nexus_behavior_domain}/tests.cmake")
 endforeach()
+# Map only the GD32 fixtures that use the Cortex register page. Select the
+# CMSIS virtual vector header before the device header expands its inlines.
+function(nexus_gd32_scs target)
+    target_compile_definitions(
+        ${target}
+        PRIVATE
+            CMSIS_VECTAB_VIRTUAL=1
+            CMSIS_VECTAB_VIRTUAL_HEADER_FILE="gd32_scs.h"
+    )
+endfunction()
+
 # Include one family and group at a time. A leaf can refine its labels
 # without leaking them into the next suite in this directory.
 foreach(

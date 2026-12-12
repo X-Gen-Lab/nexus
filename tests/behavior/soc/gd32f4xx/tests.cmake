@@ -177,6 +177,11 @@ foreach(
     )
     target_link_options(${gd4_target} PRIVATE -Wl,--gc-sections)
 endforeach()
+nexus_gd32_scs(gd32f4xx_gpio_uart_test)
+nexus_gd32_scs(gd32f4xx_system_test)
+nexus_gd32_scs(gd32f4xx_spi_test)
+nexus_gd32_scs(gd32f4xx_i2c_test)
+nexus_gd32_scs(gd32f470_smbus_test)
 target_compile_options(
     gd32f4xx_gpio_uart_test
     PRIVATE "-include${gd4_models}/model.h"
@@ -228,6 +233,7 @@ nexus_google_test(
     INCLUDES "${gd4_soc}/private" "${NEXUS_SOURCE_DIR}/io/private"
 )
 nexus_use_cmsis_core(gd32f4xx_uart_dma_test)
+nexus_gd32_scs(gd32f4xx_uart_dma_test)
 target_compile_definitions(gd32f4xx_uart_dma_test PRIVATE GD32F470)
 target_compile_options(
     gd32f4xx_uart_dma_test
@@ -330,6 +336,7 @@ nexus_google_test(
     INCLUDES "${gd4_soc}/include" "${gd4_soc}/private"
 )
 nexus_use_cmsis_core(gd32f470_stop_test)
+nexus_gd32_scs(gd32f470_stop_test)
 target_compile_definitions(gd32f470_stop_test PRIVATE GD32F470)
 target_compile_options(
     gd32f470_stop_test

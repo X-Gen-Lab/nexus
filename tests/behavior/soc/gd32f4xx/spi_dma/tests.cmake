@@ -17,6 +17,7 @@ target_include_directories(
     PRIVATE "${sdk}/CMSIS/GD/GD32F4xx/Include" "${spl}/Include"
 )
 nexus_use_cmsis_core(gd32f470_spi_dma_test)
+nexus_gd32_scs(gd32f470_spi_dma_test)
 target_compile_definitions(gd32f470_spi_dma_test PRIVATE GD32F470)
 target_compile_options(
     gd32f470_spi_dma_test

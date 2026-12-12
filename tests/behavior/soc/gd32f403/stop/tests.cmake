@@ -10,6 +10,7 @@ nexus_google_test(
 )
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")
 nexus_use_cmsis_core(gd32f403_stop_test)
+nexus_gd32_scs(gd32f403_stop_test)
 target_compile_options(
     gd32f403_stop_test
     PRIVATE

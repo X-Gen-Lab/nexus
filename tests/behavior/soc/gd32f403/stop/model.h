@@ -8,7 +8,7 @@
  */
 #ifndef NX_GD403_STOP_MODEL_H
 #define NX_GD403_STOP_MODEL_H
-#include "gd32f403.h"
+#include "gd32_debug.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

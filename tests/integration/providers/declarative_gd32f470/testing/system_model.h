@@ -6,6 +6,13 @@
 #ifndef NX_GD32_SYSTEM_MODEL_H
 #define NX_GD32_SYSTEM_MODEL_H
 #include "gd32f4xx.h"
+#if defined(NX_GD32_SHARED_SYSCFG) && NX_GD32_SHARED_SYSCFG
+/* Move only the EXMC register page out of the host ASan shadow gap.
+ * The external memory bank keeps its hardware address. */
+#include "gd32f4xx_exmc.h"
+#undef EXMC
+#define EXMC UINT32_C(0x65000000)
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif

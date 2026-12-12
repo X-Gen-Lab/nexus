@@ -253,7 +253,7 @@ class SdioFunctions : public testing::Test {
         card[0][0x200] = 0x02U;
         card[0][0x209] = 0U;
         card[0][0x20a] = 0x30U;
-        cortex = mmap(reinterpret_cast<void*>(0xe000e000U), 4096U,
+        cortex = mmap(reinterpret_cast<void*>(SCS_BASE), 4096U,
                       PROT_READ | PROT_WRITE,
                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
         ASSERT_NE(cortex, MAP_FAILED);

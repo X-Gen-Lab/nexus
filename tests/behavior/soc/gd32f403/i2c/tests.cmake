@@ -17,6 +17,7 @@ foreach(i2c_suite IN ITEMS gd32f403_i2c_test gd32f403_smbus_test)
         INCLUDES "${gd403_i2c_soc}" "${gd403_i2c_soc}/../common/i2c" "${NEXUS_SOURCE_DIR}/io/private"
     )
     nexus_use_cmsis_core(${i2c_suite})
+    nexus_gd32_scs(${i2c_suite})
     target_compile_definitions(${i2c_suite} PRIVATE GD32F403)
     target_include_directories(
         ${i2c_suite}

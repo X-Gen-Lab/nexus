@@ -40,7 +40,7 @@ class Ipa : public ::testing::Test {
         size_t i = 0;
         for (uintptr_t address :
              {base, uintptr_t(IPA), uintptr_t(RCU_BASE & ~0xfffU),
-              uintptr_t(0xe000e000U)}) {
+              uintptr_t(SCS_BASE)}) {
             maps[i] = mmap(
                 reinterpret_cast<void*>(address), 4096, PROT_READ | PROT_WRITE,
                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);

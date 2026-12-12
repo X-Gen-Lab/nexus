@@ -37,13 +37,14 @@ class Gd32Reference : public testing::Test {
     void* peripherals{MAP_FAILED};
     void* cortex{MAP_FAILED};
     void SetUp() override {
-        peripherals = mmap(reinterpret_cast<void*>(0x40000000U), 0x30000U,
-                           PROT_READ | PROT_WRITE,
-                           MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+        peripherals =
+            mmap(reinterpret_cast<void*>(0x40000000U), 0x30000U,
+                 PROT_READ | PROT_WRITE,
+                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
         ASSERT_NE(peripherals, MAP_FAILED);
-        cortex = mmap(reinterpret_cast<void*>(0xe000e000U), 0x1000U,
+        cortex = mmap(reinterpret_cast<void*>(SCS_BASE), 0x1000U,
                       PROT_READ | PROT_WRITE,
-                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
         ASSERT_NE(cortex, MAP_FAILED);
         RCU_CTL = RCU_CTL_IRC16MEN | RCU_CTL_IRC16MSTB;
         RCU_AHB1EN = RCU_AHB1EN_PAEN;

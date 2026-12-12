@@ -15,13 +15,14 @@ extern const uint32_t __gVectors[] = {0U};
 #include <sys/mman.h>
 
 TEST(Gd32BootReset, PreservesStickyFlagsAndClockControlsUntilExplicitClear) {
-    void* clocks = mmap(reinterpret_cast<void*>(RCU_BASE & ~UINT32_C(4095)),
-                        4096U, PROT_READ | PROT_WRITE,
-                        MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+    void* clocks =
+        mmap(reinterpret_cast<void*>(RCU_BASE & ~UINT32_C(4095)), 4096U,
+             PROT_READ | PROT_WRITE,
+             MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     ASSERT_NE(clocks, MAP_FAILED);
     void* core =
         mmap(reinterpret_cast<void*>(SCS_BASE), 4096U, PROT_READ | PROT_WRITE,
-             MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+             MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     ASSERT_NE(core, MAP_FAILED);
     const struct {
         uint32_t flag;

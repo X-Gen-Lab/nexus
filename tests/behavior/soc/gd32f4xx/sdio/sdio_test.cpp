@@ -383,7 +383,7 @@ class GdSdio : public testing::Test {
         hold_flags = advance_clock_stop = false;
         ticks = 10U;
         rcu[0x30U / 4U] = RCU_AHB1EN_PCEN | RCU_AHB1EN_PDEN;
-        cortex = mmap(reinterpret_cast<void*>(0xe000e000U), 4096U,
+        cortex = mmap(reinterpret_cast<void*>(SCS_BASE), 4096U,
                       PROT_READ | PROT_WRITE,
                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
         ASSERT_NE(cortex, MAP_FAILED);
