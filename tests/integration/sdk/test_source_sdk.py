@@ -869,6 +869,33 @@ class SourceSDKDevelopmentSnapshotTests(unittest.TestCase):
             "tools/configure/configure.py"})
         self.assertEqual(self.git("write-tree"), before)
 
+    def test_development_snapshot_respects_an_existing_index_lock(self):
+        revision = self.git("rev-parse", "HEAD").decode().strip()
+        default = self.repository / ".git/index"
+        hook = self.repository / ".git/hook_index"
+        shutil.copy2(default, hook)
+        name = "core/new source.c"
+        for path in (default, hook):
+            with self.subTest(index=path.name), mock_patch.dict(self.environment):
+                if path == hook:
+                    self.environment["GIT_INDEX_FILE"] = str(hook)
+                with mock_patch.dict(os.environ, self.environment, clear=True):
+                    _, previous = source_sdk.dependency_snapshot(self.repository, True)
+                    self.write(name, f"int {path.name};\n")
+                    self.git("add", name)
+                    staged = self.git("rev-parse", ":" + name).decode().strip()
+                    self.write(name, "int unstaged;\n")
+                    before = path.read_bytes()
+                    lock = path.with_suffix(".lock")
+                    lock.write_bytes(b"another Git writer")
+                    entries, current = source_sdk.dependency_snapshot(self.repository, True)
+                    self.assertEqual(entries[name], ("100644", "blob", staged))
+                    source_sdk.verify_preparation_snapshot(self.repository, revision, current)
+                    with self.assertRaisesRegex(ValueError, "index changed"):
+                        source_sdk.verify_preparation_snapshot(self.repository, revision, previous)
+                    self.assertEqual(path.read_bytes(), before)
+                    self.assertEqual(lock.read_bytes(), b"another Git writer")
+
     def test_publishable_snapshot_uses_only_original_committed_blobs(self):
         names = source_sdk.snapshot_files(
             self.repository, self.entries, development_fixture=False)

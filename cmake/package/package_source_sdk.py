@@ -678,10 +678,13 @@ def git_environment(*, parent_index=False):
     return environment
 
 
-def git(root, *args, parent_index=False):
+def git(root, *args, parent_index=False, index_file=None):
+    environment = git_environment(parent_index=parent_index)
+    if index_file is not None:
+        environment["GIT_INDEX_FILE"] = str(index_file)
     result = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C",
                              str(root), *args], capture_output=True,
-                            env=git_environment(parent_index=parent_index))
+                            env=environment)
     if result.returncode:
         raise SDKError("A complete Git checkout is required: " + result.stderr.decode(errors="replace").strip())
     return result.stdout
@@ -698,6 +701,18 @@ def tree_entries(root, revision="HEAD"):
     return entries
 
 
+def staged_tree(root):
+    """Read the owning index without taking its mandatory write-tree lock."""
+    # Resolve hook and linked-worktree indexes through Git. Each verification
+    # reads a fresh snapshot so a concurrent staging change remains observable.
+    path = git(root, "rev-parse", "--path-format=absolute", "--git-path", "index",
+               parent_index=True).removesuffix(b"\n")
+    with tempfile.TemporaryDirectory(prefix="nexus-sdk-index-") as directory:
+        index = Path(directory) / "index"
+        shutil.copyfile(os.fsdecode(path), index)
+        return git(root, "write-tree", index_file=index).decode().strip()
+
+
 def dependency_snapshot(root, development_fixture=False):
     """Bind only explicit development dependencies to the real stage-0 index.
 
@@ -705,8 +720,7 @@ def dependency_snapshot(root, development_fixture=False):
     overlay. write-tree rejects conflicts and never stages or changes entries.
     Published sources continue to require the exact committed HEAD graph.
     """
-    index = (git(root, "write-tree", parent_index=True).decode().strip()
-             if development_fixture else None)
+    index = staged_tree(root) if development_fixture else None
     return tree_entries(root, index if index is not None else "HEAD"), index
 
 
@@ -714,7 +728,7 @@ def verify_preparation_snapshot(root, revision, index, *, selection=None, files=
     """Reject source or staged dependency changes across package preparation."""
     if git(root, "rev-parse", "HEAD").decode().strip() != revision:
         raise SDKError("Source commit changed while preparing the package")
-    if index is not None and git(root, "write-tree", parent_index=True).decode().strip() != index:
+    if index is not None and staged_tree(root) != index:
         raise SDKError("Source index changed while preparing the development fixture")
     if index is None and git(root, "status", "--porcelain",
                              "--untracked-files=normal", parent_index=True).strip():
