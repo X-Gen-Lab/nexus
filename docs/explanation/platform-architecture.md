@@ -69,6 +69,6 @@ Platform 再停止所选基础设施；它不替应用终止调度器或提前�
 
 ## 当前实现位置
 
-生产系列入口为 `soc/stm32/stm32f1/` 和 `soc/stm32/stm32f4/`。`facts/` 维护器件事实，`system/` 实现系统机制，`drivers/<domain>/` 保持 binding、实例布局与 C 实现相邻，`sdk/` 保持官方依赖和配置私有。经核验的跨 STM32 系列实现位于 `soc/stm32/common/`。Native 模型位于 `tests/support/native/`，需要显式 test support。
+生产系列入口为 `soc/stm32/stm32f1/`、`soc/stm32/stm32f4/`、`soc/gd32/gd32f403/` 和 `soc/gd32/gd32f4xx/`。各系列在 `facts/` 维护器件事实。STM32 将系统机制和厂商配置分别放在 `system/` 和 `sdk/`。GD32F403 从包根的 `system.c` 启动系统，GD32F4xx 使用 `system/`。两者通过各自的 CMake 目标私有引入 `vendors/gigadevice/` 下的固件库。同一厂商内经核验的共享实现分别位于 `soc/stm32/common/` 和 `soc/gd32/common/`。Native 模型位于 `tests/support/native/`，需要显式 test support。
 
 当前精确支持见[平台参考](../reference/platforms/support.md)，维护入口见[源码地图](../development/source-map.md)。文件或厂商库存在，不建立另一个型号、模式或实板验证结论。

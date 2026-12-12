@@ -128,6 +128,8 @@ python tools/dev/dev.py support --assembly tools/configure/assemblies/qiming-bar
 ```
 
 从完整源码根执行。`list-bindings` 列出候选绑定，`check` 验证完整装配，`support --assembly`
-解析同一 TOML 并只读报告已选后端、时钟、接口和资源。Native 装配需要显式 test support。
+解析同一 TOML 并只读报告已选后端、时钟、接口和资源。默认输出完整 JSON。追加 `--language zh_CN` 或 `--language en` 可查看中英文摘要。
+摘要沿用同一配置哈希和验证状态。用 JSON 核对引脚、DMA、限制和证据身份。
+Native 装配需要显式 test support。
 模型执行、ARM 链接、SDK 消费和物理测量各自提供证据，当前物理 HIL 为 `not_executed`。
 精确边界见[验证参考](qualification.md)。

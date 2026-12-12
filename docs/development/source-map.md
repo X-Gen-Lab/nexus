@@ -8,7 +8,7 @@ source_language: zh_CN
 (development.source-map)=
 # 当前源码与维护边界
 
-本页定位当前实现。生产 MCU 包包含 STM32F4 和 STM32F1，精确器件与模式以
+本页定位当前实现。生产 MCU 包包含 STM32F1、STM32F4、GD32F403 和 GD32F4xx，精确器件与模式以
 [支持范围](../reference/platforms/support.md)为准。板卡与软件参考分别声明装配。
 其他 SDK 原位保留，执行记录与物理资格单独维护。
 
@@ -26,11 +26,12 @@ soc/stm32/stm32f4/
   private/
   sdk/
 soc/stm32/stm32f1/
+soc/gd32/{common,gd32f403,gd32f4xx}/
 boards/
 components/{algorithms,control,runtime,buses,devices,services,protocols,ui}/
 os/{baremetal,freertos,threadx,native}/
 cmake/{platform,presets,toolchains,package}/
-tools/{configure,dev,documentation,evidence,hil,maintenance,measurement,schemas,testing}/
+tools/{configure,dev,documentation,evidence,hil,maintenance,measurement,testing}/
 scripts/{ci,setup,tools,validation}/
 tests/{behavior,integration,support,cmake}/
 docs/{tutorials,guides,explanation,reference,development}/
@@ -47,6 +48,7 @@ vendors/
 | CPU 原语与上下文 | [Arch](../../arch/README.md) |
 | 公共 face、ops 与通用机制 | [I/O](../../io/README.md) |
 | F4 启动、时钟和外设实现 | [F4 支持包](../../soc/stm32/stm32f4/README.md) |
+| GD32 的独立启动、器件事实与勘误边界 | [GD32F403](../../soc/gd32/gd32f403/README.md)、[GD32F4xx](../../soc/gd32/gd32f4xx/README.md) |
 | PCB 接线与电气条件 | [Board](../../boards/README.md) |
 | 等待、任务和内核责任 | [OS](../../os/README.md) |
 | 外部器件与可选机制 | [组件](../../components/README.md) |

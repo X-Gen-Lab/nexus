@@ -99,11 +99,14 @@ observations and the full station admission succeeds.
 
 ## Execute only a real reviewed station
 
-Bind observed PCB/part/UID, probe, stable serial path, wiring and supply to the exact
+Bind the observed PCB revision, part, UID, probe, wiring and supply to the exact
 ELF, resolved configuration and resource report. Pin acquisition tools, recipe,
-instruments and numeric lower/upper limits. Follow the maintained HIL acquisition
-contract: identify, flash, verify, reset, serial, cleanup. Failure preserves raw logs;
-cleanup failure retains station quarantine and requires physical inspection.
+instruments and numeric limits. The [image profiles](../../tools/hil/README.md)
+require an independent inspection record. Identify, flash, verify and reset,
+then capture GPIO and serial in that order when selected. Only UART images
+require a stable serial path. Always record cleanup. Failed cleanup retains
+station quarantine pending physical inspection. Software reference fixtures
+remain ineligible for station admission.
 
 Capture completion means executed but unqualified. Validate the actual smoke,
 measurement and OS records separately. Do not synthesize physical traces or

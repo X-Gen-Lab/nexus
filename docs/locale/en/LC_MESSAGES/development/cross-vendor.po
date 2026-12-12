@@ -1,0 +1,116 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Nexus documentation\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Nexus-Reviewed: true\n"
+"X-Nexus-Source-SHA256: 317d96bde924bdcc8a163b924986e085040860e6e6d08275bb42316591c67b1c\n"
+
+#: ../../../../docs/development/cross-vendor.md:9
+msgid "0.3.0 跨厂商候选与迁移"
+msgstr "0.3.0 cross-vendor candidate and migration"
+
+#: ../../../../docs/development/cross-vendor.md:11
+msgid ""
+"本页记录 Cross-Vendor Foundation 的源码变化。版本号供 CMake "
+"精确匹配，正式发行仍须通过[路线图](roadmap.md)中的全部门禁。五个 HIL 镜像覆盖 NUCLEO-F103RB、启明 "
+"V3.1、GD32403Z-EVAL 和梁山派，物理资格为 `not_executed`。GD32F403 修订相关勘误保持 "
+"`errata_not_assessed`。"
+msgstr ""
+"This page covers source changes for Cross-Vendor Foundation. CMake uses the "
+"version for exact matching. A formal release still requires every gate in "
+"the [roadmap](roadmap.md). The five HIL images cover NUCLEO-F103RB, Qiming "
+"V3.1, GD32403Z-EVAL and Liangshan. Physical qualification is `not_executed`."
+" Revision-specific GD32F403 errata remain `errata_not_assessed`."
+
+#: ../../../../docs/development/cross-vendor.md:13
+msgid "重新装配应用"
+msgstr "Rebuild applications"
+
+#: ../../../../docs/development/cross-vendor.md:15
+msgid ""
+"从 0.2.1 升级时，固定 SDK 的提交和归档摘要。在新目录使用 `find_package(Nexus 0.3.0 EXACT CONFIG "
+"REQUIRED)`，按原有 schema 2 TOML "
+"重新生成并编译全部应用对象。每个工具链和装配使用独立目录。不得混用旧的启动对象、生成头或静态库。参见[消费指南](../guides/use-"
+"source-sdk.md)。"
+msgstr ""
+"When upgrading from 0.2.1, pin the SDK commit and archive digest. Use "
+"`find_package(Nexus 0.3.0 EXACT CONFIG REQUIRED)` in a fresh directory. "
+"Regenerate from the existing schema 2 TOML and recompile all application "
+"objects. Use separate directories for each toolchain and assembly. Never mix"
+" in old startup objects, generated headers or static libraries. See the "
+"[consumer guide](../guides/use-source-sdk.md)."
+
+#: ../../../../docs/development/cross-vendor.md:17
+msgid "判断平台是否可运行"
+msgstr "Check platform readiness"
+
+#: ../../../../docs/development/cross-vendor.md:19
+msgid ""
+"生命周期所有者串行执行启动、暂停、恢复和停止。将 `nx_platform_ready()` "
+"检查与接收工作放在同一串行边界内。返回假时仍须推进排空和恢复。它只报告协调器已知的运行阶段，不探测硬件，也不代替应用关闭并发入口。启动或停止失败后，保留原计划和存储，按返回结果推进清理。禁止以暂停和恢复跳过撤回失败。"
+msgstr ""
+"The lifecycle owner serializes startup, suspend, resume and stop. Check "
+"`nx_platform_ready()` and admit work within that same serialized boundary. "
+"Continue draining and recovery even when the check returns false. It reports"
+" only the running stage known to the coordinator. It does not probe hardware"
+" or close concurrent entry points on the application's behalf. After failed "
+"startup or stop, retain the original plan and storage and use the result to "
+"continue cleanup. Never use suspend and resume to bypass failed release."
+
+#: ../../../../docs/development/cross-vendor.md:21
+msgid ""
+"直接使用 Core 的调用方继续零初始化 `nx_platform_lifecycle_state_t`。将原有 `started` 和 "
+"`suspend_phase` 访问改为用 `nx_platform_lifecycle_ready()` 判断准入，用 `stage` "
+"诊断阶段。保留的资源只表明清理责任。停止前仍须按[借用合同](../explanation/ownership.md)等待结清和观察者退出。"
+msgstr ""
+"Direct Core callers still zero-initialize `nx_platform_lifecycle_state_t`. "
+"Replace direct reads of `started` and `suspend_phase` with "
+"`nx_platform_lifecycle_ready()` for admission and `stage` for diagnostics. "
+"Retained resources indicate cleanup responsibility only. Before stopping, "
+"wait for settlement and observer exit as required by the [borrowing "
+"contract](../explanation/ownership.md)."
+
+#: ../../../../docs/development/cross-vendor.md:23
+msgid "跨厂商 EEPROM 验证"
+msgstr "Cross-vendor EEPROM verification"
+
+#: ../../../../docs/development/cross-vendor.md:25
+msgid ""
+"[完整 SDK 验收](sdk-publishing.md)从同一归档编译共用的 AT24C02 读操作和 C++17 调用方。F103RB 和 "
+"F470ZG 使用外接器件软件工装，F407ZG 和 F403ZE 使用各自的板级装配。相同的七位地址 `0x50` "
+"不代表引脚或有效时钟相同。写周期轮询只在地址 NACK 且确认 STOP 后重试。仲裁丢失不能向获胜者发送 STOP。撤回失败仍需显式恢复。"
+msgstr ""
+"[Full SDK acceptance](sdk-publishing.md) builds a shared AT24C02 read "
+"operation and a C++17 caller from one archive. F103RB and F470ZG use "
+"software fixtures for external devices. F407ZG and F403ZE use their "
+"respective board assemblies. The shared seven-bit address `0x50` does not "
+"imply matching pins or effective clocks. Write-cycle polling retries only "
+"after an address NACK and confirmed STOP. On arbitration loss, never send "
+"STOP to the winning master. Failed release still needs explicit recovery."
+
+#: ../../../../docs/development/cross-vendor.md:27
+msgid "核对构建身份"
+msgstr "Check build identity"
+
+#: ../../../../docs/development/cross-vendor.md:29
+msgid ""
+"SDIO "
+"异步接口由绑定中的角色和对象类型决定。修改私有符号无需更改应用。已装配块控制器但未提供该角色时，`nx_factory_block_async()` "
+"返回空指针。检出树的供应商导入校验器与被验证输入参与构建新鲜度检查。移到另一目录后，比较相同工具链、装配、源文件和选项生成的 BIN。非 Native "
+"的 GNU 与 Clang C/C++ 构建将 Nexus 源码根内的 `__FILE__` 路径映射到 `nexus/` "
+"下，保留行号。不修改外部应用路径。带调试信息的 ELF、map 和本地命令记录可含绝对路径。"
+msgstr ""
+"The SDIO asynchronous interface is selected by the role and object type in "
+"the binding. Renaming a private symbol requires no application changes. For "
+"an assembled block controller without this role, `nx_factory_block_async()` "
+"returns a null pointer. Build freshness checks include the checkout's vendor"
+" import verifier and the inputs it verifies. After relocation, compare BIN "
+"files produced with the same toolchain, assembly, sources and options. Non-"
+"Native GNU and Clang C/C++ builds map `__FILE__` paths under the Nexus "
+"source root to `nexus/`, preserving line numbers. External application paths"
+" remain unchanged. ELF files with debug information, maps and local command "
+"records may contain absolute paths."
