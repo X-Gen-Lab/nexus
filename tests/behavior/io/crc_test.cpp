@@ -88,6 +88,15 @@ TEST_F(Crc, OutputCanImmediatelyFollowOneInputWord) {
     EXPECT_EQ(pair[0], 0x12345678U);
     EXPECT_EQ(pair[1], 0xdf8a8a2bU);
 }
+TEST_F(Crc, OutputCanImmediatelyPrecedeOneInputWord) {
+    uint32_t pair[2]{0U, 0x34567890U};
+    EXPECT_CALL(backend, compute(pair + 1U, 1U, 10U, pair))
+        .WillOnce(testing::DoAll(testing::SetArgPointee<3>(0x179f413bU),
+                                 testing::Return(NX_SUCCESS)));
+    EXPECT_EQ(nx_crc_port_compute(&port, pair + 1U, 1U, 10U, pair), NX_SUCCESS);
+    EXPECT_EQ(pair[0], 0x179f413bU);
+    EXPECT_EQ(pair[1], 0x34567890U);
+}
 TEST_F(Crc, OutputCannotReplaceTheInputOrInterface) {
     EXPECT_EQ(nx_crc_port_compute(&port, words, 2U, 10U, words + 1U),
               NX_ERROR_INVALID);
