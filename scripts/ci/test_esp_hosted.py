@@ -1,0 +1,53 @@
+"""Reject a foreign object, short-enum compilation and damaged flash image."""
+import unittest
+from scripts.ci.esp_hosted import check_abi, check_image
+
+
+class HostedEvidenceTests(unittest.TestCase):
+    def test_mismatched_abi(self):
+        header = bytearray(52)
+        header[:7] = b"\x7fELF\x01\x01\x01"
+        header[16] = 1
+        header[18] = 243
+        header[36] = 1
+        check_abi(header, "esp32c3", False, "gcc")
+        with self.assertRaises(ValueError):
+            check_abi(header, "esp32", False, "gcc")
+        with self.assertRaises(ValueError):
+            check_abi(header, "esp32c3", False, "gcc -fshort-enums")
+        header[36] = 5
+        with self.assertRaises(ValueError):
+            check_abi(header, "esp32c3", False, "gcc")
+
+    def test_missing_image_digest(self):
+        with self.assertRaises(ValueError):
+            check_image(bytes(512), bytes(52), "esp32")
+
+    def test_atomic_providers(self):
+        from scripts.ci.esp_hosted import atomic_providers
+        name = "__atomic_fetch_add_4"
+        data = f"libnexus.a:task.o: U {name}\n"
+        linked = f"hosted_check.elf:00000100 T {name}\n"
+        self.assertEqual(atomic_providers(data, linked, True), {name: "esp_libc"})
+        self.assertEqual(atomic_providers("", "", False), {})
+        self.assertEqual(atomic_providers(data, "", True), {})
+        for bad, workaround in ((data, False), ("", True), (data + "U __atomic_load_8", True)):
+            with self.assertRaises(ValueError):
+                atomic_providers(bad, linked, workaround)
+
+    def test_bound_compilers(self):
+        from scripts.ci.esp_hosted import check_driver
+        check_driver("esp32s3", "xtensa-esp32s3-elf-g++")
+        check_driver("esp32c3", "riscv32-esp-elf-gcc")
+        for driver in ("xtensa-esp32-elf-gcc", "xtensa-esp32s3-elf-ar", "gcc"):
+            with self.assertRaises(ValueError):
+                check_driver("esp32s3", driver)
+
+    def test_s3_psram_link_contract(self):
+        from scripts.ci.esp_hosted import expected_owners
+        self.assertEqual(expected_owners(False, True), {
+            **expected_owners(False),
+            "__atomic_compare_exchange_4": "esp_libc",
+            "__atomic_s32c1i_compare_exchange_4": "esp_libc",
+            "nx_arch_atomic_storage": "nexus"})
+        self.assertEqual(expected_owners(True, True), expected_owners(True))

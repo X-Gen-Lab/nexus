@@ -1,0 +1,41 @@
+{
+  "target": "esp32s3",
+  "pcb": "V1.1",
+  "profiles": {
+    "ESP32-S3-DevKitC-1-N8": {
+      "chip": "ESP32-S3",
+      "module": "ESP32-S3-WROOM-1-N8",
+      "flash_mb": 8,
+      "psram_mb": 0
+    },
+    "ESP32-S3-DevKitC-1-N16R8": {
+      "chip": "ESP32-S3R8",
+      "module": "ESP32-S3-WROOM-1-N16R8",
+      "flash_mb": 16,
+      "psram_mb": 8
+    }
+  },
+  "xtal_mhz": 40,
+  "io_mv": 3300,
+  "header_pins": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+  ],
+  "console": [
+    43,
+    44
+  ],
+  "rgb_led": 38,
+  "source": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html",
+  "schematic": "https://dl.espressif.com/dl/schematics/SCH_ESP32-S3-DevKitC-1_V1.1_20221130.pdf",
+  "datasheet": "https://www.espressif.com/sites/default/files/documentation/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf"
+}

@@ -94,9 +94,9 @@ msgstr "恢复进入时的屏蔽状态，保留嵌套屏蔽区的约束。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid ""
-"Privileged contexts only. Restores PRIMASK only; BASEPRI/FAULTMASK, where "
-"present, are not modified."
-msgstr "仅限特权上下文。只恢复 PRIMASK；不修改已实现的 BASEPRI/FAULTMASK。"
+"IDF restores the port mask only. On privileged Arm callers this restores "
+"PRIMASK only, BASEPRI/FAULTMASK, where present, are not modified."
+msgstr "IDF 只恢复端口屏蔽状态。Arm 特权调用者只恢复 PRIMASK，若有 BASEPRI/FAULTMASK 则保持不变。"
 
 #: ../../../../../../docs/reference/api/arch.md:0
 msgid "Parameters"
@@ -121,8 +121,8 @@ msgstr ""
 "对等核。非特权读取不能确定实际屏蔽状态。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
-msgid "Current PRIMASK and implemented BASEPRI/FAULTMASK values."
-msgstr "当前 PRIMASK 以及已实现的 BASEPRI/FAULTMASK 值。"
+msgid "Arm mask registers or normalized Native/IDF snapshot."
+msgstr "Arm 屏蔽寄存器或归一化的 Native/IDF 快照。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid "Test masks that could prevent required completion progress."
@@ -137,14 +137,15 @@ msgstr "有界的特权任务／IRQ 查询，不改变状态。ARM 非特权读�
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid ""
 "True for PRIMASK, implemented BASEPRI/FAULTMASK, or Native thread nesting. "
-"Baseline Cortex-M cores query PRIMASK only."
+"IDF checks its port interrupt threshold, excluding direct CPU mask "
+"manipulation. Baseline Cortex-M cores query PRIMASK only."
 msgstr ""
-"PRIMASK、已实现的 BASEPRI/FAULTMASK 或 Native 线程嵌套存在屏蔽时为 true。Baseline Cortex-M "
-"内核只查询 PRIMASK。"
+"PRIMASK、已实现的 BASEPRI/FAULTMASK 或 Native 线程嵌套生效时返回真。IDF 检查端口中断阈值，不覆盖直接操作 CPU "
+"屏蔽位的情况。Baseline Cortex-M 只查询 PRIMASK。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
-msgid "Query the exact current CPU exception identity."
-msgstr "查询当前 CPU 异常的准确身份。"
+msgid "Query the current CPU exception identity when available."
+msgstr "若可用则查询当前 CPU 异常标识。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid ""
@@ -155,8 +156,10 @@ msgstr ""
 "有界、只读的任务／IRQ 查询。该身份属于当前 CPU／安全状态；它不是可移植的 SoC IRQ 编号，也不能证明允许调用内核 ISR API。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
-msgid "IPSR exception number, zero for Thread mode or Native."
-msgstr "IPSR 异常编号；Thread 模式或 Native 返回零。"
+msgid ""
+"IPSR exception number, UINT32_MAX for an IDF ISR with unknown vector, zero "
+"for task, Thread mode or Native."
+msgstr "返回 IPSR 异常号，IDF 中向量未知的 ISR 返回 UINT32_MAX，任务、线程模式或 Native 返回零。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid "Query privilege in the current CPU execution context."
@@ -173,9 +176,10 @@ msgstr ""
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid ""
-"True in Handler mode or privileged Thread mode. Native always returns true "
-"because it has no CPU privilege model."
-msgstr "处于 Handler 模式或特权 Thread 模式时为 true。Native 没有 CPU 特权模型，因此始终返回 true。"
+"True in Handler mode or privileged Thread mode. Native has no CPU privilege "
+"model. Native and the flat privileged IDF execution domain always return "
+"true."
+msgstr "处理程序模式或特权线程模式下返回真。Native 没有 CPU 特权模型。Native 和 IDF 的扁平特权执行域总是返回真。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid "Query current CPU exception context."
@@ -183,9 +187,11 @@ msgstr "查询当前 CPU 异常上下文。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid ""
-"Cortex-M IPSR is nonzero; Native has no hardware ISR and always returns "
-"false. Host signals are unsupported contexts."
-msgstr "Cortex-M 的 IPSR 非零时为 true；Native 没有硬件 ISR，始终返回 false。不支持主机信号上下文。"
+"Cortex-M IPSR is nonzero or IDF reports a kernel-visible interrupt. Native "
+"has no hardware ISR and always returns false. Host signals are unsupported "
+"contexts."
+msgstr ""
+"Cortex-M 的 IPSR 非零或 IDF 报告内核可见中断时返回真。Native 没有硬件 ISR，始终返回假。不支持主机信号上下文。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid "Order explicit data memory accesses in the CPU domain."
@@ -193,27 +199,34 @@ msgstr "为 CPU 域中的显式数据内存访问建立顺序。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid ""
-"Cortex-M DMB; Native sequentially consistent thread fence. Does not prove "
-"DMA idle or clean noncoherent cache lines."
-msgstr "Cortex-M 执行 DMB；Native 执行顺序一致的线程栅栏。不证明 DMA 已空闲，也不清理非一致性缓存行。"
+"Cortex-M DMB, RV32 FENCE IORW, Xtensa MEMW or Native sequentially consistent"
+" thread fence. Does not prove DMA idle or clean noncoherent cache lines."
+msgstr ""
+"使用 Cortex-M DMB、RV32 FENCE IORW、Xtensa MEMW 或 Native 顺序一致线程栅栏。不能据此判定 DMA "
+"空闲，也不会清理非一致性缓存行。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
-msgid "Complete preceding explicit memory accesses."
-msgstr "完成此前的显式内存访问。"
+msgid "Apply the target data synchronization operation."
+msgstr "执行目标平台的数据同步操作。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid ""
-"Cortex-M DSB; Native thread fence is a behavioral model, not a physical "
-"bus/DMA completion guarantee."
-msgstr "Cortex-M 执行 DSB；Native 线程栅栏只是行为模型，不保证物理总线／DMA 已完成。"
+"Cortex-M DSB, Xtensa MEMW and DSYNC. RV32 FENCE orders accesses without a "
+"bus completion guarantee. Native thread fence is a behavioral model, not a "
+"physical bus/DMA completion guarantee."
+msgstr ""
+"Cortex-M 使用 DSB，Xtensa 使用 MEMW 和 DSYNC。RV32 FENCE 约束访问顺序，不保证总线操作完成。Native "
+"线程栅栏为行为模型，不保证物理总线或 DMA 操作完成。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid "Synchronize subsequent CPU instruction execution."
 msgstr "同步后续 CPU 指令执行。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
-msgid "Cortex-M ISB; Native thread fence has no pipeline semantics."
-msgstr "Cortex-M 执行 ISB；Native 线程栅栏不具有流水线语义。"
+msgid ""
+"Cortex-M ISB, RV32 FENCE.I or Xtensa ISYNC on the local core only. Native "
+"thread fence has no pipeline semantics."
+msgstr "Cortex-M ISB、RV32 FENCE.I 或 Xtensa ISYNC 仅作用于本核。Native 线程栅栏没有流水线语义。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid "Snapshot an already enabled free-running cycle counter."
@@ -233,17 +246,17 @@ msgstr "[out] DWT CYCCNT 快照；不可用时保持输出不变。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid ""
-"True when a maintained CPU counter is enabled; false on Native, an "
+"True when a maintained CPU counter is enabled; false on IDF, Native, an "
 "unreviewed/disabled/unavailable DWT, or an unprivileged caller. Does not "
 "enable/reset it. Only a reviewed CPU profile may read the optional DWT "
 "registers."
 msgstr ""
-"已维护的 CPU 计数器已启用时为 true；Native、未审查／已禁用／不可用的 DWT 或非特权调用者返回 "
-"false。不启用或复位计数器。只有经过审查的 CPU profile 才可读取可选 DWT 寄存器。"
+"维护范围内的 CPU 计数器已启用时返回真。IDF、Native、DWT "
+"未审查或未启用或不可用、调用者无特权时返回假。不会启用或复位计数器。只有已审查的 CPU 配置可读取可选 DWT 寄存器。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
-msgid "Saved incoming PRIMASK or calling-thread Native nesting."
-msgstr "保存进入时的 PRIMASK 或调用线程的 Native 嵌套状态。"
+msgid "Saved local PRIMASK, Native nesting or IDF port mask."
+msgstr "保存的本地 PRIMASK、Native 嵌套层数或 IDF 端口屏蔽状态。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid ""
@@ -266,11 +279,11 @@ msgstr "已实现本地中断屏蔽状态的只读快照。"
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid ""
 "Absent BASEPRI/FAULTMASK registers are zero. Native reports PRIMASK as zero "
-"or one according to current thread nesting. This snapshot is neither a "
-"restore token nor a kernel lock."
+"or one according to current thread nesting. IDF maps a raised port threshold"
+" to primask=1. This snapshot is neither a restore token nor a kernel lock."
 msgstr ""
-"不存在的 BASEPRI/FAULTMASK 寄存器报告零。Native 根据当前线程嵌套将 PRIMASK "
-"报告为零或一。该快照既不是恢复令牌，也不是内核锁。"
+"不存在的 BASEPRI/FAULTMASK 寄存器按零报告。Native 按当前线程嵌套状态将 PRIMASK 报告为零或一。IDF "
+"将提高的端口阈值映射为 primask=1。此快照不能用于恢复，也不能充当内核锁。"
 
 #: ../../../../../../docs/reference/api/arch.md:22
 msgid "atomic.h"
@@ -283,28 +296,32 @@ msgstr "内联、自然对齐的 32 位发布与读改写端口。"
 #: ../../../../../../docs/reference/api/arch.md:24
 msgid ""
 "Storage is a live, naturally aligned uint32_t; all concurrent accesses use "
-"these helpers or compatible compiler atomics. Initialize before publishing "
-"storage. Load/store use compiler acquire/release operations on all "
-"maintained CPUs and never mask interrupts. Other than ARMv6-M, RMW uses "
-"compiler lock-free operations; exclusive instruction retries do not "
-"establish a fixed cycle bound."
+"these helpers or compatible compiler atomics. On IDF use internal shared "
+"data RAM only. Exclude PSRAM, MMIO and DMA writers. Initialize before "
+"publishing storage. Load/store use compiler acquire/release operations on "
+"all maintained CPUs and never mask interrupts. Other than ARMv6-M, IDF "
+"RV32IMC and Xtensa PSRAM builds, RMW uses compiler lock-free operations. "
+"With the IDF PSRAM workaround, invalid word storage aborts before access. "
+"Internal DRAM RMW uses IDF's hardware CAS dispatch. Exclusive retries have "
+"no fixed cycle bound."
 msgstr ""
-"存储必须是存续且自然对齐的 uint32_t；所有并发访问均须使用这些 helper 或兼容的编译器原子操作。发布存储前先初始化。所有已维护 CPU 的"
-" load/store 都使用编译器 acquire/release 操作，且从不屏蔽中断。除 ARMv6-M 外，RMW "
-"使用编译器无锁操作；exclusive 指令的重试不构成固定周期上限。"
+"存储对象须为生存期内自然对齐的 uint32_t，所有并发访问均须使用这些辅助函数或兼容的编译器原子操作。IDF 仅允许使用片内共享数据 RAM，排除 "
+"PSRAM、MMIO 和 DMA 写入者。发布存储前先初始化。所有维护中的 CPU 都以编译器获取/释放操作读写，且不屏蔽中断。除 "
+"ARMv6-M、IDF RV32IMC 和 Xtensa PSRAM 构建外，读改写使用编译器无锁操作。启用 IDF PSRAM "
+"规避措施时，若字存储无效则在访问前中止。片内 DRAM 读改写使用 IDF 的硬件 CAS 分派。独占访问重试没有固定周期上限。"
 
 #: ../../../../../../docs/reference/api/arch.md:24
 msgid ""
-"ARMv6-M RMW is CPU-local, bounded saved-PRIMASK exclusion. Only privileged "
+"ARMv6-M and IDF RV32IMC use local IRQ exclusion for RMW. Only privileged "
 "Thread/configurable-IRQ contexts on one CPU may access this domain. "
 "NMI/HardFault, unprivileged callers, another core, DMA and another security "
 "domain must not access its storage concurrently. It is not an SMP or bus "
 "atomic operation. No callback, allocation, blocking call or payload copy "
 "occurs while masked."
 msgstr ""
-"ARMv6-M RMW 使用 CPU 本地、有界且保存 PRIMASK 的互斥。只有同一 CPU 上的特权 Thread／可配置 IRQ "
-"上下文可访问该域。NMI/HardFault、非特权调用者、其他内核、DMA 和其他安全域不得并发访问其存储。它不是 SMP "
-"或总线原子操作。屏蔽期间不执行回调、分配、阻塞调用或载荷复制。"
+"ARMv6-M 和 IDF RV32IMC 通过本地 IRQ 互斥执行读改写。仅单个 CPU 的特权线程或可配置 IRQ 上下文可以访问此域。禁止 "
+"NMI/HardFault、无特权调用者、其他核、DMA 或其他安全域同时访问其存储。该机制不提供 SMP "
+"或总线原子性。屏蔽期间无回调、分配、阻塞调用或载荷复制。"
 
 #: ../../../../../../docs/reference/api/arch.md:24
 msgid "Read one word without publishing or acquiring other data."
@@ -357,8 +374,8 @@ msgid "Add modulo 2^32 with release ordering; return original word."
 msgstr "按模 2^32 以 release 顺序相加，返回原值。"
 
 #: ../../../../../../docs/reference/api/arch.md:24
-msgid "ARMv6-M conservatively acquires the observed word too."
-msgstr "ARMv6-M 还会保守地以 acquire 语义读取观察到的字。"
+msgid "IRQ-based RMW also acquires the observed word."
+msgstr "基于 IRQ 的读改写对观察到的字也提供获取语义。"
 
 #: ../../../../../../docs/reference/api/arch.md:24
 msgid "Subtract modulo 2^32 with acq_rel ordering; return original."

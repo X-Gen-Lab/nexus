@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: a58fe430b5fcf5c41ee0c767d2e8eef94286d12a95710f07b8dffd66e2f7c7e3\n"
+"X-Nexus-Source-SHA256: 9b712df730e37334da1178f778f4315ba9d6d9b4b6e6113efb9eff0325bb53c2\n"
 
 #: ../../../../../../docs/reference/contracts/arch.md:9
 msgid "CPU、原子操作与运行时装配契约"
@@ -28,6 +28,23 @@ msgstr ""
 " are in [Cortex-M support](../platforms/cortex-m.md). CPU software support, "
 "chip integration and physical acceptance establish separate evidence; adding"
 " a CPU profile adds no SoC, Board, peripheral or HIL qualification."
+
+#: ../../../../../../docs/reference/contracts/arch.md:16
+msgid ""
+"ESP-IDF 端口的独立边界见 [Arch 实现](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
+"DOCUMENTATION-SOURCE/arch/README.md)和[托管接入](../../guides/esp-idf.md)。RV32 与 "
+"Xtensa 的本核中断令牌只能在原核恢复。跨核元数据使用 IDF 临界区，原子字位于对齐的片内数据 RAM。C3 的无 A 扩展配置仅在单核下用本地 "
+"IRQ 保护读改写。屏障不证明 DMA 已排空。下文的 PRIMASK、CPU Runtime 和内核独立性约束限于自主管理端口。"
+msgstr ""
+"For ESP-IDF port boundaries, see the [Arch "
+"implementation](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/arch/README.md) and [hosted integration](../../guides/esp-idf.md). "
+"Restore RV32 and Xtensa local interrupt tokens on the originating CPU only. "
+"Use IDF critical sections for shared metadata and keep atomic words in "
+"aligned internal data RAM. The single-core C3 configuration without the A "
+"extension uses local IRQ exclusion for read-modify-write. A fence cannot "
+"establish DMA drain. The PRIMASK, CPU Runtime and kernel independence rules "
+"below apply only to self-managed ports."
 
 #: ../../../../../../docs/reference/contracts/arch.md:16
 msgid "唯一事实与依赖方向"

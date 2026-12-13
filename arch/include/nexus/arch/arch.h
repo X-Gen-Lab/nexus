@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 /**
- * \brief           Saved incoming PRIMASK or calling-thread Native nesting.
+ * \brief           Saved local PRIMASK, Native nesting or IDF port mask.
  *
  * \note            Restore on the same CPU/thread in strict reverse order.
  *                  This is neither a FreeRTOS BASEPRI token nor an SMP lock.
@@ -27,6 +27,7 @@ typedef struct {
  *
  * \note            Absent BASEPRI/FAULTMASK registers are zero. Native reports
  *                  PRIMASK as zero or one according to current thread nesting.
+ *                  IDF maps a raised port threshold to primask=1.
  *                  This snapshot is neither a restore token nor a kernel lock.
  */
 typedef struct {
@@ -55,14 +56,15 @@ nx_arch_irq_state_t nx_arch_irq_save(void);
  * \param[in]       previous: Token from this CPU/thread's latest unmatched
  *                  save.
  *
- * \note            Privileged contexts only. Restores PRIMASK only;
+ * \note            IDF restores the port mask only. On privileged Arm
+ *                  callers this restores PRIMASK only,
  *                  BASEPRI/FAULTMASK, where present, are not modified.
  */
 void nx_arch_irq_restore(nx_arch_irq_state_t previous);
 /**
  * \brief           Snapshot the implemented local interrupt-mask registers.
  *
- * \return          Current PRIMASK and implemented BASEPRI/FAULTMASK values.
+ * \return          Arm mask registers or normalized Native/IDF snapshot.
  *
  * \note            Bounded read-only privileged task/IRQ query. Does not mask
  *                  interrupts or grant a stable critical section. Values refer
@@ -74,16 +76,19 @@ nx_arch_irq_masks_t nx_arch_irq_masks(void);
  * \brief           Test masks that could prevent required completion progress.
  *
  * \return          True for PRIMASK, implemented BASEPRI/FAULTMASK, or Native
- *                  thread nesting. Baseline Cortex-M cores query PRIMASK only.
+ *                  thread nesting. IDF checks its port interrupt threshold,
+ *                  excluding direct CPU mask manipulation. Baseline
+ *                  Cortex-M cores query PRIMASK only.
  *
  * \note            Bounded privileged task/IRQ query, no state change. ARM
  *                  unprivileged reads do not establish the actual mask state.
  */
 bool nx_arch_irq_is_masked(void);
 /**
- * \brief           Query the exact current CPU exception identity.
+ * \brief           Query the current CPU exception identity when available.
  *
- * \return          IPSR exception number, zero for Thread mode or Native.
+ * \return          IPSR exception number, UINT32_MAX for an IDF ISR with
+ *                  unknown vector, zero for task, Thread mode or Native.
  *
  * \note            Bounded read-only task/IRQ query. The identity belongs to
  *                  the current CPU/security state; it is not a portable SoC
@@ -94,7 +99,8 @@ uint32_t nx_arch_exception_number(void);
  * \brief           Query privilege in the current CPU execution context.
  *
  * \return          True in Handler mode or privileged Thread mode. Native
- *                  always returns true because it has no CPU privilege model.
+ *                  has no CPU privilege model. Native and the flat privileged
+ *                  IDF execution domain always return true.
  *
  * \note            Bounded read-only task/IRQ query. Handler privilege does
  *                  not depend on the interrupted Thread's CONTROL.nPRIV.
@@ -104,7 +110,8 @@ bool nx_arch_is_privileged(void);
 /**
  * \brief           Query current CPU exception context.
  *
- * \return          Cortex-M IPSR is nonzero; Native has no hardware ISR and
+ * \return          Cortex-M IPSR is nonzero or IDF reports a kernel-visible
+ *                  interrupt. Native has no hardware ISR and
  *                  always returns false. Host signals are unsupported
  *                  contexts.
  */
@@ -112,21 +119,25 @@ bool nx_arch_in_isr(void);
 /**
  * \brief           Order explicit data memory accesses in the CPU domain.
  *
- * \note            Cortex-M DMB; Native sequentially consistent thread fence.
+ * \note            Cortex-M DMB, RV32 FENCE IORW, Xtensa MEMW or Native
+ *                  sequentially consistent thread fence.
  *                  Does not prove DMA idle or clean noncoherent cache lines.
  */
 void nx_arch_dmb(void);
 /**
- * \brief           Complete preceding explicit memory accesses.
+ * \brief           Apply the target data synchronization operation.
  *
- * \note            Cortex-M DSB; Native thread fence is a behavioral model,
+ * \note            Cortex-M DSB, Xtensa MEMW and DSYNC. RV32 FENCE orders
+ *                  accesses without a bus completion guarantee.
+ *                  Native thread fence is a behavioral model,
  *                  not a physical bus/DMA completion guarantee.
  */
 void nx_arch_dsb(void);
 /**
  * \brief           Synchronize subsequent CPU instruction execution.
  *
- * \note            Cortex-M ISB; Native thread fence has no pipeline
+ * \note            Cortex-M ISB, RV32 FENCE.I or Xtensa ISYNC on the local
+ *                  core only. Native thread fence has no pipeline
  *                  semantics.
  */
 void nx_arch_isb(void);
@@ -136,7 +147,7 @@ void nx_arch_isb(void);
  * \param[out]      cycles: DWT CYCCNT snapshot, unchanged when unavailable.
  *
  * \return          True when a maintained CPU counter is enabled; false on
- *                  Native, an unreviewed/disabled/unavailable DWT, or an
+ *                  IDF, Native, an unreviewed/disabled/unavailable DWT, or an
  *                  unprivileged caller. Does not enable/reset it. Only a
  *                  reviewed CPU profile may read the optional DWT registers.
  *

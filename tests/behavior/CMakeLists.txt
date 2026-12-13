@@ -19,6 +19,13 @@ foreach(
     components
     io
     os
+    esp_advanced
+    esp_arch
+    esp_connect
+    esp_io
+    esp_memory
+    esp_network
+    esp_os
 )
     include("${nexus_google_root}/${nexus_behavior_domain}/tests.cmake")
 endforeach()

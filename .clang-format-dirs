@@ -3,6 +3,7 @@ core
 platform
 drivers
 io
+integrations
 os
 components
 arch

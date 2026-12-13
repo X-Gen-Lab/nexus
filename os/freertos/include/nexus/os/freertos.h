@@ -8,10 +8,15 @@
  */
 #ifndef NEXUS_OS_FREERTOS_H
 #define NEXUS_OS_FREERTOS_H
+#ifdef ESP_PLATFORM
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#else
 #include "FreeRTOS.h"
+#include "task.h"
+#endif
 #include "nexus/core/time.h"
 #include "nexus/os/wait.h"
-#include "task.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -30,7 +35,11 @@ typedef struct {
  * \return          True only for an admitted privileged external IRQ
  * \note            Validate actual bounds, masks and selected port policy.
  *                  Mainline also checks grouping and syscall ceiling.
- *                  Native, NMI, faults and kernel exceptions are rejected.
+ *                  Native, NMI, faults and kernel exceptions are rejected on
+ *                  the reviewed Cortex-M ports. IDF checks ISR context and
+ *                  scheduler startup. Only register kernel-callable C handlers
+ *                  with cache available; IDF does not verify the IRQ ceiling
+ *                  or cache state here.
  */
 bool nx_freertos_isr_allowed(void);
 /**

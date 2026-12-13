@@ -13,6 +13,8 @@ Native 模型。实现入口为 [Arch](../../../arch/README.md)，具体配置�
 见 [Cortex-M 支持说明](../platforms/cortex-m.md)。CPU 软件支持、具体芯片集成和
 物理验收分别建立证据；增加 CPU profile 不增加 SoC、Board、外设或 HIL 资格。
 
+ESP-IDF 端口的独立边界见 [Arch 实现](../../../arch/README.md)和[托管接入](../../guides/esp-idf.md)。RV32 与 Xtensa 的本核中断令牌只能在原核恢复。跨核元数据使用 IDF 临界区，原子字位于对齐的片内数据 RAM。C3 的无 A 扩展配置仅在单核下用本地 IRQ 保护读改写。屏障不证明 DMA 已排空。下文的 PRIMASK、CPU Runtime 和内核独立性约束限于自主管理端口。
+
 ## 唯一事实与依赖方向
 
 `tools/configure/cpu.py` 校验显式 CPU/IRQ 事实，返回不可变 `CpuProfileIR`。

@@ -1,3 +1,4 @@
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/SharedSources.cmake")
 # CMake owns source dependencies; these domains add no runtime dispatch.
 add_library(nexus_io_contract INTERFACE)
 target_include_directories(
@@ -31,8 +32,8 @@ function(nexus_io_domain name)
     add_library(Nexus::${IO_ALIAS} ALIAS nexus_io_${name})
 endfunction()
 
-nexus_io_domain(wake ALIAS IOWake SOURCES src/mechanisms/wake.c)
-nexus_io_domain(dma ALIAS IODMA SOURCES src/mechanisms/dma.c)
+nexus_io_domain(wake ALIAS IOWake SOURCES ${nx_io_wake_sources})
+nexus_io_domain(dma ALIAS IODMA SOURCES ${nx_io_dma_sources})
 nexus_io_domain(stream ALIAS IOStream
     SOURCES src/mechanisms/frame_stream.c src/mechanisms/stream.c
         src/mechanisms/stream_budget.c
@@ -45,9 +46,9 @@ nexus_io_domain(stream_profile_storage ALIAS IOStreamProfileStorage
 nexus_io_domain(adc_format ALIAS IOADCFormat
     SOURCES src/mechanisms/adc_format.c
 )
-nexus_io_domain(gpio ALIAS IOGPIO SOURCES src/api/gpio.c src/api/pin_state.c)
+nexus_io_domain(gpio ALIAS IOGPIO SOURCES ${nx_io_gpio_sources})
 nexus_io_domain(uart ALIAS IOUART
-    SOURCES src/api/uart.c src/api/uart_format.c
+    SOURCES ${nx_io_uart_sources}
     DEPENDS nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(uart_word ALIAS IOUARTWord SOURCES src/api/uart_word.c
@@ -64,14 +65,12 @@ nexus_io_domain(uart_rs485 ALIAS IOUARTRS485
     PRIVATE_DEPENDS Nexus::Arch
 )
 nexus_io_domain(spi ALIAS IOSPI
-    SOURCES src/api/spi.c src/api/spi_frames.c src/mechanisms/spi_dma_owner_binding.c
-        src/mechanisms/spi_dma_sequence.c src/mechanisms/spi_dma_transaction.c
-        src/mechanisms/spi_transaction.c
+    SOURCES ${nx_io_spi_sources}
     DEPENDS nexus_io_wake Nexus::CoreRequest Nexus::CoreTime
     PRIVATE_DEPENDS Nexus::Arch
 )
 nexus_io_domain(i2c ALIAS IOI2C
-    SOURCES src/api/i2c.c src/mechanisms/i2c_bus_clear.c
+    SOURCES ${nx_io_i2c_sources}
     DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(i2c_target ALIAS IOI2CTarget SOURCES src/api/i2c_target.c)
@@ -94,9 +93,9 @@ nexus_io_domain(parallel16 ALIAS IOParallel16 SOURCES src/api/parallel16.c)
 nexus_io_domain(memory_window ALIAS IOMemoryWindow
     SOURCES src/api/memory_window.c
 )
-nexus_io_domain(watchdog ALIAS IOWatchdog SOURCES src/api/watchdog.c)
-nexus_io_domain(exti ALIAS IOEXTI SOURCES src/api/exti.c DEPENDS nexus_io_wake)
-nexus_io_domain(pwm ALIAS IOTimer SOURCES src/api/timer.c)
+nexus_io_domain(watchdog ALIAS IOWatchdog SOURCES ${nx_io_watchdog_sources})
+nexus_io_domain(exti ALIAS IOEXTI SOURCES ${nx_io_exti_sources} DEPENDS nexus_io_wake)
+nexus_io_domain(pwm ALIAS IOTimer SOURCES ${nx_io_pwm_sources})
 nexus_io_domain(dac ALIAS IODAC SOURCES src/api/dac.c)
 nexus_io_domain(crc ALIAS IOCRC SOURCES src/api/crc.c)
 nexus_io_domain(cipher ALIAS IOCipher SOURCES src/api/cipher.c

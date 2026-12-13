@@ -1,0 +1,62 @@
+{
+  "target": "esp32c3",
+  "arch": "riscv",
+  "chips": [
+    "ESP32-C3FH4X"
+  ],
+  "max_cpu_mhz": 160,
+  "strap": [
+    2,
+    8,
+    9
+  ],
+  "usb": [
+    18,
+    19
+  ],
+  "flash_psram": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+  ],
+  "rtc": [
+    0,
+    1
+  ],
+  "caps": {
+    "SOC_CPU_CORES_NUM": 1,
+    "SOC_GPIO_PIN_COUNT": 22,
+    "SOC_HP_I2C_NUM": 1,
+    "SOC_UART_HP_NUM": 2,
+    "SOC_SPI_PERIPH_NUM": 2,
+    "SOC_LEDC_CHANNEL_NUM": 6
+  },
+  "source": "https://github.com/espressif/esp-idf/blob/v6.0/components/soc/esp32c3/include/soc/soc_caps.h",
+  "revision": {
+    "min_choices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      101
+    ],
+    "max_full": 199,
+    "reviewed": [
+      101
+    ]
+  },
+  "interfaces": {
+    "SOC_USB_SERIAL_JTAG_SUPPORTED": true,
+    "SOC_USB_OTG_SUPPORTED": false,
+    "SOC_I2S_SUPPORTED": true,
+    "SOC_SDMMC_HOST_SUPPORTED": false,
+    "SOC_LCD_I80_SUPPORTED": false,
+    "SOC_LCD_RGB_SUPPORTED": false,
+    "SOC_LCDCAM_CAM_SUPPORTED": false
+  }
+}

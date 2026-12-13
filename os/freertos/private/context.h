@@ -5,10 +5,25 @@
  */
 #ifndef NEXUS_FREERTOS_PRIVATE_CONTEXT_H
 #define NEXUS_FREERTOS_PRIVATE_CONTEXT_H
+#ifdef ESP_PLATFORM
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#else
 #include "FreeRTOS.h"
-#include "nexus/arch/arch.h"
 #include "task.h"
+#endif
+#include "nexus/arch/arch.h"
 
+#ifdef ESP_PLATFORM
+#if defined(CONFIG_FREERTOS_SMP) && CONFIG_FREERTOS_SMP
+#error "Select IDF FreeRTOS, not the experimental upstream SMP kernel"
+#endif
+/** \brief Only IDF running tasks can construct or consume kernel objects. */
+static bool nx_freertos_task_context_allowed(void) {
+    return !nx_arch_in_isr() && !nx_arch_irq_is_masked() &&
+           xTaskGetSchedulerState() == taskSCHEDULER_RUNNING;
+}
+#else
 #ifndef NEXUS_CPU_HAS_BASEPRI
 #if defined(__arm__) || defined(__thumb__)
 #error "FreeRTOS requires validated CPU interrupt-mask facts"
@@ -45,4 +60,5 @@ static bool nx_freertos_task_context_allowed(void) {
            xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED;
 #endif
 }
+#endif /* ESP_PLATFORM */
 #endif /* NEXUS_FREERTOS_PRIVATE_CONTEXT_H */

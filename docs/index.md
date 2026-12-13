@@ -16,6 +16,7 @@ Nexus 提供可复用的 C11 平台机制：Core、Arch、类型化 I/O、静态
 | --- | --- |
 | 第一次运行程序 | [Native 首次运行](tutorials/first-native.md) |
 | 为已有板卡构建固件 | [F407 首次构建](tutorials/first-f407.md)、[F103 独立参考](reference/platforms/support.md#stm32f1) |
+| 将 Nexus 接入 ESP32 工程 | [ESP-IDF 托管构建](guides/esp-idf.md) |
 | 编写 TOML、连接设备与组件 | [应用配置](guides/app-configuration.md)、[I/O 执行](guides/io-execution.md) |
 | 为新 PCB 或芯片接入实现 | [Board 接入](guides/board-porting.md)、[Provider 接入](guides/provider-porting.md) |
 | 修改平台代码或文档 | [维护流程](development/workflow.md)、[文档维护](development/documentation.md) |

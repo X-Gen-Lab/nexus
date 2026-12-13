@@ -44,6 +44,15 @@ class ImpactTests(unittest.TestCase):
         head = self.commit()
         return impact.select(self.root, base or self.first, head, head, "push")
 
+    def test_parent_mismatch_cannot_select_a_subset_of_hardware(self):
+        self.write("boards/espressif/esp32/example.toml", 'target = "esp32"')
+        head = self.commit()
+        _, invalid = impact.select(self.root, self.first, head, head, "pull_request")
+        self.assertTrue(invalid["changes"])
+        self.assertFalse(invalid["history_verified"])
+        _, valid = impact.select(self.root, self.first, head, head, "push")
+        self.assertTrue(valid["history_verified"])
+
     def test_rename_keeps_retired_owner_and_replacement(self):
         old = "components/drive/drive.c"
         new = "components/sense/read.c"

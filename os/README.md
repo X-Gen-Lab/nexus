@@ -30,6 +30,7 @@ OS 层提供公共任务、通知、等待、queue 和 channel 合同，由编�
 | `baremetal/` | 非阻塞序列通知，无隐式调度器／WFI |
 | `native/` | 宿主线程、通知、队列和等待退出 |
 | `freertos/` | 静态 FreeRTOS 任务／队列／通知 |
+| [ESP-IDF](esp_idf/README.md) | IDF 托管调度器与跨核会合、静态任务和通道 |
 | `freertos/mpu/`、`freertos/secure/` | 显式可选 MPU／分域安全配置组合 |
 | `threadx/` | 真实 ThreadX Linux／M4 的明确适配范围 |
 
@@ -44,7 +45,7 @@ FreeRTOS 适配层发布完成后挂起，待外部删除；ThreadX 适配层
 TCB、栈、上下文；完成提示不证明内核已拆除引用。应用拥有调度器
 启动、工作线程、队列深度、公平性和停机执行进度。
 
-公共 `nx_os_run` 执行真实 bootstrap，成功不返回；Native 回调后停驻原调用线程，
+自主管理内核的后端通过公共 `nx_os_run` 执行真实 bootstrap，成功不返回；Native 回调后停驻原调用线程，
 保留其栈而不创建隐藏线程。普通公共头不包含内核类型。逻辑优先级统一为高数值高
 优先级，ThreadX 在后端反向映射，Native 只接受 0；不能把普通 pthread 当作 MCU
 实时调度器。所有控制对象首次清零，栈容量使用 B，切换布局后重新编译和核对预算。

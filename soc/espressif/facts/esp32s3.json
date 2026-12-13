@@ -1,0 +1,68 @@
+{
+  "target": "esp32s3",
+  "arch": "xtensa",
+  "chips": [
+    "ESP32-S3",
+    "ESP32-S3R8"
+  ],
+  "max_cpu_mhz": 240,
+  "strap": [
+    0,
+    3,
+    45,
+    46
+  ],
+  "usb": [
+    19,
+    20
+  ],
+  "flash_psram": [
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37
+  ],
+  "rtc": [
+    15,
+    16
+  ],
+  "caps": {
+    "SOC_CPU_CORES_NUM": 2,
+    "SOC_GPIO_PIN_COUNT": 49,
+    "SOC_HP_I2C_NUM": 2,
+    "SOC_UART_HP_NUM": 3,
+    "SOC_SPI_PERIPH_NUM": 3,
+    "SOC_LEDC_CHANNEL_NUM": 8
+  },
+  "source": "https://github.com/espressif/esp-idf/blob/v6.0/components/soc/esp32s3/include/soc/soc_caps.h",
+  "revision": {
+    "min_choices": [
+      0,
+      1,
+      2
+    ],
+    "max_full": 99,
+    "reviewed": [
+      0,
+      1,
+      2
+    ]
+  },
+  "interfaces": {
+    "SOC_USB_SERIAL_JTAG_SUPPORTED": true,
+    "SOC_USB_OTG_SUPPORTED": true,
+    "SOC_I2S_SUPPORTED": true,
+    "SOC_SDMMC_HOST_SUPPORTED": true,
+    "SOC_LCD_I80_SUPPORTED": true,
+    "SOC_LCD_RGB_SUPPORTED": true,
+    "SOC_LCDCAM_CAM_SUPPORTED": true
+  }
+}

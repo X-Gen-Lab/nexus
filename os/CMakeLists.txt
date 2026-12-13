@@ -1,7 +1,8 @@
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/SharedSources.cmake")
 # CMakeLists.txt
 # Optional wait helpers and explicit per-backend storage.
 # Author: Nexus Team
-add_library(nexus_os_wait STATIC EXCLUDE_FROM_ALL wait.c)
+add_library(nexus_os_wait STATIC EXCLUDE_FROM_ALL ${nx_os_wait_sources})
 target_include_directories(
     nexus_os_wait
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"

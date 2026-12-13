@@ -1,0 +1,53 @@
+schema = 2
+target = "esp32"
+board = "ESP32-DevKitC-32E"
+pcb = "V4"
+backend = "idf_freertos"
+
+[requires]
+cores = 2
+tick_hz = 100
+psram = false
+
+[gpio]
+mode = "output"
+pin = 21
+
+[uart]
+mode = "fifo"
+port = 1
+tx = 22
+rx = 23
+baud = 115200
+
+[pwm]
+mode = "low_speed"
+timer = 0
+channel = 0
+pin = 4
+
+[timer]
+mode = "gptimer"
+allocation = "idf_dynamic"
+
+[watchdog]
+mode = "twdt_user"
+
+[i2c]
+mode = "master"
+port = 0
+sda = 25
+scl = 26
+address = 80
+
+[exti]
+mode = "both_edges"
+pin = 27
+
+[spi]
+mode = "master"
+host = 2
+sclk = 18
+mosi = 19
+miso = 32
+cs = 33

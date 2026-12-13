@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 54d4ddff2e362fe9552499b3d645af7d72c6ccd03c9ac7db0e33130377a305b5\n"
+"X-Nexus-Source-SHA256: fba589ee9b279c1ed8be73fb8c37e12115b97b131ba9dff663844dda55e94e75\n"
 
 #: ../../../../../../docs/explanation/platform-architecture.md:9
 msgid "平台如何装配和运行"
@@ -339,13 +339,16 @@ msgstr "Startup, vectors, clocks/memory, Board and concrete providers"
 
 #: ../../../../../../docs/explanation/platform-architecture.md:68
 msgid ""
-"每个构建目录只含一个工具链和装配，Runtime 与 Platform 互斥。同一装配可创建多个镜像，各镜像独立拥有 startup "
-"OBJECT。不同板卡或 CPU/安全域使用独立目录，由产品或 CI 协调。"
+"每个构建目录只含一个工具链和装配，Runtime 与 Platform 互斥。自主管理装配可创建多个镜像，各镜像独立拥有 startup "
+"OBJECT。托管工程保留 IDF 的顶层 `project()`，由 `integrations/esp_idf/nexus` "
+"注册组件。`cmake/SharedSources.cmake` 提供两个宿主共用的 Core、I/O 和 OS 源码定义。"
 msgstr ""
-"Each build directory has one toolchain and assembly; Runtime and Platform "
-"are mutually exclusive. One assembly may create multiple images, each owning"
-" an independent startup OBJECT. Different boards or CPU/security domains use"
-" separate directories, coordinated by the product or CI."
+"Each build directory uses a single toolchain and assembly. Runtime and "
+"Platform are mutually exclusive. A self-managed assembly can produce "
+"multiple images, each with its own startup OBJECT. Hosted projects retain "
+"the IDF top-level `project()` and register the component through "
+"`integrations/esp_idf/nexus`. Both hosts share Core, I/O and OS source "
+"definitions in `cmake/SharedSources.cmake`."
 
 #: ../../../../../../../docs/explanation/platform-architecture.md:70
 msgid "架构决策与验证边界"
@@ -355,9 +358,22 @@ msgstr "Architecture decisions and verification scope"
 msgid "新增器件时，先在所属 SoC 包声明可用 IP、封装和依赖，再由 Board 选择实际连线。已有模式可复用时，装配和验证从声明派生。新的运行语义仍须在拥有状态的领域实现，并用实际消费者检查。这样能把局部变化限制在对应包内，也能暴露确实需要更改公共合同的情况。"
 msgstr "When adding a device, declare the available IP, package and dependencies in the SoC package. The Board selects the actual wiring. When an existing mode applies, derive assembly and checks from the declarations. Implement new behavior in the domain that owns its state and check it with real consumers. This keeps local changes in their package and reveals where public contracts need to change."
 
-#: ../../../../../../../docs/explanation/platform-architecture.md:74
-msgid "如果厂商构建系统已经拥有启动、工具链、链接和内核，接入方只提供所选组件和窄端口。`tests/integration/esp32c3` 以 ESP-IDF v6.0 验证 ESP32-C3 上的 CRC 组件和时钟回调。该探针检查构建、符号归属与产物，不授予板卡、完整 HAL、实时调度或实板资格。"
-msgstr "When the vendor build system already owns startup, the toolchain, linking and the kernel, the integration provides only the selected component and its narrow port. `tests/integration/esp32c3` uses ESP-IDF v6.0 to verify a CRC component and clock callback on ESP32-C3. The probe checks the build, symbol ownership and artifacts. Its scope excludes board qualification, a complete HAL, real-time scheduling and physical execution."
+#: ../../../../../../docs/explanation/platform-architecture.md:74
+msgid ""
+"在自主管理模式中，Nexus 可以提供启动、系统时钟和所选内核的入口。在 [ESP-IDF 托管模式](../guides/esp-"
+"idf.md)中，IDF 拥有启动链、时钟、电源、内核、无线栈和镜像。产品拥有分区、任务、凭据和恢复策略。Nexus "
+"只在运行中的任务内取得装配授权的资源。`platform/hosted/` 复用 Core "
+"的生命周期计划，逆序清理失败时保留收条和首个错误。停止装配不关闭 IDF。独立 CRC 探针仍只验证标量算法与时钟回调。"
+msgstr ""
+"In self-managed mode, Nexus can provide startup, the system clock and the "
+"selected kernel entry point. In [ESP-IDF hosted mode](../guides/esp-idf.md),"
+" IDF owns the boot chain, clocks, power, kernel, wireless stack and image. "
+"The product owns partitions, tasks, credentials and recovery policy. Nexus "
+"acquires only assembly-authorized resources from a running task. "
+"`platform/hosted/` reuses Core lifecycle plans and retains receipts and the "
+"initial error if reverse cleanup fails. Stopping an assembly leaves IDF "
+"running. The standalone CRC probe still verifies only the scalar algorithm "
+"and clock callback."
 
 #: ../../../../../../docs/explanation/platform-architecture.md:70
 msgid "当前实现位置"

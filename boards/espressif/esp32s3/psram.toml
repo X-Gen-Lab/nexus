@@ -1,0 +1,53 @@
+schema = 2
+target = "esp32s3"
+board = "ESP32-S3-DevKitC-1-N16R8"
+pcb = "V1.1"
+backend = "idf_freertos"
+
+[requires]
+cores = 2
+tick_hz = 100
+psram = true
+
+[gpio]
+mode = "output"
+pin = 4
+
+[uart]
+mode = "fifo"
+port = 1
+tx = 5
+rx = 6
+baud = 115200
+
+[pwm]
+mode = "low_speed"
+timer = 0
+channel = 0
+pin = 10
+
+[timer]
+mode = "gptimer"
+allocation = "idf_dynamic"
+
+[watchdog]
+mode = "twdt_user"
+
+[i2c]
+mode = "master"
+port = 0
+sda = 7
+scl = 8
+address = 80
+
+[exti]
+mode = "both_edges"
+pin = 9
+
+[spi]
+mode = "master"
+host = 2
+sclk = 11
+mosi = 12
+miso = 13
+cs = 14

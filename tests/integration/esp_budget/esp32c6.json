@@ -1,0 +1,16 @@
+{
+  "esp32c6": {
+    "profile": "full",
+    "target": "esp32c6",
+    "cores": 1,
+    "idf": "v6.0",
+    "tool": "921cbcc885a69ac3d4eda619b5b0bf1e29b83b2f169754711df8428c4e8a4dca",
+    "config": "3cc4f3cccfb183b3562abea469100c941ddab65307dc6e03a51d98e93403e5dd",
+    "ceilings": {
+      "flash_image": 344064,
+      "iram": 53248,
+      "internal_static": 18176,
+      "external_static": 0
+    }
+  }
+}

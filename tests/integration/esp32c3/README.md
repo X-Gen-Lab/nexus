@@ -1,6 +1,6 @@
 # ESP32-C3 独立组件构建探针
 
-本目录只验证 [锁定版本](idf.lock.json) 的 Windows x64 ESP-IDF 工程能为
+本目录只验证 [锁定版本](../../../dependencies/esp-idf.lock.json) 的 Windows x64 ESP-IDF 工程能为
 ESP32-C3 编译、链接和生成镜像。[官方构建系统][build] 拥有顶层工程、工具链、
 sdkconfig、启动、FreeRTOS、链接、引导程序和分区。这个工程不进入 Nexus 的
 板卡目录、运行时平台选择或 Source SDK。

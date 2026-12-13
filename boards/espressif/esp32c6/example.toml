@@ -1,0 +1,53 @@
+schema = 2
+target = "esp32c6"
+board = "ESP32-C6-DevKitC-1-N8"
+pcb = "V1.2"
+backend = "idf_freertos"
+
+[requires]
+cores = 1
+tick_hz = 100
+psram = false
+
+[gpio]
+mode = "output"
+pin = 21
+
+[uart]
+mode = "fifo"
+port = 1
+tx = 22
+rx = 23
+baud = 115200
+
+[pwm]
+mode = "low_speed"
+timer = 0
+channel = 0
+pin = 3
+
+[timer]
+mode = "gptimer"
+allocation = "idf_dynamic"
+
+[watchdog]
+mode = "twdt_user"
+
+[i2c]
+mode = "master"
+port = 0
+sda = 10
+scl = 11
+address = 80
+
+[exti]
+mode = "both_edges"
+pin = 2
+
+[spi]
+mode = "master"
+host = 2
+sclk = 18
+mosi = 19
+miso = 20
+cs = 6

@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+if(NOT EXISTS "${NEXUS_ROOT}/.nexus-source-sdk.json")
+    message(FATAL_ERROR "Install and relocate a Nexus source SDK first")
+endif()
+set(COMPONENTS main nexus)
+set(EXTRA_COMPONENT_DIRS "${NEXUS_ROOT}/integrations/esp_idf/nexus")
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(nexus_hil)

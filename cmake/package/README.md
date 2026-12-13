@@ -1,6 +1,6 @@
 # 可移位源码 SDK
 
-当前版本为 Nexus 0.4.0，版本值不建立发布、软件或硬件资格。消费者拥有装配、应用、
+当前版本为 Nexus 0.5.0，版本值不建立发布、软件或硬件资格。消费者拥有装配、应用、
 编译器／ABI、工作任务与资源预算；vendor 头和具体 provider 状态私有，不导出通用
 预编译 MCU ABI 或应用生成器。版本唯一权威是
 `dependencies/platform-compatibility.json`；CMake、生成头、安装包从它派生。
@@ -47,7 +47,7 @@ python cmake/package/package_source_sdk.py --source . --output /tmp/nexus-sdk
 ```cmake
 cmake_minimum_required(VERSION 3.31)
 project(my_device LANGUAGES C ASM)
-find_package(Nexus 0.4.0 EXACT CONFIG REQUIRED)
+find_package(Nexus 0.5.0 EXACT CONFIG REQUIRED)
 nexus_add_platform(ASSEMBLY "${CMAKE_CURRENT_SOURCE_DIR}/assembly.toml")
 nexus_add_firmware(my_device SOURCES main.c)
 ```

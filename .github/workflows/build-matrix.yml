@@ -3,6 +3,9 @@ name: Platform Contracts
 on:
   workflow_call:
     inputs:
+      hosted:
+        type: string
+        default: ''
       plan:
         type: string
         default: ''
@@ -15,6 +18,100 @@ defaults:
     shell: bash
 
 jobs:
+  esp-hosted:
+    name: ESP-IDF hosted assemblies
+    if: inputs.hosted != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Cache upstream distribution archives only
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/idf-tools/dist
+          key: esp-idf-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dependencies/esp-idf.lock.json') }}
+      - name: Prepare the locked IDF host once
+        env:
+          IDF_TOOLS_PATH: ${{ runner.temp }}/idf-tools
+        run: |
+          set -euo pipefail
+          python3.12 -m venv "$RUNNER_TEMP/host"
+          export PATH="$RUNNER_TEMP/host/bin:$PATH"
+          python -m pip install -r dependencies/environment-tools.txt
+          sdk="$RUNNER_TEMP/idf"
+          tag=$(python -c 'import json; print(json.load(open("dependencies/esp-idf.lock.json"))["tag"])')
+          commit=$(python -c 'import json; print(json.load(open("dependencies/esp-idf.lock.json"))["commit"])')
+          git clone --depth 1 --branch "$tag" https://github.com/espressif/esp-idf.git "$sdk"
+          test "$(git -C "$sdk" rev-parse HEAD)" = "$commit"
+          git -C "$sdk" submodule update --init --recursive --depth 1 --jobs 4
+          "$sdk/install.sh" esp32,esp32c3,esp32c6,esp32s3
+          # shellcheck disable=SC1091
+          source "$sdk/export.sh"
+          python -m pip install -r dependencies/esp-idf-linux-cp312.txt
+          python -m pip check
+          python -B -m unittest tools.esp_idf.test_generate tools.esp_idf.test_identity
+          python -B tools/esp_idf/identity.py --sdk "$sdk" --archives \
+            --compiler "$(command -v riscv32-esp-elf-gcc)"
+      - name: Configure, link and inspect selected images offline
+        env:
+          IDF_TOOLS_PATH: ${{ runner.temp }}/idf-tools
+          HOSTED_PROFILES: ${{ inputs.hosted }}
+        run: |
+          set -euo pipefail
+          export PATH="$RUNNER_TEMP/host/bin:$PATH"
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/idf/export.sh"
+          export IDF_COMPONENT_MANAGER=0
+          read -ra profiles <<< "$HOSTED_PROFILES"
+          for profile in "${profiles[@]}"; do
+            [[ "$profile" =~ ^(esp32[a-z0-9]*)/[a-z][a-z0-9_-]*$ ]]
+            target="${BASH_REMATCH[1]}"
+            assembly="$PWD/boards/espressif/$profile.toml"
+            out="$PWD/build/esp-hosted/$profile"
+            defaults=()
+            if [[ "${profile#*/}" == psram ]]; then
+              defaults+=("-DSDKCONFIG_DEFAULTS=$PWD/tests/integration/esp_idf/psram.defaults")
+            fi
+            cmake -S tests/integration/esp_idf -B "$out" -G Ninja \
+              -DIDF_TARGET="$target" -DSDKCONFIG="$out/sdkconfig" "${defaults[@]}" \
+              -DNEXUS_ROOT="$PWD" -DNEXUS_ASSEMBLY="$assembly"
+            cmake --build "$out" --parallel 4
+            python -B scripts/ci/esp_hosted.py --build "$out" --target "$target" \
+              --root "$PWD" --assembly "$assembly" --output "$out/report.json"
+            if [[ "${profile#*/}" == example ]]; then
+              python -B scripts/ci/esp_budget.py --image "$target" full "$out/hosted_check.elf" \
+                --limits "tests/integration/esp_budget/$target.json" --output "$out/memory.json"
+            fi
+          done
+      - name: Preserve hosted artifacts and evidence
+        if: always()
+        id: evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: esp-hosted
+          path: |
+            build/esp-hosted/**/report.json
+            build/esp-hosted/**/memory.json
+            build/esp-hosted/**/*.elf
+            build/esp-hosted/**/*.map
+            build/esp-hosted/**/*.bin
+            build/esp-hosted/**/compile_commands.json
+            build/esp-hosted/**/sdkconfig.json
+            build/esp-hosted/**/resolved.json
+          if-no-files-found: error
+          retention-days: 30
+      - uses: ./.github/actions/verification-result
+        if: success() && inputs.plan != ''
+        env:
+          NEXUS_CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        with:
+          plan: ${{ inputs.plan }}
+          worker: esp-hosted
+          artifact: ${{ steps.evidence.outputs.artifact-id }}
+          sha256: ${{ steps.evidence.outputs.artifact-digest }}
+
   native:
     name: Native contracts (${{ matrix.preset }})
     runs-on: ubuntu-24.04

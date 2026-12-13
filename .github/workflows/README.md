@@ -6,7 +6,7 @@
 
 | 工作流 | 责任 |
 |---|---|
-| build-matrix.yml | 四种 Native CTest／GoogleTest 模式、Arch／OS 编译检查、F4 板卡与外设装配 |
+| build-matrix.yml | 四种 Native CTest／GoogleTest 模式、Arch／OS 编译检查、F4 板卡与外设装配、ESP-IDF 托管构建 |
 | enterprise-tools.yml | testing／configure／ci 三个常规工具域，加 integration 与 freertos 独立范围，覆盖构建、依赖、SDK、预算和 HIL 工装 |
 | quality-checks.yml | 与 hook 共用格式和注释规则；在真实编译数据库上运行静态分析 |
 | docs-build.yml | 锁定工具、文档测试、Doxygen 和严格中英文站点构建 |
@@ -18,7 +18,14 @@ Git 对象证明已审阅的开发流程页或对应翻译仅修改正文时，C
 代码示例、生成输入、未知变更及无法验证的提交身份均触发完整分析。定时和手动运行
 执行完整分析。Python CodeQL、依赖审计和秘密扫描分别执行。
 
-构建、样式与依赖审计从 [同一版本文件](../actions/setup-build/.python-version) 选择 CPython。
+ESP-IDF 使用 Ubuntu 24.04 上的 Python 3.12 与单独的依赖锁。变更计划从每份
+ESP 装配解析芯片和板卡归属。只改装配时构建对应配置，修改独占板卡或芯片事实时
+构建其全部配置。纯行为测试或经核对的正文不触发 ESP 镜像构建。共享输入、未知
+变更、定时与手动运行覆盖全部配置。一个任务共享一次准备，缓存只保留发行归档。
+每个装配使用独立构建目录。执行者核对镜像、启动与内核归属、输入和工件摘要，
+汇总门禁重算计划并核对收条。软件证据不授予硬件资格。
+
+其余构建、样式与依赖审计从 [同一版本文件](../actions/setup-build/.python-version) 选择 CPython。
 构建准备先检查托管 Runner 的四个 GNU 驱动版本并记录摘要，再用 hash 锁一次安装
 完整 Python 工具闭包，按 preset 核对递归依赖。独立工具合同另外选择环境锁指定的编译器。
 分析器从签名源安装指定版本。更新前核对冷、热样本的工具身份和验证范围。
