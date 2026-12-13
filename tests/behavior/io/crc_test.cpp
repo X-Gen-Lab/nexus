@@ -98,6 +98,8 @@ TEST_F(Crc, OutputCanImmediatelyPrecedeOneInputWord) {
     EXPECT_EQ(pair[1], 0x34567890U);
 }
 TEST_F(Crc, OutputCannotReplaceTheInputOrInterface) {
+    EXPECT_EQ(nx_crc_port_compute(&port, words, 2U, 10U, words),
+              NX_ERROR_INVALID);
     EXPECT_EQ(nx_crc_port_compute(&port, words, 2U, 10U, words + 1U),
               NX_ERROR_INVALID);
     EXPECT_EQ(nx_crc_port_compute(&port, words, 2U, 10U,
