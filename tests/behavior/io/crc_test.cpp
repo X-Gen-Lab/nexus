@@ -79,6 +79,15 @@ TEST_F(Crc, InputMustBeAlignedNonwrappingAndPresentWhenNonempty) {
         NX_ERROR_INVALID);
     EXPECT_EQ(result, 0xabcdef12U);
 }
+TEST_F(Crc, OutputCanImmediatelyFollowOneInputWord) {
+    uint32_t pair[2]{0x12345678U, 0U};
+    EXPECT_CALL(backend, compute(pair, 1U, 10U, pair + 1U))
+        .WillOnce(testing::DoAll(testing::SetArgPointee<3>(0xdf8a8a2bU),
+                                 testing::Return(NX_SUCCESS)));
+    EXPECT_EQ(nx_crc_port_compute(&port, pair, 1U, 10U, pair + 1U), NX_SUCCESS);
+    EXPECT_EQ(pair[0], 0x12345678U);
+    EXPECT_EQ(pair[1], 0xdf8a8a2bU);
+}
 TEST_F(Crc, OutputCannotReplaceTheInputOrInterface) {
     EXPECT_EQ(nx_crc_port_compute(&port, words, 2U, 10U, words + 1U),
               NX_ERROR_INVALID);
