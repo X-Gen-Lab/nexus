@@ -74,7 +74,7 @@ bool nx_arch_is_privileged(void) {
 
 void nx_arch_dmb(void) {
 #if defined(NEXUS_ARCH_ESP_IDF_MODEL)
-    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    __sync_synchronize();
 #elif defined(__riscv)
     __asm__ volatile("fence iorw, iorw" ::: "memory");
 #else
@@ -91,7 +91,7 @@ void nx_arch_dsb(void) {
 
 void nx_arch_isb(void) {
 #if defined(NEXUS_ARCH_ESP_IDF_MODEL)
-    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    __sync_synchronize();
 #elif defined(__riscv)
     __asm__ volatile("fence.i" ::: "memory");
 #else

@@ -13,7 +13,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.ci.esp32c3_probe import check_elf, check_symbols, require
 from tools.esp_idf.identity import verify
-from tools.evidence.common import atomic_json, digest, load_json
+from tools.evidence.common import atomic_json, digest, load_json, regular_file
 from tools.evidence.identity import observe_git_source
 
 CHIPS = {"esp32": 0, "esp32c3": 5, "esp32s3": 9, "esp32c6": 13}
@@ -94,6 +94,20 @@ def run(build, *args):
     return subprocess.check_output(args, cwd=build, text=True, timeout=120)
 
 
+def source_evidence(sources, root, build, target):
+    """IDF v6 project.cmake creates one empty CMake executable input per build."""
+    marker = build / f"project_elf_src_{target}.c"
+    result = {}
+    for source in sources:
+        if source == marker:
+            content = regular_file(source, nonempty=False).read_bytes()
+            require(content == b"", "modified IDF executable placeholder")
+            result[str(source)] = hashlib.sha256(content).hexdigest()
+        elif source.is_relative_to(root):
+            result[str(source)] = digest(source)
+    return result
+
+
 def inspect(build, sdk, root, target, boot):
     name = "bootloader" if boot else "hosted_check"
     elf = build / (name + ".elf")
@@ -165,7 +179,7 @@ def inspect(build, sdk, root, target, boot):
         request, = [o for o in inspected if o.name == "request.c.obj"]
         require("__atomic_" not in run(build, nm, "-u", request), "atomic helper")
     return {"compiler": digest(driver), "units": len(rows), "owners": expected,
-            "sources": {str(s): digest(s) for s in sources if s.is_relative_to(root)},
+            "sources": source_evidence(sources, root, build, target),
             "headers": {str(h): digest(h) for h in headers if h.is_relative_to(root)}
             if not boot else {}}
 

@@ -51,3 +51,28 @@ class HostedEvidenceTests(unittest.TestCase):
             "__atomic_s32c1i_compare_exchange_4": "esp_libc",
             "nx_arch_atomic_storage": "nexus"})
         self.assertEqual(expected_owners(True, True), expected_owners(True))
+
+    def test_only_exact_idf_generated_placeholder_is_empty(self):
+        from pathlib import Path
+        import tempfile
+        from scripts.ci.esp_hosted import source_evidence
+        from tools.evidence.common import EvidenceError
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            for build in (root / "build", root / "build/bootloader"):
+                build.mkdir()
+                marker = build / "project_elf_src_esp32.c"
+                marker.touch()
+                self.assertEqual(source_evidence({marker}, root, build, "esp32"),
+                                 {str(marker): "e3b0c44298fc1c149afbf4c8996fb924"
+                                               "27ae41e4649b934ca495991b7852b855"})
+                for other in (root / marker.name, build / "project_elf_src_esp32c3.c"):
+                    other.touch()
+                    with self.assertRaises(EvidenceError):
+                        source_evidence({marker, other}, root, build, "esp32")
+                marker.write_text("int unexpected;")
+                with self.assertRaises(ValueError):
+                    source_evidence({marker}, root, build, "esp32")
+                marker.unlink()
+                with self.assertRaises(EvidenceError):
+                    source_evidence({marker}, root, build, "esp32")
