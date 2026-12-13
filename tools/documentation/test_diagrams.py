@@ -9,7 +9,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from tools.documentation import diagrams
+from tools.documentation import diagram_assets, diagrams
 
 
 SVG = ('<svg xmlns="http://www.w3.org/2000/svg" '
@@ -34,7 +34,7 @@ class DiagramContractTests(unittest.TestCase):
         self.environment["dot"] = str(self.tool)
         self.write_tool(SVG)
         self.registry()
-        labels = {label: label for label in diagrams.LABEL.findall(
+        labels = {label: label for label in diagram_assets.LABEL.findall(
             self.source.read_text(encoding="utf-8"))}
         (self.folder / "sample.labels.json").write_text(json.dumps({
             "schema_version": 1, "en": labels, "zh_CN": labels}),

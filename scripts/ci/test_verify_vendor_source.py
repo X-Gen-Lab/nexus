@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from verify_vendor_source import VendorSourceError, verify
+from tools.nexus_tooling.vendor_source import VendorSourceError, verify
 
 
 class GigaDeviceArchiveTests(unittest.TestCase):

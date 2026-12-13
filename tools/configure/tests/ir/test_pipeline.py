@@ -119,13 +119,15 @@ class PipelineTests(unittest.TestCase):
         self.assertIn(LEAF, dependencies.source_names("platform", None))
 
     def test_failed_observation_does_not_leak_and_unknown_scope_keeps_all(self):
-        with self.assertRaisesRegex(ValueError, "cancel"):
+        def cancel_resolution():
             with dependencies.observe_domains() as failed:
                 configure.resolve_ir(SDRAM)
+                self.assertIn("policies/sdram", failed)
                 raise ValueError("cancel")
+
+        self.assertRaisesRegex(ValueError, "cancel", cancel_resolution)
         with dependencies.observe_domains() as selected:
             configure.resolve_ir(GPIO)
-        self.assertIn("policies/sdram", failed)
         self.assertNotIn("policies/sdram", selected)
         full = dependencies.source_names("platform", None)
         self.assertEqual(dependencies.source_names("platform", None, domains={"unknown"}), full)

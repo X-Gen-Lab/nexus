@@ -1,7 +1,7 @@
 """Conservative Git ownership and shadow impact for observed build contexts."""
 
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 import re
 import subprocess
 

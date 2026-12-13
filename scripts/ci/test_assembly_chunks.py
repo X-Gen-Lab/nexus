@@ -5,8 +5,7 @@ import os
 from pathlib import Path
 import shlex
 import tempfile
-import unittest
-from unittest import mock
+from unittest import TestCase, mock
 
 import yaml
 
@@ -19,7 +18,7 @@ def workflow(name):
     return yaml.load(path.read_text(), Loader=yaml.BaseLoader)
 
 
-class AssemblyScheduling(unittest.TestCase):
+class AssemblyScheduling(TestCase):
     def test_plan_keeps_all_three_scopes_and_fresh_artifacts(self):
         jobs = workflow("build-matrix")["jobs"]
         self.assertIn("assemblies", jobs)
@@ -108,7 +107,7 @@ class AssemblyScheduling(unittest.TestCase):
                           concurrency["cancel-in-progress"])
 
 
-class ChunkExecution(unittest.TestCase):
+class ChunkExecution(TestCase):
     def setUp(self):
         from scripts.ci import assembly_chunks
         self.runner = assembly_chunks

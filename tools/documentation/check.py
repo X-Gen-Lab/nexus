@@ -9,8 +9,7 @@ import urllib.parse
 import urllib.request
 
 from tools.documentation.page_sources import (
-    EXCLUDED, OWNED_MARKDOWN_ROOTS, PAGE_TYPES, ROOT_MARKDOWN, adjacent_sources,
-    is_adjacent_source, is_source, metadata, sources,
+    EXCLUDED, adjacent_sources, metadata, sources,
 )
 
 LINK = re.compile(r"!?\[[^\]]*\]\((<[^>]+>|[^)]+)\)")

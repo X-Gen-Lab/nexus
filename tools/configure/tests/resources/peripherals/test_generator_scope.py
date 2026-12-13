@@ -69,11 +69,14 @@ class GeneratorScopeTests(unittest.TestCase):
                                invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP)
             leaf.write_bytes(revised)
             os.utime(leaf, ns=(stamp, stamp))
-            result = subprocess.run([
-                sys.executable, "-I", "-B", "-c",
-                "import sys; sys.path.insert(0, sys.argv[1]); "
-                "from tools.configure.policies import sdram",
-                str(mirror)], capture_output=True, text=True, timeout=30)
+            probe = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from tools.configure.policies import sdram
+"""
+            result = subprocess.run(
+                [sys.executable, "-I", "-B", "-c", probe, str(mirror)],
+                capture_output=True, text=True, timeout=30)
             self.assertNotEqual(result.returncode, 0)
             self.assertRegex(result.stderr, "Loaded policy.*sdram")
 

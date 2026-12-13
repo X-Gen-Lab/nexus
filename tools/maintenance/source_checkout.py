@@ -43,7 +43,7 @@ def require_clean_repository(path: Path):
     if (path / ".git").is_symlink():
         raise EvidenceError("dependency Git marker must not be symlinked")
     actual = git(path, "rev-parse", "--show-toplevel").stdout.strip()
-    if actual != str(path):
+    if actual != path.as_posix():
         raise EvidenceError("dependency directory is not its own Git root")
     if git(path, "diff", "--cached", "--quiet", "HEAD", check=False).returncode:
         raise EvidenceError("dependency index contains uncommitted changes")
@@ -122,7 +122,7 @@ def verify_selected_checkout(root: Path, source: Path, identifier: str,
         raise EvidenceError("selected source commit/tree differs: " + item.path)
     gitlinks(source, item.path)
     if not development:
-        if git(root, "rev-parse", "--show-toplevel").stdout.strip() != str(root):
+        if git(root, "rev-parse", "--show-toplevel").stdout.strip() != root.as_posix():
             raise EvidenceError("selected source requires its owning checkout")
         declaration, observed = snapshot(root / ".gitmodules")
         indexed = git(root, "show", ":.gitmodules",

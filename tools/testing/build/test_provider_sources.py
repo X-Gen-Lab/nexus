@@ -74,7 +74,7 @@ file(WRITE "${{CMAKE_CURRENT_BINARY_DIR}}/provider-dependencies.txt"
             self.assertEqual(result.returncode, 0,
                              result.stdout + result.stderr)
             dependencies = (source / "build/provider-dependencies.txt").read_text().split(";")
-            self.assertTrue({"Nexus::CoreTime", "Nexus::CoreFault"} <= set(dependencies))
+            self.assertLessEqual({"Nexus::CoreTime", "Nexus::CoreFault"}, set(dependencies))
             if not controllers:
                 self.assertNotIn("Nexus::CoreRequest", dependencies)
             if ("uart", "dma-tx") in controllers:

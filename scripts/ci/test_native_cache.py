@@ -3,8 +3,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
-import unittest
-from unittest import mock
+from unittest import TestCase, mock
 
 import yaml
 
@@ -13,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ACTION = ROOT / ".github/actions/native-cache/action.yml"
 
 
-class NativeCacheAction(unittest.TestCase):
+class NativeCacheAction(TestCase):
     def test_only_same_repo_pull_requests_can_restore_compiler_objects(self):
         self.assertTrue(ACTION.is_file(), "Native PR cache action is missing")
         action = yaml.load(ACTION.read_text(), Loader=yaml.BaseLoader)
@@ -38,7 +37,7 @@ class NativeCacheAction(unittest.TestCase):
         self.assertNotIn("\n", prefix)
 
 
-class NativeCacheEvidence(unittest.TestCase):
+class NativeCacheEvidence(TestCase):
     def setUp(self):
         from scripts.ci import native_cache
         self.cache = native_cache

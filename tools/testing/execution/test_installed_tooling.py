@@ -76,8 +76,11 @@ class InstalledToolingTests(unittest.TestCase):
         cls.nx = binary / ("nx.exe" if os.name == "nt" else "nx")
         run([sys.executable, "-I", "-B", "-m", "pip", "--python", python, "install",
              "--no-index", "--no-deps", "--no-cache-dir", cls.wheel], cls.empty)
-        run([python, "-c", "import importlib.util as u; "
-             "assert all(u.find_spec(n) is None for n in ('tools', 'scripts'))"], cls.empty)
+        probe = """
+import importlib.util
+assert all(importlib.util.find_spec(n) is None for n in ('tools', 'scripts'))
+"""
+        run([python, "-c", probe], cls.empty)
         original = cls.directory / "export"
         run([sys.executable, "-I", "-B", ROOT / "cmake/package/package_source_sdk.py",
              "--source", ROOT, "--output", original, "--development-fixture"], cls.empty)
