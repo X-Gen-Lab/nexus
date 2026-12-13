@@ -85,7 +85,9 @@ def result(row, source, plan_sha, artifact_id, artifact_sha, reports):
             "invalid artifact ID")
     require(isinstance(reports, dict) and reports and set(reports) == set(row["reports"]),
             "incomplete report set for " + row["id"])
-    return dict(schema=1, kind="verification-result", id=row["id"], contract=digest(row),
+    # The plan digest binds the selection reason. Workers only see the static obligation.
+    contract = {key: value for key, value in row.items() if key != "reason"}
+    return dict(schema=1, kind="verification-result", id=row["id"], contract=digest(contract),
                 plan=sha256_value(plan_sha), checkout=source[row["revision"]],
                 run_id=source["run_id"], attempt=source["attempt"], status="passed",
                 artifact_id=artifact_id, artifact_sha256=sha256_value(artifact_sha),

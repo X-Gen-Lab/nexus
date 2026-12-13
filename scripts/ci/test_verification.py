@@ -17,7 +17,8 @@ class VerificationTests(unittest.TestCase):
         cls.plan = gate.plan(cls.origin, {"code": True, "docs": False, "tooling": True,
                                          "workflows": False}, {"mode": "full", "changes": []})
         cls.results = []
-        for index, row in enumerate(cls.plan["obligations"]):
+        # Workers derive their contracts independently of the planner's selection reasons.
+        for index, row in enumerate(gate.obligations(gate.ROOT)):
             reports = {key: "f" * 64 for key in row["reports"]}
             cls.results.append(gate.result(row, cls.origin, gate.digest(cls.plan),
                                            str(index + 1), f"{index + 1:064x}", reports))
@@ -35,6 +36,18 @@ class VerificationTests(unittest.TestCase):
                      self.results[:-1] + self.results[:1], self.results + [{}]):
             with self.assertRaises(ValueError):
                 gate.aggregate(self.plan, rows)
+
+    def test_selection_reason_and_worker_contract_are_bound_separately(self):
+        planned = deepcopy(self.plan)
+        planned["obligations"][0]["reason"] = "different selection"
+        with self.assertRaises(ValueError):
+            gate.aggregate(planned, self.results)
+        planned["obligations"][0]["prerequisites"] = []
+        rows = deepcopy(self.results)
+        for receipt in rows:
+            receipt["plan"] = gate.digest(planned)
+        with self.assertRaises(ValueError):
+            gate.aggregate(planned, rows)
 
     def test_each_wrong_dimension_rejects(self):
         for field, value in (("id", "future"), ("schema", 2), ("plan", "1" * 64),
