@@ -1,7 +1,14 @@
 """A hosted SDK uses the product's kernel and network stack exclusively."""
+import importlib.util
+from pathlib import Path
 import unittest
 
-from cmake.package import package_source_sdk as sdk
+# A pip-installed CMake owns the "cmake" import name on development hosts.
+ROOT = Path(__file__).resolve().parents[3]
+spec = importlib.util.spec_from_file_location(
+    "hosted_source_sdk", ROOT / "cmake/package/package_source_sdk.py")
+sdk = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sdk)
 
 
 class HostedSDKTests(unittest.TestCase):
