@@ -31,6 +31,20 @@ NEXUS_BUILD_JOBS=2 python scripts/ci/sdk_consumers.py --all --allow-network \
 `verification.json`、每条命令退出码、Native 运行结果、MCU ELF／BIN／map 和
 资源报告。不要缓存成功报告、过滤完整验收或把缺失执行补成通过。
 
+## 复跑外部节点
+
+使用本页开头的完整导出和同一干净提交，在具备锁定工具的 Linux 环境中执行。以下命令要求全新的输出目录和唯一匹配的包。主机工具在独立环境安装，消费者在空目录使用搬迁后的只读 SDK。证据位于 `build/quality/robot/evidence`，逐节点核对输入、命令、退出结果和镜像。示例边界见[跨厂商迁移](cross-vendor.md)。
+
+```sh
+python -I -B -m pip wheel --no-index --no-deps --no-build-isolation --no-cache-dir -w build/wheels .
+python -B scripts/ci/robot_consumer.py \
+  --sdk-archive build/quality/sdk-consumers/nexus-source-sdk-*.tar.gz \
+  --wheel build/wheels/*.whl --expected-revision "$(git rev-parse HEAD)" \
+  --output build/quality/robot --workers 2
+```
+
+在检出根运行 `python -B -m tools.documentation.qualification_view --help` 查看生成参数。将本轮已核验的消费者报告及其独立摘要、源码清单和原始 SDK 包绑定到干净提交。交付双语视图时分别标明声明范围、实际执行和物理状态。未执行的组合不能由相邻器件的结果推断。
+
 ## 单独导出产品范围
 
 以下命令仅演示默认 F4 裸机产品包，不执行完整维护计划。普通应用只交付自己实际

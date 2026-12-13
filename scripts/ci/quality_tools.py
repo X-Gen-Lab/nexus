@@ -21,7 +21,10 @@ import threading
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from scripts.ci import scheduling
 from tools.dev import process
+from tools.evidence.common import atomic_json, digest
+from tools.evidence.identity import canonical_digest
 
 OWNED = {"core", "io", "os", "components", "arch", "boards", "soc", "drivers", "platform",
          "tools"}
@@ -677,8 +680,34 @@ class AnalysisInputs:
                 raise ValueError('External header ownership changed during analysis')
 
 
+def analysis_plan(kind, root, selected, contexts, parallel, database_sha256):
+    """Keep full semantic identities separate from path-portable timing hints."""
+    costs, median = scheduling.history(kind)
+    rows = []
+    for index, context in enumerate(contexts):
+        entry = context["entry"]
+        arguments = analysis_arguments(entry)
+        # A historical cost can only change placement, never equivalence.
+        hint = canonical_digest([arg.replace(str(root), "$ROOT") for arg in arguments[1:]])[:20]
+        identity = canonical_digest([entry["directory"], entry["file"], arguments])
+        rows.append({"index": index, "identity": identity,
+                     "compilation_indexes": context["compilation_indexes"],
+                     "estimated_ms": costs.get(hint, median), "measured": hint in costs})
+    return scheduling.plan(kind, parallel, 4, rows, len(selected), database_sha256=database_sha256)
+
+
+def validate_database(kind, entry, directory):
+    """The single-entry database consumed by the analyzer must survive the run intact."""
+    projected = (compilation_entry(entry) if kind == "tidy"
+                 else cppcheck_compilation_entry(entry))
+    actual = (directory / "compile_commands.json").read_bytes()
+    if actual != json.dumps([projected]).encode():
+        raise ValueError("Changed analysis context database")
+    return hashlib.sha256(actual).hexdigest()
+
+
 def analyze_context(kind, root, tool, index, context, directory, cancel_event,
-                    timeout, inputs):
+                    timeout, inputs, identity):
     """Analyze one actual context with isolated files and retained commands."""
     output = io.StringIO()
     entry = context["entry"]
@@ -723,10 +752,14 @@ def analyze_context(kind, root, tool, index, context, directory, cancel_event,
         output.write("Command receipt: " + str(result.receipt_path) + "\n")
         if result.returncode == 130:
             cancel_event.set()
-        return result.returncode, output.getvalue()
+        completed = None
+        if result.returncode == 0:
+            completed = scheduling.execution(result.receipt_path, argv, index, identity)
+            completed["database_sha256"] = validate_database(kind, entry, directory)
+        return result.returncode, output.getvalue(), completed
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         output.write(f"Analysis execution failed: {error}\n")
-        return 1, output.getvalue()
+        return 1, output.getvalue(), None
 
 
 def run(kind: str, root: Path, build: Path, tool: str, report: Path, *,
@@ -734,14 +767,20 @@ def run(kind: str, root: Path, build: Path, tool: str, report: Path, *,
     report.parent.mkdir(parents=True, exist_ok=True)
     cancel_event = threading.Event()
     previous = {}
+    schedule = report.with_suffix(".schedule.json")
     try:
+        schedule.unlink(missing_ok=True)
         parallel = process.positive_integer(parallel, "analysis parallelism")
         timeout = float(timeout)
         if not 0 < timeout < float("inf"):
             raise ValueError("analysis timeout must be finite and positive")
         root = root.resolve()
+        database = build / "compile_commands.json"
+        initial = digest(database)
         selected = commands(root, build.resolve())
         contexts = analysis_contexts(selected)
+        plan = analysis_plan(kind, root, selected, contexts, parallel, initial)
+        atomic_json(schedule, {**plan, "status": "planned"})
         inputs = AnalysisInputs()
         attempts = report.parent / (report.stem + ".contexts")
         attempts.mkdir(exist_ok=True)
@@ -785,20 +824,33 @@ def run(kind: str, root: Path, build: Path, tool: str, report: Path, *,
             # queued commands from launching through the shared runner event.
             failed = False
             with concurrent.futures.ThreadPoolExecutor(max_workers=parallel) as pool:
-                futures = [pool.submit(
-                    analyze_context, kind, root, tool, index, context,
-                    directory / str(index), cancel_event, timeout, inputs)
-                    for index, context in enumerate(contexts)]
-                for future in futures:
-                    code, text = future.result()
+                # Submit heavy work early across queues. Drain in original context
+                # order so every existing transcript and index stays attributable.
+                order = scheduling.dispatch(plan["shards"])
+                futures = {index: pool.submit(
+                    analyze_context, kind, root, tool, index, contexts[index],
+                    directory / str(index), cancel_event, timeout, inputs,
+                    plan["contexts"][index]["identity"]) for index in order}
+                results = []
+                for index in range(len(contexts)):
+                    code, text, result = futures.pop(index).result()
                     output.write(text)
                     output.flush()
                     failed |= code != 0
+                    if result is not None:
+                        results.append(result)
             if kind == 'cppcheck':
                 output.write(f'Compiler observation contexts: {len(inputs.compilers)}\n')
                 output.write(f'Foreign header inventories: {len(inputs.headers)}\n')
                 inputs.validate(output, cancel_event)
-            return 130 if cancel_event.is_set() else int(failed)
+            if cancel_event.is_set() or failed:
+                return 130 if cancel_event.is_set() else 1
+            if digest(database) != initial:
+                raise ValueError("Compilation database changed during analysis")
+            for index, context in enumerate(contexts):
+                validate_database(kind, context["entry"], directory / str(index))
+            atomic_json(schedule, scheduling.completed(plan, results))
+            return 0
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         with report.open("a", encoding="utf-8") as output:
             output.write(f"Analysis execution failed: {error}\n")

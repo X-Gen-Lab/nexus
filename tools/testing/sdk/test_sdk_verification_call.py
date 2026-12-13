@@ -1312,7 +1312,8 @@ class SDKConsumerParallelTests(unittest.TestCase):
     def test_verifier_uses_one_consumer_plan_without_a_copy(self):
         from tools.maintenance import consumer_profiles
         for name in ("BASE_CONSUMERS", "MODERN_CONSUMERS", "SELECTED_CONSUMERS",
-                     "SERVICE_CONSUMERS"):
+                     "SERVICE_CONSUMERS", "consumer_name", "base_assembly",
+                     "service_requires_retention"):
             self.assertIs(getattr(self.consumer, name), getattr(consumer_profiles, name))
         expected = {
             (name, ("tools/configure/assemblies/" if stem in

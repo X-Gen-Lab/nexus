@@ -222,6 +222,12 @@ class SDKChangeTests(unittest.TestCase):
         self.assertIn("scripts/ci/sdk_consumers.py", commands)
         self.assertIn("--plan", commands)
         self.assertIn("--output build/quality/sdk-consumers", commands)
-        upload = steps[-1]["with"]["path"].splitlines()
+        evidence, = [step for step in steps if step.get("id") == "evidence"]
+        upload = evidence["with"]["path"].splitlines()
+        self.assertIn("build/quality/robot/evidence/**", upload)
+        self.assertEqual(jobs["sdk-consumers"]["env"]["NEXUS_SDK_ALL"], "true")
+        self.assertIn("scripts/ci/robot_consumer.py", commands)
+        self.assertEqual(sdk_consumers.sdk_changes(["scripts/ci/robot_consumer.py"]),
+                         ["scripts/ci/robot_consumer.py"])
         self.assertIn("build/quality/sdk-consumers/nexus-source-sdk-*.tar.gz", upload)
         self.assertIn("build/quality/sdk-consumers/* build/bin/*", upload)

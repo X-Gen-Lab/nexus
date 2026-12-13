@@ -169,7 +169,7 @@ class WorkflowContracts(unittest.TestCase):
     def test_ci_keeps_pr_manual_schedule_and_readonly_permissions(self):
         document = workflow('ci.yml')
         self.assertEqual(set(document['on']),
-                         {'push', 'pull_request', 'workflow_dispatch', 'schedule'})
+                         {'push', 'pull_request', 'workflow_dispatch', 'schedule', 'merge_group'})
         self.assertEqual(document['permissions'],
                          {'contents': 'read', 'pull-requests': 'read'})
         self.assertEqual(document['jobs']['docs']['permissions'],
@@ -681,9 +681,10 @@ class WorkflowContracts(unittest.TestCase):
         commands.extend('\n'.join(' '.join(args) for args in case.commands)
                         for key, group in plan(ROOT).items()
                         if not key.startswith('provider-') for case in group)
-        for command in commands:
+        self.assertIn('--shards 4 --parallel 4', commands[0])
+        for index, command in enumerate(commands):
             self.assertIn('tools/dev/dev.py configure', command)
-            self.assertIn('tools/dev/dev.py build', command)
+            self.assertIn('tools/dev/dev.py build' if index else 'scripts/ci/native_build.py', command)
             self.assertNotIn('kconfig', command.lower())
 
     def test_actions_initializer_uses_recursive_pinned_gitlinks(self):
@@ -726,7 +727,7 @@ class WorkflowContracts(unittest.TestCase):
     def test_cold_native_build_leaves_time_for_tests_and_evidence(self):
         native = workflow('build-matrix.yml')['jobs']['native']
         build, = [step for step in native['steps']
-                  if 'tools/dev/dev.py build' in step.get('run', '')]
+                  if 'scripts/ci/native_build.py' in step.get('run', '')]
         budget = int(build.get('env', {}).get('NEXUS_COMMAND_TIMEOUT', 0))
         self.assertGreater(budget, 30 * 60)
         self.assertLessEqual(budget, (int(native['timeout-minutes']) - 15) * 60)
@@ -736,6 +737,7 @@ class WorkflowContracts(unittest.TestCase):
         native = workflow('build-matrix.yml')['jobs']['native']
         commands = '\n'.join(step.get('run', '') for step in native['steps'])
         self.assertEqual(commands.count('scripts/ci/native_contracts.py'), 1)
+        self.assertEqual(commands.count('--require-build-schedule'), 1)
         self.assertNotIn('scripts/ci/tdd_gate.py', commands)
         self.assertNotIn('tools/dev/dev.py test', commands)
         self.assertIn('--preset "${{ matrix.preset }}"', commands)

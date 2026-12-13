@@ -8,6 +8,7 @@ on:
   push:
     branches: [ main, develop ]
   pull_request:
+  merge_group:
   workflow_dispatch:
   schedule:
     - cron: '0 2 * * *'
@@ -21,6 +22,7 @@ jobs:
     name: Detect Changes
     runs-on: ubuntu-24.04
     outputs:
+      plan: ${{ steps.filter.outputs.plan }}
       code: ${{ steps.filter.outputs.code }}
       docs: ${{ steps.filter.outputs.docs }}
       workflows: ${{ steps.filter.outputs.workflows }}
@@ -34,13 +36,20 @@ jobs:
         env:
           NEXUS_CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           NEXUS_CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 tools/dev/change_paths.py --github-output "$GITHUB_OUTPUT"
+        run: python3 -B scripts/ci/verification.py plan --github-output "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: change-plan
+          path: build/verification/plan.json
+          if-no-files-found: error
 
   build-test:
     name: Build & Test
     needs: changes
     if: needs.changes.outputs.code == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/build-matrix.yml
+    with:
+      plan: ${{ needs.changes.outputs.plan }}
     secrets: inherit
 
   code-quality:
@@ -48,6 +57,7 @@ jobs:
     needs: changes
     uses: ./.github/workflows/quality-checks.yml
     with:
+      plan: ${{ needs.changes.outputs.plan }}
       run_static_analysis: ${{ needs.changes.outputs.code == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
   tool-contracts:
@@ -55,6 +65,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.tooling == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/enterprise-tools.yml
+    with:
+      plan: ${{ needs.changes.outputs.plan }}
 
   docs:
     name: Documentation
@@ -62,6 +74,7 @@ jobs:
     if: needs.changes.outputs.docs == 'true' || needs.changes.outputs.code == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/docs-build.yml
     with:
+      plan: ${{ needs.changes.outputs.plan }}
       emit_pages: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
@@ -83,8 +96,26 @@ jobs:
     if: always()
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: Check required results
         env:
           CI_NEEDS_JSON: ${{ toJSON(needs) }}
           CI_EVENT_NAME: ${{ github.event_name }}
         run: python3 scripts/ci/check_required_jobs.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: verification-*
+          path: build/verification/receipts
+          digest-mismatch: error
+      - name: Recompute the plan and match all concrete results
+        env:
+          NEXUS_CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          NEXUS_CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          VERIFICATION_PLAN: ${{ needs.changes.outputs.plan }}
+        run: python3 -B scripts/ci/verification.py gate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-summary
+          path: build/verification/summary.json
+          if-no-files-found: error

@@ -2,6 +2,9 @@ name: Quality Checks
 on:
   workflow_call:
     inputs:
+      plan:
+        type: string
+        default: ''
       run_static_analysis:
         type: boolean
         default: true
@@ -50,6 +53,7 @@ jobs:
         run: .venv/bin/python -m pre_commit run nexus-style --all-files --show-diff-on-failure
       - name: Retain the executed style report
         if: always()
+        id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: required-commit-style
@@ -59,6 +63,14 @@ jobs:
           retention-days: 30
           include-hidden-files: true
           if-no-files-found: error
+      - uses: ./.github/actions/verification-result
+        if: success() && inputs.plan != ''
+        with:
+          plan: ${{ inputs.plan }}
+          worker: style
+          artifact: ${{ steps.evidence.outputs.artifact-id }}
+          sha256: ${{ steps.evidence.outputs.artifact-digest }}
+
   static-analysis:
     name: Required static analysis (${{ matrix.analyzer }})
     strategy:
@@ -119,6 +131,7 @@ jobs:
         run: .venv/bin/python scripts/ci/quality_tools.py cppcheck --build-dir build/native-debug --tool cppcheck --parallel 2 --report build/quality/cppcheck.txt
       - name: Retain reports on success and failure
         if: always()
+        id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: required-static-analysis-${{ matrix.analyzer }}
@@ -128,6 +141,14 @@ jobs:
           retention-days: 30
           include-hidden-files: true
           if-no-files-found: error
+      - uses: ./.github/actions/verification-result
+        if: success() && inputs.plan != ''
+        with:
+          plan: ${{ inputs.plan }}
+          worker: ${{ matrix.analyzer }}
+          artifact: ${{ steps.evidence.outputs.artifact-id }}
+          sha256: ${{ steps.evidence.outputs.artifact-digest }}
+
 # MISRA qualification needs an agreed rule set and approved deviations.
 # An empty stderr file does not establish compliance. Style checks retain
 # unchanged sealed debt explicitly; required analysis rejects findings/tool failures.

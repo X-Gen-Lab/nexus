@@ -72,6 +72,16 @@ Native 模式不重复执行与模式无关的工具测试。ARM 和迁移后的
 `dev.py configure` 只配置当前平台源码根，拒绝指向其他工程的 `-S`。外部产品使用
 其显式 CMake 命令，保持产品源码和平台托管构建的责任分开。
 
+## 对照执行计划与回执
+
+在干净检出根目录运行 `python -B scripts/ci/verification.py plan --base "$(git rev-parse HEAD^)" --run-id 1`。把每次本地运行的编号换成独立值。在 `build/verification/plan.json` 查看改动两侧的归属、选择理由、预计成本和报告路径。PR 同时考虑贡献分支及实际合并树的变更。只有已审的纯正文和私有行为用例改动可以缩小既有作业范围。基线不明、生成器、公共接口、工具链或未知输入走完整矩阵。
+
+`CI Status` 始终检查作业状态，再从同一源码重算计划。每个执行者校验本次报告，将计划摘要、检出身份、运行编号、尝试次数和制品摘要写入独立回执。源码 SDK 和提交风格检查使用贡献提交，其余作业使用实际检出。缺失、重复、取消、失败或跨次复用不能放行。重跑时执行整轮。独立的 Security 工作流另行核验。
+
+每种 Native 模式在自己的构建树内按实际目标分组，共享已编译的依赖并检查默认目标。两种静态分析分别按编译上下文分组。装配分块在归档前比对文件内容，保留每个夹具的目录、预算和失败输出。历史耗时只用于排序和估算。
+
+解开前后两轮的计划、汇总和装配制品，各自保留 `plan.json`、`summary.json` 与 `assemblies-*` 子目录。在检出根运行 `python -B scripts/ci/assembly_evidence.py --shadow BEFORE AFTER`。两侧的目标来自 CMake File API，实际头文件依赖来自 Ninja。只有可配对的观测图才建议局部镜像和上下文。缺失的图和条件分支不能证明无影响。影子结果不替换完整门禁。
+
 ## 并行构建的目录所有权
 
 托管 configure／build／test／check、TDD、Native runtime 和 matrix 共用每个规范

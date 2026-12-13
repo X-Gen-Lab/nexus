@@ -8,7 +8,7 @@ source_language: zh_CN
 (development.roadmap)=
 # Nexus 版本路线图
 
-维护者按版本核对工作包和退出条件。0.4.0 是下一版目标。Wave 1 与 Wave 2 已通过阶段门禁，验证记录见[草稿 PR #97](https://github.com/X-Gen-Lab/nexus/pull/97)。Wave 3 正在集成。起点为合并 [PR #95](https://github.com/X-Gen-Lab/nexus/pull/95) 的主线 `084ad9f6227802e7c3e931e455b6e24221f51eae`，源码版本为 `0.3.0`。工作包编号在各版本内独立。0.3 的未决事项继续按下文追踪。
+维护者按版本核对工作包和退出条件。0.4.0 的前三波已通过阶段门禁，候选验收和未关闭项见[草稿 PR #97](https://github.com/X-Gen-Lab/nexus/pull/97)。起点为合并 [PR #95](https://github.com/X-Gen-Lab/nexus/pull/95) 的主线 `084ad9f6227802e7c3e931e455b6e24221f51eae`。源码版本不授予发布资格。工作包编号在各版本内独立，0.3 的未决事项继续按下文追踪。
 
 ## 0.4.0 架构决策
 

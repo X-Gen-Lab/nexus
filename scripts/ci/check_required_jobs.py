@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional
 
 GATE_JOBS = ("build-test", "code-quality", "tool-contracts", "docs")
 OUTPUT_NAMES = ("code", "docs", "workflows", "tooling")
-EVENT_NAMES = ("push", "pull_request", "schedule", "workflow_dispatch")
+EVENT_NAMES = ("push", "pull_request", "schedule", "workflow_dispatch", "merge_group")
 
 
 @dataclass

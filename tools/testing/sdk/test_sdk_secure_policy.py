@@ -10,7 +10,7 @@ from pathlib import Path
 import unittest
 
 from tools.maintenance import consumer_profiles
-from tools.configure import configure
+from tools.configure import configure, metadata
 from tools.evidence.common import file_identity
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -73,7 +73,8 @@ class SDKSecurePolicyTests(unittest.TestCase):
                     prefix, base, profile, self.execute,
                     expected_revision="a" * 40, fixture=True)
                 cmake = (source / "CMakeLists.txt").read_text()
-                self.assertIn("find_package(Nexus 0.3.0 EXACT", cmake)
+                version = metadata.load_policy(ROOT)["semantic_version"]
+                self.assertIn(f"find_package(Nexus {version} EXACT", cmake)
                 self.assertIn("nexus_add_tls()", cmake)
                 self.assertIn("nexus_add_coremqtt()", cmake)
                 self.assertIn("Nexus::TLSStorage", cmake)

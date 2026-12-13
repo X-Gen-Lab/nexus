@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 17043bc0523ebaeb740f80b875b8a1235f60308b5963d70c4e791599a38cbfe8\n"
+"X-Nexus-Source-SHA256: f8a9c1366f9517e15c530112094ccdbf0480a4072226b0b1884e94696e34aef8\n"
 
 #: ../../../../../../docs/reference/contracts/engineering.md:9
 msgid "平台工程手册"
@@ -39,6 +39,14 @@ msgstr ""
 " Board and firmware algorithms use C directly. CMake targets alone own "
 "software dependencies. Initialization does not start a scheduler, and "
 "factory lookup does not initialize hardware."
+
+#: ../../../../workspace/nexus/docs/reference/contracts/engineering.md:20
+msgid "保留厂商仓库、精确 gitlink、来源锁和许可证。按装配准备、编译和导出依赖。 未选择的库存留在仓库。生产范围以精确器件、板卡和模式为准。"
+msgstr ""
+"Retain vendor repositories, exact gitlinks, source locks, and licenses. "
+"Prepare, compile, and export dependencies for the selected assembly. "
+"Unselected inventory stays in the repository. Production scope follows the "
+"exact device, board, and mode."
 
 #: ../../../../../../docs/reference/contracts/engineering.md:23
 msgid "测试保留规则"
@@ -169,6 +177,26 @@ msgstr ""
 "explicit CMake commands, keeping product-source and platform-managed build "
 "responsibilities separate."
 
+#: ../../../../../../../docs/reference/contracts/engineering.md:75
+msgid "对照执行计划与回执"
+msgstr "Match verification results to the plan"
+
+#: ../../../../../../../docs/reference/contracts/engineering.md:77
+msgid "在干净检出根目录运行 `python -B scripts/ci/verification.py plan --base \"$(git rev-parse HEAD^)\" --run-id 1`。把每次本地运行的编号换成独立值。在 `build/verification/plan.json` 查看改动两侧的归属、选择理由、预计成本和报告路径。PR 同时考虑贡献分支及实际合并树的变更。只有已审的纯正文和私有行为用例改动可以缩小既有作业范围。基线不明、生成器、公共接口、工具链或未知输入走完整矩阵。"
+msgstr "Run `python -B scripts/ci/verification.py plan --base \"$(git rev-parse HEAD^)\" --run-id 1` at the root of a clean checkout. Give each local run a distinct number. Inspect `build/verification/plan.json` for ownership on both sides, selection reasons, cost estimates and report paths. For a PR, consider changes to both the contributing branch and the tested merge tree. Only reviewed prose and private behavior test edits may narrow the existing job set. An unknown baseline, generators, public interfaces, toolchains and unknown inputs require the full matrix."
+
+#: ../../../../../../../docs/reference/contracts/engineering.md:79
+msgid "`CI Status` 始终检查作业状态，再从同一源码重算计划。每个执行者校验本次报告，将计划摘要、检出身份、运行编号、尝试次数和制品摘要写入独立回执。源码 SDK 和提交风格检查使用贡献提交，其余作业使用实际检出。缺失、重复、取消、失败或跨次复用不能放行。重跑时执行整轮。独立的 Security 工作流另行核验。"
+msgstr "`CI Status` always checks job outcomes and then recomputes the plan from the same source. Each worker validates its current reports and records the plan digest, checkout, run number, attempt and artifact digest in its own receipt. Source SDK and commit style checks use the contributing commit. Other jobs use the tested checkout. Missing, duplicate, cancelled, failed or reused results cannot pass. Rerun the entire workflow when retrying. Verify the separate Security workflow independently."
+
+#: ../../../../../../../docs/reference/contracts/engineering.md:81
+msgid "每种 Native 模式在自己的构建树内按实际目标分组，共享已编译的依赖并检查默认目标。两种静态分析分别按编译上下文分组。装配分块在归档前比对文件内容，保留每个夹具的目录、预算和失败输出。历史耗时只用于排序和估算。"
+msgstr "Each Native mode groups actual targets in its own build tree, shares compiled dependencies and checks the default target. The two static analyzers group compilation contexts independently. Assembly workers compare file contents when archiving and retain each fixture’s directory, budget and failure output. Historical timings only inform ordering and cost estimates."
+
+#: ../../../../../../../docs/reference/contracts/engineering.md:83
+msgid "解开前后两轮的计划、汇总和装配制品，各自保留 `plan.json`、`summary.json` 与 `assemblies-*` 子目录。在检出根运行 `python -B scripts/ci/assembly_evidence.py --shadow BEFORE AFTER`。两侧的目标来自 CMake File API，实际头文件依赖来自 Ninja。只有可配对的观测图才建议局部镜像和上下文。缺失的图和条件分支不能证明无影响。影子结果不替换完整门禁。"
+msgstr "Unpack each run’s plan, summary and assembly artifacts into its own directory, keeping `plan.json`, `summary.json` and the `assemblies-*` subdirectories. Run `python -B scripts/ci/assembly_evidence.py --shadow BEFORE AFTER` at the checkout root. Both sets of targets come from the CMake File API. Ninja supplies observed header dependencies. A narrower set of images and contexts is suggested only for paired observations. Missing graphs and unobserved conditional branches cannot establish that a change has no effect. The full gate remains in force during shadow evaluation."
+
 #: ../../../../../../docs/reference/contracts/engineering.md:72
 msgid "并行构建的目录所有权"
 msgstr "Directory ownership for parallel builds"
@@ -244,11 +272,3 @@ msgstr ""
 "faults. Physical HIL remains not_executed. PRs record changes, actual "
 "validation and remaining limits without a duplicate candidate-promotion or "
 "task-ledger system."
-
-#: ../../../../workspace/nexus/docs/reference/contracts/engineering.md:20
-msgid "保留厂商仓库、精确 gitlink、来源锁和许可证。按装配准备、编译和导出依赖。 未选择的库存留在仓库。生产范围以精确器件、板卡和模式为准。"
-msgstr ""
-"Retain vendor repositories, exact gitlinks, source locks, and licenses. "
-"Prepare, compile, and export dependencies for the selected assembly. "
-"Unselected inventory stays in the repository. Production scope follows the "
-"exact device, board, and mode."

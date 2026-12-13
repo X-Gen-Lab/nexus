@@ -28,7 +28,8 @@ from tools.maintenance.consumer_profiles import (BASE_CONSUMERS, EEPROM_CONSUMER
                                      EEPROMConsumer, F103RB_CONSUMER,
                                      FULL_CONSUMER_PACKAGES, MODERN_CONSUMERS,
                                      SELECTED_CONSUMERS, SERVICE_CONSUMERS,
-                                     ServiceConsumer, consumer_plan, service_directory,
+                                     ServiceConsumer, base_assembly, consumer_name,
+                                     consumer_plan, service_directory, service_requires_retention,
                                      selected_domain, NATIVE_TIME_SMOKES)  # noqa: E402
 
 
@@ -281,8 +282,7 @@ def prepare_consumer(prefix, directory, name, run_checked, *, fixture=False,
         arguments.append("-DNEXUS_BUILD_WORKLOAD=ON")
     if expected_revision:
         arguments.append("-DNEXUS_EXPECTED_SOURCE_REVISION=" + expected_revision)
-    assembly = (sdk / "tools/configure/assemblies/sky-baremetal.toml" if arm else
-                sdk / "tests/support/native/assemblies/native.toml")
+    assembly = sdk / base_assembly(arm)
     if not arm:
         arguments.append("-DNEXUS_TEST_SUPPORT=ON")
     arguments.append(f"-DNEXUS_ASSEMBLY_FILE={assembly}")
@@ -1343,14 +1343,10 @@ def check_service_image(sdk, source, build, specification, run_checked):
         if secure:
             retention_command += ["--component-owner", "f407-secure-services",
                                   "--consumer", str(source / "application.c")]
-        no_provider = specification.scenario in {
-            "image_window", "mcuboot_control", "common_components",
-            "smart_components"} or (specification.scenario == "foc_control" and
-                                     resolved.get("controllers") == [])
-        if not no_provider:
+        required = service_requires_retention(specification, resolved["controllers"])
+        if required:
             run_checked(retention_command)
-        retained = (json.loads(retention_path.read_text())
-                    if not no_provider else None)
+        retained = json.loads(retention_path.read_text()) if required else None
         if retained is not None and (retained["status"] != "passed" or
                 retained["elf"] != before["elf"]):
             raise ValueError("Service provider retention failed")
@@ -1590,17 +1586,6 @@ class ConsumerCommandError(ValueError):
                 record["child_returncode"] > 0):
             self.exit_code = record["child_returncode"]
         super().__init__(f"Consumer command failed; see {output / record['log']}")
-
-
-def consumer_name(kind, specification):
-    """Use the same public name for selection and execution reports."""
-    if kind in {"services", "at24c02"}:
-        return specification.name
-    if kind == "modern":
-        return specification[0] + " " + specification[1]
-    if kind == "selected":
-        return "selected " + specification[0]
-    return specification[0]
 
 
 def select_consumers(plan, names):

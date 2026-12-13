@@ -67,6 +67,12 @@ Platform 再停止所选基础设施；它不替应用终止调度器或提前�
 
 每个构建目录只含一个工具链和装配，Runtime 与 Platform 互斥。同一装配可创建多个镜像，各镜像独立拥有 startup OBJECT。不同板卡或 CPU/安全域使用独立目录，由产品或 CI 协调。
 
+## 架构决策与验证边界
+
+新增器件时，先在所属 SoC 包声明可用 IP、封装和依赖，再由 Board 选择实际连线。已有模式可复用时，装配和验证从声明派生。新的运行语义仍须在拥有状态的领域实现，并用实际消费者检查。这样能把局部变化限制在对应包内，也能暴露确实需要更改公共合同的情况。
+
+如果厂商构建系统已经拥有启动、工具链、链接和内核，接入方只提供所选组件和窄端口。`tests/integration/esp32c3` 以 ESP-IDF v6.0 验证 ESP32-C3 上的 CRC 组件和时钟回调。该探针检查构建、符号归属与产物，不授予板卡、完整 HAL、实时调度或实板资格。
+
 ## 当前实现位置
 
 生产系列入口为 `soc/stm32/stm32f1/`、`soc/stm32/stm32f4/`、`soc/gd32/gd32f403/` 和 `soc/gd32/gd32f4xx/`。各系列在 `facts/` 维护器件事实。STM32 将系统机制和厂商配置分别放在 `system/` 和 `sdk/`。GD32F403 从包根的 `system.c` 启动系统，GD32F4xx 使用 `system/`。两者通过各自的 CMake 目标私有引入 `vendors/gigadevice/` 下的固件库。同一厂商内经核验的共享实现分别位于 `soc/stm32/common/` 和 `soc/gd32/common/`。Native 模型位于 `tests/support/native/`，需要显式 test support。

@@ -7,13 +7,16 @@ import sys
 import tempfile
 import unittest
 
+from tools.configure.metadata import load_policy
+
 
 ROOT = Path(__file__).resolve().parents[3]
 ASSEMBLY = ROOT / "tests/support/native/assemblies/native-empty.toml"
 
 
 class PlatformEntryTests(unittest.TestCase):
-    def configure(self, body):
+    def configure(self, body, *, version=None):
+        version = version or load_policy(ROOT)["semantic_version"]
         with tempfile.TemporaryDirectory(prefix="nexus public entry ") as directory:
             source = Path(directory)
             (source / "main.c").write_text("int main(void) { return 0; }\n")
@@ -22,7 +25,7 @@ class PlatformEntryTests(unittest.TestCase):
                 "project(public_consumer LANGUAGES C ASM)\n"
                 f'set(Python3_EXECUTABLE "{sys.executable}")\n'
                 f'set(Nexus_DIR "{ROOT}/cmake")\n'
-                "find_package(Nexus 0.3.0 EXACT CONFIG REQUIRED)\n" + body)
+                f"find_package(Nexus {version} EXACT CONFIG REQUIRED)\n" + body)
             return subprocess.run(
                 [shutil.which("cmake"), "-S", str(source), "-B",
                  str(source / "build"), "-G", "Ninja"],
@@ -32,6 +35,12 @@ class PlatformEntryTests(unittest.TestCase):
     def assert_success(self, body):
         result = self.configure(body)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_previous_source_sdk_does_not_match_exact_candidate(self):
+        rejected = self.configure("", version="0.3.0")
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn("0.3.0", rejected.stdout + rejected.stderr)
+        self.assertIn(load_policy(ROOT)["semantic_version"], rejected.stdout + rejected.stderr)
 
     def test_discovery_has_no_assembly_or_development_side_effects(self):
         self.assert_success('''\

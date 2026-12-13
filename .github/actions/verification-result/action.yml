@@ -1,0 +1,33 @@
+name: Record completed verification
+description: Link one executed obligation to its uploaded evidence in this run
+inputs:
+  plan:
+    description: Expected plan digest
+    required: true
+  worker:
+    description: Concrete obligation ID
+    required: true
+  artifact:
+    description: Original artifact ID
+    required: true
+  sha256:
+    description: Original artifact SHA-256
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Validate the selected reports
+      shell: bash
+      env:
+        NEXUS_CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        VERIFICATION_PLAN: ${{ inputs.plan }}
+        VERIFICATION_WORKER: ${{ inputs.worker }}
+        VERIFICATION_ARTIFACT: ${{ inputs.artifact }}
+        VERIFICATION_DIGEST: ${{ inputs.sha256 }}
+      run: python3 -B scripts/ci/verification.py result
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: verification-${{ inputs.worker }}
+        path: build/verification/result.json
+        if-no-files-found: error
+        retention-days: 30

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 65afc2810d6d11f786f36b385ccbc6fe2ea7981b62e96e81be5cb2d417121067\n"
+"X-Nexus-Source-SHA256: 8c631e0faee9a3bb1d0a78de810c1d9245edce1fc4240e984db0ec23e815c25d\n"
 
 #: ../../../../../nexus/docs/development/sdk-publishing.md:8
 msgid "导出与验收 Source SDK"
@@ -67,6 +67,18 @@ msgstr ""
 "`verification.json`, every command exit code, Native execution results, MCU "
 "ELF/BIN/map files and resource reports. Do not cache success reports, filter"
 " complete acceptance or mark missing executions as passed."
+
+#: ../../../../../../../docs/development/sdk-publishing.md:34
+msgid "复跑外部节点"
+msgstr "Run the external nodes again"
+
+#: ../../../../../../../docs/development/sdk-publishing.md:36
+msgid "使用本页开头的完整导出和同一干净提交，在具备锁定工具的 Linux 环境中执行。以下命令要求全新的输出目录和唯一匹配的包。主机工具在独立环境安装，消费者在空目录使用搬迁后的只读 SDK。证据位于 `build/quality/robot/evidence`，逐节点核对输入、命令、退出结果和镜像。示例边界见[跨厂商迁移](cross-vendor.md)。"
+msgstr "Use the full export from the beginning of this page and the same clean commit on Linux with the pinned tools. These commands require fresh output directories and a single matching package of each kind. Install the host tools in an isolated environment. Consumers use the relocated read-only SDK in an empty directory. Check each node’s inputs, commands, exit results and images in `build/quality/robot/evidence`. See [cross-vendor migration](cross-vendor.md) for the scope of the example."
+
+#: ../../../../../../../docs/development/sdk-publishing.md:46
+msgid "在检出根运行 `python -B -m tools.documentation.qualification_view --help` 查看生成参数。将本轮已核验的消费者报告及其独立摘要、源码清单和原始 SDK 包绑定到干净提交。交付双语视图时分别标明声明范围、实际执行和物理状态。未执行的组合不能由相邻器件的结果推断。"
+msgstr "Run `python -B -m tools.documentation.qualification_view --help` at the checkout root for generation options. Bind the verified consumer report, its independently checked digest, the source manifest and the original SDK archive to the clean commit. Distinguish declared support, observed execution and physical status in the bilingual views. Results for neighboring devices cannot qualify untested combinations."
 
 #: ../../../../../nexus/docs/development/sdk-publishing.md:34
 msgid "单独导出产品范围"

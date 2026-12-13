@@ -2,6 +2,10 @@ name: Platform Contracts
 
 on:
   workflow_call:
+    inputs:
+      plan:
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -42,10 +46,10 @@ jobs:
         # Reserve 15 minutes of the existing job for setup, tests and upload.
         env:
           NEXUS_COMMAND_TIMEOUT: '2700'
-        run: .venv/bin/python tools/dev/dev.py build --preset "${{ matrix.preset }}" --parallel 4
+        run: .venv/bin/python scripts/ci/native_build.py --preset "${{ matrix.preset }}" --shards 4 --parallel 4
       - name: Execute the complete CTest and GoogleTest contracts once
         run: >-
-          .venv/bin/python scripts/ci/native_contracts.py
+          .venv/bin/python scripts/ci/native_contracts.py --require-build-schedule
           --preset "${{ matrix.preset }}"
         env:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
@@ -56,6 +60,7 @@ jobs:
         run: .venv/bin/python scripts/ci/native_cache.py report --preset "${{ matrix.preset }}"
       - name: Preserve execution evidence
         if: always()
+        id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: contracts-${{ matrix.preset }}
@@ -68,10 +73,19 @@ jobs:
             build/${{ matrix.preset }}/generated/
             build/${{ matrix.preset }}/compile_commands.json
             build/${{ matrix.preset }}/tdd/
+            build/${{ matrix.preset }}/.ninja_log
+            build/${{ matrix.preset }}/build.ninja
             build/${{ matrix.preset }}/google-contracts.json
           retention-days: 30
           include-hidden-files: true
           if-no-files-found: error
+      - uses: ./.github/actions/verification-result
+        if: success() && inputs.plan != ''
+        with:
+          plan: ${{ inputs.plan }}
+          worker: ${{ matrix.preset }}
+          artifact: ${{ steps.evidence.outputs.artifact-id }}
+          sha256: ${{ steps.evidence.outputs.artifact-digest }}
 
   arch:
     name: Cortex-M compiler and runtime contracts
@@ -125,6 +139,7 @@ jobs:
           --output build/stm32f4-devices --jobs 2
       - name: Preserve compiler evidence
         if: always()
+        id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cortex-m-primitive-compiler
@@ -142,6 +157,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
       # CPU reference links do not qualify a physical SoC, Board or hardware.
+      - uses: ./.github/actions/verification-result
+        if: success() && inputs.plan != ''
+        with:
+          plan: ${{ inputs.plan }}
+          worker: arch
+          artifact: ${{ steps.evidence.outputs.artifact-id }}
+          sha256: ${{ steps.evidence.outputs.artifact-digest }}
 
   threadx:
     name: ThreadX kernel and lifecycle software contracts
@@ -163,6 +185,7 @@ jobs:
           --output build/os-threadx
       - name: Preserve ThreadX execution
         if: always()
+        id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: threadx-kernel-contracts
@@ -173,6 +196,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
       # Kernel links establish software contracts; physical execution is separate.
+      - uses: ./.github/actions/verification-result
+        if: success() && inputs.plan != ''
+        with:
+          plan: ${{ inputs.plan }}
+          worker: threadx
+          artifact: ${{ steps.evidence.outputs.artifact-id }}
+          sha256: ${{ steps.evidence.outputs.artifact-digest }}
 
   os-security:
     name: Optional MPU and TrustZone software contracts
@@ -199,6 +229,7 @@ jobs:
           --output build/os-secure-runtime
       - name: Preserve security link evidence
         if: always()
+        id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: os-security-link-contracts
@@ -211,6 +242,13 @@ jobs:
           if-no-files-found: error
       # CPU software fixtures establish linkage and ownership. Physical fault
       # injection, SAU/IDAU wiring and isolation remain station qualification.
+      - uses: ./.github/actions/verification-result
+        if: success() && inputs.plan != ''
+        with:
+          plan: ${{ inputs.plan }}
+          worker: os-security
+          artifact: ${{ steps.evidence.outputs.artifact-id }}
+          sha256: ${{ steps.evidence.outputs.artifact-digest }}
 
   reference-plan:
     name: Plan independent assembly checks
@@ -246,15 +284,30 @@ jobs:
         run: >-
           .venv/bin/python scripts/ci/assembly_chunks.py run
           --chunk "$CHUNK" --digest "$DIGEST"
+      - name: Verify the exact output archive and record target contexts
+        id: bundle
+        env:
+          CHUNK: ${{ matrix.chunk }}
+        run: .venv/bin/python -B scripts/ci/assembly_evidence.py --chunk "$CHUNK"
       - name: Retain each build, budget and unbound station plan
         if: always()
+        id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: assemblies-${{ matrix.chunk }}
           path: |
             build/setup-dependencies.json
             build/assembly-results/
-            ${{ matrix.paths }}
+            build/assembly-evidence.tgz
+            ${{ steps.bundle.outcome != 'success' && matrix.paths || '' }}
+          compression-level: 0
           retention-days: 30
           include-hidden-files: true
           if-no-files-found: error
+      - uses: ./.github/actions/verification-result
+        if: success() && inputs.plan != ''
+        with:
+          plan: ${{ inputs.plan }}
+          worker: ${{ matrix.chunk }}
+          artifact: ${{ steps.evidence.outputs.artifact-id }}
+          sha256: ${{ steps.evidence.outputs.artifact-digest }}
