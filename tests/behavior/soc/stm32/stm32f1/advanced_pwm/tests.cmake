@@ -9,7 +9,7 @@ function(nexus_f1_advanced_pwm_model target device)
             "${f1_dir}"
             "${NEXUS_SOURCE_DIR}/arch/include"
             "${NEXUS_SOURCE_DIR}/io/private"
-        LIBRARIES Nexus::IOGPIO Nexus::IOAdvancedPWM
+        LIBRARIES Nexus::CoreTime Nexus::IOGPIO Nexus::IOAdvancedPWM
     )
     nexus_use_cmsis_core(${target})
     target_include_directories(

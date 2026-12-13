@@ -5,6 +5,7 @@ import re
 
 from tools.configure.generation.calls import Address, DirectCall, Symbol
 from tools.configure.providers.common import fail, integer
+from tools.configure.resource_graph import conflict
 from tools.configure.generation.static_ir import Array, Declaration, IrqConnection
 from tools.configure.generation.static_terms import _immutable, _path, _read
 
@@ -28,7 +29,9 @@ class IrqClaims:
         if previous is not None and self.records[key]["owner"] != owner:
             if (not shared or not isinstance(contract, SharedIrqGroup) or
                     previous != signature):
-                fail("Shared IRQ dispatcher, priorities and OS constraints must agree: " + key)
+                conflict(key, dict(self.records[key], priority=previous[1]),
+                         {"owner": owner, "mode": mode, "source": source, "priority": priority},
+                         "Shared IRQ dispatcher, priorities and OS constraints must agree:")
             self.records[key]["owner"] += ";" + owner
             self.records[key]["mode"] = "static-irq-dispatch"
             return
@@ -89,6 +92,11 @@ class SharedIrqGroup:
             Address("s_nx_port_" + item.id.replace("-", "_")), item.id)
 
 
+def _publisher(member):
+    return {"owner": member.owner, "source": member.handler,
+            "priority": member.priority, "mask": member.mask}
+
+
 def connections(selections, *, claims=None, vector_handlers=None):
     """Build one static array and dispatcher per exact selected handler."""
     groups = {}
@@ -113,12 +121,16 @@ def connections(selections, *, claims=None, vector_handlers=None):
         first = members[0]
         signature = first.group.state_type, first.group.dispatch, first.group.barrier
         mask, states = 0, []
-        for member in members:
+        for index, member in enumerate(members):
             actual = member.group.state_type, member.group.dispatch, member.group.barrier
             if actual != signature or member.priority != first.priority:
-                fail("Shared IRQ dispatch contract and priorities must agree")
+                conflict("irq:" + handler, _publisher(first), _publisher(member),
+                         "Shared IRQ dispatch contract and priorities must agree")
             if mask & member.mask or member.state in states:
-                fail("Shared IRQ source ownership overlaps another selected member")
+                previous = next(row for row in members[:index]
+                                if row.mask & member.mask or row.state == member.state)
+                conflict("irq:" + handler, _publisher(previous), _publisher(member),
+                         "Shared IRQ source ownership overlaps another selected member")
             mask |= member.mask
             states.append(member.state)
         array = "s_nx_irq_" + handler + "_ports"

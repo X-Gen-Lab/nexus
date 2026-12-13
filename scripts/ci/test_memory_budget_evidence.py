@@ -21,10 +21,15 @@ class MemoryBudgetEvidenceTests(unittest.TestCase):
             (root / 'CMakeLists.txt').write_text('# Source fixture.\n')
             for name in ('qualification/memory_budget.py', 'arch_compile.py'):
                 (root / 'scripts/ci' / name).write_text('# Recorded helper.\n')
+            binding = root / 'integrations/Power.cmake'
+            binding.parent.mkdir()
+            binding.write_text('include_guard(GLOBAL)\n')
             for module in ('stm32_memory', 'os_threadx'):
                 gate = importlib.import_module(module)
                 before = gate.source_inputs(root)
                 paths = {item['path'] for item in before}
+                with self.subTest(module=module):
+                    self.assertIn(str(binding), paths)
                 recorder = root / 'scripts/ci/arch_compile.py'
                 self.assertIn(str(recorder), paths)
                 if module != 'os_threadx':

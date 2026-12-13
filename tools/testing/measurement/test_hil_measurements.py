@@ -1,7 +1,9 @@
 """Synthetic measurement fixtures test validators, never qualify real boards."""
 
+import ast
 import copy
 from datetime import datetime, timedelta, timezone
+from graphlib import TopologicalSorter
 import json
 from pathlib import Path
 import subprocess
@@ -15,6 +17,54 @@ from tools.hil.admit import validate_raw, validate_station
 from tools.hil.measure import measurement_plan, validate_measurements
 from tests.integration.resources import test_hil_admission
 from tools.testing.execution import test_hil_workloads
+
+
+class HilModuleBoundaryTests(unittest.TestCase):
+    def test_station_tools_have_no_cycles_including_local_imports(self):
+        modules = Path(__file__).resolve().parents[2] / "hil"
+        graph = TopologicalSorter()
+        for source in modules.glob("*.py"):
+            graph.add(source.stem)
+            for node in ast.walk(ast.parse(source.read_bytes())):
+                if isinstance(node, ast.ImportFrom):
+                    module = "tools.hil" if node.level else ""
+                    module = ".".join(filter(None, (module, node.module)))
+                    names = [module + "." + item.name for item in node.names]
+                elif isinstance(node, ast.Import):
+                    names = [item.name for item in node.names]
+                else:
+                    continue
+                for name in names:
+                    if name.startswith("tools.hil."):
+                        graph.add(source.stem, name.split(".")[2])
+        graph.prepare()
+
+    def test_offline_rejection_never_loads_execution_or_measurement_commands(self):
+        probe = """
+import sys
+from tools.evidence.common import EvidenceError
+from tools.hil import admit, smoke, workloads
+
+try:
+    smoke.replay({"capture": {}}, {})
+except EvidenceError:
+    pass
+else:
+    raise AssertionError("missing capture identity accepted")
+try:
+    smoke.validate_metric_sources({"metrics": {"cycles": {}}})
+except EvidenceError as error:
+    if "independent measurement" not in str(error):
+        raise
+else:
+    raise AssertionError("measurement metric accepted as a smoke observation")
+print(*sorted({"tools.hil.acquire", "tools.hil.measure"}.intersection(sys.modules)))
+"""
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", probe], cwd=Path(__file__).resolve().parents[3],
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "")
 
 
 class HilMeasurementTests(unittest.TestCase):

@@ -167,7 +167,7 @@ class ComponentSelectionTests(unittest.TestCase):
     def test_f407_handoff_compiles_from_the_soc_public_include(self):
         includes = [ROOT / layer / "include"
                     for layer in ("core", "io", "arch")]
-        includes.extend((ROOT / "components/runtime/clock_domain/include",
+        includes.extend((ROOT / "platform/clock_domain/include",
                          ROOT / "soc/stm32/stm32f4/include"))
         with tempfile.TemporaryDirectory(prefix="soc handoff header ") as value:
             source = Path(value) / "consumer.c"

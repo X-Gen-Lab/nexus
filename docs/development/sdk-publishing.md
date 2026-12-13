@@ -31,6 +31,20 @@ NEXUS_BUILD_JOBS=2 python scripts/ci/sdk_consumers.py --all --allow-network \
 `verification.json`、每条命令退出码、Native 运行结果、MCU ELF／BIN／map 和
 资源报告。不要缓存成功报告、过滤完整验收或把缺失执行补成通过。
 
+## 复跑外部节点
+
+使用本页开头的完整导出和同一干净提交，在具备锁定工具的 Linux 环境中执行。以下命令要求全新的输出目录和唯一匹配的包。主机工具在独立环境安装，消费者在空目录使用搬迁后的只读 SDK。证据位于 `build/quality/robot/evidence`，逐节点核对输入、命令、退出结果和镜像。示例边界见[跨厂商迁移](cross-vendor.md)。
+
+```sh
+python -I -B -m pip wheel --no-index --no-deps --no-build-isolation --no-cache-dir -w build/wheels .
+python -B scripts/ci/robot_consumer.py \
+  --sdk-archive build/quality/sdk-consumers/nexus-source-sdk-*.tar.gz \
+  --wheel build/wheels/*.whl --expected-revision "$(git rev-parse HEAD)" \
+  --output build/quality/robot --workers 2
+```
+
+在检出根运行 `python -B -m tools.documentation.qualification_view --help` 查看生成参数。将本轮已核验的消费者报告及其独立摘要、源码清单和原始 SDK 包绑定到干净提交。交付双语视图时分别标明声明范围、实际执行和物理状态。未执行的组合不能由相邻器件的结果推断。
+
 ## 单独导出产品范围
 
 以下命令仅演示默认 F4 裸机产品包，不执行完整维护计划。普通应用只交付自己实际
@@ -46,6 +60,10 @@ python cmake/package/package_source_sdk.py --source . --output /tmp/nexus-sdk-ex
 输出路径必须属于本次任务且尚未存在。制作器核对 clean source、gitlink、选中递归
 依赖与许可，记录精确 source revision／tree。默认包不能借完整计划的名义跳过缺失
 消费者；小型包的完整性与其产品消费范围分别验收。
+
+安装配套主机工具后，可在同一检出根目录用 `nx sdk export --checkout . --output /tmp/nexus-sdk-export --package stm32f4 --backend baremetal` 执行上述导出。维护者先准备依赖。导出按所选包、后端和组件收集供应方声明的文件及许可，拒绝混入 CI 私有脚本。
+
+交付与消费期间保持整个前缀不变。验证器核对清单、源码、CMake 入口和目录身份，在返回前再次读取所选文件并核对目录。这个过程只能证明核验期间观测到的状态。独立调用会重新校验，目录名、只读权限和先前成功记录都不能替代当前字节。
 
 ## 搬迁并核对产品交付
 

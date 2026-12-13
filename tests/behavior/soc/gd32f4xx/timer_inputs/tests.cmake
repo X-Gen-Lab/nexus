@@ -9,7 +9,7 @@ nexus_google_test(
         "${gd4_spl}/Source/gd32f4xx_gpio.c"
         "${gd4_spl}/Source/gd32f4xx_rcu.c"
         "${gd4_spl}/Source/gd32f4xx_timer.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES nexus_ip_timer_headers Nexus::IO Nexus::Arch
     INCLUDES "${gd4_soc}" "${gd4_soc}/private" "${gd4_models}" "${NEXUS_SOURCE_DIR}/io/private"
 )
 nexus_use_cmsis_core(gd32f4xx_timer_inputs_test)

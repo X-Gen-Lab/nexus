@@ -108,11 +108,16 @@ function(nexus_add_runtime)
     set(NEXUS_TEST_SUPPORT OFF)
     set(_nexus_runtime_scope TRUE)
     include("${NEXUS_SOURCE_DIR}/cmake/platform/Options.cmake")
+    include("${NEXUS_SOURCE_DIR}/cmake/platform/BuildProfile.cmake")
+    if(NEXUS_CPU_ARCH STREQUAL "native")
+        cmake_file_api(QUERY API_VERSION 1 CODEMODEL 2)
+    endif()
+    _nexus_record_build(application-runtime "${runtime_assembly}" resolved-cpu.json)
     _nexus_add_common_targets()
     add_library(nexus_runtime INTERFACE)
     target_link_libraries(
         nexus_runtime
-        INTERFACE Nexus::Config Nexus::Core Nexus::Arch Nexus::IO
+        INTERFACE Nexus::Config Nexus::CoreTypes Nexus::Arch Nexus::IOContract
     )
     if(NEXUS_BACKEND STREQUAL "freertos")
         target_link_libraries(nexus_runtime INTERFACE Nexus::OSFreeRTOS)

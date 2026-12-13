@@ -11,7 +11,5 @@ nexus_google_test(nexus_common_diagnostics_test
     LIBRARIES Nexus::LogFormatter Nexus::LogUART Nexus::Fault
         Nexus::FaultStorage Nexus::Health Nexus::DiagnosticLog
         Nexus::FlashStorage
-    INCLUDES
-        "${NEXUS_SOURCE_DIR}/components/services/fault/include"
-        "${NEXUS_SOURCE_DIR}/components/services/health/include"
+    INCLUDES "${NEXUS_SOURCE_DIR}/components/services/fault/include"
 )

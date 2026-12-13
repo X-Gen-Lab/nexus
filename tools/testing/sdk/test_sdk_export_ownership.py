@@ -56,6 +56,17 @@ class SDKExportOwnershipTests(unittest.TestCase):
         (second / "package.json").write_text(json.dumps(value))
         return second
 
+    def test_shared_cmake_integration_survives_snapshot_selection(self):
+        self.default_scope()
+        name = "integrations/Power.cmake"
+        module = self.root / name
+        module.parent.mkdir()
+        module.write_text("include_guard(GLOBAL)\n")
+        self.committed_package()
+        entries = self.sdk.tree_entries(self.root)
+        self.assertIn(name, self.sdk.snapshot_files(self.root, entries))
+        self.assertIn(name, self.sdk._required_source_members(self.root))
+
     def test_default_profile_is_owned_by_input_root_and_does_not_expand(self):
         self.default_scope()
         self.second_package()
@@ -67,6 +78,79 @@ class SDKExportOwnershipTests(unittest.TestCase):
                    ("100644", "blob", "a" * 40)}
         self.assertEqual(self.sdk.owned_source_files(
             self.root, entries, profile=profile), ())
+
+    def test_package_suppliers_are_selected_once_per_source_snapshot(self):
+        from tools.maintenance import source_selection
+
+        self.default_scope()
+        selector = source_selection.runtime_selection
+        with patch.object(source_selection, "runtime_selection", wraps=selector) as select:
+            selection = self.sdk.resolve_selection(self.root)
+            self.assertEqual(self.sdk.runtime_dependency_closure(
+                selection.profile, root=self.root, selection=selection), {})
+            self.assertEqual(select.call_count, 1)
+            self.sdk.resolve_selection(self.root)
+            self.assertEqual(select.call_count, 2)
+
+    def test_source_selection_cannot_certify_another_root_profile_or_changed_input(self):
+        self.default_scope()
+        selection = self.sdk.resolve_selection(self.root)
+        other = {**selection.profile, "backend": "freertos"}
+        for root, profile in ((ROOT, selection.profile), (self.root, other)):
+            with self.subTest(root=root, profile=profile):
+                with self.assertRaisesRegex(ValueError, "selection"):
+                    self.sdk.dependency_required_files(root, profile, selection=selection)
+        path = self.package / "package.json"
+        replacement = path.with_suffix(".copy")
+        replacement.write_bytes(path.read_bytes())
+        replacement.replace(path)
+        with self.assertRaisesRegex(ValueError, "selection"):
+            self.sdk.dependency_required_files(self.root, selection.profile, selection=selection)
+        self.assertEqual(self.sdk.dependency_required_files(self.root, selection.profile), ())
+
+    def test_device_lock_checks_common_headers_and_notices_after_map_rehash(self):
+        from tools.maintenance.source_catalogue import dependency
+
+        item = dependency("stm32f1_cmsis")
+        raw = (ROOT / item.source_lock).read_bytes()
+        lock = json.loads(raw)
+        exports = self.sdk.suppliers.project([item], {}, lambda name: raw)
+        files = {item.path + "/" + k: v["sha256"] for k, v in lock["files"].items()}
+        record = {"path": item.path, "commit": lock["commit"], "tree": "1" * 40}
+        self.assertEqual(self.sdk.suppliers.check_exports(exports, files, [record]), set(files))
+        for name in ("Include/system_stm32f1xx.h", item.notice):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "supplier bytes"):
+                other = {**files, item.path + "/" + name: self.sdk.digest(b"changed")}
+                self.sdk.suppliers.check_exports(exports, other, [record])
+
+    def test_a_device_lock_cannot_be_reused_at_an_unrelated_supplier_mount(self):
+        from tools.maintenance.source_catalogue import dependency
+
+        item = dependency("stm32f1_cmsis")
+        other = (ROOT / "dependencies/stm32h7.lock.json").read_bytes()
+        with self.assertRaisesRegex(ValueError, "supplier"):
+            self.sdk.suppliers.project([item], {}, lambda name: other)
+
+    def test_reviewed_export_can_add_a_nested_header_only_with_a_new_lock(self):
+        from dataclasses import replace
+        from tools.maintenance.source_catalogue import dependency
+
+        item = dependency("cmsis_core")
+        lock = json.loads((ROOT / item.source_lock).read_bytes())
+        member = "CMSIS/Core/Include/m-profile/internal/detail.h"
+        lock["files"][member] = self.sdk.digest(b"/* deliberate new header */")
+        raw = json.dumps(lock).encode()
+        with self.assertRaisesRegex(ValueError, "supplier lock"):
+            self.sdk.suppliers.project([item], {}, lambda name: raw)
+        approved = replace(item, sdk_export_sha256=self.sdk.digest(raw))
+        exports = self.sdk.suppliers.project([approved], {}, lambda name: raw)
+        self.assertIn(member, exports[item.path].names)
+        files = {item.path + "/" + k: v for k, v in lock["files"].items()}
+        record = {k: lock[k] for k in ("path", "commit", "tree")}
+        self.assertEqual(self.sdk.suppliers.check_exports(exports, files, [record]), set(files))
+        for key in ("commit", "tree"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "supplier Git"):
+                self.sdk.suppliers.check_exports(exports, files, [{**record, key: "0" * 40}])
 
     def test_device_inputs_follow_the_selected_package_catalog(self):
         profile = self.sdk.source_profile(root=ROOT)

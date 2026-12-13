@@ -1,17 +1,15 @@
 # Actual common controller and two production register specializations.
 nexus_google_test(nexus_can_controller_test SOURCES "${nexus_google_root}/soc/stm32/stm32f4/can/can_controller_test.cpp"
-    LIBRARIES Nexus::NativeModel Nexus::Arch
+    LIBRARIES nexus_ip_bxcan_headers Nexus::NativeModel Nexus::Arch
     INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/bxcan" "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
-        "${NEXUS_SOURCE_DIR}/io/private"
+        "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
 )
 foreach(can_family stm32)
     set(can_target "nexus_${can_family}_can_test")
     nexus_google_test(${can_target} SOURCES "${nexus_google_root}/soc/stm32/stm32f4/can/can_soc_test.cpp"
-        LIBRARIES Nexus::NativeModel Nexus::Arch
+        LIBRARIES nexus_ip_bxcan_headers Nexus::NativeModel Nexus::Arch
         INCLUDES
-        "${NEXUS_SOURCE_DIR}/io/private/bxcan" "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
-            "${NEXUS_SOURCE_DIR}/io/private"
+            "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
     )
     target_compile_options(
         ${can_target}

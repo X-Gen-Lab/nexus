@@ -10,7 +10,7 @@ function(nexus_f1_adc_poll_model target)
             "${f1_package}/drivers/adc/internal.c"
             "${f1_package}/drivers/adc/trigger_dma.c"
             "${f1_package}/drivers/gpio/gpio.c"
-        LIBRARIES Nexus::IOADC Nexus::IOGPIO Nexus::IODMA
+        LIBRARIES Nexus::CoreTime Nexus::IOADC Nexus::IOGPIO Nexus::IODMA
         INCLUDES
             "${f1_package}"
             "${NEXUS_SOURCE_DIR}/io/private"
@@ -54,7 +54,7 @@ nexus_google_test(
         "${CMAKE_CURRENT_LIST_DIR}/dual_dma_test.cpp"
         "${f1_package}/drivers/adc/dual_dma.c"
         "${f1_package}/drivers/gpio/gpio.c"
-    LIBRARIES Nexus::IOADC Nexus::IOGPIO Nexus::IODMA
+    LIBRARIES Nexus::CoreTime Nexus::IOADC Nexus::IOGPIO Nexus::IODMA
     INCLUDES "${f1_package}" "${NEXUS_SOURCE_DIR}/io/private" "${NEXUS_SOURCE_DIR}/arch/include"
 )
 nexus_use_cmsis_core(nexus_stm32f1_adc_dual_test)
@@ -79,7 +79,7 @@ foreach(converter IN ITEMS 2 3)
             "${CMAKE_CURRENT_LIST_DIR}/adc2_test.cpp"
             "${f1_package}/drivers/adc/adc.c"
             "${f1_package}/drivers/gpio/gpio.c"
-        LIBRARIES Nexus::IOADC Nexus::IOGPIO
+        LIBRARIES Nexus::CoreTime Nexus::IOADC Nexus::IOGPIO
         INCLUDES "${f1_package}" "${NEXUS_SOURCE_DIR}/io/private" "${NEXUS_SOURCE_DIR}/arch/include"
     )
     nexus_use_cmsis_core(${target})

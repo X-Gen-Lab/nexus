@@ -107,13 +107,14 @@ def package_files(root, suffix, *, packages=None):
 
 def io_implementations(root):
     """Public mechanisms and private, cross-SoC controller engines."""
-    return {path for directory in ("src", "private")
-            for path in (root / "io" / directory).rglob("*.c")}
+    return {path for directory in ("io/src", "io/private", "drivers/ip")
+            for path in (root / directory).rglob("*.c")}
 
 
 def private_headers(root, *, packages=None):
     paths = package_files(root, ".h", packages=packages)
-    for directory in (root / "io/private", root / "tests/support/native"):
+    for directory in (root / "io/private", root / "drivers/ip",
+                      root / "tests/support/native"):
         paths.update(directory.rglob("*.h"))
     return paths
 
@@ -134,7 +135,8 @@ def include_candidates(root, include, headers, *, packages=None, owner=None):
     if len(name.parts) == 1:
         return {path for path in allowed if path.name == include}
     roots = [package.source_directory for package in selected]
-    roots.extend((root / "io/private", root / "tests/support/native"))
+    roots.extend((root / "io/private", root / "drivers/ip/timer",
+                  root / "tests/support/native"))
     return {directory / include for directory in roots
             if directory / include in allowed}
 
@@ -367,7 +369,6 @@ def source_contracts(root=ROOT):
     provider_sources = package_files(root, ".c", packages=packages)
     provider_sources.update((root / "tests/support/native/drivers").rglob("*.c"))
     provider_sources.update(io_implementations(root))
-    provider_sources.update((root / "io/private").rglob("*.c"))
     definitions, private_globals = {}, set()
     for path in sorted(provider_sources):
         source = re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(),
@@ -899,8 +900,6 @@ def component_owner_input_paths(root):
     paths.update(private_headers(root, packages=packages))
     paths.update((root / "tests/support/native/drivers").rglob("*.c"))
     paths.update(io_implementations(root))
-    paths.update((root / "io/private").rglob("*.c"))
-    paths.update((root / "io/private").rglob("*.h"))
     return {path.resolve() for path in paths}
 
 

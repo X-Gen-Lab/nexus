@@ -787,7 +787,7 @@
             "handling": "FIFO-order transmission is disabled. Identifier-priority mode prevents the three-pending-transmit abort trigger.",
             "implementation": [
               "soc/gd32/common/can/can.c",
-              "io/private/bxcan/can_controller.c"
+              "drivers/ip/bxcan/can_controller.c"
             ],
             "regressions": [
               "tests/behavior/soc/gd32/can/can_test.cpp"
@@ -802,7 +802,7 @@
             "handling": "In identifier-priority mode, extended ID 0x1fffffff is admitted only to mailbox 0. When mailbox 0 is occupied, submit returns BUSY.",
             "implementation": [
               "soc/gd32/common/can/can.c",
-              "io/private/bxcan/can_controller.c"
+              "drivers/ip/bxcan/can_controller.c"
             ],
             "regressions": [
               "tests/behavior/soc/gd32/can/can_test.cpp"
@@ -817,8 +817,8 @@
             "handling": "The external reference selects RMII. The three MII-only inputs are outside its pin route.",
             "implementation": [
               "soc/gd32/gd32f4xx/drivers/ethernet/raw.c",
-              "io/private/dwmac/eth_mac.c",
-              "io/private/dwmac/eth_frames_mac.c"
+              "drivers/ip/dwmac/eth_mac.c",
+              "drivers/ip/dwmac/eth_frames_mac.c"
             ],
             "regressions": [
               "tests/integration/assemblies/gd32f470_rmii/test_package.py",
@@ -835,8 +835,8 @@
             "handling": "Both raw and timestamped RMII assemblies select software checksums on every package revision. The resolver rejects hardware checksum offload.",
             "implementation": [
               "soc/gd32/gd32f4xx/drivers/ethernet/raw.c",
-              "io/private/dwmac/eth_mac.c",
-              "io/private/dwmac/eth_frames_mac.c"
+              "drivers/ip/dwmac/eth_mac.c",
+              "drivers/ip/dwmac/eth_frames_mac.c"
             ],
             "regressions": [
               "tests/integration/assemblies/gd32f470_rmii/test_package.py",
@@ -853,8 +853,8 @@
             "handling": "The transmitter can produce a longer interframe gap. No workaround is documented. This profile provides no fixed interframe timing or line-rate guarantee.",
             "implementation": [
               "soc/gd32/gd32f4xx/drivers/ethernet/raw.c",
-              "io/private/dwmac/eth_mac.c",
-              "io/private/dwmac/eth_frames_mac.c"
+              "drivers/ip/dwmac/eth_mac.c",
+              "drivers/ip/dwmac/eth_frames_mac.c"
             ],
             "regressions": [
               "tests/integration/assemblies/gd32f470_rmii/test_package.py",
@@ -871,8 +871,8 @@
             "handling": "Transmit DMA operates with OSF cleared. Initialization verifies this mode and subsequent control writes preserve single-frame operation.",
             "implementation": [
               "soc/gd32/gd32f4xx/drivers/ethernet/raw.c",
-              "io/private/dwmac/eth_mac.c",
-              "io/private/dwmac/eth_frames_mac.c"
+              "drivers/ip/dwmac/eth_mac.c",
+              "drivers/ip/dwmac/eth_frames_mac.c"
             ],
             "regressions": [
               "tests/integration/assemblies/gd32f470_rmii/test_package.py",
@@ -1230,7 +1230,7 @@
             "handling": "FIFO-order transmission is disabled. Identifier-priority mode prevents the three-pending-transmit abort trigger.",
             "implementation": [
               "soc/gd32/common/can/can.c",
-              "io/private/bxcan/can_controller.c"
+              "drivers/ip/bxcan/can_controller.c"
             ],
             "regressions": [
               "tests/behavior/soc/gd32/can/can_test.cpp"
@@ -1245,7 +1245,7 @@
             "handling": "In identifier-priority mode, extended ID 0x1fffffff is admitted only to mailbox 0. When mailbox 0 is occupied, submit returns BUSY.",
             "implementation": [
               "soc/gd32/common/can/can.c",
-              "io/private/bxcan/can_controller.c"
+              "drivers/ip/bxcan/can_controller.c"
             ],
             "regressions": [
               "tests/behavior/soc/gd32/can/can_test.cpp"
@@ -1647,7 +1647,7 @@
             "handling": "FIFO-order transmission is disabled. Identifier-priority mode prevents the three-pending-transmit abort trigger.",
             "implementation": [
               "soc/gd32/common/can/can.c",
-              "io/private/bxcan/can_controller.c"
+              "drivers/ip/bxcan/can_controller.c"
             ],
             "regressions": [
               "tests/behavior/soc/gd32/can/can_test.cpp"
@@ -1662,7 +1662,7 @@
             "handling": "In identifier-priority mode, extended ID 0x1fffffff is admitted only to mailbox 0. When mailbox 0 is occupied, submit returns BUSY.",
             "implementation": [
               "soc/gd32/common/can/can.c",
-              "io/private/bxcan/can_controller.c"
+              "drivers/ip/bxcan/can_controller.c"
             ],
             "regressions": [
               "tests/behavior/soc/gd32/can/can_test.cpp"

@@ -6,9 +6,9 @@
  * \date            2026-10-11
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#include "clock_domain_impl.h"
 #include "clock_sleep_soc_model.h"
 #include "nexus/arch/sleep.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "stm32f407xx.h"
 #include "system/stm32f407_sleep.h"
 #define SOC_SLEEP    nx_stm32f407_sleep

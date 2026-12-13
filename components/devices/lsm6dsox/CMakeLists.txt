@@ -28,7 +28,7 @@ function(nexus_add_lsm6dsox)
     target_include_directories(nexus_lsm6dsox SYSTEM PRIVATE "${source}")
     target_link_libraries(
         nexus_lsm6dsox
-        PUBLIC Nexus::IO
+        PUBLIC Nexus::IOContract
         PRIVATE nexus_lsm6dsox_upstream nexus_build_options nexus_owned_warnings
     )
     add_library(Nexus::LSM6DSOX ALIAS nexus_lsm6dsox)

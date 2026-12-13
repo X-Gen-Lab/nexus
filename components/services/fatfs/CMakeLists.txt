@@ -31,7 +31,11 @@ function(nexus_add_fatfs)
     target_link_libraries(
         nexus_fatfs
         PUBLIC Nexus::IOBlock
-        PRIVATE nexus_fatfs_upstream nexus_build_options nexus_owned_warnings
+        PRIVATE
+            Nexus::CoreTime
+            nexus_fatfs_upstream
+            nexus_build_options
+            nexus_owned_warnings
     )
     add_library(Nexus::FatFS ALIAS nexus_fatfs)
 endfunction()

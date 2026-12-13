@@ -9,8 +9,8 @@ nexus_google_test(gd32f470_usbhost_test
         "${gd_host_soc}/drivers/usb/host.c" "${gd_host_soc}/drivers/usb/hs_io.c"
         "${gd_host_spl}/Source/gd32f4xx_rcu.c"
     INCLUDES "${gd_host_consumer}" "${gd_host_soc}" "${gd_host_soc}/private" "${gd_host_soc}/drivers/usb"
-        "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device" "${NEXUS_SOURCE_DIR}/tests/support/native/include"
-    LIBRARIES Nexus::IOUSBHost Nexus::Arch
+        "${NEXUS_SOURCE_DIR}/tests/support/native/include"
+    LIBRARIES Nexus::CoreTime nexus_ip_dwc_otg_device_headers Nexus::IOUSBHost Nexus::Arch
 )
 nexus_use_cmsis_core(gd32f470_usbhost_test)
 target_include_directories(

@@ -122,12 +122,25 @@ def _same_attributes(left, right):
                 for (a, x), (b, y) in zip(left, right)))
 
 
-def conflict(key, previous, current, reason="Resource conflict"):
-    """Preserve both canonical owners for human and machine diagnostics."""
-    fail(f"{reason} {key}: {previous.owner} (source {previous.source}) "
-         f"versus {current.owner} (source {current.source})",
-         code="resource_conflict", resource=key,
-         claims=[json_value(asdict(previous)), json_value(asdict(current))])
+def conflict(key, previous, current, reason="Resource conflict", *, unit=None):
+    """Project both claims without appending a rejected owner to the graph."""
+    claims = [json_value(row if isinstance(row, Mapping) else asdict(row))
+              for row in (previous, current)]
+    left, right = claims
+    fail(f"{reason} {key}: {left['owner']} (source {left['source']}) "
+         f"versus {right['owner']} (source {right['source']})",
+         code="resource_conflict", resource=key, claims=claims,
+         **({"unit": unit} if unit else {}))
+
+
+def reserve_bytes(occupied, key, owner, source, interval, reason):
+    """Admit a half-open physical interval, retaining both ends on failure."""
+    begin, end = interval
+    current = {"owner": owner, "source": source, "begin": begin, "end": end}
+    for previous in occupied:
+        if begin < previous["end"] and previous["begin"] < end:
+            conflict(key, previous, current, reason, unit="bytes")
+    occupied.append(current)
 
 
 def validate_register_settings(values):
@@ -229,21 +242,25 @@ def resource_claims(provider):
     """One claim ledger serves resolution and read-only reservation queries."""
     claims = {}
     claim_list = []
+    selectors = {}
 
     def claim(key, owner, mode, source):
         text(key, "resource key")
         if key.startswith("dma:"):
             provider.validate_dma_resource(key)
+        selector = key
         key = normalize_resource(key)
         previous = claims.get(key)
         record = {"key": key, "owner": owner, "mode": mode, "source": source}
         if previous is not None:
             if previous == record:
                 return
-            fail(f"Resource conflict {key}: {previous['owner']} "
-                 f"(source {previous['source']}) versus {owner} "
-                 f"(source {source})", code="resource_conflict",
-                 resource=key, claims=[previous, record])
+            if key.startswith("dma:"):
+                conflict(key, dict(previous, selector=selectors[key]),
+                         dict(record, selector=selector))
+            conflict(key, previous, record)
+        if key.startswith("dma:"):
+            selectors[key] = selector
         claims[key] = record
         claim_list.append(record)
 

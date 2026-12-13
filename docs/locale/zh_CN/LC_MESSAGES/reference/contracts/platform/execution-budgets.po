@@ -7,11 +7,11 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 9378154247a56ac31f8bfd661d8374f12ff1c179cec13e0b51dfab83414cf60b\n"
+"X-Nexus-Source-SHA256: 0e1520bc792d85569824e4457cc3a96d6cb16890d4b7494d1a1611f3147ed5cb\n"
 
-#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:9
-msgid "SoC execution budgets"
-msgstr "SoC 执行预算"
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:9
+msgid "SoC and component execution budgets"
+msgstr "SoC 与组件执行预算"
 
 #: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:11
 msgid ""
@@ -273,15 +273,13 @@ msgstr "三个 TX mailbox；两个 RX FIFO 各最多三帧初始队列"
 msgid "Per-mailbox abort/terminal facts, INAK/RX drain and publisher join"
 msgstr "各 mailbox abort/terminal 事实、INAK/RX drain 及 publisher join"
 
-#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:0
-msgid "USB FS device PIO"
-msgstr "USB FS 设备 PIO"
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:0
+msgid "USB device PIO on the DWC FS core"
+msgstr "DWC FS 核心的 USB 设备 PIO"
 
-#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:0
-msgid ""
-"At most eight RX headers and 128 payload words per IRQ; progress scans "
-"selected endpoint count"
-msgstr "每 IRQ 最多八个 RX header／128 payload word；进展扫描所选 endpoint 数"
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:0
+msgid "Each IRQ reads at most 8 RX headers and 320 payload words. If every OUT endpoint limits packets to 64 bytes or less, the payload bound drops to 128 words. Progress scans the selected endpoints."
+msgstr "每次 IRQ 最多读取 8 个 RX 头和 320 个载荷字。若所有 OUT 端点的包长上限均不超过 64 字节，载荷上限降为 128 个字。推进时扫描所选端点。"
 
 #: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:0
 msgid ""
@@ -344,13 +342,11 @@ msgstr ""
 "UART：所选 F4 `uart*.c` 实现。IRQ 工作与 DMA 完成分别有界，并与任务服务及真实线路 TC 区分。不得由其他系列实现推断 "
 "FIFO 或链表 DMA 能力。"
 
-#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:60
-msgid ""
-"SPI: `soc/*/*/drivers/spi*.c`; the finite DMA drain allowance is 200 "
-"microseconds."
-msgstr "SPI：`soc/*/*/drivers/spi*.c`；有限 DMA drain 余量 200 微秒。"
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:60
+msgid "The finite SPI DMA drivers allow 700 microseconds for drain in `soc/stm32/stm32f1/drivers/spi/spi_dma.c`, 200 microseconds in `soc/stm32/stm32f4/drivers/spi/spi_dma.c` and 100 microseconds in `soc/gd32/gd32f4xx/drivers/spi/dma.c`. These software deadlines do not guarantee physical completion."
+msgstr "有限 SPI DMA 的软件排空额度在 `soc/stm32/stm32f1/drivers/spi/spi_dma.c` 中为 700 微秒，在 `soc/stm32/stm32f4/drivers/spi/spi_dma.c` 中为 200 微秒，在 `soc/gd32/gd32f4xx/drivers/spi/dma.c` 中为 100 微秒。这些软件截止时间不保证硬件已完成操作。"
 
-#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:61
+#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:65
 msgid ""
 "I2C: `soc/stm32/common/i2c_v1_async/i2c_v1_async.c` and the SoC "
 "wrappers; V1 async drain allowance is 1,000 microseconds. Polling STOP has "
@@ -359,29 +355,58 @@ msgstr ""
 "I2C：`soc/stm32/common/i2c_v1_async/i2c_v1_async.c` 及 SoC 包装层；V1 "
 "异步排空余量为 1,000 微秒。轮询 STOP 有单独的有限工作量。"
 
-#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:63
+#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:67
 msgid ""
 "ADC/EXTI/timer: selected SoC driver and private state; scan, queue and "
 "channel limits come from resolved inputs or explicit caller storage."
 msgstr ""
 "ADC/EXTI/timer：所选 SoC driver 和私有状态；scan、queue、channel 限值来自解析输入或显式调用方存储。"
 
-#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:65
-msgid ""
-"CAN/USB/Ethernet: "
-"`io/private/bxcan/can_controller.c`, "
-"`usb_device_controller.c` and `eth_mac.c`; poll/drain limits and selected "
-"capacities are validated at cold admission. IRQ notification remains a hint,"
-" never a replacement for predicates."
-msgstr ""
-"CAN/USB/Ethernet：`io/private/bxcan/can_controller.c`、`usb_device_controller.c`"
-" 与 `eth_mac.c`；轮询/排空上限和所选容量在冷态接纳时验证。IRQ 通知始终只是提示，不能替代谓词判断。"
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:69
+msgid "For CAN, USB and Ethernet, see `drivers/ip/bxcan/can_controller.c`, `drivers/ip/dwc_otg_device/usb_device_controller.c` and `drivers/ip/dwmac/eth_mac.c`. Cold admission checks polling and drain limits and selected capacities. IRQ notifications only prompt a check of the completion predicates."
+msgstr "CAN、USB 和以太网分别见 `drivers/ip/bxcan/can_controller.c`、`drivers/ip/dwc_otg_device/usb_device_controller.c` 和 `drivers/ip/dwmac/eth_mac.c`。冷路径准入时会校验轮询与排空限额和所选容量。IRQ 通知仅提示检查完成条件。"
 
-#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:69
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:75
+msgid "Component budgets"
+msgstr "组件执行预算"
+
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:77
+msgid "For each selected component, record the executor, maximum permitted service interval, work per call and per IRQ, storage capacity, drain deadline and release condition. Attribute device IRQ work to the selected provider. Mark a field inapplicable only when the operation is absent. Keep unmeasured physical limits `unknown`. The [component guide](../../../guides/component-porting.md) describes how to account for caller storage and callbacks."
+msgstr "逐个记录所选组件的执行者、允许的最大服务间隔、每次调用和每次 IRQ 的工作量、存储容量、排空截止时间及释放条件。设备 IRQ 工作量归入所选 provider。仅在没有相应操作时标为不适用。未经实测的物理上限保留为 `unknown`。[组件接入指南](../../../guides/component-porting.md)说明如何计入调用方存储与回调。"
+
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:84
+msgid "BusOwner uses caller-supplied slots and one executor. Each service call handles at most one FIFO head or the active operation. The executor calls hardware start, cancel and service outside the metadata guard. Queue time consumes the original deadline. After stop closes admission, continue service until accepted requests reach `SETTLED`. Verify idle and join producers, the executor, wake publishers and observers before reclaiming storage. See `components/runtime/bus_owner/src/bus_owner.c` and `components/runtime/bus_owner/README.md`."
+msgstr "BusOwner 使用调用方提供的槽位和唯一执行者。每次服务最多处理一个 FIFO 队首请求或当前活动操作。执行者在元数据保护区外启动、取消和推进硬件操作。排队时间计入原截止时间。停止准入后继续服务，直至已接受的请求进入 `SETTLED`。回收存储前要确认空闲，并与生产者、执行者、唤醒发布者和观察者会合。见 `components/runtime/bus_owner/src/bus_owner.c` 和 `components/runtime/bus_owner/README.md`。"
+
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:92
+msgid "The optional observer records the largest gap between valid service timestamps in `max_gap`, in microseconds (`components/runtime/owner_observer/src/owner_observer.c`). Compare that observation with a separately justified service limit. For block streams, include the worst delay until the FIFO release frontier advances and check target switching time separately using the [stream budget](../io/observation-recovery.md)."
+msgstr "可选观察者在 `max_gap` 中记录有效服务时间戳之间的最大间隔，单位为微秒，见 `components/runtime/owner_observer/src/owner_observer.c`。将此观测值与另有依据的服务间隔上限比较。对块流，应计入 FIFO 释放边界推进前的最长延迟，并按[流容量预算](../io/observation-recovery.md)单独核对目标切换时间。"
+
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:98
+msgid "Axis and CANopen check step intervals against `maximum_step_us`. CANopen also limits receive attempts per step with `receive_budget`. The motor and drive sampler check sample intervals against `maximum_gap_us`. Keep sampling, task scheduling and IRQ latency separate. See `components/control/axis/src/axis.c`, `components/protocols/canopen/src/canopen.c`, `components/control/motor/src/motor.c` and `components/control/drive/src/drive.c`."
+msgstr "Axis 和 CANopen 按 `maximum_step_us` 检查步进间隔。CANopen 还以 `receive_budget` 限制每步尝试接收的次数。电机控制和驱动采样器按 `maximum_gap_us` 检查采样间隔。采样、任务调度与 IRQ 延迟应分别核算。见 `components/control/axis/src/axis.c`、`components/protocols/canopen/src/canopen.c`、`components/control/motor/src/motor.c` 和 `components/control/drive/src/drive.c`。"
+
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:104
+msgid "The I3C controller accepts one request at a time. Each service call offers at most `batch_bytes` bytes to the port. During drain it checks quiescence once per call. If quiescence is unconfirmed, the request remains `QUARANTINED` and the payload stays on loan. See `components/buses/i3c_controller/src/i3c_controller.c`."
+msgstr "I3C 控制器一次只接受一个请求。每次服务向端口提供的传输容量最多为 `batch_bytes` 字节。排空期间每次调用检查一次静止条件。未能确认静止时，请求保持 `QUARANTINED`，载荷仍处于借用状态。见 `components/buses/i3c_controller/src/i3c_controller.c`。"
+
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:109
+msgid "AT client and ESP-AT use `io_budget` to count individual copying read or write calls per service invocation. For lwIP, `receive_budget` limits acquired RX frames per call. Budget timers and callbacks separately. Retain outstanding TX and RX loans across failed MAC drain. See `components/protocols/at_client/src/at_client.c`, `components/devices/esp_at/src/esp_at.c` and `components/protocols/network/src/lwip_adapter.c`."
+msgstr "AT 客户端和 ESP-AT 用 `io_budget` 限制每次服务中复制式读写调用的总数。lwIP 以 `receive_budget` 限制每次调用取得的 RX 帧数。定时器与回调需单独核算。MAC 排空失败时，尚未结束的 TX 与 RX 借用继续有效。见 `components/protocols/at_client/src/at_client.c`、`components/devices/esp_at/src/esp_at.c` 和 `components/protocols/network/src/lwip_adapter.c`。"
+
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:116
+msgid "Shell processes at most one input byte per step. The receive ISR or DMA path only publishes bytes. Budget synchronous command execution in the task. DiagnosticLog drains at most one event per call and retains one pending event if publication fails. See `components/services/shell/README.md`, `components/services/shell/src/shell.c` and `components/services/health/src/diagnostic_log.c`."
+msgstr "Shell 每步最多处理一个输入字节。接收 ISR 或 DMA 路径只发布字节。同步命令的执行成本计入任务预算。DiagnosticLog 每次调用最多排出一条事件，发布失败时保留一条待处理事件。见 `components/services/shell/README.md`、`components/services/shell/src/shell.c` 和 `components/services/health/src/diagnostic_log.c`。"
+
+#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:122
+msgid "LVGL accepts 0 to 1000 milliseconds of elapsed time per service call. Its absolute deadline cannot preempt rendering or callbacks. Account for the caller's workspace and draw buffer separately. The synchronous flush must end the tile loan before returning. See `components/ui/lvgl/src/lvgl.c` and `components/ui/lvgl/README.md`."
+msgstr "LVGL 每次服务接受的已过时间为 0 至 1000 毫秒。绝对截止时间无法抢占渲染或回调。分别核算调用方的工作区和绘图缓冲区。同步刷新须在返回前结束对图块的借用。见 `components/ui/lvgl/src/lvgl.c` 和 `components/ui/lvgl/README.md`。"
+
+#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:127
 msgid "Cost review and evidence"
 msgstr "成本审查与证据"
 
-#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:71
+#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:129
 msgid ""
 "Keep the exact resolved configuration, compiler identity, flags, linked "
 "ELF/map, resource budget and retention outputs together. Compare equivalent "
@@ -395,7 +420,7 @@ msgstr ""
 "CPU/ABI、backend、clock、内存布局和容量。源码指令数、object 大小或不同容量镜像不能建立等价整镜像收益。分别报告 "
 "Flash、static RAM、reservation 和调用方存储。反汇编是真实工具输出，不是周期测量。"
 
-#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:79
+#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:137
 msgid ""
 "For changed interrupt/concurrency behavior, GoogleTest/GoogleMock calls the "
 "real production source with external register/CPU ports modeled. Record "
@@ -409,7 +434,7 @@ msgstr ""
 "isolation 回归。ARM budget/retention 证明真实链接。软件检查不认证物理 IRQ latency 或 DMA "
 "throughput。"
 
-#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:85
+#: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:143
 msgid ""
 "No numerical maximum service interval is asserted without the selected "
 "producer rate, storage, hardware and interference budget. External products "

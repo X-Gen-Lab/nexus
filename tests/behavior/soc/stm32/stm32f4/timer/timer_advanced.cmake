@@ -13,7 +13,7 @@ foreach(timer_family stm32f4)
         "${NEXUS_SOC_SOURCE_${timer_family}}/drivers/timer/advanced_pwm_tim8.c"
         "${NEXUS_SOURCE_DIR}/io/src/api/timer_capture.c"
         "${NEXUS_SOURCE_DIR}/io/src/api/advanced_pwm.c"
-        LIBRARIES Nexus::Core
+        LIBRARIES nexus_ip_timer_headers Nexus::Core
         INCLUDES
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/advanced_timer" "${NEXUS_SOC_SOURCE_${timer_family}}"
             "${NEXUS_SOURCE_DIR}/arch/include"
@@ -57,7 +57,7 @@ nexus_google_test(nexus_stm32f4_timer_route_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/timer/timer_capture.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/timer/advanced_pwm.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
-    LIBRARIES Nexus::IO Nexus::Core
+    LIBRARIES nexus_ip_timer_headers Nexus::IO Nexus::Core
     INCLUDES
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/advanced_timer" "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/arch/include" "${NEXUS_SOURCE_DIR}/io/private"

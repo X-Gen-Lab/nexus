@@ -7,8 +7,8 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 extern "C" {
-#include "clock_domain_impl.h"
 #include "nexus/core/fault.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus/soc/stm32f4_power.h"
 #include "system/stm32f407_clock.h"
 #include "system/stm32f407_system.h"

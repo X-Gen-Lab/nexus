@@ -19,8 +19,10 @@ from tools.maintenance import cmsis_device_lock  # noqa: E402
 
 ORIGIN = "https://github.com/STMicroelectronics/stm32f1xx-hal-driver.git"
 COMMIT = "fee494a92b5ad331f92ad21f76c66a5cb83773ee"
+TREE = "449ef52a7eb978a4dcc87bcfab4353fd90ad0dc7"
 CMSIS_ORIGIN = "https://github.com/STMicroelectronics/cmsis-device-f1.git"
 CMSIS_COMMIT = "c8e9a4a4f16b6d2cb2a2083cbe5161025280fb22"
+CMSIS_TREE = "1934f6b1907fbdb1a38a9bc0abc0da76c3426fce"
 DIRECTORY = "vendors/st/stm32f1_hal"
 CMSIS_DIRECTORY = "vendors/st/cmsis_device_f1"
 LOCK_NAME = "dependencies/stm32f1-hal.lock.json"
@@ -148,7 +150,7 @@ def verify(source, lock_path, cmsis_source, *, packaged_commit=None,
     }
 
 
-def main(arguments=None):
+def main(arguments=None, *, verify_sdk):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--lock", required=True, type=Path)
@@ -162,7 +164,7 @@ def main(arguments=None):
         manifest_path = sdk / ".nexus-source-sdk.json"
         packaged = {}
         if manifest_path.exists() or manifest_path.is_symlink():
-            manifest = cmsis_device_lock.verify_sdk(sdk)
+            manifest = verify_sdk(sdk)
             dependencies = {item["path"]: item["commit"]
                             for item in manifest["dependencies"]}
             packaged = {
@@ -181,4 +183,5 @@ def main(arguments=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from tools.configure.sdk import verify_sdk_package
+    raise SystemExit(main(verify_sdk=verify_sdk_package))

@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from tools.configure.dependencies import use_policy
 from tools.configure.generation.calls import Symbol
 from tools.configure.policies.bxcan import BxCanPolicy, BxCanTransport
 from tools.configure.ethernet import EthernetPolicy
@@ -498,20 +499,20 @@ class DomainPolicies:
                 result["clock"] = FixedProfilePolicy.from_validated(raw_clock)
             else:
                 from tools.configure.domains.pll_mnpq import PllMnpqPolicy
-                result["clock"] = PllMnpqPolicy.from_validated(raw_clock)
+                result["clock"] = use_policy(PllMnpqPolicy).from_validated(raw_clock)
         if "adc_group" in value:
             from tools.configure.policies.adc_group import AdcGroupPolicy
-            result["ADC_GROUP"] = AdcGroupPolicy.from_validated(
+            result["ADC_GROUP"] = use_policy(AdcGroupPolicy).from_validated(
                 value["adc_group"], bindings_document.get("hardware", {}))
         if "capture_audio" in value:
             from tools.configure.policies.capture_audio import CaptureAudioPolicy
-            result["CAPTURE_AUDIO"] = CaptureAudioPolicy.from_validated(value["capture_audio"], pinmux=pinmux)
+            result["CAPTURE_AUDIO"] = use_policy(CaptureAudioPolicy).from_validated(value["capture_audio"], pinmux=pinmux)
         if "external_bus" in value:
             from tools.configure.policies.external_bus import ExternalBusPolicy
-            result["EXTERNAL_BUS"] = ExternalBusPolicy.from_validated(value["external_bus"], pinmux=pinmux)
+            result["EXTERNAL_BUS"] = use_policy(ExternalBusPolicy).from_validated(value["external_bus"], pinmux=pinmux)
         if "gpio_phase" in value:
             from tools.configure.policies.gpio_phase import GpioPhasePolicy
-            result["GPIO_PHASE"] = GpioPhasePolicy.from_validated(value["gpio_phase"])
+            result["GPIO_PHASE"] = use_policy(GpioPhasePolicy).from_validated(value["gpio_phase"])
         if "selection" in value:
             from tools.configure.policies.selection import SelectionPolicy
             result["SELECTION"] = SelectionPolicy.from_validated(value["selection"], pinmux=pinmux)
@@ -520,13 +521,13 @@ class DomainPolicies:
             result["DAC_TRIGGERS"] = dac.trigger_facts(value["dac_triggers"])
         if "waveform" in value:
             from tools.configure.policies.timer_waveform import TimerWaveformPolicy
-            result["WAVEFORM"] = TimerWaveformPolicy.from_validated(value["waveform"], pinmux=pinmux)
+            result["WAVEFORM"] = use_policy(TimerWaveformPolicy).from_validated(value["waveform"], pinmux=pinmux)
         if "coupled_io" in value:
             from tools.configure.coupled_io import CoupledIoPolicy
             result["COUPLED_IO"] = CoupledIoPolicy.from_validated(value["coupled_io"], pinmux=pinmux)
         if "sai" in value:
             from tools.configure.policies.sai import SaiPolicy
-            result["SAI"] = SaiPolicy.from_validated(value["sai"], pinmux=pinmux)
+            result["SAI"] = use_policy(SaiPolicy).from_validated(value["sai"], pinmux=pinmux)
         if "platform" in value:
             from tools.configure.generation.platform_bindings import PlatformBindings
             result["PLATFORM"] = PlatformBindings.from_validated(value["platform"])
@@ -536,7 +537,7 @@ class DomainPolicies:
                 value["startup_memory"], external_bus=result.get("EXTERNAL_BUS"))
         if "packet" in value:
             from tools.configure.policies.packet import PacketPolicy
-            result["PACKET"] = PacketPolicy.from_validated(value["packet"], pinmux=pinmux)
+            result["PACKET"] = use_policy(PacketPolicy).from_validated(value["packet"], pinmux=pinmux)
         if "headers" in value:
             from tools.configure.generation.header_projection import HeaderProjection
             result["HEADER"] = HeaderProjection.from_validated(value["headers"])

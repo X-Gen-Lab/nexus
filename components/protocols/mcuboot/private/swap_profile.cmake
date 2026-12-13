@@ -35,7 +35,7 @@ function(nexus_add_mcuboot_swap_control)
     target_link_libraries(
         nexus_mcuboot_swap_flash
         PUBLIC Nexus::IOFlash
-        PRIVATE nexus_build_options nexus_owned_warnings
+        PRIVATE Nexus::CoreTime nexus_build_options nexus_owned_warnings
     )
     add_library(nexus_mcuboot_swap_port INTERFACE)
     target_link_libraries(
@@ -90,7 +90,7 @@ function(nexus_add_mcuboot_swap_control)
     )
     target_link_libraries(
         nexus_mcuboot_swap_control
-        PUBLIC Nexus::Core
+        PUBLIC Nexus::CoreTypes
         PRIVATE
             nexus_mcuboot_swap_public
             nexus_mcuboot_swap_flash

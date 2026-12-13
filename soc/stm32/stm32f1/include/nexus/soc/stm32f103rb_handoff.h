@@ -5,7 +5,7 @@
  */
 #ifndef NEXUS_F103RB_HANDOFF_H
 #define NEXUS_F103RB_HANDOFF_H
-#include "nexus/components/clock_domain_owner.h"
+#include "nexus/platform/clock_domain_owner.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

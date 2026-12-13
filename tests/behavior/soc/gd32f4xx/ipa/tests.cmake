@@ -9,7 +9,7 @@ foreach(
             "${gd4_soc}/drivers/ipa/ipa.c"
             "${gd4_spl}/Source/gd32f4xx_ipa.c"
             "${gd4_spl}/Source/gd32f4xx_rcu.c"
-        LIBRARIES Nexus::IOImage Nexus::Arch
+        LIBRARIES Nexus::CoreTime Nexus::IOImage Nexus::Arch
         INCLUDES "${gd4_soc}/private" "${gd4_soc}/drivers/ipa" "${NEXUS_SOURCE_DIR}/io/private"
     )
     nexus_use_cmsis_core(${ipa_suite})

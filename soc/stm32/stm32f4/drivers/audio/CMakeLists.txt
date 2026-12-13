@@ -1,6 +1,7 @@
 # Selected audio sources and private dependencies.
 nexus_controller_modes(audio_modes audio)
 if(audio_modes)
+    target_link_libraries(nexus_soc_stm32f4 PRIVATE Nexus::CoreRequest)
     set(stm32_sai_hal OFF)
     nexus_stm32f4_gpio(nexus_soc_stm32f4)
     target_sources(

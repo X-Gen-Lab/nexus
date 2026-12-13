@@ -1,6 +1,6 @@
 # 可移位源码 SDK
 
-当前版本为 Nexus 0.3.0，版本值不建立发布、软件或硬件资格。消费者拥有装配、应用、
+当前版本为 Nexus 0.4.0，版本值不建立发布、软件或硬件资格。消费者拥有装配、应用、
 编译器／ABI、工作任务与资源预算；vendor 头和具体 provider 状态私有，不导出通用
 预编译 MCU ABI 或应用生成器。版本唯一权威是
 `dependencies/platform-compatibility.json`；CMake、生成头、安装包从它派生。
@@ -47,7 +47,7 @@ python cmake/package/package_source_sdk.py --source . --output /tmp/nexus-sdk
 ```cmake
 cmake_minimum_required(VERSION 3.31)
 project(my_device LANGUAGES C ASM)
-find_package(Nexus 0.3.0 EXACT CONFIG REQUIRED)
+find_package(Nexus 0.4.0 EXACT CONFIG REQUIRED)
 nexus_add_platform(ASSEMBLY "${CMAKE_CURRENT_SOURCE_DIR}/assembly.toml")
 nexus_add_firmware(my_device SOURCES main.c)
 ```
@@ -113,6 +113,18 @@ SDK manifest 的 `source_exports.members` 保存从选中包导出范围与精�
 文件成员；`source_exports.packages` 标识相应包 manifest。它们不另建 CMake 源码图，
 也不证明可同时重写所有声明的来源可信。安装验证要求成员齐全、逐文件摘要匹配、
 供应商锁一致，并检查完整 prefix 的移动与消费边界。
+
+供应商来源由 `tools/maintenance/source_catalogue.py` 关联到已审查的锁和许可证。
+`tools/nexus_tooling/packages/suppliers.py` 按所选依赖投影同一份导出集合，供准备和
+安装验证使用。CMSIS Core 与 FreeRTOS 的锁分别位于
+`dependencies/cmsis-core.lock.json` 和 `dependencies/freertos.lock.json`。
+它们绑定对应 gitlink 的提交、树和逐文件内容。FreeRTOS 保留受维护的内建端口，
+嵌套获取的来源审查仍由独立的 transport 锁负责。器件头与启动文件来自所选家族的
+器件目录。扩展已审查的供应商范围时，同步审查锁、来源目录记录和实际消费者。
+
+每次验证重新读取清单和全部来源，并复核文件及目录身份。一次调用中的锁投影
+只用于本次选定的来源，不能作为可变前缀的后续校验证据。搬迁需在两次调用之间
+移动整个前缀，消费期间由调用者保持输入稳定。
 
 ## 完整安装消费者验证
 

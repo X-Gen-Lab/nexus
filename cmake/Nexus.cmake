@@ -7,6 +7,7 @@ function(_nexus_add_common_targets)
         layer
         core
         arch
+        platform/clock_domain
         io
         os
         components
@@ -21,14 +22,18 @@ endfunction()
 
 function(nexus_add_platform)
     set(assembly_count 0)
+    set(name_count 0)
     foreach(argument IN LISTS ARGN)
         if(argument STREQUAL "ASSEMBLY")
             math(EXPR assembly_count "${assembly_count} + 1")
+        elseif(argument STREQUAL "NAME")
+            math(EXPR name_count "${name_count} + 1")
         endif()
     endforeach()
-    cmake_parse_arguments(PLATFORM "" "ASSEMBLY" "" ${ARGN})
+    cmake_parse_arguments(PLATFORM "" "NAME;ASSEMBLY" "" ${ARGN})
     if(
         NOT assembly_count EQUAL 1
+        OR name_count GREATER 1
         OR PLATFORM_UNPARSED_ARGUMENTS
         OR PLATFORM_KEYWORDS_MISSING_VALUES
         OR NOT PLATFORM_ASSEMBLY
@@ -43,6 +48,15 @@ function(nexus_add_platform)
             FATAL_ERROR
             "One build may contain only one resolved Nexus assembly"
         )
+    endif()
+    if(
+        DEFINED PLATFORM_NAME
+        AND (
+            NOT PLATFORM_NAME MATCHES "^[A-Za-z0-9_.+-]+$"
+            OR TARGET "${PLATFORM_NAME}"
+        )
+    )
+        message(FATAL_ERROR "Invalid or occupied Nexus platform NAME")
     endif()
     get_filename_component(
         NEXUS_SOURCE_DIR
@@ -74,6 +88,11 @@ function(nexus_add_platform)
         "${NEXUS_BINARY_DIR}/CMakeFiles/platform-graph"
         EXCLUDE_FROM_ALL
     )
+    if(DEFINED PLATFORM_NAME)
+        # Both names address one real production target, including its
+        # private provider and the unique assembly selected above.
+        add_library("${PLATFORM_NAME}" ALIAS nexus_platform)
+    endif()
 endfunction()
 
 include("${CMAKE_CURRENT_LIST_DIR}/platform/Runtime.cmake")

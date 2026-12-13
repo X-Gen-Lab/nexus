@@ -22,7 +22,8 @@ python tools/testing/run_tool_tests.py --suite testing --report build/quality/to
 `BOARD_FACT_CONTRACTS` 声明所用板级事实文件。新增专属合同只需在测试侧登记。
 提交范围标记 `commit-tools`、`qualification=false`；完整 `--all` 验收在合并前独立执行。
 常规完整门禁运行 `testing`、`configure`、`ci` 三个工具域。工作流合同归入
-`scripts/ci/test_platform_ci.py`，由 `ci` 域执行。完整 CI 另行运行 `integration`
+`scripts/ci/test_platform_ci.py`，装配分块和缓存分别由 `test_assembly_chunks.py`
+和 `test_native_cache.py` 验证，均在 `ci` 域执行。完整 CI 另行运行 `integration`
 和 `freertos`，文档用例及严格中英文构建由文档 job 执行。工具测试不按 Native
 编译模式重复。
 每次要求非空发现、完整执行、零跳过及真实返回码，旧报告不能建立本次通过。

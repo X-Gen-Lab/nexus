@@ -128,6 +128,18 @@ def describe(result):
     return "\n".join(lines)
 
 
+def dependency_view(result):
+    """Expose selection and claims without inferring CMake link edges."""
+    return thaw({
+        "board": result.board, "part": result.part, "backend": result.backend,
+        "configuration_sha256": result.configuration_sha256,
+        "image_sha256": result.image_sha256,
+        "components": result.components, "required_io_domains": result.required_io_domains,
+        "source_dependencies": result.source_dependencies, "inputs": result.inputs,
+        "claims": result.projection()["claims"],
+    })
+
+
 def difference_impacts(before, after, changes):
     """Explain changed public contracts without estimating a linked cost."""
     impacts = []
@@ -516,7 +528,7 @@ def init_contents(gate, args):
 def run(gate, argv=None):
     """Keep the existing command entry while exposing explicit read views."""
     arguments = list(sys.argv[1:] if argv is None else argv)
-    commands = {"generate", "check", "explain", "list-bindings", "init",
+    commands = {"generate", "check", "explain", "dependencies", "list-bindings", "init",
                 "diff", "provider-check"}
     command = (arguments.pop(0) if arguments and arguments[0] in commands
                else "generate")
@@ -530,7 +542,7 @@ def run(gate, argv=None):
                         required=command not in {"init", "list-bindings"})
     parser.add_argument("--output", type=Path,
                         required=command in {"generate", "init"})
-    if command in {"explain", "list-bindings", "diff", "provider-check"}:
+    if command in {"explain", "dependencies", "list-bindings", "diff", "provider-check"}:
         parser.add_argument("--json", action="store_true")
     if command in {"init", "list-bindings"}:
         parser.add_argument("--board")
@@ -626,6 +638,20 @@ def run(gate, argv=None):
                 print("Physical verification: " +
                       report["physical_verification"])
                 print(report["scope"])
+        elif command == "dependencies":
+            view = dependency_view(result)
+            if args.json:
+                print(json.dumps(view, indent=2, sort_keys=True))
+            else:
+                print(view["part"], view["board"], view["backend"])
+                print("I/O", *view["required_io_domains"])
+                print("Components", *view["components"])
+                for item in view["source_dependencies"]:
+                    print("Source", json.dumps(item, sort_keys=True))
+                for claim in view["claims"]:
+                    print("Resource", claim["key"], claim["owner"], claim["source"])
+                for item in view["inputs"]:
+                    print("Input", item["path"], item["sha256"])
         elif command == "explain":
             print(json.dumps(project(result), indent=2, sort_keys=True)
                   if args.json else describe(result))

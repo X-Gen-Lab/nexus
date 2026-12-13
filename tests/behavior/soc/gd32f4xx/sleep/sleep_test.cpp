@@ -10,7 +10,7 @@
 extern "C" {
 #include "gd32f4xx_rcu.h"
 #include "nexus/arch/arch.h"
-#include "nexus/components/clock_domain_owner.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus/soc/gd32f470_sleep.h"
 }
 #include <gtest/gtest.h>

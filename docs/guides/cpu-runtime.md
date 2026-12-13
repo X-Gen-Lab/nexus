@@ -54,8 +54,11 @@ project(runtime_consumer LANGUAGES C ASM)
 find_package(Nexus CONFIG REQUIRED)
 nexus_add_runtime(ASSEMBLY "${CMAKE_CURRENT_SOURCE_DIR}/runtime.toml")
 add_library(application STATIC application.c)
-target_link_libraries(application PRIVATE Nexus::Runtime)
+target_link_libraries(application PRIVATE
+    Nexus::Runtime Nexus::CoreRequest Nexus::CoreTime Nexus::IOGPIO)
 ```
+
+从 `0.3.0` 升级时，按应用实际调用补充链接目标。示例使用请求、期限和 GPIO。只用类型的程序保留 `Nexus::Runtime` 即可。需要全套实现的合同测试可显式追加 `Nexus::Core` 和 `Nexus::IO`。各目标的职责见[构建合同](../reference/contracts/build-system.md)。
 
 MCU 自建 executable 还需调用 `nexus_apply_firmware_policy(target)`，并显式提供
 自己的启动与链接脚本。仅连接 Runtime 不自动选择运行库或 `-nostartfiles`。

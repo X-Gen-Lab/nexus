@@ -7,7 +7,6 @@ ABI. This package is an unsigned source snapshot, not a promoted release.
 import argparse
 from dataclasses import dataclass
 import hashlib
-from importlib import import_module
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -33,12 +32,10 @@ try:
         dependency, relative_path, verify_alias_identities,
         verify_gitlinks,
     )
-    from tools.maintenance import (
-        cmsis_device_lock,
-        threadx_lock, freertos_transport, lwip_lock, mbedtls_lock,
-        coremqtt_lock, mcuboot_lock, st_usb_lock,
-        component_lock,
-    )
+    from tools.maintenance import freertos_transport
+    from tools.nexus_tooling.packages import suppliers
+    from tools.nexus_tooling.vendor_import_identity import reviewed_import, validate_import_record
+    from tools.nexus_tooling.vendor_source import verify as verify_vendor_import
     from tools.configure.metadata import parse_json, snapshot
     from tools.configure import dependencies as configuration_dependencies
     from tools.configure import packages as source_packages
@@ -54,117 +51,10 @@ except ImportError as error:
 ROOT_FILES = {"CMakeLists.txt", "LICENSE", "README.md", "AGENTS.md", ".gitmodules",
               ".clang-format", ".editorconfig", ".clang-format-dirs", ".gersemirc"}
 ROOT_DIRS = {"arch", "boards", "cmake", "dependencies", "core", "io", "os",
-             "components", "tools", "scripts", "soc"}
-CMSIS_CORE_DIRECTORY = "vendors/arm/CMSIS_6"
-CMSIS_CORE_REQUIRED_HEADERS = (
-    "core_cm0.h", "core_cm0plus.h", "core_cm3.h", "core_cm4.h",
-    "core_cm7.h", "core_cm23.h", "core_cm33.h", "core_cm55.h",
-    "core_cm85.h", "cmsis_compiler.h", "cmsis_gcc.h", "cmsis_version.h",
-    "m-profile/armv7m_mpu.h", "m-profile/armv8m_mpu.h",
-    "m-profile/armv7m_cachel1.h", "m-profile/cmsis_gcc_m.h", "tz_context.h")
-FREERTOS_REQUIRED_FILES = (
-    'ext/freertos/.gitmodules',
-    'ext/freertos/LICENSE.md',
-    'ext/freertos/include/FreeRTOS.h',
-    'ext/freertos/include/deprecated_definitions.h',
-    'ext/freertos/include/event_groups.h',
-    'ext/freertos/include/list.h',
-    'ext/freertos/include/mpu_prototypes.h',
-    'ext/freertos/include/mpu_syscall_numbers.h',
-    'ext/freertos/include/mpu_wrappers.h',
-    'ext/freertos/include/portable.h',
-    'ext/freertos/include/projdefs.h',
-    'ext/freertos/include/queue.h',
-    'ext/freertos/include/semphr.h',
-    'ext/freertos/include/stack_macros.h',
-    'ext/freertos/include/stream_buffer.h',
-    'ext/freertos/include/task.h',
-    'ext/freertos/include/timers.h',
-    'ext/freertos/list.c',
-    'ext/freertos/portable/GCC/ARM_CM0/port.c',
-    'ext/freertos/portable/GCC/ARM_CM0/portasm.c',
-    'ext/freertos/portable/GCC/ARM_CM0/portasm.h',
-    'ext/freertos/portable/GCC/ARM_CM0/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM23/non_secure/port.c',
-    'ext/freertos/portable/GCC/ARM_CM23/non_secure/portasm.c',
-    'ext/freertos/portable/GCC/ARM_CM23/non_secure/portasm.h',
-    'ext/freertos/portable/GCC/ARM_CM23/non_secure/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM23/non_secure/portmacrocommon.h',
-    'ext/freertos/portable/GCC/ARM_CM23/secure/secure_context.h',
-    'ext/freertos/portable/GCC/ARM_CM23/secure/secure_context_port.c',
-    'ext/freertos/portable/GCC/ARM_CM23/secure/secure_init.h',
-    'ext/freertos/portable/GCC/ARM_CM23/secure/secure_port_macros.h',
-    'ext/freertos/portable/GCC/ARM_CM23_NTZ/non_secure/mpu_wrappers_v2_asm.c',
-    'ext/freertos/portable/GCC/ARM_CM23_NTZ/non_secure/port.c',
-    'ext/freertos/portable/GCC/ARM_CM23_NTZ/non_secure/portasm.c',
-    'ext/freertos/portable/GCC/ARM_CM23_NTZ/non_secure/portasm.h',
-    'ext/freertos/portable/GCC/ARM_CM23_NTZ/non_secure/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM23_NTZ/non_secure/portmacrocommon.h',
-    'ext/freertos/portable/GCC/ARM_CM3/port.c',
-    'ext/freertos/portable/GCC/ARM_CM3/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM33/non_secure/port.c',
-    'ext/freertos/portable/GCC/ARM_CM33/non_secure/portasm.c',
-    'ext/freertos/portable/GCC/ARM_CM33/non_secure/portasm.h',
-    'ext/freertos/portable/GCC/ARM_CM33/non_secure/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM33/non_secure/portmacrocommon.h',
-    'ext/freertos/portable/GCC/ARM_CM33/secure/secure_context.h',
-    'ext/freertos/portable/GCC/ARM_CM33/secure/secure_context_port.c',
-    'ext/freertos/portable/GCC/ARM_CM33/secure/secure_init.h',
-    'ext/freertos/portable/GCC/ARM_CM33/secure/secure_port_macros.h',
-    'ext/freertos/portable/GCC/ARM_CM33_NTZ/non_secure/mpu_wrappers_v2_asm.c',
-    'ext/freertos/portable/GCC/ARM_CM33_NTZ/non_secure/port.c',
-    'ext/freertos/portable/GCC/ARM_CM33_NTZ/non_secure/portasm.c',
-    'ext/freertos/portable/GCC/ARM_CM33_NTZ/non_secure/portasm.h',
-    'ext/freertos/portable/GCC/ARM_CM33_NTZ/non_secure/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM33_NTZ/non_secure/portmacrocommon.h',
-    'ext/freertos/portable/GCC/ARM_CM3_MPU/mpu_wrappers_v2_asm.c',
-    'ext/freertos/portable/GCC/ARM_CM3_MPU/port.c',
-    'ext/freertos/portable/GCC/ARM_CM3_MPU/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM4F/port.c',
-    'ext/freertos/portable/GCC/ARM_CM4F/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM4_MPU/mpu_wrappers_v2_asm.c',
-    'ext/freertos/portable/GCC/ARM_CM4_MPU/port.c',
-    'ext/freertos/portable/GCC/ARM_CM4_MPU/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM55/non_secure/port.c',
-    'ext/freertos/portable/GCC/ARM_CM55/non_secure/portasm.c',
-    'ext/freertos/portable/GCC/ARM_CM55/non_secure/portasm.h',
-    'ext/freertos/portable/GCC/ARM_CM55/non_secure/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM55/non_secure/portmacrocommon.h',
-    'ext/freertos/portable/GCC/ARM_CM55/secure/secure_context.h',
-    'ext/freertos/portable/GCC/ARM_CM55/secure/secure_context_port.c',
-    'ext/freertos/portable/GCC/ARM_CM55/secure/secure_init.h',
-    'ext/freertos/portable/GCC/ARM_CM55/secure/secure_port_macros.h',
-    'ext/freertos/portable/GCC/ARM_CM55_NTZ/non_secure/mpu_wrappers_v2_asm.c',
-    'ext/freertos/portable/GCC/ARM_CM55_NTZ/non_secure/port.c',
-    'ext/freertos/portable/GCC/ARM_CM55_NTZ/non_secure/portasm.c',
-    'ext/freertos/portable/GCC/ARM_CM55_NTZ/non_secure/portasm.h',
-    'ext/freertos/portable/GCC/ARM_CM55_NTZ/non_secure/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM55_NTZ/non_secure/portmacrocommon.h',
-    'ext/freertos/portable/GCC/ARM_CM7/r0p1/port.c',
-    'ext/freertos/portable/GCC/ARM_CM7/r0p1/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM85/non_secure/port.c',
-    'ext/freertos/portable/GCC/ARM_CM85/non_secure/portasm.c',
-    'ext/freertos/portable/GCC/ARM_CM85/non_secure/portasm.h',
-    'ext/freertos/portable/GCC/ARM_CM85/non_secure/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM85/non_secure/portmacrocommon.h',
-    'ext/freertos/portable/GCC/ARM_CM85/secure/secure_context.h',
-    'ext/freertos/portable/GCC/ARM_CM85/secure/secure_context_port.c',
-    'ext/freertos/portable/GCC/ARM_CM85/secure/secure_init.h',
-    'ext/freertos/portable/GCC/ARM_CM85/secure/secure_port_macros.h',
-    'ext/freertos/portable/GCC/ARM_CM85_NTZ/non_secure/mpu_wrappers_v2_asm.c',
-    'ext/freertos/portable/GCC/ARM_CM85_NTZ/non_secure/port.c',
-    'ext/freertos/portable/GCC/ARM_CM85_NTZ/non_secure/portasm.c',
-    'ext/freertos/portable/GCC/ARM_CM85_NTZ/non_secure/portasm.h',
-    'ext/freertos/portable/GCC/ARM_CM85_NTZ/non_secure/portmacro.h',
-    'ext/freertos/portable/GCC/ARM_CM85_NTZ/non_secure/portmacrocommon.h',
-    'ext/freertos/queue.c',
-    'ext/freertos/tasks.c',
-)
-
+             "components", "drivers", "integrations", "platform", "tools", "scripts", "soc"}
 MANIFEST = ".nexus-source-sdk.json"
 SDK_TOOL_FILES = (
-    'scripts/ci/vendor_import_identity.py',
-    'scripts/ci/verify_vendor_source.py',
+    *configuration_dependencies.VENDOR_TOOLS,
     'scripts/validation/junit.py',
     'tools/__init__.py',
     'tools/dev/build_lock.py',
@@ -194,6 +84,8 @@ SDK_TOOL_FILES = (
     'tools/maintenance/source_catalogue.py',
     'tools/maintenance/st_usb_lock.py',
     'tools/maintenance/threadx_lock.py',
+    'tools/measurement/artifacts.py',
+    'tools/measurement/build_profile.py',
     'tools/measurement/build_resources.py',
     'tools/measurement/elf.py',
     'tools/measurement/resources.py',
@@ -363,6 +255,7 @@ class SourceSelection:
     configuration_files: frozenset
     device_inputs: Mapping
     catalog_core_commits: Mapping
+    direct_dependencies: tuple
 
     @property
     def profile(self):
@@ -441,11 +334,12 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
         raise SDKError("SDK host support requires an explicit boolean")
     chosen, policy_inputs, semantic_version = _packages_for_root(
         root, packages, package_records)
-    from tools.maintenance.source_catalogue import runtime_selection
+    from tools.maintenance.source_selection import runtime_selection
     try:
-        for package in chosen:
-            runtime_selection(package.family, backend=backend,
-                              components=components, package=package)
+        direct_dependencies = tuple(
+            item for package in chosen
+            for item in runtime_selection(package.family, backend=backend,
+                                          components=components, package=package))
     except ValueError as error:
         raise SDKError("Invalid source SDK selection: " + str(error)) from error
     inputs = dict(policy_inputs)
@@ -527,7 +421,7 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
     selection = SourceSelection(root, backend, tuple(sorted(components)), host_support,
                                 chosen, tuple(sorted(inputs.items())), semantic_version,
                                 frozenset(configuration_files), MappingProxyType(device_inputs),
-                                MappingProxyType(catalog_core_commits))
+                                MappingProxyType(catalog_core_commits), direct_dependencies)
     if profile is not None and selection.profile != profile:
         raise SDKError("Source SDK dependency selection is not canonical")
     return selection
@@ -544,68 +438,53 @@ def checked_profile(value, *, root=SOURCE_ROOT):
     return resolve_selection(root, value).profile
 
 
-def paired_driver_checker(item):
-    """Only the reviewed supplier catalogue designates a paired HAL verifier."""
-    try:
-        return import_module("tools.maintenance." + item.paired_driver_checker)
-    except ImportError as error:
-        raise SDKError("Missing required paired driver checker for " + item.path) from error
+def _exports(root, closure, selection, *, receipts=None):
+    def read(name):
+        data, receipt = stable_file(root, name)
+        if receipts is not None:
+            receipts[name] = receipt
+        return data
+
+    return suppliers.project(closure.values(), selection.device_inputs, read)
+
+
+def _supplier_names(exports, selection):
+    names = set(selection.device_inputs)
+    for path, export in exports.items():
+        names.update(path + "/" + name for name in export.names)
+        lock = dependency(path).source_lock
+        if lock is not None:
+            names.add(lock)
+    return names
 
 
 def dependency_required_files(root, profile, *, selection=None):
-    """Derive supplier payload requirements from the same reviewed locks."""
+    """Resolve the same supplier declaration for preparation and admission."""
     selection = resolve_selection(root, profile) if selection is None else selection
-    names = set(selection.device_inputs)
-    for path, item in runtime_dependency_closure(
-            profile, root=root, selection=selection).items():
-        names.add(path + "/" + item.notice)
-        if path == CMSIS_CORE_DIRECTORY:
-            names.update(path + "/CMSIS/Core/Include/" + name
-                         for name in CMSIS_CORE_REQUIRED_HEADERS)
-        elif item.paired_driver_checker is not None:
-            lock = parse_json(regular(root, item.source_lock).read_bytes())
-            names.update(path + "/" + name for name in paired_driver_checker(item).contract(lock))
-        elif path in {"vendors/st/usb_host", "vendors/st/usb_device"}:
-            lock = parse_json(regular(root, item.source_lock).read_bytes())
-            names.update(path + "/" + name for name in lock["files"])
-        elif path == "ext/freertos":
-            names.update(FREERTOS_REQUIRED_FILES)
-        elif path == "ext/threadx":
-            lock = parse_json(regular(root, "dependencies/threadx.lock.json").read_bytes())
-            names.update(path + "/" + name for name in threadx_lock.contract(lock))
-        elif path in {"ext/lwip", "ext/coremqtt", "ext/mcuboot"}:
-            verifier = {"ext/lwip": lwip_lock, "ext/coremqtt": coremqtt_lock,
-                        "ext/mcuboot": mcuboot_lock}[path]
-            lock_path = dependency(path).source_lock
-            lock = parse_json(regular(root, lock_path).read_bytes())
-            names.update(path + "/" + name for name in verifier.contract(lock)["files"])
-        elif item.identifier in component_lock.IDENTIFIERS:
-            lock = component_lock.contract(
-                parse_json(regular(root, item.source_lock).read_bytes()),
-                item.identifier)
-            names.update(path + "/" + name for name in lock["files"])
-        elif path in {mount.path for mount in mbedtls_lock.mounts()}:
-            lock = mbedtls_lock.load_lock(root / mbedtls_lock.LOCK_NAME)
-            names.update(path + "/" + name for name in mbedtls_lock.record(lock, path)["files"])
-    return tuple(sorted(names))
+    closure = runtime_dependency_closure(profile, root=root, selection=selection)
+    return tuple(sorted(_supplier_names(_exports(root, closure, selection), selection)))
+
+
+def _required_files(selection, exports, members=()):
+    """Project names from the captured locks, never rediscover suppliers."""
+    metadata = {name for name, _ in selection.inputs}
+    for package in selection.packages:
+        metadata.update(path.relative_to(selection.root).as_posix() for path in package.inputs)
+        metadata.update(package.verification_files)
+    return tuple(sorted(set(members) | metadata | selection.configuration_files |
+                        set(SDK_TOOL_FILES) | ROOT_FILES | _supplier_names(exports, selection) |
+                        set(HOST_SUPPORT_FILES if selection.host_support else ())))
 
 
 def required_files(root, profile=None, *, selection=None):
     """Require the selected root's sources, tool closure and suppliers."""
     root = Path(root).absolute()
+    members = ()
     if selection is None:
         selection = resolve_selection(root, profile)
         members = _required_source_members(root, selection=selection)
-    else:
-        # prepare already selected every owned Git source member; verify checks
-        # its frozen source_exports. Avoid a second live discovery/selection.
-        members = tuple(name for name, _ in selection.inputs) + tuple(
-            path.relative_to(root).as_posix() for package in selection.packages
-            for path in package.inputs)
-    contracts = {name for package in selection.packages for name in package.verification_files}
-    return tuple(sorted(set(members) | contracts | selection.configuration_files | set(SDK_TOOL_FILES) |
-        set(ROOT_FILES) | set(HOST_SUPPORT_FILES if selection.host_support else ()) |
-        set(dependency_required_files(root, selection.profile, selection=selection))))
+    closure = runtime_dependency_closure(profile, root=root, selection=selection)
+    return _required_files(selection, _exports(root, closure, selection), members)
 
 
 HEX40 = re.compile(r"[0-9a-f]{40}")
@@ -739,83 +618,28 @@ def verify_preparation_snapshot(root, revision, index, *, selection=None, files=
 
 
 def dependency_entries(root, path):
-    """Redistribute only the locked source closure for reviewed imports."""
+    """Resolve one supplier directly for source review."""
     item = dependency(path)
+    selection = resolve_selection(root)
+    export = _exports(root, {path: item}, selection)[path]
+    return _selected_entries(root, path, export)
+
+
+def _selected_entries(root, path, export):
+    """Select only the approved, tracked regular blobs for this mount."""
     entries = tree_entries(root / path)
-    if path == CMSIS_CORE_DIRECTORY:
-        prefix = "CMSIS/Core/Include/"
-        required = {prefix + name for name in CMSIS_CORE_REQUIRED_HEADERS}
-        required.add("LICENSE")
-        if not required.issubset(entries):
-            raise SDKError("CMSIS Core committed header/notice graph is incomplete")
-        # Compiler and architecture headers contain recursive includes. Keep the
-        # complete reviewed Include tree, never templates or RTOS components.
-        entries = {name: entry for name, entry in entries.items()
-                   if name == "LICENSE" or name.startswith(prefix)}
-        if any(mode not in ("100644", "100755") or kind != "blob"
-               for mode, kind, _ in entries.values()):
-            raise SDKError("CMSIS Core payload must contain regular tracked files")
-    elif path == "ext/threadx":
-        raw, _ = snapshot(root / "dependencies/threadx.lock.json")
-        lock = parse_json(raw)
-        names = threadx_lock.contract(lock) | {lock["license"]["path"]}
-        if not names.issubset(entries):
-            raise SDKError("ThreadX committed source graph is incomplete")
-        entries = {name: entries[name] for name in names}
-    elif path == "ext/lwip":
-        raw, _ = snapshot(root / "dependencies/lwip.lock.json")
-        names = set(lwip_lock.contract(parse_json(raw))["files"])
-        if not names.issubset(entries):
-            raise SDKError("lwIP committed source graph is incomplete")
-        entries = {name: entries[name] for name in names}
-    elif path == "ext/mcuboot":
-        raw, _ = snapshot(root / "dependencies/mcuboot.lock.json")
-        names = set(mcuboot_lock.contract(parse_json(raw))["files"])
-        if not names.issubset(entries):
-            raise SDKError("MCUboot committed source graph is incomplete")
-        entries = {name: entries[name] for name in names}
-    elif path == "ext/coremqtt":
-        raw, _ = snapshot(root / "dependencies/coremqtt.lock.json")
-        names = set(coremqtt_lock.contract(parse_json(raw))["files"])
-        if not names.issubset(entries):
-            raise SDKError("coreMQTT committed source graph is incomplete")
-        entries = {name: entries[name] for name in names}
-    elif path in {item.path for item in mbedtls_lock.mounts()}:
-        lock = mbedtls_lock.load_lock(root / mbedtls_lock.LOCK_NAME)
-        names = set(mbedtls_lock.record(lock, path)["files"])
-        if not names.issubset(entries):
-            raise SDKError("TLS committed static source closure is incomplete")
-        entries = {name: entries[name] for name in names}
-    elif item.identifier in component_lock.IDENTIFIERS:
-        raw, _ = snapshot(root / item.source_lock)
-        names = set(component_lock.contract(parse_json(raw), item.identifier)["files"])
-        if not names.issubset(entries):
-            raise SDKError("Component committed source graph is incomplete: " + path)
-        entries = {name: entries[name] for name in names}
-    elif item.paired_driver_checker is not None:
-        raw, _ = snapshot(root / item.source_lock)
-        names = paired_driver_checker(item).contract(parse_json(raw))
-        if not names.issubset(entries):
-            raise SDKError("Official committed source graph is incomplete: "
-                           + path)
-        entries = {name: entries[name] for name in names}
-    else:
-        selected_names = set()
-        for part, review in cmsis_device_lock.REVIEWED_DEVICES.items():
-            if path != review["directory"]:
-                continue
-            raw, _ = snapshot(root / review["lock_name"])
-            lock = parse_json(raw)
-            names = cmsis_device_lock.contract(lock)
-            if lock["selected_part"] != part or not names.issubset(entries):
-                raise SDKError("Reviewed device committed source graph is incomplete")
-            selected_names.update(names)
-        if selected_names:
-            entries = {name: entries[name] for name in selected_names}
-    return entries
+    if not export.names.issubset(entries):
+        raise SDKError("Committed supplier source graph is incomplete: " + path)
+    chosen = {name: entries[name] for name in sorted(export.names)}
+    if any(mode not in {"100644", "100755"} or kind != "blob"
+           for mode, kind, _ in chosen.values()):
+        raise SDKError("SDK supplier payload must contain regular tracked files: " + path)
+    return chosen
 
 
 def _selected(name, root, profile, packages, configuration_files):
+    if {".git", "__pycache__"}.intersection(PurePosixPath(name).parts):
+        return False
     if any(package.import_lock is not None and
            PurePosixPath(name).is_relative_to(PurePosixPath(package.import_lock).parent)
            for package in packages):
@@ -862,8 +686,6 @@ def owned_source_files(root, entries, *, profile=None, selection=None):
     profile, packages = selection.profile, selection.packages
     return tuple(sorted(name for name, (_, kind, _) in entries.items()
                         if kind == "blob" and
-                        not any(part in {".git", "__pycache__"}
-                                for part in PurePosixPath(name).parts) and
                         _selected(name, root, profile, packages,
                                   selection.configuration_files)))
 
@@ -903,17 +725,21 @@ def check_source_exports(value, files):
 def check_selected_source_scope(selection, members, files):
     """Keep unselected SoC sources and undeclared platform files out of SDKs."""
     members = set(members)
+    profile = selection.profile
     contracts = {name for package in selection.packages for name in package.verification_files}
     for name in files:
         safe_relative(name)
         if name.startswith("tests/integration/") and name not in contracts:
             raise SDKError("Unselected package contract in SDK: " + name)
-        if not name.startswith(("vendors/", "ext/")) and name not in members:
+        if name.startswith(("vendors/", "ext/")):
+            if name in members:
+                raise SDKError("Supplier cannot be a platform source member: " + name)
+            continue
+        if name not in members:
             raise SDKError("Unlisted platform source payload in SDK: " + name)
-        if (name.startswith("soc/") and name != "soc/README.md" and
-                not any(package.exports(selection.root / name)
-                        for package in selection.packages)):
-            raise SDKError("Unselected SoC package payload in SDK: " + name)
+        if not _selected(name, selection.root, profile, selection.packages,
+                         selection.configuration_files):
+            raise SDKError("Unselected source payload in SDK: " + name)
 
 
 def source_export_declaration(root, members, *, selection=None):
@@ -951,9 +777,15 @@ def snapshot_files(source, entries, development_fixture=False, *, profile=None,
 
 def runtime_dependency_closure(profile=None, *, root=SOURCE_ROOT, selection=None):
     """Expand declared package suppliers and explicitly selected services."""
-    from tools.maintenance.source_catalogue import runtime_selection
-    selection = resolve_selection(root, profile) if selection is None else selection
-    profile = selection.profile
+    root = Path(root).absolute()
+    if selection is None:
+        selection = resolve_selection(root, profile)
+    else:
+        if selection.root != root or (profile is not None and profile != selection.profile):
+            raise SDKError("Source SDK selection does not match this root and profile")
+        for name, receipt in selection.inputs:
+            if stable_file(root, name)[1] != receipt:
+                raise SDKError("Source SDK selection changed before use: " + name)
     records = {}
 
     def append(item):
@@ -969,10 +801,8 @@ def runtime_dependency_closure(profile=None, *, root=SOURCE_ROOT, selection=None
             for child in children(item.path):
                 append(child)
 
-    for package in selection.packages:
-        for item in runtime_selection(package.family, backend=profile["backend"],
-                                      components=profile["components"], package=package):
-            append(item)
+    for item in selection.direct_dependencies:
+        append(item)
     return records
 
 
@@ -1102,57 +932,6 @@ def validate_import_records(identity, *, root=SOURCE_ROOT, selection=None):
     return records
 
 
-def verify_selected_dependencies(root, records, *, source_sdk=False):
-    """Run full byte/provenance admission only for packaged suppliers."""
-    records = {record["path"]: record for record in records}
-    for path, record in records.items():
-        item = dependency(path)
-        if item.identifier in component_lock.IDENTIFIERS:
-            identity = component_lock.verify(root, item.identifier, source_sdk=source_sdk)
-            if (record["commit"], record["tree"]) != (identity["commit"], identity["tree"]):
-                raise SDKError("Component package identity differs from reviewed source: " + path)
-    if "ext/freertos" in records:
-        freertos_transport.verify(root, selected_commit=records["ext/freertos"]["commit"],
-                                  require_git=not source_sdk, require_children=False)
-    if "ext/threadx" in records:
-        threadx_lock.verify(root / "ext/threadx", root / "dependencies/threadx.lock.json",
-                            "linux", **({"packaged_commit": records["ext/threadx"]["commit"]}
-                                        if source_sdk else {}))
-    for path, verifier, lock_name in (
-            ("ext/lwip", lwip_lock, "dependencies/lwip.lock.json"),
-            ("ext/coremqtt", coremqtt_lock, "dependencies/coremqtt.lock.json"),
-            ("ext/mcuboot", mcuboot_lock, "dependencies/mcuboot.lock.json")):
-        if path not in records:
-            continue
-        record = records[path]
-        if source_sdk and (record["commit"] != verifier.COMMIT or record["tree"] != verifier.TREE):
-            raise SDKError("Source SDK supplier identity differs from reviewed source: " + path)
-        verifier.verify(root / path, root / lock_name,
-                        **({"source_sdk": True} if source_sdk else {}))
-    if "ext/mbedtls" in records:
-        mbedtls_lock.verify(root / "ext/mbedtls", root / mbedtls_lock.LOCK_NAME,
-                            **({"source_sdk": True, "dependency_records": list(records.values())}
-                                if source_sdk else {}))
-    for role in ("device", "host"):
-        path = "vendors/st/usb_" + role
-        if path not in records:
-            continue
-        identity = st_usb_lock.verify(root, role, source_sdk=source_sdk)
-        if (records[path]["commit"], records[path]["tree"]) != (
-                identity["commit"], identity["tree"]):
-            raise SDKError("ST USB package identity differs from reviewed source")
-    for path in records:
-        item = dependency(path)
-        if item.paired_driver_checker is None:
-            continue
-        official = paired_driver_checker(item)
-        arguments = ({"packaged_commit": records[official.DIRECTORY]["commit"],
-                      "packaged_cmsis_commit": records[official.CMSIS_DIRECTORY]["commit"]}
-                     if source_sdk else {})
-        official.verify(root / official.DIRECTORY, root / official.LOCK_NAME,
-                        root / official.CMSIS_DIRECTORY, **arguments)
-
-
 def prepare(source, output, development_fixture=False, *, profile=None,
             backend="baremetal", components=(), host_support=False, packages=None):
     source = source.resolve()
@@ -1179,9 +958,9 @@ def prepare(source, output, development_fixture=False, *, profile=None,
     dependency_graph, index = dependency_snapshot(source, development_fixture)
     dependencies = dependency_records(source, dependency_graph, profile,
                                       selection=selection)
-    verify_selected_dependencies(source, dependencies)
-    sys.path.insert(0, str(source / "scripts/ci"))
-    from vendor_import_identity import reviewed_import
+    suppliers.verify(source, dependencies)
+    closure = {r["path"]: dependency(r["path"]) for r in dependencies}
+    exports = _exports(source, closure, selection)
     imports = [reviewed_import(source / directory, source)
                for directory in reviewed_import_directories(
                    root=source, selection=selection)]
@@ -1212,7 +991,7 @@ def prepare(source, output, development_fixture=False, *, profile=None,
         source_members = tuple(sorted(files))
         for record in dependencies:
             dep = record["path"]
-            dep_entries = dependency_entries(source, dep)
+            dep_entries = _selected_entries(source, dep, exports[dep])
             blobs = committed_blobs(source / dep, {name: row for name, row in dep_entries.items() if row[1] == "blob"})
             for name, (mode, kind, blob) in dep_entries.items():
                 if kind == "commit":
@@ -1221,7 +1000,7 @@ def prepare(source, output, development_fixture=False, *, profile=None,
                     raise SDKError("Dependencies require regular tracked files")
                 relative = dep + "/" + name
                 files[relative] = copy_file(source, sdk, relative, blobs[name], mode == "100755")
-        for name in required_files(source, profile, selection=selection):
+        for name in _required_files(selection, exports):
             if name not in files:
                 raise SDKError(f"Source SDK is incomplete: {name}")
         verify_preparation_snapshot(source, revision, index,
@@ -1260,12 +1039,38 @@ def prepare(source, output, development_fixture=False, *, profile=None,
     return manifest
 
 
+def _inventory(root):
+    """Observe both trees in a single walk, without following a linked child."""
+    files = set()
+    directories = {}
+    pending = [(root, "")]
+    while pending:
+        directory, prefix = pending.pop()
+        directories[directory] = filesystem_identity(directory)
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                name = prefix + entry.name
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append((Path(entry.path), name + "/"))
+                else:
+                    files.add(name)
+    return files, directories
+
+
 def verify(root):
     root = root.absolute()
     if root.is_symlink() or not root.is_dir() or root.resolve() != root:
         raise SDKError("Installed source SDK root must be a regular directory")
-    directories = {root, *(path for path in root.rglob("*") if path.is_dir())}
-    directory_identity = {path: filesystem_identity(path) for path in directories}
+    if root.parts[-3:] != ("share", "nexus", "src"):
+        raise SDKError("Relocate the complete installed SDK prefix, not its source subtree")
+    prefix = root.parents[2]
+    # Capture the CMake side before reading the first source. It may have
+    # changed even if a replacement export has exactly the original contents.
+    package_dirs = (prefix, prefix / "share", prefix / "share/nexus",
+                    prefix / "lib", prefix / "lib/cmake", prefix / "lib/cmake/Nexus")
+    package_identity = {path: filesystem_identity(path)
+                        for path in package_dirs if path.is_dir()}
+    actual, directory_identity = _inventory(root)
     raw_identity, first_identity = stable_file(root, MANIFEST)
     checked = {(root, MANIFEST): first_identity}
     identity = json.loads(raw_identity, object_pairs_hook=object_pairs)
@@ -1300,7 +1105,10 @@ def verify(root):
         package_records=identity["source_exports"]["packages"])
     profile = selection.profile
     check_selected_source_scope(selection, identity["source_exports"]["members"], files)
-    for name in required_files(root, profile, selection=selection):
+    closure = runtime_dependency_closure(profile, root=root, selection=selection)
+    lock_receipts = {}
+    exports = _exports(root, closure, selection, receipts=lock_receipts)
+    for name in _required_files(selection, exports):
         if name not in files:
             raise SDKError("Installed source SDK is missing required sources/licenses: " + name)
     for name, expected in selection.device_inputs.items():
@@ -1310,10 +1118,11 @@ def verify(root):
         if not isinstance(expected, str) or not HEX64.fullmatch(expected):
             raise SDKError("Invalid source SDK file digest")
         _, actual_file = stable_file(root, name)
+        if name in lock_receipts and actual_file != lock_receipts[name]:
+            raise SDKError("Source SDK supplier lock changed during verification: " + name)
         checked[root, name] = actual_file
         if actual_file[0] != expected:
             raise SDKError(f"Source SDK file identity changed: {name}")
-    actual = {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file() or path.is_symlink()}
     if actual != set(files) | {MANIFEST}:
         raise SDKError("Installed source SDK has missing or additional files")
     declarations = source_export_declaration(root, identity["source_exports"]["members"],
@@ -1324,12 +1133,6 @@ def verify(root):
         raise SDKError("Source snapshot file-map identity changed")
     if identity["toolchains_lock_sha256"] != files["dependencies/toolchains.lock.json"]:
         raise SDKError("Toolchain lock identity differs from packaged source")
-    if root.parts[-3:] != ("share", "nexus", "src"):
-        raise SDKError("Relocate the complete installed SDK prefix, not its source subtree")
-    prefix = root.parents[2]
-    directory_identity.update((path, filesystem_identity(path)) for path in (
-        prefix, prefix / "share", prefix / "share/nexus", prefix / "lib",
-        prefix / "lib/cmake", prefix / "lib/cmake/Nexus"))
     package_files = identity["package_files_sha256"]
     expected_exports = {"lib/cmake/Nexus/NexusConfig.cmake", "lib/cmake/Nexus/NexusConfigVersion.cmake"}
     if not isinstance(package_files, dict) or set(package_files) != expected_exports:
@@ -1357,13 +1160,13 @@ def verify(root):
         if not any(name.startswith(path + "/") for name in files):
             raise SDKError("Dependency provenance has no packaged source")
         paths.add(path)
-    closure = runtime_dependency_closure(profile, root=root, selection=selection)
     if paths != set(closure):
         raise SDKError("Source SDK dependency set differs from the reviewed catalogue")
-    import_directories = reviewed_import_directories(root=root, selection=selection)
+    expected = suppliers.check_exports(exports, files, records)
+    imports = reviewed_import_directories(root=root, selection=selection)
     for name in files:
-        if name.startswith(("vendors/", "ext/")) and not any(
-                name.startswith(path + "/") for path in (*closure, *import_directories)):
+        if (name.startswith(("vendors/", "ext/")) and name not in expected
+                and not any(name.startswith(path + "/") for path in imports)):
             raise SDKError("Unselected supplier payload in source SDK: " + name)
     try:
         verify_alias_identities(records)
@@ -1372,10 +1175,7 @@ def verify(root):
     declared_modules(regular(root, ".gitmodules").read_bytes())
     for item in closure.values():
         dependency_declarations(root, item)
-    verify_selected_dependencies(root, records, source_sdk=True)
-    sys.path.insert(0, str(root / "scripts/ci"))
-    from vendor_import_identity import validate_import_record
-    from verify_vendor_source import verify as verify_vendor_import
+    suppliers.verify(root, records, source_sdk=True)
     for record in validate_import_records(identity, root=root, selection=selection):
         imported = root / record["path"]
         notices = {item["path"]: regular(imported, item["path"]).read_bytes()
@@ -1407,8 +1207,7 @@ def verify(root):
             raise SDKError("Source SDK changed during verification: " + name) from error
         if final != first:
             raise SDKError("Source SDK changed during verification: " + name)
-    final_files = {path.relative_to(root).as_posix() for path in root.rglob("*")
-                   if path.is_file() or path.is_symlink()}
+    final_files, final_directories = _inventory(root)
     if final_files != actual:
         raise SDKError("Source SDK file set changed during verification")
     # Close the final content sweep as well: a file checked early in that sweep
@@ -1417,10 +1216,10 @@ def verify(root):
     for (directory, name), (_, first_filesystem) in checked.items():
         if filesystem_identity(regular(directory, name)) != first_filesystem:
             raise SDKError("Source SDK input changed during closing proof: " + name)
-    final_directories = {root, *(path for path in root.rglob("*") if path.is_dir())}
-    if final_directories != directories or any(
-            filesystem_identity(path) != first
-            for path, first in directory_identity.items()):
+    # An early directory can be replaced while later siblings are scanned.
+    if (final_directories != directory_identity or len(package_identity) != len(package_dirs)
+            or any(filesystem_identity(path) != first
+                   for path, first in (directory_identity | package_identity).items())):
         raise SDKError("Source SDK directories changed during verification")
     return identity
 

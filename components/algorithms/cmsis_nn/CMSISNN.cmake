@@ -50,7 +50,7 @@ function(nexus_add_cmsis_nn)
     )
     target_link_libraries(
         nexus_algorithms_cmsis_nn
-        PUBLIC Nexus::Core
+        PUBLIC Nexus::CoreTypes
         PRIVATE Nexus::CMSISNN nexus_build_options nexus_owned_warnings
     )
     if(nn_family STREQUAL "stm32f4")

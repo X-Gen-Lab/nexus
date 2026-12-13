@@ -7,7 +7,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_amp_ipc
-    PUBLIC Nexus::Core
+    PUBLIC Nexus::CoreTypes
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::AMPIPC ALIAS nexus_amp_ipc)

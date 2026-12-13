@@ -9,7 +9,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_at_client
-    PUBLIC Nexus::Core
+    PUBLIC Nexus::CoreTypes
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::ATClient ALIAS nexus_at_client)

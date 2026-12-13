@@ -49,7 +49,7 @@ class ProviderTemplateTests(unittest.TestCase):
     def test_actual_f4_timer_tables_follow_provider_and_template_sources(self):
         _, _, providers, _ = source_contracts(ROOT)
         templates = {
-            "timer_capture": ROOT / "io/private/timer_capture/timer_capture_impl.h",
+            "timer_capture": ROOT / "drivers/ip/timer/timer_capture/timer_capture_impl.h",
             "advanced_pwm": owned_file("stm32f4", "advanced_pwm_impl.h"),
         }
         for name, template in templates.items():
@@ -308,7 +308,7 @@ class ProviderTemplateCompileTests(unittest.TestCase):
         output = probe.with_suffix(".o")
         includes = [self.area, self.template_directory or owned_file(family, template).parent,
                     ROOT / source_directory(family),
-                    ROOT / "io/private",
+                    ROOT / "drivers/ip/timer",
                     ROOT / "core/include", ROOT / "io/include",
                     ROOT / "arch/include",
                     ROOT / "vendors/arm/CMSIS_6/CMSIS/Core/Include"]

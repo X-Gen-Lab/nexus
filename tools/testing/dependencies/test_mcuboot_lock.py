@@ -58,7 +58,7 @@ class MCUbootLockTests(unittest.TestCase):
             target = self.source / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(CURATED / name, target)
-        self.common = patch('tools.dev.dependencies.verify_selected_checkout',
+        self.common = patch('tools.maintenance.source_checkout.verify_selected_checkout',
                             return_value={'path': self.item.path,
                                           'commit': self.lock['commit'],
                                           'tree': self.lock['tree'],
@@ -75,12 +75,11 @@ class MCUbootLockTests(unittest.TestCase):
         return mcuboot_lock.verify(self.source, self.lock_path, **flags)
 
     def main(self, verifier):
-        with patch.object(mcuboot_lock, 'verify_sdk', verifier), \
-                contextlib.redirect_stdout(io.StringIO()), \
+        with contextlib.redirect_stdout(io.StringIO()), \
                 contextlib.redirect_stderr(io.StringIO()):
             return mcuboot_lock.main([
                 '--source', str(self.source), '--lock', str(self.lock_path),
-                '--source-sdk'])
+                '--source-sdk'], verify_sdk=verifier)
 
     def test_ordinary_git_admission_delegates_two_observations_to_common_boundary(self):
         result = self.verify()

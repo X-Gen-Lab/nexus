@@ -8,8 +8,8 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "gd32f4xx_provider.h"
+#include "nexus/platform/clock_domain_sleep.h"
 #include "nexus/soc/gd32f470_sleep.h"
-#include "shallow_sleep.h"
 
 static bool timer_runs_in_sleep(void) {
     return nx_gd32_system_ready() &&

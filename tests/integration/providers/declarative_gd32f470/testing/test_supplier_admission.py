@@ -31,13 +31,13 @@ class SupplierAdmissionTests(unittest.TestCase):
                          hashlib.sha256((source / 'source.lock.json').read_bytes()).hexdigest(),
                          'Supplier baseline does not match the maintained reference')
         self.sdk = self.root / 'sdk'
-        script = self.sdk / 'scripts/ci/verify_vendor_source.py'
+        script = self.sdk / 'tools/nexus_tooling/vendor_source.py'
         script.parent.mkdir(parents=True)
         verifier_root = Path(os.environ.get('NEXUS_INSTALLED_SOURCE', REPOSITORY))
-        verifier = verifier_root / 'scripts/ci/verify_vendor_source.py'
+        verifier = verifier_root / 'tools/nexus_tooling/vendor_source.py'
         shutil.copyfile(verifier, script)
 
-    def configure(self, vendor):
+    def configure(self, vendor, reason=None):
         source = self.root / 'consumer'
         source.mkdir()
         sentinel = self.root / 'target-created'
@@ -51,7 +51,10 @@ class SupplierAdmissionTests(unittest.TestCase):
         result = subprocess.run(['cmake', '-S', str(source), '-B', str(self.root / 'build')],
                                 capture_output=True, text=True, check=False)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('GD32 supplier', result.stdout + result.stderr)
+        message = ' '.join((result.stdout + result.stderr).split())
+        self.assertIn('GD32 supplier', message)
+        if reason:
+            self.assertIn(reason, message)
         self.assertFalse(sentinel.exists(), 'An unverified supplier created a target')
 
     def test_missing_supplier_is_rejected_before_targets(self):
@@ -65,7 +68,7 @@ class SupplierAdmissionTests(unittest.TestCase):
     def test_changed_supplier_payload_is_rejected_before_targets(self):
         payload = self.vendor / 'Firmware/GD32F4xx_standard_peripheral/Source/gd32f4xx_usart.c'
         payload.write_bytes(payload.read_bytes() + b'\n')
-        self.configure(self.vendor)
+        self.configure(self.vendor, 'Imported source changed')
 
 
 class PrepareExternalAdmissionTests(unittest.TestCase):

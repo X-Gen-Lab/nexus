@@ -11,7 +11,7 @@ nexus_google_test(gd32f4xx_sdio_test
         "${gd_sdio_spl}/Source/gd32f4xx_gpio.c"
         "${gd_sdio_spl}/Source/gd32f4xx_rcu.c"
         "${gd_sdio_spl}/Source/gd32f4xx_dma.c"
-    LIBRARIES Nexus::IOBlock Nexus::IODMA Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOBlock Nexus::IODMA Nexus::Arch
     INCLUDES "${gd_sdio_soc}/drivers/sdio" "${gd_sdio_soc}/private"
         "${NEXUS_SOURCE_DIR}/io/private"
 )

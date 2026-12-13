@@ -5,7 +5,7 @@
  */
 #ifndef NEXUS_SOC_STM32F407_HANDOFF_H
 #define NEXUS_SOC_STM32F407_HANDOFF_H
-#include "nexus/components/clock_domain.h"
+#include "nexus/platform/clock_domain.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

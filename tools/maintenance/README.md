@@ -13,6 +13,11 @@ python tools/maintenance/compatibility.py
 `consumer_profiles.py` 是真实 SDK 消费者配置的唯一列表，由消费者验证器复用。
 来源检查工具验证 gitlink、源码和许可证，不下载或自动修改来源锁。
 
+`source_catalogue.py` 定义允许的来源，`source_selection.py` 根据装配选择所需来源，
+`source_checkout.py` 核对本地检出。准备命令和来源锁共用检出核验。
+在已安装的 SDK 中，锁命令从[配置入口](../configure/sdk.py)取得整包验证器。
+打包器调用各成员的校验函数，成员不得反向启动整包校验或依赖开发命令。
+
 全局能力与派生文档在 testing 域检查一次；`--check` 留作显式维护入口。
 不模拟人员席位，也不生成依赖升级建议台账。依赖变更通过普通 PR，执行相关来源锁、
 许可证、编译与 SDK 消费者检查；未选库存不进入普通构建。

@@ -9,7 +9,7 @@
 | `io/src/api/` | 公共检查与分派 |
 | `io/src/mechanisms/` | 可复用 I/O 执行规则 |
 | `io/private/` | 无硬件依赖的验证、分段传输序列的所有权身份和有界日历运算 |
-| `soc/stm32/stm32f4/drivers/ip/` | F4 私有 CAN、USB、Ethernet、定时器和 I2C 算法 |
+| `drivers/ip/` | 按消费者的寄存器访问模型编译 bxCAN、DWMAC 和 DWC OTG Device，共享定时器捕获私有声明 |
 | `tests/support/native/drivers/` | 显式测试 scope 的独立宿主模型 |
 | `soc/stm32/stm32f4/drivers/` | 按精确 F4 器件选择的模式和资源生命周期 |
 

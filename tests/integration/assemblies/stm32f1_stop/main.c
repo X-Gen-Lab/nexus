@@ -6,7 +6,7 @@
  * \date            2026-11-28
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#include "nexus/components/clock_domain_owner.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus/soc/stm32f103_stop.h"
 #include "nexus_bindings.h"
 #include "nexus_factory_strong.h"

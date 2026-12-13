@@ -105,11 +105,12 @@ FIFO，已撤回的 PIO 执行者不再拥有 caller buffer；下一次 cold cor
 ## 实现位置与验收边界
 
 F4 绑定在 `soc/stm32/stm32f4/drivers/usb/usb_device.c`；PIO 控制器机制在
-`io/private/dwc_otg_device/`。厂商寄存器布局与位定义来自锁定的
+`drivers/ip/dwc_otg_device/`。厂商寄存器布局与位定义来自锁定的
 `vendors/st/cmsis_device_f4/`，芯片资料身份由该家族的 `references.json` 固定。
 Native 外部 MMIO 模型位于 `tests/support/native/drivers/usb_device*`，只在测试
-配置中启用，不作为生产 SoC。公共组件与 F4 绑定分别由 `tests/behavior/usb_*`
-测试和精确 ARM 装配验证；用例数与资源结论以当前提交的真实执行报告为准。
+配置中启用，不作为生产 SoC。公共 I/O、组件和 F4 绑定测试分别位于 `tests/behavior/io/usb_*`、
+`tests/behavior/components/protocols/usb_*` 和 `tests/behavior/soc/stm32/stm32f4/usb/`。
+精确 ARM 装配单独验证。用例数与资源结论以当前提交的真实执行报告为准。
 
 STM32F4 的精确芯片范围为 F407VE／ZG，板卡范围是启明 V3.1、ZG 核心板、V4.1 和
 天空星青春版；这不表示四板均已取得每项 USB 电气资格。板级必须逐项确认

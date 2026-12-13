@@ -48,6 +48,26 @@ class HardwareImpactTests(unittest.TestCase):
         selected = build_impact.plan_hardware(self.root, ["boards/alpha/board.json"])
         self.assertEqual(selected["assemblies"], ["tools/configure/assemblies/alpha.toml"])
 
+    def test_change_to_shared_source_selection_rechecks_both_families(self):
+        path = "tools/maintenance/source_selection.py"
+        self.write(path, "# New selection policy\n")
+        self.git("add", path)
+        selected = build_impact.plan_hardware(self.root, [path])
+        self.assertEqual(selected["assemblies"], [
+            "tools/configure/assemblies/alpha.toml",
+            "tools/configure/assemblies/beta.toml"])
+
+    def test_new_platform_and_shared_ip_files_reach_both_families(self):
+        for path in ("platform/clock_domain/src/clock_domain.c",
+                     "drivers/ip/bxcan/private.h", "drivers/ip/Engines.cmake"):
+            with self.subTest(path=path):
+                self.write(path, "\n")
+                self.git("add", path)
+                selected = build_impact.plan_hardware(self.root, [path])
+                self.assertEqual(selected["assemblies"], [
+                    "tools/configure/assemblies/alpha.toml",
+                    "tools/configure/assemblies/beta.toml"])
+
     def test_board_move_selects_both_trees_and_no_unrelated_family(self):
         self.assembly("alpha", "beta")
         self.assembly("new", "alpha")
@@ -140,8 +160,8 @@ class HardwareImpactTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(build_impact.plan_hardware(self.root, [name])["assemblies"],
                                  ["tools/configure/assemblies/alpha.toml"])
-        for name in ("cmake/platform/Firmware.cmake", "CMakeLists.txt",
-                     "tools/configure/generation/emission.py"):
+        for name in ("cmake/platform/Firmware.cmake", "integrations/Power.cmake",
+                     "CMakeLists.txt", "tools/configure/generation/emission.py"):
             self.assertEqual(len(build_impact.plan_hardware(self.root, [name])["assemblies"]), 2)
 
     def test_real_target_dependencies_exclude_unselected_target_and_expire(self):

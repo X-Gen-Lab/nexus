@@ -8,8 +8,8 @@
  */
 #ifndef NEXUS_STM32F4_POWER_H
 #define NEXUS_STM32F4_POWER_H
-#include "nexus/components/clock_domain.h"
 #include "nexus/io/rtc_aux.h"
+#include "nexus/platform/clock_domain.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

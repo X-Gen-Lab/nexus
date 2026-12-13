@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -58,11 +57,14 @@ class DependencyPreparationTests(unittest.TestCase):
         self.addCleanup(selection.stop)
 
     def git(self, root, *arguments):
+        # Match the preparer's Git configuration, including checkout line endings.
+        environment = {key: value for key, value in os.environ.items()
+                       if not key.startswith("GIT_")}
+        environment.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
         return subprocess.check_output(
             ["git", "-C", str(root), *arguments], text=True,
             stderr=subprocess.STDOUT, timeout=15,
-            env={key: value for key, value in os.environ.items()
-                 if not key.startswith("GIT_")}).strip()
+            env=environment).strip()
 
     def modules(self, parent=None):
         return "".join('[submodule "' + source_catalogue.module_name(item) +
@@ -548,12 +550,12 @@ class DependencyPreparationTests(unittest.TestCase):
         self.reject_before_mutation()
 
     def test_missing_offline_dependency_fails_without_fetch(self):
-        shutil.rmtree(self.checkout)
+        self.checkout.rename(self.area / "detached")
         with self.assertRaises(EvidenceError):
             self.prepare()
 
     def test_uninitialized_nonempty_directory_is_not_overwritten(self):
-        shutil.rmtree(self.checkout)
+        self.checkout.rename(self.area / "detached")
         self.checkout.mkdir()
         (self.checkout / "user.txt").write_text("untracked directory\n")
         self.reject_before_mutation()
@@ -567,7 +569,7 @@ class DependencyPreparationTests(unittest.TestCase):
         self.reject_before_mutation()
 
     def test_wrong_nested_git_root_is_rejected(self):
-        shutil.rmtree(self.checkout / ".git")
+        (self.checkout / ".git").rename(self.area / "detached-git")
         self.reject_before_mutation()
 
     def test_symlinked_git_marker_is_rejected_before_git_mutation(self):
@@ -594,6 +596,59 @@ class DependencyPreparationTests(unittest.TestCase):
         self.assertFalse(any("submodule" in args and
                              ("sync" in args or "update" in args)
                              for args in calls), calls)
+
+
+class SubmoduleDiagnosticsTests(unittest.TestCase):
+    def failed_preparation(self, owner, action, diagnostic):
+        root = Path.cwd()
+        calls = []
+
+        def execute(argv, **kwargs):
+            directory = Path(argv[argv.index("-C") + 1])
+            step = argv[argv.index("submodule") + 1]
+            calls.append((directory, step))
+            if directory == root / owner and step == action:
+                return subprocess.CompletedProcess(argv, 128, "", diagnostic)
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        with patch.object(dependencies, "required_submodules",
+                          return_value=("ext/googletest", "ext/mbedtls")), \
+                patch.object(dependencies, "_inspect_sources", return_value=[]), \
+                patch.object(dependencies.subprocess, "run", side_effect=execute), \
+                self.assertRaises(EvidenceError) as caught:
+            dependencies.prepare(root, "native", allow_network=True)
+        self.assertEqual(calls[-1], (root / owner, action))
+        return str(caught.exception)
+
+    def test_update_reports_only_catalogue_paths_and_exit_status(self):
+        message = self.failed_preparation("", "update",
+            "Cloning into '/private/ext/mbedtls'...\n"
+            "fatal: clone of 'https://private.invalid/repo' into submodule path "
+            "'/private/ext/googletest' failed\nFailed to clone 'ext/googletest'. Abort")
+        self.assertEqual(message,
+            "dependency submodule update failed at root (exit 128): clone ext/googletest")
+
+    def test_nested_failure_identifies_owner_without_echoing_git_output(self):
+        message = self.failed_preparation("ext/mbedtls", "update",
+            "fatal: Unable to checkout 'untrusted' in submodule path 'framework'")
+        self.assertEqual(message,
+            "dependency submodule update failed at ext/mbedtls (exit 128): "
+            "checkout ext/mbedtls/framework")
+
+    def test_unattributed_sync_failure_lists_selection_and_stops(self):
+        message = self.failed_preparation("", "sync",
+            "fatal: Failed to clone 'other/private'. Abort")
+        self.assertEqual(message,
+            "dependency submodule sync failed at root (exit 128): "
+            "selected ext/googletest, ext/mbedtls")
+
+    def test_fetch_failure_is_not_confused_with_a_different_checkout(self):
+        message = self.failed_preparation("", "update",
+            "fatal: Unable to checkout 'private' in submodule path 'other'\n"
+            "fatal: Fetched in submodule path 'ext/mbedtls', but it did not "
+            "contain private. Direct fetching of that commit failed.")
+        self.assertEqual(message,
+            "dependency submodule update failed at root (exit 128): fetch ext/mbedtls")
 
 
 if __name__ == "__main__":

@@ -7,7 +7,6 @@ lease survives failed cleanup and is released after all device publishers drain.
 import re
 from collections.abc import Mapping
 
-from tools.configure.providers import for_selection
 from tools.configure.providers.common import fail, owned_claims
 from tools.configure.generation.calls import Symbol
 from tools.configure.generation.static_ir import ArrayElementAddress
@@ -19,7 +18,7 @@ def selected_pins(result):
     pins = {claim.key.removeprefix("pin:")
             for claim in owned_claims(result, owners)
             if claim.key.startswith("pin:")}
-    policy = getattr(for_selection(result), "GPIO_PHASE", None)
+    policy = getattr(result.selected_provider, "GPIO_PHASE", None)
     exclude = getattr(policy, "excluded_pins", None)
     if exclude is not None:
         excluded = tuple(exclude(result))
@@ -34,7 +33,7 @@ def selected_pins(result):
 
 
 def applies(result):
-    policy = getattr(for_selection(result), "GPIO_PHASE", None)
+    policy = getattr(result.selected_provider, "GPIO_PHASE", None)
     if policy is None:
         return False
     requires_admission = getattr(policy, "requires_admission", None)
@@ -71,7 +70,7 @@ def add_snapshots(result, item, offered, snapshots):
 def declarations(result, existing_snapshots=None):
     if not applies(result):
         return []
-    policy = for_selection(result).GPIO_PHASE
+    policy = result.selected_provider.GPIO_PHASE
     pins = selected_pins(result)
     slots = dict(existing_snapshots or {})
     if set(slots) - set(pins):

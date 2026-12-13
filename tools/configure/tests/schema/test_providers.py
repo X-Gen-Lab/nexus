@@ -9,14 +9,37 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from tools.configure.providers import descriptor, maintained
 from tools.configure.generation import bindings
 from tools.configure import configure as gate
+from tools.configure import gpio_phase, packages, providers, selected_contracts
 from tools.configure import selection as selection_rules
 
 
 class ProviderContractTests(unittest.TestCase):
+    def test_projections_require_the_original_provider_context(self):
+        result = gate.resolve_ir(gate.ROOT / "tools/configure/assemblies/qiming-baremetal.toml")
+        item = result.controllers[0]
+        owner = result.provider_context.provider
+        with patch.object(packages, "find", side_effect=AssertionError("package rediscovery")):
+            self.assertIs(result.selected_provider, owner)
+            self.assertIs(providers.for_selection(item), owner)
+            self.assertTrue(gpio_phase.applies(result))
+            self.assertEqual(selected_contracts.describe(item).kind, item.kind)
+            for project, source, key in (
+                    (lambda value: value.selected_provider, result, "soc_family"),
+                    (gpio_phase.applies, result, "soc_family"),
+                    (selected_contracts.silicon_policy, result, "soc_family"),
+                    (selected_contracts.describe, item, "provider")):
+                with self.subTest(projection=project.__name__, context="missing"):
+                    with self.assertRaisesRegex(ValueError, "provider context"):
+                        project(replace(source, provider_context=None))
+                with self.subTest(projection=project.__name__, context="wrong family"):
+                    with self.assertRaisesRegex(ValueError, "provider context differs"):
+                        project(replace(source, **{key: "another-family"}))
+
     def test_unselected_mode_cannot_invent_a_software_capability(self):
         for family in ("native", "stm32f4"):
             with self.subTest(family=family):

@@ -7,10 +7,10 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "FreeRTOS.h"
-#include "clock_domain_impl.h"
 #include "drivers/rtc/rtc_idle.h"
 #include "nexus/arch/arch.h"
 #include "nexus/os/lowpower.h"
+#include "nexus/platform/clock_domain_guard.h"
 #include "nexus/soc/stm32f4_freertos_stop.h"
 #include "system/stm32f4_idle_power.h"
 #include "task.h"

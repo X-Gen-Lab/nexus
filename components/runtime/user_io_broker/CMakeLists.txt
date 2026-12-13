@@ -8,7 +8,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_user_io_broker
-    PUBLIC Nexus::Core Nexus::IOGPIO
+    PUBLIC Nexus::CoreTypes Nexus::IOGPIO
     PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::UserIoBroker ALIAS nexus_user_io_broker)
@@ -20,7 +20,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_user_io_async
-    PUBLIC Nexus::Core Nexus::UARTOwner
+    PUBLIC Nexus::CoreTypes Nexus::UARTOwner
     PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::UserIoAsync ALIAS nexus_user_io_async)

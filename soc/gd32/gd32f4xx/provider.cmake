@@ -1,3 +1,4 @@
+include("${NEXUS_SOURCE_DIR}/drivers/ip/Engines.cmake")
 include("${NEXUS_SOURCE_DIR}/cmake/platform/ControllerModes.cmake")
 set(gd_private "${gd_engine}/private")
 set(gd_vendor_includes
@@ -20,16 +21,9 @@ if(
     if("raw-rmii-msc" IN_LIST gd_eth_modes)
         list(APPEND gd_sources "${gd_engine}/drivers/ethernet/msc.c")
     endif()
-    set(gd_dwmac "${NEXUS_SOURCE_DIR}/io/private/dwmac")
     list(APPEND gd_sources "${gd_engine}/drivers/ethernet/raw.c")
-    if("eth_frames" IN_LIST NEXUS_SELECTED_KINDS)
-        list(APPEND gd_sources "${gd_dwmac}/eth_frames_mac.c")
-    else()
-        list(APPEND gd_sources "${gd_dwmac}/eth_mac.c")
-    endif()
 endif()
 if("usb_device" IN_LIST NEXUS_SELECTED_KINDS)
-    set(gd_dwc "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device")
     nexus_controller_modes(gd_usb_modes usb_device)
     if(
         "device-hs-fs" IN_LIST gd_usb_modes
@@ -42,18 +36,13 @@ if("usb_device" IN_LIST NEXUS_SELECTED_KINDS)
         set(gd_usb_cold "device.c")
         set(gd_usb_define NX_DWC_GD32F470_FS=1)
     endif()
-    list(
-        APPEND gd_sources
-        "${gd_engine}/drivers/usb/${gd_usb_cold}"
-        "${gd_dwc}/usb_device_controller.c"
-    )
+    list(APPEND gd_sources "${gd_engine}/drivers/usb/${gd_usb_cold}")
     list(
         APPEND gd_vendor_includes
         "${gd_sdk}/GD32F4xx_usb_library/driver/Include"
     )
 endif()
 if("usb_host" IN_LIST NEXUS_SELECTED_KINDS)
-    set(gd_dwc "${NEXUS_SOURCE_DIR}/io/private/dwc_otg_device")
     list(
         APPEND gd_sources
         "${gd_engine}/drivers/usb/host.c"
@@ -231,9 +220,8 @@ if("watchdog/FWDGT/independent" IN_LIST NEXUS_SELECTED_CONTROLLERS)
     )
 endif()
 if("can" IN_LIST NEXUS_SELECTED_KINDS)
-    set(gd_bxcan "${NEXUS_SOURCE_DIR}/io/private/bxcan")
     set(gd_can "${gd_engine}/../common/can")
-    list(APPEND gd_sources "${gd_can}/can.c" "${gd_bxcan}/can_controller.c")
+    list(APPEND gd_sources "${gd_can}/can.c")
 endif()
 if("current_ref" IN_LIST NEXUS_SELECTED_KINDS)
     list(APPEND gd_gpio_ports GPIOB)
@@ -474,7 +462,12 @@ if(gd_sources)
     target_link_libraries(
         ${gd_target}
         PUBLIC Nexus::IO Nexus::Arch
-        PRIVATE ${gd_target}_spl nexus_build_options nexus_owned_warnings
+        PRIVATE
+            Nexus::CoreTime
+            Nexus::CoreFault
+            ${gd_target}_spl
+            nexus_build_options
+            nexus_owned_warnings
     )
     target_include_directories(
         ${gd_target}
@@ -485,7 +478,13 @@ if(gd_sources)
         target_compile_definitions(${gd_target} PRIVATE NX_GD32_TIMER0_GROUP=1)
     endif()
     if("capture" IN_LIST NEXUS_SELECTED_KINDS)
-        target_link_libraries(${gd_target} PRIVATE Nexus::IOCapture)
+        target_link_libraries(
+            ${gd_target}
+            PRIVATE Nexus::IOCapture Nexus::CoreRequest
+        )
+    endif()
+    if("i2c_target" IN_LIST NEXUS_SELECTED_KINDS)
+        target_link_libraries(${gd_target} PRIVATE Nexus::CoreRequest)
     endif()
     if(gd_dma1_selected)
         target_link_libraries(${gd_target} PRIVATE Nexus::IODMA)
@@ -521,21 +520,31 @@ if("irq-wire" IN_LIST gd_uart_modes)
     target_compile_definitions(${gd_target} PRIVATE NX_GD32_USART0_LIN=1)
 endif()
 add_library(${gd_target}_startup_usage INTERFACE)
-if("usb_host" IN_LIST NEXUS_SELECTED_KINDS)
-    target_include_directories(
-        ${gd_target}
-        PRIVATE "${gd_dwc}" "${gd_engine}/drivers/usb"
+if("timer_capture" IN_LIST NEXUS_SELECTED_KINDS)
+    target_link_libraries(${gd_target} PRIVATE nexus_ip_timer_headers)
+    target_link_libraries(
+        ${gd_target}_startup_usage
+        INTERFACE nexus_ip_timer_headers
     )
-    target_include_directories(${gd_target}_startup_usage INTERFACE "${gd_dwc}")
+endif()
+if(
+    "usb_host" IN_LIST NEXUS_SELECTED_KINDS
+    OR "usb_device" IN_LIST NEXUS_SELECTED_KINDS
+)
+    target_include_directories(${gd_target} PRIVATE "${gd_engine}/drivers/usb")
+    target_link_libraries(
+        ${gd_target}_startup_usage
+        INTERFACE nexus_ip_dwc_otg_device_headers
+    )
 endif()
 if("usb_device" IN_LIST NEXUS_SELECTED_KINDS)
-    target_include_directories(
-        ${gd_target}
-        PRIVATE "${gd_dwc}" "${gd_engine}/drivers/usb"
-    )
-    target_include_directories(${gd_target}_startup_usage INTERFACE "${gd_dwc}")
     target_compile_definitions(${gd_target} PRIVATE ${gd_usb_define})
-    target_link_libraries(${gd_target} PRIVATE Nexus::IODMA)
+    target_link_libraries(
+        ${gd_target}
+        PRIVATE Nexus::IODMA nexus_ip_dwc_otg_device
+    )
+elseif("usb_host" IN_LIST NEXUS_SELECTED_KINDS)
+    target_link_libraries(${gd_target} PRIVATE nexus_ip_dwc_otg_device_headers)
 endif()
 set(gd_system_sources "${gd_engine}/system/system.c")
 if(NEXUS_MEMORY_TCM OR NEXUS_MEMORY_ADDSRAM)
@@ -597,13 +606,12 @@ target_include_directories(
     INTERFACE ${gd_vendor_includes}
 )
 if("can" IN_LIST NEXUS_SELECTED_KINDS)
-    target_include_directories(
-        ${gd_target}
-        PRIVATE "${gd_can}" "${gd_bxcan}" "${NEXUS_SOURCE_DIR}/io/private"
-    )
-    target_include_directories(
+    target_include_directories(${gd_target} PRIVATE "${gd_can}")
+    target_include_directories(${gd_target}_startup_usage INTERFACE "${gd_can}")
+    target_link_libraries(${gd_target} PRIVATE nexus_ip_bxcan)
+    target_link_libraries(
         ${gd_target}_startup_usage
-        INTERFACE "${gd_can}" "${gd_bxcan}" "${NEXUS_SOURCE_DIR}/io/private"
+        INTERFACE nexus_ip_bxcan_headers
     )
 endif()
 if("crc" IN_LIST NEXUS_SELECTED_KINDS)
@@ -695,13 +703,14 @@ if(
         ${gd_target}
         PRIVATE Nexus::IOEthernet Nexus::IOMDIO Nexus::IODMA
     )
-    target_include_directories(
-        ${gd_target}
-        PRIVATE "${gd_dwmac}" "${NEXUS_SOURCE_DIR}/io/private"
-    )
-    target_include_directories(
+    if("eth_frames" IN_LIST NEXUS_SELECTED_KINDS)
+        target_link_libraries(${gd_target} PRIVATE nexus_ip_dwmac_frames)
+    else()
+        target_link_libraries(${gd_target} PRIVATE nexus_ip_dwmac)
+    endif()
+    target_link_libraries(
         ${gd_target}_startup_usage
-        INTERFACE "${gd_dwmac}" "${NEXUS_SOURCE_DIR}/io/private"
+        INTERFACE nexus_ip_dwmac_headers
     )
 endif()
 # RM chapter 4 assigns AHB1EN bits 0 through 8 to banks A through I.

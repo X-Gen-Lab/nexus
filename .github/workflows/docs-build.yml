@@ -3,6 +3,9 @@ name: Documentation Build
 on:
   workflow_call:
     inputs:
+      plan:
+        type: string
+        default: ''
       emit_pages:
         description: Upload a Pages artifact after trusted main verification
         type: boolean
@@ -51,6 +54,7 @@ jobs:
           --tool-prefix "$RUNNER_TEMP/nexus-docs-tools"
           --output build/documentation --mode verify --language all
       - name: Preserve successful documentation output
+        id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: documentation
@@ -95,3 +99,10 @@ jobs:
             build/quality/docs-tests.json
           if-no-files-found: ignore
           retention-days: 14
+      - uses: ./.github/actions/verification-result
+        if: success() && inputs.plan != ''
+        with:
+          plan: ${{ inputs.plan }}
+          worker: docs
+          artifact: ${{ steps.evidence.outputs.artifact-id }}
+          sha256: ${{ steps.evidence.outputs.artifact-digest }}

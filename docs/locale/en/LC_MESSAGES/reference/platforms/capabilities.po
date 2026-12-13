@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 164712674fe4b05805304fbd5ff312b535426c4b9fa3f297b0b70361909f340b\n"
+"X-Nexus-Source-SHA256: 06241d32ea36b096baafde9bece335c62aaee8f10722a9dd1c7996fcc1ef5104\n"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:9
 msgid "当前派生能力矩阵"
@@ -5404,8 +5404,8 @@ msgid "`i2c0-pb6-pb7`"
 msgstr "`i2c0-pb6-pb7`"
 
 #: docs/reference/platforms/capabilities.md:73
-msgid "`io/private/bxcan/can_controller.c`"
-msgstr "`io/private/bxcan/can_controller.c`"
+msgid "`drivers/ip/bxcan/can_controller.c`"
+msgstr "`drivers/ip/bxcan/can_controller.c`"
 
 #: docs/reference/platforms/capabilities.md:58
 msgid "`soc/gd32/common/i2c/master.c`"
@@ -5496,8 +5496,8 @@ msgstr "`enet-rmii-a-c-g`"
 msgid "`i2s1-pb12-pb13-pb15`"
 msgstr "`i2s1-pb12-pb13-pb15`"
 
-msgid "`io/private/dwmac/eth_mac.c`"
-msgstr "`io/private/dwmac/eth_mac.c`"
+msgid "`drivers/ip/dwmac/eth_mac.c`"
+msgstr "`drivers/ip/dwmac/eth_mac.c`"
 
 msgid "`soc/gd32/common/adc/single.c`"
 msgstr "`soc/gd32/common/adc/single.c`"
@@ -5517,8 +5517,8 @@ msgstr "`tests/integration/assemblies/gd32f470_rmii/assembly.toml`"
 msgid "USBFS"
 msgstr "USBFS"
 
-msgid "`io/private/dwc_otg_device/usb_device_controller.c`"
-msgstr "`io/private/dwc_otg_device/usb_device_controller.c`"
+msgid "`drivers/ip/dwc_otg_device/usb_device_controller.c`"
+msgstr "`drivers/ip/dwc_otg_device/usb_device_controller.c`"
 
 msgid "`tests/integration/assemblies/gd32f470_rmii/counters.toml`"
 msgstr "`tests/integration/assemblies/gd32f470_rmii/counters.toml`"
@@ -5649,8 +5649,8 @@ msgstr "`exti-pb15`, `exti-pd15`, `exti-pe15`, `exti-pf15`, `exti-pg15`, `exti-p
 msgid "`gpio-pf0`, `pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9`"
 msgstr "`gpio-pf0`, `pad-pf0`, `pad-pf1`, `pad-pf10`, `pad-pf11`, `pad-pf12`, `pad-pf13`, `pad-pf14`, `pad-pf15`, `pad-pf2`, `pad-pf3`, `pad-pf4`, `pad-pf5`, `pad-pf6`, `pad-pf7`, `pad-pf8`, `pad-pf9`"
 
-msgid "`io/private/dwmac/eth_frames_mac.c`"
-msgstr "`io/private/dwmac/eth_frames_mac.c`"
+msgid "`drivers/ip/dwmac/eth_frames_mac.c`"
+msgstr "`drivers/ip/dwmac/eth_frames_mac.c`"
 
 msgid "`pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9`"
 msgstr "`pad-pa0`, `pad-pa1`, `pad-pa10`, `pad-pa11`, `pad-pa12`, `pad-pa2`, `pad-pa3`, `pad-pa4`, `pad-pa5`, `pad-pa6`, `pad-pa7`, `pad-pa8`, `pad-pa9`"
@@ -5829,8 +5829,9 @@ msgstr "`boards/gd32f470_liangshan/assemblies/can-loopback.toml`"
 msgid "`boards/gd32f470_liangshan/assemblies/checksum.toml`, `tests/integration/assemblies/gd32f4xx_startup/crc-only.toml`"
 msgstr "`boards/gd32f470_liangshan/assemblies/checksum.toml`, `tests/integration/assemblies/gd32f4xx_startup/crc-only.toml`"
 
-msgid "`boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`"
-msgstr "`boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`"
+#: ../../../../../../../docs/reference/platforms/capabilities.md:0
+msgid "`boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`, `tests/integration/robot/gd32f470.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`, `tests/integration/robot/gd32f470.toml`"
 
 msgid "`boards/gd32f470_liangshan/assemblies/flash-inspect.toml`, `boards/gd32f470_liangshan/assemblies/flash-read.toml`"
 msgstr "`boards/gd32f470_liangshan/assemblies/flash-inspect.toml`, `boards/gd32f470_liangshan/assemblies/flash-read.toml`"
@@ -5889,12 +5890,13 @@ msgstr "`boards/stm32f407zg_qiming_core/assemblies/eeprom.toml`, `boards/stm32f4
 msgid "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`"
 msgstr "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`"
 
-msgid "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/rs485-transport.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sensor-wires.toml`, `tests/integration/assemblies/declared_io_assembly/f407.toml`, `tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`"
-msgstr "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/rs485-transport.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sensor-wires.toml`, `tests/integration/assemblies/declared_io_assembly/f407.toml`, `tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`"
+#: ../../../../../../../docs/reference/platforms/capabilities.md:0
+msgid "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/rs485-transport.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sensor-wires.toml`, `tests/integration/assemblies/declared_io_assembly/f407.toml`, `tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`, `tests/integration/robot/f407.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/rs485-transport.toml`, `boards/stm32f407zg_qiming_v41/assemblies/sensor-wires.toml`, `tests/integration/assemblies/declared_io_assembly/f407.toml`, `tests/integration/assemblies/stm32f4_family/f407zg-gpio.toml`, `tests/integration/robot/f407.toml`"
 
-#: ../../../../../docs/reference/platforms/capabilities.md:0
-msgid "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `tests/integration/assemblies/io_evolution_assembly/f407-uart7e2.toml`, `tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, `tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, `tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, `tests/integration/assemblies/physical_platform_assembly/f407-uart-arm.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-sd.toml`, `tests/integration/assemblies/qiming_uart_assembly/six-irq-uarts.toml`, `tests/integration/assemblies/uart_rx_compact_assembly/f407-irq.toml`, `tests/integration/resources/hil_smoke/qiming.toml`, `tools/configure/assemblies/qiming-baremetal-uart.toml`, `tools/configure/assemblies/qiming-baremetal.toml`, `tools/configure/assemblies/qiming-freertos-uart.toml`, `tools/configure/assemblies/qiming-freertos.toml`, `tools/configure/assemblies/sky-baremetal-uart.toml`, `tools/configure/assemblies/sky-baremetal.toml`, `tools/configure/assemblies/sky-freertos-uart.toml`, `tools/configure/assemblies/sky-freertos.toml`"
-msgstr "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `tests/integration/assemblies/io_evolution_assembly/f407-uart7e2.toml`, `tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, `tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, `tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, `tests/integration/assemblies/physical_platform_assembly/f407-uart-arm.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-sd.toml`, `tests/integration/assemblies/qiming_uart_assembly/six-irq-uarts.toml`, `tests/integration/assemblies/uart_rx_compact_assembly/f407-irq.toml`, `tests/integration/resources/hil_smoke/qiming.toml`, `tools/configure/assemblies/qiming-baremetal-uart.toml`, `tools/configure/assemblies/qiming-baremetal.toml`, `tools/configure/assemblies/qiming-freertos-uart.toml`, `tools/configure/assemblies/qiming-freertos.toml`, `tools/configure/assemblies/sky-baremetal-uart.toml`, `tools/configure/assemblies/sky-baremetal.toml`, `tools/configure/assemblies/sky-freertos-uart.toml`, `tools/configure/assemblies/sky-freertos.toml`"
+#: ../../../../../../../docs/reference/platforms/capabilities.md:0
+msgid "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `tests/integration/assemblies/io_evolution_assembly/f407-uart7e2.toml`, `tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, `tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, `tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, `tests/integration/assemblies/physical_platform_assembly/f407-uart-arm.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-sd.toml`, `tests/integration/assemblies/qiming_uart_assembly/six-irq-uarts.toml`, `tests/integration/assemblies/uart_rx_compact_assembly/f407-irq.toml`, `tests/integration/resources/hil_smoke/qiming.toml`, `tests/integration/robot/f407.toml`, `tools/configure/assemblies/qiming-baremetal-uart.toml`, `tools/configure/assemblies/qiming-baremetal.toml`, `tools/configure/assemblies/qiming-freertos-uart.toml`, `tools/configure/assemblies/qiming-freertos.toml`, `tools/configure/assemblies/sky-baremetal-uart.toml`, `tools/configure/assemblies/sky-baremetal.toml`, `tools/configure/assemblies/sky-freertos-uart.toml`, `tools/configure/assemblies/sky-freertos.toml`"
+msgstr "`boards/stm32f407zg_qiming_core/assemblies/minimal.toml`, `boards/stm32f407zg_qiming_v41/assemblies/minimal.toml`, `tests/integration/assemblies/io_evolution_assembly/f407-uart7e2.toml`, `tests/integration/assemblies/mmc8_assembly/ve-8-dma.toml`, `tests/integration/assemblies/mmc8_assembly/zg-4-irq.toml`, `tests/integration/assemblies/mmc8_assembly/zg-8-irq.toml`, `tests/integration/assemblies/physical_platform_assembly/f407-uart-arm.toml`, `tests/integration/assemblies/qiming_sdio_assembly/polling-sd.toml`, `tests/integration/assemblies/qiming_uart_assembly/six-irq-uarts.toml`, `tests/integration/assemblies/uart_rx_compact_assembly/f407-irq.toml`, `tests/integration/resources/hil_smoke/qiming.toml`, `tests/integration/robot/f407.toml`, `tools/configure/assemblies/qiming-baremetal-uart.toml`, `tools/configure/assemblies/qiming-baremetal.toml`, `tools/configure/assemblies/qiming-freertos-uart.toml`, `tools/configure/assemblies/qiming-freertos.toml`, `tools/configure/assemblies/sky-baremetal-uart.toml`, `tools/configure/assemblies/sky-baremetal.toml`, `tools/configure/assemblies/sky-freertos-uart.toml`, `tools/configure/assemblies/sky-freertos.toml`"
 
 msgid "`boards/stm32f407zg_qiming_core/assemblies/rtc-adopt.toml`, `boards/stm32f407zg_qiming_v41/assemblies/rtc-adopt.toml`, `tests/integration/assemblies/rtc_bypass_assembly/adopt-periodic.toml`, `tests/integration/assemblies/rtc_bypass_assembly/adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f411re-adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f446ze-adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f479ni-adopt-retained.toml`, `tests/integration/kernels/f407_freertos_stop/stop.toml`"
 msgstr "`boards/stm32f407zg_qiming_core/assemblies/rtc-adopt.toml`, `boards/stm32f407zg_qiming_v41/assemblies/rtc-adopt.toml`, `tests/integration/assemblies/rtc_bypass_assembly/adopt-periodic.toml`, `tests/integration/assemblies/rtc_bypass_assembly/adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f411re-adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f446ze-adopt-retained.toml`, `tests/integration/assemblies/stm32f4_power/f479ni-adopt-retained.toml`, `tests/integration/kernels/f407_freertos_stop/stop.toml`"
@@ -6075,8 +6077,9 @@ msgstr "EXMC_SQPI"
 msgid "SPI5"
 msgstr "SPI5"
 
-msgid "`boards/gd32f470_liangshan/assemblies/clock-240.toml`, `boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/freertos-led.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `boards/gd32f470_liangshan/assemblies/rgb-panel.toml`, `tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/dma-tx.toml`, `tests/integration/assemblies/gd32f4xx_startup/gpio-only.toml`, `tests/integration/assemblies/gd32f4xx_startup/lin.toml`"
-msgstr "`boards/gd32f470_liangshan/assemblies/clock-240.toml`, `boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/freertos-led.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `boards/gd32f470_liangshan/assemblies/rgb-panel.toml`, `tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/dma-tx.toml`, `tests/integration/assemblies/gd32f4xx_startup/gpio-only.toml`, `tests/integration/assemblies/gd32f4xx_startup/lin.toml`"
+#: ../../../../../../../docs/reference/platforms/capabilities.md:0
+msgid "`boards/gd32f470_liangshan/assemblies/clock-240.toml`, `boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/freertos-led.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `boards/gd32f470_liangshan/assemblies/rgb-panel.toml`, `tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/dma-tx.toml`, `tests/integration/assemblies/gd32f4xx_startup/gpio-only.toml`, `tests/integration/assemblies/gd32f4xx_startup/lin.toml`, `tests/integration/robot/gd32f470.toml`"
+msgstr "`boards/gd32f470_liangshan/assemblies/clock-240.toml`, `boards/gd32f470_liangshan/assemblies/console-240.toml`, `boards/gd32f470_liangshan/assemblies/freertos-led.toml`, `boards/gd32f470_liangshan/assemblies/led-console.toml`, `boards/gd32f470_liangshan/assemblies/rgb-panel.toml`, `tests/integration/assemblies/gd32_bonded_gpio/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/assembly.toml`, `tests/integration/assemblies/gd32f4xx_startup/dma-tx.toml`, `tests/integration/assemblies/gd32f4xx_startup/gpio-only.toml`, `tests/integration/assemblies/gd32f4xx_startup/lin.toml`, `tests/integration/robot/gd32f470.toml`"
 
 msgid "`exmc-nand-bank1`"
 msgstr "`exmc-nand-bank1`"

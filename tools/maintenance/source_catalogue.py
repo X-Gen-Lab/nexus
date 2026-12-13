@@ -7,7 +7,7 @@ Nested sources are explicit records, never discovered or implicitly trusted.
 from __future__ import annotations
 import configparser
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 import re
 from typing import Literal
 
@@ -32,6 +32,7 @@ class SourceDependency:
     paired_driver_checker: str | None = None
     component_profiles: tuple[str, ...] = ()
     component_source: bool = False
+    sdk_export_sha256: str | None = None
 
 
 ALL_DEPENDENCIES = (
@@ -122,11 +123,13 @@ ALL_DEPENDENCIES = (
     SourceDependency("freertos", "ext/freertos",
         "https://github.com/FreeRTOS/FreeRTOS-Kernel.git",
         "https://github.com/X-Gen-Lab/FreeRTOS-Kernel.git",
-        "runtime", "LICENSE.md"),
+        "runtime", "LICENSE.md", "dependencies/freertos.lock.json",
+        sdk_export_sha256="c1dd563d5b13b9d54ee64f8f7aa901917c809c92da5a353cbae697835d725f89"),
     SourceDependency("cmsis_core", "vendors/arm/CMSIS_6",
         "https://github.com/ARM-software/CMSIS_6.git",
         "https://github.com/X-Gen-Lab/CMSIS_6.git",
-        "runtime", "LICENSE"),
+        "runtime", "LICENSE", "dependencies/cmsis-core.lock.json",
+        sdk_export_sha256="8f6e8c17f5e5a4e3a33b76831b4bd5a77d410baee363c5db30adc4a65f779e64"),
     SourceDependency("stm32f4_cmsis", "vendors/st/cmsis_device_f4",
         "https://github.com/STMicroelectronics/cmsis_device_f4.git",
         "https://github.com/X-Gen-Lab/cmsis-device-f4.git",
@@ -294,6 +297,12 @@ def validate_catalogue(entries):
         _relative(item.notice)
         if item.source_lock is not None:
             _relative(item.source_lock)
+        if item.sdk_export_sha256 is not None and (
+                item.source_lock is None or item.scope != "runtime" or
+                item.component_source or item.paired_driver_checker is not None or
+                not isinstance(item.sdk_export_sha256, str) or
+                not re.fullmatch("[0-9a-f]{64}", item.sdk_export_sha256)):
+            raise ValueError("Invalid reviewed SDK supplier export")
         if item.submodule_name is not None:
             _relative(item.submodule_name)
         if item.scope not in {"runtime", "host-test", "inventory"}:
@@ -318,7 +327,7 @@ def validate_catalogue(entries):
                     canonical.alias_of is not None or
                     any(getattr(item, name) != getattr(canonical, name)
                         for name in ("upstream_url", "fetch_url", "scope",
-                                     "notice", "source_lock"))):
+                                     "notice", "source_lock", "sdk_export_sha256"))):
                 raise ValueError("Source alias requires one exact canonical source")
     for mounts in origins.values():
         canonical = [item for item in mounts if item.alias_of is None]
@@ -377,55 +386,6 @@ SOURCE_DEPENDENCIES = tuple(item for item in ALL_SOURCE_DEPENDENCIES
                             if item.scope == "runtime")
 HOST_TEST_DEPENDENCIES = tuple(item for item in ALL_SOURCE_DEPENDENCIES
                                if item.scope == "host-test")
-
-
-def runtime_selection(family, *, backend, components=(), test_support=False,
-                      package=None, root=None):
-    """Select reviewed sources without preparing dormant catalogue inventory.
-
-    This is a dependency identity selection, not a second C source graph.
-    CMake continues to own translation units and transitive target links.
-    """
-    from tools.configure.contracts import COMPONENTS
-    root = Path(__file__).resolve().parents[2] if root is None else Path(root)
-    native = family == "native"
-    if native:
-        if not test_support or package is not None or backend not in {
-                "native", "threadx"}:
-            raise ValueError("Native applications require explicit test support")
-        from tools.configure.providers.descriptor import maintained
-        dependencies = maintained("native", test_support=True,
-                                  root=root).git_modules
-    else:
-        from tools.configure.packages import discover
-        if package is None:
-            packages = [item for item in discover(root) if item.family == family]
-            if len(packages) != 1:
-                raise ValueError("Unsupported production family/backend dependency selection")
-            package = packages[0]
-        if package.family != family or backend not in {
-                "baremetal", "freertos", "threadx"}:
-            raise ValueError("Unsupported production family/backend dependency selection")
-        dependencies = package.dependencies
-    if (not isinstance(components, (tuple, list)) or
-            any(not isinstance(value, str) for value in components) or
-            len(set(components)) != len(components) or
-            not set(components).issubset(COMPONENTS | {
-                "network", "network-loaned-rx", "network-ipv4", "tls", "mqtt", "mcuboot"})):
-        raise ValueError("Unsupported component dependency selection")
-    identifiers = {identifier for _, identifier in dependencies}
-    declared = {item.identifier: item for item in ALL_SOURCE_DEPENDENCIES}
-    if any(identifier not in declared or declared[identifier].scope != "runtime"
-           for identifier in identifiers):
-        raise ValueError("Package requires an unreviewed runtime dependency")
-    if backend not in {"baremetal", "native"}:
-        identifiers.add(backend)
-    identifiers.update(item.identifier for item in ALL_SOURCE_DEPENDENCIES
-                       if set(item.component_profiles).intersection(components))
-    if test_support and not native:
-        identifiers.add("googletest")
-    return tuple(item for item in ALL_SOURCE_DEPENDENCIES
-                 if item.identifier in identifiers)
 
 
 def declared_modules(data, parent=None, *, upstream=False):

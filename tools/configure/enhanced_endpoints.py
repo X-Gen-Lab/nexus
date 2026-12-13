@@ -1,8 +1,7 @@
 """Nominal endpoint classes share controllers without interface casts."""
 from tools.configure import selected_contracts
 from tools.configure.contracts import ENDPOINT_FIELDS
-from tools.configure.providers import for_selection
-from tools.configure.providers.common import fail, integer
+from tools.configure.providers.common import context_provider, fail, integer
 
 DRIVERS = selected_contracts.ENDPOINT_DRIVERS
 
@@ -19,7 +18,7 @@ def face_type(device):
 
 
 def _spi_provider(selection):
-    provider = for_selection(selection)
+    provider = context_provider(selection)
     policy = provider.ENDPOINT_POLICY
     if policy.spi_dma is None:
         fail("SPI DMA provider lacks an explicit owner policy")
@@ -28,7 +27,7 @@ def _spi_provider(selection):
 
 def face(device, state, operations, selection):
     """Emit a Native fixture face; production faces belong to static recipes."""
-    provider = for_selection(selection)
+    provider = context_provider(selection)
     if not provider.MODEL:
         fail("Direct endpoint face emission requires an explicit Native model")
     name = device.id.replace("-", "_")

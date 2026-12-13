@@ -12,10 +12,12 @@
 | `cli.py` | 参数与暂存输入检查，诊断、构建、服务与测试入口 |
 | `build.py` | 构建阶段、输入身份、缓存、语言隔离、受控输出和本次报告 |
 | `publication.py` | 完整站点切换、已发布视图与最新尝试分离、HTTP 读取协调 |
-| `check.py` | 当前页面、元数据、导航、引用、配置与翻译检查 |
+| `page_sources.py` | 枚举正文和仓库指南，读取页面元数据，供配置示例检查和 Sphinx 共用 |
+| `check.py` | 组织页面、导航、引用、配置与翻译检查 |
 | `install.py` | 锁定工具准备、离线核验与运行环境 |
 | `sphinx_ext.py` | 语言视图、精确源码链接、搜索与页面状态 |
-| `diagrams.py`、`diagram_localization.py` | DOT、同名标签与实际 SVG 资源 |
+| `diagram_assets.py` | 读取图示文件，校验 DOT 与 SVG，提取标签并渲染 |
+| `diagrams.py`、`diagram_localization.py` | 前者核对图示清单并调用后者检查双语标签和派生图 |
 | `breathe_i18n.py` | 当前 Breathe API 节点的消息与源码位置 |
 | `search_language.py` | 中文与 C 符号检索所需的分词 |
 | `test_*.py` | 当前合同与实际故障路径回归 |

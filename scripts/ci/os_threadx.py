@@ -146,8 +146,8 @@ def check_cm3_context(elf, stack, restore):
 
 def source_inputs(root):
     paths = set()
-    for layer in ('core', 'arch', 'io', 'os', 'soc', 'drivers', 'boards', 'tools/configure',
-                  'tests/integration/kernels/os_threadx_runtime'):
+    for layer in ('core', 'arch', 'io', 'os', 'platform', 'soc', 'drivers', 'boards',
+                  'integrations', 'tools/configure', 'tests/integration/kernels/os_threadx_runtime'):
         paths.update(path for path in (root / layer).rglob('*')
                      if path.is_file() and '__pycache__' not in path.parts and
                      (path.suffix in {'.c', '.h', '.S', '.s', '.py', '.json',

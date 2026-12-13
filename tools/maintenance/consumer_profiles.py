@@ -1,7 +1,8 @@
 """Reviewed source SDK consumer configurations and execution domains."""
 
+from collections import defaultdict
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 CONSUMER_POLICY = "nexus-sdk-consumers-v37"
 DEFAULT_CONSUMER_PACKAGES = ("stm32f4",)
@@ -206,6 +207,33 @@ def selected_domain(specification):
             else "arm-provider")
 
 
+def service_requires_retention(specification, controllers=None):
+    """Only an ARM FOC service needs its resolved controllers to decide."""
+    if not specification.arm or specification.scenario in {
+            "image_window", "mcuboot_control", "common_components", "smart_components"}:
+        return False
+    if specification.scenario == "foc_control":
+        return None if controllers is None else controllers != []
+    return True
+
+
+def base_assembly(arm):
+    """Keep the two public C and C++ smoke configurations in the reviewed plan."""
+    return ("tools/configure/assemblies/sky-baremetal.toml" if arm else
+            "tests/support/native/assemblies/native.toml")
+
+
+def consumer_name(kind, specification):
+    """Use the same public name for selection and execution reports."""
+    if kind in {"services", "at24c02"}:
+        return specification.name
+    if kind == "modern":
+        return specification[0] + " " + specification[1]
+    if kind == "selected":
+        return "selected " + specification[0]
+    return specification[0]
+
+
 def consumer_plan(packages=DEFAULT_CONSUMER_PACKAGES, *, host_support=True):
     """Select one ordered consumer plan from the exported packages and host support."""
     # Preserve small single-vendor plans. Every GD32 profile exercises its
@@ -231,3 +259,220 @@ def service_directory(sdk, specification):
     if scenario in REFERENCE_SCENARIO_DIRECTORIES:
         return Path(sdk) / "tests/integration" / REFERENCE_SCENARIO_DIRECTORIES[scenario]
     return Path(sdk) / "cmake/package/verification" / scenario
+
+
+def _require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def _command_success(command):
+    index, phase = command["consumer_index"], command["phase_index"]
+    _require(type(index) is int and type(phase) is int, "invalid consumer command index")
+    stem = f"command-{index:02}-{phase:02}"
+    receipt = PureWindowsPath(command["receipt"])
+    _require(command["log"] == stem + ".log" and len(receipt.parts) == 3
+             and receipt.parts[0] == stem + ".attempts" and receipt.parts[1] != ".."
+             and receipt.name == "receipt.json", "wrong consumer command log or receipt")
+    _require(command["outcome"] == "completed" and command["withdrawal_complete"] is True
+             and all(type(command[k]) is int and command[k] == 0 for k in ("exit_code", "child_returncode"))
+             and all(type(command[k]) is int for k in ("started_ns", "finished_ns"))
+             and 0 < command["started_ns"] < command["finished_ns"] and command["receipt"]
+             and isinstance(command["argv"], list) and command["argv"]
+             and all(isinstance(arg, str) and arg for arg in command["argv"]), "incomplete command evidence")
+
+
+def check_commands(commands, runtime):
+    for index, command in enumerate(commands):
+        _command_success(command)
+        _require(type(command["phase_index"]) is int and command["phase_index"] == index,
+                 "missing or repeated consumer phase")
+    programs = {PureWindowsPath(c["argv"][0]).name.removesuffix(".exe")
+                for c in commands if len(c["argv"]) == 1}
+    phases = [c["argv"][:2] for c in commands[:3]]
+    _require(phases == [["git", "init"], ["cmake", "-S"], ["cmake", "--build"]]
+             and runtime <= programs, "consumer missing configure, build or runtime observation")
+
+
+def _command_inputs(commands, report, name, kind, assembly, native, binaries):
+    """Check historical path labels without opening the original workspace."""
+    prefix = PureWindowsPath(report["prefix"]).as_posix()
+    sdk = prefix + "/share/nexus/src"
+    directory = prefix.rsplit("/", 1)[0] + "/" + name
+    source, build = directory + " source", directory + " build"
+    if kind == "services":
+        selected = source + "/assembly.toml"
+    elif kind == "at24c02":
+        selected = source + "/" + assembly
+    else:
+        selected = sdk + "/" + assembly
+    init, configure, compile_command = [
+        [arg.replace("\\", "/") for arg in c["argv"]] for c in commands[:3]]
+    options = {"-DCMAKE_BUILD_TYPE=Release", "-DNexus_DIR=" + prefix + "/lib/cmake/Nexus",
+               "-DNEXUS_ASSEMBLY_FILE=" + selected,
+               "-DNEXUS_EXPECTED_SOURCE_REVISION=" + report["source_revision"],
+               "-DNEXUS_TEST_SUPPORT=ON" if native else
+               "-DCMAKE_TOOLCHAIN_FILE=" + sdk + "/cmake/toolchains/arm-gcc.cmake"}
+    if kind != "at24c02":
+        options.update(("-DNEXUS_BUILD_TESTS=OFF", "-DNEXUS_BUILD_WORKLOAD=OFF"))
+    _require(init == ["git", "init", "--quiet", source]
+             and configure[:7] == ["cmake", "-S", source, "-B", build, "-G", "Ninja"]
+             and len(configure[7:]) == len(options) and set(configure[7:]) == options
+             and compile_command == ["cmake", "--build", build, "--parallel", "1", "--target", *sorted(binaries)],
+             "wrong SDK consumer source, assembly or target " + name)
+    if native:
+        paths = {PureWindowsPath(c["argv"][0]).as_posix() for c in commands[3:] if len(c["argv"]) == 1}
+        _require(paths == {build + "/bin/" + target for target in binaries}, "wrong Native executable")
+    return build, selected
+
+
+def _image_commands(commands, kind, image, native, build, binaries):
+    """Match each runtime, retention and symbol observation to its recorded ELF."""
+    from tools.evidence.common import sha256_value
+
+    pending = iter(command["argv"] for command in commands[3:])
+    copies = [image["images"][lang] for lang in ("c", "cpp")] if kind == "at24c02" else [image]
+    for copy, target in zip(copies, sorted(binaries), strict=True):
+        files = copy
+        if kind == "services":
+            files = copy["inputs"]
+        elif kind == "selected" and not native:
+            files = copy["artifacts"]
+        elf = files["elf"]
+        sha256_value(elf["sha256"])
+        path = elf["path"]
+        expected = build + "/bin/" + target + ("" if native else ".elf")
+        _require(PureWindowsPath(path).as_posix() == expected, "wrong consumer ELF")
+        if native:
+            _require(next(pending, None) == [path], "wrong runtime image")
+        else:
+            resources = copy["resources.json" if kind == "at24c02" else "resources"]
+            sha256_value(resources["sha256"])
+            retention = copy["retention"]
+            # A service without a provider has no retention report.
+            if kind != "services" or retention is not None:
+                sha256_value(retention["sha256"])
+                argv = next(pending, [])
+                output = argv.index("--output") if "--output" in argv else len(argv)
+                _require(len(argv) >= 7 and PureWindowsPath(argv[2]).name == "retention.py"
+                         and argv[3:5] == ["--elf", path]
+                         and argv[output:output + 2] == ["--output", retention["path"]],
+                         "wrong retention observation")
+        if native or kind != "selected":
+            argv = next(pending, [])
+            nm = "nm" if native else "arm-none-eabi-nm"
+            _require(argv and argv[0] == nm and "--defined-only" in argv and argv[-1] == path,
+                     "wrong symbol observation")
+    _require(next(pending, None) is None, "extra image observation")
+
+
+def require_full_consumers(report, sdk):
+    """Require software-only success for the complete installed SDK profile."""
+    profile = report["profile"]
+    _require(type(report["schema_version"]) is int and report["schema_version"] == 1
+             and report["kind"] == "source_sdk_consumer_verification"
+             and report["status"] == "passed" and report["scope"] == "full-consumers"
+             and report["physical_status"] == "not_executed" and profile == sdk["profile"]
+             and profile["host_support"] is True
+             and sorted(profile["packages"]) == sorted(FULL_CONSUMER_PACKAGES),
+             "expected the complete SDK software consumer plan")
+
+
+def consumer_rows(report, sdk):
+    """Check a full SDK report against its parsed manifest and the reviewed plan.
+
+    Report paths are historical labels. Callers separately bind source, bytes
+    and verification receipts before publishing or accepting these rows.
+    """
+    from tools.evidence.common import sha256_value
+
+    require_full_consumers(report, sdk)
+    commands = defaultdict(list)
+    for command in report["commands"]:
+        index = command["consumer_index"]
+        _require(type(index) is int, "invalid command index")
+        commands[index].append(command)
+    plan = consumer_plan(report["profile"]["packages"], host_support=True)
+    _require(set(commands) == set(range(len(plan) + 1)) and
+             len({c["receipt"] for c in report["commands"]}) == len(report["commands"]),
+             "missing or reused consumer evidence")
+    checks = commands.pop(0)
+    _require(all(type(c["phase_index"]) is int for c in checks)
+             and [c["phase_index"] for c in checks] == [0, 1, len(report["commands"]) - 1],
+             "missing SDK verification")
+    for command in checks:
+        _command_success(command)
+        argv = command["argv"]
+        _require(len(argv) == 5 and argv[1] == "-B" and argv[3] == "--verify"
+                 and PureWindowsPath(argv[2]).as_posix() ==
+                 PureWindowsPath(argv[4]).as_posix() + "/cmake/package/package_source_sdk.py",
+                 "expected package verification")
+        if command["phase_index"]:
+            _require(PureWindowsPath(argv[4]).as_posix() ==
+                     PureWindowsPath(report["prefix"]).as_posix() + "/share/nexus/src",
+                     "wrong relocated SDK verification")
+    images = {"selected_image": [], "service_image": [], "eeprom_image": []}
+    result = []
+    for index, ((kind, spec), record) in enumerate(zip(plan, report["consumers"], strict=True), 1):
+        name = consumer_name(kind, spec)
+        _require(type(record["consumer_index"]) is int and record["consumer_index"] == index
+                 and record["name"] == name and record["status"] == "passed"
+                 and record.get("physical_status", "not_executed") == "not_executed", "wrong consumer " + name)
+        if kind == "base":
+            native, binaries = not spec[1], {"installed_c", "installed_cpp"}
+            assembly = base_assembly(spec[1])
+        else:
+            field = {"selected": "selected_image", "services": "service_image",
+                     "at24c02": "eeprom_image"}[kind]
+            image = record[field]
+            images[field].append(image)
+            if kind == "selected":
+                native, binaries = selected_domain(spec) == "native-time", {"installed_selected"}
+                assembly = spec[1]
+                _require(image["name"] == spec[0], "selected image")
+                actual = image["assembly"]
+                inputs = image
+            else:
+                native = not spec.arm
+                binaries = {"installed_services"} if kind == "services" else {"eeprom_c", "eeprom_cpp"}
+                _require(image["name"] == name and image["runtime_executed"] is native, "runtime mismatch")
+                inputs = image["inputs"]
+                if kind == "services":
+                    assembly = (service_directory(Path("."), spec) / spec.assembly).as_posix()
+                    _require(image["domain"] == spec.domain, "service observation")
+                    required = service_requires_retention(spec)
+                    if required is not None:
+                        _require((image["retention"] is not None) == required,
+                                 "unexpected or missing service retention " + name)
+                else:
+                    assembly = spec.assembly
+                    _require(image["part"] == spec.part and set(image["images"]) == {"c", "cpp"}, "EEPROM image")
+                key = "assembly" if kind == "services" else assembly
+                actual = inputs[key]["path"]
+                _require(inputs[key]["sha256"] == sdk["files_sha256"][assembly], "assembly identity")
+            sha256_value(inputs["resolved"]["sha256"])
+            if kind != "selected" or native:
+                _require(inputs["sdk_manifest"]["sha256"] == report["manifest"]["sha256"], "image SDK")
+                _require(image["status"] == "passed" and image["physical_status"] == "not_executed",
+                         "unexpected image qualification")
+            else:
+                _require(image.get("physical_status", "not_executed") == "not_executed"
+                         and image.get("status", "passed") == "passed"
+                         and image.get("runtime_executed", False) is False, "unexpected ARM execution")
+        assembly_sha = sha256_value(sdk["files_sha256"][assembly])
+        check_commands(commands[index], binaries if native else set())
+        build, selected = _command_inputs(commands[index], report, name, kind, assembly, native, binaries)
+        if kind == "base":
+            _require(len(commands[index]) == (5 if native else 3), "unexpected base observations")
+        else:
+            _require(PureWindowsPath(actual).as_posix() == selected
+                     and PureWindowsPath(inputs["resolved"]["path"]).as_posix() ==
+                     build + "/nexus/generated/resolved.json", "wrong SDK consumer image inputs")
+            _image_commands(commands[index], kind, image, native, build, binaries)
+        result.append({"name": name, "kind": kind, "commands": len(commands[index]),
+                       "scope": "native_executed" if native else "arm_linked",
+                       "assembly": assembly, "assembly_sha256": assembly_sha,
+                       "physical_status": "not_executed"})
+    for field, values in images.items():
+        _require(values == report[field + "s"], "inconsistent image list")
+    return result

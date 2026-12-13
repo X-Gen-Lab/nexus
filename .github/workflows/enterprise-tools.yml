@@ -2,6 +2,10 @@ name: Tool Contracts
 
 on:
   workflow_call:
+    inputs:
+      plan:
+        type: string
+        default: ''
   workflow_dispatch:
 
 permissions:
@@ -91,6 +95,7 @@ jobs:
           NEXUS_ARM_GCC: arm-none-eabi-gcc
       - name: Preserve executed tool evidence
         if: always()
+        id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tool-contracts
@@ -110,6 +115,13 @@ jobs:
           if-no-files-found: error
       # A station template with no probe/serial binding is rejected. These
       # software tests do not open a production station or establish board HIL.
+      - uses: ./.github/actions/verification-result
+        if: success() && inputs.plan != ''
+        with:
+          plan: ${{ inputs.plan }}
+          worker: tools
+          artifact: ${{ steps.evidence.outputs.artifact-id }}
+          sha256: ${{ steps.evidence.outputs.artifact-digest }}
 
   sdk-consumers:
     name: Committed Source SDK consumers
@@ -118,7 +130,7 @@ jobs:
     env:
       NEXUS_CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       NEXUS_CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-      NEXUS_SDK_ALL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+      NEXUS_SDK_ALL: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -136,12 +148,22 @@ jobs:
       - name: Export, relocate and exercise the selected consumers
         if: steps.scope.outputs.selected == 'true'
         run: .venv/bin/python scripts/ci/sdk_consumers.py --output build/quality/sdk-consumers --allow-network
+      - name: Run external robot nodes from the delivered archive and wheel
+        run: |
+          .venv/bin/python -I -B -m pip wheel --no-index --no-deps --no-build-isolation --no-cache-dir -w build/wheels .
+          .venv/bin/python -B scripts/ci/robot_consumer.py \
+            --sdk-archive build/quality/sdk-consumers/nexus-source-sdk-*.tar.gz \
+            --wheel build/wheels/*.whl --expected-revision "$NEXUS_CHANGE_HEAD" \
+            --output build/quality/robot --workers 2
       - name: Preserve SDK consumer results
         if: always() && steps.scope.outputs.selected == 'true'
+        id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: source-sdk-consumers
           path: |
+            build/wheels/*.whl
+            build/quality/robot/evidence/**
             build/quality/sdk-consumers/verification.json
             build/quality/sdk-consumers/source-sdk-manifest.json
             build/quality/sdk-consumers/command-*.log
@@ -153,3 +175,10 @@ jobs:
             build/quality/sdk-consumers/* build/*retention*.json
           if-no-files-found: error
           retention-days: 30
+      - uses: ./.github/actions/verification-result
+        if: success() && inputs.plan != ''
+        with:
+          plan: ${{ inputs.plan }}
+          worker: sdk
+          artifact: ${{ steps.evidence.outputs.artifact-id }}
+          sha256: ${{ steps.evidence.outputs.artifact-digest }}

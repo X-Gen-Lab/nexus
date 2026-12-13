@@ -11,7 +11,8 @@ import re
 
 from tools.configure.generation.calls import Flags, Symbol
 from tools.configure.providers.common import fixed_dma_channel
-from tools.configure.resource_graph import fail, identifier, json_value, number, record
+from tools.configure.resource_graph import (
+    conflict, fail, identifier, json_value, number, record, reserve_bytes)
 
 
 LIMIT = 1 << 32
@@ -107,7 +108,7 @@ class DmaDescriptorPlanIR:
 
 def resolve_selected(selected, provider):
     """Project validated provider tuples without reinterpreting aliases."""
-    lanes, chains, occupied = [], [], set()
+    lanes, chains, occupied = [], [], {}
     for item in selected:
         chain_hook = getattr(provider, "dma_chain_plan", None)
         chain = chain_hook(item) if callable(chain_hook) else None
@@ -136,13 +137,14 @@ def resolve_selected(selected, provider):
                 physical = f"dma:{engine_name}:stream{lane}"
             if request is not None or fixed_dma_channel(physical) != (engine, lane):
                 number(request, 0, 65535, "DMA request selector")
+            owner = identifier(item["id"], "DMA owner")
+            controller = identifier(item["controller"], "DMA peripheral")
+            claim = {"owner": owner, "controller": controller,
+                     "source": path, "request": request}
             if physical in occupied:
-                fail(f"DMA physical lane conflict: {physical}")
-            occupied.add(physical)
-            lanes.append(DmaLaneIR(identifier(item["id"], "DMA owner"),
-                                   identifier(item["controller"],
-                                              "DMA peripheral"),
-                                   engine_name, lane, request, physical))
+                conflict(physical, occupied[physical], claim, "DMA physical lane conflict:")
+            occupied[physical] = claim
+            lanes.append(DmaLaneIR(owner, controller, engine_name, lane, request, physical))
     return DmaTopologyIR(tuple(lanes), tuple(chains))
 
 
@@ -159,10 +161,6 @@ def _span(address, size, context):
     if size > LIMIT - address:
         fail(f"{context} interval overflows the address space")
     return address, address + size
-
-
-def _overlap(left, right):
-    return left[0] < right[1] and right[0] < left[1]
 
 
 def _placement(address, size, engine, security, regions, context):
@@ -193,7 +191,7 @@ are rejected until a mode defines explicit access ordering and ownership.
         identifier(stop_owner, "DMA cyclic stop owner")
     elif stop_owner is not None:
         fail("Finite DMA descriptors do not accept a cyclic stop owner")
-    domains = []
+    domains, region_spans = [], []
     for value in regions:
         record(value, {"id", "origin", "size", "engines", "security",
                        "alignment"},
@@ -214,9 +212,9 @@ are rejected until a mode defines explicit access ordering and ownership.
         alignment = _power(value["alignment"], "DMA alignment")
         cache = _power(value.get("cache_line_bytes", 0),
                        "DMA cache line", zero=True)
-        if any(item.id == name or
-               _overlap(span, (item.origin, item.origin + item.size))
-               for item in domains):
+        reserve_bytes(region_spans, "dma:regions", name, "origin", span,
+                      "Overlapping or duplicated DMA regions")
+        if any(item.id == name for item in domains):
             fail("Overlapping or duplicated DMA regions")
         domains.append(DmaRegionIR(name, span[0], value["size"], engines,
                                    security, alignment, cache))
@@ -233,9 +231,9 @@ are rejected until a mode defines explicit access ordering and ownership.
         desc = _span(value["address"], value["size"], "DMA descriptor")
         payload = _span(value["payload_address"], value["payload_bytes"],
                         "DMA payload")
-        if (_overlap(desc, payload) or any(_overlap(current, previous)
-                for current in (desc, payload) for previous in spans)):
-            fail("DMA descriptor/payload storage overlap")
+        for field, interval in (("address", desc), ("payload_address", payload)):
+            reserve_bytes(spans, "dma:storage", name, field, interval,
+                          "DMA descriptor/payload storage overlap")
         desc_region = _placement(value["address"], value["size"], engine,
                                  security, domains, "DMA descriptor")
         payload_region = _placement(value["payload_address"],
@@ -248,7 +246,6 @@ are rejected until a mode defines explicit access ordering and ownership.
                                        value["payload_address"],
                                        value["payload_bytes"], engine, security,
                                        next_name, desc_region, payload_region))
-        spans.extend((desc, payload))
     names = {item.id: item for item in result}
     if any(item.next is not None and item.next not in names for item in result):
         fail("DMA descriptor references an unknown next node")

@@ -29,11 +29,11 @@ function(nexus_gd_ctc startup_usage part clock)
     )
     target_link_libraries(
         nexus_gd32_ctc
-        PUBLIC Nexus::Core
+        PUBLIC Nexus::CoreTime
         PRIVATE
             ${startup_usage}
             Nexus::Arch
-            Nexus::IO
+            Nexus::IOContract
             nexus_build_options
             nexus_owned_warnings
     )

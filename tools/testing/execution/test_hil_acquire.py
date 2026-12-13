@@ -91,7 +91,7 @@ class HilAcquireTests(unittest.TestCase):
         self.recipe_path = self.root / "recipe.json"
         self.output = self.root / "attempt"
         self.write_recipe()
-        self.service = patch("tools.hil.acquire.admit",
+        self.service = patch("tools.hil.capture.admit",
                              return_value=copy.deepcopy(self.admission),
                              create=True)
         self.mock_admit = self.service.start()
@@ -108,7 +108,7 @@ class HilAcquireTests(unittest.TestCase):
 
     def test_shared_adapter_is_hashed_once_per_review_and_rechecked_next_time(self):
         from tools.evidence.common import verify_file_identity
-        with patch("tools.hil.acquire.verify_file_identity",
+        with patch("tools.hil.capture.verify_file_identity",
                    wraps=verify_file_identity) as verify:
             acquisition_plan(self.recipe_path, self.admission_path)
         checks = [call for call in verify.call_args_list if call.args == (self.python,)]

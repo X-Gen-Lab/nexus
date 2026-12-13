@@ -58,7 +58,7 @@ class RuntimeAssemblyTests(unittest.TestCase):
         manifest = installed / runtime.sdk.MANIFEST
         manifest.write_text('{"revision": 1}')
         with patch.object(runtime, "ROOT", installed), patch(
-                "tools.evidence.identity.verify_sdk_package", return_value={}):
+                "tools.configure.sdk.verify_sdk_package", return_value={}):
             before = self.configure()
             paths = json.loads((self.output / "input_paths.json").read_text())
             self.assertIn(str(manifest), paths.values())
@@ -377,19 +377,32 @@ if backend != 'freertos':
                     cwd=ROOT, capture_output=True, text=True, timeout=30)
                 self.assertEqual(command.returncode, 0, command.stdout + command.stderr)
 
+    def test_sdk_loader_runs_without_resolved_input_verification(self):
+        # Projection verification calls the resolver. The SDK admission path
+        # entered by that resolver must not import projection verification.
+        from tools.configure import sdk
+        validator = self.directory / "cmake/package/package_source_sdk.py"
+        validator.parent.mkdir(parents=True)
+        validator.write_text("def verify(root): return {'root': str(root)}\n")
+        (self.directory / sdk.MANIFEST).write_text("{}")
+        module = self.directory / "tools/configure/sdk.py"
+        with patch.object(sdk, "__file__", str(module)), patch.dict(
+                sys.modules, {"tools.evidence.identity": None}):
+            self.assertEqual(sdk.verify(self.directory), {"root": str(self.directory)})
+
     def test_sdk_verification_uses_current_script_even_at_same_size_and_time(self):
         script = """
 import os, sys
 from pathlib import Path
-from tools.evidence import identity
+from tools.configure import sdk
 root = Path(sys.argv[1])
-identity.__file__ = str(root / 'tools/evidence/identity.py')
+sdk.__file__ = str(root / 'tools/configure/sdk.py')
 validator = root / 'cmake/package/package_source_sdk.py'
 validator.parent.mkdir(parents=True)
 for revision in (1, 2):
     validator.write_text('def verify(root): return dict(revision=' + str(revision) + ')')
     os.utime(validator, (1000000000, 1000000000))
-    assert identity.verify_sdk_package(root)['revision'] == revision
+    assert sdk.verify_sdk_package(root)['revision'] == revision
 """
         command = subprocess.run([sys.executable, "-B", "-c", script, str(self.directory)],
                                  cwd=ROOT, capture_output=True, text=True, timeout=30)
@@ -399,8 +412,10 @@ for revision in (1, 2):
         names = dependencies.source_names("runtime", None, sdk=True)
         for path in ("tools/configure/packages.py",
                      "tools/configure/providers/descriptor.py",
-                     "tools/dev/dependencies.py"):
+                     "tools/maintenance/source_checkout.py",
+                     "tools/maintenance/source_selection.py"):
             self.assertIn(path, names)
+        self.assertNotIn("tools/dev/dependencies.py", names)
         script = """
 import sys, tempfile
 from pathlib import Path

@@ -14,8 +14,8 @@ extern "C" {
 #include "gd32f403_pmu.h"
 #include "gd32f403_rcu.h"
 #include "nexus/arch/arch.h"
-#include "nexus/components/clock_domain_owner.h"
 #include "nexus/core/platform_lifecycle.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus/soc/gd32f403_stop.h"
 }
 #include <gtest/gtest.h>

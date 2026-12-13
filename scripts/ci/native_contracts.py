@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from scripts.ci.native_build import verify_schedule
 from scripts.validation.junit import prepare_report, validate_junit
 from tools.dev.presets import binary_directory
 from tools.dev import process
@@ -217,6 +218,8 @@ def execute_native(args, build):
             "execution.before-observe-" + uuid.uuid4().hex + ".json"))
     else:
         summary.unlink(missing_ok=True)
+    schedule = (verify_schedule(args.preset, build)
+                if args.require_build_schedule else None)
     runtime = runtime_results(
         args.preset, build, environment(), output, run=execute,
         observe_only=args.observe_only)
@@ -225,6 +228,7 @@ def execute_native(args, build):
     summary.write_text(json.dumps({
         "schema": 1, "kind": "development-contract-execution",
         "preset": args.preset, **runtime,
+        **({"build_schedule_sha256": schedule} if schedule else {}),
         "scope": "Single complete Native runtime CTest and case-level "
                  "Google execution; mode-independent tools execute in "
                  "separate complete domains, not inferred here; "
@@ -240,6 +244,8 @@ def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preset", required=True, choices=(
         "native-debug", "native-release", "native-asan", "native-tsan"))
+    parser.add_argument("--require-build-schedule", action="store_true",
+                        help="Check this preset's fresh Native shard receipts before running")
     parser.add_argument("--observe-only", action="store_true", help=(
         "Execute unfiltered case-list processes only; do not run test cases "
         "or produce execution qualification"))
@@ -248,7 +254,7 @@ def main(arguments=None):
         build = selected_build(args.preset)
         with build_lock(build):
             return execute_native(args, build)
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, IndexError, subprocess.SubprocessError) as error:
         print(f"Native CI execution rejected: {error}", file=sys.stderr)
         return 1
 

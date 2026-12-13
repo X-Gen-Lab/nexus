@@ -9,7 +9,7 @@ from pathlib import Path
 from tools.configure import cpu, kernel, threadx as policy
 from tools.evidence.common import EvidenceError, fields, identifier, load_json
 from tools.evidence.identity import canonical_digest
-from tools.hil.admit import require
+from tools.hil.records import require
 
 
 CASES = {

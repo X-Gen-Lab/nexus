@@ -23,17 +23,19 @@ class SDKRequiredAdmissionTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix="SDK admission ")
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name) / "share/nexus/src"
-        self.root.mkdir(parents=True)
-        self.payload = self.root / "ordinary.c"
+        # Exercise byte admission with a member of an exported production root.
+        name = "core/ordinary.c"
+        self.payload = self.root / name
+        self.payload.parent.mkdir(parents=True)
         self.payload.write_bytes(b"reviewed payload bytes\n")
-        self.files = {"ordinary.c": self.sdk.digest(self.payload.read_bytes())}
+        self.files = {name: self.sdk.digest(self.payload.read_bytes())}
         self.identity = {
             "schema": 3, "profile": self.sdk.source_profile(),
             "kind": "nexus-installed-source-sdk",
             "source_revision": "a" * 40, "source_tree": "b" * 40,
             "publishable": True, "source_dirty": False,
             "files_sha256": self.files, "dependencies": [],
-            "source_exports": {"members": ["ordinary.c"], "packages": []},
+            "source_exports": {"members": [name], "packages": []},
             "reviewed_imports": [], "toolchains_lock_sha256": "c" * 64,
             "snapshot_sha256": "", "package_files_sha256": {},
         }
@@ -50,12 +52,13 @@ class SDKRequiredAdmissionTests(unittest.TestCase):
             self.files[name] = self.sdk.digest(b"fixture placeholder")
         # Selection admission reads the real supplier lock before payload
         # traversal. Placeholder payload files remain deliberate rejection data.
-        name = "dependencies/stm32f4-hal.lock.json"
-        lock = self.root / name
-        lock.parent.mkdir(parents=True, exist_ok=True)
-        data = (ROOT / name).read_bytes()
-        lock.write_bytes(data)
-        self.files[name] = self.sdk.digest(data)
+        for name in ("dependencies/stm32f4-hal.lock.json",
+                     "dependencies/cmsis-core.lock.json"):
+            lock = self.root / name
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            data = (ROOT / name).read_bytes()
+            lock.write_bytes(data)
+            self.files[name] = self.sdk.digest(data)
         # Selection metadata is real payload: the installed verifier must not
         # discover packages from its importing maintainer checkout.
         selection = self.sdk.resolve_selection(ROOT, self.identity["profile"])
@@ -99,7 +102,7 @@ class SDKRequiredAdmissionTests(unittest.TestCase):
         self.write_manifest()
         self.payload.write_bytes(b"changed bytes after manifest publication\n")
         with self.assertRaisesRegex(self.sdk.SDKError,
-                                    "file identity changed: ordinary.c"):
+                                    "file identity changed: core/ordinary.c"):
             self.sdk.verify(self.root)
 
 

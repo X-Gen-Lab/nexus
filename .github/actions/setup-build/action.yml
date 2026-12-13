@@ -17,9 +17,29 @@ runs:
   steps:
     - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
       with:
-        python-version: '3.11'
+        python-version-file: .github/actions/setup-build/.python-version
         cache: pip
         cache-dependency-path: dependencies/python-tools-linux-cp311.txt
+    - name: Check the hosted Native compiler before preparing dependencies
+      shell: bash
+      run: |
+        set -euo pipefail
+        # CMake discovers cc/c++ and standalone checks also invoke gcc/g++.
+        # The tool contract job separately selects its qualified compiler.
+        expected=13.3.0
+        for driver in cc c++ gcc g++; do
+          observed=$("$driver" -dumpfullversion)
+          if [[ "$observed" != "$expected" ]]; then
+            echo "Expected GNU $expected for $driver, found $observed" >&2
+            exit 1
+          fi
+          echo "$driver $observed"
+          sha256sum "$(command -v "$driver")"
+        done
+        {
+          echo "CC=$(command -v cc)"
+          echo "CXX=$(command -v c++)"
+        } >> "$GITHUB_ENV"
     - name: Install hash-locked Python tools
       shell: bash
       run: |

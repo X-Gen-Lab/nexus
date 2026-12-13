@@ -1,0 +1,81 @@
+"""Cross-check the actual reusable workflow leaves with the executable ledger."""
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import yaml
+
+from scripts.ci import verification
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def workflow(name):
+    return yaml.load((ROOT / ".github/workflows" / (name + ".yml")).read_bytes(),
+                     Loader=yaml.BaseLoader)
+
+
+class LedgerIntegration(unittest.TestCase):
+    def test_all_called_workers_issue_after_upload(self):
+        jobs = workflow("ci")["jobs"]
+        leaves = set()
+        for job in ("build-test", "docs", "tool-contracts", "code-quality"):
+            self.assertIn("needs.changes.outputs.plan", jobs[job]["with"]["plan"])
+            name = Path(jobs[job]["uses"]).stem
+            called = workflow(name)
+            self.assertEqual(called["on"]["workflow_call"]["inputs"]["plan"]["type"], "string")
+            for label, worker in called["jobs"].items():
+                if label == "reference-plan":
+                    continue
+                steps = worker["steps"]
+                receipt = steps[-1]
+                self.assertEqual(receipt["uses"], "./.github/actions/verification-result")
+                self.assertIn("steps.evidence.outputs.artifact-digest", receipt["with"]["sha256"])
+                self.assertIn("steps.evidence.outputs.artifact-id", receipt["with"]["artifact"])
+                upload, = [s for s in steps[:-1] if s.get("id") == "evidence"]
+                self.assertEqual(upload["with"]["if-no-files-found"], "error")
+                worker_id = receipt["with"]["worker"]
+                if label == "sdk-consumers":
+                    self.assertIn("build/wheels/*.whl", upload["with"]["path"].splitlines())
+                if label == "assemblies":
+                    names = list(verification.assembly_chunks.plan(ROOT))
+                elif "matrix." in worker_id:
+                    names, = worker["strategy"]["matrix"].values()
+                else:
+                    names = [worker_id]
+                for leaf in names:
+                    self.assertNotIn(leaf, leaves)
+                    leaves.add(leaf)
+        self.assertEqual(leaves, {r["id"] for r in verification.obligations(ROOT)})
+        steps = jobs["status-check"]["steps"]
+        self.assertTrue(any("verification.py gate" in step.get("run", "") for step in steps))
+        self.assertTrue(any("actions/download-artifact@" in step.get("uses", "") for step in steps))
+
+    def test_local_cli_recomputes_plan_and_rejects_incomplete_receipts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)
+            command = [sys.executable, "-B", "scripts/ci/verification.py"]
+            args = ["--output", str(path), "--base", "0" * 40, "--run-id", "19", "--attempt", "1"]
+            subprocess.run([*command, "plan", *args], check=True, cwd=ROOT, capture_output=True)
+            plan = json.loads((path / "plan.json").read_bytes())
+            sha = verification.digest(plan)
+            for i, row in enumerate(plan["obligations"]):
+                receipt = verification.result(row, plan["source"], sha, str(i + 1),
+                                              f"{i + 1:064x}", {k: "f" * 64 for k in row["reports"]})
+                target = path / "receipts" / ("verification-" + row["id"]) / "result.json"
+                target.parent.mkdir(parents=True)
+                target.write_text(json.dumps(receipt))
+            check = [*command, "gate", *args, "--plan", sha]
+            subprocess.run(check, check=True, cwd=ROOT, capture_output=True)
+            summary = path / "summary.json"
+            self.assertEqual(json.loads(summary.read_bytes())["status"], "passed")
+            target.unlink()
+            target.parent.rmdir()
+            fail = subprocess.run(check, cwd=ROOT, capture_output=True)
+            self.assertNotEqual(fail.returncode, 0)
+            self.assertIn(b"missing results", fail.stderr)
+            self.assertFalse(summary.exists())

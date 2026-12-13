@@ -129,7 +129,7 @@ python -m tools.configure.packages --schema
 失效范围。CPU runtime 不依赖平台装配专用引擎；已验证的非 ThreadX 后端不包含
 ThreadX 策略模块，非 FreeRTOS 后端不包含其 lowpower 策略叶子模块。
 仍无条件导入的 factory／I/O 公共模块与 SDK 校验器的导入闭包
-继续记录。使用归档导入的装配会把 `scripts/ci/verify_vendor_source.py` 计入代码身份，
+继续记录。使用归档导入的装配会把 `tools/nexus_tooling/vendor_source.py` 计入代码身份，
 把锁文件和逐项核验过的供应商文件计入 `input_paths.json`。CMake 监听这两份路径表，
 并根据 `NEXUS_INPUT_TREES` 检测已选导入目录下文件的增加与删除。
 已安装 Source SDK 的平台与 CPU runtime 同时跟踪清单和校验器。

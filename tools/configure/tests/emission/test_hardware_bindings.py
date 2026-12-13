@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.configure import configure, packages
+from tools.configure.providers import hardware
 
 
 class SnapshotReader:
@@ -30,10 +31,25 @@ class CommonHardwareBindingTests(unittest.TestCase):
     def test_import_has_no_family_selection_or_hardware_file_loading(self):
         command = [sys.executable, "-c", (
             "import sys; import tools.configure.hardware_bindings; "
-            "assert 'tools.configure.stm32f4' not in sys.modules")]
+            "assert 'tools.configure.stm32f4' not in sys.modules; "
+            "assert 'tools.configure.providers.hardware' not in sys.modules")]
         result = subprocess.run(command, cwd=configure.ROOT,
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_explicit_family_queries_preserve_exact_binding_and_dma_checks(self):
+        port = hardware.maintained("stm32f4", "USART1")
+        self.assertIsInstance(port, hardware.ControllerBinding)
+        self.assertEqual(port.dma("dma-tx"), ((2, 7, 4),))
+        self.assertEqual(hardware.fixed_dma("stm32f4")["USART1", "dma-tx"],
+                         ("DMA2:stream7:channel4",))
+        self.assertEqual(hardware.dma_irq("stm32f4", 2, 7), 70)
+        self.assertEqual(hardware.dma_vector("stm32f4", (2, 7, 4)), "DMA2_Stream7")
+        with self.assertRaisesRegex(ValueError, "Unmaintained controller binding"):
+            hardware.maintained("stm32f4", "USART99")
+        for lane in (False, -1, 8):
+            with self.subTest(lane=lane), self.assertRaisesRegex(ValueError, "DMA vector"):
+                hardware.dma_vector("stm32f4", (2, lane, 4))
 
     def test_selected_facts_use_only_the_exact_reader_snapshot(self):
         module = importlib.import_module("tools.configure.hardware_bindings")

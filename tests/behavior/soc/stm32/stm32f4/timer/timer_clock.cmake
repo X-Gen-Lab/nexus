@@ -35,7 +35,7 @@ foreach(timer_clock pll84 hsi16)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/timer/advanced_pwm_tim8.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/timer/encoder.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
-        LIBRARIES Nexus::Core
+        LIBRARIES nexus_ip_timer_headers Nexus::Core
         INCLUDES
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/advanced_timer" "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/io/include"

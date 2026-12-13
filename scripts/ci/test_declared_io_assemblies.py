@@ -54,16 +54,14 @@ class DeclaredModeIngress(unittest.TestCase):
         self.assertEqual(actual, expected)
 
     def test_ci_keeps_every_declared_fixture_in_the_actual_arm_graph(self):
-        import yaml
-        workflow = yaml.load((ROOT / ".github/workflows/build-matrix.yml")
-                             .read_text(), Loader=yaml.BaseLoader)
-        job = workflow["jobs"]["controller-routes"]
-        self.assertIn("declared_io_assembly", job["strategy"]["matrix"]["fixture"])
-        self.assertIn("stm32f4_family", job["strategy"]["matrix"]["fixture"])
-        commands = "\n".join(step.get("run", "") for step in job["steps"])
-        self.assertIn('"$fixture"/*.toml', commands)
-        self.assertIn("scripts/ci/provider_assemblies.py", commands)
-        self.fixtures()
+        from scripts.ci.assembly_chunks import plan
+        cases = {case.name: case for group in plan(ROOT).values() for case in group}
+        self.assertIn("stm32f4_family", cases)
+        command, = cases["declared_io_assembly"].commands
+        self.assertEqual(command[0], "scripts/ci/provider_assemblies.py")
+        self.assertEqual([command[i + 1] for i, arg in enumerate(command)
+                          if arg == "--fixture"],
+                         [path.relative_to(ROOT).as_posix() for path in self.fixtures()])
 
     def test_configuration_queries_never_promote_link_or_physical_acceptance(self):
         for path in self.fixtures():

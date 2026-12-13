@@ -23,6 +23,7 @@ if(i2c_modes)
 endif()
 nexus_controller_modes(i2c_target_modes i2c_target)
 if(i2c_target_modes)
+    target_link_libraries(nexus_soc_stm32f4 PRIVATE Nexus::CoreRequest)
     nexus_stm32f4_gpio(nexus_soc_stm32f4)
     target_sources(
         nexus_soc_stm32f4

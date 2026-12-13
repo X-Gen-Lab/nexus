@@ -21,11 +21,15 @@ CMake 拥有源文件列表和 target 依赖。包、事实、binding、公共�
 | API/目标 | 合同 |
 | --- | --- |
 | `find_package(Nexus CONFIG REQUIRED)` | 验证所选来源并加载函数；请求版本时仅接受精确匹配；不创建装配 |
-| `nexus_add_platform(ASSEMBLY ...)` | 显式建立唯一完整平台 |
+| `nexus_add_platform([NAME name] ASSEMBLY path)` | 建立唯一平台，可为 `Nexus::Platform` 所指的目标指定别名 |
 | `nexus_add_runtime(ASSEMBLY ...)` | 显式建立 CPU Runtime 库；与 Platform 互斥 |
-| `nexus_add_firmware()` | 为该装配创建镜像、启动对象和产物规则 |
+| `nexus_add_firmware(target [PLATFORM name] SOURCES ... [LIBRARIES ...])` | 选用该平台或其别名，省略平台时使用 `Nexus::Platform`。每个镜像分别声明源文件和附加库 |
 | `nexus_apply_firmware_policy(target)` | Runtime 自建 executable 显式采用最终镜像策略 |
 | `Nexus::ABI`、`Nexus::OS` | 分别表示二进制使用要求和所选 OS 后端 |
+
+`Nexus::CoreTypes` 提供头文件和 ABI 要求。时间运算、请求、可选观察者、栈观察、故障观察和硅片准入分别选择 `Nexus::CoreTime`、`Nexus::CoreRequest`、`Nexus::RequestObserver`、`Nexus::StackObservation`、`Nexus::CoreFault` 和 `Nexus::Silicon`。资源计划与整平台协调分别使用 `Nexus::Lifecycle` 和 `Nexus::PlatformLifecycle`。
+
+`Nexus::IOContract` 只提供公共声明及其类型依赖。调用设备操作时链接具体领域，例如 `Nexus::IOGPIO`。CPU Runtime 下的 `Nexus::IO` 选择完整 I/O 领域，生产 Platform 下的聚合范围由装配决定。用目标的实际构建输入和链接命令核对选择。编译数据库还可能列出尚未构建的可选目标。
 
 源码和安装 SDK 通过同一私有生产图接入。一个构建目录只允许一个工具链和装配。工具链先于 `project()`；创建平台不能切换编译器。应用不设置平台开发测试或 workload 开关。
 
@@ -38,6 +42,12 @@ Provider target 发布绝对启动源路径 `NEXUS_STARTUP_SOURCES` 与目标 `N
 CPU/FP/enum ABI 对相互链接对象一致。优化、IPO 与 compiler launcher 作用于实际编译目标；自有严格诊断与厂商代码分开。运行库、`-nostartfiles`、链接脚本和最终产物规则归 image，不能由公共平台接口泄漏给无关消费者。
 
 组件目录拥有自身创建行为。单一登记给出逻辑 ID、入口和 target；绑定公共 API 与私有实现使用要求分别连接。普通组件不为链接目标再创造 TOML 开关。
+
+## 编译与链接证据
+
+构建目录的 `.nexus-build-owner.json` 固定源码根目录、装配路径、后端及已启用语言的编译器。切换装配或工具链时使用新目录。配置阶段通过实际探针检查指针宽度、字节序、枚举宽度和适用的 ARM 浮点调用约定。`Nexus::Config` 的 `NEXUS_BUILD_PROFILE` 属性指向构建记录，其中包括工具身份、CPU、各语言选项、优化、诊断和运行库。
+
+ARM 镜像在调用目录的 `bin/` 下分别生成 `.elf`、`.bin`、`.map`、`.resources.json` 和 `.manifest.json`。核验清单时保留原构建目录、输入和工具。核对目标的实际 Ninja 命令、对象与头依赖、工具摘要和链接收据。相同源文件在不同宏、选项或头文件下的编译分别计入。CMake File API 描述目标关系，编译数据库记录候选命令，实际依赖和产物决定镜像内容。
 
 ## 公共 I/O 需求
 
@@ -52,9 +62,10 @@ CPU/FP/enum ABI 对相互链接对象一致。优化、IPO 与 compiler launcher
 | 应用或平台 C 修改 | 只重编真实编译依赖 |
 | TOML/选中事实/生成器修改 | 重新配置并拒绝陈旧 bundle |
 | 生成内容相同 | 保留文件时间戳，避免无关编译 |
-| 预算或检查器修改 | 重新检查已有 ELF |
+| 仅修改预算阈值 | 按新预算复审已有 ELF，更新报告和清单。复审通过时保留镜像，配置阶段仍检查 ABI |
+| 检查器修改 | 按当前检查器重新测量，拒绝陈旧的配置绑定 |
 | 布局修改 | 触发链接与资源检查 |
-| BIN/map/资源报告缺失 | 原固件 target 恢复声明产物 |
+| BIN/map/资源报告/镜像清单缺失 | 原固件 target 恢复声明产物 |
 | 配置/链接失败或取消 | 撤销该次拥有的无效输出，保留真实诊断 |
 
 Ninja 单配置是维护的构建方式。Multi-Config 明确拒绝；其他生成器、Windows/macOS 路径或不同工具分发不因代码存在获得集成通过结论。

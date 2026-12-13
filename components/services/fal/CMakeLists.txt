@@ -9,6 +9,6 @@ target_include_directories(
 target_link_libraries(
     nexus_fal
     PUBLIC Nexus::IOFlash
-    PRIVATE nexus_build_options nexus_owned_warnings
+    PRIVATE Nexus::CoreTime nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::FAL ALIAS nexus_fal)

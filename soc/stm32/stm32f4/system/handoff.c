@@ -6,7 +6,7 @@
  * \date            2026-10-20
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#include "clock_domain_impl.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus/soc/stm32f407_handoff.h"
 #include "private/stm32f407_silicon.h"
 #include "system/stm32f407_handoff_hw.h"

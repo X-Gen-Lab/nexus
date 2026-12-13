@@ -7,7 +7,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_bus_owner
-    PUBLIC nexus_core nexus_os_wait
+    PUBLIC Nexus::CoreRequest Nexus::CoreTime nexus_os_wait
     PRIVATE nexus_owned_warnings nexus_build_options
 )
 add_library(nexus_spi_owner STATIC src/spi_owner.c)

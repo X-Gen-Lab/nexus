@@ -53,6 +53,7 @@ docs/sphinx/_build/
 # Test coverage
 coverage/
 Testing/
+!/tools/testing/
 .hypothesis/
 .pytest_cache/
 *.gcno

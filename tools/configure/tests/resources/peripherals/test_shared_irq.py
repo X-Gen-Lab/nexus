@@ -61,6 +61,18 @@ class SharedIrqTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.spec().member(Item("a", Integration(Irq(5), MappingProxyType({"mask": 1}), ())))
 
+    def test_overlapping_irq_sources_preserve_both_selected_masks(self):
+        from tools.configure import configure
+        from tools.configure.generation.shared_irq import connections
+        spec = self.spec()
+        with self.assertRaisesRegex(configure.ConfigurationError, "overlaps") as caught:
+            connections(((spec, self.item("a", 32)), (spec, self.item("b", 96))))
+        details = caught.exception.details
+        self.assertEqual(details["code"], "resource_conflict")
+        self.assertEqual(details["resource"], "irq:LINE_GROUP_IRQHandler")
+        self.assertEqual([(x["owner"], x["mask"]) for x in details["claims"]],
+                         [("a", 32), ("b", 96)])
+
     def test_actual_f4_edge_owners_share_one_catalog_bound_dispatcher(self):
         from tools.configure import configure
         from tools.configure.data_provider import DataProvider

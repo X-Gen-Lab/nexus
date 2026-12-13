@@ -32,6 +32,9 @@ endforeach()
 include("${NEXUS_SOURCE_DIR}/cmake/platform/Configure.cmake")
 nexus_resolve_assembly()
 include("${NEXUS_SOURCE_DIR}/cmake/platform/Options.cmake")
+include("${NEXUS_SOURCE_DIR}/cmake/platform/BuildProfile.cmake")
+cmake_file_api(QUERY API_VERSION 1 CODEMODEL 2)
+_nexus_record_build(nexus-platform "${NEXUS_ASSEMBLY_FILE}" resolved.json)
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")
 nexus_cmsis_core_include(NEXUS_CMSIS_CORE_INCLUDE_DIR)
 include("${NEXUS_SOURCE_DIR}/cmake/platform/Firmware.cmake")
@@ -83,10 +86,23 @@ target_include_directories(
 target_link_libraries(
     nexus_platform
     PUBLIC ${nexus_provider}
-    PRIVATE nexus_build_options nexus_owned_warnings Nexus::Arch
+    PRIVATE
+        Nexus::PlatformLifecycle
+        nexus_build_options
+        nexus_owned_warnings
+        Nexus::Arch
 )
+include("${NEXUS_SOURCE_DIR}/integrations/Power.cmake")
+_nexus_bind_power(nexus_platform "${nexus_provider}")
 target_link_libraries(nexus_platform PUBLIC nexus_component_api)
 target_link_libraries(nexus_platform PRIVATE nexus_component_bindings)
+if(NEXUS_RUNTIME_POWER)
+    target_link_libraries(
+        nexus_platform
+        PUBLIC Nexus::ClockDomain
+        PRIVATE nexus_clock_domain_lifecycle
+    )
+endif()
 if(NEXUS_IO_CYCLE_PROBES)
     target_link_libraries(nexus_platform PRIVATE Nexus::IOCycleProbe)
     target_compile_definitions(nexus_platform PUBLIC NX_IO_CYCLE_PROBES=1)

@@ -3,7 +3,7 @@ from importlib import import_module
 from pathlib import Path
 from types import MappingProxyType
 
-from tools.configure.providers.common import fail
+from tools.configure.providers.common import context_provider, fail
 
 
 def maintained(family, *, test_support=False, root=None):
@@ -24,15 +24,9 @@ def maintained(family, *, test_support=False, root=None):
 
 
 def for_selection(selection):
-    """Consume the resolved provider owner and reject identity disagreement."""
-    context = getattr(selection, "provider_context", None)
-    if context is not None:
-        family = getattr(selection, "soc_family", None)
-        if family is None:
-            family = selection.provider
-        if context.descriptor.family != family:
-            fail("Selected provider context differs from its resolved family")
-        return context.provider
+    """Reuse a resolved owner or handle an explicit family-only query."""
+    if getattr(selection, "provider_context", None) is not None:
+        return context_provider(selection)
     family = getattr(selection, "soc_family", None)
     return maintained(selection.provider if family is None else family)
 

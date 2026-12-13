@@ -52,9 +52,7 @@ if(
     target_include_directories(
         nexus_gd32f470_sleep
         PUBLIC "${gd_engine}/include"
-        PRIVATE
-            "${gd_private}"
-            "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/private"
+        PRIVATE "${gd_private}"
     )
     target_include_directories(
         nexus_gd32f470_sleep
@@ -65,7 +63,12 @@ if(
     target_link_libraries(
         nexus_gd32f470_sleep
         PUBLIC Nexus::ClockDomain
-        PRIVATE Nexus::Arch Nexus::IO nexus_build_options nexus_owned_warnings
+        PRIVATE
+            nexus_clock_domain_guard
+            Nexus::Arch
+            Nexus::IO
+            nexus_build_options
+            nexus_owned_warnings
     )
     nexus_use_cmsis_core(nexus_gd32f470_sleep)
     add_library(Nexus::GD32F470Sleep ALIAS nexus_gd32f470_sleep)

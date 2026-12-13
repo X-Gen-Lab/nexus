@@ -7,8 +7,8 @@
  * \date            2026-12-01
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#include "nexus/components/clock_domain_owner.h"
 #include "nexus/core/time.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus/soc/gd32f470_sleep.h"
 #include "nexus_bindings.h"
 

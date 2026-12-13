@@ -27,6 +27,10 @@ class ComponentSourceTests(unittest.TestCase):
     def test_exact_packaged_bytes_are_accepted(self):
         result = component_lock.verify(self.root, "littlefs", source_sdk=True)
         self.assertEqual(result["path"], str(self.root / "ext/littlefs"))
+        for module in ("tools/maintenance/source_catalogue.py",
+                       "tools/maintenance/source_checkout.py",
+                       "tools/configure/metadata.py", "tools/evidence/common.py"):
+            self.assertIn(str(self.root / module), result["configure_inputs"])
 
     def test_changed_or_missing_implementation_is_rejected(self):
         source = self.root / "ext/littlefs/lfs.c"

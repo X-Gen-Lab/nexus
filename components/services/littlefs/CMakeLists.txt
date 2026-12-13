@@ -38,7 +38,11 @@ function(nexus_add_littlefs)
     target_link_libraries(
         nexus_littlefs
         PUBLIC Nexus::FAL
-        PRIVATE nexus_littlefs_upstream nexus_build_options nexus_owned_warnings
+        PRIVATE
+            Nexus::CoreTime
+            nexus_littlefs_upstream
+            nexus_build_options
+            nexus_owned_warnings
     )
     add_library(Nexus::LittleFS ALIAS nexus_littlefs)
 endfunction()

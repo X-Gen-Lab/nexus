@@ -36,7 +36,7 @@ function(nexus_add_lvgl)
     )
     target_link_libraries(
         nexus_lvgl
-        PUBLIC Nexus::Core
+        PUBLIC Nexus::CoreFault
         PRIVATE nexus_lvgl_upstream nexus_build_options nexus_owned_warnings
     )
     add_library(Nexus::LVGL ALIAS nexus_lvgl)

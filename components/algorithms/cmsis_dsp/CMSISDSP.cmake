@@ -78,7 +78,7 @@ function(nexus_add_cmsis_dsp)
     )
     target_link_libraries(
         nexus_algorithms_cmsis_dsp
-        PUBLIC Nexus::Core
+        PUBLIC Nexus::CoreTypes
         PRIVATE Nexus::CMSISDSP nexus_build_options nexus_owned_warnings
     )
     target_compile_definitions(

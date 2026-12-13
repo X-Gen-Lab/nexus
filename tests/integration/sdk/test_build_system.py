@@ -290,6 +290,20 @@ class BuildSystemTests(unittest.TestCase):
         result = self.configure(success=False)
         self.assertIn("missing values", result.stdout + result.stderr)
 
+    def test_unrelated_target_cannot_substitute_for_a_platform(self):
+        self.fixture(extra=(
+            "add_library(unrelated INTERFACE)\n"
+            "nexus_add_firmware(other PLATFORM unrelated SOURCES main.cpp)"))
+        result = self.configure(success=False)
+        self.assertIn("not the selected platform", result.stdout + result.stderr)
+
+    def test_repeated_platform_keyword_is_rejected(self):
+        self.fixture(extra=(
+            "nexus_add_firmware(other PLATFORM Nexus::Platform "
+            "PLATFORM nexus_platform SOURCES main.cpp)"))
+        result = self.configure(success=False)
+        self.assertIn("repeated PLATFORM", result.stdout + result.stderr)
+
     def test_repeated_sources_keyword_is_rejected(self):
         self.fixture(extra=(
             "nexus_add_firmware(other SOURCES main.cpp SOURCES main.cpp)"))

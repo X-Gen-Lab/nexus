@@ -6,7 +6,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_dp83848
-    PUBLIC Nexus::IOMDIO nexus_core
+    PUBLIC Nexus::IOMDIO Nexus::CoreTime
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::DP83848 ALIAS nexus_dp83848)

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: ba500dea0cbfa72f15192dadecab08b4f09fcc539ad02ad9705ffa6638763fa9\n"
+"X-Nexus-Source-SHA256: 54d4ddff2e362fe9552499b3d645af7d72c6ccd03c9ac7db0e33130377a305b5\n"
 
 #: ../../../../../../docs/explanation/platform-architecture.md:9
 msgid "平台如何装配和运行"
@@ -329,9 +329,9 @@ msgstr "Application sources, workers, regions, budgets and recovery"
 msgid "`Nexus::Runtime`"
 msgstr "`Nexus::Runtime`"
 
-#: ../../../../../../docs/explanation/platform-architecture.md:0
-msgid "Core、Arch、公共 I/O 及明确选定的 OS 适配"
-msgstr "Core, Arch, public I/O and explicitly selected OS adaptation"
+#: ../../../../docs/explanation/platform-architecture.md:0
+msgid "Core 和 I/O 公共类型、Arch 及所选 OS 适配，应用显式链接所用领域"
+msgstr "Public Core and I/O types, Arch and the selected OS adapter. The application explicitly links the domains it uses."
 
 #: ../../../../../../docs/explanation/platform-architecture.md:0
 msgid "启动、向量、时钟/内存、Board 与具体 provider"
@@ -346,6 +346,18 @@ msgstr ""
 "are mutually exclusive. One assembly may create multiple images, each owning"
 " an independent startup OBJECT. Different boards or CPU/security domains use"
 " separate directories, coordinated by the product or CI."
+
+#: ../../../../../../../docs/explanation/platform-architecture.md:70
+msgid "架构决策与验证边界"
+msgstr "Architecture decisions and verification scope"
+
+#: ../../../../../../../docs/explanation/platform-architecture.md:72
+msgid "新增器件时，先在所属 SoC 包声明可用 IP、封装和依赖，再由 Board 选择实际连线。已有模式可复用时，装配和验证从声明派生。新的运行语义仍须在拥有状态的领域实现，并用实际消费者检查。这样能把局部变化限制在对应包内，也能暴露确实需要更改公共合同的情况。"
+msgstr "When adding a device, declare the available IP, package and dependencies in the SoC package. The Board selects the actual wiring. When an existing mode applies, derive assembly and checks from the declarations. Implement new behavior in the domain that owns its state and check it with real consumers. This keeps local changes in their package and reveals where public contracts need to change."
+
+#: ../../../../../../../docs/explanation/platform-architecture.md:74
+msgid "如果厂商构建系统已经拥有启动、工具链、链接和内核，接入方只提供所选组件和窄端口。`tests/integration/esp32c3` 以 ESP-IDF v6.0 验证 ESP32-C3 上的 CRC 组件和时钟回调。该探针检查构建、符号归属与产物，不授予板卡、完整 HAL、实时调度或实板资格。"
+msgstr "When the vendor build system already owns startup, the toolchain, linking and the kernel, the integration provides only the selected component and its narrow port. `tests/integration/esp32c3` uses ESP-IDF v6.0 to verify a CRC component and clock callback on ESP32-C3. The probe checks the build, symbol ownership and artifacts. Its scope excludes board qualification, a complete HAL, real-time scheduling and physical execution."
 
 #: ../../../../../../docs/explanation/platform-architecture.md:70
 msgid "当前实现位置"

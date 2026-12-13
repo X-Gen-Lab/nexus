@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from tools.configure import sdk as sdk_admission
 from tools.maintenance import lwip_lock
 
 
@@ -224,7 +225,8 @@ class LwIPSourceLockTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), \
                 contextlib.redirect_stderr(io.StringIO()):
             return lwip_lock.main(["--source", str(self.source), "--lock",
-                                   str(self.lock_path), "--source-sdk"])
+                                   str(self.lock_path), "--source-sdk"],
+                                  verify_sdk=sdk_admission.verify_sdk_package)
 
     def test_sdk_cli_rejects_bare_directory_and_invalid_manifest(self):
         self.assertEqual(1, self.sdk_cli())
@@ -236,8 +238,7 @@ class LwIPSourceLockTests(unittest.TestCase):
         manifest = {"dependencies": [{"path": "ext/lwip",
                                       "commit": lwip_lock.COMMIT,
                                       "tree": lwip_lock.TREE}]}
-        with patch.object(lwip_lock, "verify_sdk", return_value=manifest,
-                          create=True) as verified:
+        with patch.object(sdk_admission, "verify_sdk_package", return_value=manifest) as verified:
             self.assertEqual(0, self.sdk_cli())
             verified.assert_called_once_with(self.root)
 
@@ -252,8 +253,7 @@ class LwIPSourceLockTests(unittest.TestCase):
                                       "commit": lwip_lock.COMMIT,
                                       "tree": lwip_lock.TREE}]}
 
-        with patch.object(lwip_lock, "verify_sdk", side_effect=changed,
-                          create=True):
+        with patch.object(sdk_admission, "verify_sdk_package", side_effect=changed):
             self.assertEqual(1, self.sdk_cli())
 
 

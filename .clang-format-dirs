@@ -1,5 +1,7 @@
 # Owned C/C++ source. New/changed files use the unchanged root style strictly.
 core
+platform
+drivers
 io
 os
 components

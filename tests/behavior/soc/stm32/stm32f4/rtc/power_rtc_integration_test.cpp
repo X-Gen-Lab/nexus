@@ -6,9 +6,9 @@
  * \date            2026-11-10
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#include "clock_domain_impl.h"
 #include "nexus/core/fault.h"
 #include "nexus/core/platform_lifecycle.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus/soc/stm32f4_power.h"
 #include "power_rtc_integration_model.h"
 #include <cstring>

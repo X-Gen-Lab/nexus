@@ -23,7 +23,8 @@ from tools.evidence.common import (
     verify_file_identity,
 )
 from tools.evidence.identity import canonical_digest
-from tools.hil.admit import admit, require
+from tools.hil.records import require
+from tools.hil.station import admit
 from tools.dev.serial import (_device, _json_new, _new_stream, _path,
                               _serial_name)
 

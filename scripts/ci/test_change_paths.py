@@ -122,8 +122,11 @@ class ChangePathsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         workflow = WORKFLOW.read_text(encoding="utf-8")
-        if "tools/dev/change_paths.py --github-output" not in workflow:
+        if "scripts/ci/verification.py plan --github-output" not in workflow:
             raise AssertionError("CI must execute the shared path policy")
+        policy = WORKFLOW.parents[2] / "scripts/ci/verification_impact.py"
+        if "from tools.dev.change_paths import ci_scope" not in policy.read_text(encoding="utf8"):
+            raise AssertionError("verification plans must use the shared classifier")
         if "dorny/paths-filter" in workflow:
             raise AssertionError("CI cannot retain a competing path policy")
 

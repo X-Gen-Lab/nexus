@@ -365,8 +365,9 @@ def source_inputs(root, fixtures):
              Path(arch_compile.__file__).resolve(),
              Path(execution.__file__).resolve()}
     directories = {root / name for name in (
-        "arch", "core", "io", "os", "soc", "drivers", "boards", "components", "cmake",
-        "tools/configure", "tools/measurement", "tools/evidence", "dependencies")}
+        "arch", "core", "io", "os", "platform", "soc", "drivers", "boards", "components", "cmake",
+        "integrations", "tools/configure", "tools/nexus_tooling", "tools/measurement",
+        "tools/evidence", "dependencies")}
     projects = set()
     for fixture in fixtures:
         directories.add(Path(fixture["assembly"]).parent)

@@ -36,6 +36,92 @@ class RequiredAnalysisTests(unittest.TestCase):
         path.chmod(0o700)
         return str(path)
 
+    def test_schedule_preserves_distinct_contexts_and_every_member(self):
+        entries = [{"directory": str(self.root), "file": str(self.source),
+                    "arguments": ["cc", "-DVALUE=" + str(index // 2),
+                                  "-c", str(self.source), "-o", f"{index}.o"]}
+                   for index in range(12)]
+        (self.build / "compile_commands.json").write_text(json.dumps(entries))
+        self.assertEqual(quality_tools.run("tidy", self.root, self.build, self.tool(0),
+                                           self.report, parallel=2), 0)
+        schedule = self.report.with_suffix(".schedule.json")
+        self.assertTrue(schedule.is_file(), "No per-context execution schedule")
+        record = json.loads(schedule.read_text())
+        self.assertEqual(record["status"], "passed")
+        self.assertEqual(len(record["shards"]), 4)
+        self.assertEqual([row["compilation_indexes"] for row in record["contexts"]],
+                         [[i, i + 1] for i in range(0, 12, 2)])
+        self.assertCountEqual(record["completed"], range(6))
+        from scripts.ci import scheduling
+        for first in (False, 1, "0"):
+            with self.subTest(completed=first), self.assertRaises(ValueError):
+                scheduling.validate_schedule({**record, "completed": [first, 1, 2, 3, 4, 5]})
+
+    def test_failed_retry_cannot_leave_a_prior_passed_schedule(self):
+        self.assertEqual(quality_tools.run("tidy", self.root, self.build, self.tool(0),
+                                           self.report), 0)
+        self.assertEqual(quality_tools.run("tidy", self.root, self.build, self.tool(2),
+                                           self.report), 1)
+        record = json.loads(self.report.with_suffix(".schedule.json").read_text())
+        from scripts.ci import scheduling
+        with self.assertRaises(ValueError):
+            scheduling.validate_schedule(record)
+
+    def test_replaced_context_database_cannot_report_success(self):
+        tool = self.root / "unexpected-rewrite"
+        tool.write_text(
+            f"#!{sys.executable}\nimport pathlib,sys\n"
+            "if '--version' in sys.argv: sys.exit(0)\n"
+            "path = pathlib.Path(sys.argv[sys.argv.index('-p')+1])\n"
+            "(path/'compile_commands.json').write_text('[]')\n")
+        tool.chmod(0o700)
+        self.assertEqual(quality_tools.run("tidy", self.root, self.build, str(tool),
+                                           self.report), 1)
+        self.assertIn("context database", self.report.read_text())
+
+    def test_context_receipts_cannot_be_reassigned_even_with_an_equal_count(self):
+        extra = self.source.with_name("other.c")
+        extra.write_text("int other(void) { return 0; }\n")
+        self.database([self.source, extra])
+        self.assertEqual(quality_tools.run("tidy", self.root, self.build, self.tool(0),
+                                           self.report), 0)
+        from scripts.ci import scheduling
+        record = json.loads(self.report.with_suffix(".schedule.json").read_text())
+        left, right = record["results"]
+        left["receipt"], right["receipt"] = right["receipt"], left["receipt"]
+        with self.assertRaisesRegex(ValueError, "receipt"):
+            scheduling.validate_schedule(record)
+
+    def test_history_changes_execution_order_not_contexts_or_transcripts(self):
+        sources = [self.source.with_name(f"model{i}.c") for i in range(8)]
+        for source in sources:
+            source.write_text("int model(void) { return 0; }\n")
+        self.database(sources)
+        from scripts.ci import scheduling
+        from tools.evidence.identity import canonical_digest
+        costs = {canonical_digest(["$ROOT/components/" + p.name])[:20]: i + 1
+                 for i, p in enumerate(sources)}
+        calls = self.root / "order.txt"
+        program = self.root / "ordered"
+        program.write_text(
+            f"#!{sys.executable}\nimport pathlib,sys\n"
+            "if '--version' in sys.argv: sys.exit(0)\n"
+            f"with open({str(calls)!r}, 'a') as f: "
+            "f.write(pathlib.Path(sys.argv[1]).name+'\\n')\n")
+        program.chmod(0o700)
+        with patch.object(scheduling, "history", return_value=(costs, 1)):
+            self.assertEqual(quality_tools.run("tidy", self.root, self.build, str(program),
+                                               self.report), 0)
+        record = json.loads(self.report.with_suffix(".schedule.json").read_text())
+        order = scheduling.dispatch(record["shards"])
+        self.assertEqual(order[:4], [7, 6, 5, 4])
+        self.assertEqual([s["estimated_ms"] for s in record["shards"]], [9] * 4)
+        self.assertEqual(calls.read_text().splitlines(), [sources[i].name for i in order])
+        rows = [json.loads(line.removeprefix("Invocation: "))[1]
+                for line in self.report.read_text().splitlines() if line.startswith("Invocation: ")]
+        self.assertEqual(rows, list(map(str, sources)))
+        self.assertEqual(record["completed"], list(range(8)))
+
     def test_success_requires_nonempty_scope(self):
         self.assertEqual(quality_tools.run("tidy", self.root, self.build, self.tool(0), self.report), 0)
         self.assertIn("Exit code: 0", self.report.read_text())

@@ -14,7 +14,7 @@ def resolve(value, result):
 
 def header():
     return [
-        '#include "nexus/components/clock_domain.h"',
+        '#include "nexus/platform/clock_domain.h"',
         '/** \\brief Pure identity lookup; unused until Platform starts.',
         ' * Only the serialized lifecycle owner may close/reopen this domain.',
         ' * It certifies this selected SPI lifecycle, never System or TIM2. */',
@@ -34,7 +34,7 @@ def header():
 
 
 def state():
-    return ['#include "clock_domain_impl.h"',
+    return ['#include "nexus/platform/clock_domain_lifecycle.h"',
             'static nx_clock_domain_t s_nx_runtime_domain;',
             'static nx_clock_lease_t s_nx_runtime_lease;',
             'nx_clock_domain_t* nx_platform_runtime_domain(void) {',

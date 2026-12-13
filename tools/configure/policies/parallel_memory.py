@@ -1,5 +1,8 @@
 """Reviewed asynchronous banked-memory IP and NOR/NAND protocol admission."""
+from tools.configure.dependencies import policy_digest
 from tools.configure.providers.common import fail, integer
+
+POLICY_SHA256 = policy_digest()
 
 TIMING_FIELDS = frozenset(("address_setup", "address_hold", "data_setup",
                           "bus_turn"))

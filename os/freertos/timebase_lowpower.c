@@ -6,7 +6,7 @@
  * \date            2026-10-11
  * \copyright       Copyright (c) 2026 Nexus Team
  */
-#include "private/timebase_lowpower.h"
+#include "private/ports/timebase_lowpower.h"
 #include "FreeRTOS.h"
 #include "nexus/arch/arch.h"
 

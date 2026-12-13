@@ -1,6 +1,9 @@
 """Finite serial-NOR read profiles; no controller, pad or device default."""
 from collections.abc import Mapping
+from tools.configure.dependencies import policy_digest
 from tools.configure.providers.common import fail, integer
+
+POLICY_SHA256 = policy_digest()
 
 PARAMETERS = frozenset(("part", "prescaler", "cs_high_cycles",
                        "read_budget_us", "prepare_budget_us", "stop_budget_us"))

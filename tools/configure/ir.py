@@ -13,13 +13,13 @@ from tools.configure.usb_pma import PmaEp1Layout, PmaEp2Layout, PmaLayout
 from tools.configure.resource_graph import ResourceClaimIR, ResourcePlanIR
 from tools.configure.trigger_graph import TriggerPlanIR
 from tools.configure.dma_topology import DmaLaneIR, DmaMemoryBindingIR, DmaTopologyIR
-from tools.configure.providers.common import CAN_FIXED_POLL_MODES
+from tools.configure.providers.common import CAN_FIXED_POLL_MODES, context_provider
 from tools.configure.records import Record, freeze, thaw
 
 if TYPE_CHECKING:
     from tools.configure.board_hardware import BoardHardwareIR
-    from tools.configure.providers.hardware import ControllerBinding
-    from tools.configure.integration_package import ProviderContext
+    from tools.configure.hardware_bindings import ControllerBinding
+    from tools.configure.providers.descriptor import ProviderContext
 
 
 @dataclass(frozen=True)
@@ -2012,6 +2012,7 @@ class ConfigurationIR(Record):
     pwm_shared_owners: tuple[PwmSharedOwnerIR, ...] = ()
     runtime_power: RuntimePowerIR | None = None
     configuration_sha256: str = ""
+    image_sha256: str = ""
     schema_version: int = 1
     provider_context: "ProviderContext | None" = None
     hardware: "BoardHardwareIR | None" = None
@@ -2063,10 +2064,7 @@ class ConfigurationIR(Record):
     @property
     def selected_provider(self):
         """Emission must reuse the provider that resolved this assembly."""
-        from tools.configure.providers import for_selection
-        if self.provider_context is None:
-            raise ValueError("Resolved assembly requires its provider context")
-        return for_selection(self)
+        return context_provider(self)
 
     @property
     def required_io_domains(self):
@@ -2090,7 +2088,8 @@ class ConfigurationIR(Record):
                   if item.name not in {
                       "kernel", "memory_budget", "physical_part", "fact_references",
                       "pwm_shared_owners", "runtime_power", "clock_plan",
-                      "provider_context", "hardware", "external_memory"}}
+                      "provider_context", "hardware", "external_memory",
+                      "image_sha256"}}
         result.update(backend=self.backend, enum_abi=self.enum_abi,
                       irq=thaw(self.irq), cpu=self.cpu, part=self.part,
                       package=self.package, flash=self.flash, memory=self.memory,

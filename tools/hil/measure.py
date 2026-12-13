@@ -16,24 +16,12 @@ from tools.evidence.common import (
     verify_file_identity,
 )
 from tools.evidence.identity import canonical_digest, resolved_identity
-from tools.hil.admit import admit, require, validate_console, validate_fixture
-from tools.hil import power
+from tools.hil import power, workloads
+from tools.hil.metrics import LEGACY_METRICS, METRICS
+from tools.hil.records import check_freshness, identity_paths, require
+from tools.hil.station import admit, validate_console, validate_fixture
 
 
-# These describe observations, not firmware configuration or Board capabilities.
-METRICS = {
-    "cycles": ("cycles", ("dwt_snapshot",), True),
-    "irq_latency": ("us", ("logic_analyzer", "hardware_timer"), False),
-    "service_interval": ("us", ("monotonic_timestamp",), False),
-    "stack_used_peak": (
-        "bytes", ("freertos_high_water", "stack_watermark"), True),
-    "throughput": ("bytes_per_s", ("wire_byte_counter",), False),
-    "loss": ("count", ("receiver_event_counter",), True),
-    "duration": ("s", ("monotonic_timestamp",), False),
-}
-LEGACY_METRICS = tuple(METRICS)
-METRICS.update({name: (unit, (power.METHOD,), False)
-                for name, (unit, _) in power.METRICS.items()})
 MAX_TRACES = len(METRICS)
 MAX_SAMPLES = 100000
 MAX_OBSERVATION = 2 ** 64 - 1
@@ -70,26 +58,6 @@ def measurement_plan(fixture: dict, resolved: dict, *, include_power=False) -> d
             "retain raw traces; qualify only the recorded measurements",
         ],
     }
-
-
-def _freshness(raw: dict, maximum_age_s: int, now: datetime) -> None:
-    require(type(maximum_age_s) is int and maximum_age_s > 0,
-            "positive measurement freshness limit required")
-    require(now.tzinfo is not None, "measurement current time needs UTC offset")
-    try:
-        require(isinstance(raw["started_utc"], str) and
-                isinstance(raw["finished_utc"], str),
-                "measurement timestamp strings required")
-        started = datetime.fromisoformat(
-            raw["started_utc"].replace("Z", "+00:00"))
-        finished = datetime.fromisoformat(
-            raw["finished_utc"].replace("Z", "+00:00"))
-    except (ValueError, TypeError) as error:
-        raise EvidenceError("invalid measurement timestamps") from error
-    require(started.tzinfo is not None and finished.tzinfo is not None and
-            started <= finished <= now and
-            (now - started).total_seconds() <= maximum_age_s,
-            "measurement report stale or future-dated")
 
 
 def _positive_number(value, label: str) -> None:
@@ -225,8 +193,7 @@ def _context(identity: dict, admission_digest: str, budgets: dict,
             context["kind"] == "hil_acquisition_context" and
             context["admission_sha256"] == admission_digest,
             "acquisition context is not bound to admission")
-    from tools.hil.workloads import admitted_workload
-    admitted_workload(context["workload"], admission)
+    workloads.admitted_workload(context["workload"], admission)
     require(type(context["cpu_clock_hz"]) is int and
             0 < context["cpu_clock_hz"] <= 2 ** 32 - 1,
             "positive declared CPU clock rate required")
@@ -383,7 +350,7 @@ def validate_measurements(raw: dict, admission: dict, *,
     rebuilt = admit(*paths)
     require(all(admission.get(key) == value for key, value in rebuilt.items()),
             "measurement admission is stale or inconsistent")
-    _freshness(raw, maximum_age_s, now or datetime.now(timezone.utc))
+    check_freshness(raw, maximum_age_s, now or datetime.now(timezone.utc))
     for key in ("station_id", "board", "part", "chip_uid"):
         require(raw[key] == admission[key],
                 "measurement hardware identity mismatch")
@@ -523,22 +490,6 @@ def compare_measurements(baseline_raw: dict, baseline_admission: dict,
     }
 
 
-def _identity_paths(value) -> set[Path]:
-    """Protect retained evidence and tool inputs, including nested paths."""
-    paths = set()
-    if isinstance(value, dict):
-        if {"path", "sha256", "size"}.issubset(value):
-            require(isinstance(value["path"], str),
-                    "identity path must be a string")
-            paths.add(Path(value["path"]).resolve())
-        for child in value.values():
-            paths.update(_identity_paths(child))
-    elif isinstance(value, list):
-        for child in value:
-            paths.update(_identity_paths(child))
-    return paths
-
-
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -586,26 +537,26 @@ def main(argv=None) -> int:
         else:
             raw = load_json(args.raw_evidence)
             admission = load_json(args.admission)
-            protected = _identity_paths(raw) | _identity_paths(admission)
+            protected = identity_paths(raw) | identity_paths(admission)
             if args.report.resolve() in protected:
                 parser.exit(1, "measurement report would overwrite inputs\n")
             # Inspect declared nested paths before hash verification. A failed
             # identity must not allow a failure report to replace raw evidence.
             if "context" in raw:
-                protected.update(_identity_paths(load_json(
+                protected.update(identity_paths(load_json(
                     raw["context"]["path"])))
                 if args.report.resolve() in protected:
                     parser.exit(
                         1, "measurement report would overwrite inputs\n")
             for key in ("station", "fixture", "resources"):
                 if key in admission:
-                    protected.update(_identity_paths(load_json(
+                    protected.update(identity_paths(load_json(
                         admission[key]["path"])))
                     if args.report.resolve() in protected:
                         parser.exit(
                             1, "measurement report would overwrite inputs\n")
             for identity in raw.get("traces", []):
-                protected.update(_identity_paths(load_json(identity["path"])))
+                protected.update(identity_paths(load_json(identity["path"])))
                 if args.report.resolve() in protected:
                     parser.exit(1, "measurement report would overwrite inputs\n")
             if args.report.resolve() in protected:

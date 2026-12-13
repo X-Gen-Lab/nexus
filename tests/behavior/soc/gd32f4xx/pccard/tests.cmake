@@ -9,7 +9,7 @@ nexus_google_test(gd32f4xx_pccard_test
         "${gd_exmc_spl}/Source/gd32f4xx_gpio.c"
         "${gd_exmc_spl}/Source/gd32f4xx_rcu.c"
         "${gd_exmc_spl}/Source/gd32f4xx_exmc.c"
-    LIBRARIES Nexus::IOBlock Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOBlock Nexus::Arch
     INCLUDES "${gd_exmc_soc}/drivers/pccard" "${gd_exmc_soc}/private"
         "${NEXUS_SOURCE_DIR}/io/private"
 )

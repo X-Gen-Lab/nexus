@@ -33,6 +33,13 @@ foreach(timer IN LISTS advanced_timers)
     endif()
 endforeach()
 nexus_controller_names(capture_timers timer_capture)
+if(capture_timers OR advanced_timers)
+    target_link_libraries(nexus_soc_stm32f4 PRIVATE nexus_ip_timer_headers)
+    target_link_libraries(
+        nexus_stm32f4_startup_usage
+        INTERFACE nexus_ip_timer_headers
+    )
+endif()
 foreach(timer IN LISTS capture_timers)
     nexus_stm32f4_gpio(nexus_soc_stm32f4)
     if(timer STREQUAL "TIM4")
@@ -62,6 +69,7 @@ foreach(kind pwm_group timer_pulse timer_sequence)
                 "${CMAKE_CURRENT_LIST_DIR}/../ip/av/av.c"
         )
         if(NOT kind STREQUAL "pwm_group")
+            target_link_libraries(nexus_soc_stm32f4 PRIVATE Nexus::CoreRequest)
             string(TOUPPER "${kind}" waveform_definition)
             target_compile_definitions(
                 nexus_soc_stm32f4

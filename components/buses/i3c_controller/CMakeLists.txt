@@ -7,7 +7,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_i3c_controller
-    PUBLIC Nexus::Core
+    PUBLIC Nexus::CoreRequest
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::I3CController ALIAS nexus_i3c_controller)

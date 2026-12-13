@@ -1,4 +1,5 @@
 """Source provenance, approved transport and recursive scope stay distinct."""
+import ast
 from dataclasses import FrozenInstanceError, replace
 import hashlib
 import json
@@ -7,12 +8,45 @@ import unittest
 from unittest.mock import patch
 
 from tools.maintenance import source_catalogue as catalogue
+from tools.maintenance.source_selection import runtime_selection
 from tools.maintenance import component_lock
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
 class SourceCatalogueTests(unittest.TestCase):
+    def test_catalogue_does_not_depend_on_configuration_or_preparation(self):
+        # Include local imports. Native selection once closed a cycle through
+        # the descriptor that resolves catalogue identifiers to approved paths.
+        tree = ast.parse(Path(catalogue.__file__).read_text(encoding="utf-8"))
+        imports = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imports.extend(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                self.assertEqual(node.level, 0, "Catalogue must also load standalone")
+                imports.append(node.module or "")
+        self.assertFalse([name for name in imports if name.split(".")[0] == "tools"])
+
+    def test_lock_members_receive_full_sdk_proof_from_the_cli(self):
+        # No default verifier may silently skip package admission.
+        for name in ("cmsis_device", "coremqtt", "lwip", "mbedtls", "mcuboot",
+                     "st_usb", "threadx", "stm32f1_hal", "stm32f4_hal"):
+            with self.subTest(name=name):
+                path = ROOT / "tools/maintenance" / (name + "_lock.py")
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+                main = next(node for node in tree.body
+                            if isinstance(node, ast.FunctionDef) and node.name == "main")
+                required = {arg.arg for arg, default in zip(
+                    main.args.kwonlyargs, main.args.kw_defaults) if default is None}
+                self.assertIn("verify_sdk", required)
+
+    def test_sdk_verifier_tracks_source_selection_without_adding_it_to_board_inputs(self):
+        from tools.configure.dependencies import source_names
+        selector = "tools/maintenance/source_selection.py"
+        self.assertIn(selector, source_names("platform", "stm32f4", sdk=True))
+        self.assertNotIn(selector, source_names("platform", "stm32f4"))
+
     def test_profile_association_does_not_change_a_supplier_lock_contract(self):
         for identifier in ("mcuboot", "mbedtls", "lwip"):
             with self.subTest(identifier=identifier):
@@ -28,7 +62,7 @@ class SourceCatalogueTests(unittest.TestCase):
         entries = tuple(changed if item == original else item
                         for item in catalogue.ALL_SOURCE_DEPENDENCIES)
         with patch.object(catalogue, "ALL_SOURCE_DEPENDENCIES", entries):
-            selected = catalogue.runtime_selection(
+            selected = runtime_selection(
                 "native", backend="native", components=("rtt",),
                 test_support=True)
         self.assertTrue({"segger_rtt", "cmsis_dsp"}.issubset(
@@ -152,7 +186,7 @@ class SourceCatalogueTests(unittest.TestCase):
                          "https://github.com/X-Gen-Lab/lwip.git")
         self.assertEqual(item.notice, "COPYING")
         self.assertEqual(item.source_lock, "dependencies/lwip.lock.json")
-        dependencies = catalogue.runtime_selection(
+        dependencies = runtime_selection(
             "stm32f1", backend="baremetal", components=("network-ipv4",), root=ROOT)
         self.assertIn(item, dependencies)
         modules = catalogue.declared_modules((ROOT / ".gitmodules").read_bytes())

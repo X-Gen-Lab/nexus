@@ -97,6 +97,7 @@ foreach(
         PROPERTIES TIMEOUT 30 LABELS "host;integration;stm32f4;model"
     )
 endforeach()
+target_link_libraries(contract_stm32_system_model PRIVATE Nexus::CoreFault)
 target_compile_options(
     contract_stm32_system_model
     PRIVATE "-include${CMAKE_CURRENT_SOURCE_DIR}/model_poll.h"

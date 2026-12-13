@@ -7,8 +7,8 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/arch/arch.h"
-#include "nexus/components/clock_domain_owner.h"
 #include "nexus/io/watchdog.h"
+#include "nexus/platform/clock_domain_owner.h"
 #include "nexus_bindings.h"
 #include "system/platform.h"
 #include "system/standby.h"

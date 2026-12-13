@@ -398,14 +398,14 @@ __nx_msp_start = _estack - _Min_Stack_Size;
 __nx_msp_end = _estack;
 __nx_primary_region_start = ORIGIN(RAM);
 __nx_primary_region_end = ORIGIN(RAM) + LENGTH(RAM);
-__nx_resolved_sha256_0 = 0x{result.configuration_sha256[0:8]};
-__nx_resolved_sha256_1 = 0x{result.configuration_sha256[8:16]};
-__nx_resolved_sha256_2 = 0x{result.configuration_sha256[16:24]};
-__nx_resolved_sha256_3 = 0x{result.configuration_sha256[24:32]};
-__nx_resolved_sha256_4 = 0x{result.configuration_sha256[32:40]};
-__nx_resolved_sha256_5 = 0x{result.configuration_sha256[40:48]};
-__nx_resolved_sha256_6 = 0x{result.configuration_sha256[48:56]};
-__nx_resolved_sha256_7 = 0x{result.configuration_sha256[56:64]};
+__nx_resolved_sha256_0 = 0x{result.image_sha256[0:8]};
+__nx_resolved_sha256_1 = 0x{result.image_sha256[8:16]};
+__nx_resolved_sha256_2 = 0x{result.image_sha256[16:24]};
+__nx_resolved_sha256_3 = 0x{result.image_sha256[24:32]};
+__nx_resolved_sha256_4 = 0x{result.image_sha256[32:40]};
+__nx_resolved_sha256_5 = 0x{result.image_sha256[40:48]};
+__nx_resolved_sha256_6 = 0x{result.image_sha256[48:56]};
+__nx_resolved_sha256_7 = 0x{result.image_sha256[56:64]};
 SECTIONS {{
     .isr_vector : {{ KEEP(*(.isr_vector)) KEEP(*(.vectors)) }} > FLASH :flash
 {vector_assertions}    .text : {{ *(.text*) *(.rodata*) KEEP(*(.init)) KEEP(*(.fini)) }} > FLASH :flash

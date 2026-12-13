@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 34ea4a28f6dcb71a7f6efce3dd57747a60fe4b93fa92fa35ec4098e9b7908b67\n"
+"X-Nexus-Source-SHA256: a719642997c8fa6fe83964a271737a8987913b593f617db00865983601fe672d\n"
 
 #: ../../../../../../docs/reference/contracts/platform/clock-domain.md:9
 msgid "显式时钟借用与睡眠边界"
@@ -32,24 +32,13 @@ msgstr ""
 "architecture](../../../explanation/platform-architecture.md). Borrow "
 "termination in that diagram is not a clock-domain conversion receipt."
 
-#: ../../../../../../docs/reference/contracts/platform/clock-domain.md:18
-msgid ""
-"普通消费者通过 `clock_domain.h` 使用 opaque `nx_clock_domain_t`。可信静态装配 owner 通过公开的 "
-"`clock_domain_owner.h` 提供实际存储并构造，不需要私有 include 路径；结构字段不是应用控制接口，冷态生命周期和内部 "
-"span 协议仍为私有。 消费者提供自然对齐、零初始化的 `nx_clock_lease_t`。接纳成功后，token 的对象 身份和存储被借用，字段由"
-" provider 管理；复制字段不能释放原对象。每个 domain 的显式 capacity 为别名和 retained identity "
-"扫描给出上限，不承诺与容量无关的常数时间。"
-msgstr ""
-"Ordinary consumers use opaque `nx_clock_domain_t` through `clock_domain.h`. "
-"A trusted static assembly owner supplies the actual storage and constructs "
-"it through public `clock_domain_owner.h`, without a private include path; "
-"structure fields are not an application control interface, and the cold "
-"lifecycle and internal span protocol remain private. The consumer supplies a"
-" naturally aligned, zero-initialized `nx_clock_lease_t`. Successful "
-"admission borrows the token's object identity and storage; the provider "
-"manages its fields, and copying fields cannot release the original object. "
-"Each domain's explicit capacity bounds alias and retained-identity scans; no"
-" capacity-independent constant time is promised."
+#: ../../../../docs/reference/contracts/platform/clock-domain.md:18
+msgid "从 `0.3.0` 迁移时保留 `Nexus::ClockDomain`。普通消费者通过 `nexus/platform/clock_domain.h` 使用 opaque `nx_clock_domain_t`。可信静态装配 owner 通过 `nexus/platform/clock_domain_owner.h` 提供存储并构造。只有受信的电源适配和冷态协调目标可以分别引入屏障检查和冷态生命周期私有头。应用不得直接修改结构字段。"
+msgstr "Keep `Nexus::ClockDomain` when migrating from `0.3.0`. Ordinary consumers use the opaque `nx_clock_domain_t` through `nexus/platform/clock_domain.h`. The trusted static assembly owner provides storage and constructs the domain using `nexus/platform/clock_domain_owner.h`. Only trusted power adapters and cold coordinators may include the private headers for barrier checks and cold lifecycle operations, respectively. Applications must not modify structure fields directly."
+
+#: ../../../../docs/reference/contracts/platform/clock-domain.md:20
+msgid "消费者提供自然对齐、零初始化的 `nx_clock_lease_t`。接纳成功后，token 的对象 身份和存储被借用，字段由 provider 管理；复制字段不能释放原对象。每个 domain 的显式 capacity 为别名和 retained identity 扫描给出上限，不承诺与容量无关的常数时间。"
+msgstr "The consumer supplies a naturally aligned, zero-initialized `nx_clock_lease_t`. Successful admission borrows the token's object identity and storage. The provider manages its fields. Copying the fields cannot release the original object. Each domain's explicit capacity bounds scans for aliases and retained identities. There is no guarantee of constant time independent of capacity."
 
 #: ../../../../../../docs/reference/contracts/platform/clock-domain.md:25
 msgid ""

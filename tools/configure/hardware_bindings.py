@@ -16,7 +16,31 @@ from types import MappingProxyType
 from tools.configure.generation.calls import Symbol
 from tools.configure.providers.common import (
     fail, integer, irq_resource_bindings, mode_traits, vendor_device_catalog)
-from tools.configure.providers.hardware import ControllerBinding, fixed_dma_bindings
+
+
+@dataclass(frozen=True)
+class ControllerBinding:
+    """Configuration-only register-bank, vector and ordered DMA contract."""
+
+    controller: str
+    kind: str
+    apb: int
+    irqs: tuple
+    dma_modes: tuple
+
+    def dma(self, mode):
+        """Return an exact reviewed tuple, never the nearest supported mode."""
+        return next((paths for name, paths in self.dma_modes if name == mode),
+                    None)
+
+
+def fixed_dma_bindings(ports):
+    """Project local records without loading a partially initialized family."""
+    return MappingProxyType({
+        (port.controller, mode): tuple(
+            f"DMA{dma}:stream{stream}:channel{channel}"
+            for dma, stream, channel in paths)
+        for port in ports for mode, paths in port.dma_modes})
 
 
 @dataclass(frozen=True)

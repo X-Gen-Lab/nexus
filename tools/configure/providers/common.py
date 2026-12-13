@@ -28,6 +28,19 @@ def fail(message, **details):
     raise ConfigurationError(message, **details)
 
 
+def context_provider(selection):
+    """Use the provider sealed into the assembly or its controller."""
+    context = getattr(selection, "provider_context", None)
+    if context is None:
+        fail("Resolved assembly requires its provider context")
+    family = getattr(selection, "soc_family", None)
+    if family is None:
+        family = selection.provider
+    if context.descriptor.family != family:
+        fail("Selected provider context differs from its resolved family")
+    return context.provider
+
+
 def fixed_dma_channel(value):
     """Decode a canonical wired DMA channel with no request selector."""
     match = re.fullmatch(r"dma:(DMA(?:0|[1-9][0-9]*)):channel(0|[1-9][0-9]*)", value)

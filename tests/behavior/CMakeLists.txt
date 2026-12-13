@@ -15,6 +15,7 @@ foreach(
     nexus_behavior_domain
     core
     arch
+    platform
     components
     io
     os

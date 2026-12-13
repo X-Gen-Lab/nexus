@@ -1,0 +1,52 @@
+name: Native compiler cache
+description: Reuse only strict compiler objects within a single source-repository PR
+
+inputs:
+  preset:
+    description: Native contract preset
+    required: true
+
+outputs:
+  enabled:
+    description: Value of NEXUS_COMPILER_CACHE for this configure
+    value: ${{ steps.prepare.outputs.key && 'ON' || 'OFF' }}
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare the locked compiler cache for same-repository PRs
+      if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+      id: prepare
+      shell: bash
+      env:
+        PRESET: ${{ inputs.preset }}
+      run: |
+        .venv/bin/python tools/dev/dependencies.py ccache-prepare \
+          --install-dir "$RUNNER_TEMP/nexus-ccache" \
+          --cache "$RUNNER_TEMP/nexus-ccache-archives"
+        key=$(.venv/bin/python scripts/ci/native_cache.py key --preset "$PRESET")
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+        echo "$RUNNER_TEMP/nexus-ccache" >> "$GITHUB_PATH"
+        # Re-preprocess even newly shadowed headers. Ignore restored settings
+        # and inode metadata from the previous runner.
+        {
+          echo "CCACHE_CONFIGPATH=/dev/null"
+          echo "CCACHE_NODIRECT=1"
+          echo "CCACHE_NOINODECACHE=1"
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/build/compiler-cache"
+          echo "CCACHE_STATSLOG=$GITHUB_WORKSPACE/build/$PRESET/ccache/calls.log"
+        } >> "$GITHUB_ENV"
+    - name: Restore compiler objects within the same PR and compiler policy
+      if: steps.prepare.outputs.key != ''
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: build/compiler-cache
+        key: nexus-objects-pr-${{ github.event.pull_request.number }}-${{ steps.prepare.outputs.key }}-${{ github.sha }}
+        restore-keys: nexus-objects-pr-${{ github.event.pull_request.number }}-${{ steps.prepare.outputs.key }}-
+    - name: Record the initial compiler cache state
+      if: steps.prepare.outputs.key != ''
+      shell: bash
+      env:
+        PRESET: ${{ inputs.preset }}
+      run: |
+        ccache --print-stats --format=json > "build/$PRESET/ccache/before.json"

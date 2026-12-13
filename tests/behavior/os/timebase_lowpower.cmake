@@ -2,7 +2,7 @@
 nexus_google_test(nexus_timebase_lowpower_test
     SOURCES "${nexus_google_root}/os/timebase_lowpower_test.cpp" ../../os/freertos/timebase_lowpower.c
     LIBRARIES Nexus::Core
-    INCLUDES "${nexus_google_root}/os/lowpower_profile" ../../os/freertos/private
+    INCLUDES "${nexus_google_root}/os/lowpower_profile" ../../os/freertos/private/ports
         ../../os/freertos/include ../../arch/include
 )
 target_include_directories(
@@ -25,7 +25,7 @@ foreach(timebase_family stm32f4)
         LIBRARIES Nexus::Core
         INCLUDES "${nexus_google_root}/os/timebase_soc_profile"
             "${NEXUS_SOC_SOURCE_${timebase_family}}"
-            "${NEXUS_SOURCE_DIR}/os/freertos/private"
+            "${NEXUS_SOURCE_DIR}/os/freertos/private/ports"
             "${NEXUS_SOURCE_DIR}/os/freertos/include"
             "${NEXUS_SOURCE_DIR}/arch/include"
     )
@@ -64,7 +64,7 @@ foreach(timebase_family stm32f4)
         INCLUDES "${nexus_google_root}/os/timebase_soc_profile"
             "${NEXUS_SOC_SOURCE_${timebase_family}}"
             "${NEXUS_SOC_SOURCE_${timebase_family}}"
-            "${NEXUS_SOURCE_DIR}/os/freertos/private"
+            "${NEXUS_SOURCE_DIR}/os/freertos/private/ports"
             "${NEXUS_SOURCE_DIR}/os/freertos/include"
             "${NEXUS_SOURCE_DIR}/arch/include"
     )

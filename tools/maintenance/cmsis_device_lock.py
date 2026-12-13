@@ -254,14 +254,7 @@ def verify(source, lock_path, *, packaged_commit=None):
             else "git_checkout", "software_qualified": False}
 
 
-def verify_sdk(root):
-    """Delegate installed payload proof to the complete SDK verifier."""
-    sys.path.insert(0, str(ROOT / "cmake/package"))
-    import package_source_sdk
-    return package_source_sdk.verify(root)
-
-
-def main(argv=None):
+def main(argv=None, *, verify_sdk):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--lock", required=True, type=Path)
@@ -302,4 +295,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from tools.configure.sdk import verify_sdk_package
+    raise SystemExit(main(verify_sdk=verify_sdk_package))

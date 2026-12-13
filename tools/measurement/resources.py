@@ -8,11 +8,12 @@ from pathlib import Path
 import struct
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.evidence.common import (EvidenceError, atomic_json, fields,
     file_identity, identifier, load_json, regular_file)
-from tools.evidence.identity import resolved_identity, resolved_input_files
+from tools.evidence.identity import resolved_identity, resolved_input_files, verify_input_root
 from tools.measurement.elf import (Elf32, image_window, interval_bytes,
                                    intervals_union)
 from tools.configure.memory import (resource_budget_projection,
@@ -55,7 +56,9 @@ def validate_elf_configuration(elf: Elf32, resolved: dict) -> None:
     """Require the actual linked configuration symbols, not matching filenames."""
     actual = "".join(f"{elf.symbol(f'__nx_resolved_sha256_{index}'):08x}"
                      for index in range(8))
-    if actual != resolved["configuration_sha256"]:
+    expected = (resolved["image_sha256"] if resolved.get("schema_version") == 2
+                else resolved["configuration_sha256"])
+    if actual != expected:
         raise EvidenceError("ELF does not bind this resolved configuration")
 
 
@@ -297,7 +300,7 @@ def main(argv=None, *, read_inputs=configuration_inputs) -> int:
                         help="allow replay of the assembly-selected declarative ARM reference package")
     parser.add_argument("--float-abi", choices=("hard", "soft"),
                         help="assert ELF calling convention against CPU; softfp uses soft")
-    parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--source", type=Path, help="require the selected source tree")
     args = parser.parse_args(argv)
     protected = {args.elf.resolve(), args.resolved.resolve(), args.budget.resolve()}
     try:
@@ -310,6 +313,8 @@ def main(argv=None, *, read_inputs=configuration_inputs) -> int:
         report = measure(args.elf, args.resolved, args.budget,
                          float_abi=args.float_abi, require_cpu=args.require_cpu,
                          allow_reference=args.allow_reference, read_inputs=read_inputs)
+        if args.source is not None:
+            verify_input_root(report["configuration_inputs"], args.source)
     except (EvidenceError, OSError, KeyError, TypeError) as error:
         report = {"schema_version": 1, "kind": "elf_resource_budget",
                   "status": "failed", "failure": str(error)}

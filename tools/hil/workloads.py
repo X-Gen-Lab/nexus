@@ -17,8 +17,7 @@ from tools.evidence.common import (
     verify_file_identity,
 )
 from tools.evidence.identity import resolved_identity
-from tools.hil.admit import require
-from tools.hil.measure import _identity_paths
+from tools.hil.records import identity_paths, require
 from tools.hil.prepare import preparation_plan
 from tools.configure.providers.common import ConfigurationError, mode_traits
 from tools.hil import threadx
@@ -546,7 +545,7 @@ def main(argv=None):
         workload = (load_json(args.workload)
                     if args.workload is not None else None)
         if (workload is not None and
-                args.report.resolve() in _identity_paths(workload)):
+                args.report.resolve() in identity_paths(workload)):
             parser.exit(1, "workload report cannot overwrite instruments\n")
         report = workload_plan(load_json(args.fixture), resolved, workload)
         report.update(fixture=file_identity(args.fixture), resolved=identity)

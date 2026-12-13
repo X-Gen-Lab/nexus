@@ -85,7 +85,7 @@ def write_inputs(directory: Path, variant: dict) -> Path:
 
 def source_inputs(root: Path) -> list[dict]:
     paths = set()
-    for layer in ('core', 'arch', 'io', 'os', 'components'):
+    for layer in ('core', 'arch', 'io', 'os', 'components', 'platform', 'drivers'):
         paths.update(path for path in (root / layer).rglob('*')
                      if path.is_file() and (path.suffix in {'.c', '.h', '.cmake'}
                                             or path.name == 'CMakeLists.txt'))
@@ -98,6 +98,8 @@ def source_inputs(root: Path) -> list[dict]:
         'tools/configure/ir.py', 'tools/configure/kernel.py',
         'tools/configure/providers/common.py',
         'cmake/platform/Runtime.cmake', 'cmake/platform/Options.cmake',
+        'cmake/platform/BuildProfile.cmake', 'tools/measurement/build_profile.py',
+        'tools/evidence/common.py', 'dependencies/toolchains.lock.json',
         'cmake/platform/SDK.cmake', 'cmake/toolchains/arm-gcc.cmake',
         'os/freertos/prepare_m7_integer.py',
         'os/freertos/mpu/prepare_port.py',
@@ -410,7 +412,16 @@ def check_probes(variant: dict, text: str) -> None:
             raise ValueError('Missing actual MVE floating probe instruction')
 
 
-def compiled_objects(root: Path, build: Path, variant: dict) -> list[dict]:
+def compiled_objects(root: Path, build: Path, variant: dict, *,
+                     request_api: str = 'request') -> list[dict]:
+    """Audit built objects, including the request API selected by the consumer."""
+    request_units = {
+        'none': set(),
+        'request': {'core/src/request.c'},
+        'observer': {'core/src/request.c', 'core/src/request_observer.c'},
+    }
+    if request_api not in request_units:
+        raise ValueError('Unknown Runtime request API')
     entries = json.loads((build / 'compile_commands.json').read_text())
     result = []
     for entry in entries:
@@ -434,7 +445,7 @@ def compiled_objects(root: Path, build: Path, variant: dict) -> list[dict]:
             raise ValueError('Actual object has competing or duplicate CPU ABI options')
         result.append({'source': compiler_gate.digest(Path(entry['file'])),
                        'object': compiler_gate.digest(obj), 'argv': argv})
-    required = {'core/src/request.c', 'core/src/time.c',
+    required = {'core/src/time.c',
                 'arch/arm/cortex_m/nx_arch_cortex_m.c',
                 'arch/arm/cortex_m/nx_arch_cache.c',
                 'arch/arm/cortex_m/nx_arch_cache_control.c',
@@ -442,13 +453,17 @@ def compiled_objects(root: Path, build: Path, variant: dict) -> list[dict]:
                 'arch/arm/cortex_m/nx_arch_security.c',
                 'arch/arm/cortex_m/nx_arch_nonsecure.c',
                 'arch/arm/cortex_m/nx_arch_sleep.c', 'os/wait.c'}
+    if variant['backend'] == 'freertos':
+        required.add('core/src/fault.c')
+    required.update(request_units[request_api])
     sources = set()
     generated_port = build / 'nexus-runtime/os/freertos/m7-integer-port/port.c'
     for item in result:
         source = Path(item['source']['path']).resolve()
         if source.is_relative_to(root.resolve()):
             relative = source.relative_to(root.resolve())
-            if relative.parts[0] in {'soc', 'drivers', 'boards'}:
+            if relative.parts[0] in {'soc', 'drivers', 'boards', 'platform',
+                                     'integrations'}:
                 raise ValueError('CPU-only Runtime graph contains platform source: '
                                  + relative.as_posix())
             sources.add(relative.as_posix())
@@ -460,7 +475,12 @@ def compiled_objects(root: Path, build: Path, variant: dict) -> list[dict]:
         else:
             raise ValueError('Actual Runtime graph contains an unexpected external source')
     if not required <= sources:
-        raise ValueError('Production Runtime source closure is incomplete')
+        missing = ', '.join(sorted(required - sources))
+        raise ValueError('Production Runtime source closure is incomplete: ' + missing)
+    unselected = sources.intersection(request_units['observer']) - required
+    if unselected:
+        raise ValueError('Runtime compiled unselected request sources: ' +
+                         ', '.join(sorted(unselected)))
     return result
 
 

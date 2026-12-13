@@ -1,30 +1,8 @@
-"""Immutable hardware binding mechanisms with explicit SoC-owned records.
+"""Explicit family queries and constructors for reviewed hardware bindings."""
 
-JSON SoC facts remain independent assertions, and C SDK/register assertions
-remain in providers. This module removes repeated internal generator mappings;
-it does not infer silicon capabilities or authorize additional Board routes.
-"""
-from dataclasses import dataclass
-from types import MappingProxyType
-
+from tools.configure.hardware_bindings import ControllerBinding, fixed_dma_bindings
 from tools.configure.providers import maintained as maintained_provider
 from tools.configure.providers.common import fail
-
-
-@dataclass(frozen=True)
-class ControllerBinding:
-    """Configuration-only register-bank, vector and ordered DMA contract."""
-
-    controller: str
-    kind: str
-    apb: int
-    irqs: tuple
-    dma_modes: tuple
-
-    def dma(self, mode):
-        """Return an exact reviewed tuple, never the nearest supported mode."""
-        return next((paths for name, paths in self.dma_modes if name == mode),
-                    None)
 
 
 def uart_binding(name, apb, irq, tx, rx=None):
@@ -63,15 +41,6 @@ def bindings(family):
 def fixed_dma(family):
     """Project normalized resources for independent SoC route validation."""
     return fixed_dma_bindings(bindings(family))
-
-
-def fixed_dma_bindings(ports):
-    """Project local records without loading a partially initialized family."""
-    return MappingProxyType({
-        (port.controller, mode): tuple(
-            f"DMA{dma}:stream{stream}:channel{channel}"
-            for dma, stream, channel in paths)
-        for port in ports for mode, paths in port.dma_modes})
 
 
 def dma_irq(family, dma, stream):

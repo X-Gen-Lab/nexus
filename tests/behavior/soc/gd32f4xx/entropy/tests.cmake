@@ -7,7 +7,7 @@ nexus_google_test(
         "${gd4_soc}/drivers/entropy/ack.c"
         "${gd4_spl}/Source/gd32f4xx_trng.c"
         "${gd4_spl}/Source/gd32f4xx_rcu.c"
-    LIBRARIES Nexus::IOEntropy Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOEntropy Nexus::Arch
     INCLUDES
         "${gd4_soc}/include"
         "${gd4_soc}/private"

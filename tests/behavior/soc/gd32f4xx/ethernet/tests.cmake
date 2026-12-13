@@ -1,6 +1,5 @@
 # Exact F470 MAC cold code, common descriptor engine and real PHY component.
 set(nexus_behavior_domain "soc;gd32f4xx;ethernet")
-set(gd_dwmac "${NEXUS_SOURCE_DIR}/io/private/dwmac")
 foreach(
     gd_eth_target
     IN
@@ -14,11 +13,9 @@ foreach(
         SOURCES
             "${CMAKE_CURRENT_LIST_DIR}/ethernet_test.cpp"
             "${gd4_soc}/drivers/ethernet/raw.c"
-            "${gd_dwmac}/eth_mac.c"
         INCLUDES
-            "${gd4_soc}" "${gd4_soc}/private" "${gd_dwmac}"
-            "${NEXUS_SOURCE_DIR}/io/private"
-        LIBRARIES Nexus::DP83848 Nexus::IO Nexus::Arch
+            "${gd4_soc}" "${gd4_soc}/private"
+        LIBRARIES nexus_ip_dwmac Nexus::DP83848 Nexus::IO Nexus::Arch
     )
     nexus_use_cmsis_core(${gd_eth_target})
     target_include_directories(
@@ -58,11 +55,9 @@ nexus_google_test(
     SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/timestamp_test.cpp"
         "${gd4_soc}/drivers/ethernet/raw.c"
-        "${gd_dwmac}/eth_frames_mac.c"
     INCLUDES
-        "${gd4_soc}" "${gd4_soc}/private" "${gd_dwmac}"
-        "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::IO Nexus::Arch
+        "${gd4_soc}" "${gd4_soc}/private"
+    LIBRARIES nexus_ip_dwmac_frames Nexus::IO Nexus::Arch
 )
 nexus_use_cmsis_core(gd32f470_eth_ptp_test)
 target_include_directories(

@@ -6,7 +6,9 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from tools.configure import configure
 from tools.configure.data_provider import DataProvider
@@ -25,6 +27,27 @@ CONFIGURATIONS = {
 
 
 class FamilyLoadingTests(unittest.TestCase):
+    def test_native_metadata_does_not_import_the_provider_loader(self):
+        code = ("import sys; import tests.support.native.descriptor; "
+                "assert 'tools.configure.providers.descriptor' not in sys.modules")
+        result = subprocess.run([sys.executable, "-B", "-c", code],
+                                cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_native_descriptor_checks_the_explicit_factory_result(self):
+        family = descriptor.maintained("native", test_support=True)
+        fixture = SimpleNamespace(describe=lambda factory: factory(**dataclasses.asdict(family)))
+        with patch.object(descriptor, "import_module", return_value=fixture):
+            self.assertEqual(descriptor.maintained("native", test_support=True), family)
+            for invalid in (None, object(), dataclasses.replace(family, family="other")):
+                fixture.describe = lambda factory, value=invalid: value
+                with self.subTest(invalid=invalid), self.assertRaisesRegex(
+                        common.ConfigurationError, "Invalid Native fixture metadata"):
+                    descriptor.maintained("native", test_support=True)
+            del fixture.describe
+            with self.assertRaisesRegex(common.ConfigurationError, "Invalid Native fixture metadata"):
+                descriptor.maintained("native", test_support=True)
+
     def test_f4_generation_seals_the_loaded_configuration_modules(self):
         code = "\n".join((
             "import json, pathlib, sys, tempfile",

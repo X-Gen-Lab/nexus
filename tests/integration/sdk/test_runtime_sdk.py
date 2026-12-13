@@ -154,7 +154,8 @@ def prepare_consumer(directory, entry, call=None, *, languages="C CXX"):
           "foreach(language c cpp)\n"
           "    add_executable(app_${language} main.${language})\n"
           "    nexus_apply_firmware_policy(app_${language})\n"
-          "    target_link_libraries(app_${language} PRIVATE Nexus::Runtime)\n"
+          "    target_link_libraries(app_${language} PRIVATE Nexus::Runtime "
+          "Nexus::CoreRequest Nexus::CoreTime Nexus::IOGPIO)\n"
           "endforeach()\n")
     for extension in ("c", "cpp"):
         (source / f"main.{extension}").write_text(APPLICATION)
@@ -213,6 +214,145 @@ class RuntimeCMakeTests(RuntimeConsumerAssertions, unittest.TestCase):
         self.assert_configures(source, build)
         self.assert_builds_and_runs(build)
         self.assert_public_graph(build)
+
+    def test_enabled_languages_must_agree_on_actual_native_enum_width(self):
+        source, build = self.consumer()
+        for language in ("C", "CXX"):
+            with self.subTest(language=language):
+                result = self.configure(source, build / language,
+                                        f"-DCMAKE_{language}_FLAGS=-fshort-enums")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"ABI probe failed for {language}", result.stderr)
+
+    def test_native_profile_and_selected_algorithm_use_no_platform_or_os(self):
+        source, build = self.consumer()
+        (source / "numeric.c").write_text(
+            '#include "nexus/algorithms/numeric.h"\n'
+            'int main(void) { return nx_saturate_i16(32768) != 32767; }\n')
+        with (source / "CMakeLists.txt").open("a") as project:
+            project.write(
+                'add_executable(scalar numeric.c)\n'
+                'target_link_libraries(scalar PRIVATE Nexus::Algorithms)\n'
+                'get_target_property(profile Nexus::Config NEXUS_BUILD_PROFILE)\n'
+                'file(WRITE "${CMAKE_BINARY_DIR}/profile.txt" "${profile}")\n')
+        self.assert_configures(source, build)
+        run_ok(["cmake", "--build", build, "--target", "scalar", "--parallel", "2"])
+        run_ok([build / "bin" / ("scalar.exe" if os.name == "nt" else "scalar")])
+        inputs = run_ok(["ninja", "-C", build, "-t", "inputs", "-E", "scalar"]).stdout
+        self.assertIn("components/algorithms/src/numeric.c", inputs)
+        for layer in ("/os/", "/arch/", "/soc/", "/boards/", "bindings.c"):
+            self.assertNotIn(layer, inputs)
+        path = Path((build / "profile.txt").read_text())
+        self.assertTrue(path.is_file(), path)
+        profile = json.loads(path.read_text())
+        self.assertEqual(profile["backend"], "application-runtime")
+        self.assertEqual(profile["ownership"]["startup"], "application")
+        self.assertEqual(profile["ownership"]["layout"], "application")
+        self.assertFalse(profile["lto"])
+        self.assertIn("-Werror", profile["owned_diagnostics"])
+        self.assertEqual(profile["cpu"]["enum_abi"], "native-int")
+        self.assertEqual(set(profile["languages"]), {"C", "CXX"})
+        result = run_ok([sys.executable, ROOT / "tools/measurement/artifacts.py",
+                         "--native", "--build", build, "--profile", path,
+                         "--target", "scalar", "--ninja", "ninja"])
+        graph = json.loads(result.stdout)
+        self.assertIn("nexus_algorithms", graph["targets"])
+        self.assertIn("scalar", graph["link_command"])
+        self.assertNotIn("app_cpp", graph["targets"])
+        self.assertEqual({unit["language"] for unit in graph["compilations"]}, {"C"})
+        self.assertTrue(any(item.endswith("nexus/algorithms/numeric.h")
+                            for item in graph["files"]))
+        for language in profile["languages"].values():
+            self.assertTrue(Path(language["object"]["path"]).is_file())
+            self.assertEqual(len(language["compiler"]["sha256"]), 64)
+
+    def test_language_enabled_by_a_later_consumer_is_also_probed(self):
+        source, build = prepare_consumer(self.directory, self.entry,
+                                         languages="C")
+        project = source / "CMakeLists.txt"
+        project.write_text(project.read_text().replace(
+            'foreach(language c cpp)', 'enable_language(CXX)\nforeach(language c cpp)'))
+        result = self.configure(source, build, "-DCMAKE_CXX_FLAGS=-fshort-enums")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ABI probe failed for CXX", result.stderr)
+
+    def test_adding_a_checked_language_preserves_the_same_assembly(self):
+        source, build = self.consumer()
+        project = source / "CMakeLists.txt"
+        both = project.read_text()
+        project.write_text(both.replace("LANGUAGES C CXX", "LANGUAGES C")
+                           .replace("foreach(language c cpp)", "foreach(language c)"))
+        self.assert_configures(source, build)
+        project.write_text(both)
+        self.assert_configures(source, build)
+        self.assert_builds_and_runs(build)
+
+    def test_one_build_tree_keeps_its_selected_assembly_path(self):
+        source, build = self.consumer()
+        self.assert_configures(source, build)
+        (source / "other.toml").write_bytes((source / "runtime.toml").read_bytes())
+        project = source / "CMakeLists.txt"
+        project.write_text(project.read_text().replace("runtime.toml", "other.toml"))
+        result = self.configure(source, build)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("separate build tree", result.stderr)
+
+    def test_optimized_clock_owner_uses_only_public_runtime_headers(self):
+        source, build = self.consumer()
+        with (source / "CMakeLists.txt").open("a") as project:
+            project.write("foreach(language c cpp)\n"
+                          "    add_executable(owner_${language} owner.${language})\n"
+                          "    target_link_libraries(owner_${language} PRIVATE "
+                          "Nexus::Runtime Nexus::ClockDomain)\n"
+                          "endforeach()\n")
+        for ext in ("c", "cpp"):
+            (source / f"owner.{ext}").write_text(
+                '#include "nexus/platform/clock_domain_owner.h"\n'
+                '#if __has_include("nexus/platform/clock_domain_guard.h") || '
+                '__has_include("nexus/platform/clock_domain_lifecycle.h") || '
+                '__has_include("nexus/platform/clock_domain_sleep.h")\n'
+                '#error Private clock port exposed to an application\n'
+                '#endif\n'
+                'static nx_clock_domain_t domain;\n'
+                'int main(void) {\n'
+                '    if (nx_clock_domain_construct(&domain, 0) != NX_ERROR_INVALID) return 1;\n'
+                '    return nx_clock_domain_construct(&domain, 1) != NX_SUCCESS;\n'
+                '}\n')
+        self.assert_configures(source, build)
+        run_ok(["cmake", "--build", build, "--target", "owner_c", "owner_cpp",
+                "--parallel", "2"])
+        for target in ("owner_c", "owner_cpp"):
+            run_ok([build / "bin" / (target + (".exe" if os.name == "nt" else ""))])
+
+    def test_runtime_io_and_engines_are_selected_by_the_consumer(self):
+        source, build = self.consumer()
+        with (source / "CMakeLists.txt").open("a") as project:
+            project.write("add_executable(minimal minimal.c)\n"
+                          "target_link_libraries(minimal PRIVATE Nexus::Runtime)\n"
+                          "add_executable(full main.c)\n"
+                          "target_link_libraries(full PRIVATE Nexus::Runtime "
+                          "Nexus::Core Nexus::IO)\n")
+        (source / "minimal.c").write_text(
+            '#include "nexus/core/status.h"\n'
+            'int main(void) { return NX_SUCCESS != 0; }\n')
+        self.assert_configures(source, build)
+        run_ok(["cmake", "--build", build, "--parallel", "2"])
+        for target, selected in (("minimal", set()),
+                                 ("app_c", {"gpio.c", "pin_state.c", "request.c", "time.c"}),
+                                 ("app_cpp", {"gpio.c", "pin_state.c", "request.c", "time.c"}),
+                                 ("full", None)):
+            with self.subTest(target=target):
+                executable = target + (".exe" if os.name == "nt" else "")
+                run_ok([build / "bin" / executable])
+                inputs = run_ok(["ninja", "-C", build, "-t", "inputs", "-E", target])
+                used = {path.name for line in inputs.stdout.splitlines()
+                        if line.endswith(".c") and
+                        (path := (build / line).resolve()).is_relative_to(ROOT) and
+                        path.relative_to(ROOT).parts[0] in {"core", "io"}}
+                if selected is None:
+                    self.assertLessEqual({"gpio.c", "spi.c", "uart.c", "lifecycle.c"}, used)
+                else:
+                    self.assertEqual(used, selected)
 
     def test_changed_cpu_facts_reconfigure_and_publish_new_identity(self):
         source, build = self.consumer()
@@ -435,6 +575,27 @@ class RuntimeInstalledSDKTests(RuntimeConsumerAssertions, unittest.TestCase):
                 finally:
                     target.write_bytes(original_source)
                     identity.write_bytes(original_identity)
+
+    def test_rehashed_freertos_bytes_do_not_replace_the_reviewed_kernel(self):
+        target = self.sdk / "ext/freertos/tasks.c"
+        manifest = self.sdk / ".nexus-source-sdk.json"
+        old_data = target.read_bytes()
+        old_manifest = manifest.read_bytes()
+        try:
+            changed = old_data + b"\n/* altered */\n"
+            target.write_bytes(changed)
+            identity = json.loads(old_manifest)
+            identity["files_sha256"]["ext/freertos/tasks.c"] = hashlib.sha256(changed).hexdigest()
+            payload = json.dumps(identity["files_sha256"], sort_keys=True, separators=(",", ":"))
+            identity["snapshot_sha256"] = hashlib.sha256(payload.encode()).hexdigest()
+            manifest.write_text(json.dumps(identity) + "\n")
+            source, build = self.consumer()
+            result = self.sdk_configure(source, build)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("supplier", result.stdout + result.stderr)
+        finally:
+            target.write_bytes(old_data)
+            manifest.write_bytes(old_manifest)
 
     def test_rehashed_missing_runtime_and_cpu_mechanisms_fail_closed(self):
         self.assert_rehashed_omissions_fail_closed((

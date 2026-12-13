@@ -286,7 +286,7 @@ class SupportEvidenceSelectionTests(unittest.TestCase):
         script = linked / "memory.ld"
         script.write_text(re.sub(r"__nx_resolved_sha256_(\d+) = 0x[0-9a-f]+;",
             lambda match: "__nx_resolved_sha256_" + match[1] + " = 0x" +
-            value["configuration_sha256"][int(match[1]) * 8:int(match[1]) * 8 + 8] + ";",
+            value["image_sha256"][int(match[1]) * 8:int(match[1]) * 8 + 8] + ";",
             script.read_text()))
         command = [self.compiler, "-mcpu=cortex-m4", "-mthumb",
             "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard", "-nostdlib", "-Os",

@@ -14,7 +14,7 @@ add_library(nexus_flash_storage STATIC src/flash_storage.c)
 target_link_libraries(
     nexus_flash_storage
     PUBLIC nexus_storage Nexus::IOFlash
-    PRIVATE nexus_owned_warnings nexus_build_options
+    PRIVATE Nexus::CoreTime nexus_owned_warnings nexus_build_options
 )
 if(NEXUS_SOC_FAMILY STREQUAL "native")
     add_library(nexus_file_flash STATIC src/file_flash.c)

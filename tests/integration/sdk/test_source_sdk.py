@@ -143,13 +143,10 @@ class CMSISCoreSelectionTests(unittest.TestCase):
                "m-profile/cmsis_gcc_m.h", "tz_context.h")
 
     def setUp(self):
-        self.entries = {"CMSIS/Core/Include/" + name:
-                        ("100644", "blob", "1" * 40)
-                        for name in self.headers}
+        # Exercise real reviewed nested names without requiring this checkout.
+        lock = json.loads((ROOT / "dependencies/cmsis-core.lock.json").read_text())
+        self.entries = {name: ("100644", "blob", "1" * 40) for name in lock["files"]}
         self.entries.update({
-            "LICENSE": ("100644", "blob", "2" * 40),
-            "CMSIS/Core/Include/m-profile/internal/detail.h":
-                ("100644", "blob", "3" * 40),
             "CMSIS/Core/Template/ARMv7-M/ARMv7-M.sct":
                 ("100644", "blob", "4" * 40),
             "CMSIS/RTOS2/Include/cmsis_os2.h":
@@ -188,13 +185,13 @@ class CMSISCoreSelectionTests(unittest.TestCase):
     def test_symlink_or_gitlink_inside_include_tree_is_not_redistributed(self):
         for mode, kind in (("120000", "blob"), ("160000", "commit")):
             with self.subTest(mode=mode):
-                self.entries["CMSIS/Core/Include/nested/foreign.h"] = (
+                self.entries["CMSIS/Core/Include/m-profile/armv81m_pac.h"] = (
                     mode, kind, "8" * 40)
                 with self.assertRaises(source_sdk.SDKError):
                     self.selected()
 
     def test_missing_nested_transitive_header_is_not_hidden_by_top_level_list(self):
-        name = "CMSIS/Core/Include/m-profile/internal/detail.h"
+        name = "CMSIS/Core/Include/m-profile/armv81m_pac.h"
         selected = self.selected()
         self.assertIn(name, selected)
         self.assertEqual(selected[name], self.entries[name])
@@ -488,8 +485,14 @@ class SourceSDKSelectionTests(unittest.TestCase):
             "tools/dev/projects.py", "tools/dev/provenance.py",
             "tools/maintenance/capabilities.py",
             "tools/maintenance/consumer_profiles.py",
+            "tools/measurement/artifacts.py", "tools/measurement/build_profile.py",
             "tools/evidence/common.py", "tools/evidence/identity.py",
             "tools/configure/generation/__init__.py",
+            "tools/nexus_tooling/__init__.py",
+            "tools/nexus_tooling/packages/__init__.py",
+            "tools/nexus_tooling/packages/suppliers.py",
+            "tools/nexus_tooling/vendor_source.py",
+            "tools/nexus_tooling/vendor_import_identity.py",
             "scripts/validation/junit.py",
         )
         self.assert_rehashed_required_omissions(required)
@@ -1111,6 +1114,19 @@ class SourceSDKTests(unittest.TestCase):
                 self.assertEqual(self.run_process(seed_command).returncode, 0)
                 target.write_bytes(original)
 
+    def test_relocated_sdk_verifies_vendor_sources_without_ci(self):
+        self.assertFalse((self.sdk / "scripts/ci").exists())
+        with tempfile.TemporaryDirectory() as empty:
+            verifier = self.sdk / "tools/nexus_tooling/vendor_source.py"
+            supplier = ROOT / "vendors/gigadevice/gd32f4xx"
+            result = self.run_ok([sys.executable, "-I", "-B", str(verifier),
+                                  "--root", str(supplier)], cwd=empty)
+            lock = json.loads((supplier / "source.lock.json").read_bytes())
+            self.assertEqual(json.loads(result.stdout)["files"], len(lock["files"]))
+            self.run_ok([sys.executable, "-I", "-B",
+                         str(self.sdk / "cmake/package/package_source_sdk.py"),
+                         "--verify", str(self.sdk)], cwd=empty)
+
     def test_read_only_case_reuses_the_class_seed(self):
         self.assertEqual(self.prefix, type(self).prefix)
         self.assertEqual(self.sdk, type(self).sdk)
@@ -1388,7 +1404,15 @@ assert not sys.dont_write_bytecode
         source, build, result = self.consumer("arm", arm=True, fixture=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         ninja = (build / "build.ninja").read_text()
-        self.assertRegex(ninja, r"build_resources\.py;[0-9a-f]{64};--elf")
+        anchor = build / "CMakeFiles/nexus-projection.sha256"
+        self.assertIn(f"build_resources.py;--graph;{anchor.as_posix()};--elf", ninja)
+        expected = anchor.read_text().strip()
+        self.assertRegex(expected, r"^[0-9a-f]{64}$")
+        rebound = self.run_process([sys.executable, "-B",
+            str(self.sdk / "tools/measurement/build_resources.py"), "--bind",
+            str(build / "nexus/generated/resolved.json")])
+        self.assertEqual(rebound.returncode, 0, rebound.stderr)
+        self.assertEqual(expected, rebound.stdout.strip())
         self.run_ok(["cmake", "--build", str(build), "--parallel", "1", "--target", "installed_c", "installed_cpp"])
         for application in ("installed_c", "installed_cpp"):
             self.assertGreater((build / "bin" / (application + ".elf")).stat().st_size, 0)
@@ -1695,28 +1719,34 @@ assert not sys.dont_write_bytecode
             'core/src/fault.c',
             'core/include/nexus/core/fault.h',
             'io/include/nexus/io/usb_device.h',
-            'io/private/dwc_otg_device/usb_device_controller.c',
-            'io/private/dwc_otg_device/usb_device_controller.h',
+            'drivers/ip/dwc_otg_device/usb_device_controller.c',
+            'drivers/ip/dwc_otg_device/usb_device_controller.h',
             'tests/support/native/drivers/usb_device_access.h',
             'io/include/nexus/io/ethernet.h',
-            'io/private/dwmac/eth_mac.c',
-            'io/private/dwmac/eth_mac.h',
+            'drivers/ip/dwmac/eth_mac.c',
+            'drivers/ip/dwmac/eth_mac.h',
             'io/include/nexus/io/mdio.h',
             'soc/stm32/stm32f4/drivers/usb/usb_device.c',
             'soc/stm32/stm32f4/drivers/can/stm32f407_can.h',
-            'io/private/bxcan/can_controller.c',
-            'io/private/bxcan/can_controller.h',
+            'drivers/ip/bxcan/can_controller.c',
+            'drivers/ip/bxcan/can_controller.h',
             'io/include/nexus/io/advanced_pwm.h',
             'soc/stm32/stm32f4/drivers/ip/advanced_timer/timer_advanced_controller.h',
             'os/freertos/timebase_lowpower.c',
-            'os/freertos/private/timebase_lowpower.h',
+            'os/freertos/private/ports/timebase_lowpower.h',
             'soc/stm32/stm32f4/system/timebase_lowpower.c',
             'tools/configure/usb_device.py',
             'tools/configure/ethernet.py',
             'tools/configure/timer_advanced.py',
             'tools/configure/generation/bindings.py',
             'cmake/platform/ControllerModes.cmake',
-            'components/runtime/clock_domain/private/clock_domain_impl.h',
+            'platform/clock_domain/CMakeLists.txt',
+            'platform/clock_domain/include/nexus/platform/clock_domain.h',
+            'platform/clock_domain/include/nexus/platform/clock_domain_owner.h',
+            'platform/clock_domain/private/guard/nexus/platform/clock_domain_guard.h',
+            'platform/clock_domain/private/guard/nexus/platform/clock_domain_sleep.h',
+            'platform/clock_domain/private/lifecycle/nexus/platform/clock_domain_lifecycle.h',
+            'platform/clock_domain/src/clock_domain.c',
             'components/runtime/amp_ipc/CMakeLists.txt',
             'components/runtime/amp_ipc/src/amp_ipc.c',
             'components/runtime/amp_ipc/include/nexus/components/amp_ipc.h',
@@ -1821,6 +1851,34 @@ assert not sys.dont_write_bytecode
         self.assertEqual(result.returncode, 0, result.stderr)
         after = {p.relative_to(self.sdk).as_posix() for p in self.sdk.rglob("*") if p.is_file()}
         self.assertEqual(after, before)
+
+    @_isolated_sdk_prefix
+    def test_installed_tree_receipts_require_the_selected_git_objects(self):
+        identity = self.sdk / source_sdk.MANIFEST
+        original = identity.read_bytes()
+        for name in ("ext/threadx", "vendors/st/cmsis_device_f4", "vendors/st/stm32f4_hal"):
+            with self.subTest(name=name):
+                manifest = json.loads(original)
+                record = next(x for x in manifest["dependencies"] if x["path"] == name)
+                expected = self.run_ok(
+                    ["git", "-C", str(ROOT / name), "rev-parse", "HEAD^{tree}"])
+                self.assertEqual(record["tree"], expected.stdout.strip())
+                record["tree"] = "1" * 40
+                identity.write_text(json.dumps(manifest) + "\n")
+                with self.assertRaisesRegex(ValueError, "tree"):
+                    source_sdk.verify(self.sdk)
+
+    @_isolated_sdk_prefix
+    def test_rehashed_source_members_cannot_grant_new_export_ownership(self):
+        target = self.sdk / "scripts/ci/extra.py"
+        self.assertFalse(target.exists())
+        target.parent.mkdir(parents=True, exist_ok=True)
+        members = self.identity["source_exports"]["members"]
+        members.append(target.relative_to(self.sdk).as_posix())
+        members.sort()
+        self.rehash_manifest_file(self.identity, target, b"# extra\n")
+        with self.assertRaisesRegex(ValueError, "extra.py"):
+            source_sdk.verify(self.sdk)
 
     @_isolated_sdk_prefix
     def test_installed_threadx_cli_requires_verified_manifest_not_missing_git_fallback(self):
@@ -1953,10 +2011,143 @@ assert not sys.dont_write_bytecode
 
 
     @_isolated_sdk_prefix
+    def test_sdk_same_bytes_replaced_directory_before_export_read(self):
+        original_read = Path.read_bytes
+        trigger = self.sdk / "core/src/request.c"
+        for directory in (self.prefix / "lib/cmake/Nexus", self.sdk / "io/include"):
+            with self.subTest(directory=directory):
+                moved = self.directory / ("original-" + directory.name)
+                duplicate = self.directory / ("copy-" + directory.name)
+                shutil.copytree(directory, duplicate)
+
+                def read(path):
+                    data = original_read(path)
+                    if path == trigger and not moved.exists():
+                        directory.rename(moved)
+                        duplicate.rename(directory)
+                    return data
+
+                with mock_patch.object(Path, "read_bytes", new=read):
+                    with self.assertRaisesRegex(ValueError, "changed during"):
+                        source_sdk.verify(self.sdk)
+                self.assertTrue(moved.is_dir())
+                self.assertEqual(source_sdk.verify(self.sdk), self.identity)
+
+    @_isolated_sdk_prefix
+    def test_sdk_no_rehashed_core_header_or_undeclared_supplier_file(self):
+        for relative in ("vendors/arm/CMSIS_6/CMSIS/Core/Include/core_cm4.h",
+                         "vendors/st/cmsis_device_f4/Include/unlisted.h"):
+            with self.subTest(relative=relative):
+                target = self.sdk / relative
+                manifest = self.sdk / source_sdk.MANIFEST
+                original = manifest.read_bytes()
+                saved = target.read_bytes() if target.exists() else None
+                try:
+                    self.rehash_manifest_file(json.loads(original), target,
+                                              (saved or b"") + b"\n/* different */\n")
+                    with self.assertRaisesRegex(ValueError, "supplier"):
+                        source_sdk.verify(self.sdk)
+                finally:
+                    if saved is None:
+                        target.unlink()
+                    else:
+                        target.write_bytes(saved)
+                    manifest.write_bytes(original)
+
+    @_isolated_sdk_prefix
+    def test_changes_during_last_directory_walk_cannot_escape_closing_proof(self):
+        source = self.sdk / "CMakeLists.txt"
+        original = source.read_bytes()
+        extra = self.sdk / "late.c"
+        scan = os.scandir
+        for mode in ("rewrite", "addition"):
+            with self.subTest(mode=mode):
+                passes = 0
+                injected = False
+
+                def inspect(directory):
+                    nonlocal passes, injected
+                    if directory == self.sdk:
+                        passes += 1
+                    elif passes == 2 and not injected:
+                        # The root has been visited. Change it while an actual
+                        # descendant is being enumerated on the closing walk.
+                        injected = True
+                        if mode == "rewrite":
+                            source.write_bytes(original + b"\n")
+                        else:
+                            extra.write_bytes(b"/* extra */\n")
+                    return scan(directory)
+
+                try:
+                    with mock_patch.object(os, "scandir", new=inspect):
+                        with self.assertRaisesRegex(ValueError, "changed during"):
+                            source_sdk.verify(self.sdk)
+                    self.assertTrue(injected)
+                finally:
+                    source.write_bytes(original)
+                    extra.unlink(missing_ok=True)
+
+    @_isolated_sdk_prefix
+    def test_lock_changed_between_projection_and_payload_read_fails_closed(self):
+        lock = self.sdk / "dependencies/cmsis-core.lock.json"
+        original = lock.read_bytes()
+        changed = original + b" \n"
+        self.rehash_manifest_file(self.identity, lock, changed)
+        lock.write_bytes(original)
+        project = source_sdk.suppliers.project
+        observed = []
+
+        def mutate(*args, **kwargs):
+            exports = project(*args, **kwargs)
+            observed.append(lock.read_bytes())
+            lock.write_bytes(changed)
+            return exports
+
+        with mock_patch.object(source_sdk.suppliers, "project", side_effect=mutate):
+            with self.assertRaisesRegex(ValueError, "changed during"):
+                source_sdk.verify(self.sdk)
+        self.assertEqual(observed, [original])
+
+    @_isolated_sdk_prefix
+    def test_sdk_resolver_rejects_manifest_swap_before_admission(self):
+        from tools.configure import sdk
+
+        manifest = self.sdk / source_sdk.MANIFEST
+        old = manifest.read_bytes()
+        self.assertEqual(sdk.verify(self.sdk), self.identity)
+        verifier = sdk.verify_sdk_package
+        snapshots = {}
+
+        def replace(root):
+            manifest.write_bytes(old + b" \n")
+            return verifier(root)
+
+        with mock_patch.object(sdk, "verify_sdk_package", side_effect=replace):
+            with self.assertRaisesRegex(ValueError, "changed during"):
+                sdk.verify(self.sdk, snapshots=snapshots)
+        self.assertNotIn(manifest, snapshots)
+        self.assertEqual(sdk.verify(self.sdk, snapshots=snapshots), self.identity)
+        self.assertEqual(snapshots[manifest], manifest.read_bytes())
+        file = self.sdk / "core/src/request.c"
+        file.write_bytes(file.read_bytes() + b" ")
+        with self.assertRaisesRegex(ValueError, "identity changed"):
+            sdk.verify(self.sdk)
+
+    def test_sdk_one_supplier_projection_per_verified_selection(self):
+        closure = source_sdk.runtime_dependency_closure
+        with mock_patch.object(source_sdk, "runtime_dependency_closure",
+                               wraps=closure) as selected:
+            self.assertEqual(source_sdk.verify(self.sdk), self.identity)
+            self.assertEqual(selected.call_count, 1)
+            self.assertEqual(source_sdk.verify(self.sdk), self.identity)
+            self.assertEqual(selected.call_count, 2)
+
+    @_isolated_sdk_prefix
     def test_sdk_manifest_sources_exports_and_file_set_stay_unchanged_during_verify(self):
         # Inject at the external vendor-verifier boundary after the SDK has
         # read all hashes. The actual SDK verification runs without a fake map.
-        external = source_sdk.threadx_lock.verify
+        external = source_sdk.suppliers.threadx_lock.verify
         paths = (self.sdk / source_sdk.MANIFEST,
                  self.sdk / "core/src/request.c",
                  self.prefix / "lib/cmake/Nexus/NexusConfig.cmake")
@@ -1977,7 +2168,7 @@ assert not sys.dont_write_bytecode
                             file.chmod(old_mode ^ 0o100)
                         return result
                     try:
-                        with mock_patch.object(source_sdk.threadx_lock, "verify",
+                        with mock_patch.object(source_sdk.suppliers.threadx_lock, "verify",
                                                side_effect=mutate):
                             with self.assertRaisesRegex(ValueError, "changed during"):
                                 source_sdk.verify(self.sdk)
@@ -1990,7 +2181,7 @@ assert not sys.dont_write_bytecode
             extra.write_text("int late_added;\n")
             return result
         try:
-            with mock_patch.object(source_sdk.threadx_lock, "verify",
+            with mock_patch.object(source_sdk.suppliers.threadx_lock, "verify",
                                    side_effect=add_file):
                 with self.assertRaisesRegex(ValueError, "changed during"):
                     source_sdk.verify(self.sdk)

@@ -8,9 +8,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from tools.configure.dependencies import policy_digest
 from tools.configure.generation.calls import Symbol
 from tools.configure.providers.common import fail, integer, sequence
 from tools.configure.records import freeze
+
+POLICY_SHA256 = policy_digest()
 
 COMBINED_BLOCK_MODES = ("regular-software-injected-blocks", "regular-timer-injected-blocks")
 BLOCK_MODES = ("regular-blocks", *COMBINED_BLOCK_MODES)

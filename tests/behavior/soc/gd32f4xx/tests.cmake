@@ -43,7 +43,7 @@ nexus_google_test(
         "${gd4_spl}/Source/gd32f4xx_gpio.c"
         "${gd4_spl}/Source/gd32f4xx_rcu.c"
         "${gd4_spl}/Source/gd32f4xx_timer.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreFault Nexus::IO Nexus::Arch
     INCLUDES
         "${gd4_soc}"
         "${gd4_soc}/private"
@@ -267,7 +267,7 @@ function(nexus_gd4_clock_contract target device profile)
             "${gd4_soc}/system/pll_run.c"
             "${gd4_spl}/Source/gd32f4xx_rcu.c"
             "${gd4_spl}/Source/gd32f4xx_timer.c"
-        LIBRARIES Nexus::IO Nexus::Arch
+        LIBRARIES Nexus::CoreFault Nexus::PlatformLifecycle Nexus::IO Nexus::Arch
         INCLUDES "${gd4_soc}/private"
     )
     nexus_use_cmsis_core(${target})
@@ -306,11 +306,10 @@ nexus_google_test(
         "${CMAKE_CURRENT_LIST_DIR}/sleep/sleep_test.cpp"
         "${gd4_soc}/system/sleep.c"
         "${NEXUS_SOURCE_DIR}/arch/arm/cortex_m/nx_arch_sleep.c"
-    LIBRARIES Nexus::ClockDomain Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::ClockDomain nexus_clock_domain_guard Nexus::IO Nexus::Arch
     INCLUDES
         "${gd4_soc}/include"
         "${gd4_soc}/private"
-        "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/private"
         "${NEXUS_SOURCE_DIR}/tests/behavior/arch/arm/cortex_m"
 )
 nexus_use_cmsis_core(gd32f470_shallow_sleep_test)

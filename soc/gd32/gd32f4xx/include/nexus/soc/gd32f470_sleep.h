@@ -9,7 +9,7 @@
  */
 #ifndef NX_GD32F470_SLEEP_H
 #define NX_GD32F470_SLEEP_H
-#include "nexus/components/clock_domain.h"
+#include "nexus/platform/clock_domain.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

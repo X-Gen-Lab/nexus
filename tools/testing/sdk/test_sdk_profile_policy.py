@@ -123,14 +123,9 @@ class SDKProfilePolicyTests(unittest.TestCase):
         (build / 'resolved-sdk.txt').write_text(str(sdk))
         (build / 'resolved-config.txt').write_text(str(config))
         (config / 'bindings.c').write_text('/* explicit process fixture */\n')
-        family = ('gd32f470' if name == 'gd470 loaned rx' else
-                  'stm32f4' if profile.arm else 'native')
-        resolved = {'enum_abi': 'short-enums' if profile.arm else 'native-int',
-                    'soc_family': family,
-                    'backend': 'baremetal' if profile.arm else 'native',
-                    'cpu': {'arch': 'cortex-m4' if profile.arm else 'native',
-                            'float_abi': 'hard', 'fpu': 'fpv4-sp-d16'}}
-        (config / 'resolved.json').write_text(json.dumps(resolved))
+        resolved = configure.resolve_ir(
+            source / 'assembly.toml', root=ROOT, test_support=True)
+        (config / 'resolved.json').write_text(json.dumps(resolved.to_dict()))
         flags = ['-std=c11'] + (['-mcpu=cortex-m4', '-mthumb',
                  '-mfpu=fpv4-sp-d16', '-mfloat-abi=hard', '-fshort-enums']
                 if profile.arm else [])

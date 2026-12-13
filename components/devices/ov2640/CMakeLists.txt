@@ -51,7 +51,7 @@ function(nexus_add_ov2640)
     )
     target_link_libraries(
         nexus_ov2640
-        PUBLIC Nexus::Core
+        PUBLIC Nexus::CoreTypes
         PRIVATE nexus_ov2640_upstream nexus_build_options nexus_owned_warnings
     )
     target_compile_definitions(nexus_ov2640 PRIVATE ${private_callbacks})

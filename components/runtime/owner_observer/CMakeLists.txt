@@ -5,7 +5,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_owner_observer
-    PUBLIC Nexus::BusOwner Nexus::Core
+    PUBLIC Nexus::BusOwner Nexus::CoreRequest
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::OwnerObserver ALIAS nexus_owner_observer)

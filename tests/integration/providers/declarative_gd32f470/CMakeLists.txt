@@ -28,7 +28,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 execute_process(
     COMMAND
         "${Python3_EXECUTABLE}" -B
-        "${NEXUS_SOURCE_DIR}/scripts/ci/verify_vendor_source.py" --root
+        "${NEXUS_SOURCE_DIR}/tools/nexus_tooling/vendor_source.py" --root
         "${gd_supplier}"
     RESULT_VARIABLE gd_supplier_status
     OUTPUT_VARIABLE gd_supplier_output

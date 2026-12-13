@@ -24,7 +24,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_algorithms
-    PUBLIC Nexus::Core
+    PUBLIC Nexus::CoreTypes
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 if(NOT MSVC)

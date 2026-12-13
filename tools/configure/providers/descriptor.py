@@ -7,6 +7,7 @@ units; this metadata supplies no MCU-specific Python entry or fallback table.
 from dataclasses import dataclass
 from importlib import import_module
 from pathlib import Path, PurePosixPath
+from types import ModuleType
 
 from tools.configure.providers.common import fail
 
@@ -66,6 +67,29 @@ class FamilyDescriptor:
         return tuple(f"{directory}/{name}" for name in names)
 
 
+@dataclass(frozen=True)
+class ProviderContext:
+    """One selected implementation and its exact integration input owner."""
+
+    directory: Path
+    descriptor: FamilyDescriptor
+    provider: ModuleType
+    inputs: tuple[Path, ...] = ()
+    identity: object = None
+    input_digests: tuple[tuple[Path, str], ...] = ()
+    package: object = None
+    binding_policy: object = None
+    domain_policies: object = None
+
+    @property
+    def external(self):
+        return self.identity is not None
+
+    @property
+    def source_directory(self):
+        return self.directory / self.descriptor.source_directory
+
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -88,7 +112,8 @@ def maintained(family, *, test_support=False, root=ROOT):
     """Query a declared data package or the explicitly selected Native model."""
     if family == "native" and test_support:
         module = import_module("tests.support.native.descriptor")
-        result = getattr(module, "DESCRIPTOR", None)
+        describe = getattr(module, "describe", None)
+        result = describe(FamilyDescriptor) if callable(describe) else None
         if type(result) is not FamilyDescriptor or result.family != family:
             fail("Invalid Native fixture metadata")
         return result

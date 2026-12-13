@@ -9,9 +9,9 @@
 #ifndef NEXUS_STM32F103_STOP_H
 #define NEXUS_STM32F103_STOP_H
 
-#include "nexus/components/clock_domain.h"
 #include "nexus/core/time.h"
 #include "nexus/io/exti.h"
+#include "nexus/platform/clock_domain.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: f957b835d7ed24ecb08afa3cc146fa67b90934207e755ce4bd562dbcc7c970c4\n"
+"X-Nexus-Source-SHA256: 41953c89befcd7360cc06f3477a313dcfcb33e8153e974c981af19947533ee57\n"
 
 #: ../../../../../../docs/reference/contracts/platform/timebase-lowpower.md:9
 msgid "Reviewed shallow tickless timebase"
@@ -26,6 +26,10 @@ msgstr ""
 "`\"custom\"`：已有应用提供的端口及 weak NULL 回退保留原行为。选择还要求 `tickless = "
 "true`、SysTick、单一特权安全域且没有 MPU profile。CPU-only Runtime 配置拒绝此选择，因为其没有经过审阅的 SoC"
 " 定时器、时钟或 IRQ 事实。"
+
+#: ../../../../docs/reference/contracts/platform/timebase-lowpower.md:18
+msgid "The timing limits below apply to STM32F407. On STM32F103RB, the private binding limits each alarm to 65,535 microseconds on the 16-bit TIM2. See the [F103RB clock and tick requirements](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-SOURCE/soc/stm32/stm32f1/README.md). The platform requires exactly one timebase object when this port is selected. Among SoC sources, only the timebase binding and the optional STM32F407 STOP adapter receive the private timer interface and kernel headers."
+msgstr "下述时序限制适用于 STM32F407。在 STM32F103RB 上，私有绑定将 16 位 TIM2 的每次闹钟间隔限制在 65,535 微秒以内。参见 [F103RB 时钟与节拍要求](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-SOURCE/soc/stm32/stm32f1/README.md)。选择该端口时，平台要求恰好一个时基对象。在 SoC 源文件中，只有时基绑定和可选的 STM32F407 STOP 适配器可以使用私有定时器接口和内核头文件。"
 
 #: ../../../../../../docs/reference/contracts/platform/timebase-lowpower.md:18
 msgid ""

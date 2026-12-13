@@ -1,6 +1,9 @@
 """Scanout-v1 timing and physical layer field admission without MCU identity."""
 from collections.abc import Mapping
+from tools.configure.dependencies import policy_digest
 from tools.configure.providers.common import fail, integer
+
+POLICY_SHA256 = policy_digest()
 
 TIMING_FIELDS = frozenset((
     "width", "height", "hsync", "hback_porch", "hfront_porch", "vsync",

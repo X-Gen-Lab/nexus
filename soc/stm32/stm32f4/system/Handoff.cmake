@@ -25,9 +25,7 @@ if(
     target_include_directories(
         nexus_stm32f407_handoff
         PUBLIC "${stm32_handoff_package}/include"
-        PRIVATE
-            "${stm32_handoff_package}"
-            "${NEXUS_SOURCE_DIR}/components/runtime/clock_domain/private"
+        PRIVATE "${stm32_handoff_package}"
     )
     target_include_directories(
         nexus_stm32f407_handoff

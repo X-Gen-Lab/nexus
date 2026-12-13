@@ -115,6 +115,18 @@ class NativeExecutionTests(unittest.TestCase):
         self.assertEqual(result, 1, output)
         self.assertFalse(self.summary.exists(), output)
 
+    def test_required_build_schedule_rejects_missing_plan_before_ctest(self):
+        args = type("Options", (), dict(preset="native-debug",
+                                        observe_only=False,
+                                        require_build_schedule=True))
+        with patch.object(native_contracts, "ROOT", self.root), \
+                redirect_stdout(io.StringIO()), \
+                self.assertRaisesRegex(ValueError, "build schedule"):
+            native_contracts.execute_native(args, self.build)
+        self.assertFalse(self.summary.exists())
+        self.assertFalse(any(p.with_suffix(".count").exists()
+                             for p in self.binaries))
+
     def test_all_ctest_and_google_cases_execute_once_with_clean_settings(self):
         with patch.dict(os.environ, {"GTEST_FILTER": "Missing*",
                                      "GTEST_TOTAL_SHARDS": "2",
@@ -247,6 +259,125 @@ class NativeExecutionTests(unittest.TestCase):
         record = json.loads(self.summary.read_text())
         self.assertEqual(record["ctest"]["passed"], 3)
         self.assertEqual(record["passed"], 4)
+
+
+
+class NativeBuildTests(unittest.TestCase):
+    """Actual default edges, including distinct compiles of one model and a shared prerequisite."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="native graph ")
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.build = self.root / "build/native-debug"
+        (self.root / "CMakePresets.json").write_text(json.dumps({
+            "version": 6,
+            "configurePresets": [{"name": "native-debug", "generator": "Ninja",
+                                  "binaryDir": "${sourceDir}/build/native-debug",
+                                  "cacheVariables": {"CMAKE_EXPORT_COMPILE_COMMANDS": "ON"}}],
+            "buildPresets": [{"name": "native-debug", "configurePreset": "native-debug"}],
+        }))
+        (self.root / "CMakeLists.txt").write_text(
+            "cmake_minimum_required(VERSION 3.31)\nproject(groups C)\n"
+            "add_library(shared STATIC shared.c)\n"
+            "add_library(unselected STATIC EXCLUDE_FROM_ALL shared.c)\n"
+            "add_executable(alpha model.c)\nadd_executable(beta model.c)\n"
+            "target_link_libraries(alpha PRIVATE shared)\n"
+            "target_link_libraries(beta PRIVATE shared)\n"
+            "target_compile_definitions(alpha PRIVATE MODE=1)\n"
+            "target_compile_definitions(beta PRIVATE MODE=2)\n")
+        (self.root / "shared.c").write_text("int increment(int x) { return x + 1; }\n")
+        (self.root / "model.c").write_text(
+            "int increment(int);\nint main(void) { return increment(MODE); }\n")
+        subprocess.run(["cmake", "--preset", "native-debug"], cwd=self.root, check=True,
+                       capture_output=True)
+        self.schedule = self.build / "tdd/build-schedule.json"
+
+    def run_build(self):
+        from scripts.ci import native_build
+        from tools.dev import dev
+        with patch.object(dev, "ROOT", self.root), \
+                patch.object(native_contracts, "ROOT", self.root), \
+                redirect_stdout(io.StringIO()):
+            return native_build.main(["--preset", "native-debug", "--parallel", "2", "--shards", "2"])
+
+    def test_disjoint_default_subgraphs_keep_shared_object_and_real_contexts(self):
+        self.assertEqual(self.run_build(), 0)
+        from scripts.ci import scheduling
+        record = json.loads(self.schedule.read_text())
+        scheduling.validate_schedule(record)
+        self.assertEqual(len(record["contexts"]), 3)
+        self.assertEqual(len(record["excluded"]), 1)
+        self.assertEqual(len(record["results"]), 2)
+        self.assertEqual(len(record["shards"]), 2)
+        self.assertEqual(len(set(record["completed"])), 2)
+        targets = record["targets"]
+        shared = set(targets[0]["inputs"]) & set(targets[1]["inputs"])
+        self.assertTrue(any("shared.c." in output for output in shared))
+        self.assertEqual(sum(len(row["outputs"]) for row in record["results"]), 5)
+        self.assertTrue(record["results"][-1]["outputs"])
+        receipt = Path(record["results"][-1]["receipt"]["path"])
+        self.assertNotIn("--target", json.loads(receipt.read_text())["command"])
+
+    def test_custom_outputs_are_not_restarted_by_the_default_build(self):
+        with (self.root / "CMakeLists.txt").open("a") as stream:
+            stream.write(
+                "add_custom_command(OUTPUT extra.c\n"
+                "  COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/extra.c extra.c\n"
+                "  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/extra.c)\n"
+                "target_sources(alpha PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/extra.c)\n")
+        (self.root / "extra.c").write_text("int extra(void) { return 2; }\n")
+        subprocess.run(["cmake", "--preset", "native-debug"], cwd=self.root, check=True,
+                       capture_output=True)
+        self.assertEqual(self.run_build(), 0)
+        record = json.loads(self.schedule.read_text())
+        alpha, = record["shards"][-1]["members"]
+        self.assertEqual(Path(alpha).stem, "alpha")
+        self.assertIn(alpha, record["results"][-1]["outputs"])
+
+    def test_outputs_cannot_be_attributed_to_an_unrelated_shard(self):
+        self.assertEqual(self.run_build(), 0)
+        from scripts.ci import scheduling
+        record = json.loads(self.schedule.read_text())
+        left, right = record["results"][:2]
+        left["outputs"], right["outputs"] = right["outputs"], left["outputs"]
+        with self.assertRaisesRegex(ValueError, "shard"):
+            scheduling.validate_schedule(record)
+
+    def test_trial_compilation_cannot_reuse_another_preset_or_stale_receipt(self):
+        self.assertEqual(self.run_build(), 0)
+        from tools.dev import dev
+        with patch.object(dev, "ROOT", self.root):
+            # The real default graph exceeds 4 MiB after the per-shard receipts.
+            with self.schedule.open("ab") as stream:
+                stream.write(b" " * (4 << 20))
+            native_contracts.verify_schedule("native-debug", self.build)
+            with self.assertRaisesRegex(ValueError, "schedule"):
+                native_contracts.verify_schedule("native-asan", self.build)
+            result = json.loads(self.schedule.read_text())["results"][0]
+            receipt = Path(result["receipt"]["path"])
+            receipt.write_text(receipt.read_text() + "\n")
+            with self.assertRaisesRegex(ValueError, "receipt"):
+                native_contracts.verify_schedule("native-debug", self.build)
+
+    def test_an_extra_compile_after_the_build_invalidates_the_schedule(self):
+        self.assertEqual(self.run_build(), 0)
+        from tools.dev import dev
+        log = self.build / ".ninja_log"
+        line = next(row for row in log.read_text().splitlines()
+                    if "shared.c." in row)
+        with log.open("a") as stream:
+            stream.write(line + "\n")
+        with patch.object(dev, "ROOT", self.root), self.assertRaisesRegex(ValueError, "Ninja"):
+            native_contracts.verify_schedule("native-debug", self.build)
+
+    def test_unsuccessful_link_cannot_reuse_a_prior_schedule(self):
+        self.schedule.parent.mkdir()
+        self.schedule.write_text('{"status":"passed"}')
+        (self.root / "shared.c").write_text("int unrelated(void) { return 1; }\n")
+        with redirect_stderr(io.StringIO()):
+            self.assertNotEqual(self.run_build(), 0)
+        self.assertNotEqual(json.loads(self.schedule.read_text())["status"], "passed")
 
 
 if __name__ == "__main__":

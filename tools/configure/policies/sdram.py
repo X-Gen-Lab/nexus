@@ -1,5 +1,8 @@
 """SDRAM-v1 geometry, timing-field and refresh admission in explicit units."""
+from tools.configure.dependencies import policy_digest
 from tools.configure.providers.common import fail, integer
+
+POLICY_SHA256 = policy_digest()
 
 TIMING_NAMES = ("mrd", "xsr", "ras", "rc", "wr", "rp", "rcd")
 

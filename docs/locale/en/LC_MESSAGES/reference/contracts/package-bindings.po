@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 2ce8b6702892467f2227c58ecb2d27e1a17e4c3274e75aaf6698a8ab4d324acd\n"
+"X-Nexus-Source-SHA256: 103cbb4c3cc4e87af887cbf084c3560ead1621d53af7368979d33ecadc1b801e\n"
 
 #: ../../../../../../../docs/reference/contracts/package-bindings.md:9
 msgid "声明式包与静态绑定合同"
@@ -128,12 +128,28 @@ msgstr ""
 "closure"
 
 #: ../../../../../../../docs/reference/contracts/package-bindings.md:0
+msgid "`exports.vendor_shared`"
+msgstr "`exports.vendor_shared`"
+
+#: ../../../../../../../docs/reference/contracts/package-bindings.md:0
+msgid "可选。仅标准 SoC 布局可列出相对同一厂商 `common/` 的共享子目录"
+msgstr "Optional. Only the canonical SoC layout may list shared subdirectories relative to the same vendor's `common/` directory"
+
+#: ../../../../../../../docs/reference/contracts/package-bindings.md:0
+msgid "`exports.verification_files`"
+msgstr "`exports.verification_files`"
+
+#: ../../../../../../../docs/reference/contracts/package-bindings.md:0
+msgid "可选。列出相对仓库根的 `tests/integration/` 合同文件，路径必须唯一"
+msgstr "Optional. List contract files under `tests/integration/` relative to the repository root. Paths must be unique"
+
+#: ../../../../../../../docs/reference/contracts/package-bindings.md:0
 msgid "`scope`"
 msgstr "`scope`"
 
 #: ../../../../../../../docs/reference/contracts/package-bindings.md:0
 msgid "生产或 reference；reference 必须显式启用 test support"
-msgstr "Production or reference; references explicitly require test support"
+msgstr "Production or reference. Reference packages require test support to be explicitly enabled."
 
 #: ../../../../../../../docs/reference/contracts/package-bindings.md:46
 msgid ""
@@ -151,17 +167,17 @@ msgstr ""
 "current JSON schema; its output does not replace production loading and "
 "resource validation."
 
-#: ../../../../../../../docs/reference/contracts/package-bindings.md:54
-msgid ""
-"`facts`、`binding_files`、`cmake.entry` 和 `exports` 路径均相对已解析的 "
-"`source_directory`；加载器检查所属边界、文件类型与 symlink。选择声明式包不执行家族 Python 模块；CMake 与 C "
-"仍是受信构建代码，哈希只绑定身份，不构成执行沙箱。"
-msgstr ""
-"`facts`, `binding_files`, `cmake.entry` and `exports` paths are relative to "
-"the resolved `source_directory`. The loader checks containment, file types "
-"and symlinks. Selecting a declarative package does not execute family Python"
-" modules. CMake and C remain trusted build code; hashes bind identity rather"
-" than provide an execution sandbox."
+#: ../../../../../../../docs/reference/contracts/package-bindings.md:56
+msgid "`facts`、`binding_files`、`cmake.entry`、`exports.roots` 和 `exports.exclude` 相对已解析的 `source_directory`。加载器核对所属边界、文件类型与符号链接。选择声明式包不执行家族 Python 模块。CMake 与 C 仍是受信构建代码，文件摘要只绑定身份。"
+msgstr "Resolve `facts`, `binding_files`, `cmake.entry`, `exports.roots` and `exports.exclude` relative to the resolved `source_directory`. The loader checks containment, file types and symlinks. Selecting a declarative package does not execute family-specific Python modules. CMake and C remain trusted build code. File digests establish identity only."
+
+#: ../../../../../../../docs/reference/contracts/package-bindings.md:60
+msgid "以 STM32F4 为例，`vendor_shared` 中的 `bxcan` 对应 `soc/stm32/common/bxcan`。 `verification_files` 中的 `tests/integration/assemblies/crc_assembly/consumer.c` 随所选包导出。导出文件本身不证明消费者已执行。"
+msgstr "For STM32F4, `bxcan` in `vendor_shared` refers to `soc/stm32/common/bxcan`. The selected package exports `tests/integration/assemblies/crc_assembly/consumer.c` through `verification_files`. Exporting the file alone does not show that the consumer ran."
+
+#: ../../../../../../../docs/reference/contracts/package-bindings.md:64
+msgid "0.4.0 的目标是由包声明消费者入口和验证归属。构建入口负责生成实际目标， 验证计划据此关联装配、编译上下文与执行结果。当前字段只描述导出范围， 新增验证字段须同步更新生产加载器、编辑器 schema 和拒绝用例。"
+msgstr "The goal for 0.4.0 is for each package to declare its consumer entry points and verification responsibilities. The build entry creates the actual targets. The verification plan associates them with assemblies, compilation contexts and execution results. The current export fields describe file scope only. New verification fields require matching updates to the production loader, editor schema and rejection tests."
 
 #: ../../../../../../../docs/reference/contracts/package-bindings.md:58
 msgid "同一快照读取"
