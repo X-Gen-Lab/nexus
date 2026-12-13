@@ -350,7 +350,7 @@ class RuntimeCMakeTests(RuntimeConsumerAssertions, unittest.TestCase):
                         (path := (build / line).resolve()).is_relative_to(ROOT) and
                         path.relative_to(ROOT).parts[0] in {"core", "io"}}
                 if selected is None:
-                    self.assertTrue({"gpio.c", "spi.c", "uart.c", "lifecycle.c"} <= used)
+                    self.assertLessEqual({"gpio.c", "spi.c", "uart.c", "lifecycle.c"}, used)
                 else:
                     self.assertEqual(used, selected)
 

@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from tools.evidence.common import EvidenceError, fields, load_json, verify_file_identity
 from tools.hil.capture import replay_capture
 from tools.hil.metrics import METRICS
-from tools.hil.observations import load_image, observation
 
 
 def replay(raw: dict, admission: dict, *, now=None, maximum_age_s=86400) -> None:

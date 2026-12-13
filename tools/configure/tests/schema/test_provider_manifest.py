@@ -74,11 +74,13 @@ class ProviderManifestTests(unittest.TestCase):
         context = getattr(descriptor, "ProviderContext", None)
         self.assertIs(context, integration_package.ProviderContext)
         self.assertIs(get_type_hints(context)["descriptor"], descriptor.FamilyDescriptor)
-        process = subprocess.run([
-            sys.executable, "-B", "-c",
-            "import sys; from tools.configure.providers.descriptor import ProviderContext; "
-            "assert 'tools.configure.integration_package' not in sys.modules; "
-            "assert 'tools.configure.data_provider' not in sys.modules"],
+        probe = """
+import sys
+from tools.configure.providers.descriptor import ProviderContext
+assert 'tools.configure.integration_package' not in sys.modules
+assert 'tools.configure.data_provider' not in sys.modules
+"""
+        process = subprocess.run([sys.executable, "-B", "-c", probe],
             cwd=external_tests.ROOT, capture_output=True, text=True, timeout=30)
         self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
 

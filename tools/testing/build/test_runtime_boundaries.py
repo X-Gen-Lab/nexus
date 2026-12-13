@@ -138,8 +138,8 @@ class RuntimeBoundaryTests(unittest.TestCase):
             targets, paths = target_model(build)
             owners = {name: (source / row["paths"]["source"]).resolve()
                       for name, row in targets.items()}
-            self.assertTrue(LAYERS.keys() <= set(owners.values()))
-            self.assertTrue(probes.keys() <= targets.keys())
+            self.assertLessEqual(LAYERS.keys(), set(owners.values()))
+            self.assertLessEqual(probes.keys(), targets.keys())
             implementations = {"probe_core": (CORE,), "probe_ClockDomain": LAYERS[CLOCK]}
             units = {}
             for name, row in targets.items():

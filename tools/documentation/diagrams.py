@@ -6,8 +6,7 @@ import re
 
 from tools.documentation import diagram_localization
 from tools.documentation.diagram_assets import (
-    FORBIDDEN, LABEL, SVG_NAMESPACE, XLINK_NAMESPACE, regular_file, render,
-    validate_source, validate_svg,
+    regular_file, render, validate_source, validate_svg,
 )
 
 

@@ -7,7 +7,7 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.nexus_tooling.vendor_source import VendorSourceError, main, verify
+from tools.nexus_tooling.vendor_source import main
 
 
 if __name__ == "__main__":

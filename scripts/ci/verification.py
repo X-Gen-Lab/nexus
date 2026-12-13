@@ -197,7 +197,7 @@ def publish_worker(args, actual, source):
     atomic_json(args.output / "result.json", receipt)
 
 
-def run(args):
+def run(args) -> None:
     from scripts.ci.verification_impact import git, select
     summary = args.output / "summary.json"
     if args.command == "gate":
@@ -207,7 +207,8 @@ def run(args):
     actual, source = execution(args)
     source["tree"] = git(ROOT, "rev-parse", "HEAD^{tree}").decode().strip()
     if args.command == "result":
-        return publish_worker(args, actual, source)
+        publish_worker(args, actual, source)
+        return
     require(source["checkout"] == actual, "gate checkout differs from event")
     scope, impact = select(ROOT, source["base"], source["head"], actual, source["event"])
     expected = plan(source, scope, impact)

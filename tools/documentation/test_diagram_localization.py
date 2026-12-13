@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.documentation import diagram_assets, diagrams
+from tools.documentation import diagram_assets
 
 
 class DiagramLocalizationTests(unittest.TestCase):
@@ -29,8 +29,8 @@ class DiagramLocalizationTests(unittest.TestCase):
         result = self.module.localize(self.source, self.mapping, "en")
         self.assertIn('label="Current lifecycle"', result)
         self.assertIn('label="SETTLED"', result)
-        self.assertEqual(diagrams.LABEL.sub('label=""', result),
-                         diagrams.LABEL.sub('label=""', self.source))
+        self.assertEqual(diagram_assets.LABEL.sub('label=""', result),
+                         diagram_assets.LABEL.sub('label=""', self.source))
 
     def test_canonical_language_uses_its_explicit_labels(self):
         self.assertEqual(self.module.localize(self.source, self.mapping, "zh_CN"),
@@ -52,9 +52,9 @@ class DiagramLocalizationTests(unittest.TestCase):
         self.mapping["en"]["请求"] = 'Request "A"\nretain storage'
         result = self.module.localize(self.source, self.mapping, "en")
         self.assertIn('Request \\"A\\"\\nretain storage', result)
-        diagrams.validate_source(result)
-        self.assertEqual(diagrams.LABEL.sub('label=""', result),
-                         diagrams.LABEL.sub('label=""', self.source))
+        diagram_assets.validate_source(result)
+        self.assertEqual(diagram_assets.LABEL.sub('label=""', result),
+                         diagram_assets.LABEL.sub('label=""', self.source))
 
     def test_unknown_mapping_fields_and_nontext_values_fail(self):
         self.mapping["latest"] = {}

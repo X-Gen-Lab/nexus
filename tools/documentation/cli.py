@@ -13,7 +13,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.dev import process
-from tools.documentation import check, publication
+from tools.documentation import check, page_sources, publication
 from tools.documentation import build as builder
 from tools.documentation.build import prepare_output, record as _record, build
 
@@ -23,11 +23,11 @@ def _staged_sources(root):
                           capture_output=True, text=True, timeout=30).stdout.strip()
     def relevant(path):
         name = path.relative_to(root).as_posix()
-        if check.is_adjacent_source(root, path):
+        if page_sources.is_adjacent_source(root, path):
             return True
         if name.startswith("docs/"):
             parts = path.relative_to(root / "docs").parts
-            return (not set(parts).intersection(check.EXCLUDED - {"locale"})
+            return (not set(parts).intersection(page_sources.EXCLUDED - {"locale"})
                     and (parts[0] == "assets" or path.suffix in {
                         ".md", ".rst", ".dot", ".svg", ".csv", ".json",
                         ".toml", ".po", ".py", ".html", ".css", ".js"}))
@@ -39,8 +39,8 @@ def _staged_sources(root):
     indexed_names = subprocess.run(["git", "ls-files", "-z", "--", "docs/", "Doxyfile",
                                    "dependencies/docs-*", "tools/__init__.py",
                                    "tools/documentation/",
-                                   "tools/configure/", *check.OWNED_MARKDOWN_ROOTS,
-                                   *check.ROOT_MARKDOWN],
+                                   "tools/configure/", *page_sources.OWNED_MARKDOWN_ROOTS,
+                                   *page_sources.ROOT_MARKDOWN],
                                    cwd=root, check=True, capture_output=True,
                                    timeout=30).stdout.split(b"\0")
     indexed_paths = {root / os.fsdecode(name) for name in indexed_names if name}

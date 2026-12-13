@@ -180,6 +180,36 @@ def _available_sources(root: Path, records):
                     record["commit"])
 
 
+def _submodule_diagnostic(paths, stderr):
+    """Never relay Git output, private URLs or absolute checkout paths."""
+    patterns = {
+        "clone": r"^Failed to clone '([^'\n]+)'",
+        "checkout": r"^(?:fatal: )?Unable to checkout '[^'\n]+' in submodule path '([^'\n]+)'",
+        "fetch": r"^(?:fatal: )?Fetched in submodule path '([^'\n]+)', but it did not contain ",
+    }
+    failures = [action + " " + paths[name]
+                for action, pattern in patterns.items()
+                for name in re.findall(pattern, stderr, re.MULTILINE)
+                if name in paths]
+    return ", ".join(dict.fromkeys(failures)) or "selected " + ", ".join(paths.values())
+
+
+def _update_submodules(owner: Path, modules):
+    """Keep sync and checkout in the same audited parent and selection."""
+    paths = {source_catalogue.relative_path(item): item.path for item in modules}
+    location = modules[0].parent or "root"
+    for action, arguments in (
+            ("sync", ("submodule", "sync")),
+            ("update", ("-c", "submodule.recurse=false", "submodule", "update",
+                        "--init", "--checkout", "--jobs", "2"))):
+        result = _git(owner, *arguments, "--", *paths, check=False)
+        if not result.returncode:
+            continue
+        detail = _submodule_diagnostic(paths, result.stderr)
+        raise EvidenceError(f"dependency submodule {action} failed at {location} "
+                            f"(exit {result.returncode}): {detail}")
+
+
 def prepare(root: Path, scope: str, *, family: str | None = None,
             backend: str = "baremetal", components=(),
             host_support: bool = False, test_support: bool = False,
@@ -192,13 +222,11 @@ def prepare(root: Path, scope: str, *, family: str | None = None,
     if allow_network and selected:
         _available_sources(root, closure)
         advertised = {record["path"] for record in closure}
-        _git(root, "submodule", "sync", "--", *selected)
-        _git(root, "-c", "submodule.recurse=false", "submodule", "update",
-             "--init", "--checkout", "--jobs", "2", "--", *selected)
+        parents = [source_catalogue.dependency(path) for path in selected]
+        _update_submodules(root, parents)
         # Inspect each materialized parent before synchronizing its exact
         # selected children. Never let Git discover or retrieve a dependency
         # that has not passed the catalogue and owning-tree audit.
-        parents = [source_catalogue.dependency(path) for path in selected]
         while parents:
             closure = _inspect_sources(root, selected, migrating=True)
             _available_sources(root, [record for record in closure
@@ -209,11 +237,7 @@ def prepare(root: Path, scope: str, *, family: str | None = None,
                 children = _runtime_children(parent.path)
                 if not children:
                     continue
-                owner = root / parent.path
-                paths = [source_catalogue.relative_path(item) for item in children]
-                _git(owner, "submodule", "sync", "--", *paths)
-                _git(owner, "-c", "submodule.recurse=false", "submodule",
-                     "update", "--init", "--checkout", "--jobs", "2", "--", *paths)
+                _update_submodules(root / parent.path, children)
                 descendants.extend(children)
             parents = descendants
         closure = _inspect_sources(root, selected, migrating=False)
