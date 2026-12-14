@@ -1,10 +1,11 @@
 """Shared component IDs and leaf entries; CMake owns all software dependencies."""
 
 from dataclasses import dataclass
-import json
 from pathlib import Path
 import re
 from types import MappingProxyType
+
+from tools.configure.metadata import read_json
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,4 +47,4 @@ def parse(value):
 
 def load(root=ROOT):
     """Read the catalogue belonging to this exact source tree."""
-    return parse(json.loads((Path(root) / CATALOG).read_bytes()))
+    return parse(read_json(Path(root) / CATALOG))

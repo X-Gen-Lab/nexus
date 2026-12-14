@@ -79,8 +79,8 @@ python tools/configure/configure.py check \
 
 `provider-check` 在一次性目录验证实际 static emitter，不编译或启动硬件。
 Native 只属于 `tests/support/native/`，Python API 必须显式传 `test_support=True`，
-CLI 传 `--test-support`，CMake 测试工程声明 `NEXUS_TEST_SUPPORT=ON`。生产枚举只有
-`stm32f4`；外部 package 不能绕过精确模式和测试 scope 检查。
+CLI 传 `--test-support`，CMake 测试工程声明 `NEXUS_TEST_SUPPORT=ON`。生产包见
+[精确支持范围](../../docs/reference/platforms/support.md)。外部 package 也须通过精确模式和测试 scope 检查。
 
 ## 实现与输入权威
 

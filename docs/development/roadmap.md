@@ -10,6 +10,12 @@ source_language: zh_CN
 
 0.4.0 的[架构重构 PR #97](https://github.com/X-Gen-Lab/nexus/pull/97)已合并。0.5.0 从该基线扩展 SDK 托管模式。下文保留各版独立工作包和验收条件。源码版本不授予发行资格。
 
+## 0.6.0 可持续架构
+
+本轮以 0.5.0 候选为前置，保持现有设备范围、装配 schema 和 factory ABI。升级源码 SDK 时，在新构建目录使用 `find_package(Nexus 0.6.0 EXACT CONFIG REQUIRED)`。依赖准备和打包按所选源码树的组件目录校验。删除组件时同步移除装配引用。
+
+验收时按[工程手册](../reference/contracts/engineering.md)比较冻结树与基线。实测接入、退役、供应商隔离、跨内核消费和停止失败。确认共享构建输入扩大验证范围，局部计划减少重复发现，独立消费者可从搬迁后的 SDK 构建。
+
 ## 0.5.0 候选变更与迁移
 
 Heterogeneous MCU Platform 增加 [ESP-IDF 组件消费](../guides/esp-idf.md)、RV32 与 Xtensa 端口、托管生命周期和显式内存借用。按[精确支持范围](../reference/platforms/support.md)选板。自主管理应用升级时在新目录请求 `find_package(Nexus 0.5.0 EXACT CONFIG REQUIRED)`，按原装配重新生成和编译。托管工程单独导出 `idf_freertos` 源码包。不要混用旧对象或在 IDF 工程引入另一套内核。

@@ -7,15 +7,7 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/io/diagnostic.h"
-
-/** \brief Checked byte spans avoid ordering unrelated C pointers. */
-static bool overlaps(const void* first, size_t first_bytes, const void* second,
-                     size_t second_bytes) {
-    uintptr_t a = (uintptr_t)first;
-    uintptr_t b = (uintptr_t)second;
-    return first_bytes > UINTPTR_MAX - a || second_bytes > UINTPTR_MAX - b ||
-           (a < b + second_bytes && b < a + first_bytes);
-}
+#include "checked_overlap.h"
 
 /** \brief Validate copied state before interpreting any ownership facts. */
 static bool valid_request(const nx_request_observation_t* request) {
@@ -87,7 +79,9 @@ nx_result_t nx_io_diagnose(const nx_io_diagnostic_facts_t* facts,
             overlaps(stream, sizeof(*stream), out, sizeof(*out)) ||
             stream->capacity == 0U || stream->outstanding > stream->capacity ||
             stream->free_blocks != stream->capacity - stream->outstanding ||
-            (stream->next_free && stream->free_blocks == 0U)) {
+            (stream->next_free &&
+             (stream->free_blocks == 0U || stream->stopping ||
+              stream->epoch == UINT64_MAX))) {
             return NX_ERROR_INVALID;
         }
         result.unknown_facts &= ~NX_IO_FACT_STREAM;

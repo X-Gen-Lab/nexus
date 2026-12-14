@@ -130,6 +130,34 @@ TEST(IODiagnostic, StreamAggregateDoesNotInventWhichUserHoldsTheBlock) {
     EXPECT_EQ(out.unknown_facts & NX_IO_FACT_STREAM, 0U);
 }
 
+TEST(IODiagnostic, ClosedStreamCannotAdvertiseAReservableCursor) {
+    nx_stream_observation_t stream{};
+    stream.capacity = stream.free_blocks = 1U;
+    stream.epoch = UINT64_MAX - 1U;
+    stream.next_free = true;
+    nx_io_diagnostic_facts_t facts{};
+    facts.stream = &stream;
+    nx_io_diagnostic_t out{};
+    ASSERT_EQ(nx_io_diagnose(&facts, &out), NX_SUCCESS);
+    EXPECT_EQ(out.findings, 0U);
+
+    const auto previous = out;
+    stream.stopping = true;
+    EXPECT_EQ(nx_io_diagnose(&facts, &out), NX_ERROR_INVALID);
+    EXPECT_EQ(out.findings, previous.findings);
+    EXPECT_EQ(out.unknown_facts, previous.unknown_facts);
+
+    stream.stopping = false;
+    stream.epoch = UINT64_MAX;
+    EXPECT_EQ(nx_io_diagnose(&facts, &out), NX_ERROR_INVALID);
+    EXPECT_EQ(out.findings, previous.findings);
+    EXPECT_EQ(out.unknown_facts, previous.unknown_facts);
+
+    stream.next_free = false;
+    ASSERT_EQ(nx_io_diagnose(&facts, &out), NX_SUCCESS);
+    EXPECT_NE(out.findings & NX_IO_DIAG_STREAM_CURSOR_BUSY, 0U);
+}
+
 TEST(IODiagnostic, InvalidSnapshotsAndOverlappingOutputLeaveFactsUntouched) {
     nx_io_diagnostic_facts_t facts{};
     nx_io_diagnostic_t out{777U, 888U};

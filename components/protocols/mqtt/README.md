@@ -28,7 +28,7 @@ origin；安装版使用已验证 manifest 和精确依赖记录，均不接受�
 普通消费者看不到供应商／私有 profile 头。
 
 ```cmake
-find_package(Nexus 0.5.0 EXACT CONFIG REQUIRED)
+find_package(Nexus 0.6.0 EXACT CONFIG REQUIRED)
 nexus_add_coremqtt()
 nexus_add_firmware(my_device SOURCES main.c
     LIBRARIES Nexus::CoreMQTTStorage)

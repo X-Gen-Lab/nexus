@@ -73,7 +73,7 @@ ESP-IDF 工程使用 `integrations/esp_idf/nexus` 组件与 `idf_freertos` 源�
 接入。`tests/support/native/` 是显式主机测试模型，不能建立硬件能力或物理资格。
 
 模型执行、ARM／RV32／Xtensa 链接、SDK 消费和物理 HIL 分别验证；实板 HIL 当前为
-`not_executed`。源码版本为 **0.5.0**，发行身份以
+`not_executed`。源码版本为 **0.6.0**，发行身份以
 [GitHub Releases](https://github.com/X-Gen-Lab/nexus/releases) 为准。
 
 修改平台前阅读[开发流程](docs/development/workflow.md)、

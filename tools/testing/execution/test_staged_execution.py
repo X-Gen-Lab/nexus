@@ -3,6 +3,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -78,7 +79,7 @@ class StagedExecutionTests(unittest.TestCase):
         output = io.StringIO()
         with patch.object(tdd_gate, "ROOT", self.root), \
                 patch.object(tdd_gate, "execute", side_effect=execute), \
-                patch.dict("os.environ", {}, clear=True), \
+                patch.dict(os.environ, {"PATH": os.environ["PATH"]}, clear=True), \
                 redirect_stdout(output), redirect_stderr(output):
             result = tdd_gate.main(arguments if arguments is not None
                                    else ["--staged", "--all"])

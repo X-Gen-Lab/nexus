@@ -59,6 +59,8 @@ class HardwareImpactTests(unittest.TestCase):
                     result = build_impact.plan_hardware(self.root, [path, board, changed])
                     self.assertEqual(result["assemblies"], expected)
                 self.assertEqual(build_impact.plan_hardware(self.root, [path])["assemblies"], [])
+                hosted = build_impact.plan_hardware(self.root, ["soc/espressif/gpio.c"])
+                self.assertEqual(hosted["assemblies"], [])
 
     def test_invalid_hosted_tag_cannot_hide_an_arm_assembly(self):
         name = "tools/configure/assemblies/alpha.toml"
@@ -81,7 +83,8 @@ class HardwareImpactTests(unittest.TestCase):
             "tools/configure/assemblies/beta.toml"])
 
     def test_new_platform_and_shared_ip_files_reach_both_families(self):
-        for path in ("platform/clock_domain/src/clock_domain.c",
+        for path in ("soc/st/common/timebase.h", "soc/st/common/ip.cmake",
+                     "platform/clock_domain/src/clock_domain.c",
                      "drivers/ip/bxcan/private.h", "drivers/ip/Engines.cmake"):
             with self.subTest(path=path):
                 self.write(path, "\n")
@@ -183,9 +186,24 @@ class HardwareImpactTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(build_impact.plan_hardware(self.root, [name])["assemblies"],
                                  ["tools/configure/assemblies/alpha.toml"])
-        for name in ("cmake/platform/Firmware.cmake", "integrations/Power.cmake",
-                     "CMakeLists.txt", "tools/configure/generation/emission.py"):
-            self.assertEqual(len(build_impact.plan_hardware(self.root, [name])["assemblies"]), 2)
+        for name in ("CMakeLists.txt", "cmake/Nexus.cmake", "cmake/platform/CMakeLists.txt",
+                     "cmake/platform/Firmware.cmake", "cmake/dependencies/ComponentSource.cmake",
+                     "integrations/Power.cmake", "tools/configure/generation/emission.py",
+                     "dependencies/platform-compatibility.json", "tools/dev/cache.py",
+                     "tools/measurement/workload.c", "tools/measurement/artifacts.py",
+                     "tools/measurement/build_profile.py", "tools/measurement/build_resources.py",
+                     "tools/measurement/resources.py", "tools/measurement/elf.py",
+                     "tools/evidence/common.py", "tools/evidence/identity.py",
+                     "tools/__init__.py", "tools/nexus_tooling/vendor_source.py",
+                     "tools/maintenance/component_lock.py", "tools/maintenance/cmsis_device_lock.py"):
+            with self.subTest(name=name):
+                self.assertEqual(len(build_impact.plan_hardware(self.root, [name])["assemblies"]), 2)
+        for name in ("integrations/esp_idf/nexus/CMakeLists.txt", "tools/esp_idf/emit.py",
+                     "cmake/package/verification/drive_control/CMakeLists.txt",
+                     "tools/measurement/compare.py", "cmake/package/package_source_sdk.py",
+                     "tools/nexus_tooling/packages/suppliers.py"):
+            with self.subTest(name=name):
+                self.assertFalse(build_impact.plan_hardware(self.root, [name])["assemblies"])
 
     def test_real_target_dependencies_exclude_unselected_target_and_expire(self):
         assembly = "tools/configure/assemblies/alpha.toml"
@@ -248,6 +266,41 @@ class HardwareImpactTests(unittest.TestCase):
         self.git("commit", "-qm", "Declared layout input")
         self.assertEqual(build_impact.plan_hardware(self.root, [layout])["assemblies"], [name])
 
+    def test_imported_source_and_lock_follow_both_package_snapshots(self):
+        self.write("soc/st/f4/package.json", json.dumps(
+            {"family": "f4", "source_directory": "src", "facts": {"soc": "part.json"}}))
+        fact = "soc/st/f4/src/part.json"
+        self.write(fact, '{"source_lock":"vendors/st/old/source.lock.json"}')
+        self.git("add", "soc")
+        self.git("commit", "-qm", "Use the previous archive")
+        self.write(fact, '{"source_lock":"vendors/st/new/source.lock.json"}')
+        for archive in ("old", "new", "newer"):
+            for member in ("source.lock.json", "Firmware/chip.h"):
+                with self.subTest(archive=archive, member=member):
+                    plan = build_impact.plan_hardware(
+                        self.root, [f"vendors/st/{archive}/{member}"])
+                    expected = [] if archive == "newer" else [
+                        "tools/configure/assemblies/alpha.toml"]
+                    self.assertEqual(plan["assemblies"], expected)
+
+    def test_supplier_selection_reads_each_tree_component_catalogue(self):
+        name = "tools/configure/assemblies/alpha.toml"
+        catalog = "components/catalog.json"
+        for component in ("mqtt", "local"):
+            self.write(catalog, json.dumps({"schema_version": 1, "components": [
+                {"id": component, "entry": "", "target": "Nexus::Example"}]}))
+            self.write(name, 'schema=2\nbackend="baremetal"\nboard="alpha"\n'
+                       f'components=["{component}"]\n')
+            self.git("add", ".")
+            if component == "mqtt":
+                self.git("commit", "-qm", "Former owner of the MQTT supplier")
+        plan = build_impact.plan_hardware(self.root, ["ext/coremqtt"])
+        self.assertEqual(plan["assemblies"], [name])
+        self.assertEqual(plan["contexts"][name]["suppliers"], [])
+        self.write(catalog, '{"schema_version":1,"components":[]}')
+        with self.assertRaisesRegex(ValueError, "component"):
+            build_impact.plan_hardware(self.root, ["ext/coremqtt"])
+
     def test_supplier_and_overlay_use_actual_family_and_backend_owners(self):
         self.write("soc/st/f4/package.json", json.dumps({
             "family": "f4", "dependencies": {"hal": "stm32f4_hal"}}))
@@ -255,7 +308,8 @@ class HardwareImpactTests(unittest.TestCase):
                    'schema=2\nbackend="freertos"\nboard="alpha"\n')
         self.git("add", ".")
         self.git("commit", "-qm", "One family owns a supplier and kernel")
-        for name in ("vendors/st/stm32f4_hal", "dependencies/stm32f4-hal.lock.json"):
+        for name in ("vendors/st/stm32f4_hal", "dependencies/stm32f4-hal.lock.json",
+                     "tools/maintenance/stm32f4_hal_lock.py"):
             self.assertEqual(build_impact.plan_hardware(self.root, [name])["assemblies"],
                              ["tools/configure/assemblies/alpha.toml",
                               "tools/configure/assemblies/rtos.toml"])

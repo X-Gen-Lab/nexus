@@ -10,7 +10,7 @@
 | 平台为谁解决什么问题 | [项目愿景](docs/explanation/project-vision.md) |
 | 为何采用静态装配、窄接口和显式所有权 | [设计原则](docs/explanation/design-principles.md) |
 | 当前系统怎样运行，各层拥有哪些状态 | [平台架构](docs/explanation/platform-architecture.md) |
-| 0.3 还要做什么，如何判断完成 | [版本路线图](docs/development/roadmap.md) |
+| 各版本的范围与退出条件 | [版本路线图](docs/development/roadmap.md) |
 | 如何分工、开发、独立审查与交接 | [开发流程](docs/development/workflow.md) |
 | 实现和注释采用什么风格 | [代码规范](docs/development/coding-standards.md) |
 | 哪些测试与质量门禁适用 | [工程合同](docs/reference/contracts/engineering.md) |
@@ -24,7 +24,11 @@
 - 修改 schema、typed IR、factory 或 CMake 时，对照[接入合同](docs/reference/contracts/integration.md)和[构建合同](docs/reference/contracts/build-system.md)检查拒绝路径、静态实例、依赖与独立 SDK 消费。私有实现不得在 Board 或 SoC 引入 Python、在固件基础路径引入堆、隐式调度或运行时注册。
 - 更新第三方代码时按[依赖来源与选版](docs/development/dependencies.md)核验 gitlink、来源锁和许可证。保留指定库存，仅准备选中的依赖。生产 SoC 与显式启用的 Native 测试模型分别验收。
 
-## 3. 编程原则执行
+## 3. 准入与停止
+
+先说明真实消费者、未解决的约束和不做的损失。优先删除、复用、组合或交给已有 owner。
+新增公共语义须说明现有合同为何不足。按[工程手册](docs/reference/contracts/engineering.md)核对维护等级与复杂度预算。
+交付前独立检查能否用更少机制保持相同行为。需求满足、门禁通过且剩余成本有依据时停止，不为指标扩大范围。
 
 - **KISS**。优先直接控制流与显式状态。精简实现时保留硬件顺序、回读、屏障和失败恢复。
 - **YAGNI**。只实现当前合同。移除废弃入口时，同步清理实现、配置、测试、打包与文档。

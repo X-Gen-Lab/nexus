@@ -9,6 +9,11 @@ Identify changed Core/Arch/I/O/OS/provider/component contracts and exact maintai
 modes. Explain retained storage, deadlines, cancellation/drain and failure state
 when applicable. Product policy and private PCB inputs belong in external consumers.
 
+For substantial changes, compare the base and candidate using the
+[engineering handbook](https://github.com/X-Gen-Lab/nexus/blob/main/docs/reference/contracts/engineering.md). Identify
+the consumer, what was removed or retained, the cost of change and retirement,
+and the evidence for any growth beyond the baseline.
+
 ## Executed validation
 
 | Evidence | Exact identity and executed result |

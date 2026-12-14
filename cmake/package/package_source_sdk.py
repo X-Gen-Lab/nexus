@@ -36,6 +36,7 @@ try:
     from tools.nexus_tooling.packages import suppliers
     from tools.nexus_tooling.vendor_import_identity import reviewed_import, validate_import_record
     from tools.nexus_tooling.vendor_source import verify as verify_vendor_import
+    from tools.configure import component_catalog
     from tools.configure.metadata import parse_json, snapshot
     from tools.configure import dependencies as configuration_dependencies
     from tools.configure import packages as source_packages
@@ -345,14 +346,18 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
         chosen, policy_inputs, semantic_version = _packages_for_root(
             root, packages, package_records)
     from tools.maintenance.source_selection import runtime_selection
+    inputs = dict(policy_inputs)
     try:
+        catalog = None
+        if components:
+            raw, inputs[component_catalog.CATALOG] = stable_file(root, component_catalog.CATALOG)
+            catalog = component_catalog.parse(parse_json(raw))
         direct_dependencies = tuple(
             item for package in chosen
             for item in runtime_selection(package.family, backend=backend,
-                                          components=components, package=package))
+                                          components=components, package=package, catalog=catalog))
     except ValueError as error:
         raise SDKError("Invalid source SDK selection: " + str(error)) from error
-    inputs = dict(policy_inputs)
     device_inputs = {}
     catalog_core_commits = {}
     for package in chosen:

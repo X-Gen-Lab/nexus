@@ -3,12 +3,49 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
+from tests.integration.assemblies.gd32_freertos_gpio import verify
 from tools.configure import configure
 
 ROOT = Path(__file__).resolve().parents[4]
 BOARDS = (("gd32f403z_eval", "GD32F403ZET6", "gpio-pf0", 7999),
           ("gd32f470_liangshan", "GD32F470ZGT6", "gpio-pd7", 15999))
+
+
+class Gd32TimebaseCalls(unittest.TestCase):
+    def inspect_park(self, instruction, target="nx_gd_timer1_park.constprop.0"):
+        assembly = {
+            "TIMER1_IRQHandler": f" 80005ba:\tf7ff fe7f\tbl\t80002bc <{target}>",
+            target: instruction,
+            "nx_arch_isb": " 80009b0:\t4770\tbx\tlr",
+        }
+
+        def objdump(command, *, text):
+            name = command[2].removeprefix("--disassemble=")
+            return f"<{name}>:\n{assembly[name]}\n"
+
+        with mock.patch.object(verify.subprocess, "check_output", side_effect=objdump):
+            return verify.timebase_calls("objdump", "image.elf")
+
+    def test_park_clone_and_barrier_are_inspected_by_linked_name(self):
+        calls = self.inspect_park(
+            " 80002ea:\tf000 fb5f\tbl\t80009ac <nx_arch_isb>\n"
+            " 80002fe:\te7fc\tb.n\t80002fa <nx_gd_timer1_park.constprop.0+0x3e>")
+        self.assertEqual(calls, ["TIMER1_IRQHandler", "nx_arch_isb",
+                                 "nx_gd_timer1_park.constprop.0"])
+
+    def test_park_cannot_hide_unknown_or_indirect_calls(self):
+        error = r"Unreviewed TIMER1 transfer in nx_gd_timer1_park\.constprop\.0:"
+        for instruction in (" 80002ea:\tf000 fb5f\tbl\t80009ac <xTaskCreateStatic>",
+                            " 80002ea:\t4798\tblx\tr3"):
+            with self.subTest(instruction=instruction):
+                with self.assertRaisesRegex(ValueError, error):
+                    self.inspect_park(instruction)
+
+    def test_unreviewed_park_suffix_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Unreviewed TIMER1 transfer in TIMER1_IRQHandler"):
+            self.inspect_park(" 80002ea:\t4770\tbx\tlr", "nx_gd_timer1_park.constprop.0.other")
 
 
 class Gd32FreeRtosGpio(unittest.TestCase):

@@ -8,16 +8,8 @@
  */
 
 #include "nexus/io/stream_budget.h"
+#include "checked_overlap.h"
 #include "nexus/arch/arch.h"
-
-/** \brief Checked byte spans; no ordering of unrelated C pointers. */
-static bool overlaps(const void* first, size_t first_bytes, const void* second,
-                     size_t second_bytes) {
-    uintptr_t a = (uintptr_t)first;
-    uintptr_t b = (uintptr_t)second;
-    return first_bytes > UINTPTR_MAX - a || second_bytes > UINTPTR_MAX - b ||
-           (a < b + second_bytes && b < a + first_bytes);
-}
 
 /** \brief Check the full time domain before multiplying either operand. */
 static bool multiply_u64(uint64_t first, uint64_t second, uint64_t* product) {

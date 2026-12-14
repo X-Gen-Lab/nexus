@@ -391,6 +391,30 @@ class ChangedDomainTests(unittest.TestCase):
         self.assertTrue(plan.get("testing"))
         self.assertTrue(plan.get("configure"))
 
+    def test_unreviewed_behavior_inputs_keep_their_tool_domains(self):
+        for path, domains in (("tests/behavior/os/mpu_port_model.py", ("testing",)),
+                              ("tests/behavior/future.json", ("testing", "configure")),
+                              ("tests/behavior/future.unknown", run_tool_tests.SUITES)):
+            with self.subTest(path=path):
+                self.assertEqual(run_tool_tests.commit_tool_plan([path]), dict.fromkeys(domains))
+
+    def test_multiple_tool_edits_discover_each_domain_once_per_plan(self):
+        names = ["scripts/ci/verification.py", "scripts/ci/verification_impact.py"]
+        with patch.object(run_tool_tests, "discover_modules",
+                          wraps=run_tool_tests.discover_modules) as discover:
+            for attempt in (1, 2):
+                plan = run_tool_tests.commit_tool_plan(names)
+                self.assertEqual(plan["ci"], ("scripts/ci/test_verification.py",
+                                              "scripts/ci/test_verification_impact.py"))
+                self.assertEqual(discover.call_count, attempt)
+
+    def test_linked_gd32_verifier_keeps_host_and_assembly_contracts(self):
+        folder = "tests/integration/assemblies/gd32_freertos_gpio/"
+        module = folder + "test_selection.py"
+        self.assertIn(module, run_tool_tests.discover_modules("integration"))
+        self.assertEqual(run_tool_tests.commit_tool_plan([folder + "verify.py"]),
+                         {"testing": None, "integration": (module,)})
+
     def test_google_plan_helper_selects_its_complete_behavior_contract(self):
         self.assertEqual(run_tool_tests.commit_tool_plan([
             "tests/cmake/GooglePlan.cmake"]), {"testing": (

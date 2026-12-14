@@ -7,15 +7,7 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "stream_profile_storage.h"
-
-/** \brief Compare checked integer extents without unrelated pointer order. */
-static bool overlaps(const void* first, size_t first_bytes, const void* second,
-                     size_t second_bytes) {
-    uintptr_t a = (uintptr_t)first;
-    uintptr_t b = (uintptr_t)second;
-    return first_bytes > UINTPTR_MAX - a || second_bytes > UINTPTR_MAX - b ||
-           (a < b + second_bytes && b < a + first_bytes);
-}
+#include "checked_overlap.h"
 
 /** \brief The reviewed double-buffer owner also needs a free replacement. */
 nx_result_t
