@@ -49,6 +49,8 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
         APPEND
         PROPERTY
             CMAKE_CONFIGURE_DEPENDS
+                # Reconfigure after withdrawal before Ninja creates an unowned output directory.
+                "${nx_gen}/.nx-idf"
                 "${nx_generator}"
                 "${NEXUS_ASSEMBLY}"
                 "${nx_sdkconfig}"
