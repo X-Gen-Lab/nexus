@@ -7,7 +7,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import esp_capture as capture
+if __package__:
+    from . import esp_capture as capture
+else:
+    import esp_capture as capture
 
 
 DIGEST = "5" * 64

@@ -98,17 +98,21 @@ def silicon_interfaces(facts, sdk):
     return tuple(sorted(key for key, value in facts.items() if value))
 
 
-def reconcile(target, data, soc, board, sdk):
+def check_facts(target, soc, board):
     obj(soc, {"target", "arch", "chips", "max_cpu_mhz", "strap", "usb",
               "flash_psram", "rtc", "caps", "source", "revision", "interfaces"}, context="SoC")
     obj(board, {"target", "pcb", "profiles", "xtal_mhz", "io_mv", "header_pins",
                 "console", "rgb_led", "source", "schematic", "datasheet"}, context="board")
-    for source in (data, board, soc):
-        expect(source, "target", target)
     for source in (board, soc):
+        expect(source, "target", target)
         text(source["source"], "source")
     for key in ("schematic", "datasheet", "pcb"):
         text(board[key], key)
+
+
+def reconcile(target, data, soc, board, sdk):
+    check_facts(target, soc, board)
+    expect(data, "target", target)
     expect(data, "pcb", board["pcb"])
     name = text(data["board"], "board")
     if not isinstance(board["profiles"], dict) or name not in board["profiles"]:

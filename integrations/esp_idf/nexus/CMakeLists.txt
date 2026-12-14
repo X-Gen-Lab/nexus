@@ -6,7 +6,7 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     if(NOT IDF_TARGET MATCHES "^(esp32|esp32s3|esp32c3|esp32c6)$")
         message(FATAL_ERROR "Unsupported Nexus IDF_TARGET '${IDF_TARGET}'")
     endif()
-    if(NOT IS_ABSOLUTE "${NEXUS_ASSEMBLY}" OR NOT EXISTS "${NEXUS_ASSEMBLY}")
+    if(NOT IS_ABSOLUTE "${NEXUS_ASSEMBLY}")
         message(FATAL_ERROR "Pass an absolute NEXUS_ASSEMBLY TOML path")
     endif()
     idf_build_get_property(nx_python PYTHON)
@@ -59,17 +59,33 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
                 "${nx_root}/soc/espressif/facts/${IDF_TARGET}.json"
                 "${nx_root}/boards/espressif/${IDF_TARGET}/board.json"
                 "${nx_root}/tools/configure/bundle.py"
+                "${nx_root}/tools/configure/metadata.py"
                 "${nx_root}/tools/configure/validation.py"
                 "${nx_root}/tools/configure/resource_graph.py"
                 "${nx_root}/tools/configure/providers/common.py"
                 "${nx_root}/tools/configure/generation/calls.py"
     )
-    execute_process(
-        COMMAND
-            "${nx_python}" -B "${nx_generator}" --target "${IDF_TARGET}"
-            --config "${NEXUS_ASSEMBLY}" --sdkconfig "${nx_sdkconfig}" --output
-            "${nx_gen}"
-        COMMAND_ERROR_IS_FATAL ANY
+    set(nx_generate
+        "${nx_python}"
+        -B
+        "${nx_generator}"
+        --target
+        "${IDF_TARGET}"
+        --config
+        "${NEXUS_ASSEMBLY}"
+        --sdkconfig
+        "${nx_sdkconfig}"
+        --output
+        "${nx_gen}"
+    )
+    execute_process(COMMAND ${nx_generate} COMMAND_ERROR_IS_FATAL ANY)
+    # Ninja follows links and only sees their target timestamps. Revalidate
+    # inputs on every build. The bundle retains timestamps for identical bytes.
+    add_custom_target(
+        nexus_idf_bindings
+        COMMAND ${nx_generate}
+        BYPRODUCTS "${nx_gen}/nx_idf_bindings.c" "${nx_gen}/nx_idf_bindings.h"
+        VERBATIM
     )
 endif()
 
