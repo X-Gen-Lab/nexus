@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: cbc02d231170eb9a936dbbc1ebccdcdd8a67935b4eef3174ab88151f0d42a613\n"
+"X-Nexus-Source-SHA256: be2a2fcf17602b721cc33c5086a13c06c338da2d915af32af8b179c295823f81\n"
 
 #: ../../../../docs/reference/contracts/os/execution.md:9
 msgid "OS 执行与生命周期合同"
@@ -58,10 +58,14 @@ msgstr ""
 " full-platform boundaries."
 
 #: ../../../../docs/reference/contracts/os/execution.md:23
-msgid "`Core` 保持无 OS/Arch 依赖。发布的 acquire/release 语义独立于内核。"
+msgid ""
+"`Core` 公共类型不依赖 OS 或 Arch。请求存储的编译条件见[平台架构](../../../explanation/platform-"
+"architecture.md)。发布的 acquire/release 语义独立于内核。"
 msgstr ""
-"`Core` has no OS/Arch dependencies. Published acquire/release semantics are "
-"kernel-independent."
+"The public types in `Core` have no OS or Arch dependencies. See [platform "
+"architecture](../../../explanation/platform-architecture.md) for the build "
+"conditions governing request storage. Publication uses acquire/release "
+"semantics independent of the kernel."
 
 #: ../../../../docs/reference/contracts/os/execution.md:24
 msgid "`Arch` 拥有 CPU-local IRQ 掩码、原子操作和浅睡眠原语，不拥有 Tick、任务或设备。"
@@ -87,8 +91,8 @@ msgid ""
 "`Product` 创建 owner/producer/coordinator，提供 timer/trace/fail-stop port，并启动 "
 "scheduler。 `nx_platform_start()` 不替产品启动 scheduler。"
 msgstr ""
-"Products create owners/producers/coordinators, provide timer/trace/fail-stop"
-" ports and start schedulers. `nx_platform_start()` never starts them on the "
+"`Product` creates owners/producers/coordinators, provides timer/trace/fail-stop"
+" ports and starts the scheduler. `nx_platform_start()` never starts it on the "
 "product’s behalf."
 
 #: ../../../../docs/reference/contracts/os/execution.md:30
@@ -963,7 +967,7 @@ msgstr "`TIMEOUT`"
 #: ../../../../docs/reference/contracts/os/execution.md:0
 msgid "只结束本次等待预算；不能释放尚未 SETTLED 的 operation/bytes"
 msgstr ""
-"Only this wait budget ends; unsettled operations/bytes cannot be released."
+"Only this wait budget ends. Do not release operations or bytes until the request reaches SETTLED."
 
 #: ../../../../docs/reference/contracts/os/execution.md:0
 msgid "`CANCELLED`"

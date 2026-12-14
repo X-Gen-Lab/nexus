@@ -20,7 +20,7 @@ OS 提供有界等待、显式任务和同步存储，设备接口不依赖 sche
 
 当前执行语义见[FIG-08及源码依据](../../diagrams.md#fig-08-wait-wake与外部退出)。
 后端和完整平台边界见[FIG-01](../../../assets/diagrams/platform-architecture.svg)。
-- `Core` 保持无 OS/Arch 依赖。发布的 acquire/release 语义独立于内核。
+- `Core` 公共类型不依赖 OS 或 Arch。请求存储的编译条件见[平台架构](../../../explanation/platform-architecture.md)。发布的 acquire/release 语义独立于内核。
 - `Arch` 拥有 CPU-local IRQ 掩码、原子操作和浅睡眠原语，不拥有 Tick、任务或设备。
 - `OS` 以共同接口连接所选后端并检验真实能力；公共 Wait 本身不创建任务、推进设备或派发。
 - `SoC` 拥有时钟、控制器、实际 IRQ 和可用计时器；Board 拥有实际引脚、电气与外部器件。

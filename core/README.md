@@ -3,7 +3,8 @@
 Core 提供调用者持有存储的 C11 请求准入、完成状态、稳定控制身份、单调绝对
 截止时间、可选观察和整平台冷态协调。公共头在 `include/nexus/core/`，公共入口在
 `src/`；固定装配可见的同源 C 实现在 `private/`。
-它不依赖设备、Arch、OS 或厂商 SDK，没有堆、全局注册表或隐藏执行线程。
+公共头不依赖设备、Arch、OS 或厂商 SDK。请求存储的特定编译条件见
+[平台架构](../docs/explanation/platform-architecture.md)。Core 没有堆、全局注册表或隐藏执行线程。
 I/O 具体实现、责任者和等待适配在这些基础合同上组合具体行为。
 
 ![FIG-06：Core 请求状态与借用](../docs/assets/diagrams/request-lifecycle.svg)

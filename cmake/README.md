@@ -14,7 +14,7 @@ python scripts/tools/cmake_format.py
 
 第二条命令显式格式化自有文件；vendor、依赖和构建输出不参与。普通提交使用同一检查。
 
-生产 provider 由装配选择 STM32F4 或 STM32F1 包，具体实现由精确器件和模式事实限定。器件宏与
+自主管理装配按[精确支持范围](../docs/reference/platforms/support.md)选取生产包。器件宏与
 startup 从型号事实导出；官方 HAL／LL、Device 和 Handle 保持私有。未选模块不参与
 编译，section GC 再移除未引用函数，两者分别验证。
 
