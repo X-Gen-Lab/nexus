@@ -7,18 +7,10 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/io/observation.h"
+#include "checked_overlap.h"
 #include "nexus/io/i2c.h"
 #include "nexus/io/spi.h"
 #include "nexus/io/uart.h"
-
-/** \brief Checked spans avoid ordering unrelated pointers and address wrap. */
-static bool overlaps(const void* first, size_t first_bytes, const void* second,
-                     size_t second_bytes) {
-    uintptr_t a = (uintptr_t)first;
-    uintptr_t b = (uintptr_t)second;
-    return first_bytes > UINTPTR_MAX - a || second_bytes > UINTPTR_MAX - b ||
-           (a < b + second_bytes && b < a + first_bytes);
-}
 
 /** \brief Facts are supplied, never guessed from another observation kind. */
 static bool valid_timestamp(const nx_io_timestamp_t* stamp) {

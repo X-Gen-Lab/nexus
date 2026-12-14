@@ -7,6 +7,7 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/io/frame_stream.h"
+#include "checked_overlap.h"
 #include "nexus/arch/arch.h"
 
 /** \brief Check an extent before adding, without forming payload pointers. */
@@ -110,14 +111,6 @@ nx_result_t nx_frame_layout_audio(const nx_frame_audio_format_t* format,
     return nx_frame_layout_planar(&plane, 1U, layout);
 }
 
-/** \brief Wrapped addresses fail closed before overlap comparisons. */
-static bool overlap(const void* first, size_t a, const void* second, size_t b) {
-    uintptr_t x = (uintptr_t)first;
-    uintptr_t y = (uintptr_t)second;
-    return a > UINTPTR_MAX - x || b > UINTPTR_MAX - y ||
-           (x < y + b && y < x + a);
-}
-
 /** \brief Validate immutable geometry without trusting its cached extent. */
 static bool layout_valid(const nx_frame_layout_t* layout) {
     nx_frame_layout_t checked;
@@ -133,15 +126,15 @@ static bool output_disjoint(const nx_frame_stream_t* framed, const void* output,
     const nx_stream_t* stream = framed->stream;
     if (stream == NULL || stream->slots == NULL || stream->count == 0U ||
         stream->count > SIZE_MAX / sizeof(*stream->slots) ||
-        overlap(output, bytes, framed, sizeof(*framed)) ||
-        overlap(output, bytes, stream, sizeof(*stream)) ||
-        overlap(output, bytes, stream->slots,
-                stream->count * sizeof(*stream->slots))) {
+        overlaps(output, bytes, framed, sizeof(*framed)) ||
+        overlaps(output, bytes, stream, sizeof(*stream)) ||
+        overlaps(output, bytes, stream->slots,
+                 stream->count * sizeof(*stream->slots))) {
         return false;
     }
     for (size_t i = 0U; i < stream->count; ++i) {
-        if (overlap(output, bytes, stream->slots[i].data,
-                    stream->slots[i].capacity)) {
+        if (overlaps(output, bytes, stream->slots[i].data,
+                     stream->slots[i].capacity)) {
             return false;
         }
     }
@@ -156,9 +149,9 @@ nx_result_t nx_frame_stream_initialize(nx_frame_stream_t* framed,
         stream->slots == NULL || stream->count == 0U ||
         stream->count > SIZE_MAX / sizeof(*stream->slots) ||
         (uintptr_t)framed % _Alignof(nx_frame_stream_t) != 0U ||
-        overlap(framed, sizeof(*framed), stream, sizeof(*stream)) ||
-        overlap(framed, sizeof(*framed), stream->slots,
-                stream->count * sizeof(*stream->slots))) {
+        overlaps(framed, sizeof(*framed), stream, sizeof(*stream)) ||
+        overlaps(framed, sizeof(*framed), stream->slots,
+                 stream->count * sizeof(*stream->slots))) {
         return NX_ERROR_INVALID;
     }
     if (nx_arch_in_isr() || nx_arch_irq_is_masked()) {
@@ -178,15 +171,15 @@ nx_result_t nx_frame_stream_initialize(nx_frame_stream_t* framed,
             return NX_ERROR_BUSY;
         }
         if (slot->data == NULL || slot->capacity < layout->bytes ||
-            overlap(framed, sizeof(*framed), slot->data, slot->capacity) ||
-            overlap(stream, sizeof(*stream), slot->data, slot->capacity) ||
-            overlap(stream->slots, stream->count * sizeof(*stream->slots),
-                    slot->data, slot->capacity)) {
+            overlaps(framed, sizeof(*framed), slot->data, slot->capacity) ||
+            overlaps(stream, sizeof(*stream), slot->data, slot->capacity) ||
+            overlaps(stream->slots, stream->count * sizeof(*stream->slots),
+                     slot->data, slot->capacity)) {
             return NX_ERROR_INVALID;
         }
         for (size_t j = 0U; j < i; ++j) {
-            if (overlap(slot->data, slot->capacity, stream->slots[j].data,
-                        stream->slots[j].capacity)) {
+            if (overlaps(slot->data, slot->capacity, stream->slots[j].data,
+                         stream->slots[j].capacity)) {
                 return NX_ERROR_INVALID;
             }
         }
@@ -281,7 +274,7 @@ nx_result_t nx_frame_dma_view(const nx_frame_dma_loan_t* loan, size_t plane,
     if (loan == NULL || loan->identity != loan || loan->owner == NULL) {
         return NX_ERROR_STATE;
     }
-    if (overlap(loan, sizeof(*loan), view, sizeof(*view)) ||
+    if (overlaps(loan, sizeof(*loan), view, sizeof(*view)) ||
         !output_disjoint(loan->owner, view, sizeof(*view))) {
         return NX_ERROR_INVALID;
     }
