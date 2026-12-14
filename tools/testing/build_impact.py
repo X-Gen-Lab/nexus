@@ -12,7 +12,7 @@ import tempfile
 import tomllib
 from types import SimpleNamespace
 
-from tools.configure import dependencies, metadata
+from tools.configure import component_catalog, dependencies, metadata
 from tools.dev.change_paths import classify
 from tools.maintenance.source_catalogue import ALL_SOURCE_DEPENDENCIES
 from tools.maintenance.source_selection import runtime_selection
@@ -31,7 +31,8 @@ def _git(root, *args, data=None):
 
 
 def _metadata(path):
-    return ((path.startswith(_ASSEMBLY_ROOTS) and path.endswith(".toml"))
+    return (path == component_catalog.CATALOG
+            or (path.startswith(_ASSEMBLY_ROOTS) and path.endswith(".toml"))
             or (path.startswith(("soc/", *_ASSEMBLY_ROOTS)) and
                 PurePosixPath(path).name in {"board.json", "package.json"}))
 
@@ -88,6 +89,10 @@ def _relative(parent, value):
 
 def _inventory(files, *, previous=(), suppliers=False):
     packages, requirements, selections = {}, {}, {}
+    # Each side of a retirement must use its own component identities.
+    catalog = {}
+    if suppliers and component_catalog.CATALOG in files:
+        catalog = component_catalog.parse(metadata.parse_json(files[component_catalog.CATALOG]))
     boards = {}
     for name, raw in files.items():
         if name.startswith("soc/") and name.endswith("/package.json"):
@@ -148,7 +153,7 @@ def _inventory(files, *, previous=(), suppliers=False):
             if key not in selections:
                 package = SimpleNamespace(family=family, dependencies=requirements[family])
                 selections[key] = [item.identifier for item in runtime_selection(
-                    family, backend=key[1], components=key[2], package=package)]
+                    family, backend=key[1], components=key[2], package=package, catalog=catalog)]
             assemblies[name]["suppliers"] = selections[key]
     return assemblies
 

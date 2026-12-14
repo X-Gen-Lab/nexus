@@ -263,6 +263,24 @@ class HardwareImpactTests(unittest.TestCase):
         self.git("commit", "-qm", "Declared layout input")
         self.assertEqual(build_impact.plan_hardware(self.root, [layout])["assemblies"], [name])
 
+    def test_supplier_selection_reads_each_tree_component_catalogue(self):
+        name = "tools/configure/assemblies/alpha.toml"
+        catalog = "components/catalog.json"
+        for component in ("mqtt", "local"):
+            self.write(catalog, json.dumps({"schema_version": 1, "components": [
+                {"id": component, "entry": "", "target": "Nexus::Example"}]}))
+            self.write(name, 'schema=2\nbackend="baremetal"\nboard="alpha"\n'
+                       f'components=["{component}"]\n')
+            self.git("add", ".")
+            if component == "mqtt":
+                self.git("commit", "-qm", "Former owner of the MQTT supplier")
+        plan = build_impact.plan_hardware(self.root, ["ext/coremqtt"])
+        self.assertEqual(plan["assemblies"], [name])
+        self.assertEqual(plan["contexts"][name]["suppliers"], [])
+        self.write(catalog, '{"schema_version":1,"components":[]}')
+        with self.assertRaisesRegex(ValueError, "component"):
+            build_impact.plan_hardware(self.root, ["ext/coremqtt"])
+
     def test_supplier_and_overlay_use_actual_family_and_backend_owners(self):
         self.write("soc/st/f4/package.json", json.dumps({
             "family": "f4", "dependencies": {"hal": "stm32f4_hal"}}))

@@ -79,6 +79,42 @@ class SDKExportOwnershipTests(unittest.TestCase):
         self.assertEqual(self.sdk.owned_source_files(
             self.root, entries, profile=profile), ())
 
+    def test_component_selection_belongs_to_the_captured_source_root(self):
+        from tools.dev.dependencies import required_submodules
+        from tools.evidence.common import EvidenceError
+
+        self.default_scope()
+        path = self.root / "components/catalog.json"
+        path.parent.mkdir()
+        path.write_text(json.dumps({"schema_version": 1, "components": [
+            {"id": "custom", "entry": "", "target": "Nexus::Custom"}]}))
+        with self.subTest("prepare"), self.assertRaises(EvidenceError):
+            required_submodules("sdk", components=("mqtt",), root=self.root)
+        with self.subTest("package"), self.assertRaisesRegex(self.sdk.SDKError, "component"):
+            self.sdk.resolve_selection(self.root, components=("mqtt",))
+        self.assertEqual(required_submodules(
+            "sdk", components=("custom",), root=self.root), ())
+        selection = self.sdk.resolve_selection(self.root, components=("custom",))
+        self.assertEqual(selection.direct_dependencies, ())
+        path.write_text(json.dumps({"schema_version": 1, "components": []}))
+        with self.assertRaisesRegex(self.sdk.SDKError, "selection changed"):
+            self.sdk.runtime_dependency_closure(
+                selection.profile, root=self.root, selection=selection)
+
+    def test_ambiguous_component_cannot_select_a_supplier(self):
+        from tools.dev.dependencies import required_submodules
+        from tools.evidence.common import EvidenceError
+
+        self.default_scope()
+        path = self.root / "components/catalog.json"
+        path.parent.mkdir()
+        path.write_text('{"schema_version":1,"components":[{"id":"local",'
+                        '"id":"mqtt","entry":"","target":"Nexus::Local"}]}')
+        with self.assertRaisesRegex(self.sdk.SDKError, "Duplicate JSON key"):
+            self.sdk.resolve_selection(self.root, components=("mqtt",))
+        with self.assertRaises(EvidenceError):
+            required_submodules("sdk", components=("mqtt",), root=self.root)
+
     def test_package_suppliers_are_selected_once_per_source_snapshot(self):
         from tools.maintenance import source_selection
 

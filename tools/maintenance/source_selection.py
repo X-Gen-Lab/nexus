@@ -5,12 +5,11 @@ from tools.maintenance import source_catalogue
 
 
 def runtime_selection(family, *, backend, components=(), test_support=False,
-                      package=None, root=None):
+                      package=None, root=None, catalog=None):
     """Select reviewed sources without preparing dormant catalogue inventory.
 
     CMake continues to own translation units and transitive target links.
     """
-    from tools.configure.contracts import COMPONENTS
     root = Path(__file__).resolve().parents[2] if root is None else Path(root)
     native = family == "native"
     if native:
@@ -31,11 +30,13 @@ def runtime_selection(family, *, backend, components=(), test_support=False,
                 "baremetal", "freertos", "threadx"}:
             raise ValueError("Unsupported production family/backend dependency selection")
         dependencies = package.dependencies
+    if components and catalog is None:
+        from tools.configure import component_catalog
+        catalog = component_catalog.load(root)
     if (not isinstance(components, (tuple, list)) or
             any(not isinstance(value, str) for value in components) or
             len(set(components)) != len(components) or
-            not set(components).issubset(COMPONENTS | {
-                "network", "network-loaned-rx", "network-ipv4", "tls", "mqtt", "mcuboot"})):
+            any(value not in catalog for value in components)):
         raise ValueError("Unsupported component dependency selection")
     identifiers = {identifier for _, identifier in dependencies}
     entries = source_catalogue.ALL_SOURCE_DEPENDENCIES
