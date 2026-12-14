@@ -1,12 +1,12 @@
 # 平台测试架构
 
 测试验证当前保留合同；固件保持 C11／必要汇编，GoogleTest／GoogleMock 仅在主机
-使用 C++17。生产 MCU 支持当前只有 STM32F4，不再要求退出平台的历史夹具存在。
+使用 C++17。器件、板卡与模式以[支持范围](../docs/reference/platforms/support.md)为准。
 
 | 位置 | 证明范围 |
 |---|---|
 | [behavior/](behavior/README.md) | 按 Core／Arch／I/O／OS／SoC／组件归类的真实 C 行为 |
-| [integration/](integration/README.md) | C11 消费、CPU／ABI、F4 装配、真实内核、链接预算和安装 SDK |
+| [integration/](integration/README.md) | C11 消费、CPU／ABI、板级装配、真实内核、链接预算和安装 SDK |
 | `cmake/` | 共享测试目标、生成配置、精确 GoogleTest 计划与 CTest 注册 |
 | `support/native/` | 显式主机模型、测试 Board 和装配 |
 | `support/arm/` | F4 CPU、CMSIS 宿主边界与指令探针支持 |
@@ -38,6 +38,6 @@ hook 与 Native CI 共享同一完整 CTest 计划，随后逐例核对未过滤
 station 和镜像。源码迁移不继承旧结果，当前物理 HIL 仍为 `not_executed`。
 
 Python 的配置与工程工具回归分别就近放在 `tools/configure/tests/`、
-`tools/testing/` 和 `scripts/ci/`。独立集成工具用例与其场景位于
-`integration/`，显式通过 `--suite integration` 执行。FreeRTOS overlay 与文档
+`tools/testing/` 和 `scripts/ci/`。集成用例的执行入口见[集成合同](integration/README.md)。
+FreeRTOS overlay 与文档
 分别由所属 CI 入口验证。具体范围和预算见[测试工具](../tools/testing/README.md)。

@@ -27,7 +27,8 @@ python tools/dev/dev.py build --preset native-debug
 python scripts/ci/native_contracts.py --preset native-debug
 ```
 
-Python 集成合同使用现有工具执行器：
+Python 集成域通过现有工具执行器运行。嵌套的 `test_*.py` 须在每级目录包含
+`__init__.py` 才会被发现。未纳入发现范围的独立夹具按所在目录说明单独执行。
 
 ```sh
 python tools/testing/run_tool_tests.py --suite integration \
@@ -37,6 +38,6 @@ python tools/testing/run_tool_tests.py --suite integration \
 SDK 携带的规范消费者由 `cmake/package/verification` 与包导出声明维护。这里编排
 并验证同一份输入。外部应用示例由 `nexus-examples` 维护其装配和产品组合。
 
-`providers/declarative_gd32f470` 是显式跨厂家软件参考，当前生产 SoC 范围为
-STM32F1、STM32F4、GD32F403 和 GD32F4xx。主机模型观察软件行为，ARM ELF 观察编译、链接和资源，物理 HIL 需要
+`providers/declarative_gd32f470` 是显式跨厂家软件参考，生产范围见[精确平台支持](../../docs/reference/platforms/support.md)。
+主机模型观察软件行为，ARM ELF 观察编译、链接和资源，物理 HIL 需要
 绑定实际 PCB、station 与镜像。每次保留实际命令、返回码和对应产物。
