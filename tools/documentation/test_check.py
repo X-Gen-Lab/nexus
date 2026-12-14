@@ -344,11 +344,18 @@ class SourceSDKInstructionTests(unittest.TestCase):
 
         def selection_for(command):
             script = "cmake/package/package_source_sdk.py"
-            with patch.object(packager, "prepare", return_value=result) as prepare, \
+            selection = None
+
+            def prepare(source, output, development_fixture, **options):
+                nonlocal selection
+                selection = packager.resolve_selection(root / source, **options)
+                return {**result, "profile": selection.profile}
+
+            with patch.object(packager, "prepare", prepare), \
                     redirect_stdout(io.StringIO()):
                 self.assertEqual(packager.main(
                     command[command.index(script) + 1:]), 0)
-            return packager.resolve_selection(root, **prepare.call_args.kwargs)
+            return selection
 
         script = "scripts/ci/sdk_consumers.py"
         command = next(argv for argv in commands if script in argv)
