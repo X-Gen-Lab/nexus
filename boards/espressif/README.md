@@ -9,7 +9,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | [ESP32-C3-DevKitM-1-N4X V1](esp32c3/board.json) | 3 | 0/1 | 4/5 | 见下文 | 10 | 6 |
 | [ESP32-S3-DevKitC-1-N8 V1.1](esp32s3/board.json) | 4 | 5/6 | 7/8 | 11/12/13/14 | 10 | 9 |
-| [ESP32-DevKitC-32E V4](esp32/board.json) | 21 | 22/23 | 25/26 | 18/19/32/33 | 4 | 27 |
+| [ESP32-DevKitC-32E V4](esp32/board.json) | 21 | 22/23 | 不支持 | 18/19/32/33 | 4 | 27 |
 | [ESP32-C6-DevKitC-1-N8 V1.2](esp32c6/board.json) | 21 | 22/23 | 10/11 | 18/19/20/6 | 3 | 2 |
 
 - C3 的 [SPI 装配](esp32c3/spi.toml) 使用 6/7/5/4，同时释放 I2C 和 EXTI。

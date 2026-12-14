@@ -30,7 +30,7 @@ TEST(EspAtomic, RejectsMalformedSpansBeforeClassification) {
 }
 
 TEST(EspAtomic, RejectsRequestStraddlingDramBeforePublication) {
-    nx_request_t request{};
+    static nx_request_t request{};
     request.state = NX_REQUEST_ACTIVE;
     external = reinterpret_cast<const char*>(&request) + sizeof(request) - 1U;
     nx_request_initialize(&request);
@@ -51,7 +51,7 @@ TEST(EspAtomic, RejectsRequestStraddlingDramBeforePublication) {
 }
 
 TEST(EspAtomic, RejectsExternalWordBeforeEveryAtomicAccess) {
-    uint32_t word = 1;
+    static uint32_t word = 1;
     uint32_t expected = 1;
     external = &word;
     EXPECT_DEATH(nx_atomic_u32_load_relaxed(&word), "");

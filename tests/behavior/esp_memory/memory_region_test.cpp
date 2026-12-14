@@ -119,6 +119,20 @@ TEST(MemoryRegion, SeparatesInternalCacheOffDataFromCodeAndRtc) {
         nx_esp_memory_supports(rtc, 4U, NX_MEMORY_RETAINED | NX_MEMORY_DMA));
 }
 
+TEST(MemoryRegion, AdmitsOnlyExecutableIramAcrossTheWholeSpan) {
+    auto* tail = reinterpret_cast<void*>(0x40FCU);
+    EXPECT_TRUE(nx_esp_memory_supports(tail, 4U, NX_MEMORY_EXECUTE));
+    EXPECT_TRUE(nx_esp_memory_supports(tail, 4U,
+                                       NX_MEMORY_EXECUTE | NX_MEMORY_INTERNAL |
+                                           NX_MEMORY_CACHE_OFF_SAFE));
+    EXPECT_FALSE(nx_esp_memory_supports(tail, 5U, NX_MEMORY_EXECUTE));
+    for (auto flag : {NX_MEMORY_BYTE, NX_MEMORY_READ, NX_MEMORY_DMA,
+                      NX_MEMORY_CACHE_DEPENDENT, NX_MEMORY_RETAINED}) {
+        EXPECT_FALSE(
+            nx_esp_memory_supports(tail, 4U, NX_MEMORY_EXECUTE | flag));
+    }
+}
+
 TEST(MemoryRegion, ExternalPsramRequiresExplicitOptInAndCache) {
     auto* ram = reinterpret_cast<void*>(0x3000U);
     const uint32_t caps = NX_MEMORY_EXTERNAL | NX_MEMORY_CACHE_DEPENDENT |

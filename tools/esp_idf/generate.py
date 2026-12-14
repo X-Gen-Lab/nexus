@@ -2,7 +2,6 @@
 
 import argparse
 from dataclasses import asdict, dataclass
-import hashlib
 import json
 from pathlib import Path
 import sys
@@ -13,12 +12,14 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
 from tools.configure.bundle import transaction
+from tools.configure.metadata import snapshot
 from tools.configure.providers.common import fail
 from tools.configure.resource_graph import ResourcePlanIR, number, resolve
 from tools.configure.validation import obj
 from tools.esp_idf import emit
 from tools.esp_idf.facts import Board, Runtime, read_json, reconcile
 
+TARGETS = ("esp32c3", "esp32s3", "esp32", "esp32c6")
 BOARDS = ROOT / "boards/espressif"
 FACTS = ROOT / "soc/espressif/facts"
 
@@ -90,9 +91,10 @@ def peripherals(data, hardware):
 
 
 def plan(target, config, board_path, sdkconfig):
-    if target not in ("esp32c3", "esp32s3", "esp32", "esp32c6"):
+    if target not in TARGETS:
         fail(f"Unsupported IDF target {target!r}")
-    inputs = [p.read_bytes() for p in (config, board_path, FACTS / (target + ".json"), sdkconfig)]
+    paths = (config, board_path, FACTS / (target + ".json"), sdkconfig)
+    inputs, identities = zip(*(snapshot(path) for path in paths))
     data = tomllib.loads(inputs[0].decode("utf-8"))
     board, soc, sdk = map(read_json, inputs[1:])
     obj(data, {"schema", "target", "board", "pcb", "backend", "requires", "gpio", "uart"},
@@ -101,9 +103,11 @@ def plan(target, config, board_path, sdkconfig):
     if data["backend"] != "idf_freertos":
         fail("Hosted backend must be idf_freertos")
     hardware, runtime = reconcile(target, data, soc, board, sdk)
+    if target == "esp32" and "i2c" in data:
+        fail("ESP32 I2C requires implicit GPIO recovery in this IDF version")
     bindings, resources = peripherals(data, hardware)
     return HostedPlan(target, data["board"], hardware, runtime, bindings, resources,
-                      *(hashlib.sha256(raw).hexdigest() for raw in inputs))
+                      *(item["sha256"] for item in identities))
 
 
 def generate(target, config, sdkconfig, output):

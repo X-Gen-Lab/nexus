@@ -11,6 +11,9 @@
 #include "pins.h"
 #include <string.h>
 
+/* The single lifecycle executor reserves I2C0 independently of its pins. */
+static bool s_owned;
+
 /** \brief Validate descriptors and every alias before touching progress. */
 static nx_result_t validate(nx_esp_i2c_t* state, nx_i2c_message_t* messages,
                             size_t count, size_t* result) {
@@ -53,9 +56,12 @@ static nx_result_t transaction(void* context, nx_i2c_message_t* messages,
     if (deadline <= now)
         return NX_ERROR_TIMEOUT;
     uint64_t remaining = deadline - now;
+    *result = 0;
+    if (remaining < (1000000U + configTICK_RATE_HZ - 1U) / configTICK_RATE_HZ)
+        return NX_ERROR_TIMEOUT;
     int timeout =
         remaining > 1000000U ? 1000 : (int)((remaining + 999U) / 1000U);
-    *result = 0;
+    TickType_t start = xTaskGetTickCount();
     nx_i2c_message_t* last = &messages[count - 1U];
     uint8_t data[64];
     esp_err_t status;
@@ -69,8 +75,14 @@ static nx_result_t transaction(void* context, nx_i2c_message_t* messages,
         status = i2c_master_transmit(state->device, last->buffer.tx,
                                      last->length, timeout);
     }
-    if (status == ESP_ERR_INVALID_RESPONSE)
+    if (status == ESP_ERR_INVALID_RESPONSE) {
+        /* IDF 6.0 also uses this result when the completion wait expires. */
+        TickType_t elapsed = xTaskGetTickCount() - start;
+        if (elapsed >= pdMS_TO_TICKS(timeout) ||
+            nx_deadline_expired(deadline, nx_time_now_us()))
+            return NX_ERROR_TIMEOUT;
         return NX_ERROR_NACK;
+    }
     if (status == ESP_ERR_TIMEOUT)
         return NX_ERROR_TIMEOUT;
     if (status != ESP_OK)
@@ -102,6 +114,7 @@ nx_result_t nx_esp_i2c_stop(nx_esp_i2c_t* state) {
         state->bus = NULL;
     }
     nx_esp_pins_release(state->pins);
+    s_owned = false;
     state->owned = false;
     return NX_SUCCESS;
 }
@@ -129,9 +142,14 @@ nx_result_t nx_esp_i2c_init(nx_esp_i2c_t* state, int sda, int scl,
         return NX_ERROR_INVALID;
     if (!nx_esp_task())
         return NX_ERROR_CONTEXT;
+#if defined(CONFIG_IDF_TARGET_ESP32) && CONFIG_IDF_TARGET_ESP32
+    /* The classic IDF driver implicitly toggles GPIO on a busy bus. */
+    return NX_ERROR_UNSUPPORTED;
+#endif
     uint64_t pins = nx_esp_pin_bit(sda) | nx_esp_pin_bit(scl);
-    if (state->owned || !nx_esp_pins_claim(pins))
+    if (s_owned || state->owned || !nx_esp_pins_claim(pins))
         return NX_ERROR_BUSY;
+    s_owned = true;
     *state = (nx_esp_i2c_t){.owned = true,
                             .pins = pins,
                             .port = {&s_ops, state},

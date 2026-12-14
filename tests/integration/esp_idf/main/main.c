@@ -6,6 +6,8 @@
  * \date            2026-12-13
  * \copyright       Copyright (c) 2026 Nexus Team
  */
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nexus/arch/critical.h"
 #include "nexus/esp/advanced.h"
 #include "nexus/esp/memory.h"
@@ -19,7 +21,10 @@
 #error "The reference owner task requires fixed CPU affinity"
 #endif
 
-_Static_assert(sizeof(nx_result_t) == 4 && sizeof(void*) == 4, "Nexus ILP32");
+_Static_assert(sizeof(nx_result_t) == 4, "Nexus result ABI");
+#ifdef CONFIG_IDF_TARGET
+_Static_assert(sizeof(void*) == 4, "Nexus ILP32");
+#endif
 static nx_task_t peer;
 NX_OS_STACK_DEFINE(peer_stack, 4096);
 static volatile nx_result_t observation;
@@ -57,13 +62,22 @@ void app_main(void) {
     if (observation != NX_SUCCESS) {
         return;
     }
-    observation =
-        nx_task_join_until(&peer, nx_deadline_after(nx_time_now_us(), 1000000));
-    if (observation != NX_SUCCESS || sample == NX_DEADLINE_NEVER) {
+    /* IDF deletes the owner on return. Retry with the same live receipts. */
+    do {
+        observation = nx_task_join_until(
+            &peer, nx_deadline_after(nx_os_now_us(), 1000000));
+        if (observation != NX_SUCCESS) {
+            vTaskDelay(1);
+        }
+    } while (observation != NX_SUCCESS);
+    if (sample == NX_DEADLINE_NEVER) {
         return;
     }
     observation = nx_idf_attach();
-    if (nx_idf_detach() != NX_SUCCESS || observation != NX_SUCCESS) {
+    while (nx_idf_detach() != NX_SUCCESS) {
+        vTaskDelay(1);
+    }
+    if (observation != NX_SUCCESS) {
         return;
     }
 #if CONFIG_IDF_TARGET_ESP32
@@ -80,7 +94,10 @@ void app_main(void) {
         int raw;
         observation = nx_esp_adc_read(&adc, &raw);
     }
-    if (adc.retained) {
+    while (adc.retained) {
         observation = nx_esp_adc_close(&adc);
+        if (observation != NX_SUCCESS) {
+            vTaskDelay(1);
+        }
     }
 }

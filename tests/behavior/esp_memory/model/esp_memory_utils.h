@@ -21,13 +21,14 @@ static inline bool esp_ptr_in_iram(const void* p) {
     return (uintptr_t)p >= 0x4000U && (uintptr_t)p < 0x4100U;
 }
 static inline bool esp_ptr_executable(const void* p) {
-    return esp_ptr_in_iram(p);
+    return esp_ptr_in_iram(p) || (uintptr_t)p == 0x4100U;
 }
 static inline bool esp_ptr_in_rtc_slow(const void* p) {
     return (uintptr_t)p >= 0x5000U && (uintptr_t)p < 0x5100U;
 }
 static inline bool esp_ptr_internal(const void* p) {
-    return esp_ptr_in_dram(p) || esp_ptr_in_iram(p) || esp_ptr_in_rtc_slow(p);
+    /* C3 IRAM is outside the SDK internal data window. */
+    return esp_ptr_in_dram(p) || esp_ptr_in_rtc_slow(p);
 }
 static inline bool esp_ptr_byte_accessible(const void* p) {
     return esp_ptr_in_dram(p) || esp_ptr_external_ram(p);

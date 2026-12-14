@@ -17,3 +17,23 @@ nexus_google_test(nexus_esp_os_test
         "${NEXUS_SOURCE_DIR}/arch/include"
 )
 target_compile_definitions(nexus_esp_os_test PRIVATE ESP_PLATFORM)
+
+# Run the reference entry point with one-shot failures at each release.
+nexus_google_test(nexus_esp_owner_test
+    SOURCES "${esp_os_model}/owner/owner_test.cpp"
+        "${NEXUS_SOURCE_DIR}/tests/integration/esp_idf/main/main.c"
+    LIBRARIES Nexus::MemoryRegion Nexus::CoreTime
+    INCLUDES "${esp_os_model}/owner"
+        "${esp_os_model}"
+        "${NEXUS_SOURCE_DIR}/arch/include"
+        "${NEXUS_SOURCE_DIR}/os/esp_idf/include"
+        "${NEXUS_SOURCE_DIR}/os/include"
+        "${NEXUS_SOURCE_DIR}/soc/espressif/advanced/include"
+        "${NEXUS_SOURCE_DIR}/soc/espressif/memory/include"
+        "${NEXUS_SOURCE_DIR}/integrations/esp_idf/nexus/include"
+        "${NEXUS_SOURCE_DIR}/components/protocols/network/include"
+)
+target_compile_definitions(
+    nexus_esp_owner_test
+    PRIVATE ESP_PLATFORM NX_ARCH_ESP_IDF=1
+)

@@ -69,7 +69,7 @@ class HostedTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 2, proc.stderr)
             self.assertIn(refusal, proc.stderr)
             self.assertFalse(self.output.exists())
-            return
+            return None
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return {p.name: p.read_text() for p in self.output.iterdir()}
 
@@ -93,12 +93,18 @@ class HostedTests(unittest.TestCase):
                 audit = json.loads(result["resolved.json"])
                 self.assertEqual(audit["target"], target)
                 owners = {item["owner"] for item in audit["resources"]["claims"]}
-                self.assertTrue({"pwm", "exti", "i2c", "timer", "watchdog"} <= owners)
+                self.assertLessEqual({"pwm", "exti", "timer", "watchdog"}, owners)
+                self.assertEqual("i2c" in owners, target != "esp32")
                 self.assertEqual("spi" in owners, target != "esp32c3")
                 self.assertIn("nx_hosted_attach", source)
-                self.assertIn("nx_esp_i2c_init", source)
+                self.assertEqual("nx_esp_i2c_init" in source, target != "esp32")
                 self.assertEqual(audit["runtime"]["tick_hz"], 100)
                 self.assertEqual(audit["hil"], "not_executed")
+
+    def test_classic_esp32_rejects_implicit_gpio_recovery(self):
+        config = (BOARDS / "esp32/example.toml").read_text()
+        config += '\n[i2c]\nmode = "master"\nport = 0\nsda = 25\nscl = 26\naddress = 80\n'
+        self.run_cli("esp32", config, "GPIO recovery")
 
     def test_refusals(self):
         for old, new, error in (
@@ -143,6 +149,19 @@ class HostedTests(unittest.TestCase):
                 board_path.write_text(json.dumps(dict(facts, header_pins=bad_pins)))
                 with self.assertRaisesRegex(ValueError, "header_pins"):
                     plan("esp32c3", self.config, board_path, self.sdkconfig)
+
+    def test_linked_input_withdraws_old_bindings(self):
+        original = self.config
+        alias = self.root / "linked.toml"
+        alias.symlink_to(original)
+        directory = self.root / "linked-parent"
+        directory.symlink_to(self.root, target_is_directory=True)
+        for path in (alias, directory / original.name):
+            with self.subTest(path=path):
+                self.config = original
+                self.run_cli("esp32c3", self.example)
+                self.config = path
+                self.run_cli("esp32c3", self.example, "symlink")
 
     def test_stale_bundle_withdrawn(self):
         self.run_cli("esp32c3", self.example)

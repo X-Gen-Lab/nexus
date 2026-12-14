@@ -22,13 +22,17 @@ static bool supports_address(const void* p, uint32_t caps) {
         return false;
 #endif
     }
-    if (!esp_ptr_internal(p) || (caps & NX_MEMORY_CACHE_DEPENDENT) != 0U) {
+    if ((caps & NX_MEMORY_CACHE_DEPENDENT) != 0U) {
         return false;
     }
+    /* On C3, the internal data predicate excludes instruction addresses. */
     if ((caps & NX_MEMORY_EXECUTE) != 0U) {
         return (caps & (NX_MEMORY_WRITE | NX_MEMORY_READ | NX_MEMORY_BYTE |
                         NX_MEMORY_DMA | NX_MEMORY_RETAINED)) == 0U &&
                esp_ptr_in_iram(p) && esp_ptr_executable(p);
+    }
+    if (!esp_ptr_internal(p)) {
+        return false;
     }
     if ((caps & NX_MEMORY_RETAINED) != 0U) {
         return (caps & (NX_MEMORY_DMA | NX_MEMORY_BYTE)) == 0U &&

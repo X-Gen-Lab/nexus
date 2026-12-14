@@ -4,6 +4,8 @@ import copy
 import json
 from pathlib import Path
 import re
+import subprocess
+import sys
 import tempfile
 import shutil
 from unittest.mock import patch
@@ -221,6 +223,42 @@ class CompatibilityTests(unittest.TestCase):
             header.write_text(f'#define NEXUS_FACTORY_ABI_EPOCH {self.epoch}U\n'
                               f'#define NEXUS_PLATFORM_VERSION "{self.version}"\n')
             self.assertEqual(compatibility.check(ROOT, generated=header)["status"], "consistent")
+
+    def test_hosted_sdk_observes_its_own_facts_and_assemblies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            prefix = Path(directory) / "hosted SDK"
+            subprocess.run([sys.executable, "-B", ROOT / "cmake/package/package_source_sdk.py",
+                            "--source", ROOT, "--output", prefix, "--development-fixture",
+                            "--backend", "idf_freertos"], check=True, capture_output=True)
+            sdk = prefix / "share/nexus/src"
+            report = compatibility.check(ROOT, sdk=sdk)
+            paths = {Path(item["path"]) for item in report["inputs"]}
+            for path in sdk.glob("boards/*/board.json"):
+                self.assertIn(path, paths)
+            for path in (sdk / "boards/espressif").glob("*/*"):
+                if path.suffix in (".json", ".toml"):
+                    self.assertIn(path, paths)
+            for path in (sdk / "soc/espressif/facts").glob("*.json"):
+                self.assertIn(path, paths)
+
+            for name, content in (
+                ("boards/espressif/esp32c3/board.json", None),
+                ("soc/espressif/facts/esp32.json", {"target": "esp32s3"}),
+                ("boards/espressif/esp32/board.json", {"schema_version": 99}),
+                ("boards/espressif/esp32c3/spi.toml", "schema = true"),
+            ):
+                path = sdk / name
+                original = path.read_bytes()
+                with self.subTest(name=name):
+                    if content is None:
+                        path.unlink()
+                    elif isinstance(content, dict):
+                        path.write_text(json.dumps(dict(json.loads(original), **content)))
+                    else:
+                        path.write_text(original.decode().replace("schema = 2", content))
+                    with self.assertRaises(ValueError):
+                        compatibility.observe(sdk, backend="idf_freertos")
+                    path.write_bytes(original)
 
     def test_package_inspection_verifies_real_manifest_not_marker(self):
         with tempfile.TemporaryDirectory() as directory:

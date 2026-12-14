@@ -226,9 +226,9 @@ nx_result_t nx_esp_uart_init(nx_esp_uart_t* state, int port, int tx, int rx,
     if (!nx_esp_task()) {
         return NX_ERROR_CONTEXT;
     }
-    if (port == CONFIG_ESP_CONSOLE_UART_NUM) {
-        return NX_ERROR_PERMISSION;
-    }
+#if CONFIG_ESP_CONSOLE_UART_NUM == 1
+    return NX_ERROR_PERMISSION;
+#endif
     if (s_uart_owned || state->owned || uart_is_driver_installed(UART_NUM_1) ||
         !nx_esp_pins_claim(nx_esp_pin_bit(tx) | nx_esp_pin_bit(rx))) {
         return NX_ERROR_BUSY;
