@@ -9,7 +9,7 @@ nexus_google_test(nexus_gd32f403_exti_test
         "${gd403_gpio_package}/gpio.c"
         "${gd403_gpio_spl}/Source/gd32f403_gpio.c"
         "${gd403_gpio_spl}/Source/gd32f403_rcu.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOContract Nexus::Arch
     INCLUDES "${gd403_gpio_package}/../common/exti" "${NEXUS_SOURCE_DIR}/io/private" "${gd403_gpio_package}"
 )
 target_include_directories(

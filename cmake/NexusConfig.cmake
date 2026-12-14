@@ -6,7 +6,9 @@ function(_nexus_discover_checkout)
         ABSOLUTE
     )
     find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+    set(admission "")
     include("${NEXUS_SOURCE_DIR}/cmake/platform/SDK.cmake")
+    set(_nexus_sdk_output "${admission}" PARENT_SCOPE)
     get_property(existing GLOBAL PROPERTY NEXUS_PACKAGE_SOURCE)
     if(existing AND NOT existing STREQUAL NEXUS_SOURCE_DIR)
         message(
@@ -33,13 +35,4 @@ function(_nexus_discover_checkout)
     set(Nexus_TOOLCHAIN_DIR "${NEXUS_SOURCE_DIR}/cmake/toolchains" PARENT_SCOPE)
 endfunction()
 _nexus_discover_checkout()
-set(Nexus_FOUND TRUE)
-if(Nexus_FIND_COMPONENTS)
-    if(NOT Nexus_FIND_COMPONENTS STREQUAL "Runtime")
-        message(
-            FATAL_ERROR
-            "The only optional Nexus package component is Runtime"
-        )
-    endif()
-    set(Nexus_Runtime_FOUND TRUE)
-endif()
+_nexus_find_components("${_nexus_sdk_output}")

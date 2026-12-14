@@ -553,7 +553,7 @@ def execute_variant(root: Path, recorder, selected_tools: dict,
     cortex_runtime.check_coprocessor_initialization(variant, disassembly)
     # The opt-in observer probes share this build tree with the OS executable.
     objects = cortex_runtime.compiled_objects(
-        root, build, variant, request_api='observer' if core_arch else 'none')
+        root, build, variant, consumer='cost' if core_arch else 'kernel')
     check_optimization(objects, variant['optimization'])
     cortex_runtime.check_kernel_sources(root, build, variant, objects)
     return {'name': variant['name'], 'status': 'resource_and_instruction_passed',

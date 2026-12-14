@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 8deb8466db21e4209613272c6c6b73c874d6e4bd0e7a2840d42f333326dd5b09\n"
+"X-Nexus-Source-SHA256: 7e03ce75322e4df573597367b4b9c2f13e3c5e6e877b2233712a09e106676526\n"
 
 #: ../../../../../../docs/reference/contracts/build-system.md:9
 msgid "构建与镜像合同"
@@ -112,9 +112,19 @@ msgstr ""
 "Represent binary usage requirements and the selected OS backend, "
 "respectively"
 
-#: ../../../../docs/reference/contracts/build-system.md:30
-msgid "`Nexus::CoreTypes` 提供头文件和 ABI 要求。时间运算、请求、可选观察者、栈观察、故障观察和硅片准入分别选择 `Nexus::CoreTime`、`Nexus::CoreRequest`、`Nexus::RequestObserver`、`Nexus::StackObservation`、`Nexus::CoreFault` 和 `Nexus::Silicon`。资源计划与整平台协调分别使用 `Nexus::Lifecycle` 和 `Nexus::PlatformLifecycle`。"
-msgstr "`Nexus::CoreTypes` supplies headers and ABI requirements. Select `Nexus::CoreTime` for time calculations, `Nexus::CoreRequest` for requests, `Nexus::RequestObserver` for optional observers, `Nexus::StackObservation` for stack observations, `Nexus::CoreFault` for fault observations and `Nexus::Silicon` for silicon admission. Use `Nexus::Lifecycle` for resource plans and `Nexus::PlatformLifecycle` for platform coordination."
+msgid ""
+"`Nexus::CoreTypes` 提供头文件和 ABI 要求。时间运算、请求、可选观察者、栈观察、故障观察和硅片准入分别选择 "
+"`Nexus::CoreTime`、`Nexus::CoreRequest`、`Nexus::RequestObserver`、`Nexus::StackObservation`、`Nexus::CoreFault`"
+" 和 `Nexus::Silicon`。可撤销资源计划使用 `Nexus::Lifecycle`。整平台协调由 `Nexus::Platform` "
+"私有实现，应用只调用生成的启停入口。"
+msgstr ""
+"`Nexus::CoreTypes` provides headers and ABI requirements. Select "
+"`Nexus::CoreTime`, `Nexus::CoreRequest`, `Nexus::RequestObserver`, "
+"`Nexus::StackObservation`, `Nexus::CoreFault` and `Nexus::Silicon` for time "
+"calculations, requests, optional observers, stack observations, fault "
+"observations and silicon admission respectively. Reversible resource plans "
+"use `Nexus::Lifecycle`. `Nexus::Platform` privately coordinates the whole "
+"platform. Applications call only the generated lifecycle entries."
 
 #: ../../../../docs/reference/contracts/build-system.md:32
 msgid "`Nexus::IOContract` 只提供公共声明及其类型依赖。调用设备操作时链接具体领域，例如 `Nexus::IOGPIO`。CPU Runtime 下的 `Nexus::IO` 选择完整 I/O 领域，生产 Platform 下的聚合范围由装配决定。用目标的实际构建输入和链接命令核对选择。编译数据库还可能列出尚未构建的可选目标。"

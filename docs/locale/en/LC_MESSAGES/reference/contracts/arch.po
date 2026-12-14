@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 9b712df730e37334da1178f778f4315ba9d6d9b4b6e6113efb9eff0325bb53c2\n"
+"X-Nexus-Source-SHA256: 2262e58b7507e1639abd6d0bbd934f6b9408f2896e1d90d31b64dc24743bd35e\n"
 
 #: ../../../../../../docs/reference/contracts/arch.md:9
 msgid "CPU、原子操作与运行时装配契约"
@@ -90,6 +90,18 @@ msgstr ""
 "protection policy and recovery responsibility. CPU-runtime `clock_hz` is a "
 "configuration fact; it neither sets clocks nor generates a monotonic source "
 "for request deadlines."
+
+msgid ""
+"在 Cortex-M 和 Native 中，`Nexus::Arch` 提供基础原语、浅睡眠和 "
+"`nx_arch_features().security_state`。缓存维护和冷态缓存控制需另链接 "
+"`Nexus::ArchCache`，MPU、SAU 和 CMSE 需另链接 `Nexus::ArchProtection`。仍须核实所选 CPU "
+"的能力与调用上下文。"
+msgstr ""
+"On Cortex-M and Native, `Nexus::Arch` provides basic primitives, shallow "
+"sleep and `nx_arch_features().security_state`. Also link `Nexus::ArchCache` "
+"for cache maintenance and cold cache control, and `Nexus::ArchProtection` "
+"for MPU, SAU and CMSE. Check capabilities and calling context for the "
+"selected CPU."
 
 #: ../../../../../../docs/reference/contracts/arch.md:34
 msgid "CPU 局部互斥与上下文"

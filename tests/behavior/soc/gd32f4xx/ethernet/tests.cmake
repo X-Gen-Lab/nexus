@@ -15,7 +15,7 @@ foreach(
             "${gd4_soc}/drivers/ethernet/raw.c"
         INCLUDES
             "${gd4_soc}" "${gd4_soc}/private"
-        LIBRARIES nexus_ip_dwmac Nexus::DP83848 Nexus::IO Nexus::Arch
+        LIBRARIES nexus_ip_dwmac Nexus::DP83848 Nexus::CoreTime Nexus::IOEthernet Nexus::Arch
     )
     nexus_use_cmsis_core(${gd_eth_target})
     target_include_directories(
@@ -57,7 +57,7 @@ nexus_google_test(
         "${gd4_soc}/drivers/ethernet/raw.c"
     INCLUDES
         "${gd4_soc}" "${gd4_soc}/private"
-    LIBRARIES nexus_ip_dwmac_frames Nexus::IO Nexus::Arch
+    LIBRARIES nexus_ip_dwmac_frames Nexus::CoreTime Nexus::IOEthernetFrames Nexus::Arch
 )
 nexus_use_cmsis_core(gd32f470_eth_ptp_test)
 target_include_directories(

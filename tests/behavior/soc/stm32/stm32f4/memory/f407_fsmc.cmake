@@ -7,7 +7,7 @@ nexus_google_test(nexus_f407_fsmc_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/io/src/api/flash_async.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/memory/fsmc_nand.c"
         "${NEXUS_SOURCE_DIR}/io/src/api/nand.c"
-    LIBRARIES Nexus::IO Nexus::ILI9341
+    LIBRARIES Nexus::CoreRequest Nexus::IOFlash Nexus::IOMemoryWindow Nexus::IOParallel16 Nexus::ILI9341
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/sdk/hal_config/fsmc"
         "${NEXUS_SOURCE_DIR}/arch/include"
@@ -42,7 +42,7 @@ nexus_google_test(nexus_f407_fsmc_boot_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/sram_boot.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/memory.c"
         "${NEXUS_SOURCE_DIR}/vendors/st/stm32f4_hal/Src/stm32f4xx_ll_fsmc.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IOContract
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/sdk/hal_config/fsmc"
         "${NEXUS_SOURCE_DIR}/arch/include"

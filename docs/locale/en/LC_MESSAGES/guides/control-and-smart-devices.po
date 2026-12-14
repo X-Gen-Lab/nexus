@@ -7,11 +7,23 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: cfe074e8b14e159c46c08e4641f0914dc09a519ad9c7182cae2490582d08d32a\n"
+"X-Nexus-Source-SHA256: 0bb77c19e5397f10f6850a2a6954b7d894ca5a0f36d9ca6b17505642fea20257\n"
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:9
 msgid "组合控制与智能器件"
 msgstr "Compose control and smart devices"
+
+#: ../../../../workspace/nexus/docs/guides/control-and-smart-devices.md:11
+msgid ""
+"本指南帮助外部应用选择已有 I/O、算法和器件组件，明确执行者、存储、预算与退出。 本指南的 PWM/ADC 路线是 STM32F407ZGT6 "
+"的精确软件参考。 它不替产品选择功率板、控制稳定性、私有 PCB、存储分区或调度，也不建立实板资格。"
+msgstr ""
+"This guide helps an external application select existing I/O, algorithms, "
+"and device components and specify the executor, storage, budget, and "
+"shutdown. Its PWM/ADC route is an exact software reference for the "
+"STM32F407ZGT6. Power board selection, control stability, private PCB data, "
+"storage partitioning, and scheduling remain product responsibilities. The "
+"guide establishes no physical qualification."
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:15
 msgid "1. 先划分执行与资源"
@@ -136,52 +148,15 @@ msgstr ""
 msgid "2. 选择控制计算与硬件执行路径"
 msgstr "2. Select control computation and hardware execution paths"
 
-#: ../../../../../docs/guides/control-and-smart-devices.md:40
 msgid ""
-"`Nexus::AxisControl` 提供独立的命令准入、速度／位置参考和参数边界， `Nexus::MotorControl` 提供纯 C11 "
-"有感电流计算。它们不读硬件、不创建任务，也不依赖 MCSDK。应用桥明确完成 raw 到 SI 的标定、角度与时间解释、duty 量化和最终限制 "
-"反馈，再通过唯一硬件 owner 提交。先阅读[控制架构](../explanation/motor-control.md) "
-"和[公共声明](../reference/api/components/control.md)，不要把算法成功当成硬件采用。"
+"应用或独立控制库负责标定、命令准入、限幅和反馈。用公开端口读取编码器和 ADC，计算后向唯一的 PWM "
+"控制器提交。计划、硬件采用与机械到位需要各自的证据。"
 msgstr ""
-"`Nexus::AxisControl` provides separate command admission, velocity/position "
-"references and parameter boundaries; `Nexus::MotorControl` provides pure C11"
-" sensored current computation. Neither reads hardware, creates tasks or "
-"depends on MCSDK. The explicit application bridge handles raw-to-SI "
-"calibration, angle and time interpretation, duty quantization and final "
-"limitation feedback, then submits through the sole hardware owner. Read the "
-"[control architecture](../explanation/motor-control.md) and [public "
-"declarations](../reference/api/components/control.md) first. Algorithm "
-"success is not hardware adoption."
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:46
-msgid ""
-"需要可复用快慢环组合时，链接 `Nexus::CurrentControl`、`Nexus::ModulationControl` 和 "
-"`Nexus::DriveControl`。先准备固定容量参考／反馈存储、合格角度和标定身份， 再让应用组合执行 Current→Drive "
-"电压计算→Modulation→最终电压 tracking，并把 完整脉冲和采样计划交回 provider。provider "
-"不支持的起点、窗口或拓扑应拒绝， 不能退化成仅提交三个 duty。实际源代码消费者见本页末尾与控制 API。"
-msgstr ""
-"For a reusable fast/slow-loop composition, link `Nexus::CurrentControl`, "
-"`Nexus::ModulationControl` and `Nexus::DriveControl`. First provide fixed-"
-"capacity reference/feedback storage, a qualified angle and calibration "
-"identity. The application then executes Current→Drive voltage "
-"computation→Modulation→final voltage tracking and returns complete pulse and"
-" capture plans to the provider. Unsupported starts, windows or topologies "
-"reject instead of degrading to three duty values. Maintained source "
-"consumers appear below and in the control API."
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:52
-msgid ""
-"Axis 的参考采用、Motor 的计划、provider 的输出暂存及机械到位分别观察。任务不得 逐字段修改 IRQ "
-"正在使用的参数；在已有有界交接对象中传递完整目标和 revision。 Axis 的停止 policy 必须显式选择。零速 PI "
-"保持仍需有效反馈和供电，不证明承重或 固定位置；机械交接完成后，应用才停止实际硬件并结束借用。"
-msgstr ""
-"Observe Axis reference adoption, Motor planning, provider output staging and"
-" mechanical arrival separately. Tasks must not change parameters used by an "
-"IRQ field by field: hand over complete targets and revisions through an "
-"existing bounded object. Choose the Axis stop policy explicitly. Zero-speed "
-"PI holding still requires valid feedback and supply, and proves neither load"
-" support nor fixed position. Only after mechanical handoff does the "
-"application stop the actual hardware and end its borrow."
+"The application or an independent control library owns calibration, command "
+"admission, limiting and feedback. Read the encoder and ADC through public "
+"ports, compute the output and submit it to the sole PWM controller. "
+"Planning, hardware adoption and mechanical arrival require separate "
+"evidence."
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:57
 msgid "任务位置组合"
@@ -303,11 +278,9 @@ msgstr ""
 "SOURCE/soc/stm32/stm32f4/drivers/pwm_adc/README.md) for complete formulas, "
 "exact pins and withdrawal."
 
-#: ../../../../../docs/guides/control-and-smart-devices.md:86
 msgid ""
 "PowerStage 的 `control.toml` 保留边沿对齐 TIM8、ADC1 四个顺序 rank 和 TIM4 "
-"参考。其他维护配置可省去必需的母线／编码器，或让两轴的独立 ADC 共享 common 和 "
-"IRQ；精确配置见[控制架构](../explanation/motor-control.md)。`sample_at` 是计划 "
+"参考。其他维护配置可省去必需的母线／编码器，或让两轴的独立 ADC 共享 common 和 IRQ。`sample_at` 是计划 "
 "触发参考，`angle_at`／`observed_at` 是软件观察，`planned_apply_at` 是预期更新边界。 顺序采样有明确偏斜；独立"
 " ADC 共享域不等于单轴同时采样或同 ADC 时分。 `center.toml` 使用专用中心对齐路线与更新 IRQ，仅开放下降段采集；边沿路线不会 "
 "静默切换，规划器必须使用 provider 给出的采集槽。 `pair.toml` 选择独占共同域的 ADC1／ADC2 同时采样；`tdm.toml`"
@@ -319,32 +292,30 @@ msgid ""
 "SOURCE/soc/stm32/stm32f4/drivers/pwm_adc/README.md#电驱完整软件参考injected-power-"
 "stage)。"
 msgstr ""
-"PowerStage `control.toml` retains the edge-aligned TIM8 reference with four "
-"sequential ADC1 ranks and TIM4. Other maintained configurations can omit "
-"mandatory bus/encoder sources or share common settings and IRQ between two "
-"independent ADCs; see the exact configurations in the [control "
-"architecture](../explanation/motor-control.md). `sample_at` is a scheduled "
-"trigger reference, `angle_at`/`observed_at` are software observations, and "
-"`planned_apply_at` is the intended update boundary. Sequential capture has "
-"explicit skew; independent ADCs in one shared domain do not establish "
-"single-axis simultaneous capture or same-ADC time sharing. `center.toml` "
-"uses a dedicated center-aligned route and update IRQ, opening capture only "
-"on the descending half. Edge routes never switch silently; the planner must "
-"use the provider's capture slot. `pair.toml` selects simultaneous ADC1/ADC2 "
-"capture in an exclusive common domain; `tdm.toml` instead time-shares ADC1 "
-"between TIM8/TIM1 sessions nominally half a carrier apart. These are "
-"individually reviewed configurations, not arbitrary combinations; time "
-"sharing requires joint startup and rejects hot join. `dc.toml` uses one DC-"
-"link current source and two active vectors per carrier, with only unshifted "
-"edge alignment. The application explicitly supplies a valid nonzero initial "
-"plan and a DC descriptor inside its complete context. Neutral initial plans "
-"and degenerate zero-voltage requests without observable windows are "
-"rejected. Do not confuse this current source with separate DC-bus voltage. "
-"The authoritative trigger, deadtime, AFE settling and commit budgets are in "
-"the [drive reference](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
+"The PowerStage `control.toml` reference retains edge-aligned TIM8, four "
+"sequential ADC1 ranks and TIM4. Other maintained configurations may omit the"
+" bus or encoder requirement or share common resources and IRQs between "
+"independent ADCs on two axes. `sample_at` is a scheduled trigger reference, "
+"`angle_at` and `observed_at` are software observations, and "
+"`planned_apply_at` is the intended update boundary. Sequential sampling has "
+"defined skew. Sharing resources between ADCs implies neither simultaneous "
+"sampling on one axis nor time division on one ADC. `center.toml` uses a "
+"dedicated center-aligned route and update IRQ with acquisition only on the "
+"down-count. The edge-aligned route never switches silently. Planning must "
+"use the provider's acquisition slots. `pair.toml` selects simultaneous "
+"ADC1/ADC2 sampling with exclusive ownership of the common domain. `tdm.toml`"
+" shares ADC1 between TIM8 and TIM1 sessions separated by half a carrier "
+"period. These are individually reviewed configurations that cannot be freely"
+" combined. Time division requires joint startup and rejects joining during "
+"operation. `dc.toml` uses a single DC-link current and two active vectors "
+"per carrier, only with unshifted edge alignment. The application must supply"
+" a valid nonzero first plan and a DC descriptor within the complete context."
+" Neutral first plans and zero-voltage cases without observable windows are "
+"rejected. Keep this current source separate from independent bus voltage. "
+"See the [drive reference](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
 "DOCUMENTATION-"
 "SOURCE/soc/stm32/stm32f4/drivers/pwm_adc/README.md#电驱完整软件参考injected-power-"
-"stage)."
+"stage) for trigger, deadtime, AFE settling and commit budgets."
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:102
 msgid ""
@@ -361,14 +332,9 @@ msgstr ""
 "board, current scaling, mechanical reference or electrical offset must "
 "reject excitation. Software-reference numbers are not physical defaults."
 
-#: ../../../../../docs/guides/control-and-smart-devices.md:107
-msgid ""
-"自有控制核不等待 MCSDK 源码包；MCSDK 后端尚未接入，也不是默认依赖。当前数值、 "
-"模型和链接结果不建立实际电机稳定性、功率保护、调参或物理性能资格。"
+msgid "当前数值、模型和链接结果不建立实际电机稳定性、功率保护、调参或物理性能资格。"
 msgstr ""
-"The self-owned control kernel does not wait for an MCSDK source package. The"
-" MCSDK backend is unintegrated and is not a default dependency. Current "
-"numerical, model and link results do not qualify physical motor stability, "
+"Numerical results, models and linking cannot establish motor stability, "
 "power protection, tuning or physical performance."
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:110
@@ -444,34 +410,6 @@ msgstr ""
 "without an external reference"
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "固定量化图"
-msgstr "Fixed quantized graph"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`Nexus::AlgorithmsCMSISNN`"
-msgstr "`Nexus::AlgorithmsCMSISNN`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "tensor、缩放、形状与执行预算；手工权重没有产品分类准确率"
-msgstr ""
-"Tensors, scaling, shapes and execution budget; hand-authored weights "
-"establish no product classifier accuracy"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "像素与播放控制"
-msgstr "Pixel and playback control"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`Nexus::OV2640`、`Nexus::WM8978`"
-msgstr "`Nexus::OV2640`, `Nexus::WM8978`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "capture/PCM owner、真实数据线、时钟、缓冲与带宽；启明参考只有控制连接授权"
-msgstr ""
-"Capture/PCM owner, actual data lines, clocks, buffers and bandwidth; the "
-"Qiming reference authorizes control connections only"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
 msgid "非导出签名"
 msgstr "Non-exported signing key"
 
@@ -533,18 +471,6 @@ msgstr ""
 "not mean peer receipt. After CLOSED, actually restore the module/UART "
 "boundary before configuring again. TLS trust, time and entropy remain "
 "external policy."
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:138
-msgid ""
-"LVGL 只保留一个 live GUI owner。调用者提供私有 arena、32 KiB pool 与 RGB565 tile，同一任务推进 "
-"UI。display/input 回调必须同步结清；任意异步 DMA flush 不能 直接替换这个合同。上游 arena 子分配和耗尽 fail-"
-"stop 也纳入完整页面预算。"
-msgstr ""
-"LVGL permits one live GUI owner. The caller supplies a private arena, 32 KiB"
-" pool and RGB565 tile; one task advances the UI. Display/input callbacks "
-"must settle synchronously; an arbitrary asynchronous DMA flush cannot "
-"replace this contract. Include upstream arena suballocation and exhaustion "
-"fail-stop in the complete page budget."
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:141
 msgid ""
@@ -609,14 +535,10 @@ msgstr ""
 "observers, widgets, protocols and external callers. Check output inhibition "
 "and reference withdrawal independently."
 
-#: ../../../../../docs/guides/control-and-smart-devices.md:159
-msgid ""
-"停 capture/PCM 后再停 sensor/codec；GUI stop 后再退出显示／触摸；上层网络退出 后再停 UART "
-"stream；最后关闭 bus 与 Platform 的 cold 资源。"
+msgid "先退出产品界面和网络，再关闭显示、触摸和 UART stream，最后释放总线及平台资源。"
 msgstr ""
-"Stop capture/PCM before the sensor/codec; stop GUI before display/touch; "
-"stop upper network consumers before the UART stream. Finally close the buses"
-" and Platform cold resources."
+"Shut down the product UI and network first, then the display, touch and UART"
+" stream. Release the bus and platform resources last."
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:161
 msgid ""
@@ -626,183 +548,27 @@ msgstr ""
 "original owner contract and inspect actual state; software reinitialization "
 "or an extended deadline cannot erase those duties."
 
-#: ../../../../../docs/guides/control-and-smart-devices.md:164
-msgid "维护的完整参考"
-msgstr "Maintained complete references"
+msgid "验证硬件接口组合"
+msgstr "Verify hardware interface combinations"
 
-#: ../../../../../docs/guides/control-and-smart-devices.md:166
-msgid "完整应用源码与消费测试属于独立 `X-Gen-Lab/nexus-examples`，本页不复制另一套实现："
-msgstr ""
-"Complete application sources and consumer tests belong to the separate "
-"`X-Gen-Lab/nexus-examples` repository; this page does not duplicate their "
-"implementation:"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "入口"
-msgstr "Entry"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "可审查的组合"
-msgstr "Reviewable composition"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`apps/axis_control`"
-msgstr "`apps/axis_control`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "实际 encoder／trajectory／PID／PWM、整组参数、Settings 与 copied telemetry"
-msgstr ""
-"Actual encoder/trajectory/PID/PWM, complete parameters, Settings and copied "
-"telemetry"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`recipes/control/differential_drive`"
-msgstr "`recipes/control/differential_drive`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "真实 Axis 控制、独立 DC／机械模型、成组目标、超时与分层验收"
-msgstr ""
-"Actual Axis control, independent DC/mechanical model, grouped targets, "
-"timeouts and layered acceptance"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`recipes/control/servo_axis`"
-msgstr "`recipes/control/servo_axis`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "Axis、真实电流 PI 与独立带载 DC 模型；软件位置／速度／电流闭环和实测驻留判据"
-msgstr ""
-"Axis, actual current PI and an independent loaded DC model; software "
-"position/velocity/current loops and measured-dwell criteria"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`recipes/control/dual_motor_drive`"
-msgstr "`recipes/control/dual_motor_drive`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "双独立平均 PMSM 模型、量化 ADC／编码器、实际 FOC 组合、有限目标与故障退出"
-msgstr ""
-"Two separate average PMSM models, quantized ADC/encoder feedback, real FOC "
-"composition, finite commands and fault withdrawal"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`recipes/control/lift_axis`"
-msgstr "`recipes/control/lift_axis`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "重力／闸模型中的承重交接与有限机械回零；不授予实际承重或制动资格"
-msgstr ""
-"Load-support handoff and bounded mechanical homing in a gravity/brake model;"
-" no physical load-support or braking qualification"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`recipes/control/motor_drive`"
-msgstr "`recipes/control/motor_drive`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
 msgid ""
-"Axis／Drive／Current／Motor／Modulation 到 PowerStage 的组合；未 commissioning "
-"时拒绝激励；可选 Task 角度／母线源"
+"在完成[依赖准备](source-checkout.md)的仓库根目录执行 `python -m unittest "
+"tests.integration.products.test_chassis`。它检查 STM32F407ZGT6 "
+"软件装配与独立应用的构建。该应用使用 FreeRTOS 静态任务、TIM8 编码器、TIM3 零占空比 PWM、ADC1 单次采样和 USART1 "
+"诊断。配置失败时先核对装配授权和资源冲突。"
 msgstr ""
-"Axis/Drive/Current/Motor/Modulation composition through PowerStage; rejects "
-"excitation before commissioning; optional Task-side angle/DC-bus sources"
+"Run `python -m unittest tests.integration.products.test_chassis` at the "
+"repository root after [preparing dependencies](source-checkout.md). It "
+"checks the STM32F407ZGT6 software assembly and the independent application "
+"build. This application uses a static FreeRTOS task, a TIM8 encoder, TIM3 "
+"PWM at zero duty, ADC1 single sampling and USART1 diagnostics. If "
+"configuration fails, check route authorization and resource conflicts first."
 
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`recipes/control`"
-msgstr "`recipes/control`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "触摸／数值控制和 IMU 校准、安装旋转、姿态消费"
-msgstr ""
-"Touch/numeric control and IMU calibration, mounting rotation and attitude "
-"consumption"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`recipes/inference`"
-msgstr "`recipes/inference`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "实际 CMSIS-NN 的固定三输入、四隐藏节点、二输出量化图"
-msgstr ""
-"Actual CMSIS-NN fixed three-input, four-hidden-node, two-output quantized "
-"graph"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`recipes/ui`"
-msgstr "`recipes/ui`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "小缓冲局部绘制与校准触摸片段；不是 LVGL recipe"
-msgstr ""
-"Small-buffer partial drawing and calibrated-touch fragments; not an LVGL "
-"recipe"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`apps/connected_terminal`"
-msgstr "`apps/connected_terminal`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "实际显示／触摸、route／UDP 与 Settings 组合；默认不启用 LVGL 或 TLS"
-msgstr ""
-"Actual display/touch, route/UDP and Settings composition; LVGL and TLS are "
-"disabled by default"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`recipes/network/drive_host`"
-msgstr "`recipes/network/drive_host`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "Python 标准库的有限 CiA 402 PV／SocketCAN 主机参考；默认仅 codec 演示，实物总线未执行"
-msgstr ""
-"A bounded CiA 402 PV/SocketCAN host reference using the Python standard "
-"library; codec demo only by default, with no physical-bus execution"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`recipes/network/cia402_motor`"
-msgstr "`recipes/network/cia402_motor`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "真实 CANopen／CiA402 PV／绝对 PP 到 PMSM 控制组合；原始接收期限、快环确认和双 owner 退出"
-msgstr ""
-"Real CANopen/CiA402 PV/absolute PP through the PMSM control composition; "
-"original receipt deadlines, fast-loop acknowledgement and withdrawal of both"
-" owners"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`recipes/network`、`apps/network_gateway`"
-msgstr "`recipes/network`, `apps/network_gateway`"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "路由与交付事实、独立传输会话、boot audit 和网关消费"
-msgstr ""
-"Route/delivery facts, independent transport sessions, boot audit and gateway"
-" consumption"
-
-#: ../../../../../docs/guides/control-and-smart-devices.md:184
 msgid ""
-"阅读示例时使用该仓库交付记录绑定的精确提交与 Nexus 依赖，不从 `main` 的后续变化 继承资格。本仓库 "
-"`tests/integration/assemblies/f407_pwm_adc` 和 `f407_pwm_adc_loop` 提供真实 "
-"TOML、typed factory 与 ARM "
-"链接入口；`tests/integration/assemblies/f407_power_stage` 增加电驱 软件路线。这些 cold "
-"consumer 不执行实板快环。 Native 行为、ARM 链接与实板测量分别记录；物理 HIL 仍为 `not_executed`。"
+"仓内 `tests/integration/assemblies/` 下的 `f407_pwm_adc`、`f407_pwm_adc_loop` 和 "
+"`f407_power_stage` 分别验证选定模式的静态绑定与 ARM 链接。实板执行和运动控制资格须另行验证。"
 msgstr ""
-"Read examples at the exact commit and Nexus dependency bound by that "
-"repository's delivery record; do not inherit qualification from later `main`"
-" changes. This repository's `tests/integration/assemblies/f407_pwm_adc` and "
-"`f407_pwm_adc_loop` provide real TOML, typed-factory and ARM-link entry "
-"points. `tests/integration/assemblies/f407_power_stage` adds the electric-"
-"drive software route. These cold consumers do not execute a board fast loop."
-" Native behavior, ARM linking and board measurements are recorded "
-"separately; physical HIL remains `not_executed`."
-
-#: ../../../../workspace/nexus/docs/guides/control-and-smart-devices.md:11
-msgid ""
-"本指南帮助外部应用选择已有 I/O、算法和器件组件，明确执行者、存储、预算与退出。 本指南的 PWM/ADC 路线是 STM32F407ZGT6 "
-"的精确软件参考。 它不替产品选择功率板、控制稳定性、私有 PCB、存储分区或调度，也不建立实板资格。"
-msgstr ""
-"This guide helps an external application select existing I/O, algorithms, "
-"and device components and specify the executor, storage, budget, and "
-"shutdown. Its PWM/ADC route is an exact software reference for the "
-"STM32F407ZGT6. Power board selection, control stability, private PCB data, "
-"storage partitioning, and scheduling remain product responsibilities. The "
-"guide establishes no physical qualification."
+"Under `tests/integration/assemblies/`, `f407_pwm_adc`, `f407_pwm_adc_loop` "
+"and `f407_power_stage` verify static bindings and ARM links for their "
+"selected modes. Hardware execution and motion-control qualification need "
+"separate verification."

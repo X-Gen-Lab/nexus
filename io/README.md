@@ -40,6 +40,8 @@ SPI 公共辅助只依赖必要 wake，所选 SoC DMA 模式显式连接 DMA；A
 依赖由 `Nexus::IOADCStream` 提供，所选 ADC 流模式连接该目标；ADC-group 的 block
 模式按需连接共享 stream／DMA 目标。Block／USB 实际路径共用的 DMA 校验依赖继续
 保留；拆分以真实调用和消费者构建为依据。
+在 `nexus_io_domain` 中声明公共域即加入 Native 与 Runtime 的 `Nexus::IO`。
+仅由依赖或独立目标引入的辅助域和扩展使用 `EXPLICIT`。物理装配始终按解析结果选域。
 域静态库在选择或链接前排除构建，共享机制只编译一次；可选目标
 仍可能出现在 `compile_commands.json`，实际选中的 Ninja 命令闭包和一次新构建
 才能证明编译了什么。
@@ -138,7 +140,9 @@ F479 SDRAM 另有显式 `graphics-owned` 模式，所选 LTDC／DMA2D 通过
 
 ## 借用、进度与排空
 
-直接路径在允许上下文中由一个串行执行者推进。请求和有效数据
+直接路径在允许上下文中由一个串行执行者推进。UART、SPI 和 I²C 的
+`nx_*_port_service()` 直接报告分派结果。成功仅表示调用了一次对应实现，
+进度和结清需按请求合同观察。请求和有效数据
 始终调用者持有，但借用持续到 acquire 观察 SETTLED。取消／截止时间／失败
 排空不撤销借用；具体实现先撤硬件／IRQ／延后引用，最后以 release
 发布。QUARANTINED 保留存储和清理责任。

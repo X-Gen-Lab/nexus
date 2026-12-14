@@ -29,8 +29,6 @@ class LedgerIntegration(unittest.TestCase):
             called = workflow(name)
             self.assertEqual(called["on"]["workflow_call"]["inputs"]["plan"]["type"], "string")
             for label, worker in called["jobs"].items():
-                if label == "reference-plan":
-                    continue
                 steps = worker["steps"]
                 receipt = steps[-1]
                 self.assertEqual(receipt["uses"], "./.github/actions/verification-result")
@@ -60,8 +58,20 @@ class LedgerIntegration(unittest.TestCase):
             path = Path(temporary)
             command = [sys.executable, "-B", "scripts/ci/verification.py"]
             args = ["--output", str(path), "--base", "0" * 40, "--run-id", "19", "--attempt", "1"]
-            subprocess.run([*command, "plan", *args], check=True, cwd=ROOT, capture_output=True)
+            output = path / "github-output"
+            subprocess.run([*command, "plan", *args, "--github-output", str(output)],
+                           check=True, cwd=ROOT, capture_output=True)
             plan = json.loads((path / "plan.json").read_bytes())
+            values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+            matrix = json.loads(values["assemblies"])["include"]
+            cases = {row["id"]: row for row in plan["obligations"] if "cases" in row}
+            self.assertCountEqual([item["chunk"] for item in matrix], cases)
+            for item in matrix:
+                obligation = cases[item["chunk"]]
+                self.assertEqual(item["digest"], obligation["assembly"])
+                self.assertEqual(item["preset"], obligation["cases"][0]["preset"])
+                self.assertEqual(item["paths"].splitlines(),
+                                 [case["directory"] + "/" for case in obligation["cases"]])
             sha = verification.digest(plan)
             for i, row in enumerate(plan["obligations"]):
                 receipt = verification.result(row, plan["source"], sha, str(i + 1),

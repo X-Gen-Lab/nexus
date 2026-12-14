@@ -41,7 +41,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/memory/qspi.c"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/memory/w25q128jv.c"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/memory/qspi_dma.c"
-            LIBRARIES Nexus::IO
+            LIBRARIES Nexus::CoreTime Nexus::IODMA Nexus::IOExternalBus Nexus::IOFlashAsync
             INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/sdk/hal_config/qspi"
                 "${NEXUS_SOURCE_DIR}/arch/include"

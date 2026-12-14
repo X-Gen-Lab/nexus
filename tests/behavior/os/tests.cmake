@@ -19,27 +19,6 @@ include(
     "${nexus_google_root}/components/services/common_diagnostics_freertos.cmake"
 )
 
-nexus_google_test(nexus_irq_wake_stm32_test STM32F4_LL SOURCES "${nexus_google_root}/os/irq_wake_stm32_test.cpp"
-    "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/uart/uart.c"
-    LIBRARIES Nexus::NativeModel Nexus::Arch
-    INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
-)
-
-target_include_directories(
-    nexus_irq_wake_stm32_test
-    SYSTEM
-    PRIVATE
-        "${NEXUS_SOURCE_DIR}/vendors/st/cmsis_device_f4/Include"
-        "${NEXUS_CMSIS_CORE_INCLUDE_DIR}"
-)
-
-nexus_use_cmsis_core(nexus_irq_wake_stm32_test)
-
-target_compile_definitions(
-    nexus_irq_wake_stm32_test
-    PRIVATE NEXUS_STM32_MODEL STM32F407xx
-)
-
 include("${nexus_google_root}/os/freertos_context.cmake")
 
 include("${nexus_google_root}/os/freertos_prestart.cmake")

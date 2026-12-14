@@ -7,7 +7,7 @@ nexus_google_test(
         "${CMAKE_CURRENT_LIST_DIR}/fault_test.cpp"
         "${f1_fault_package}/system/fault.c"
     INCLUDES "${CMAKE_CURRENT_LIST_DIR}" "${f1_fault_package}/include"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::Fault
+    LIBRARIES Nexus::Arch Nexus::CoreTypes Nexus::Fault
 )
 nexus_use_cmsis_core(stm32f103rb_fault_contracts)
 target_include_directories(

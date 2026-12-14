@@ -9,8 +9,7 @@ source_language: en
 # Static I/O resources and explicit data contracts
 
 Extend an I/O mode without hidden execution, ambiguous units or a second
-resource owner. Current MCU integration is the F4 package; exact supported modes
-remain listed in [current support](../reference/platforms/support.md). Public generic
+resource owner. Check the exact supported modes in the [platform reference](../reference/platforms/support.md). Public generic
 mechanisms and host models do not grant another chip or hardware mode.
 
 ## Assembly and execution have different responsibilities

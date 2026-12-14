@@ -12,8 +12,8 @@
  */
 #include "drivers/watchdog/stm32f407_window_watchdog.h"
 #include "nexus/arch/arch.h"
-#include "nexus/core/platform_lifecycle.h"
 #include "nexus/soc/stm32f407_wwdg_ewi.h"
+#include "platform_model.h"
 extern "C" nx_result_t nx_stm32f407_wwdg_ewi_arm(nx_stm32f407_wwdg_ewi_t*,
                                                  const nx_watchdog_port_t*,
                                                  uint8_t) __attribute__((weak));
@@ -270,11 +270,11 @@ TEST_F(WindowWatchdog, RealPlatformStopsBeforeSystemWithdrawalAfterActivation) {
         nullptr};
     nx_platform_lifecycle_state_t lifecycle = {};
     ASSERT_EQ(NX_SUCCESS,
-              nx_platform_lifecycle_start(&plan, &lifecycle, nullptr).primary);
+              nx_model_platform_start(&plan, &lifecycle, nullptr).primary);
     ASSERT_EQ(NX_SUCCESS,
               nx_watchdog_port_enable(&face, 10000U, false, &observed));
     EXPECT_EQ(NX_ERROR_UNSUPPORTED,
-              nx_platform_lifecycle_stop(&plan, &lifecycle, nullptr));
+              nx_model_platform_stop(&plan, &lifecycle, nullptr));
     EXPECT_EQ(0U, system_releases);
     EXPECT_EQ(&plan, lifecycle.bound);
     EXPECT_EQ(NX_PLATFORM_STOPPING, lifecycle.stage);

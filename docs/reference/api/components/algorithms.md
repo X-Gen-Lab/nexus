@@ -78,23 +78,6 @@ owns sample rate, window and spectral units. MCU cycle budgets and physical
 sampling/control qualification remain `not_executed` unless their exact target
 and hardware are separately exercised.
 
-## Conditional CMSIS-NN backend
-
-Explicit `nexus_add_cmsis_nn()` creates `Nexus::AlgorithmsCMSISNN` over the locked
-CMSIS-NN signed-int8 fully-connected kernels. Ordinary Algorithms does not
-select it. The [selected profile](../../../../components/algorithms/cmsis_nn/README.md)
-is one batch, 1..1024 inputs and 1..256 outputs, output-major weights, optional
-accumulator-unit bias, positive Q31 multiplier and shift -30..0. Shapes and a
-conservative accumulator bound are checked before output access.
-
-The Native/M4 profile requires no heap, retained state or workspace. Input,
-weights, bias and configuration remain immutable during the synchronous call;
-the entire advertised output span is disjoint from those inputs. Work is
-bounded by the selected shape, not preempted by a deadline. The product owns
-feature extraction, scaling, scheduling and model validity. A fixed numerical
-graph is not a trained classifier or an actuator command policy; see the
-[control and smart-device guide](../../../guides/control-and-smart-devices.md).
-
 ## Public declarations
 
 ### numeric.h
@@ -172,11 +155,5 @@ graph is not a trained classifier or an actuator command policy; see the
 ### cmsis_dsp.h
 
 ```{doxygenfile} components/algorithms/include/nexus/algorithms/cmsis_dsp.h
-:project: nexus
-```
-
-### cmsis_nn.h
-
-```{doxygenfile} components/algorithms/include/nexus/algorithms/cmsis_nn.h
 :project: nexus
 ```

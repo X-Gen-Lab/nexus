@@ -9,7 +9,7 @@ nexus_google_test(nexus_gd32f403_uart_test
         "${gd403_uart_spl}/Source/gd32f403_gpio.c"
         "${gd403_uart_spl}/Source/gd32f403_rcu.c"
         "${gd403_uart_spl}/Source/gd32f403_usart.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOUART Nexus::Arch
     INCLUDES "${gd403_uart_package}" "${gd403_uart_package}/../common/uart"
 )
 target_include_directories(

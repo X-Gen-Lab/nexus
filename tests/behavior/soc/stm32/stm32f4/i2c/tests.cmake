@@ -14,7 +14,7 @@ nexus_google_test(nexus_stm32_i2c_register_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/i2c/i2c_cold.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
         "${nexus_google_root}/soc/stm32/stm32f4/i2c/stm32_i2c_storage_model.c"
-    LIBRARIES Nexus::IO Nexus::AT24C02
+    LIBRARIES Nexus::CoreTime Nexus::IOI2C Nexus::AT24C02
     INCLUDES
         "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async" "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/arch/include"
@@ -45,7 +45,7 @@ foreach(i2c_family generic stm32)
     set(i2c_target "nexus_${i2c_family}_i2c_async_test")
     nexus_google_test(${i2c_target} SOURCES "${nexus_google_root}/soc/stm32/stm32f4/i2c/i2c_async_register_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async/i2c_v1_async.c"
-        LIBRARIES Nexus::IO Nexus::Arch
+        LIBRARIES Nexus::CoreTime Nexus::IOI2C Nexus::Arch
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async"
     )
     target_compile_options(

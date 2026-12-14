@@ -22,14 +22,14 @@ include(
 
 nexus_google_test(nexus_silicon_admission_test
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/system/silicon_admission_test.cpp"
-    LIBRARIES Nexus::Core
+    LIBRARIES Nexus::Silicon
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 
 nexus_google_test(nexus_stm32_platform_coordinator_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/system/stm32_platform_coordinator_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_coordinator.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IOContract
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
         "${NEXUS_SOURCE_DIR}/arch/include"

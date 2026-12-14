@@ -18,7 +18,7 @@ foreach(family IN ITEMS stm32f103 stm32f107)
             "${f1_spi_dir}/drivers/spi/spi.c"
             ${irq_source}
         INCLUDES "${f1_spi_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-        LIBRARIES Nexus::Arch Nexus::Core Nexus::IOSPI
+        LIBRARIES Nexus::Arch Nexus::IOSPI
     )
     nexus_use_cmsis_core(${target})
     target_include_directories(
@@ -42,7 +42,7 @@ nexus_google_test(
         "${f1_spi_dir}/drivers/gpio/gpio.c"
         "${f1_spi_dir}/drivers/spi/spi_frames.c"
     INCLUDES "${f1_spi_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOSPI
+    LIBRARIES Nexus::Arch Nexus::IOSPI
 )
 nexus_use_cmsis_core(stm32f103_spi_frames_contracts)
 target_include_directories(

@@ -17,7 +17,7 @@ target_compile_definitions(
 
 nexus_google_test(nexus_cycle_probe_disabled_test
     SOURCES "${nexus_google_root}/arch/arm/cortex_m/cycle_probe_disabled_test.cpp"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IOContract
 )
 nexus_google_test(nexus_cycle_probe_native_test
     SOURCES "${nexus_google_root}/arch/native/cycle_probe_native_test.cpp"

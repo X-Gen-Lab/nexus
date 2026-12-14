@@ -17,6 +17,7 @@ import sys
 
 import arch_compile as compiler_gate
 from tools.configure import cpu as cpu_contract
+from tools.configure import dependencies, metadata
 
 
 ARCH_MECHANISMS = frozenset({
@@ -25,7 +26,7 @@ ARCH_MECHANISMS = frozenset({
     'nx_arch_mpu_v7_encode', 'nx_arch_mpu_v8_encode',
     'nx_arch_mpu_v7_program', 'nx_arch_mpu_v8_program',
     'nx_arch_mpu_v8_attribute_set', 'nx_arch_features',
-    'nx_arch_security_state', 'nx_arch_sau_encode', 'nx_arch_sau_write',
+    'nx_arch_sau_encode', 'nx_arch_sau_write',
     'nx_arch_sau_clear',
     'nx_arch_nonsecure_check',
     'nx_arch_cache_cold_enable', 'nx_arch_cache_cold_disable',
@@ -94,9 +95,7 @@ def source_inputs(root: Path) -> list[dict]:
     paths.add(root / 'os/reviewed_patch.py')
     paths.update((root / 'os').rglob('*.patch'))
     paths.update(root / name for name in (
-        'tools/configure/cpu.py', 'tools/configure/runtime.py',
-        'tools/configure/ir.py', 'tools/configure/kernel.py',
-        'tools/configure/providers/common.py',
+        *dependencies.source_names('runtime', None), metadata.POLICY,
         'cmake/platform/Runtime.cmake', 'cmake/platform/Options.cmake',
         'cmake/platform/BuildProfile.cmake', 'tools/measurement/build_profile.py',
         'tools/evidence/common.py', 'dependencies/toolchains.lock.json',
@@ -413,15 +412,20 @@ def check_probes(variant: dict, text: str) -> None:
 
 
 def compiled_objects(root: Path, build: Path, variant: dict, *,
-                     request_api: str = 'request') -> list[dict]:
-    """Audit built objects, including the request API selected by the consumer."""
-    request_units = {
-        'none': set(),
-        'request': {'core/src/request.c'},
-        'observer': {'core/src/request.c', 'core/src/request_observer.c'},
+                     consumer: str = 'runtime') -> list[dict]:
+    """Audit the actual optional objects selected by each link probe."""
+    cache = {'arch/arm/cortex_m/nx_arch_cache.c',
+             'arch/arm/cortex_m/nx_arch_cache_control.c'}
+    protection = {'arch/arm/cortex_m/nx_arch_mpu.c',
+                  'arch/arm/cortex_m/nx_arch_security.c',
+                  'arch/arm/cortex_m/nx_arch_nonsecure.c'}
+    optional = {
+        'kernel': set(),
+        'runtime': cache | protection | {'core/src/request.c'},
+        'cost': cache | {'core/src/request.c', 'core/src/request_observer.c'},
     }
-    if request_api not in request_units:
-        raise ValueError('Unknown Runtime request API')
+    if consumer not in optional:
+        raise ValueError('Unknown Runtime consumer')
     entries = json.loads((build / 'compile_commands.json').read_text())
     result = []
     for entry in entries:
@@ -445,17 +449,12 @@ def compiled_objects(root: Path, build: Path, variant: dict, *,
             raise ValueError('Actual object has competing or duplicate CPU ABI options')
         result.append({'source': compiler_gate.digest(Path(entry['file'])),
                        'object': compiler_gate.digest(obj), 'argv': argv})
-    required = {'core/src/time.c',
+    required = {'core/src/time.c', 'arch/nx_arch_features.c',
                 'arch/arm/cortex_m/nx_arch_cortex_m.c',
-                'arch/arm/cortex_m/nx_arch_cache.c',
-                'arch/arm/cortex_m/nx_arch_cache_control.c',
-                'arch/arm/cortex_m/nx_arch_mpu.c',
-                'arch/arm/cortex_m/nx_arch_security.c',
-                'arch/arm/cortex_m/nx_arch_nonsecure.c',
                 'arch/arm/cortex_m/nx_arch_sleep.c', 'os/wait.c'}
     if variant['backend'] == 'freertos':
         required.add('core/src/fault.c')
-    required.update(request_units[request_api])
+    required.update(optional[consumer])
     sources = set()
     generated_port = build / 'nexus-runtime/os/freertos/m7-integer-port/port.c'
     for item in result:
@@ -477,9 +476,9 @@ def compiled_objects(root: Path, build: Path, variant: dict, *,
     if not required <= sources:
         missing = ', '.join(sorted(required - sources))
         raise ValueError('Production Runtime source closure is incomplete: ' + missing)
-    unselected = sources.intersection(request_units['observer']) - required
+    unselected = sources.intersection(set.union(*optional.values())) - required
     if unselected:
-        raise ValueError('Runtime compiled unselected request sources: ' +
+        raise ValueError('Runtime compiled unselected sources: ' +
                          ', '.join(sorted(unselected)))
     return result
 

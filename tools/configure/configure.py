@@ -29,7 +29,6 @@ from tools.configure import bundle, dependencies, sdk, enhanced_endpoints, packa
 from tools.configure import integration_package, adc, dac, device_view
 from tools.configure.ir import (
     CanDomainIR, CanFilterIR, ConfigurationIR, ControllerIR,
-    CpuProfileIR, KernelProfileIR, ThreadXKernelProfileIR,
     EndpointIR, FactoryOptions, FlashRegionIR, MemoryBudgetIR, PhysicalPartIR, PwmSharedOwnerIR,
     RuntimePowerIR, VendorDeviceIR, freeze, thaw)
 from tools.configure import resource_graph, trigger_graph, dma_topology, board_hardware, gpio_electrical
@@ -51,7 +50,6 @@ from tools.configure import (
     clocks,
     physical_facts
 )
-from tools.configure.generation import factory
 from tools.configure.providers import descriptor, maintained
 from tools.configure.selection import (
     validate_clock_profiles, validate_interrupt_profile,
@@ -1147,8 +1145,8 @@ def _resolve_facts(assembly, *, root, assembly_directory, read,
 class _ExecutionResolution:
     """One admitted CPU, kernel and clock selection before device planning."""
 
-    cpu: CpuProfileIR
-    kernel: KernelProfileIR | ThreadXKernelProfileIR | None
+    cpu: cpu_profiles.CpuProfileIR
+    kernel: "kernel.ResolvedKernel"
     clock: Mapping
     clock_plan: Mapping | None
     optimization: str
@@ -1186,10 +1184,7 @@ def _resolve_execution(assembly, facts):
         clock_policy(facts.device.clock_policy, clock_plan)
     clock = provider.normalize_clock(clock)
     clocks.match_board(clock, board["clocks"])
-    if assembly.os is not None and not isinstance(assembly.os, Mapping):
-        fail("OS policy: expected object")
-    kernel_profile = kernel.resolve(thaw(assembly.os), cpu_profile,
-                                    clock["core_hz"])
+    kernel_profile = kernel.resolve(assembly.os, cpu_profile, clock["core_hz"])
     if backend == "freertos" and kernel_profile.lowpower_port == "timebase":
         if not provider.TIMEBASE_ALARM:
             fail("Timebase lowpower requires the selected SoC's maintained alarm")
@@ -1198,8 +1193,6 @@ def _resolve_execution(assembly, facts):
         if kernel_profile.tick_hz > provider.TIMEBASE_MAX_TICK_HZ:
             fail(f"Timebase lowpower requires tick_hz <= {provider.TIMEBASE_MAX_TICK_HZ}")
     cpu_profile = kernel.bind(cpu_profile, kernel_profile)
-    if assembly.abi is not None and assembly.abi != cpu_abi(facts.device.cpu):
-        fail("Assembly ABI contradicts the selected SoC")
     optimization = assembly.optimization
     if optimization not in {"O0", "Og", "O2", "Os", "O3", "O2-lto", "Os-lto", "O3-lto"}:
         fail(f"Unsupported optimization profile: {optimization}")
@@ -1207,31 +1200,15 @@ def _resolve_execution(assembly, facts):
                                 freeze(clock_plan), optimization)
 
 
-@dataclass(frozen=True)
-class _AssemblyPlan:
-    """Join of the admitted branches. No reader or mutable builder escapes."""
-    intent: pipeline.IntentPlan
-    facts: _FactResolution
-    execution: _ExecutionResolution
-    memory: _MemoryResolution
-    graph: device_graph.DeviceGraphResolution
-    target: pipeline.TargetPlan
-    layout: _FlashLayoutResolution
-    sources: _SourceResolution
-    inputs: tuple[Mapping, ...]
-    author_label: str
-    components: tuple[str, ...]
-
-
 def _resolve_intent(assembly_path, root, read, test_support) -> pipeline.IntentPlan:
     policy_path = contained_file(root, metadata.POLICY)
     catalogue_path = contained_file(root, component_catalog.CATALOG)
     component_entries = component_catalog.parse(read(catalogue_path))
     platform_metadata = metadata.policy_contract(
-        read(policy_path), expected_factory_epoch=factory.FACTORY_ABI_EPOCH)
+        read(policy_path), expected_factory_epoch=metadata.FACTORY_ABI_EPOCH)
     assembly = load_assembly(assembly_path, root, read.snapshots,
                              test_support=test_support)
-    factory_options = obj(thaw(assembly.factory) if assembly.factory is not None else {}, (),
+    factory_options = obj(assembly.factory if assembly.factory is not None else {}, (),
                           {"capabilities"}, "factory policy")
     if ("capabilities" in factory_options and
             type(factory_options["capabilities"]) is not bool):
@@ -1328,42 +1305,37 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
     author = next(row["path"] for row in inputs if navigation[row["path"]] == str(intent.path))
     components = pipeline.admit_components(
         resolve_components(assembly, choices=intent.component_entries), facts, graph)
-    return _freeze_assembly(_AssemblyPlan(
-        intent, facts, execution, memory, graph, target, layout, sources, inputs, author, components))
-
-
-def _freeze_assembly(plan: _AssemblyPlan) -> ConfigurationIR:
-    """Create the single IR after the final admission step, before emission."""
-    assembly, facts, graph = plan.intent.assembly, plan.facts, plan.graph
+    # The resolved IR owns these validated values directly. No second assembly
+    # record or conversion through a mutable mapping is needed.
     board, variant = facts.board, facts.variant
     resolved = ConfigurationIR(
         board=board["id"], soc_family=facts.family,
-        cpu_profile=plan.execution.cpu, kernel=plan.execution.kernel,
+        cpu_profile=execution.cpu, kernel=execution.kernel,
         controllers=graph.controllers, devices=graph.devices,
-        memory_budget=plan.memory.budget,
-        factory=plan.intent.factory,
+        memory_budget=memory.budget,
+        factory=intent.factory,
         can_domain=graph.can_domain,
         resource_plan=graph.resources, trigger_plan=graph.triggers,
         dma_topology=graph.dma,
-        clock_plan=plan.target.clock_plan,
+        clock_plan=target.clock_plan,
         physical_part=PhysicalPartIR(facts.part, variant["package"],
-            freeze(variant["flash"]), plan.memory.regions,
+            freeze(variant["flash"]), memory.regions,
             facts.device.vendor_device, freeze(variant.get("capabilities", {}))),
-        clock=plan.execution.clock, clock_profile=assembly.clock_profile,
-        layout=plan.layout.layout, board_bindings=facts.bindings,
-        routes=facts.routes, platform_metadata=plan.intent.platform_metadata,
-        inputs=plan.inputs, source_dependencies=plan.sources.dependencies,
-        components=plan.components,
+        clock=execution.clock, clock_profile=assembly.clock_profile,
+        layout=layout.layout, board_bindings=facts.bindings,
+        routes=facts.routes, platform_metadata=intent.platform_metadata,
+        inputs=inputs, source_dependencies=sources.dependencies,
+        components=components,
         can_controllers=(can.domain_topology(facts.soc)[0]
                          if graph.can_domain is not None else ()),
-        optimization=plan.execution.optimization,
+        optimization=execution.optimization,
         physical_pcb_revision=board["physical_pcb_revision"],
         limitations=tuple(board["unknowns"]) + ("Physical qualification not executed",),
         physical_qualified=False,
         fact_references=facts.references,
         pwm_shared_owners=graph.pwm_shared_owners,
         provider_context=facts.provider_context,
-        hardware=facts.hardware, external_memory=plan.target.external_memory,
+        hardware=facts.hardware, external_memory=target.external_memory,
         power_stage_domains=graph.power_stage_domains)
     resolved = resolved.with_integrations()
     if assembly.power is not None:
@@ -1371,7 +1343,7 @@ def _freeze_assembly(plan: _AssemblyPlan) -> ConfigurationIR:
         runtime = runtime_power.resolve(thaw(assembly.power), resolved)
         resolved = replace(resolved, runtime_power=RuntimePowerIR(
             runtime.mode, tuple(runtime.controllers)))
-    return _seal_configuration(resolved, plan.author_label)
+    return _seal_configuration(resolved, author)
 
 
 normalize_resource = resource_graph.normalize_resource

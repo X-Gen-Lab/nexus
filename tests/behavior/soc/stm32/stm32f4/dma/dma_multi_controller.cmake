@@ -8,7 +8,7 @@ foreach(dma_multi_kind uart spi)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/${dma_multi_kind}/${dma_multi_kind}.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/${dma_multi_kind}/${dma_multi_kind}_dma.c"
             "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4/model.c"
-        LIBRARIES Nexus::IO
+        LIBRARIES Nexus::IODMA Nexus::IOSPI Nexus::IOUART
         INCLUDES "${NEXUS_SOURCE_DIR}/tests/integration/assemblies/dma_multi_controller"
             "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"

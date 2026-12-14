@@ -100,7 +100,7 @@ class SDKDeviceImagePolicyTests(unittest.TestCase):
                     "components/devices/tmp117/include/nexus/components/tmp117_i2c.h",
                     "components/devices/tmp117/src/tmp117.c",
                     "components/devices/tmp117/src/i2c_transport.c"}
-        self.assertLessEqual(required, set(self.packager.REQUIRED_FILES))
+        self.assertLessEqual(required, set(self.packager.default_source_files()))
 
     def test_device_preparation_is_c11_public_and_selects_real_component(self):
         for name in ("native tmp117", "f407 tmp117"):

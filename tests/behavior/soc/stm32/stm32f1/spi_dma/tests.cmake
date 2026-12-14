@@ -9,7 +9,7 @@ nexus_google_test(
         "${f1_spi_dir}/drivers/spi/spi.c"
         "${f1_spi_dir}/drivers/spi/spi_dma.c"
     INCLUDES "${f1_spi_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOSPI Nexus::IODMA
+    LIBRARIES Nexus::Arch Nexus::IOSPI Nexus::IODMA
 )
 nexus_use_cmsis_core(stm32f103_spi_dma_contracts)
 target_include_directories(

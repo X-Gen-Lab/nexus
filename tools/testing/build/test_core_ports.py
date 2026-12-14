@@ -32,6 +32,9 @@ set(NEXUS_OPTIMIZATION O0)
 set(NEXUS_SOC_FAMILY native)
 include("{ROOT.as_posix()}/cmake/platform/Options.cmake")
 add_subdirectory("{ROOT.as_posix()}/core" core EXCLUDE_FROM_ALL)
+if(TARGET Nexus::PlatformLifecycle)
+    message(FATAL_ERROR "Core must not construct the platform coordinator")
+endif()
 add_subdirectory("{ROOT.as_posix()}/arch" arch EXCLUDE_FROM_ALL)
 add_subdirectory("{ROOT.as_posix()}/io" io EXCLUDE_FROM_ALL)
 add_subdirectory("{ROOT.as_posix()}/components/algorithms" algorithms EXCLUDE_FROM_ALL)
@@ -107,7 +110,4 @@ enable_testing()
             "Lifecycle": ("core/lifecycle",
                           "return nx_lifecycle_stop(NULL, NULL) != NX_ERROR_INVALID;",
                           {"lifecycle"}),
-            "PlatformLifecycle": ("core/platform_lifecycle",
-                                  "return nx_platform_lifecycle_stop(NULL, NULL, NULL) "
-                                  "!= NX_ERROR_INVALID;", {"platform_lifecycle"}),
         })

@@ -16,6 +16,7 @@ add_subdirectory("${root}/ext/googletest" googletest EXCLUDE_FROM_ALL)
 add_executable(
     gd32f403_system_test
     system_test.cpp
+    "${root}/tests/behavior/platform/platform_model.c"
     "${soc}/system.c"
     "${spl}/Source/gd32f403_rcu.c"
     "${spl}/Source/gd32f403_timer.c"
@@ -25,6 +26,9 @@ target_include_directories(
     PRIVATE
         "${soc}"
         "${root}/core/include"
+        "${root}/platform/include"
+        "${root}/platform/private"
+        "${root}/tests/behavior/platform"
         "${root}/io/include"
         "${root}/arch/include"
         "${model}"

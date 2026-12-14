@@ -346,6 +346,24 @@ TEST_F(StaticLifecycle, EmptyPlanHasExplicitContextAndIdempotentIdleStop) {
     EXPECT_EQ(nx_lifecycle_stop(&empty, &state), NX_SUCCESS);
 }
 
+TEST_F(StaticLifecycle, InconsistentPrefixCannotDiscardAResourceReceipt) {
+    state.bound = &plan;
+    state.phase = NX_LIFECYCLE_ACTIVE;
+    state.cursor = plan.count - 1U;
+    EXPECT_EQ(nx_lifecycle_stop(&plan, &state), NX_ERROR_STATE);
+    EXPECT_EQ(state.bound, &plan);
+    EXPECT_EQ(state.cursor, plan.count - 1U);
+
+    state.phase = NX_LIFECYCLE_DRAINING;
+    state.cursor = 0U;
+    state.primary = NX_ERROR_IO;
+    state.cleanup = NX_ERROR_TIMEOUT;
+    EXPECT_EQ(nx_lifecycle_stop(&plan, &state), NX_ERROR_STATE);
+    EXPECT_EQ(state.bound, &plan);
+    EXPECT_EQ(state.primary, NX_ERROR_IO);
+    EXPECT_EQ(state.cleanup, NX_ERROR_TIMEOUT);
+}
+
 TEST_F(StaticLifecycle,
        FullyReleasedEngineCanStartAgainWithClearedDiagnostics) {
     EXPECT_CALL(ports, context(NX_LIFECYCLE_START))

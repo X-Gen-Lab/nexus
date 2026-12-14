@@ -323,6 +323,10 @@ msgstr ""
 "NMI/HardFault、无特权调用者、其他核、DMA 或其他安全域同时访问其存储。该机制不提供 SMP "
 "或总线原子性。屏蔽期间无回调、分配、阻塞调用或载荷复制。"
 
+#: ../../../../../../docs/reference/api/arch.md:40
+msgid "Defines"
+msgstr "宏定义"
+
 #: ../../../../../../docs/reference/api/arch.md:24
 msgid "Read one word without publishing or acquiring other data."
 msgstr "读取一个字，不发布或获取其他数据。"
@@ -489,10 +493,6 @@ msgstr "cache_control.h"
 #: ../../../../../../docs/reference/api/arch.md:40
 msgid "Explicit owned Cortex-M7 cold cache transitions."
 msgstr "显式、自有的 Cortex-M7 冷缓存状态转换。"
-
-#: ../../../../../../docs/reference/api/arch.md:40
-msgid "Defines"
-msgstr "宏定义"
 
 #: ../../../../../../docs/reference/api/arch.md:40
 msgid "Data-cache ownership bit, independent of the hardware CCR layout."
@@ -891,20 +891,6 @@ msgstr "security.h"
 #: ../../../../../../docs/reference/api/arch.md:72
 msgid "Local security-state and explicit SAU region mechanisms."
 msgstr "本地安全状态与显式 SAU 区域机制。"
-
-#: ../../../../../../docs/reference/api/arch.md:72
-msgid "Query this image's compiled security state."
-msgstr "查询此镜像的编译期安全状态。"
-
-#: ../../../../../../docs/reference/api/arch.md:72
-msgid ""
-"Bounded read-only Task/IRQ query, no hardware access. This does not grant "
-"access to another world's memory or devices."
-msgstr "有界、只读的 Task/IRQ 查询，不访问硬件。不授予访问其他安全域内存或设备的权限。"
-
-#: ../../../../../../docs/reference/api/arch.md:72
-msgid "Single-domain, Secure or NonSecure reviewed image state."
-msgstr "经过审查的镜像状态：单域、Secure 或 NonSecure。"
 
 #: ../../../../../../docs/reference/api/arch.md:72
 msgid "Encode an explicit SAU region without hardware access."

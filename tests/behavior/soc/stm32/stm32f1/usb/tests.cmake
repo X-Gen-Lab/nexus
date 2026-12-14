@@ -12,7 +12,7 @@ foreach(selector STM32F105xC STM32F107xC)
             "${f1}"
             "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
             "${NEXUS_SOURCE_DIR}/arch/include"
-        LIBRARIES nexus_ip_dwc_otg_device_headers Nexus::NativeModel Nexus::Core Nexus::IOUSBDevice
+        LIBRARIES nexus_ip_dwc_otg_device_headers Nexus::NativeModel Nexus::CoreTime Nexus::IOUSBDevice
     )
     nexus_use_cmsis_core(${target})
     target_include_directories(
@@ -76,7 +76,7 @@ nexus_google_test(
         "${pma}"
         "${NEXUS_SOURCE_DIR}/io/private"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOUSBDevice Nexus::IOGPIO
+    LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOUSBDevice Nexus::IOGPIO
 )
 nexus_use_cmsis_core(${pma_target})
 target_include_directories(
@@ -115,7 +115,7 @@ foreach(host_target IN LISTS host_targets)
             "${f1}"
             "${host_shared}"
             "${f1}/sdk/hal_config/usb"
-        LIBRARIES Nexus::Arch Nexus::Core Nexus::IOUSBHost Nexus::IODMA
+        LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOUSBHost Nexus::IODMA
     )
     nexus_use_cmsis_core(${host_target})
     target_include_directories(

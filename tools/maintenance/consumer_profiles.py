@@ -4,12 +4,11 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 
-CONSUMER_POLICY = "nexus-sdk-consumers-v37"
+CONSUMER_POLICY = "nexus-sdk-consumers-v38"
 DEFAULT_CONSUMER_PACKAGES = ("stm32f4",)
 FULL_CONSUMER_PACKAGES = ("stm32f1", *DEFAULT_CONSUMER_PACKAGES,
                           "gd32f403", "gd32f4xx")
 BASE_CONSUMERS = (("native", False, "native"), ("stm32", True, "stm32"))
-MODERN_CONSUMERS = ()
 SELECTED_CONSUMERS = (
     ('f407 frames',
      'cmake/package/verification/io_evolution/f407zg-eth-frames.toml',
@@ -167,10 +166,6 @@ SERVICE_CONSUMERS = (
                     "arm-boot-swap", True, "mcuboot_swap"),
     ServiceConsumer("f407 freertos stop", "stop.toml",
                     "arm-freertos-stop", True, "f4_freertos_stop"),
-    ServiceConsumer("native foc composition", "native.toml",
-                    "native-foc-control", False, "foc_control"),
-    ServiceConsumer("f407 foc composition", "f407.toml",
-                    "arm-foc-control", True, "foc_control"),
     *(ServiceConsumer(f"f407 power stage {mode}", f"{mode}.toml",
                        f"arm-power-stage-{mode}", True, "f4_power_stage")
       for mode in ("pair", "tdm", "dc")),
@@ -207,14 +202,13 @@ def selected_domain(specification):
             else "arm-provider")
 
 
-def service_requires_retention(specification, controllers=None):
-    """Only an ARM FOC service needs its resolved controllers to decide."""
-    if not specification.arm or specification.scenario in {
-            "image_window", "mcuboot_control", "common_components", "smart_components"}:
+def service_requires_retention(specification, controllers=()):
+    """The two component-only probes must stay free of hardware bindings."""
+    if specification.scenario in {"common_components", "smart_components"}:
+        if controllers not in ((), []):
+            raise ValueError("Unexpected controllers in " + specification.name)
         return False
-    if specification.scenario == "foc_control":
-        return None if controllers is None else controllers != []
-    return True
+    return specification.arm and specification.scenario not in {"image_window", "mcuboot_control"}
 
 
 def base_assembly(arm):
@@ -227,8 +221,6 @@ def consumer_name(kind, specification):
     """Use the same public name for selection and execution reports."""
     if kind in {"services", "at24c02"}:
         return specification.name
-    if kind == "modern":
-        return specification[0] + " " + specification[1]
     if kind == "selected":
         return "selected " + specification[0]
     return specification[0]
@@ -242,7 +234,6 @@ def consumer_plan(packages=DEFAULT_CONSUMER_PACKAGES, *, host_support=True):
     f4 = "stm32f4" in packages
     return (tuple(("base", item) for item in BASE_CONSUMERS
                   if (f4 if item[1] else host_support))
-            + tuple(("modern", item) for item in MODERN_CONSUMERS if f4)
             + tuple(("selected", item) for item in SELECTED_CONSUMERS
                     if (host_support if item[2] in NATIVE_TIME_SMOKES else f4))
             + tuple(("services", item) for item in SERVICE_CONSUMERS
@@ -440,10 +431,8 @@ def consumer_rows(report, sdk):
                 if kind == "services":
                     assembly = (service_directory(Path("."), spec) / spec.assembly).as_posix()
                     _require(image["domain"] == spec.domain, "service observation")
-                    required = service_requires_retention(spec)
-                    if required is not None:
-                        _require((image["retention"] is not None) == required,
-                                 "unexpected or missing service retention " + name)
+                    _require((image["retention"] is not None) == service_requires_retention(spec),
+                             "unexpected or missing service retention " + name)
                 else:
                     assembly = spec.assembly
                     _require(image["part"] == spec.part and set(image["images"]) == {"c", "cpp"}, "EEPROM image")

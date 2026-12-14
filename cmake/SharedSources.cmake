@@ -12,16 +12,19 @@ set(nx_io_uart_sources
     "${nx_base}/io/src/api/uart.c"
     "${nx_base}/io/src/api/uart_format.c"
 )
+# Polling-only hosts need neither DMA transactions nor software bus recovery.
+set(nx_io_spi_port_sources "${nx_base}/io/src/api/spi.c")
 set(nx_io_spi_sources
-    "${nx_base}/io/src/api/spi.c"
+    ${nx_io_spi_port_sources}
     "${nx_base}/io/src/api/spi_frames.c"
     "${nx_base}/io/src/mechanisms/spi_dma_owner_binding.c"
     "${nx_base}/io/src/mechanisms/spi_dma_sequence.c"
     "${nx_base}/io/src/mechanisms/spi_dma_transaction.c"
     "${nx_base}/io/src/mechanisms/spi_transaction.c"
 )
+set(nx_io_i2c_port_sources "${nx_base}/io/src/api/i2c.c")
 set(nx_io_i2c_sources
-    "${nx_base}/io/src/api/i2c.c"
+    ${nx_io_i2c_port_sources}
     "${nx_base}/io/src/mechanisms/i2c_bus_clear.c"
 )
 set(nx_io_pwm_sources "${nx_base}/io/src/api/timer.c")

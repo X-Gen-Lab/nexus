@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 0e1520bc792d85569824e4457cc3a96d6cb16890d4b7494d1a1611f3147ed5cb\n"
+"X-Nexus-Source-SHA256: 2ecadf0e32195e8f9203a30f77c28b12077a6014480c705699ba72c1709f53da\n"
 
 #: ../../../../../docs/reference/contracts/platform/execution-budgets.md:9
 msgid "SoC and component execution budgets"
@@ -382,9 +382,13 @@ msgstr "BusOwner 使用调用方提供的槽位和唯一执行者。每次服务
 msgid "The optional observer records the largest gap between valid service timestamps in `max_gap`, in microseconds (`components/runtime/owner_observer/src/owner_observer.c`). Compare that observation with a separately justified service limit. For block streams, include the worst delay until the FIFO release frontier advances and check target switching time separately using the [stream budget](../io/observation-recovery.md)."
 msgstr "可选观察者在 `max_gap` 中记录有效服务时间戳之间的最大间隔，单位为微秒，见 `components/runtime/owner_observer/src/owner_observer.c`。将此观测值与另有依据的服务间隔上限比较。对块流，应计入 FIFO 释放边界推进前的最长延迟，并按[流容量预算](../io/observation-recovery.md)单独核对目标切换时间。"
 
-#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:98
-msgid "Axis and CANopen check step intervals against `maximum_step_us`. CANopen also limits receive attempts per step with `receive_budget`. The motor and drive sampler check sample intervals against `maximum_gap_us`. Keep sampling, task scheduling and IRQ latency separate. See `components/control/axis/src/axis.c`, `components/protocols/canopen/src/canopen.c`, `components/control/motor/src/motor.c` and `components/control/drive/src/drive.c`."
-msgstr "Axis 和 CANopen 按 `maximum_step_us` 检查步进间隔。CANopen 还以 `receive_budget` 限制每步尝试接收的次数。电机控制和驱动采样器按 `maximum_gap_us` 检查采样间隔。采样、任务调度与 IRQ 延迟应分别核算。见 `components/control/axis/src/axis.c`、`components/protocols/canopen/src/canopen.c`、`components/control/motor/src/motor.c` 和 `components/control/drive/src/drive.c`。"
+msgid ""
+"CANopen checks each step interval against `maximum_step_us` and limits "
+"receive attempts per step with `receive_budget`. See "
+"`components/protocols/canopen/src/canopen.c`."
+msgstr ""
+"CANopen 通过 `maximum_step_us` 校验每一步的间隔，通过 `receive_budget` 限制每步接收尝试次数。见 "
+"`components/protocols/canopen/src/canopen.c`。"
 
 #: ../../../../../docs/reference/contracts/platform/execution-budgets.md:104
 msgid "The I3C controller accepts one request at a time. Each service call offers at most `batch_bytes` bytes to the port. During drain it checks quiescence once per call. If quiescence is unconfirmed, the request remains `QUARANTINED` and the payload stays on loan. See `components/buses/i3c_controller/src/i3c_controller.c`."
@@ -397,10 +401,6 @@ msgstr "AT 客户端和 ESP-AT 用 `io_budget` 限制每次服务中复制式读
 #: ../../../../../docs/reference/contracts/platform/execution-budgets.md:116
 msgid "Shell processes at most one input byte per step. The receive ISR or DMA path only publishes bytes. Budget synchronous command execution in the task. DiagnosticLog drains at most one event per call and retains one pending event if publication fails. See `components/services/shell/README.md`, `components/services/shell/src/shell.c` and `components/services/health/src/diagnostic_log.c`."
 msgstr "Shell 每步最多处理一个输入字节。接收 ISR 或 DMA 路径只发布字节。同步命令的执行成本计入任务预算。DiagnosticLog 每次调用最多排出一条事件，发布失败时保留一条待处理事件。见 `components/services/shell/README.md`、`components/services/shell/src/shell.c` 和 `components/services/health/src/diagnostic_log.c`。"
-
-#: ../../../../../docs/reference/contracts/platform/execution-budgets.md:122
-msgid "LVGL accepts 0 to 1000 milliseconds of elapsed time per service call. Its absolute deadline cannot preempt rendering or callbacks. Account for the caller's workspace and draw buffer separately. The synchronous flush must end the tile loan before returning. See `components/ui/lvgl/src/lvgl.c` and `components/ui/lvgl/README.md`."
-msgstr "LVGL 每次服务接受的已过时间为 0 至 1000 毫秒。绝对截止时间无法抢占渲染或回调。分别核算调用方的工作区和绘图缓冲区。同步刷新须在返回前结束对图块的借用。见 `components/ui/lvgl/src/lvgl.c` 和 `components/ui/lvgl/README.md`。"
 
 #: ../../../../../../docs/reference/contracts/platform/execution-budgets.md:127
 msgid "Cost review and evidence"

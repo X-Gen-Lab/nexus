@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 8c631e0faee9a3bb1d0a78de810c1d9245edce1fc4240e984db0ec23e815c25d\n"
+"X-Nexus-Source-SHA256: 1f8c2e18b48c3b5f7932de9e316ac0bad2125fe2ba74399c1605ab43ad065d79\n"
 
 #: ../../../../../nexus/docs/development/sdk-publishing.md:8
 msgid "导出与验收 Source SDK"
@@ -106,9 +106,16 @@ msgstr ""
 "cannot claim the complete plan while skipping missing consumers; validate a "
 "small package’s integrity and its product consumption scope separately."
 
-#: ../../../../../../../docs/development/sdk-publishing.md:50
-msgid "安装配套主机工具后，可在同一检出根目录用 `nx sdk export --checkout . --output /tmp/nexus-sdk-export --package stm32f4 --backend baremetal` 执行上述导出。维护者先准备依赖。导出按所选包、后端和组件收集供应方声明的文件及许可，拒绝混入 CI 私有脚本。"
-msgstr "With the matching host tools installed, run `nx sdk export --checkout . --output /tmp/nexus-sdk-export --package stm32f4 --backend baremetal` at the same checkout root for this export. Maintainers must prepare dependencies first. The exporter gathers supplier files and licenses for the selected packages, backend and components and rejects private CI scripts."
+msgid ""
+"安装配套主机工具后，可在同一检出根目录用 `nx package --checkout . --output /tmp/nexus-sdk-export"
+" --package stm32f4 --backend baremetal` "
+"执行上述导出。维护者先准备依赖。导出按所选包、后端和组件收集供应方声明的文件及许可，拒绝混入 CI 私有脚本。"
+msgstr ""
+"With the matching host tools installed, run `nx package --checkout . "
+"--output /tmp/nexus-sdk-export --package stm32f4 --backend baremetal` from "
+"the same checkout root to perform the export above. Prepare dependencies "
+"first. The export collects supplier-declared files and licenses for the "
+"selected packages, backends and components and rejects private CI scripts."
 
 #: ../../../../../../../docs/development/sdk-publishing.md:52
 msgid "交付与消费期间保持整个前缀不变。验证器核对清单、源码、CMake 入口和目录身份，在返回前再次读取所选文件并核对目录。这个过程只能证明核验期间观测到的状态。独立调用会重新校验，目录名、只读权限和先前成功记录都不能替代当前字节。"

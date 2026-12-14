@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.31)
+project(chassis LANGUAGES C ASM)
+find_package(Nexus CONFIG REQUIRED)
+nexus_add_platform(ASSEMBLY "${CMAKE_CURRENT_SOURCE_DIR}/assembly.toml")
+nexus_add_firmware(chassis SOURCES main.c)
+nexus_target_warnings(chassis STRICT)

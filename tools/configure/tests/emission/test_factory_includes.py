@@ -33,7 +33,8 @@ class FactoryIncludeTests(unittest.TestCase):
         command = [compiler, "-std=" + standard, "-Wall", "-Wextra", "-Werror",
                    "-pedantic", "-I" + str(self.output),
                    "-I" + str(configure.ROOT / "io/include"),
-                   "-I" + str(configure.ROOT / "core/include")]
+                   "-I" + str(configure.ROOT / "core/include"),
+                   "-I" + str(configure.ROOT / "platform/include")]
         command += (["-MM", "-MT", "consumer"] if dependency else
                     ["-c", "-o", str(self.root / "consumer.o")])
         return subprocess.run(command + [str(source)], capture_output=True,

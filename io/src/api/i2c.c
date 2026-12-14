@@ -185,11 +185,15 @@ nx_result_t nx_i2c_port_cancel(const nx_i2c_port_t* port,
 
 /** \brief Bounded service retains the provider's authoritative request state.
  */
-void nx_i2c_port_service(const nx_i2c_port_t* port) {
-    if (port != NULL && port->ops != NULL && port->context != NULL &&
-        port->ops->service != NULL) {
-        port->ops->service(port->context);
+nx_result_t nx_i2c_port_service(const nx_i2c_port_t* port) {
+    if (port == NULL || port->ops == NULL || port->context == NULL) {
+        return NX_ERROR_INVALID;
     }
+    if (port->ops->service == NULL) {
+        return NX_ERROR_UNSUPPORTED;
+    }
+    port->ops->service(port->context);
+    return NX_SUCCESS;
 }
 
 /** \brief Successful stop proves complete source release. */

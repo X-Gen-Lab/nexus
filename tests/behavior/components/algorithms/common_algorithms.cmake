@@ -20,7 +20,7 @@ nexus_google_test(nexus_common_debounce_test
 )
 nexus_google_test(nexus_common_runtime_test
     SOURCES "${nexus_google_root}/components/runtime/common_runtime_test.cpp"
-    LIBRARIES Nexus::Periodic Nexus::Timers Nexus::EventFanout Nexus::IO
+    LIBRARIES Nexus::Periodic Nexus::Timers Nexus::EventFanout Nexus::IOStream
 )
 nexus_add_cmsis_dsp()
 nexus_google_test(nexus_common_cmsis_dsp_test

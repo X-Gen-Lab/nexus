@@ -70,7 +70,7 @@ DataProvider、领域政策、typed IR 与有限静态节点解析，不再加�
 [接入指南](../../guides/provider-porting.md)。Native 仅在
 `tests/support/native/`，必须显式启用测试 scope；不会进入生产支持枚举。
 CPU 实现按 ISA 位于 `arch/arm/cortex_m/` 或 `arch/native/`，公共头路径保持稳定。
-默认生成入口连接 Core 的手写 C 整平台生命周期和所选包的 System／共享资源 C 协调器。
+生成入口连接 Platform 私有的生命周期实现和所选包的 System／共享资源 C 协调器。
 主机保留事实校验与有限静态连接，不维护寄存器级硬件算法或驱动状态机；固定生命周期
 调用与通用错误传播仍由 typed 节点连接，只维护一套配置实现。实际生成 factory、
 C 模型与 ARM 镜像分别验收，不能用目录调整或源码存在

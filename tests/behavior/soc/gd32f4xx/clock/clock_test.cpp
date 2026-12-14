@@ -13,6 +13,7 @@ extern "C" {
 #include "gd32f4xx_timer.h"
 #include "nexus/arch/arch.h"
 #include "nexus/core/time.h"
+#include "platform_model.h"
 }
 #include <gtest/gtest.h>
 #include <sys/mman.h>
@@ -130,9 +131,8 @@ const nx_platform_lifecycle_plan_t clock_plan{
 
 TEST_F(Gd32PllClock, ResumeProvesTheCounterDomainBeforeReturningSharedGates) {
     nx_platform_lifecycle_state_t state{};
-    ASSERT_EQ(
-        NX_SUCCESS,
-        nx_platform_lifecycle_start(&clock_plan, &state, nullptr).primary);
+    ASSERT_EQ(NX_SUCCESS,
+              nx_model_platform_start(&clock_plan, &state, nullptr).primary);
     const struct {
         volatile uint32_t* reg;
         uint32_t bit;
@@ -143,7 +143,7 @@ TEST_F(Gd32PllClock, ResumeProvesTheCounterDomainBeforeReturningSharedGates) {
     for (const auto& change : changes) {
         SCOPED_TRACE(change.bit);
         ASSERT_EQ(NX_SUCCESS,
-                  nx_platform_lifecycle_suspend(&clock_plan, &state, nullptr));
+                  nx_model_platform_suspend(&clock_plan, &state, nullptr));
         const uint32_t gates = RCU_AHB1EN;
         const uint32_t saved = *change.reg;
         *change.reg = saved | change.bit;
@@ -151,7 +151,7 @@ TEST_F(Gd32PllClock, ResumeProvesTheCounterDomainBeforeReturningSharedGates) {
         EXPECT_EQ(NX_DEADLINE_NEVER, nx_time_now_us());
         nx_platform_diagnostic_t diagnostic{};
         const auto result =
-            nx_platform_lifecycle_resume(&clock_plan, &state, &diagnostic);
+            nx_model_platform_resume(&clock_plan, &state, &diagnostic);
         EXPECT_EQ(NX_ERROR_STATE, result.primary);
         EXPECT_EQ(NX_PLATFORM_PHASE_RESOURCES, diagnostic.phase);
         EXPECT_EQ(NX_SUCCESS, result.cleanup);
@@ -162,12 +162,11 @@ TEST_F(Gd32PllClock, ResumeProvesTheCounterDomainBeforeReturningSharedGates) {
         *change.reg = saved;
         EXPECT_EQ(
             NX_SUCCESS,
-            nx_platform_lifecycle_resume(&clock_plan, &state, nullptr).primary);
+            nx_model_platform_resume(&clock_plan, &state, nullptr).primary);
         EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
         EXPECT_NE(0U, RCU_AHB1EN & NX_GD32_GPIO_GATES);
     }
-    EXPECT_EQ(NX_SUCCESS,
-              nx_platform_lifecycle_stop(&clock_plan, &state, nullptr));
+    EXPECT_EQ(NX_SUCCESS, nx_model_platform_stop(&clock_plan, &state, nullptr));
     expect_cold();
 }
 

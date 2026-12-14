@@ -7,7 +7,7 @@ nexus_google_test(nexus_gd32f470_watchdog_test
     SOURCES "${CMAKE_CURRENT_LIST_DIR}/watchdog_test.cpp"
         "${gd_wd_soc}/drivers/watchdog/watchdog.c"
         "${gd_wd_spl}/Source/gd32f4xx_fwdgt.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOWatchdog Nexus::Arch
     INCLUDES "${gd_wd_soc}/drivers/watchdog" "${gd_wd_soc}/private"
 )
 target_include_directories(

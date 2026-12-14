@@ -12,7 +12,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 6bfb454875db3085e75347b16f8200f07e91fe4569f91f5a416eb5c03d81058c\n"
+"X-Nexus-Source-SHA256: 9e1b9cd21a1ee0a2b45732d209afb6ce79f31b31950f81faa050104799758bd1\n"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:10
 msgid "Explicit-state numeric algorithms"
@@ -268,44 +268,6 @@ msgstr ""
 "processing 不继承可移植 SOS 的历史回滚。RFFT 输出打包为 `[DC, Nyquist, Re(1), Im(1), "
 "...]`，正向不归一化；采样率、窗函数与频谱单位归调用者。除非另行执行精确 target 和硬件，MCU 周期预算与物理采样／控制资格保持 "
 "`not_executed`。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:81
-msgid "Conditional CMSIS-NN backend"
-msgstr "按需选择的 CMSIS-NN 后端"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:83
-msgid ""
-"Explicit `nexus_add_cmsis_nn()` creates `Nexus::AlgorithmsCMSISNN` over the "
-"locked CMSIS-NN signed-int8 fully-connected kernels. Ordinary Algorithms "
-"does not select it. The [selected profile](https://github.com/X-Gen-"
-"Lab/nexus/blob/NEXUS-DOCUMENTATION-"
-"SOURCE/components/algorithms/cmsis_nn/README.md) is one batch, 1..1024 "
-"inputs and 1..256 outputs, output-major weights, optional accumulator-unit "
-"bias, positive Q31 multiplier and shift -30..0. Shapes and a conservative "
-"accumulator bound are checked before output access."
-msgstr ""
-"显式调用 `nexus_add_cmsis_nn()`，基于锁定的 CMSIS-NN 有符号 int8 全连接内核创建 "
-"`Nexus::AlgorithmsCMSISNN`。普通 Algorithms "
-"不会选择该后端。[选定配置](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
-"SOURCE/components/algorithms/cmsis_nn/README.md)仅支持单批次、1..1024 个输入和 1..256 "
-"个输出，权重按输出优先排列，可选偏置采用累加器单位，Q31 乘数为正，移位范围为 -30..0。在访问输出前检查形状和保守的累加器上界。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:90
-msgid ""
-"The Native/M4 profile requires no heap, retained state or workspace. Input, "
-"weights, bias and configuration remain immutable during the synchronous "
-"call; the entire advertised output span is disjoint from those inputs. Work "
-"is bounded by the selected shape, not preempted by a deadline. The product "
-"owns feature extraction, scaling, scheduling and model validity. A fixed "
-"numerical graph is not a trained classifier or an actuator command policy; "
-"see the [control and smart-device guide](../../../guides/control-and-smart-"
-"devices.md)."
-msgstr ""
-"Native/M4 "
-"配置不需要堆、保留状态或工作区。同步调用期间，输入、权重、偏置和配置必须保持不变；声明的整个输出范围不得与这些输入重叠。工作量由选定形状限定，不会因 "
-"deadline "
-"到达而被抢占。产品负责特征提取、缩放、调度和模型有效性。固定的数值计算图不等于训练完成的分类器，也不等于执行器命令策略；参见[控制与智能设备指南](../../../guides/control-"
-"and-smart-devices.md)。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:98
 msgid "Public declarations"
@@ -1865,72 +1827,3 @@ msgstr "保持存活的倒序系数和调用者拥有的 scalar FIR 历史。"
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:174
 msgid "Retained CMSIS DF1 coefficients and four history floats per section."
 msgstr "保持存活的 CMSIS DF1 系数，每 section 四个 history float。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:178
-msgid "cmsis_nn.h"
-msgstr "cmsis_nn.h"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:180
-msgid "Explicit bounded CMSIS-NN signed-byte dense profile."
-msgstr "显式、有界的 CMSIS-NN 有符号字节全连接配置。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:180
-msgid "Evaluate one selected upstream quantized dense layer."
-msgstr "对一层选定的上游量化全连接层求值。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:180
-msgid ""
-"Caller serializes buffer access. This Native/M4 profile uses no heap, "
-"device, clock, retained state or workspace. Work is bounded by the selected "
-"tensor shape; the caller chooses an execution context with a sufficient "
-"budget. Model training, tensor scaling and classification policy remain "
-"external. Positive shifts and arbitrary models are outside this reviewed "
-"profile."
-msgstr ""
-"调用者串行化缓冲区访问。此 Native/M4 "
-"配置不使用堆、设备、时钟、保留状态或工作区。工作量由选定张量形状限定；调用者选择预算充足的执行上下文。模型训练、张量缩放和分类策略由外部负责。正移位和任意模型不在此已审查配置的范围内。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:180
-msgid "[in] Stable aligned configuration and immutable tensors."
-msgstr "[in] 稳定、对齐的配置与不可变张量。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:180
-msgid "[in] Readable signed-byte vector in the declared scale."
-msgstr "[in] 可读的有符号字节向量，采用声明的尺度。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:180
-msgid "[in] Complete input capacity, at least inputs."
-msgstr "[in] 完整输入容量，至少为 inputs。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:180
-msgid "[out] Writable vector, disjoint from all inputs/config."
-msgstr "[out] 可写向量，不得与任何输入或配置重叠。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:180
-msgid "[in] Complete output capacity, at least outputs."
-msgstr "[in] 完整输出容量，至少为 outputs。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:180
-msgid ""
-"SUCCESS, INVALID before output access, or IO for a backend failure with "
-"unspecified output. No references survive."
-msgstr "SUCCESS；访问输出前可返回 INVALID；后端失败时返回 IO，输出未定义。调用结束后不保留任何引用。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:180
-msgid "Immutable single-batch dense layer with row-major signed weights."
-msgstr "不可变的单批次全连接层，使用行优先的有符号权重。"
-
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:180
-msgid ""
-"inputs is 1..1024, outputs is 1..256. weights has inputs*outputs bytes. "
-"Optional naturally aligned bias has outputs signed words. Quantization is "
-"multiplier in 1..INT32_MAX and shift in -30..0; input_offset is -127..128, "
-"output_offset is -128..127. Activation limits are ordered signed-byte "
-"values. The conservative accumulator bound requires abs(bias[i]) <= "
-"INT32_MAX-256-32768*inputs."
-msgstr ""
-"inputs 范围为 1..1024，outputs 范围为 1..256。weights 包含 inputs*outputs 字节。可选的自然对齐 "
-"bias 包含 outputs 个有符号字。量化 multiplier 范围为 1..INT32_MAX，shift 范围为 "
-"-30..0；input_offset 为 -127..128，output_offset 为 "
-"-128..127。激活上下限是有序的有符号字节值。保守的累加器边界要求 abs(bias[i]) <= "
-"INT32_MAX-256-32768*inputs。"

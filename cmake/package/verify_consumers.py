@@ -26,7 +26,7 @@ from tools.evidence.common import file_identity, regular_file  # noqa: E402
 from tools.maintenance.consumer_profiles import (BASE_CONSUMERS, EEPROM_CONSUMERS,
                                      EEPROM_DIRECTORY, EEPROM_SOURCES,
                                      EEPROMConsumer, F103RB_CONSUMER,
-                                     FULL_CONSUMER_PACKAGES, MODERN_CONSUMERS,
+                                     FULL_CONSUMER_PACKAGES,
                                      SELECTED_CONSUMERS, SERVICE_CONSUMERS,
                                      ServiceConsumer, base_assembly, consumer_name,
                                      consumer_plan, service_directory, service_requires_retention,
@@ -126,8 +126,8 @@ def private_compile_inputs(entry, sdk, extra_private=(), *,
                     parts[:4] != ("soc", "stm32", "stm32f4", "include")):
                 return True
             if parts[0] == "platform":
-                return not (include_directory and len(parts) == 3 and
-                            parts[2] == "include" and (path / "nexus").is_dir())
+                return not (include_directory and len(parts) in {2, 3} and
+                            parts[-1] == "include" and (path / "nexus").is_dir())
             if parts[0] == "components":
                 if parts[:3] == ("components", "algorithms", "include"):
                     return not (root / "components/algorithms/include/nexus/algorithms").is_dir()
@@ -350,8 +350,6 @@ def service_sources(sdk, specification):
     if specification.scenario == "image_window":
         return {"main.c": verification / "main.c",
                 "layout.json": verification / "layout.json"}
-    if specification.scenario == "foc_control":
-        return {"main.c": verification / "main.c"}
     if specification.scenario == "smbus":
         return {"main.c": verification / "services.c",
                 "board/board.json": verification / "board/board.json"}
@@ -445,7 +443,6 @@ def prepare_service_consumer(prefix, directory, specification, run_checked, *,
         "f4_pwm_adc_loop": "",
         "f4_power_stage": "",
         "f4_freertos_stop": "",
-        "foc_control": "Nexus::DriveControl Nexus::CurrentControl Nexus::ModulationControl",
     }
     selected_setup = ""
     if specification.scenario == "common_components":
@@ -464,8 +461,8 @@ def prepare_service_consumer(prefix, directory, specification, run_checked, *,
     elif specification.scenario == "smart_components":
         selected_setup = (
             'add_library(installed_public STATIC application.c private_headers.c)\n'
-            'target_link_libraries(installed_public PRIVATE Nexus::AlgorithmsCMSISNN '
-            'Nexus::ATECC608B Nexus::LSM6DSOX Nexus::CANopen Nexus::LVGL)\n'
+            'target_link_libraries(installed_public PRIVATE '
+            'Nexus::ATECC608B Nexus::LSM6DSOX Nexus::CANopen)\n'
             'nexus_apply_target_policy(installed_public)\n'
             'nexus_target_warnings(installed_public STRICT)\n'
             'nexus_add_firmware(installed_services SOURCES composition.c\n'
@@ -866,18 +863,10 @@ def service_symbols(specification):
             symbols.update({"nx_stm32_power_stage_dc_prepare",
                             "nx_stm32_single_shunt_prepare"})
         return frozenset(symbols)
-    if specification.scenario == "foc_control":
-        return frozenset({"nx_platform_start", "nx_platform_stop",
-                          "nx_axis_initialize", "nx_axis_step",
-                          "nx_drive_initialize", "nx_drive_step",
-                          "nx_drive_reference_publish", "nx_drive_inhibit",
-                          "nx_drive_track_voltage", "nx_current_convert",
-                          "nx_modulation_phase_plan", "nx_motor_voltage_step"})
     if specification.scenario == "smart_components":
         return frozenset({"nx_platform_start", "nx_platform_stop",
-                          "nx_cmsis_nn_dense_s8", "arm_fully_connected_s8",
                           "nx_atecc608b_init", "nx_lsm6dsox_init",
-                          "nx_canopen_init", "nx_lvgl_init"})
+                          "nx_canopen_init"})
     if specification.scenario == "f4_freertos_stop":
         return frozenset({"nx_freertos_suppress_ticks_and_sleep",
                           "nx_stm32_freertos_stop_arm",
@@ -1038,16 +1027,10 @@ def service_scope(specification):
                 "ARM link and resources only. No live control session is "
                 "started. No physical current sampling, motor actuation, "
                 "measured timing, stack high-water mark or HIL qualification.")
-    if specification.scenario == "foc_control":
-        return ("Public C11 synthetic Axis-to-reference-to-Drive cycle with "
-                "calibrated current conversion, phase-shunt planning and "
-                "final voltage tracking. Native execution or F407 ARM link "
-                "and resources. No physical power stage, motor, sampling "
-                "aperture, measured timing or HIL qualification.")
     if specification.scenario == "smart_components":
-        return ("Public C11 CMSIS-NN known-vector execution and optional adapter "
-                "metadata/rejected admission. No sensor, signing, CANopen node "
-                "or GUI is started. Native execution or F407 ARM linkage and "
+        return ("Public C11 device and protocol adapter "
+                "metadata/rejected admission. No sensor, signing or CANopen "
+                "node is started. Native execution or F407 ARM linkage and "
                 "resources only; no hardware, network or timing qualification.")
     if specification.scenario == "f4_freertos_stop":
         return ("Selected F407 FreeRTOS lowpower/timebase STOP adapter and "
@@ -1326,6 +1309,7 @@ def check_service_image(sdk, source, build, specification, run_checked):
     before = {name: file_identity(path) for name, path in inputs.items()}
     runtime = None
     resources_identity = retention_identity = None
+    required = service_requires_retention(specification, resolved["controllers"])
     if specification.arm:
         resources_path = build / "bin/installed_services.resources.json"
         resources = json.loads(resources_path.read_text())
@@ -1343,7 +1327,6 @@ def check_service_image(sdk, source, build, specification, run_checked):
         if secure:
             retention_command += ["--component-owner", "f407-secure-services",
                                   "--consumer", str(source / "application.c")]
-        required = service_requires_retention(specification, resolved["controllers"])
         if required:
             run_checked(retention_command)
         retained = json.loads(retention_path.read_text()) if required else None

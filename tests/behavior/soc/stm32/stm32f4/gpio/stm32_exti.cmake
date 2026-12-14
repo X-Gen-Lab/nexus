@@ -1,7 +1,7 @@
 # Real F407 EXTI source with external register/NVIC write acknowledgements.
 nexus_google_test(nexus_stm32_exti_test SOURCES "${nexus_google_root}/soc/stm32/stm32f4/gpio/stm32_exti_test.cpp"
     "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/exti/exti.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOEXTI Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 target_include_directories(
@@ -26,7 +26,7 @@ target_compile_options(
 nexus_google_test(nexus_stm32_exti_hardware_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/gpio/stm32_exti_hardware_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/exti/exti_hardware.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOEXTI Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 target_include_directories(

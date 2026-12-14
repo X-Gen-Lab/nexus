@@ -8,10 +8,13 @@ target_include_directories(
 target_link_libraries(nexus_io_contract INTERFACE Nexus::CoreTypes)
 add_library(Nexus::IOContract ALIAS nexus_io_contract)
 
+# Native and Runtime admit caller-supplied providers. Helper domains and
+# opt-in extensions enter only through their own targets or dependencies.
+set(_nexus_public_io "")
 function(nexus_io_domain name)
     cmake_parse_arguments(
         IO
-        ""
+        "EXPLICIT"
         "ALIAS"
         "SOURCES;DEPENDS;PRIVATE_DEPENDS"
         ${ARGN}
@@ -30,20 +33,23 @@ function(nexus_io_domain name)
         PRIVATE nexus_build_options nexus_owned_warnings ${IO_PRIVATE_DEPENDS}
     )
     add_library(Nexus::${IO_ALIAS} ALIAS nexus_io_${name})
+    if(NOT IO_EXPLICIT)
+        set(_nexus_public_io ${_nexus_public_io} ${name} PARENT_SCOPE)
+    endif()
 endfunction()
 
-nexus_io_domain(wake ALIAS IOWake SOURCES ${nx_io_wake_sources})
-nexus_io_domain(dma ALIAS IODMA SOURCES ${nx_io_dma_sources})
-nexus_io_domain(stream ALIAS IOStream
+nexus_io_domain(wake EXPLICIT ALIAS IOWake SOURCES ${nx_io_wake_sources})
+nexus_io_domain(dma EXPLICIT ALIAS IODMA SOURCES ${nx_io_dma_sources})
+nexus_io_domain(stream EXPLICIT ALIAS IOStream
     SOURCES src/mechanisms/frame_stream.c src/mechanisms/stream.c
         src/mechanisms/stream_budget.c
     DEPENDS nexus_io_dma nexus_io_wake
     PRIVATE_DEPENDS Nexus::Arch
 )
-nexus_io_domain(stream_profile_storage ALIAS IOStreamProfileStorage
+nexus_io_domain(stream_profile_storage EXPLICIT ALIAS IOStreamProfileStorage
     SOURCES src/mechanisms/stream_profile_storage.c DEPENDS nexus_io_stream
 )
-nexus_io_domain(adc_format ALIAS IOADCFormat
+nexus_io_domain(adc_format EXPLICIT ALIAS IOADCFormat
     SOURCES src/mechanisms/adc_format.c
 )
 nexus_io_domain(gpio ALIAS IOGPIO SOURCES ${nx_io_gpio_sources})
@@ -135,10 +141,10 @@ nexus_io_domain(usb_device ALIAS IOUSBDevice
 nexus_io_domain(usb_host ALIAS IOUSBHost SOURCES src/api/usb_host.c
     DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
-nexus_io_domain(usb_otg ALIAS IOUSBOTG SOURCES src/api/usb_otg.c
+nexus_io_domain(usb_otg EXPLICIT ALIAS IOUSBOTG SOURCES src/api/usb_otg.c
     DEPENDS nexus_io_usb_device nexus_io_usb_host
 )
-nexus_io_domain(mdio ALIAS IOMDIO SOURCES src/api/mdio.c)
+nexus_io_domain(mdio EXPLICIT ALIAS IOMDIO SOURCES src/api/mdio.c)
 nexus_io_domain(eth ALIAS IOEthernet SOURCES src/api/ethernet.c
     DEPENDS nexus_io_mdio nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
@@ -191,6 +197,12 @@ nexus_io_domain(timer_sequence ALIAS IOTimerSequence SOURCES src/api/timer_seque
     DEPENDS nexus_io_stream
 )
 
+nexus_io_domain(cycle_probe EXPLICIT ALIAS IOCycleProbe
+    SOURCES src/mechanisms/cycle_probe.c
+    DEPENDS nexus_io_uart_word nexus_io_spi
+    PRIVATE_DEPENDS nexus_arch
+)
+
 # Common observation is usable without a physical controller. Every other
 # source is compiled only through a selected domain or explicit consumer target.
 add_library(
@@ -207,6 +219,7 @@ target_link_libraries(
 # The explicit IO aggregate and a narrow Native assembly share these objects.
 function(nexus_link_io_domains target)
     target_link_libraries(${target} PUBLIC nexus_io_observation)
+    list(REMOVE_DUPLICATES ARGN)
     foreach(domain IN LISTS ARGN)
         if(NOT TARGET nexus_io_${domain})
             message(
@@ -219,83 +232,16 @@ function(nexus_link_io_domains target)
 endfunction()
 
 add_library(nexus_io STATIC)
-# Runtime and Native admit caller-defined providers, independently of Board facts.
 if(
     _nexus_runtime_scope
     OR NOT DEFINED NEXUS_SOC_FAMILY
     OR NEXUS_SOC_FAMILY STREQUAL "native"
 )
-    set(_nexus_io_domains
-        gpio
-        uart
-        uart_word
-        uart_stream
-        uart_rs485
-        spi
-        i2c
-        i2c_target
-        flash
-        watchdog
-        exti
-        pwm
-        adc
-        adc_stream
-        dac
-        dac_tx
-        crc
-        cipher
-        hash
-        p256_signer
-        display
-        image
-        can
-        cec
-        usb_device
-        usb_host
-        eth
-        eth_frames
-        timer_capture
-        advanced_pwm
-        pwm_group
-        encoder
-        pwm_adc
-        pwm_adc_loop
-        power_stage
-        can_fd
-        adc_group
-        rtc
-        lptim
-        current_ref
-        entropy
-        block
-        external_bus
-        parallel16
-        memory_window
-        flash_async
-        nand
-        capture
-        audio
-        timer_pulse
-        timer_sequence
-    )
+    nexus_link_io_domains(nexus_io ${_nexus_public_io})
 else()
     if(NOT DEFINED NEXUS_REQUIRED_IO_DOMAINS)
         message(FATAL_ERROR "Missing resolved public I/O requirements")
     endif()
-    set(_nexus_io_domains ${NEXUS_REQUIRED_IO_DOMAINS})
+    nexus_link_io_domains(nexus_io ${NEXUS_REQUIRED_IO_DOMAINS})
 endif()
-list(REMOVE_DUPLICATES _nexus_io_domains)
-nexus_link_io_domains(nexus_io ${_nexus_io_domains})
 add_library(Nexus::IO ALIAS nexus_io)
-add_library(
-    nexus_io_cycle_probe
-    STATIC
-    EXCLUDE_FROM_ALL
-    src/mechanisms/cycle_probe.c
-)
-target_link_libraries(
-    nexus_io_cycle_probe
-    PUBLIC nexus_io_uart_word nexus_io_spi
-    PRIVATE nexus_arch nexus_build_options nexus_owned_warnings
-)
-add_library(Nexus::IOCycleProbe ALIAS nexus_io_cycle_probe)

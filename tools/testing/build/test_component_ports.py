@@ -193,8 +193,7 @@ int main(void) {
         # Force the linker to visit every object, including uncalled failure paths.
         # The application supplies its monotonic clock, never a hardware provider.
         profiles = {
-            (): ("MotorControl", "AxisControl", "CurrentControl", "ModulationControl",
-                 "DriveControl", "Debounce", "Timers", "FSM", "EventFanout", "AMPIPC",
+            (): ("Debounce", "Timers", "FSM", "EventFanout", "AMPIPC",
                  "Framing", "ATClient", "WallClock", "ModbusTCP", "XModem", "Log"),
             ("time",): ("BMP280", "Periodic", "USBRole"),
             ("request",): ("I3CController",),

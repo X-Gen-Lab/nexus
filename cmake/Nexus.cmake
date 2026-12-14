@@ -2,6 +2,35 @@
 include_guard(GLOBAL)
 include("${CMAKE_CURRENT_LIST_DIR}/platform/Firmware.cmake")
 
+# Both discovery paths use the current verifier result. A checkout has no SDK.
+function(_nexus_find_components admission)
+    set(Nexus_FOUND TRUE PARENT_SCOPE)
+    if(NOT Nexus_FIND_COMPONENTS)
+        return()
+    endif()
+    if(NOT Nexus_FIND_COMPONENTS STREQUAL "Runtime")
+        message(
+            FATAL_ERROR
+            "The only optional Nexus package component is Runtime"
+        )
+    endif()
+    if(NOT "${admission}" STREQUAL "")
+        string(JSON backend GET "${admission}" backend)
+        if(backend STREQUAL "idf_freertos")
+            set(Nexus_Runtime_FOUND FALSE PARENT_SCOPE)
+            if(Nexus_FIND_REQUIRED_Runtime)
+                set(Nexus_FOUND FALSE PARENT_SCOPE)
+                set(Nexus_NOT_FOUND_MESSAGE
+                    "ESP-IDF owns the kernel and has no standalone Runtime"
+                    PARENT_SCOPE
+                )
+            endif()
+            return()
+        endif()
+    endif()
+    set(Nexus_Runtime_FOUND TRUE PARENT_SCOPE)
+endfunction()
+
 function(_nexus_add_common_targets)
     foreach(
         layer

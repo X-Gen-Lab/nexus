@@ -16,21 +16,6 @@
 #include "private/mechanisms.h"
 #include "private/registers.h"
 
-nx_arch_features_t nx_arch_features(void) {
-    const nx_arch_features_t features = {
-        NEXUS_ARCH_DCACHE_LINE_BYTES,
-        NEXUS_ARCH_ICACHE_LINE_BYTES,
-        NEXUS_ARCH_MPU_VERSION,
-        NEXUS_ARCH_HAS_DWT_CYCCNT != 0,
-        NEXUS_ARCH_HAS_SAU != 0,
-        (nx_arch_security_state_t)NEXUS_ARCH_SECURITY_STATE};
-    return features;
-}
-
-nx_arch_security_state_t nx_arch_security_state(void) {
-    return (nx_arch_security_state_t)NEXUS_ARCH_SECURITY_STATE;
-}
-
 nx_arch_result_t nx_arch_sau_encode(const nx_arch_sau_region_t* region,
                                     nx_arch_sau_words_t* words) {
     if (region == 0 || words == 0 || (region->base & 31u) != 0 ||

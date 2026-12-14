@@ -292,11 +292,11 @@ class VerificationTests(unittest.TestCase):
     def test_service_retention_obligation_uses_the_resolved_controllers(self):
         from tools.maintenance.consumer_profiles import SERVICE_CONSUMERS
 
-        spec = next(s for s in SERVICE_CONSUMERS if s.arm and s.scenario == "foc_control")
+        spec = next(s for s in SERVICE_CONSUMERS if s.arm and s.scenario == "common_components")
         check = gate.validate.check_service_retention
         check(spec, {"controllers": []}, None)
-        check(spec, {"controllers": [{}]}, {"path": "receipt"})
         for config, record in (({}, None), ({"controllers": [{}]}, None),
+                               ({"controllers": [{}]}, {"path": "receipt"}),
                                ({"controllers": []}, {"path": "receipt"})):
             with self.assertRaises(ValueError):
                 check(spec, config, record)

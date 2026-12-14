@@ -51,7 +51,7 @@ class SourceLayoutTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("layout_sdk", path)
         package = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(package)
-        required = set(package.REQUIRED_FILES)
+        required = set(package.default_source_files())
         self.assertIn("arch/arm/cortex_m/nx_arch_cortex_m.c", required)
         self.assertNotIn("arch/cortex_m/nx_arch_cortex_m.c", required)
         self.assertTrue((ROOT /
@@ -63,7 +63,7 @@ class SourceLayoutTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("usb_layout_sdk", path)
         package = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(package)
-        required = set(package.REQUIRED_FILES)
+        required = set(package.default_source_files())
         expected = {
             "soc/stm32/stm32f4/drivers/usb/usb_hs_clock.c",
             "soc/stm32/stm32f4/drivers/usb/usb_hal_time.c",

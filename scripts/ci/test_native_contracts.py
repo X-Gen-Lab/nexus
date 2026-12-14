@@ -103,11 +103,11 @@ class NativeExecutionTests(unittest.TestCase):
                                 text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def execute(self, preset="native-debug"):
+    def execute(self, preset="native-debug", *options):
         output = io.StringIO()
         with patch.object(native_contracts, "ROOT", self.root), \
                 redirect_stdout(output), redirect_stderr(output):
-            result = native_contracts.main(["--preset", preset])
+            result = native_contracts.main(["--preset", preset, *options])
         return result, output.getvalue()
 
     def assert_rejected(self):
@@ -136,6 +136,25 @@ class NativeExecutionTests(unittest.TestCase):
         record = json.loads(self.summary.read_text())
         self.assertEqual(record["passed"], 4)
         self.assertEqual(record["ctest"]["passed"], 3)
+        for binary in self.binaries:
+            self.assertEqual(binary.with_suffix(".count").read_text(), "1")
+
+    def test_matrix_binds_build_and_writes_only_fresh_runtime_reports(self):
+        output = self.root / "artifacts"
+        previous = self.summary.read_bytes()
+        result, _ = self.execute("native-debug", "--matrix-run",
+                                 str(self.root / "other"), str(output))
+        self.assertEqual(result, 1)
+        self.assertFalse(output.exists())
+        options = ("--matrix-run", str(self.build), str(output))
+        result, text = self.execute("native-debug", *options)
+        self.assertEqual(result, 0, text)
+        self.assertEqual(json.loads((output / "execution.json").read_bytes())["passed"], 4)
+        self.assertTrue((output / "ctest-results.xml").is_file())
+        self.assertEqual(len(list((output / "google").glob("*.xml"))), 2)
+        self.assertEqual(self.summary.read_bytes(), previous)
+        self.assertFalse((self.build / "ctest-results.xml").exists())
+        self.assertEqual(self.execute("native-debug", *options)[0], 1)
         for binary in self.binaries:
             self.assertEqual(binary.with_suffix(".count").read_text(), "1")
 
@@ -231,6 +250,24 @@ class NativeExecutionTests(unittest.TestCase):
         }
         path.write_text(json.dumps(presets))
         self.assert_rejected()
+
+    def test_ctest_preset_cannot_redirect_execution_outside_the_locked_build(self):
+        other = self.root / "build/other"
+        other.mkdir()
+        marker = other / "loaded"
+        (other / "CTestTestfile.cmake").write_text(
+            f'file(WRITE "{marker.as_posix()}" "wrong build")\n' +
+            (self.build / "CTestTestfile.cmake").read_text())
+        path = self.root / "CMakePresets.json"
+        presets = json.loads(path.read_text())
+        presets["configurePresets"].append({
+            "name": "other", "generator": "Unix Makefiles", "binaryDir": str(other),
+        })
+        presets["testPresets"][0]["configurePreset"] = "other"
+        path.write_text(json.dumps(presets))
+        result, output = self.execute()
+        self.assertFalse(marker.exists(), output)
+        self.assertEqual(result, 0, output)
 
     def test_mode_independent_python_tool_cannot_enter_native_runtime_plan(self):
         self.cmake[-1] = (

@@ -29,12 +29,6 @@ class FactContainerTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "expected object"):
                     configure.obj(value, {"required"}, (), "facts")
 
-    def test_object_fields_admit_raw_and_immutable_mapping_without_repair(self):
-        for value in ({"required": 1}, MappingProxyType({"required": 1})):
-            with self.subTest(container=type(value).__name__):
-                cpu.fields(value, {"required"}, "facts")
-                self.assertEqual(value, {"required": 1})
-
     def test_cpu_profiles_preserve_all_nine_raw_and_frozen_fact_decisions(self):
         for arch in ("cortex-m0", "cortex-m0plus", "cortex-m3", "cortex-m4",
                      "cortex-m7", "cortex-m23", "cortex-m33", "cortex-m55",
@@ -46,18 +40,16 @@ class FactContainerTests(unittest.TestCase):
                                         "baremetal")
                 self.assertEqual(raw.to_dict(), immutable.to_dict())
 
-    def test_object_fields_keep_missing_unknown_and_nonobject_rejection(self):
+    def test_cpu_rejects_unknown_and_malformed_raw_or_frozen_facts(self):
+        cpu_facts, irq_facts = facts("cortex-m4"), irq("cortex-m4")
         for wrap in (dict, MappingProxyType):
-            with self.subTest(container=wrap.__name__):
-                with self.assertRaisesRegex(ValueError, "missing"):
-                    cpu.fields(wrap({}), {"required"}, "facts")
-                with self.assertRaisesRegex(ValueError, "unknown"):
-                    cpu.fields(wrap({"required": 1, "unexpected": 2}),
-                               {"required"}, "facts")
+            for value in ({}, {**cpu_facts, "automatic": True}):
+                with self.subTest(value=value), self.assertRaisesRegex(ValueError, "missing|unknown"):
+                    cpu.resolve(wrap(value), wrap(irq_facts), "baremetal")
         for value in (None, True, [], (), "object", b"object", {1}, iter([1])):
-            with self.subTest(value=type(value).__name__):
+            with self.subTest(container=type(value).__name__):
                 with self.assertRaisesRegex(ValueError, "expected object"):
-                    cpu.fields(value, {"required"}, "facts")
+                    cpu.resolve(value, irq_facts, "baremetal")
 
     def test_frozen_facts_do_not_relax_boolean_feature_rejection(self):
         for wrap in (dict, freeze):

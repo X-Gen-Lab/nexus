@@ -9,6 +9,7 @@ from types import MappingProxyType
 from typing import ClassVar, TYPE_CHECKING
 
 from tools.configure import usb_pma
+from tools.configure.cpu import CpuProfileIR, InterruptProfileIR
 from tools.configure.usb_pma import PmaEp1Layout, PmaEp2Layout, PmaLayout
 from tools.configure.resource_graph import ResourceClaimIR, ResourcePlanIR
 from tools.configure.trigger_graph import TriggerPlanIR
@@ -17,6 +18,7 @@ from tools.configure.providers.common import CAN_FIXED_POLL_MODES, context_provi
 from tools.configure.records import Record, freeze, thaw
 
 if TYPE_CHECKING:
+    from tools.configure.kernel import ResolvedKernel
     from tools.configure.board_hardware import BoardHardwareIR
     from tools.configure.hardware_bindings import ControllerBinding
     from tools.configure.providers.descriptor import ProviderContext
@@ -27,133 +29,6 @@ class IrqOptions:
     priority: int
     calls_os: bool
     probe: bool = False
-
-
-@dataclass(frozen=True)
-class InterruptProfileIR:
-    priority_bits: int
-    maximum_priority: int
-    syscall_priority: int | None
-    kernel_port: str | None
-    external_count: int
-    mask_kind: str
-
-
-@dataclass(frozen=True)
-class CpuProfileIR(Record):
-    enum_abi: str
-    backend: str
-    arch_macro: str
-    has_basepri: bool
-    atomic_backend: str
-    irq: InterruptProfileIR
-    compile_options: tuple[str, ...]
-    definitions: Mapping
-    cpu: Mapping
-
-    @property
-    def arch(self) -> str:
-        return self.cpu["arch"]
-
-    @property
-    def fpu(self) -> str:
-        return self.cpu["fpu"]
-
-    @property
-    def float_abi(self) -> str:
-        return self.cpu["float_abi"]
-
-    def projection(self):
-        return {**super().projection(), "arch": self.arch, "fpu": self.fpu,
-                "float_abi": self.float_abi}
-
-    @classmethod
-    def from_validated(cls, record):
-        return cls(*(record[name] for name in (
-            "enum_abi", "backend", "arch_macro",
-            "has_basepri", "atomic_backend")),
-                   InterruptProfileIR(**record["irq"]),
-                   tuple(record["compile_options"]),
-                   freeze(record["definitions"]), freeze(record["cpu"]))
-
-    def to_dict(self):
-        return thaw(self)
-
-
-@dataclass(frozen=True)
-class KernelProfileIR(Record):
-    profile: str
-    tick_source: str
-    tick_hz: int
-    tick_reload: int | None
-    max_priorities: int
-    syscall_priority: int
-    kernel_policy: str
-    kernel_port: str
-    memory_protection: bool
-    system_call_stack_words: int
-    security_model: str
-    secure_idle_stack_bytes: int
-    idle_stack_words: int
-    max_task_name_len: int
-    mutexes: bool
-    counting_semaphores: bool
-    task_notifications: bool
-    notification_slots: int
-    trace: bool
-    runtime_stats: bool
-    tickless: bool
-    lowpower_port: str
-    min_stack_words: int
-    stack_alignment_bytes: int
-    definitions: Mapping
-
-    @classmethod
-    def from_validated(cls, record):
-        return cls(*(record[name] for name in (
-            "profile", "tick_source", "tick_hz", "tick_reload", "max_priorities",
-            "syscall_priority", "kernel_policy", "kernel_port",
-            "memory_protection", "system_call_stack_words", "security_model",
-            "secure_idle_stack_bytes",
-            "idle_stack_words",
-            "max_task_name_len", "mutexes", "counting_semaphores",
-            "task_notifications", "notification_slots", "trace", "runtime_stats",
-            "tickless", "lowpower_port", "min_stack_words", "stack_alignment_bytes")),
-                   freeze(record["definitions"]))
-
-    def to_dict(self):
-        return thaw(self)
-
-
-@dataclass(frozen=True)
-class ThreadXKernelProfileIR(Record):
-    """Immutable ThreadX decisions, independent of FreeRTOS policy fields."""
-    backend: str
-    profile: str
-    tick_source: str
-    tick_hz: int
-    tick_reload: int | None
-    max_priorities: int
-    syscall_priority: int
-    interrupt_mask: str
-    kernel_policy: str
-    kernel_port: str
-    timer_process_in_isr: bool
-    min_stack_bytes: int
-    stack_alignment_bytes: int
-    definitions: Mapping
-
-    @classmethod
-    def from_validated(cls, record):
-        return cls(*(record[name] for name in (
-            "backend", "profile", "tick_source", "tick_hz", "tick_reload",
-            "max_priorities", "syscall_priority", "interrupt_mask",
-            "kernel_policy", "kernel_port", "timer_process_in_isr",
-            "min_stack_bytes", "stack_alignment_bytes")),
-                   freeze(record["definitions"]))
-
-    def to_dict(self):
-        return thaw(self)
 
 
 @dataclass(frozen=True)
@@ -1983,7 +1858,7 @@ class ConfigurationIR(Record):
     board: str
     soc_family: str
     cpu_profile: CpuProfileIR
-    kernel: KernelProfileIR | ThreadXKernelProfileIR | None
+    kernel: "ResolvedKernel"
     controllers: tuple[ControllerIR, ...]
     devices: tuple[EndpointIR, ...]
     memory_budget: MemoryBudgetIR

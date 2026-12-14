@@ -53,13 +53,14 @@ class HostedTests(unittest.TestCase):
         self.changes = {}
         self.example = (BOARDS / "esp32c3/example.toml").read_text()
 
-    def invoke(self, target, text):
+    def invoke(self, target, text, *extra):
         self.config.write_text(text)
         config = sdk(target if target.startswith("esp") else "esp32c3")
         self.sdkconfig.write_text(json.dumps({**config, **self.changes}))
         return subprocess.run(
             [sys.executable, str(HERE / "generate.py"), "--target", target,
-             "--sdkconfig", str(self.sdkconfig), "--config", str(self.config), "--output", str(self.output)],
+             "--sdkconfig", str(self.sdkconfig), "--config", str(self.config),
+             "--output", str(self.output), *extra],
             cwd=self.root, capture_output=True, text=True,
         )
 
@@ -170,6 +171,19 @@ class HostedTests(unittest.TestCase):
         self.run_cli("../esp32c3", self.example, "target")
         self.run_cli("esp32c3", self.example)
         self.run_cli("esp32c3", self.example + "[uart]", "uart")
+
+    def test_provider_change_requires_new_build_graph(self):
+        initial = self.run_cli("esp32c3", self.example)
+        bindings = json.loads(initial["resolved.json"])["bindings"]
+        args = ["--expect-providers", *(item["kind"] for item in bindings)]
+        proc = self.invoke("esp32c3", self.example.replace("115200", "9600"), *args)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        alternate = (BOARDS / "esp32c3/spi.toml").read_text()
+        proc = self.invoke("esp32c3", alternate, *args)
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("provider selection changed", proc.stderr)
+        self.assertFalse(self.output.exists())
+        self.run_cli("esp32c3", alternate)
 
     def test_sdk_disagreements(self):
         for key, value in (

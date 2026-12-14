@@ -37,6 +37,15 @@ class RuntimeAssemblyTests(unittest.TestCase):
     def configure(self):
         return runtime.configure(self.assembly, self.output)
 
+    def test_cpu_profile_module_cannot_claim_a_bundle_was_generated(self):
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "tools.configure.cpu", "--facts",
+             str(self.facts), "--backend", "baremetal", "--output", str(self.output)],
+            cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("runtime.py", result.stderr)
+        self.assertFalse(self.output.exists())
+
     def test_one_toml_resolves_reviewed_facts_into_cpu_bundle(self):
         result = self.configure()
         self.assertEqual(result.profile.arch, "native")
@@ -58,22 +67,40 @@ class RuntimeAssemblyTests(unittest.TestCase):
         manifest = installed / runtime.sdk.MANIFEST
         manifest.write_text('{"revision": 1}')
         with patch.object(runtime, "ROOT", installed), patch(
-                "tools.configure.sdk.verify_sdk_package", return_value={}):
+                "tools.configure.sdk.verify_sdk_package",
+                return_value={"profile": {"backend": "freertos"}}):
             before = self.configure()
             paths = json.loads((self.output / "input_paths.json").read_text())
             self.assertIn(str(manifest), paths.values())
             manifest.write_text('{"revision": 2}')
             self.assertNotEqual(before.input_sha256, self.configure().input_sha256)
-            original = runtime.cpu.emit_profile
+            original = runtime._emit
 
             def changing(*args, **kwargs):
                 manifest.write_text('{"revision": 3}')
                 return original(*args, **kwargs)
 
-            with patch.object(runtime.cpu, "emit_profile", changing):
+            with patch.object(runtime, "_emit", changing):
                 with self.assertRaisesRegex(ValueError, "inputs changed"):
                     self.configure()
             self.assertFalse(self.output.exists())
+
+    def test_runtime_requires_a_non_hosted_sdk_with_the_selected_kernel(self):
+        self.hardware.update(cpu=facts("cortex-m4"), irq=irq("cortex-m4"))
+        self.facts.write_text(json.dumps(self.hardware))
+        assembly = self.assembly.read_text()
+        for backend in ("baremetal", "freertos", "threadx"):
+            self.assembly.write_text(assembly.replace("baremetal", backend))
+            for packaged in ("baremetal", "freertos", "threadx", "idf_freertos"):
+                sdk = {"profile": {"backend": packaged}}
+                with self.subTest(backend=backend, sdk=packaged), patch.object(
+                        runtime.sdk, "verify", return_value=sdk):
+                    if packaged == "idf_freertos" or backend not in ("baremetal", packaged):
+                        with self.assertRaisesRegex(runtime.RuntimeError, "Source SDK"):
+                            self.configure()
+                        self.assertFalse(self.output.exists())
+                    else:
+                        self.assertEqual(self.configure().backend, backend)
 
     def test_ir_and_input_identities_are_read_only(self):
         result = runtime.resolve(self.assembly)
@@ -246,12 +273,14 @@ class ConfigurationInputScopeTests(unittest.TestCase):
             shutil.copyfile(source, target)
         return mirror
 
-    def test_runtime_omits_platform_assembly_code_but_retains_imported_factory_code(self):
+    def test_runtime_omits_platform_assembly_code_and_component_selection(self):
         names = {row["path"] for row in self.identity("runtime")["files"]}
-        for module in PLATFORM_ONLY:
+        self.assertNotIn("components/catalog.json", names)
+        for module in (*PLATFORM_ONLY, "ir", "generation/factory", "contracts",
+                       "usb_otg", "usb_host", "stream_profiles", "uart_formats",
+                       "resource_graph", "dma_topology", "component_catalog"):
             self.assertNotIn("tools/configure/" + module + ".py", names)
-        for module in ("generation/__init__", "generation/factory", "usb_otg", "usb_host", "stream_profiles",
-                       "uart_formats", "contracts", "generation/calls"):
+        for module in ("cpu", "kernel", "metadata", "records", "validation"):
             self.assertIn("tools/configure/" + module + ".py", names)
 
     def test_threadx_code_is_selected_only_for_its_backend(self):
@@ -268,10 +297,13 @@ class ConfigurationInputScopeTests(unittest.TestCase):
         with patch.object(dependencies, "ROOT", mirror):
             before_runtime = self.identity("runtime")
             before_platform = self.identity("platform")
-            source = mirror / "tools/configure/data_provider.py"
-            source.write_bytes(source.read_bytes() + b"\n# platform engine edit\n")
-            self.assertEqual(before_runtime, self.identity("runtime"))
-            self.assertNotEqual(before_platform, self.identity("platform"))
+            for name in ("data_provider", "generation/factory", "ir"):
+                source = mirror / f"tools/configure/{name}.py"
+                source.write_bytes(source.read_bytes() + b"\n# platform engine edit\n")
+                self.assertEqual(before_runtime, self.identity("runtime"))
+                after = self.identity("platform")
+                self.assertNotEqual(before_platform, after)
+                before_platform = after
 
     def test_threadx_edit_changes_only_selected_backend_identity(self):
         mirror = self.mirror_sources()
@@ -309,7 +341,7 @@ class ConfigurationInputScopeTests(unittest.TestCase):
         mirror = self.mirror_sources()
         original = runtime.resolve
         with patch.object(dependencies, "ROOT", mirror):
-            for backend, module in (("baremetal", "generation/factory"),
+            for backend, module in (("baremetal", "metadata"),
                                     ("freertos", "lowpower"), ("threadx", "threadx")):
                 with self.subTest(backend=backend):
                     self.identity("runtime", backend)

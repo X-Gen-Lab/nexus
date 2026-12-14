@@ -4,7 +4,7 @@ nexus_google_test(nexus_f407_timer_waveform_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/timer/f407_timer_waveform_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/ip/av/av.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/timer/timer_waveform.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreRequest Nexus::CoreTime Nexus::IOPWMGroup Nexus::IOTimerPulse Nexus::IOTimerSequence Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${nexus_google_root}/soc/stm32/stm32f4/timer"
 )

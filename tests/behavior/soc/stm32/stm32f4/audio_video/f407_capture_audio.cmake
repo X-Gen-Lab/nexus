@@ -6,7 +6,7 @@ nexus_google_test(nexus_f407_capture_audio_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/capture/capture.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/audio/audio.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/audio/audio_blocks.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreRequest Nexus::CoreTime Nexus::IOAudio Nexus::IOCapture Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/sdk/hal_config/capture"
         "${nexus_google_root}/soc/stm32/stm32f4/audio_video"

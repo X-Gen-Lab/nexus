@@ -1,5 +1,5 @@
 """Explicit shallow-sleep port policy; SoC packages own hardware support."""
-from tools.configure.providers.common import fail
+from tools.configure.validation import fail
 
 
 PORTS = ("custom", "timebase")

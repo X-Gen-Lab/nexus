@@ -24,7 +24,7 @@ foreach(gd_can_device IN ITEMS GD32F403 GD32F405 GD32F470)
             "${gd_can_model}/can.c"
         INCLUDES "${gd_can_driver}" "${gd_can_soc}" "${gd_can_soc}/private" "${gd_can_model}"
             "${NEXUS_SOURCE_DIR}/arch/include"
-        LIBRARIES nexus_ip_bxcan Nexus::IOCAN Nexus::IOWake Nexus::Core
+        LIBRARIES nexus_ip_bxcan Nexus::IOCAN Nexus::IOWake Nexus::CoreTime
     )
     nexus_use_cmsis_core(${gd_can_target})
     target_include_directories(

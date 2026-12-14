@@ -12,9 +12,10 @@ sys.path.insert(0, str(ROOT))
 from tools.dev.presets import Presets
 
 
-def reference_matrix(root):
+def reference_matrix(root, *, presets=None):
     root = root.resolve()
-    presets = Presets(root)
+    if presets is None:
+        presets = Presets(root)
     jobs = []
     for name, (entry, origin) in presets.rows["configure"].items():
         if not origin.is_relative_to(root / "cmake/presets") or entry.get("hidden"):

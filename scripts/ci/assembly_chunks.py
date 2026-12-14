@@ -2,6 +2,7 @@
 
 import argparse
 from dataclasses import asdict, dataclass
+from functools import cache
 import hashlib
 import json
 import os
@@ -112,10 +113,10 @@ def provider(root, name):
         raise ValueError("empty provider fixture: " + name)
     for path in files:
         args.extend(("--fixture", path.relative_to(root).as_posix()))
-    return Case(name, "native-debug", output, [args], ("report.json",))
+    return Case(name, "", output, [args], ("report.json",))
 
 
-def preset_case(root, name, directory, reference=None, *, targets=()):
+def preset_case(name, directory, reference=None, *, targets=(), native=False):
     if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
         raise ValueError("invalid preset name")
     if (not directory.startswith("build/") or ".." in Path(directory).parts or
@@ -145,21 +146,13 @@ def preset_case(root, name, directory, reference=None, *, targets=()):
         if not targets or not all(re.fullmatch(r"[a-zA-Z0-9_-]+", target)
                                   for target in targets):
             raise ValueError("expected explicit feature targets")
-        if dependencies.preset_selection(root, name)["scope"] == "native":
+        if native:
             required.extend("bin/" + target for target in targets)
         else:
             for target in targets:
                 required.extend((f"bin/{target}.elf", f"bin/{target}.resources.json"))
             required.append("bin/provider-retention.json")
     return Case(name, name, directory, commands, tuple(required))
-
-
-def sources(root, preset):
-    """Only share preparation for identical selected dependency closures."""
-    row = dependencies.preset_selection(root, preset)
-    return dependencies.required_submodules(
-        row["scope"], row["family"], row["backend"], root=root,
-        components=row["components"])
 
 
 def plan(root):
@@ -170,10 +163,25 @@ def plan(root):
         groups[group].append(provider(root, name))
         load[group] += PROVIDER_SECONDS[name]
 
-    references = [preset_case(root, row["preset"], row["build_dir"], row)
-                  for row in reference_matrix(root)["include"]]
+    # Keep one preset snapshot per plan. Never cache a previous worker's inputs.
     presets = Presets(root)
-    features = []
+    partitions = {"arm": {}, "feature": {}}
+
+    @cache
+    def sources(scope, family, backend, components):
+        return dependencies.required_submodules(
+            scope, family, backend, root=root, components=components)
+
+    def collect(kind, name, directory, reference=None, targets=()):
+        row = dependencies.preset_selection(root, name, presets=presets)
+        modules = sources(row["scope"], row["family"], row["backend"],
+                          tuple(row["components"]))
+        case = preset_case(name, directory, reference, targets=targets,
+                           native=row["scope"] == "native")
+        partitions[kind].setdefault(modules, []).append(case)
+
+    for row in reference_matrix(root, presets=presets)["include"]:
+        collect("arm", row["preset"], row["build_dir"], row)
     for name, (entry, origin) in presets.rows["configure"].items():
         if (origin == root / "cmake/presets/verification.json" and
                 name.startswith("fixture-io-evolution-") and not entry.get("hidden")):
@@ -182,14 +190,11 @@ def plan(root):
             build = presets.selected("build", name)
             if build["configurePreset"] != name:
                 raise ValueError("feature uses a different configure preset")
-            features.append(preset_case(root, name, directory, targets=build["targets"]))
-    for kind, cases in (("arm", references), ("feature", features)):
-        if not cases:
+            collect("feature", name, directory, targets=build["targets"])
+    for kind, by_sources in partitions.items():
+        if not by_sources:
             raise ValueError("empty scope: " + kind)
-        partitions = {}
-        for case in cases:
-            partitions.setdefault(sources(root, case.preset), []).append(case)
-        for index, group in enumerate(partitions.values(), 1):
+        for index, group in enumerate(by_sources.values(), 1):
             groups[f"{kind}-{index}"] = group
     validate([case for group in groups.values() for case in group])
     return groups
@@ -207,11 +212,32 @@ def digest(group):
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
-def matrix(groups):
+def contracts(groups):
+    """Bind every batch to its execution commands and required outputs."""
+    return [dict(id=name, cases=[asdict(case) for case in group], assembly=digest(group))
+            for name, group in groups.items()]
+
+
+def matrix(obligations):
+    """Hand the exact planned cases to Actions without a second scheduling job."""
     return {"include": [
-        {"chunk": name, "preset": group[0].preset, "digest": digest(group),
-         "paths": "\n".join(c.directory + "/" for c in group)}
-        for name, group in groups.items()]}
+        {"chunk": row["id"], "preset": row["cases"][0]["preset"], "digest": row["assembly"],
+         "paths": "\n".join(c["directory"] + "/" for c in row["cases"])}
+        for row in obligations if "cases" in row]}
+
+
+def prepare_providers(root, group, expected, *, allow_network=False):
+    """Resolve the same explicit fixtures that the provider worker will link."""
+    validate(group)
+    if digest(group) != expected:
+        raise ValueError("assembly plan changed after selection")
+    assemblies = []
+    for case in group:
+        if case.preset or "--fixture" not in case.commands[0]:
+            raise ValueError("expected provider fixtures")
+        args = case.commands[0]
+        assemblies.extend(root / args[i + 1] for i, arg in enumerate(args) if arg == "--fixture")
+    return dependencies.prepare_assemblies(root, assemblies, allow_network=allow_network)
 
 
 def run_case(root, case, row, evidence):
@@ -267,16 +293,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
     commands.add_parser("plan")
-    worker = commands.add_parser("run")
-    worker.add_argument("--chunk", required=True)
-    worker.add_argument("--digest", required=True)
+    prepare = commands.add_parser("prepare", allow_abbrev=False)
+    prepare.add_argument("--allow-network", action="store_true")
+    for worker in (commands.add_parser("run"), prepare):
+        worker.add_argument("--chunk", required=True)
+        worker.add_argument("--digest", required=True)
     args = parser.parse_args()
     groups = plan(ROOT)
     if args.mode == "plan":
-        print("matrix=" + json.dumps(matrix(groups), separators=(",", ":")))
+        print("matrix=" + json.dumps(matrix(contracts(groups)), separators=(",", ":")))
         return 0
     if args.chunk not in groups:
         parser.error("unknown assembly chunk")
+    if args.mode == "prepare":
+        report = prepare_providers(ROOT, groups[args.chunk], args.digest,
+                                   allow_network=args.allow_network)
+        atomic_json(ROOT / "build/setup-dependencies.json", report)
+        return 0
     return execute(ROOT, groups[args.chunk], args.digest, chunk=args.chunk)
 
 

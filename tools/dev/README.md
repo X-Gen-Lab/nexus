@@ -1,7 +1,28 @@
 # 平台开发入口
 
-`dev.py` 直接调用 CMake／CTest，保留真实退出码、日志与实际构建来源。
-产品应用、调度策略和私有板级数据放在外部仓库。
+安装[配套工具](../README.md)后，显式选择自己信任的源码检出。使用独立 SDK 时见
+[应用消费指南](../../docs/guides/use-source-sdk.md)。
+
+```sh
+nx doctor --checkout . --target native
+nx prepare --checkout . --preset native-debug --allow-network
+nx configure --checkout . --preset native-debug
+nx build --checkout . --preset native-debug
+nx test --checkout . --preset native-debug
+nx check --checkout . --preset native-debug
+```
+
+`prepare` 也接受单个 `--assembly`。仅完整写出 `--allow-network` 才允许下载依赖。
+缺失 pin 时按[来源与选版](../../docs/development/dependencies.md)检查依赖路径和锁定版本。
+`doctor --target arm` 检查 ARM 编译器，`contracts` 检查 Native 和 ARM。
+制作可搬移包见 [`nx package` 发布流程](../../docs/development/sdk-publishing.md)。
+
+仓库自动化和未安装 wheel 的检出使用同一执行入口 `python tools/dev/dev.py`，
+可透传 CMake 原生参数。并行启动多个命令时，由启动方划分 `NEXUS_BUILD_JOBS`。
+普通构建和测试日志写入 `build/quality/developer-commands/<执行标识>/`。
+`build/quality/developer-command.command.json` 原子指向最近完成命令的日志与回执。
+
+## 解析保留故障记录
 
 `fault_decode.py` 在主机上校验并解码固定 160 字节的保留故障记录。应用为每次构建
 分配唯一、非零的 16 字节标识，将 `const uint8_t nx_fault_build_id[16]` 保留在
@@ -22,46 +43,21 @@ python tools/dev/fault_decode.py fault.bin --elf firmware.elf \
 镜像及来源核对。它保留原始文件且不运行符号解析。原始记录、完整 JSON、ELF、
 构建清单与诊断日志的访问和披露由产品管理。
 
-```sh
-python tools/dev/dev.py doctor --target native
-python tools/dev/dev.py prepare --scope native --allow-network
-python tools/dev/dev.py configure --preset native-debug
-python tools/dev/dev.py build --preset native-debug --parallel 4
-python tools/dev/dev.py test --preset native-debug
-```
-
-`prepare` 显式允许网络后才下载依赖；配置和编译不隐式下载。
-组织来源缺少保留 pin 时，错误指出依赖路径；应恢复该 fork 上选中提交的
-`refs/tags/nexus/pins/<commit>`，保持来源与锁定提交不变。其他远端查询失败
-报告依赖路径和 Git 退出码，不公开可能包含凭据的原始诊断。
-`doctor --target arm` 检查锁定的 ARM 编译器；`contracts` 同时检查 Native 和 ARM。
-CMake 的原生参数可以直接透传。并发受进程分配预算约束。
-
-同一台主机并行运行多个独立入口时，由启动方划分 `NEXUS_BUILD_JOBS` 总预算。
-交互构建、性能采样与完整 SDK 发布各自计时；性能采样在声明的固定资源条件下运行。
-正式发布在最终源码冻结后执行一次完整资格，局部开发使用相关目标与提交检查范围。
-
-每条实际子命令的日志保存在独立的
-`build/quality/developer-commands/<执行标识>/command.txt`，终端显示其路径。
-`build/quality/developer-command.command.json` 是原子更新的最近一次完成结果入口，
-其中 `log` 和 `attempt_receipt` 指向同一次执行的固定文件；读取该 JSON 后再按其中
-路径查看日志。旧的公共 `developer-command.txt` 不再更新，不能作为当前执行入口。
-失败、超时和取消也保留各自的原始输出与实际退出码。
-
 ## 本地 Native 矩阵
 
 ```sh
-python tools/dev/dev.py matrix --jobs 4 --parallel-modes 2
+nx verify --checkout . --jobs 4 --parallel-modes 2
 ```
 
-默认执行 Debug、Release、ASAN+UBSAN 和 TSAN 四个完整 Native 模式；需要单独检查
-时，可以显式传入 `--presets native-debug native-release`。每个模式调用现有 CMake
-预设配置一次、构建一次，再执行完整的 `native_contracts.py`，不创建第二套源码构建图，
-不缓存成功的测试报告。模式无关的完整工具域仍由普通门禁和独立工具 CI 执行。
+默认执行 Debug、Release、ASan+UBSan 和 TSan。可用 `--presets native-debug native-release`
+指定部分模式。各模式与 TDD 门禁检查配置、构建和测试预设指向同一目录，持锁直接调用
+CMake 编译完整默认目标，然后通过 `native_contracts.py` 核验本次 CTest 和 GoogleTest
+用例。工具域、ARM、独立消费和 HIL 各自验收。`nx verify --sdk-prefix` 只核对 SDK 包。
 
-`--jobs` 是整个矩阵的编译 CPU 预算，不是每个模式的预算，不能超过当前进程的
+`--jobs` 指定整个矩阵的编译 CPU 预算，省略时依次使用 `NEXUS_BUILD_JOBS`、
+`CMAKE_BUILD_PARALLEL_LEVEL` 或可用 CPU 数。预算不能超过当前进程的
 CPU affinity／Linux cgroup 限额。并行模式平分预算，例如 4 个 job 和 2 个模式时，
-每个模式分配 2 个 job。默认每个模式预留 4096 MiB 的准入预算，可通过
+每个模式分配 2 个 job。默认每个模式预留 4096 MiB 的准入预算，仓库脚本 `dev.py matrix` 可通过
 `--memory-per-mode-mib` 调整；该值与当前可用内存共同限制同时运行的模式数量，
 属于并发准入估计，不是操作系统施加的内存上限。可用内存无法确定时须选择
 `--parallel-modes 1`。
@@ -88,30 +84,18 @@ POSIX 上，组合命令仅向自己启动的子进程传递真实锁描述符�
 直接运行 CMake／Ninja／CTest 不参与这项协调，调用者仍须保证目录独占。
 任一模式失败即取消本次矩阵的其他在途命令；SIGINT／SIGTERM 会排空本次拥有的子进程并返回 130，不影响其他构建目录的进程。
 
-每轮矩阵使用新的 `build/quality/native-matrix/<执行标识>/`，保留阶段输出、
-命令回执、各模式完整执行报告副本和 `execution.json`。每个模式成功后立即保存
-本次 contracts JSON、CTest 和对应 Google JUnit，以原执行报告的 SHA-256 核对副本；
-最终汇总只使用这些独立副本，不在其他模式完成后重新读取共享报告。可以用
-`--output <新目录>` 指定位置，已有目录会拒绝复用。一次工具诊断覆盖本轮矩阵；
-它不替代实际配置、编译、测试或物理 HIL。
+每轮矩阵在 `build/quality/native-matrix/<执行标识>/` 保存阶段日志、命令回执和
+`execution.json`。各模式直接把本轮合同报告、CTest 和 GoogleTest XML 写入新建的
+`<预设>/runtime/`。汇总时核对报告中的 SHA-256，缺失或变更会令矩阵失败。
+`dev.py matrix --output <新目录>` 可以指定位置，已有目录会拒绝复用。
 
 ```sh
-python tools/dev/dev.py check --preset native-debug
 python tools/dev/dev.py support --assembly tools/configure/assemblies/qiming-baremetal-uart.toml
 python tools/dev/dev.py docs check
 ```
 
-`matrix`、`docs`、`check` 和 `doctor --target docs|workflows` 需要完整开发仓库，
-不属于 Source SDK 的构建工具闭包；SDK 在加载仓库专用模块前明确拒绝这些命令。
-`doctor` 只诊断所选工具和环境，不扫描全平台能力。`check` 执行格式与完整开发门禁。
-普通 commit hook 读取完整暂存区，运行全部 Native GoogleTest；普通固件实现改动不触发
-整套辅助工具域，公共头、声明事实和工具改动选择完整的相关测试模块，未知输入保守执行完整域。
-CI 与 SDK 使用同一个私有行为测试路径判断。只改这类测试时，CI 保持 Native 验证，
-跳过工具域，SDK 消费计划也跳过该输入。混合与未知输入保持保守的验证范围。
-快速提交报告明确标记有限 scope。`check` 执行整仓风格检查，再由 `tdd_gate.py --all`
-执行完整 Native 和 `testing`、`configure`、`ci` 三个常规工具域。按交付范围分别运行
-`integration`、`freertos`、文档、其他 Native 模式、ARM 链接和 Source SDK 消费者。
-GoogleTest／GoogleMock 仅链接到主机测试。
+仓库中的 `check` 执行整仓风格检查和 `tdd_gate.py --all`。提交钩子的工具域选择、
+合并与交付要求见[工程手册](../../docs/reference/contracts/engineering.md)。
 
 `create` 创建外部工程；`timings` 直接汇总已有执行记录。普通 configure／build 不自动
 生成完整来源归档；需用于设备操作的精确映像身份时显式传入 `--record-provenance`。

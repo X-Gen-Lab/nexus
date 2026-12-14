@@ -183,14 +183,13 @@ class QualificationViewTests(unittest.TestCase):
                     if kind == "services"]
         for service in services:
             with self.subTest(name=service.name):
-                if not service.arm:
+                if service.scenario in {"common_components", "smart_components"}:
                     self.assertIs(profiles.service_requires_retention(service), False)
-                elif service.scenario == "foc_control":
-                    self.assertIsNone(profiles.service_requires_retention(service))
                     self.assertIs(profiles.service_requires_retention(service, []), False)
-                    self.assertIs(profiles.service_requires_retention(service, [{"kind": "uart"}]), True)
+                    with self.assertRaisesRegex(ValueError, "Unexpected controllers"):
+                        profiles.service_requires_retention(service, [{"kind": "uart"}])
                 else:
-                    required = service.scenario not in {
-                        "image_window", "mcuboot_control", "common_components", "smart_components"}
+                    required = service.arm and service.scenario not in {
+                        "image_window", "mcuboot_control"}
                     self.assertIs(profiles.service_requires_retention(service), required)
                     self.assertIs(profiles.service_requires_retention(service, []), required)

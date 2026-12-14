@@ -101,6 +101,7 @@ class TimebaseBridgeTests(unittest.TestCase):
                 self.assertEqual(len(owner), 1)
                 command = owner[0]["command"].replace("\\", "/")
                 self.assertIn("CMakeFiles/nexus_stm32f1_power.dir/", command)
+                self.assertIn("/platform/include", command)
                 self.assertNotIn("/os/freertos/", command)
                 for row in commands:
                     args = row["command"].replace("\\", "/")
@@ -121,6 +122,8 @@ class TimebaseBridgeTests(unittest.TestCase):
                     command = item["command"].replace("\\", "/")
                     if unit.name in ("timebase_lowpower.c", "freertos_stop.c"):
                         owners.append(unit.name)
+                        if unit.name == "timebase_lowpower.c":
+                            self.assertIn("/platform/include", command)
                         self.assertIn("/os/freertos/private/ports", command)
                         self.assertIn("/ext/freertos/include", command)
                         self.assertNotIn("/os/freertos/private",

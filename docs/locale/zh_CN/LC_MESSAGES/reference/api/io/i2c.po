@@ -403,6 +403,11 @@ msgstr "最终发布发生在来源分离及本地线上空闲之后。排空失
 msgid "[in] Live single executor, serviced throughout stop"
 msgstr "[in] 仍然有效的唯一执行者，在整个停止过程中持续调用 service"
 
+msgid ""
+"SUCCESS after one dispatch, INVALID for a malformed port, UNSUPPORTED for a "
+"missing method. Dispatch alone proves neither progress nor settlement."
+msgstr "完成一次分派返回 SUCCESS，端口格式无效返回 INVALID，缺少方法返回 UNSUPPORTED。分派成功不证明已有进展或已结清。"
+
 #: ../../../../../../docs/reference/api/io/i2c.md:40
 msgid "Close admission and stop only after every borrower drains."
 msgstr "关闭准入，全部借用者排空后才停止。"

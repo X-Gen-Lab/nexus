@@ -7,8 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.configure import configure as gate, cpu, metadata, runtime
-from tools.configure.generation import factory
+from tools.configure import configure as gate, metadata, runtime
 
 
 class MetadataBindingTests(unittest.TestCase):
@@ -61,7 +60,7 @@ class MetadataBindingTests(unittest.TestCase):
         header = (output / "nexus_config.h").read_text()
         self.assertIn(f'#define NEXUS_PLATFORM_VERSION "{self.version}"', header)
         self.assertIn(f'#define NEXUS_FACTORY_ABI_EPOCH {self.epoch}U', header)
-        self.assertEqual(factory.FACTORY_ABI_EPOCH, self.epoch)
+        self.assertEqual(metadata.FACTORY_ABI_EPOCH, self.epoch)
 
     def test_assembly_policy_change_invalidates_configuration_identity(self):
         before = gate.resolve_ir(self.assembly, self.root, test_support=True).configuration_sha256
@@ -133,7 +132,7 @@ class MetadataBindingTests(unittest.TestCase):
 
     def test_runtime_policy_change_during_emission_is_rejected(self):
         output = self.root / "runtime-output"
-        original = cpu.emit_profile
+        original = runtime._emit
 
         def changing(*args, **kwargs):
             result = original(*args, **kwargs)
@@ -141,22 +140,22 @@ class MetadataBindingTests(unittest.TestCase):
             return result
 
         with patch.object(runtime, "ROOT", self.root, create=True):
-            with patch.object(cpu, "emit_profile", changing):
+            with patch.object(runtime, "_emit", changing):
                 with self.assertRaisesRegex(ValueError, "changed"):
                     runtime.configure(self.runtime, output)
         self.assertFalse(output.exists())
 
-    def test_direct_cpu_cli_emits_and_binds_policy(self):
+    def test_runtime_cli_emits_and_binds_policy(self):
         output = self.root / "cpu-output"
-        args = ['--facts', str(self.cpu_facts), '--backend', 'baremetal',
+        args = ['--assembly', str(self.runtime),
                 '--output', str(output)]
-        with patch.object(cpu, "ROOT", self.root, create=True):
-            self.assertEqual(cpu.main(args), 0)
+        with patch.object(runtime, "ROOT", self.root):
+            self.assertEqual(runtime.main(args), 0)
             before = json.loads((output / "resolved-cpu.json").read_text())
             self.assertIn(f'#define NEXUS_FACTORY_ABI_EPOCH {self.epoch}U',
                           (output / "nexus_config.h").read_text())
             self.change_policy(semantic_version=self.other_version)
-            self.assertEqual(cpu.main(args), 0)
+            self.assertEqual(runtime.main(args), 0)
             after = json.loads((output / "resolved-cpu.json").read_text())
             self.assertNotEqual(before['input_sha256'], after['input_sha256'])
 

@@ -165,6 +165,14 @@ class DeveloperCommandTests(unittest.TestCase):
 
 
 class PrepareCommandTests(unittest.TestCase):
+    def test_only_an_explicit_network_option_can_prepare_remote_sources(self):
+        from tools.dev import dependencies
+        with patch.object(dependencies, "prepare", return_value={"status": "ok"}) as prepare, \
+                redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as failure:
+            dependencies.main(["prepare", "--scope", "native", "--allow-net"])
+        self.assertEqual(failure.exception.code, 2)
+        prepare.assert_not_called()
+
     def test_explicit_dependency_scope_does_not_inject_a_default_preset(self):
         for scope in ("assembly", "native", "arm", "sdk"):
             for arguments in (["--scope", scope], ["--scope=" + scope]):

@@ -3,6 +3,9 @@ name: Platform Contracts
 on:
   workflow_call:
     inputs:
+      assemblies:
+        type: string
+        required: true
       hosted:
         type: string
         default: ''
@@ -347,24 +350,13 @@ jobs:
           artifact: ${{ steps.evidence.outputs.artifact-id }}
           sha256: ${{ steps.evidence.outputs.artifact-digest }}
 
-  reference-plan:
-    name: Plan independent assembly checks
-    runs-on: ubuntu-24.04
-    outputs:
-      matrix: ${{ steps.references.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: references
-        run: python3 scripts/ci/assembly_chunks.py plan >> "$GITHUB_OUTPUT"
-
   assemblies:
     name: Assembly checks (${{ matrix.chunk }})
-    needs: reference-plan
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.reference-plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(inputs.assemblies) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -373,6 +365,8 @@ jobs:
       - uses: ./.github/actions/setup-build
         with:
           preset: ${{ matrix.preset }}
+          chunk: ${{ matrix.chunk }}
+          digest: ${{ matrix.digest }}
           arm: 'true'
       - name: Run each assembly with its own output and command receipts
         env:

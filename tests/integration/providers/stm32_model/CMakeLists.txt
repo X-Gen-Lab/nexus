@@ -55,7 +55,7 @@ add_executable(
 )
 target_include_directories(
     contract_stm32_constructor_model
-    PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
+    PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${NEXUS_SOURCE_DIR}/platform/include"
 )
 foreach(
     target
@@ -88,7 +88,7 @@ foreach(
     target_compile_definitions(${target} PRIVATE NEXUS_STM32_MODEL STM32F407xx)
     target_link_libraries(
         ${target}
-        PRIVATE nexus_io nexus_build_options nexus_owned_warnings
+        PRIVATE Nexus::IOContract nexus_build_options nexus_owned_warnings
     )
     target_compile_options(${target} PRIVATE -UNDEBUG)
     add_test(NAME ${target} COMMAND ${target})
@@ -98,6 +98,23 @@ foreach(
     )
 endforeach()
 target_link_libraries(contract_stm32_system_model PRIVATE Nexus::CoreFault)
+target_link_libraries(
+    contract_stm32_io_model
+    PRIVATE
+        Nexus::IOADC
+        Nexus::IOEXTI
+        Nexus::IOFlash
+        Nexus::IOGPIO
+        Nexus::IOI2C
+        Nexus::IOTimer
+        Nexus::IOSPI
+        Nexus::IOUART
+        Nexus::IOWatchdog
+)
+target_link_libraries(
+    contract_stm32_constructor_model
+    PRIVATE Nexus::CoreTime Nexus::IOI2C Nexus::IOTimer
+)
 target_compile_options(
     contract_stm32_system_model
     PRIVATE "-include${CMAKE_CURRENT_SOURCE_DIR}/model_poll.h"

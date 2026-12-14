@@ -12,7 +12,7 @@ function(nexus_f1_pwm_models target device source)
             "${f1_pwm_dir}"
             "${f1_pwm_dir}/drivers/pwm"
             "${NEXUS_SOURCE_DIR}/io/private"
-        LIBRARIES Nexus::Arch Nexus::Core Nexus::IOTimer Nexus::IOGPIO
+        LIBRARIES Nexus::Arch Nexus::IOTimer Nexus::IOGPIO
     )
     nexus_use_cmsis_core(${target})
     target_include_directories(

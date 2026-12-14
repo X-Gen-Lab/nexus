@@ -92,14 +92,15 @@ nx_result_t nx_uart_port_cancel(const nx_uart_port_t* port,
 }
 
 /** \brief Dispatch using this face's exact instance state. */
-void nx_uart_port_service(const nx_uart_port_t* port) {
+nx_result_t nx_uart_port_service(const nx_uart_port_t* port) {
     if (port == NULL || port->ops == NULL || port->context == NULL) {
-        return;
+        return NX_ERROR_INVALID;
     }
     if (port->ops->service == NULL) {
-        return;
+        return NX_ERROR_UNSUPPORTED;
     }
     port->ops->service(port->context);
+    return NX_SUCCESS;
 }
 
 /** \brief Dispatch using this face's exact instance state. */

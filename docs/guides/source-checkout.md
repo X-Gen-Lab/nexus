@@ -26,9 +26,7 @@ git rev-parse HEAD
 git status --short
 ```
 
-检查实际 HEAD 与所选提交一致。首次应用可另取公开的
-[nexus-examples](https://github.com/X-Gen-Lab/nexus-examples)固定提交；创建独立模板
-只需其模板文件与清单，不要求先构建整个例库。
+检查 HEAD 与所选提交一致。[首次应用](../tutorials/index.md)只使用本仓库。另用 [nexus-examples](https://github.com/X-Gen-Lab/nexus-examples) 时须核对固定提交、接口代际、装配格式和 CMake 要求的精确版本。旧模板需先由示例维护者[迁移并复验](../development/roadmap.md)。
 
 ## 准备所选依赖
 

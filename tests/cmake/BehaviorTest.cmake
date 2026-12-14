@@ -15,7 +15,8 @@ if(UNIX AND NOT APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     endif()
 endif()
 
-function(nexus_google_test name)
+# Shared provider objects and their consumers use the same model and diagnostics.
+function(nexus_google_sources name)
     cmake_parse_arguments(
         ARG
         "STM32F4_LL"
@@ -23,15 +24,22 @@ function(nexus_google_test name)
         "SOURCES;LIBRARIES;INCLUDES"
         ${ARGN}
     )
-    add_executable(${name} ${ARG_SOURCES})
-    # Only generated bindings use the compile-visible Core coordinator. Keep
+    target_sources(${name} PRIVATE ${ARG_SOURCES})
+    if(ARG_SOURCES MATCHES "/soc/|/bindings\\.c")
+        target_include_directories(
+            ${name}
+            PRIVATE "${NEXUS_SOURCE_DIR}/platform/include"
+        )
+    endif()
+    # Only generated bindings use the compile-visible platform coordinator. Keep
     # that private include off unrelated test sources and compiler contexts.
     foreach(source IN LISTS ARG_SOURCES)
         if(source MATCHES "/bindings\\.c$")
             set_property(
                 SOURCE "${source}"
                 APPEND
-                PROPERTY INCLUDE_DIRECTORIES "${NEXUS_SOURCE_DIR}/core/private"
+                PROPERTY
+                    INCLUDE_DIRECTORIES "${NEXUS_SOURCE_DIR}/platform/private"
             )
         endif()
     endforeach()
@@ -46,12 +54,6 @@ function(nexus_google_test name)
             ${ARG_LIBRARIES}
     )
     nexus_use_cmsis_host_model(${name})
-    if(nexus_google_compressed_debug_enabled)
-        target_link_options(
-            ${name}
-            PRIVATE "-Wl,--compress-debug-sections=zlib-gabi"
-        )
-    endif()
     target_include_directories(${name} PRIVATE ${ARG_INCLUDES})
     if(ARG_STM32F4_LL)
         # Match the concrete SoC target's private I/O implementation dependency.
@@ -63,6 +65,17 @@ function(nexus_google_test name)
         )
         include("${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/sdk/STM32Official.cmake")
         nexus_stm32f4_official(${name})
+    endif()
+endfunction()
+
+function(nexus_google_test name)
+    add_executable(${name})
+    nexus_google_sources(${name} ${ARGN})
+    if(nexus_google_compressed_debug_enabled)
+        target_link_options(
+            ${name}
+            PRIVATE "-Wl,--compress-debug-sections=zlib-gabi"
+        )
     endif()
     set_property(TARGET ${name} PROPERTY NEXUS_GOOGLE_CONTRACT TRUE)
     add_dependencies(nexus_google_contracts ${name})

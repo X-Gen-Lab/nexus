@@ -4,7 +4,7 @@ nexus_google_test(nexus_stm32_spi_frames_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/spi/spi_frames.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/spi/spi_frames_cold.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOSPI Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 target_include_directories(
@@ -53,7 +53,7 @@ nexus_google_test(nexus_stm32_spi_frames_factory_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_lifecycle.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_coordinator.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/system_lifecycle.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IOSPI
     INCLUDES "${spi_frames_bundle}"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"

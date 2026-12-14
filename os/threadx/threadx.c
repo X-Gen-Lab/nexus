@@ -8,6 +8,7 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/os/threadx.h"
+#include "../private/admission.h"
 #include "nexus/arch/arch.h"
 #include "nexus/arch/atomic.h"
 #include "nexus/core/fault.h"
@@ -149,17 +150,6 @@ static bool task_allowed(bool running) {
            _tx_thread_system_state == 0 && _tx_thread_preempt_disable == 0 &&
            tx_thread_identify() != TX_NULL;
 #endif
-}
-
-/** \brief Reject wrapping and overlapping known caller storage intervals. */
-static bool disjoint(const void* first, size_t first_bytes, const void* second,
-                     size_t second_bytes) {
-    uintptr_t a = (uintptr_t)first;
-    uintptr_t b = (uintptr_t)second;
-    if (first_bytes > UINTPTR_MAX - a || second_bytes > UINTPTR_MAX - b) {
-        return false;
-    }
-    return a + first_bytes <= b || b + second_bytes <= a;
 }
 
 bool nx_threadx_isr_allowed(void) {
@@ -467,7 +457,7 @@ nx_result_t nx_queue_init(nx_queue_t* queue, void* storage,
     if (queue == NULL || queue->live || storage == NULL || depth == 0 ||
         depth >= TX_WAIT_FOREVER || item_size == 0 ||
         depth > SIZE_MAX / item_size || storage_bytes < depth * item_size ||
-        !disjoint(queue, sizeof *queue, storage, storage_bytes)) {
+        !storage_disjoint(queue, sizeof *queue, storage, storage_bytes)) {
         return NX_ERROR_INVALID;
     }
     if (tx_semaphore_create(&queue->readable, (CHAR*)"items", 0) !=
@@ -587,16 +577,11 @@ static bool task_arguments(const void* control, size_t control_bytes,
                            const char* name, void* stack, size_t stack_bytes,
                            uint32_t priority, void (*entry)(void*),
                            void* context) {
-    return name != NULL && entry != NULL && stack != NULL &&
-           ((uintptr_t)stack & 7u) == 0 && stack_bytes >= TX_MINIMUM_STACK &&
-           stack_bytes <= UINT32_MAX && priority < TX_MAX_PRIORITIES &&
-           disjoint(control, control_bytes, stack, stack_bytes) &&
-           disjoint(name, 1, stack, stack_bytes) &&
-           disjoint(name, 1, control, control_bytes) &&
-           (context == NULL ||
-            (disjoint(context, 1, stack, stack_bytes) &&
-             disjoint(context, 1, control, control_bytes))) &&
-           name[0] != '\0';
+    return entry != NULL && stack != NULL && ((uintptr_t)stack & 7u) == 0 &&
+           stack_bytes >= TX_MINIMUM_STACK && stack_bytes <= UINT32_MAX &&
+           priority < TX_MAX_PRIORITIES &&
+           task_inputs_valid(control, control_bytes, name, stack, stack_bytes,
+                             context);
 }
 
 nx_result_t nx_task_start(nx_task_t* task, const char* name, void* stack,
@@ -769,7 +754,7 @@ nx_result_t nx_channel_init(nx_channel_t* queue, void* storage,
     }
     if (queue == NULL || maximum_waiters == 0 ||
         maximum_waiters >= UINT32_MAX || storage == NULL ||
-        !disjoint(queue, sizeof *queue, storage, storage_bytes)) {
+        !storage_disjoint(queue, sizeof *queue, storage, storage_bytes)) {
         return NX_ERROR_INVALID;
     }
     nx_result_t result =

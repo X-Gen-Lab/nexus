@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 91a0aa48012e329695d3888713f70746f9f5a6f04719d2a465471d12c80d72b8\n"
+"X-Nexus-Source-SHA256: 11d6e2d78e3fc1fa162dd2729a6ec5b7d5e924d0580b081ab8c4dac77dfecd02\n"
 
 #: ../../../../../../docs/guides/use-source-sdk.md:8
 msgid "使用 Source SDK 与升级工程"

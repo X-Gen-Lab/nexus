@@ -41,4 +41,4 @@ Nexus 的使命是建设开放、轻量、可靠且可移植的嵌入式软件�
 
 这些是衡量演进的条件。选择今天可用的组合，应按具体料号、Board、后端和模式
 查询[精确支持范围](../reference/platforms/support.md)及[验证边界](../reference/platforms/qualification.md)。
-设计取舍见[设计原则](design-principles.md)，分版本的目标见[开发路线图](../development/roadmap.md)。
+设计取舍见[设计原则](design-principles.md)，当前范围与升级边界见[架构候选](../development/roadmap.md)。

@@ -110,10 +110,12 @@ def plan(target, config, board_path, sdkconfig):
                       *(item["sha256"] for item in identities))
 
 
-def generate(target, config, sdkconfig, output):
+def generate(target, config, sdkconfig, output, expected=None):
     with transaction(output, ".nx-idf", inputs=(config, sdkconfig, __file__),
                      packages=(BOARDS, FACTS), fail=fail) as pending:
         ir = plan(target, config, BOARDS / target / "board.json", sdkconfig)
+        if expected is not None and expected != [item.kind for item in ir.bindings]:
+            fail("Hosted provider selection changed. Reconfigure before rebuilding.")
         audit = dict(asdict(ir), backend="idf_freertos", schema=2, hil="not_executed")
         (pending / "resolved.json").write_text(
             json.dumps(audit, sort_keys=True, indent=2) + "\n", encoding="utf-8")
@@ -128,8 +130,9 @@ if __name__ == "__main__":
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--sdkconfig", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--expect-providers", nargs="+")
     args = parser.parse_args()
     try:
-        generate(args.target, args.config, args.sdkconfig, args.output)
+        generate(args.target, args.config, args.sdkconfig, args.output, args.expect_providers)
     except (OSError, ValueError) as error:
         parser.error(str(error))

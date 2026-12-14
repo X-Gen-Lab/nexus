@@ -9,7 +9,7 @@ nexus_google_test(
     INCLUDES
         "${f1_can_dir}"
         "${NEXUS_SOURCE_DIR}/arch/include"
-    LIBRARIES nexus_ip_bxcan Nexus::IOCAN Nexus::IOWake Nexus::Core
+    LIBRARIES nexus_ip_bxcan Nexus::IOCAN Nexus::IOWake Nexus::CoreTime
 )
 nexus_use_cmsis_core(stm32f103_can_contracts)
 target_include_directories(
@@ -34,7 +34,7 @@ nexus_google_test(
         "${f1_can_dir}/drivers/can/normal.c"
         "${f1_can_dir}/drivers/gpio/gpio.c"
     INCLUDES "${f1_can_dir}" "${NEXUS_SOURCE_DIR}/io/private" "${NEXUS_SOURCE_DIR}/arch/include"
-    LIBRARIES Nexus::IOCAN Nexus::IOGPIO Nexus::Core
+    LIBRARIES Nexus::IOCAN Nexus::IOGPIO Nexus::CoreTime
 )
 nexus_use_cmsis_core(stm32f103_can_normal_contracts)
 target_include_directories(
@@ -67,7 +67,7 @@ foreach(selector STM32F105xC STM32F107xC)
             "${NEXUS_SOURCE_DIR}/soc/stm32/common/bxcan"
             "${model_dir}"
             "${NEXUS_SOURCE_DIR}/arch/include"
-        LIBRARIES nexus_ip_bxcan Nexus::IOCAN Nexus::IOWake Nexus::Core
+        LIBRARIES nexus_ip_bxcan Nexus::IOCAN Nexus::IOWake Nexus::CoreTime
     )
     nexus_use_cmsis_core(${conn_target})
     target_include_directories(

@@ -14,6 +14,7 @@ foreach(profile single secure secure-no-sau nonsecure)
     endif()
     set(name "nexus_arch_security_${profile}_test")
     nexus_google_test(${name} SOURCES "${nexus_google_root}/arch/arm/cortex_m/arch_security_test.cpp"
+        "${NEXUS_SOURCE_DIR}/arch/nx_arch_features.c"
         "${NEXUS_SOURCE_DIR}/arch/arm/cortex_m/nx_arch_security.c"
         INCLUDES "${NEXUS_SOURCE_DIR}/arch/include"
             "${nexus_google_root}/arch/arm/cortex_m"

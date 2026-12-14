@@ -185,6 +185,11 @@ class RuntimeConsumerAssertions:
         names = {Path(command["file"]).name for command in commands}
         self.assertLessEqual({"request.c", "nx_arch_native.c", "gpio.c",
                               "notify.c", "main.c", "main.cpp"}, names)
+        # A generated rule for an optional target is not a compiled object.
+        objects = {path.name for path in build.rglob("nx_arch_*.c.*")
+                   if path.suffix in {".o", ".obj"}}
+        self.assertEqual({name.rsplit(".", 1)[0] for name in objects},
+                         {"nx_arch_native.c", "nx_arch_features.c", "nx_arch_sleep.c"})
         for command in commands:
             arguments = command.get("command", "")
             self.assertNotIn("/vendors/", arguments)
@@ -604,6 +609,7 @@ class RuntimeInstalledSDKTests(RuntimeConsumerAssertions, unittest.TestCase):
                 "arch/include/nexus/arch/atomic.h",
                 "arch/include/nexus/arch/features.h",
                 "arch/arm/cortex_m/private/mechanisms.h",
+                "arch/nx_arch_features.c", "arch/private/features.h",
                 "arch/arm/cortex_m/nx_arch_cache.c",
                 "arch/arm/cortex_m/nx_arch_mpu.c",
                 "arch/arm/cortex_m/nx_arch_security.c"))
@@ -611,6 +617,8 @@ class RuntimeInstalledSDKTests(RuntimeConsumerAssertions, unittest.TestCase):
     def test_rehashed_missing_kernel_optional_closures_fail_closed(self):
         files = (
             "arch/include/nexus/arch/sleep.h", "os/diagnostic.c",
+            "os/private/admission.h", "os/freertos/timebase_lowpower.c",
+            "os/freertos/private/ports/timebase_lowpower.h",
             "os/freertos/include/nexus/os/freertos_mpu.h",
             "os/freertos/include/nexus/os/freertos_user.h",
             "os/freertos/include/nexus/os/secure_context.h",

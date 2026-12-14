@@ -51,20 +51,6 @@ struct nx_spi_transaction_endpoint {
 };
 
 /**
- * \brief           Validate every descriptor and span without hardware effects.
- * \param[in]       segments: Aligned immutable array, retained by the caller.
- * \param[in]       count: Positive descriptor count, at most MAX_SEGMENTS.
- * \param[in]       word_bits: Exactly 8 or 16; fixed for the whole CS interval.
- * \return          SUCCESS, INVALID for malformed/overlapping/overflowing
- * spans, or UNSUPPORTED for excess descriptor count or word width. \note No
- * memory is borrowed, copied, allocated or modified. NULL data pointers are
- * legal dummy/discard operations. This does not validate provider-specific
- * controller, rate or limits.
- */
-nx_result_t nx_spi_transaction_validate(const nx_spi_segment_t* segments,
-                                        size_t count, uint8_t word_bits);
-
-/**
  * \brief           Execute all segments under exactly one asserted CS interval.
  * \param[in]       endpoint: Optional enhanced face with stable private state.
  * \param[in]       segments: Caller-owned descriptors and their data spans.

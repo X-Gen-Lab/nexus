@@ -1,13 +1,12 @@
 /**
  * \file            observation.h
- * \brief           Explicit timestamp provenance and checked service dispatch
+ * \brief           Explicit timestamp provenance and timing budgets
  * \author          Nexus Team
  */
 #ifndef NEXUS_IO_OBSERVATION_H
 #define NEXUS_IO_OBSERVATION_H
 
 #include "nexus/core/status.h"
-#include "nexus/io/fwd.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -115,36 +114,6 @@ nx_result_t nx_io_timestamp_budget(const nx_io_timestamp_t* first,
                                    const nx_io_timestamp_t* last,
                                    uint64_t maximum_ticks,
                                    nx_io_timestamp_budget_result_t* out);
-
-/**
- * \brief           Dispatch the selected UART service or explain its absence.
- * \param[in]       port: Live immutable face and initialized provider state.
- * \return          SUCCESS after one dispatch, INVALID for malformed face,
- *                  UNSUPPORTED when no service method exists.
- * \note            Same context, serialization and lifetime rules as ordinary
- *                  service. SUCCESS proves dispatch only, not progress,
- *                  health, settlement or permission to reclaim storage. This
- *                  reads no request and adds no state, lock or hidden worker.
- */
-nx_result_t nx_uart_port_service_checked(const nx_uart_port_t* port);
-
-/**
- * \brief           Dispatch the selected SPI service or explain its absence.
- * \param[in]       port: Live immutable face and initialized provider state.
- * \return          SUCCESS after dispatch, INVALID or UNSUPPORTED.
- * \note            Same context and owner rules as nx_spi_port_service;
- *                  SUCCESS establishes dispatch only, never settlement.
- */
-nx_result_t nx_spi_port_service_checked(const nx_spi_port_t* port);
-
-/**
- * \brief           Dispatch the selected I2C service or explain its absence.
- * \param[in]       port: Live immutable face and initialized provider state.
- * \return          SUCCESS after dispatch, INVALID or UNSUPPORTED.
- * \note            Same context and owner rules as nx_i2c_port_service;
- *                  SUCCESS establishes dispatch only, never settlement.
- */
-nx_result_t nx_i2c_port_service_checked(const nx_i2c_port_t* port);
 
 #ifdef __cplusplus
 }

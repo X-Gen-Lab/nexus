@@ -5,7 +5,7 @@
  */
 #ifndef NX_GD403_SYSTEM_H
 #define NX_GD403_SYSTEM_H
-#include "nexus/core/platform_lifecycle.h"
+#include "nexus/platform/lifecycle.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

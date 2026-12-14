@@ -181,7 +181,7 @@ def observe(root=ROOT, *, backend=None):
     emission = ast.parse(source("tools/configure/generation/emission.py"))
     runtime = ast.parse(source("tools/configure/runtime.py"))
     package = ast.parse(source("cmake/package/package_source_sdk.py"))
-    factory = ast.parse(source("tools/configure/generation/factory.py"))
+    metadata = ast.parse(source("tools/configure/metadata.py"))
     editor = parse_json(source("tools/configure/assembly.schema.json"))
     author_epoch = integer_call(authored, "assembly schema")
     if editor["properties"]["schema"]["const"] != author_epoch:
@@ -212,7 +212,7 @@ def observe(root=ROOT, *, backend=None):
             data = parse_json(source(path.relative_to(root)))
             if type(data.get("schema_version")) is not int or data["schema_version"] != schemas[name]:
                 raise ValueError(f"Actual {name} fact schema differs: {path}")
-    factory_epoch = module_epoch(factory, "FACTORY_ABI_EPOCH")
+    factory_epoch = module_epoch(metadata, "FACTORY_ABI_EPOCH")
     template = source("cmake/package/NexusConfigVersion.cmake.in")
     return {"semantic_version": version, "factory_abi_epoch": factory_epoch, "schemas": schemas,
             "source_sdk_exact_only": package_exact_text(template, version), "inputs": inputs}

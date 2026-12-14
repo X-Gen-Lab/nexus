@@ -11,7 +11,7 @@ foreach(
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/power.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/supervision.c"
-        LIBRARIES nexus_clock_domain_model nexus_clock_domain_guard Nexus::Core
+        LIBRARIES nexus_clock_domain_model nexus_clock_domain_guard Nexus::CoreTime
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"
     )
@@ -61,7 +61,7 @@ foreach(ahb_div 2 4)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/clock.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/identity.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
-        LIBRARIES Nexus::Core
+        LIBRARIES Nexus::CoreTypes
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"
     )
@@ -92,7 +92,7 @@ foreach(sdio_high_speed 0 1)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/clock.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/identity.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
-        LIBRARIES Nexus::Core
+        LIBRARIES Nexus::CoreTypes
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/include"
             "${NEXUS_SOURCE_DIR}/arch/include"
@@ -138,7 +138,7 @@ nexus_google_test(nexus_stm32_silicon_identity_test
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/clock.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/identity.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
-    LIBRARIES Nexus::CoreFault Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreFault Nexus::IOContract Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 target_include_directories(
@@ -178,7 +178,8 @@ foreach(power_rtc_part f407 f411 f446 f479)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/power.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/rtc/rtc.c"
-        LIBRARIES Nexus::PlatformLifecycle nexus_clock_domain_model nexus_clock_domain_guard Nexus::IO
+        LIBRARIES nexus_platform_lifecycle_model nexus_clock_domain_model
+            nexus_clock_domain_guard Nexus::CoreTime Nexus::IORTC Nexus::Arch
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/include"
             "${NEXUS_SOURCE_DIR}/arch/include"
@@ -239,7 +240,7 @@ foreach(input_profile hsi hse hsi_pll48 hse_pll48)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/clock.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/identity.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
-        LIBRARIES Nexus::Core
+        LIBRARIES Nexus::CoreTypes
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"
     )
@@ -304,7 +305,7 @@ foreach(family_profile f407 f411 f446 f479)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/clock.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/identity.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
-        LIBRARIES Nexus::IO Nexus::Arch
+        LIBRARIES Nexus::IOContract Nexus::Arch
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
     )
     target_include_directories(
@@ -341,7 +342,7 @@ foreach(family_profile f407 f411 f446 f479)
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/identity.c"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/power.c"
-            LIBRARIES nexus_clock_domain_model nexus_clock_domain_guard Nexus::IO Nexus::Arch
+            LIBRARIES nexus_clock_domain_model nexus_clock_domain_guard Nexus::IOContract Nexus::Arch
             INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/include"
         )
@@ -389,7 +390,7 @@ foreach(aux_case f446_q f479_q f479_r f479_qr)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/clock.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/identity.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
-        LIBRARIES Nexus::Core
+        LIBRARIES Nexus::CoreTypes
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"
     )

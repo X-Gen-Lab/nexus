@@ -246,32 +246,36 @@ class CpuProfileTests(unittest.TestCase):
                                      {**irq(arch), "priority_bits": 3},
                                      "freertos")
 
-    def test_cpu_cli_does_not_invalidate_source_parent_or_symlink_owner(self):
+    def runtime_command(self, source, output):
+        assembly = source.parent / "runtime.toml"
+        assembly.write_text('schema_version=1\ncpu_facts="cpu.json"\n'
+                            'backend="baremetal"\noptimization="Os"\n')
+        return [sys.executable, "-B", str(gate.ROOT / "tools/configure/runtime.py"),
+                "--assembly", str(assembly), "--output", str(output)]
+
+    def test_runtime_cli_does_not_invalidate_source_parent_or_symlink_owner(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)
             source = path / "cpu.json"
             source.write_text(json.dumps(
                 {"schema_version": 1, "cpu": facts("cortex-m55"),
                  "irq": irq("cortex-m55"), "clock_hz": 100000000}))
-            marker = path / ".nexus-cpu-bundle"
-            marker.write_text("Nexus CPU runtime bundle\n")
-            command = [sys.executable, "-B",
-                       str(gate.ROOT / "tools/configure/cpu.py"),
-                       "--facts", str(source), "--backend", "baremetal",
-                       "--output", str(path)]
+            marker = path / ".nexus-runtime-bundle"
+            marker.write_text("Nexus authored CPU runtime bundle\n")
+            command = self.runtime_command(source, path)
             process = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(process.returncode, 0)
             self.assertTrue(source.is_file(), "Source facts were deleted")
             self.assertTrue(marker.is_file())
             output = path / "output"
             output.mkdir()
-            (output / ".nexus-cpu-bundle").symlink_to(marker)
+            (output / ".nexus-runtime-bundle").symlink_to(marker)
             command[-1] = str(output)
             process = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(process.returncode, 0)
             self.assertTrue(output.is_dir(), "Unowned output was deleted")
 
-    def test_cpu_cli_rejects_symlink_ancestors_without_writing_output(self):
+    def test_runtime_cli_rejects_symlink_ancestors_without_writing_output(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)
             actual = path / "actual"
@@ -282,14 +286,12 @@ class CpuProfileTests(unittest.TestCase):
             source.write_text(json.dumps(
                 {"schema_version": 1, "cpu": facts("cortex-m55"),
                  "irq": irq("cortex-m55"), "clock_hz": 100000000}))
-            command = [sys.executable, "-B",
-                       str(gate.ROOT / "tools/configure/cpu.py"),
-                       "--facts", str(alias / "cpu.json"), "--backend",
-                       "baremetal", "--output", str(path / "bundle")]
+            command = self.runtime_command(source, path / "bundle")
+            command[4] = str(alias / "runtime.toml")
             process = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(process.returncode, 0)
             self.assertFalse((path / "bundle").exists())
-            command[4] = str(source)
+            command[4] = str(actual / "runtime.toml")
             command[-1] = str(alias / "bundle")
             process = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(process.returncode, 0)
@@ -303,10 +305,7 @@ class CpuProfileTests(unittest.TestCase):
                         "irq": irq("cortex-m55"), "clock_hz": 100000000}
             source.write_text(json.dumps(document))
             output = path / "bundle"
-            command = [sys.executable, "-B",
-                       str(gate.ROOT / "tools/configure/cpu.py"),
-                       "--facts", str(source), "--backend", "baremetal",
-                       "--output", str(output)]
+            command = self.runtime_command(source, output)
             process = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(process.returncode, 0, process.stderr)
             resolved = json.loads((output / "resolved-cpu.json").read_text())

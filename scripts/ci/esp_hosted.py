@@ -108,6 +108,20 @@ def source_evidence(sources, root, build, target):
     return result
 
 
+def check_providers(root, sources, bindings, *,
+                    extensions=("adc", "counter", "partition", "twai", "wave", "socket")):
+    """The hosted_check ABI fixture requires every extension even when relocated."""
+    directory = root / "soc/espressif"
+    expected = {row["kind"] + ".c" for row in bindings}
+    actual = {path.name for path in sources if path.parent == directory}
+    require(actual == expected, f"wrong hosted provider set: {sorted(actual ^ expected)}")
+    socket = root / "integrations/esp_idf/nexus/socket.c"
+    advanced = directory / "advanced"
+    selected = {socket if name == "socket" else advanced / f"{name}.c" for name in extensions}
+    direct = {path for path in sources if path == socket or path.parent == advanced}
+    require(direct == selected, f"wrong hosted extension set: {sorted(direct ^ selected)}")
+
+
 def inspect(build, sdk, root, target, boot):
     name = "bootloader" if boot else "hosted_check"
     elf = build / (name + ".elf")
@@ -151,6 +165,8 @@ def inspect(build, sdk, root, target, boot):
     expected = expected_owners(boot)
     symbols = run(build, nm, "-A", "-g", "--defined-only", elf.name, *archives)
     if not boot:
+        plan = load_json(build / "esp-idf/nexus/bindings/resolved.json")
+        check_providers(root, sources, plan["bindings"])
         workaround = load_json(build / "config/sdkconfig.json").get(
             "STDATOMIC_S32C1I_SPIRAM_WORKAROUND", False)
         require(not workaround or target == "esp32s3", "unexpected atomic workaround")

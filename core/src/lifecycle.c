@@ -35,7 +35,6 @@ static void complete(nx_lifecycle_state_t* state) {
 /** \brief Stop at the first refusal; completed suffix entries are forgotten. */
 static nx_result_t release_prefix(const nx_lifecycle_plan_t* plan,
                                   nx_lifecycle_state_t* state) {
-    state->phase = NX_LIFECYCLE_STOPPING;
     while (state->cursor != 0U) {
         const nx_lifecycle_entry_t* entry = &plan->entries[state->cursor - 1U];
         nx_result_t result = entry->ops->release(entry->state, entry->config);
@@ -57,8 +56,7 @@ nx_result_t nx_lifecycle_start(const nx_lifecycle_plan_t* plan,
     if (state == NULL || !valid_plan(plan)) {
         return NX_ERROR_INVALID;
     }
-    if (state->phase == NX_LIFECYCLE_STARTING ||
-        state->phase == NX_LIFECYCLE_STOPPING) {
+    if (state->phase == NX_LIFECYCLE_BUSY) {
         return NX_ERROR_BUSY;
     }
     if (state->phase != NX_LIFECYCLE_IDLE || state->bound != NULL ||
@@ -66,7 +64,7 @@ nx_result_t nx_lifecycle_start(const nx_lifecycle_plan_t* plan,
         return NX_ERROR_STATE;
     }
     state->bound = plan;
-    state->phase = NX_LIFECYCLE_STARTING;
+    state->phase = NX_LIFECYCLE_BUSY;
     state->primary = NX_SUCCESS;
     state->cleanup = NX_SUCCESS;
     nx_result_t result = plan->context_check(plan->context, NX_LIFECYCLE_START);
@@ -80,19 +78,18 @@ nx_result_t nx_lifecycle_start(const nx_lifecycle_plan_t* plan,
         complete(state);
         return result;
     }
-    for (size_t index = 0U; index < plan->count; ++index) {
-        const nx_lifecycle_entry_t* entry = &plan->entries[index];
+    while (state->cursor < plan->count) {
+        const nx_lifecycle_entry_t* entry = &plan->entries[state->cursor];
         nx_lifecycle_acquisition_t acquired =
             entry->ops->acquire(entry->state, entry->config);
+        if (acquired.result == NX_SUCCESS || acquired.retained) {
+            ++state->cursor;
+        }
         if (acquired.result != NX_SUCCESS) {
             state->primary = acquired.result;
-            if (acquired.retained) {
-                ++state->cursor;
-            }
             (void)release_prefix(plan, state);
             return acquired.result;
         }
-        ++state->cursor;
     }
     state->phase = NX_LIFECYCLE_ACTIVE;
     return NX_SUCCESS;
@@ -105,21 +102,22 @@ nx_result_t nx_lifecycle_stop(const nx_lifecycle_plan_t* plan,
     if (state == NULL || !valid_plan(plan)) {
         return NX_ERROR_INVALID;
     }
-    if (state->phase == NX_LIFECYCLE_STARTING ||
-        state->phase == NX_LIFECYCLE_STOPPING) {
+    if (state->phase == NX_LIFECYCLE_BUSY) {
         return NX_ERROR_BUSY;
     }
     if (state->phase == NX_LIFECYCLE_IDLE) {
         return state->bound == NULL && state->cursor == 0U ? NX_SUCCESS
                                                            : NX_ERROR_STATE;
     }
-    if ((state->phase != NX_LIFECYCLE_ACTIVE &&
-         state->phase != NX_LIFECYCLE_DRAINING) ||
-        state->bound != plan || state->cursor > plan->count) {
+    const bool active =
+        state->phase == NX_LIFECYCLE_ACTIVE && state->cursor == plan->count;
+    const bool draining = state->phase == NX_LIFECYCLE_DRAINING &&
+                          state->cursor != 0U && state->cursor <= plan->count;
+    if (state->bound != plan || (!active && !draining)) {
         return NX_ERROR_STATE;
     }
     nx_lifecycle_phase_t previous = state->phase;
-    state->phase = NX_LIFECYCLE_STOPPING;
+    state->phase = NX_LIFECYCLE_BUSY;
     nx_result_t result = plan->context_check(plan->context, NX_LIFECYCLE_STOP);
     if (result != NX_SUCCESS) {
         state->phase = previous;

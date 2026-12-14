@@ -12,8 +12,6 @@ from tools.configure import stream_profiles, uart_formats, usb_profiles
 from tools.configure.generation.calls import Symbol
 from tools.configure import usb_otg
 
-FACTORY_ABI_EPOCH = 7
-
 KINDS = CONTROLLER_KINDS
 
 

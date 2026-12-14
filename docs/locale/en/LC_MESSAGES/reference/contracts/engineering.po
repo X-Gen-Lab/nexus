@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 5bb8cd7cd9d717ceb4dc67e3e5ef195c5a07af85e7e0ed7a9d7ba0ae0ee561ae\n"
+"X-Nexus-Source-SHA256: 7706b94182002091f0478afd14b347297129884a1d80a58b3a74ddfc965d626e\n"
 
 #: ../../../../../../docs/reference/contracts/engineering.md:9
 msgid "平台工程手册"
@@ -260,9 +260,17 @@ msgstr "Run `python -B scripts/ci/verification.py plan --base \"$(git rev-parse 
 msgid "`CI Status` 始终检查作业状态，再从同一源码重算计划。每个执行者校验本次报告，将计划摘要、检出身份、运行编号、尝试次数和制品摘要写入独立回执。源码 SDK 和提交风格检查使用贡献提交，其余作业使用实际检出。缺失、重复、取消、失败或跨次复用不能放行。重跑时执行整轮。独立的 Security 工作流另行核验。"
 msgstr "`CI Status` always checks job outcomes and then recomputes the plan from the same source. Each worker validates its current reports and records the plan digest, checkout, run number, attempt and artifact digest in its own receipt. Source SDK and commit style checks use the contributing commit. Other jobs use the tested checkout. Missing, duplicate, cancelled, failed or reused results cannot pass. Rerun the entire workflow when retrying. Verify the separate Security workflow independently."
 
-#: ../../../../../../../docs/reference/contracts/engineering.md:81
-msgid "每种 Native 模式在自己的构建树内按实际目标分组，共享已编译的依赖并检查默认目标。两种静态分析分别按编译上下文分组。装配分块在归档前比对文件内容，保留每个夹具的目录、预算和失败输出。历史耗时只用于排序和估算。"
-msgstr "Each Native mode groups actual targets in its own build tree, shares compiled dependencies and checks the default target. The two static analyzers group compilation contexts independently. Assembly workers compare file contents when archiving and retain each fixture’s directory, budget and failure output. Historical timings only inform ordering and cost estimates."
+msgid ""
+"每种 Native 模式在自己的构建树内按实际目标分组，共享已编译的依赖并检查默认目标。两种静态分析分别按编译上下文分组。ARM "
+"执行者按本批装配所需依赖的并集准备输入。装配分块在归档前比对文件内容，保留每个夹具的目录、预算和失败输出。历史耗时只用于排序和估算。"
+msgstr ""
+"Each Native mode groups actual targets in its own build tree, shares "
+"compiled dependencies and checks the default target. Both static analyses "
+"group by compilation context. Each ARM worker prepares the union of "
+"dependencies needed for its assembly batch. Before archiving, compare file "
+"contents across assembly shards and retain each fixture's directory, budgets"
+" and failure output. Historical timings serve only for ordering and "
+"estimation."
 
 #: ../../../../../../../docs/reference/contracts/engineering.md:83
 msgid "解开前后两轮的计划、汇总和装配制品，各自保留 `plan.json`、`summary.json` 与 `assemblies-*` 子目录。在检出根运行 `python -B scripts/ci/assembly_evidence.py --shadow BEFORE AFTER`。两侧的目标来自 CMake File API，实际头文件依赖来自 Ninja。只有可配对的观测图才建议局部镜像和上下文。缺失的图和条件分支不能证明无影响。影子结果不替换完整门禁。"

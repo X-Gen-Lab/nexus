@@ -3,13 +3,11 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import uuid
-import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -23,15 +21,7 @@ from tools.dev.build_lock import build_lock
 
 def validate_google_report(report, *, not_before_ns=None, expected_cases=None):
     """Require completed GoogleTest cases in addition to valid fresh JUnit."""
-    evidence = validate_junit(report, not_before_ns=not_before_ns)
-    root = ET.parse(report).getroot()
-    if root.tag != "testsuites" or root.get("name") != "AllTests":
-        raise ValueError("Report is not the complete GoogleTest execution")
-    for case in root.iter("testcase"):
-        if case.get("status") != "run" or case.get("result") != "completed":
-            raise ValueError("GoogleTest case did not complete execution")
-    if evidence["skipped"]:
-        raise ValueError("GoogleTest contracts may not be skipped")
+    evidence = validate_junit(report, not_before_ns=not_before_ns, google=True)
     if expected_cases is not None and evidence["passed"] != expected_cases:
         raise ValueError("GoogleTest execution differs from discovered cases")
     return evidence
@@ -39,10 +29,8 @@ def validate_google_report(report, *, not_before_ns=None, expected_cases=None):
 
 def environment():
     """Clean child test settings without changing the gate's commit index."""
-    result = {key: value for key, value in os.environ.items()
+    result = {key: value for key, value in process.development_environment(ROOT).items()
               if not key.startswith("GTEST_")}
-    local = ROOT / ".venv" / ("Scripts" if os.name == "nt" else "bin")
-    result["PATH"] = str(local) + os.pathsep + result.get("PATH", "")
     if result.get("SKIP") or result.get("NEXUS_SKIP_TDD"):
         raise ValueError("A hook bypass setting cannot establish TDD evidence")
     if any(name.startswith("GIT_") for name in result):
@@ -51,7 +39,7 @@ def environment():
                                check=True)
         for name in local.stdout.splitlines():
             result.pop(name, None)
-    return process.execution_environment(result)
+    return result
 
 
 def checked_binary(name, build):
@@ -63,13 +51,17 @@ def checked_binary(name, build):
         raise ValueError("GoogleTest binary is missing, symlink or outside build")
     return path
 
-def execute(command, env, log):
-    """Retain actual commands, output and exit codes for this CI execution."""
+
+def execute(command, env, log, *, cancel_event=None):
+    """Retain commands and failures for the gate and standalone Native runs."""
     print("+ " + " ".join(map(str, command)), flush=True)
+    default_timeout = 60 if log.stem.startswith("discovery-") else 1800
+    if log.stem.startswith("execution-"):
+        default_timeout = 300
     result = process.run(command, cwd=ROOT, env=env, log=log,
-                         stage=log.stem, timeout=process.command_timeout(
-                             env, 60 if log.stem.startswith("discovery-")
-                             else 1800))
+                         stage=log.stem, cancel_event=cancel_event,
+                         reject_background=cancel_event is not None,
+                         timeout=process.command_timeout(env, default_timeout))
     if result.returncode:
         raise ValueError(f"Command failed ({result.returncode}); see {log}")
     return result.stdout
@@ -143,7 +135,7 @@ def ctest_names(plan, binaries, build):
 
 
 def runtime_results(preset, build, env, output, *, run,
-                    observe_only=False):
+                    observe_only=False, report=None):
     """Execute one complete CTest plan and validate every Google case identity."""
     env = env.copy()
     google = output / "google"
@@ -154,7 +146,7 @@ def runtime_results(preset, build, env, output, *, run,
         if google.exists():
             shutil.rmtree(google)
         google.mkdir()
-    report = build / "ctest-results.xml"
+    report = report or build / "ctest-results.xml"
     if not observe_only:
         report.unlink(missing_ok=True)
     binaries = google_binaries(build)
@@ -181,7 +173,7 @@ def runtime_results(preset, build, env, output, *, run,
     env.update({"GTEST_OUTPUT": "xml:" + str(google) + "/",
                 "GTEST_REPEAT": "1", "GTEST_ALSO_RUN_DISABLED_TESTS": "1"})
     started = prepare_report(report)
-    run([ctest, "--preset", preset, "--output-on-failure",
+    run([ctest, "--preset", preset, "--test-dir", str(build), "--output-on-failure",
              "--no-tests=error", "--parallel", "1", "--output-junit",
              str(report)], env, output / "ctest-execution.txt")
     ctest_result = validate_junit(report, not_before_ns=started)
@@ -208,10 +200,10 @@ def runtime_results(preset, build, env, output, *, run,
             "suites": results, "ctest": ctest_result}
 
 
-def execute_native(args, build):
+def execute_native(args, build, *, matrix_output=None):
     """Retain one build lease until all fresh runtime reports are published."""
-    output = build / "tdd"
-    output.mkdir(parents=True, exist_ok=True)
+    output = matrix_output or build / "tdd"
+    output.mkdir(parents=True, exist_ok=matrix_output is None)
     summary = output / "execution.json"
     if args.observe_only and summary.exists():
         summary.rename(output / (
@@ -222,7 +214,7 @@ def execute_native(args, build):
                 if args.require_build_schedule else None)
     runtime = runtime_results(
         args.preset, build, environment(), output, run=execute,
-        observe_only=args.observe_only)
+        observe_only=args.observe_only, report=matrix_output and output / "ctest-results.xml")
     if runtime is None:
         return 0
     summary.write_text(json.dumps({
@@ -244,6 +236,8 @@ def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preset", required=True, choices=(
         "native-debug", "native-release", "native-asan", "native-tsan"))
+    parser.add_argument("--matrix-run", nargs=2, type=Path, metavar=("BUILD", "OUTPUT"),
+                        help="require the matrix's leased build and a fresh report directory")
     parser.add_argument("--require-build-schedule", action="store_true",
                         help="Check this preset's fresh Native shard receipts before running")
     parser.add_argument("--observe-only", action="store_true", help=(
@@ -252,8 +246,14 @@ def main(arguments=None):
     args = parser.parse_args(arguments)
     try:
         build = selected_build(args.preset)
+        output = None
+        if args.matrix_run:
+            leased, output = args.matrix_run
+            if (build != leased or args.observe_only or not output.is_absolute()
+                    or any(part.is_symlink() for part in (output, *output.parents))):
+                raise ValueError("Invalid matrix build or report directory")
         with build_lock(build):
-            return execute_native(args, build)
+            return execute_native(args, build, matrix_output=output)
     except (OSError, ValueError, KeyError, TypeError, IndexError, subprocess.SubprocessError) as error:
         print(f"Native CI execution rejected: {error}", file=sys.stderr)
         return 1

@@ -171,7 +171,7 @@ def sdk_products(directory, report, rows):
         database = build / "compile_commands.json"
         regular_file(database)
         image = consumer.get("service_image") or consumer.get("selected_image") or consumer.get("eeprom_image")
-        if kind == "services" and spec.arm:
+        if kind == "services":
             check_service_retention(spec, configuration, image["retention"])
         if image:
             inputs = image.get("inputs", image)

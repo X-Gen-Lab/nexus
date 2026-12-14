@@ -25,7 +25,6 @@ TEST(ArchNativeMechanisms, DeclaresAbsentHardwareWithoutDiscovery) {
     EXPECT_FALSE(features.dwt_cycle_counter);
     EXPECT_FALSE(features.sau);
     EXPECT_EQ(features.security_state, NX_ARCH_SECURITY_SINGLE);
-    EXPECT_EQ(nx_arch_security_state(), NX_ARCH_SECURITY_SINGLE);
 }
 
 TEST(ArchNativeMechanisms, CacheApisRejectAbsentHardware) {

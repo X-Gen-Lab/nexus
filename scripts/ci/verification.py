@@ -1,7 +1,6 @@
 """Build a verification plan and join worker receipts for one checkout and attempt."""
 
 import argparse
-from dataclasses import asdict
 import json
 import os
 from pathlib import Path
@@ -87,12 +86,12 @@ def obligations(root):
     add("threadx", "build-test", 184, ["os-threadx/report.json"])
     add("os-security", "build-test", 272, ["os-mpu/mpu-matrix.json",
                                           "os-secure-runtime/secure-matrix.json"])
-    for name, group in assembly_chunks.plan(root).items():
-        seconds = sum(assembly_chunks.PROVIDER_SECONDS.get(case.name, 0) for case in group) or None
-        cases = json.loads(json.dumps([asdict(case) for case in group]))
-        add(name, "build-test", seconds, ["assembly-results/report.json",
-                                         "assembly-results/observed.json"],
-            cases=cases, assembly=assembly_chunks.digest(group))
+    for chunk in assembly_chunks.contracts(assembly_chunks.plan(root)):
+        seconds = sum(assembly_chunks.PROVIDER_SECONDS.get(case["name"], 0)
+                      for case in chunk["cases"]) or None
+        add(chunk["id"], "build-test", seconds, ["assembly-results/report.json",
+                                                "assembly-results/observed.json"],
+            cases=chunk["cases"], assembly=chunk["assembly"])
     return rows
 
 
@@ -266,6 +265,8 @@ def run(args) -> None:
                             for row in expected["obligations"] if row["id"] == "esp-hosted"
                             for path in row["reports"]]
                 print("hosted=" + " ".join(profiles), file=stream)
+                matrix = assembly_chunks.matrix(expected["obligations"])
+                print("assemblies=" + json.dumps(matrix, separators=(",", ":")), file=stream)
                 print("plan=" + sha, file=stream)
         print(sha, impact["mode"], len(expected["obligations"]), "required")
         return

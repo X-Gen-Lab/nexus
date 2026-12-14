@@ -321,6 +321,11 @@ msgstr "有界且不等待的 service。最终发布发生在 DMA/IRQ 分离及�
 msgid "[in] Live provider; call while stopping and throughout drain."
 msgstr "[in] 仍然有效的 provider；停止及整个排空期间持续调用。"
 
+msgid ""
+"SUCCESS after one dispatch, INVALID for a malformed port, UNSUPPORTED for a "
+"missing method. Dispatch alone proves neither progress nor settlement."
+msgstr "完成一次分派返回 SUCCESS，端口格式无效返回 INVALID，缺少方法返回 UNSUPPORTED。分派成功不证明已有进展或已结清。"
+
 #: ../../../../../../docs/reference/api/io/spi.md:21
 msgid "Close admission and retain active sources until full drain."
 msgstr "关闭准入，完整排空之前保留活动源。"
@@ -652,36 +657,6 @@ msgstr "可选的多分段、完整 CS 区间 8／16 位轮询 SPI。"
 #: ../../../../../../docs/reference/api/io/spi.md:39
 msgid "Bounded descriptor count; no hidden concatenation buffer exists."
 msgstr "描述符数量有界；不存在隐藏的拼接缓冲。"
-
-#: ../../../../../../docs/reference/api/io/spi.md:39
-msgid "Validate every descriptor and span without hardware effects."
-msgstr "验证每个描述符与范围，不产生硬件效果。"
-
-#: ../../../../../../docs/reference/api/io/spi.md:39
-msgid ""
-"No memory is borrowed, copied, allocated or modified. NULL data pointers are"
-" legal dummy/discard operations. This does not validate provider-specific "
-"controller, rate or limits."
-msgstr ""
-"不借用、复制、分配或修改内存。NULL 数据指针可表示合法的填充发送或接收丢弃操作。本检查不验证 provider 特有的控制器、速率或限制。"
-
-#: ../../../../../../docs/reference/api/io/spi.md:39
-msgid "[in] Aligned immutable array, retained by the caller."
-msgstr "[in] 已对齐的不可变数组，由调用方保留。"
-
-#: ../../../../../../docs/reference/api/io/spi.md:39
-msgid "[in] Positive descriptor count, at most MAX_SEGMENTS."
-msgstr "[in] 正数描述符数量，最多 MAX_SEGMENTS 个。"
-
-#: ../../../../../../docs/reference/api/io/spi.md:39
-msgid "[in] Exactly 8 or 16; fixed for the whole CS interval."
-msgstr "[in] 只能为 8 或 16；整个 CS 有效区间保持不变。"
-
-#: ../../../../../../docs/reference/api/io/spi.md:39
-msgid ""
-"SUCCESS, INVALID for malformed/overlapping/overflowing spans, or UNSUPPORTED"
-" for excess descriptor count or word width."
-msgstr "SUCCESS；范围格式错误、重叠或溢出时为 INVALID；描述符数量或字宽超限时为 UNSUPPORTED。"
 
 #: ../../../../../../docs/reference/api/io/spi.md:39
 msgid "Execute all segments under exactly one asserted CS interval."

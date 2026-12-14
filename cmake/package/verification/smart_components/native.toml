@@ -1,5 +1,5 @@
 schema = 2
-components = ["cmsis-nn", "atecc608b", "lsm6dsox", "canopen", "lvgl"]
+components = ["atecc608b", "lsm6dsox", "canopen"]
 board = "native_reference"
 backend = "native"
 clock = "model"

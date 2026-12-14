@@ -7,19 +7,9 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/io/cycle_probe.h"
+#include "dispatch_checks.h"
 #include "nexus/arch/arch.h"
 
-/** \brief Bounds precede every pointer addition or metadata access. */
-static bool span(const void* data, size_t bytes, size_t alignment) {
-    return data != NULL && (uintptr_t)data % alignment == 0U &&
-           bytes <= UINTPTR_MAX - (uintptr_t)data;
-}
-/** \brief Only validated extents participate in overlap checks. */
-static bool overlap(const void* first, size_t first_bytes, const void* last,
-                    size_t last_bytes) {
-    return (uintptr_t)first < (uintptr_t)last + last_bytes &&
-           (uintptr_t)last < (uintptr_t)first + first_bytes;
-}
 /** \brief Diagnostic counters never acquire a new meaning by wrapping. */
 static void increment(uint32_t* value) {
     if (*value != UINT32_MAX) {
@@ -29,9 +19,12 @@ static void increment(uint32_t* value) {
 /** \brief Tokens never share storage with their producer metadata. */
 static bool pair_valid(const nx_io_cycle_probe_t* probe,
                        const nx_io_cycle_token_t* token) {
-    return span(probe, sizeof(*probe), _Alignof(nx_io_cycle_probe_t)) &&
-           span(token, sizeof(*token), _Alignof(nx_io_cycle_token_t)) &&
-           !overlap(probe, sizeof(*probe), token, sizeof(*token));
+    return nx_io_dispatch_span(probe, sizeof(*probe),
+                               _Alignof(nx_io_cycle_probe_t)) &&
+           nx_io_dispatch_span(token, sizeof(*token),
+                               _Alignof(nx_io_cycle_token_t)) &&
+           !nx_io_dispatch_overlap(probe, sizeof(*probe), token,
+                                   sizeof(*token));
 }
 
 nx_result_t nx_io_cycle_probe_begin(nx_io_cycle_probe_t* probe,
@@ -87,9 +80,11 @@ nx_result_t nx_io_cycle_probe_end(nx_io_cycle_probe_t* probe,
 
 nx_result_t nx_io_cycle_probe_snapshot(const nx_io_cycle_probe_t* probe,
                                        nx_io_cycle_observation_t* out) {
-    if (!span(probe, sizeof(*probe), _Alignof(nx_io_cycle_probe_t)) ||
-        !span(out, sizeof(*out), _Alignof(nx_io_cycle_observation_t)) ||
-        overlap(probe, sizeof(*probe), out, sizeof(*out))) {
+    if (!nx_io_dispatch_span(probe, sizeof(*probe),
+                             _Alignof(nx_io_cycle_probe_t)) ||
+        !nx_io_dispatch_span(out, sizeof(*out),
+                             _Alignof(nx_io_cycle_observation_t)) ||
+        nx_io_dispatch_overlap(probe, sizeof(*probe), out, sizeof(*out))) {
         return NX_ERROR_INVALID;
     }
     if (nx_arch_in_isr() || !nx_arch_is_privileged()) {
@@ -106,16 +101,20 @@ nx_result_t nx_io_cycle_probe_snapshot(const nx_io_cycle_probe_t* probe,
 static bool usable_probe(const nx_io_cycle_probe_t* probe, const void* face,
                          size_t face_bytes, const void* methods,
                          size_t methods_bytes, const void* context) {
-    return span(probe, sizeof(*probe), _Alignof(nx_io_cycle_probe_t)) &&
-           span(methods, methods_bytes, 1U) && span(context, 1U, 1U) &&
-           !overlap(probe, sizeof(*probe), face, face_bytes) &&
-           !overlap(probe, sizeof(*probe), methods, methods_bytes) &&
-           !overlap(probe, sizeof(*probe), context, 1U);
+    return nx_io_dispatch_span(probe, sizeof(*probe),
+                               _Alignof(nx_io_cycle_probe_t)) &&
+           nx_io_dispatch_span(methods, methods_bytes, 1U) &&
+           nx_io_dispatch_span(context, 1U, 1U) &&
+           !nx_io_dispatch_overlap(probe, sizeof(*probe), face, face_bytes) &&
+           !nx_io_dispatch_overlap(probe, sizeof(*probe), methods,
+                                   methods_bytes) &&
+           !nx_io_dispatch_overlap(probe, sizeof(*probe), context, 1U);
 }
 
 nx_result_t nx_uart_word_port_service_observed(const nx_uart_word_port_t* port,
                                                nx_io_cycle_probe_t* probe) {
-    if (!span(port, sizeof(*port), _Alignof(nx_uart_word_port_t)) ||
+    if (!nx_io_dispatch_span(port, sizeof(*port),
+                             _Alignof(nx_uart_word_port_t)) ||
         port->ops == NULL || port->context == NULL) {
         return NX_ERROR_INVALID;
     }
@@ -136,7 +135,8 @@ nx_result_t nx_uart_word_port_service_observed(const nx_uart_word_port_t* port,
 
 nx_result_t nx_spi_dma_transaction_service_observed(
     const nx_spi_dma_transaction_port_t* port, nx_io_cycle_probe_t* probe) {
-    if (!span(port, sizeof(*port), _Alignof(nx_spi_dma_transaction_port_t)) ||
+    if (!nx_io_dispatch_span(port, sizeof(*port),
+                             _Alignof(nx_spi_dma_transaction_port_t)) ||
         port->ops == NULL || port->context == NULL) {
         return NX_ERROR_INVALID;
     }

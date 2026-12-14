@@ -155,7 +155,7 @@ def gpio_delta(baseline, selected):
 def application_includes(row, build, source, sdk):
     allowed = [build / "nexus/generated", source]
     allowed.extend(sdk / name for name in (
-        "io/include", "arch/include", "core/include", "os/include", "os/native/include",
+        "io/include", "arch/include", "core/include", "platform/include", "os/include", "os/native/include",
         "soc/stm32/stm32f4/include"))
     if Path(row["file"]).name == "scenario.c":
         allowed.append(sdk / "tests/support/native/include")
@@ -202,7 +202,7 @@ def install(directory, archive, wheel, revision, log):
     for path in [*prefix.rglob("*"), prefix]:
         path.chmod(0o555 if path.is_dir() else 0o444)
     options = ["--sdk-prefix", prefix, "--expected-revision", revision]
-    summary = json.loads(log.run([nx, "sdk", "verify", *options], empty))
+    summary = json.loads(log.run([nx, "verify", *options], empty))
     sdk = prefix / "share/nexus/src"
     identity = json.loads((sdk / ".nexus-source-sdk.json").read_bytes())
     if (not identity["publishable"] or identity["source_dirty"] or
@@ -433,7 +433,7 @@ def verify_evidence(directory, report, wheel):
     if (pip[0][1:] != ["-I", "-B", "-m", "pip", "--python", str(python), "install",
                        "--no-index", "--no-cache-dir", "--no-deps", report["wheel"]["path"]] or
             isolated[0][1:] != ["-I", "-c", HOST_IMPORT_CHECK] or
-            before != after or before[0] != [nx, "sdk", "verify", *options] or
+            before != after or before[0] != [nx, "verify", *options] or
             json.loads(before[1])["snapshot_sha256"] != report["snapshot_sha256"]):
         raise ValueError("Different host installation or SDK observation")
     for name, node in zip(node_names(), report["nodes"], strict=True):
@@ -483,7 +483,7 @@ def verify_products(args, directory, evidence, report):
     names = node_names()
     nodes = run_nodes(directory, evidence, names, args.workers, build)
     report["nodes"] = nodes
-    log.run([nx, "sdk", "verify", "--sdk-prefix", prefix,
+    log.run([nx, "verify", "--sdk-prefix", prefix,
              "--expected-revision", revision], directory / "empty")
     if report["wheel"] != file_identity(args.wheel) or report["sdk"] != file_identity(args.sdk_archive):
         raise ValueError("Wheel or source archive changed during validation")

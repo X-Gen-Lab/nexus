@@ -104,7 +104,7 @@ foreach(
     nexus_google_test(${cold_uart_target} STM32F4_LL
         SOURCES "${nexus_google_root}/soc/stm32/stm32f4/uart/stm32_uart_cold_factory_test.cpp" "${cold_uart_bundle}/bindings.c"
             ${cold_uart_sources}
-        LIBRARIES Nexus::IO
+        LIBRARIES Nexus::CoreTime Nexus::IOStream Nexus::IOUARTWord
         INCLUDES "${cold_uart_bundle}"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"
@@ -155,7 +155,11 @@ foreach(
             PRIVATE "$<$<COMPILE_LANGUAGE:C>:-Wno-pointer-to-int-cast>"
         )
         nexus_use_cmsis_core(${cold_uart_target})
-        nexus_stm32f407_uart_hal(${cold_uart_target})
+        nexus_stm32f407_uart_transport(${cold_uart_target})
+        target_link_libraries(
+            ${cold_uart_target}
+            PRIVATE nexus_f407_uart_support
+        )
         target_link_options(${cold_uart_target} PRIVATE -Wl,--gc-sections)
         set(cold_uart_vendor ${cold_uart_target}_stm32f407_hal)
         target_include_directories(
@@ -205,7 +209,7 @@ nexus_google_test(nexus_stm32_qiming_multi_uart_cold_factory_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_lifecycle.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_coordinator.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/system_lifecycle.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::CoreTime Nexus::IOUART
     INCLUDES "${qiming_uart_bundle}"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/arch/include"

@@ -7,5 +7,5 @@ set(NEXUS_ASSEMBLY_FILE
 )
 find_package(Nexus CONFIG REQUIRED)
 nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
-nexus_add_firmware(gd32_pwm_group SOURCES main.c LIBRARIES Nexus::ModulationControl Nexus::CurrentControl)
+nexus_add_firmware(gd32_pwm_group SOURCES main.c)
 nexus_target_warnings(gd32_pwm_group STRICT)

@@ -1,18 +1,18 @@
 # Native-only source contracts; no physical RTC/LPTIM claim.
 nexus_google_test(nexus_rtc_lptim_test SOURCES "${nexus_google_root}/io/rtc_lptim_test.cpp"
-    LIBRARIES Nexus::NativeModel
+    LIBRARIES Nexus::NativeModel Nexus::IOLPTIM
     INCLUDES "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
 )
 if(UNIX AND NOT APPLE)
     nexus_google_test(nexus_rtc_lptim_final_access_test
         SOURCES "${nexus_google_root}/io/rtc_lptim_final_access_test.cpp"
-        LIBRARIES Nexus::NativeModel
+        LIBRARIES Nexus::NativeModel Nexus::IOLPTIM
         INCLUDES "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
     )
 endif()
 
 nexus_google_test(nexus_rtc_lptim_start_test SOURCES "${nexus_google_root}/io/rtc_lptim_start_test.cpp"
-    LIBRARIES Nexus::NativeModel
+    LIBRARIES Nexus::NativeModel Nexus::IOLPTIM
     INCLUDES "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
 )
 
@@ -51,7 +51,7 @@ foreach(nx_time_profile pair empty)
     nexus_google_test(nexus_rtc_lptim_${nx_time_profile}_generated_test
         SOURCES "${nexus_google_root}/io/rtc_lptim_generated_test.cpp" "${nx_time_consumer}"
             "${nx_time_bundle}/bindings.c"
-        LIBRARIES Nexus::NativeModel
+        LIBRARIES Nexus::NativeModel Nexus::IOLPTIM
         INCLUDES "${nx_time_bundle}" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
     )
 endforeach()

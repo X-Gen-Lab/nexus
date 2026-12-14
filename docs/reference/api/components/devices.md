@@ -29,8 +29,6 @@ contract.
 | `Nexus::AS5047P` | `as5047p.h` | Pipelined 14-bit angle, parity/error and diagnostic checks; explicit electrical SPI preconditions |
 | `Nexus::INA226` | `ina226.h` | Triggered shunt/bus/current/power snapshot with explicit calibration and ready/overflow checks |
 | `Nexus::LSM6DSOX`, `Nexus::LSM6DSOXI2C`, `Nexus::LSM6DSOXSPI` | `lsm6dsox.h`, `lsm6dsox_i2c.h`, `lsm6dsox_spi.h` | Selected ST direct samples or uncompressed tagged FIFO, with explicit reset and loss boundaries |
-| `Nexus::OV2640` | `ov2640.h` | Selected official RGB565 control tables over settled SCCB; capture remains a separate owner |
-| `Nexus::WM8978` | `wm8978.h` | Bounded staged headphone playback control; PCM and physical settling remain external |
 | `Nexus::ESPAT` | `esp_at.h` | Exact ESP32-C3-MINI-1 ESP-AT 4.1.1.0, one copied TCP session over an existing UART stream |
 | `Nexus::ATECC608B` | `atecc608b.h` | Already provisioned and locked B-revision P256 key; public identity and opaque signer, no provisioning |
 
@@ -160,13 +158,6 @@ closes publication until explicit stop/reset/start. Read-completion time is not
 the sample aperture. Calibration, mounting rotation and relative attitude stay
 in the caller's algorithm state.
 
-[OV2640](../../../../components/devices/ov2640/README.md) controls the selected
-official RGB565 modes; DCMI, frame storage, DMA and consumers remain separately
-owned. [WM8978](../../../../components/devices/wm8978/README.md) stages mute,
-VMID wait and selected slave-I2S stereo playback control. Neither creates a
-capture/audio transport. Current Qiming V4.1 references authorize control lines
-only; they do not establish fitted modules or complete DVP/I2S wiring.
-
 The [ESP-AT profile](../../../../components/devices/esp_at/README.md) verifies
 the module's exact AT core/bin report before setup. Credentials, network choice
 and peer trust remain external. Its copied byte face and explicit service/close
@@ -282,18 +273,6 @@ binding for cleanup; join all signer users before stopping it.
 ### lsm6dsox_spi.h
 
 ```{doxygenfile} components/devices/lsm6dsox/include/nexus/components/lsm6dsox_spi.h
-:project: nexus
-```
-
-### ov2640.h
-
-```{doxygenfile} components/devices/ov2640/include/nexus/components/ov2640.h
-:project: nexus
-```
-
-### wm8978.h
-
-```{doxygenfile} components/devices/wm8978/include/nexus/components/wm8978.h
 :project: nexus
 ```
 

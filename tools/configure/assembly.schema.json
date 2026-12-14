@@ -1,26 +1,6 @@
 {
   "type": "object",
   "properties": {
-    "abi": {
-      "type": "object",
-      "properties": {
-        "arch": {
-          "type": "string"
-        },
-        "float_abi": {
-          "type": "string"
-        },
-        "fpu": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "arch",
-        "float_abi",
-        "fpu"
-      ],
-      "additionalProperties": false
-    },
     "adc": {
       "type": "object",
       "additionalProperties": {

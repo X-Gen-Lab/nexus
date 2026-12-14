@@ -93,6 +93,7 @@ target_include_directories(
     PRIVATE
         "${gd_engine}/private"
         "${NEXUS_SOURCE_ROOT}/core/include"
+        "${NEXUS_SOURCE_ROOT}/platform/include"
         "${NEXUS_SOURCE_ROOT}/io/include"
         "${NEXUS_SOURCE_ROOT}/arch/include"
         "${NEXUS_CMSIS_HOST_ROOT}"
@@ -171,6 +172,7 @@ target_include_directories(
         "${CMAKE_CURRENT_LIST_DIR}"
         "${NEXUS_SOURCE_ROOT}/io/private"
         "${NEXUS_SOURCE_ROOT}/core/include"
+        "${NEXUS_SOURCE_ROOT}/platform/include"
         "${NEXUS_SOURCE_ROOT}/io/include"
         "${NEXUS_SOURCE_ROOT}/arch/include"
         "${NEXUS_CMSIS_HOST_ROOT}"

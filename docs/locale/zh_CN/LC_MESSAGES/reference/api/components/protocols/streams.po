@@ -12,21 +12,19 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 58c19f52b31df79f5480a17e6eed7635be3f61db5c974847059af0691e279200\n"
+"X-Nexus-Source-SHA256: fad4eb9e7d4448c8abc3cd340ecbc645bbad86d11e2bfb1337a1331302a695b3\n"
 
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:10
-msgid "Bounded protocol and user-interface sessions"
-msgstr "有界协议与用户界面会话"
+msgid "Bounded protocol sessions"
+msgstr "有界协议会话"
 
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:12
 msgid ""
-"These optional C11 mechanisms consume explicit bytes, existing byte/CAN "
-"faces or selected display/input callbacks. The application supplies storage,"
-" a serialized executor, protocol policy and finite deadlines. They create no"
-" UART/socket owner, worker, device scan or automatic command replay."
+"These optional C11 mechanisms consume explicit bytes or existing byte/CAN "
+"faces. The application supplies storage, a serialized executor, protocol "
+"policy and finite deadlines. They create no UART/socket owner, worker, "
+"device scan or automatic command replay."
 msgstr ""
-"这些可选 C11 机制消费显式字节、已有 byte／CAN 接口或选定的显示／输入回调。应用提供存储、串行执行者、协议策略和有限 "
-"deadline；它们不取得新的 UART／socket 所有权，不创建工作线程、设备扫描或自动命令重放。"
+"这些可选 C11 机制使用显式字节或现有字节流和 CAN 接口。应用提供存储、串行执行者、协议策略和有限截止时间。组件不创建 UART "
+"或套接字所有者、后台任务、设备扫描或自动命令重放。"
 
 #: ../../../../../../../docs/reference/api/components/protocols/streams.md:0
 msgid "Target"
@@ -133,20 +131,6 @@ msgid ""
 "Selected Profile Velocity and absolute immediate single-point Profile "
 "Position over the real CANopen node"
 msgstr "在真实 CANopen 节点上实现选定的 Profile Velocity 与绝对立即单点 Profile Position"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:0
-msgid "`Nexus::LVGL`"
-msgstr "`Nexus::LVGL`"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:0
-msgid "`lvgl.h`"
-msgstr "`lvgl.h`"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:0
-msgid ""
-"Single-owner RGB565 software GUI with caller arena/tile and settled "
-"display/input callbacks"
-msgstr "单一所有者的 RGB565 软件 GUI，使用调用者 arena／tile 及已结清的显示／输入回调"
 
 #: ../../../../../../../docs/reference/api/components/protocols/streams.md:28
 msgid "Retain frame and response boundaries"
@@ -322,43 +306,6 @@ msgstr ""
 "后才释放；释放不会停止执行器或使其断能。[选定 profile 合同](https://github.com/X-Gen-"
 "Lab/nexus/blob/NEXUS-DOCUMENTATION-"
 "SOURCE/components/protocols/canopen/README.md) 规定精确对象、握手和限制。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:113
-msgid "Render only in the selected GUI executor"
-msgstr "只在选定 GUI 执行者中渲染"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:115
-msgid ""
-"Explicit `nexus_add_lvgl()` creates `Nexus::LVGL`. One task owns GUI calls, "
-"callbacks and the caller workspace, including the fixed 32 KiB TLSF pool; "
-"there is no libc heap or worker. Only one live GUI owner is permitted. "
-"Product UI implementation alone links `Nexus::LVGLProfile` to use selected "
-"official label/button APIs; ordinary business code keeps Nexus/application "
-"types."
-msgstr ""
-"显式调用 `nexus_add_lvgl()` 创建 `Nexus::LVGL`。一个 task 拥有 GUI 调用、回调和调用者工作区，其中含固定 "
-"32 KiB TLSF 池；不使用 libc 堆或工作线程。同时只允许一个活动 GUI 所有者。仅产品 UI 实现链接 "
-"`Nexus::LVGLProfile` 以使用选定的官方 label／button API；普通业务代码保持 Nexus／应用类型。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:121
-msgid ""
-"The caller supplies an aligned RGB565 tile, explicit elapsed milliseconds "
-"and a finite service deadline. Settled flush callbacks release every tile "
-"reference before returning, including errors. Deadline checks cannot preempt"
-" rendering or widget callbacks. Errors close GUI progress but do not erase "
-"the panel's recovery duties. Join all widget/event users before stop; "
-"successful stop invalidates widget pointers and releases arena/tile "
-"references. Display, touch and bus shutdown remain external. See the "
-"[selected GUI contract](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
-"DOCUMENTATION-SOURCE/components/ui/lvgl/README.md) for pool-"
-"exhaustion fail-stop and complete scope."
-msgstr ""
-"调用者提供对齐的 RGB565 tile、显式经过的毫秒数和有限 service deadline。已结清的 flush 回调必须在返回前释放每一份 "
-"tile 引用，错误返回也如此。deadline 检查不能抢占渲染或 widget 回调。错误关闭 GUI 进度，不撤销面板的恢复责任。stop "
-"前会合所有 widget／event 使用者；stop 成功后 widget 指针失效，并释放 arena／tile "
-"引用。显示、触摸和总线的停止仍由外部负责。[选定 GUI 合同](https://github.com/X-Gen-"
-"Lab/nexus/blob/NEXUS-DOCUMENTATION-"
-"SOURCE/components/ui/lvgl/README.md)说明池耗尽时的故障停驻及完整范围。"
 
 #: ../../../../../../../docs/reference/api/components/protocols/streams.md:130
 msgid "Separate local transfer from product update policy"
@@ -1813,149 +1760,3 @@ msgid ""
 "Same-executor caller storage, never copied or moved while initialized. Keep "
 "alive until bound CANopen stop and every external user join."
 msgstr "调用者在同执行者提供存储；初始化期间绝不复制或移动。保留至绑定 CANopen 停止且每个外部使用者 join。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:213
-msgid "lvgl.h"
-msgstr "lvgl.h"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "Selected caller-arena LVGL RGB565 display and input bridge."
-msgstr "选定的调用者 arena 上的 LVGL RGB565 显示与输入桥。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "Exact profile bytes: private global state and32KiB bounded TLSF pool."
-msgstr "精确 profile 字节数：私有全局状态与有界 32KiB TLSF 池。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "Required alignment for workspace and RGB565 tile storage."
-msgstr "工作区与 RGB565 tile 存储所需对齐。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "Bind one explicit selected GUI runtime without touching the display."
-msgstr "连接一个显式选定的 GUI runtime，不触碰显示设备。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid ""
-"The pinned upstream profile has one global GUI owner. This bridge locates "
-"its global state and allocator pool in the caller workspace. Pixels and "
-"opaque contexts remain live and disjoint from gui, config and workspace. "
-"Config is copied. No peripheral initialization or task occurs. Widget "
-"allocations use only the explicit32KiB arena. Supplier assertions/arena "
-"exhaustion report through nx_fault_observe and park; product UI budgets and "
-"factory checks remain necessary. Ordinary consumers see no supplier type; "
-"explicit UI code uses LVGLProfile."
-msgstr ""
-"锁定上游 profile 具有一个全局 GUI 所有者。本桥将其全局状态和分配器池放在调用者工作区。pixels 和不透明 context "
-"保持存活，并与 gui、config 和 workspace 不重叠。复制 config，不初始化外设或 task。widget 只在显式 32KiB "
-"arena 中分配。供应商断言／arena 耗尽通过 nx_fault_observe 报告并停驻；产品 UI 预算和 factory "
-"检查仍然必要。普通消费者看不到供应商类型；显式 UI 代码使用 LVGLProfile。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "[inout] Zero/stopped exclusive object retained through stop."
-msgstr "[inout] 清零／已停止的独占对象，保留到 stop。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "[in] Call-owned copied settings, separate from all output."
-msgstr "[in] 调用期间有效且被复制的配置，与全部输出分离。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "[inout] Aligned caller arena retained through stop."
-msgstr "[inout] 对齐的调用者 arena，保留到 stop。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "[in] At least nx_lvgl_workspace_bytes, never a hidden heap."
-msgstr "[in] 至少 nx_lvgl_workspace_bytes，始终不使用隐藏堆。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "SUCCESS, INVALID, EXHAUSTED before effects, or BUSY for a live owner."
-msgstr "SUCCESS、INVALID；产生效果前容量不足时为 EXHAUSTED，存在活动所有者时为 BUSY。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "Advance the selected real GUI once from an external elapsed budget."
-msgstr "按外部显式经过时间预算推进选定真实 GUI 一次。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid ""
-"Explicit elapsed time must belong to one admitted application epoch. "
-"Rendering/user events run synchronously; deadline is not a preemptive CPU "
-"WCET bound. No sleeping, hidden timer, worker or request retention. A failed"
-" settled flush ends its tile access, marks GUI failed and does not claim "
-"physical display completion. Join UI users and stop before recovering the "
-"separately owned uncertain device. No automatic retry."
-msgstr ""
-"显式经过时间必须属于一个已准入的应用 epoch。渲染／用户事件同步运行；deadline 不是可抢占的 CPU WCET 上界。没有休眠、隐藏 "
-"timer、工作线程或请求保留。已结清的 flush 失败会结束 tile 访问、标记 GUI "
-"故障，但不声明物理显示完成。恢复独立拥有且状态不确定的器件前，先会合 UI 使用者并 stop。没有自动重试。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "[inout] Live same-task GUI owner and stable buffers."
-msgstr "[inout] 同一 task 的活动 GUI 所有者和稳定缓冲。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "[in] Explicit elapsed milliseconds, at most1000 per call."
-msgstr "[in] 显式经过的毫秒数，每次至多 1000。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "[in] Finite absolute port-clock deadline for all callbacks."
-msgstr "[in] 所有回调共用的有限绝对端口时钟 deadline。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid ""
-"SUCCESS, INVALID, STATE after a latched port failure, BUSY on reentry, or "
-"the first display/input callback failure."
-msgstr "SUCCESS、INVALID；端口故障锁存后为 STATE，重入为 BUSY，或返回首个显示／输入回调故障。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "Delete selected GUI objects and release caller arena references."
-msgstr "删除选定 GUI 对象并释放调用者 arena 引用。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid ""
-"Uses real lv_deinit; callbacks/context remain valid until it returns. Every "
-"external widget pointer becomes invalid. Stops no transport, panel, touch "
-"device or Platform; those owners retain their independent recovery "
-"responsibility. Reclaim arena/pixels only after SUCCESS."
-msgstr ""
-"使用真实 lv_deinit；回调／context 保持有效直到它返回。每个外部 widget 指针随后失效。不停止 "
-"transport、panel、touch device 或 Platform；这些所有者保留各自独立的恢复责任。只有 SUCCESS 后才可回收 "
-"arena／pixels。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "[inout] Sole task after publishers/widget users have joined."
-msgstr "[inout] 发布者／widget 使用者已会合后的唯一 task。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid ""
-"SUCCESS for completed/absent state, BUSY during callback/render, or "
-"INVALID/STATE for an incorrect owner."
-msgstr "状态已结束／不存在时为 SUCCESS，callback／render 期间为 BUSY，所有者错误时为 INVALID／STATE。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "Complete copied input sample in selected logical pixel coordinates."
-msgstr "选定逻辑像素坐标中的完整复制输入样本。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "Explicit selected display, input and caller-owned tile storage."
-msgstr "显式选定显示、输入及调用者拥有的 tile 存储。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid ""
-"One ordinary nonreentrant task advances LVGL, widgets and these ports. flush"
-" synchronously consumes the complete packed native RGB565 span; no access "
-"survives any return, including failure. input synchronously copies one "
-"point, EMPTY preserves the previous point. Both callbacks have a declared "
-"finite work bound and receive the current service's unchanged absolute "
-"deadline. Contexts remain live until successful stop. Optional input is NULL"
-" with NULL context. No OS lock or task is created. Width and height "
-"are1..320. Tile capacity is at least one logical row; alignment is reported "
-"by nx_lvgl_workspace_alignment."
-msgstr ""
-"一个普通且不重入的 task 推进 LVGL、widget 和这些端口。flush 同步消费完整且紧密排列的原生 RGB565 "
-"span；任何返回之后均不再访问，包括失败返回。input 同步复制一个 point，EMPTY 保留此前 "
-"point。两个回调均声明有限工作上界，且接收当前 service 未改变的绝对 deadline。context 保持存活直到 stop 成功。可选 "
-"input 为 NULL 时 context 也为 NULL。不创建 OS 锁或 task。width 和 height 为 1..320。tile "
-"容量至少为一个逻辑 row；对齐要求由 nx_lvgl_workspace_alignment 给出。"
-
-#: ../../../../../../../docs/reference/api/components/protocols/streams.md:215
-msgid "Opaque selected state; zero before first initialization."
-msgstr "选定状态为不透明类型；首次初始化前清零。"

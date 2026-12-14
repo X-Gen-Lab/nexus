@@ -37,8 +37,8 @@ class SDKChangeTests(unittest.TestCase):
         required = {"tools/nexus_tooling/__init__.py",
                     "tools/nexus_tooling/vendor_source.py",
                     "tools/nexus_tooling/vendor_import_identity.py"}
-        self.assertTrue(required.issubset(package.REQUIRED_FILES))
-        self.assertFalse(any(name.startswith("scripts/ci/") for name in package.REQUIRED_FILES))
+        self.assertTrue(required.issubset(package.default_source_files()))
+        self.assertFalse(any(name.startswith("scripts/ci/") for name in package.default_source_files()))
         self.assert_shared_inputs(required)
 
     def test_build_environment_changes_require_the_full_sdk(self):
@@ -189,7 +189,7 @@ class SDKChangeTests(unittest.TestCase):
                 path = (root / "cmake/package/verification/smart_components" /
                         assembly)
                 path.write_text(path.read_text().replace(
-                    '"cmsis-nn"', '"ov2640"'))
+                    '"lsm6dsox"', '"cia402"'))
             actions.clear()
             sdk_consumers.verify_checkout(root, head, None,
                                          Path(parent) / "changed", run=run)
@@ -197,7 +197,7 @@ class SDKChangeTests(unittest.TestCase):
                 components = {call[index + 1] for index, item in enumerate(call)
                               if item == "--component"}
                 self.assertEqual(components,
-                                 required - {"cmsis-nn"} | {"ov2640"})
+                                 required - {"lsm6dsox"} | {"cia402"})
             for mismatch in ({"packages": ["stm32f1", "stm32f4"]},
                              {"host_support": False}, {"components": []},
                              {"backend": "baremetal"}):

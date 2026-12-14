@@ -327,6 +327,13 @@ function(nexus_stm32f407_uart_hal target)
     if(NOT ARGC EQUAL 1 OR NOT TARGET "${target}")
         message(FATAL_ERROR "STM32F407 UART HAL requires one owned target")
     endif()
+    nexus_stm32f407_uart_transport("${target}")
+    nexus_stm32f4_dma_hal("${target}")
+    nexus_stm32f4_rcc_hal("${target}")
+endfunction()
+
+# UART has a transport-specific profile. DMA and RCC have independent inputs.
+function(nexus_stm32f407_uart_transport target)
     nexus_stm32f4_device_definition("${target}" device)
     nexus_stm32f4_official("${target}")
     set(vendor "${target}_stm32f407_hal")
@@ -344,8 +351,6 @@ function(nexus_stm32f407_uart_hal target)
         OBJECT
         "${source}/vendors/st/stm32f4_hal/Src/stm32f4xx_hal_uart.c"
     )
-    nexus_stm32f4_dma_hal("${target}")
-    nexus_stm32f4_rcc_hal("${target}")
     nexus_stm32f4_official("${vendor}")
     target_compile_features("${vendor}" PRIVATE c_std_11)
     set_target_properties("${vendor}" PROPERTIES C_EXTENSIONS OFF)

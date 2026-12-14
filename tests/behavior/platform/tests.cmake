@@ -1,3 +1,26 @@
+# Compile the production coordinator as C11 for injected owner plans.
+add_library(
+    nexus_platform_lifecycle_model
+    STATIC
+    "${nexus_google_root}/platform/platform_model.c"
+)
+target_include_directories(
+    nexus_platform_lifecycle_model
+    PUBLIC
+        "${NEXUS_SOURCE_DIR}/platform/include"
+        "${NEXUS_SOURCE_DIR}/platform/private"
+        "${nexus_google_root}/platform"
+)
+target_link_libraries(
+    nexus_platform_lifecycle_model
+    PUBLIC Nexus::CoreTypes
+    PRIVATE nexus_build_options nexus_owned_warnings
+)
+nexus_google_test(nexus_platform_lifecycle_test
+    SOURCES "${nexus_google_root}/platform/platform_lifecycle_test.cpp"
+    LIBRARIES nexus_platform_lifecycle_model
+)
+
 # Register the production source once for models that must compile it with
 # their own CPU macros. Cold declarations belong only to this unit and its test.
 set(clock_source "${NEXUS_SOURCE_DIR}/platform/clock_domain/src/clock_domain.c")

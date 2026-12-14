@@ -11,7 +11,7 @@ nexus_google_test(
         "${f1_package}/drivers/gpio/gpio.c"
         "${CMAKE_CURRENT_LIST_DIR}/master_irq_test.cpp"
     INCLUDES "${f1_irq_engine}" "${f1_package}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOI2C Nexus::IODMA
+    LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOI2C Nexus::IODMA
 )
 nexus_use_cmsis_core(stm32f103_i2c_master_irq)
 target_include_directories(

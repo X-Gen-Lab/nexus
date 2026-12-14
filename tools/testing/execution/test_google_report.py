@@ -53,6 +53,20 @@ class GoogleReportTests(unittest.TestCase):
                    ' status="run" result="completed"/>')
         self.assertEqual(validate_google_report(self.report)["passed"], 1)
 
+    def test_google_completion_uses_the_same_bytes_as_the_case_digest(self):
+        self.write('<testcase name="Drain" classname="Request"'
+                   ' status="run" result="suppressed"/>')
+        original = Path.read_bytes
+
+        def replace_after_read(path):
+            contents = original(path)
+            self.write('<testcase name="Drain" classname="Request"'
+                       ' status="run" result="completed"/>')
+            return contents
+
+        with patch.object(Path, "read_bytes", replace_after_read), self.assertRaises(ValueError):
+            validate_google_report(self.report)
+
     def test_empty_report_fails(self):
         self.write("", tests="0")
         with self.assertRaises(ValueError):
@@ -111,7 +125,7 @@ class GateBoundaryTests(unittest.TestCase):
                 self.assertTrue(relevant(name))
         self.assertFalse(relevant("docs/manual.md"))
 
-    @patch("scripts.ci.tdd_gate.process.run")
+    @patch("scripts.ci.native_contracts.process.run")
     def test_command_and_actual_exit_are_recorded_alongside_raw_log(self, run):
         # The shared executor owns logging. Verify delegation and propagation;
         # real output, receipts and retry retention run in test_build_workflow.

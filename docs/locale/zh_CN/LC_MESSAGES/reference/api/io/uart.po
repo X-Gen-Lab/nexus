@@ -254,6 +254,11 @@ msgstr ""
 msgid "[inout] Single task/loop execution owner."
 msgstr "[inout] 单一任务/主循环执行所有者。"
 
+msgid ""
+"SUCCESS after one dispatch, INVALID for a malformed port, UNSUPPORTED for a "
+"missing method. Dispatch alone proves neither progress nor settlement."
+msgstr "完成一次分派返回 SUCCESS，端口格式无效返回 INVALID，缺少方法返回 UNSUPPORTED。分派成功不证明已有进展或已结清。"
+
 #: ../../../../../workspace/nexus/docs/reference/api/io/uart.md:29
 msgid "Read buffered RX events from the selected event profile."
 msgstr "从选定事件配置读取缓冲的 RX 事件。"

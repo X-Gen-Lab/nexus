@@ -39,6 +39,8 @@ Manifest 的 `source_exports` 记录实际导出的平台成员和包身份，�
 
 `profile` 明确记录 backend、components、host_support 与 packages。默认包来自策略的 `source_sdk.default_package_manifests`；新增家族不自动进入 SDK。验证使用导出时冻结的包选择，不把未选库存补入已安装包。
 
+`idf_freertos` 导出 ESP-IDF 所需共享源码、公共头、来源锁和校验器，不带自主管理板卡和独立内核。自主管理包只包含所选内核实现，Native 模型需要显式选择 `host_support`。
+
 消费方使用该 SDK 自己的 verifier 和 resolver。严格验证拒绝缺失、额外、修改或 symlinked payload，以及 expected revision/版本不一致。源码 checkout 与安装 SDK 分别记录自身来源；消费者目录的 Git 身份不能代替 SDK 来源。
 
 ## 当前检查与升级

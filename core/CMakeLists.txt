@@ -33,4 +33,3 @@ nexus_core_unit(request_observer RequestObserver
 nexus_core_unit(fault CoreFault src/fault.c)
 nexus_core_unit(silicon Silicon src/silicon.c)
 nexus_core_unit(lifecycle Lifecycle ${nx_core_lifecycle_sources})
-nexus_core_unit(platform_lifecycle PlatformLifecycle src/platform_lifecycle.c)

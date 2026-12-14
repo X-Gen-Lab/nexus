@@ -12,7 +12,25 @@ add_library(
     drivers/ethernet_frames.c
     drivers/usb_device.c
 )
-target_link_libraries(nexus_native_model PUBLIC nexus_io_native Nexus::IO)
+# Fixed public model ports and the IP engines below are explicit consumers.
+# A helper with no model (such as RS485) belongs to its own test target.
+target_link_libraries(
+    nexus_native_model
+    PUBLIC
+        nexus_io_native
+        Nexus::IOGPIO
+        Nexus::IOUART
+        Nexus::IOSPI
+        Nexus::IOI2C
+        Nexus::IOFlash
+        Nexus::IOWatchdog
+        Nexus::IOEXTI
+        Nexus::IOTimer
+        Nexus::IOADC
+        Nexus::IOCAN
+        Nexus::IOEthernetFrames
+        Nexus::IOUSBDevice
+)
 target_include_directories(
     nexus_native_model
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
@@ -113,7 +131,7 @@ function(nexus_native_engine target engine)
         ${target}
         PRIVATE
             ${engine}
-            nexus_io
+            Nexus::IOContract
             nexus_arch
             nexus_build_options
             nexus_owned_warnings

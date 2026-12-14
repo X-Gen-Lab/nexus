@@ -10,6 +10,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "../private/admission.h"
 #include "nexus/os/storage.h"
 #include <errno.h>
 #include <sched.h>
@@ -49,28 +50,6 @@ static nx_result_t creation_result(int error) {
         return NX_ERROR_PERMISSION;
     }
     return NX_ERROR_IO;
-}
-
-/** \brief Reject overlapping or wrapping known caller storage spans. */
-static bool storage_disjoint(const void* control, size_t control_bytes,
-                             const void* storage, size_t storage_bytes) {
-    uintptr_t control_begin = (uintptr_t)control;
-    uintptr_t storage_begin = (uintptr_t)storage;
-    if (control_bytes > UINTPTR_MAX - control_begin ||
-        storage_bytes > UINTPTR_MAX - storage_begin) {
-        return false;
-    }
-    return control_begin + control_bytes <= storage_begin ||
-           storage_begin + storage_bytes <= control_begin;
-}
-
-/** \brief Reject known borrowed pointers inside control or execution storage.
- */
-static bool points_into(const void* pointer, const void* storage,
-                        size_t bytes) {
-    uintptr_t point = (uintptr_t)pointer;
-    uintptr_t begin = (uintptr_t)storage;
-    return point >= begin && point - begin < bytes;
 }
 
 /** \brief Release an owned condition once, retaining failed cleanup for retry.
@@ -533,14 +512,11 @@ static bool task_admitted(const void* task, size_t control_bytes,
                           const char* name, void* stack, size_t stack_bytes,
                           uint32_t priority, void (*entry)(void*),
                           const void* context) {
-    return task != NULL && name != NULL && stack != NULL && entry != NULL &&
-           stack_bytes != 0 && priority < NX_OS_PRIORITY_LEVELS &&
+    return task != NULL && stack != NULL && entry != NULL && stack_bytes != 0 &&
+           priority < NX_OS_PRIORITY_LEVELS &&
            (uintptr_t)stack % NX_OS_STACK_ALIGNMENT == 0U &&
-           storage_disjoint(task, control_bytes, stack, stack_bytes) &&
-           !points_into(name, task, control_bytes) &&
-           !points_into(name, stack, stack_bytes) &&
-           !points_into(context, task, control_bytes) &&
-           !points_into(context, stack, stack_bytes) && name[0] != '\0';
+           task_inputs_valid(task, control_bytes, name, stack, stack_bytes,
+                             context);
 }
 
 /** \brief Honor the exact caller stack before creating a real pthread. */

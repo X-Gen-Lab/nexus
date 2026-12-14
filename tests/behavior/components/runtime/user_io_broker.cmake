@@ -12,7 +12,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_user_io_broker_test_provider
-    PUBLIC Nexus::Core Nexus::IO
+    PUBLIC Nexus::CoreTypes Nexus::IOGPIO
     PRIVATE Nexus::Arch nexus_build_options nexus_owned_warnings
 )
 target_compile_definitions(

@@ -7,7 +7,7 @@ nexus_google_test(
         "${f1_dir}/drivers/gpio/gpio.c"
         "${f1_dir}/drivers/timer_pulse/pulse.c"
     INCLUDES "${f1_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOTimerPulse
+    LIBRARIES Nexus::Arch Nexus::CoreRequest Nexus::CoreTime Nexus::IOTimerPulse
 )
 nexus_use_cmsis_core(stm32f103_timer_pulse)
 target_include_directories(

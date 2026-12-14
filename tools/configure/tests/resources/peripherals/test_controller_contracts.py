@@ -21,10 +21,13 @@ class ControllerVocabularyTests(unittest.TestCase):
                 self.assertIsInstance(contract.authored_fields, frozenset)
                 self.assertIsInstance(contract.selected_fields, frozenset)
 
-    def test_contract_is_declared_for_runtime_sdk_and_freshness(self):
+    def test_only_platforms_consume_controller_contracts(self):
         for sdk in (False, True):
-            self.assertIn("tools/configure/contracts.py",
-                          dependencies.source_names("runtime", "native", sdk=sdk))
+            with self.subTest(sdk=sdk):
+                self.assertIn("tools/configure/contracts.py",
+                              dependencies.source_names("platform", "native", sdk=sdk))
+                self.assertNotIn("tools/configure/contracts.py",
+                                 dependencies.source_names("runtime", None, sdk=sdk))
 
     def test_contracts_cannot_be_mutated_by_a_consumer(self):
         with self.assertRaises(TypeError):

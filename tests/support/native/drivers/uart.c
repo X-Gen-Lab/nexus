@@ -224,7 +224,7 @@ nx_native_uart_configure_instance(nx_native_uart_state_t* port,
         return NX_ERROR_INVALID;
     }
     nx_arch_irq_state_t token = nx_arch_irq_save();
-    if (port->active != NULL || port->rx_stream != NULL) {
+    if (port->active != NULL || port->rx_stream != NULL || port->wake != NULL) {
         nx_arch_irq_restore(token);
         return NX_ERROR_BUSY;
     }

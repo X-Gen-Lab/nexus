@@ -3,7 +3,7 @@
 # The private entropy health tests use real reviewed LL over a register model.
 nexus_google_test(nexus_entropy_test STM32F4_LL SOURCES "${nexus_google_root}/soc/stm32/stm32f4/entropy/entropy_test.cpp"
     "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/entropy/entropy.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOEntropy Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/include"
 )
@@ -32,7 +32,7 @@ foreach(entropy_profile RANGE 0 3)
     nexus_google_test(${entropy_target} STM32F4_LL
         SOURCES "${nexus_google_root}/soc/stm32/stm32f4/entropy/entropy_profile_test.cpp"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/entropy/entropy.c"
-        LIBRARIES Nexus::IO Nexus::Arch
+        LIBRARIES Nexus::IOEntropy Nexus::Arch
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/include"
     )

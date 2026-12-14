@@ -4,7 +4,7 @@ foreach(clock_family stm32f4)
     set(clock_target "nexus_${clock_family}_usb_clock_test")
     nexus_google_test(${clock_target} SOURCES "${nexus_google_root}/soc/stm32/stm32f4/usb/usb_clock_test.cpp"
         "${NEXUS_SOC_SOURCE_${clock_family}}/drivers/usb/usb_clock.c"
-        LIBRARIES nexus_ip_dwc_otg_device_headers Nexus::Core
+        LIBRARIES nexus_ip_dwc_otg_device_headers Nexus::CoreTime
         INCLUDES
             "${NEXUS_SOC_SOURCE_${clock_family}}"
             "${NEXUS_SOURCE_DIR}/arch/include"
@@ -32,7 +32,7 @@ endforeach()
 nexus_google_test(nexus_stm32f4_usb_hs_clock_test
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/usb/usb_hs_clock_test.cpp"
         "${NEXUS_SOC_SOURCE_stm32f4}/drivers/usb/usb_hs_clock.c"
-    LIBRARIES nexus_ip_dwc_otg_device_headers Nexus::Core
+    LIBRARIES nexus_ip_dwc_otg_device_headers Nexus::CoreTime
     INCLUDES
         "${NEXUS_SOC_SOURCE_stm32f4}"
         "${NEXUS_SOURCE_DIR}/io/include" "${NEXUS_SOURCE_DIR}/arch/include"
@@ -56,7 +56,7 @@ target_compile_definitions(
 nexus_google_test(nexus_stm32_usb_hal_time_test
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/usb/usb_hal_time_test.cpp"
         "${NEXUS_SOC_SOURCE_stm32f4}/drivers/usb/usb_hal_time.c"
-    LIBRARIES Nexus::Core
+    LIBRARIES Nexus::CoreTime
     INCLUDES "${NEXUS_SOC_SOURCE_stm32f4}"
         "${NEXUS_SOURCE_DIR}/arch/include" "${NEXUS_SOURCE_DIR}/io/include"
 )

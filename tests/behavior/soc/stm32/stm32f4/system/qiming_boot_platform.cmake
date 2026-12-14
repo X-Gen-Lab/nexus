@@ -54,7 +54,7 @@ nexus_google_test(nexus_qiming_boot_platform_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/system_lifecycle.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/memory/fsmc_boot.c"
         "${NEXUS_SOURCE_DIR}/vendors/st/stm32f4_hal/Src/stm32f4xx_ll_fsmc.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IOExternalBus Nexus::IOMemoryWindow
     INCLUDES "${boot_platform_bundle}"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/sdk/hal_config/fsmc"

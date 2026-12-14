@@ -56,10 +56,12 @@ CI 的完整 Native runtime 另由 `scripts/ci/native_contracts.py` 校验。
 检查只在 testing 域执行一次。依赖升级走普通 PR 和现有来源锁、许可证、消费者验证，
 不再维护自动建议报告和虚构人员席位配置。
 
-运行 `python scripts/ci/assembly_chunks.py plan` 查看分块、准备预设和计划摘要。
-Provider 按历史耗时分配，ARM 和生成特性按实际依赖闭包分组。每块使用独立
-工作区，在准备依赖后用 `python scripts/ci/assembly_chunks.py run --chunk <名称>
---digest <摘要>` 复核计划并执行。每项保留独立目录、命令、退出码和产物。
+变更检测从本次验证计划直接生成装配矩阵。运行 `python scripts/ci/assembly_chunks.py plan`
+查看分块、预设和摘要。普通装配按依赖闭包分组，按预设准备。Provider 批次按历史耗时
+分配，预设为空。用 `python scripts/ci/assembly_chunks.py prepare --chunk <名称> --digest <摘要>`
+核验该批 TOML 选中的全部锁定来源，显式添加 `--allow-network` 才会下载。
+每块使用独立工作区，以 `python scripts/ci/assembly_chunks.py run --chunk <名称> --digest <摘要>`
+复核计划并执行。每项保留独立目录、命令、退出码和产物。
 单项失败继续检查其余独立项，整块失败。取消后未执行的项目保留原状态。
 `build/assembly-results/report.json` 记录本次运行身份和各项结果。
 

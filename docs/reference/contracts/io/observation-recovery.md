@@ -44,7 +44,7 @@ result/count。借用期间输出 result=BUSY、count=0，避免把尚未发布�
 随后在已有短 metadata guard 内复制 active ticket、request state 和 idle；不调用
 硬件、不遍历槽数组。复制结果不保留 request/payload 引用。quarantines 是观察次数，
 不是失败操作数量。服务 SUCCESS 也不等于当前 operation 最终 SUCCESS；最终结果仍通过
-acquire-observed request result 获取。它不会从 void device service 推测不存在的错误。
+acquire-observed request result 获取。UART、SPI 和 I²C 的 `nx_*_port_service` 仅报告分派结果，成功也不能证明进度或结清。
 
 observer、owner、slots 和 guard/executor/clock 必须保持同一绑定及生命周期。生产者
 继续使用原 owner guard；执行者不会因接入诊断增加一层设备热路径 vtable。detach 后

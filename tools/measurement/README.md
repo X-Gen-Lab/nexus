@@ -14,9 +14,8 @@ RAM、MSP 与 heap。`interfaces.py` 单独检查只读接口对象和共享操�
 | 最小 GPIO | [Qiming GPIO TOML](../configure/assemblies/qiming-baremetal-gpio.toml) 和 `NEXUS_WORKLOAD=gpio` | STM32F407ZGT6 Qiming v3.1、HSE8／PLL168、baremetal、`Os`，只选 LED 输出 |
 | 最小 UART | [Qiming UART TOML](../configure/assemblies/qiming-baremetal-uart.toml) 和 `NEXUS_WORKLOAD=uart` | 同型号、Board、时钟、后端和优化，USART1 `irq-byte-event`、32 个 RX event |
 | 完整网络 | [Qiming 网络参考](../../tests/integration/assemblies/f407_qiming_network/README.md) | STM32F407ZGT6、HSE8／PLL168、baremetal、`Os`，DP83848、copied-RX lwIP TCP、TLS、MQTT、8 KiB MSP |
-| 完整 phase FOC | [例库 `motor_drive_reference`](https://github.com/X-Gen-Lab/nexus-examples/tree/main/recipes/control/motor_drive) | STM32F407ZGT6、HSE8／PLL168、baremetal、`Os`，phase 电流、PowerStage、编码器、Axis／Drive／Motor、2 KiB MSP，默认未 commissioning |
 
-GPIO 与 UART 各保留 2 KiB MSP。所有四项选定 `libc_heap_bytes = 0`，没有 RTOS
+GPIO 与 UART 各保留 2 KiB MSP。三项选定 `libc_heap_bytes = 0`，没有 RTOS
 任务栈或 TCB。Qiming USART1 的最小已准入 UART 参考使用 IRQ。请求 `mode = "poll"`
 由选定装配拒绝，因而没有该模式的成本记录。
 
@@ -33,13 +32,13 @@ for workload in gpio uart; do
 done
 ```
 
-网络和 phase FOC 各使用自身入口生成完整 firmware。每项保留原 TOML、resolved、
+网络负载使用自身入口生成完整 firmware。每项保留原 TOML、resolved、
 实际编译数据库、编译器版本和摘要、ELF／map／预算及实际命令与退出码。工具按 ELF
 计算 Flash LOAD、Flash footprint、RAM 区间并集和独立的 MSP／heap 视图。
 需要定位差异时再读取实际静态对象，避免重复计算已包含于 SRAM 总数的预留。
 
 同一固定负载的前后观察可以提交给 `soc_costs.py compare`，由该工具检查等价条件。
-四项负载自身的数值只描述各自的精确镜像。
+三项负载自身的数值只描述各自的精确镜像。
 
 ## 链接计量与等价条件
 

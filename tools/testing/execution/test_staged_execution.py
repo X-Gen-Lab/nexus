@@ -31,6 +31,8 @@ class StagedExecutionTests(unittest.TestCase):
                 "name": "native-debug",
                 "binaryDir": "${sourceDir}/build/native-debug",
             }],
+            "buildPresets": [{"name": "native-debug", "configurePreset": "native-debug"}],
+            "testPresets": [{"name": "native-debug", "configurePreset": "native-debug"}],
         }))
         (self.build / "google-contracts.json").write_text(json.dumps({
             "schema": 1, "executables": [str(self.binary)],

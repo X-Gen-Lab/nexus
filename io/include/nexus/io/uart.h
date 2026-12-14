@@ -180,12 +180,15 @@ nx_result_t nx_uart_port_cancel(const nx_uart_port_t* port,
  *
  * \param[in,out]   port: Single task/loop execution owner.
  *
+ * \return          SUCCESS after one dispatch, INVALID for a malformed port,
+ *                  UNSUPPORTED for a missing method. Dispatch alone proves
+ *                  neither progress nor settlement.
  * \note            Bounded, no wait/callback; call throughout stop/drain and at
  *                  the declared maximum service interval. Publication is final
  *                  request access. Hardware unable to drain retains
  *                  QUARANTINED.
  */
-void nx_uart_port_service(const nx_uart_port_t* port);
+nx_result_t nx_uart_port_service(const nx_uart_port_t* port);
 /**
  * \brief           Read buffered RX events from the selected event profile.
  *

@@ -14,7 +14,7 @@ function(
             "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/${source}"
             "${f1_dac}/drivers/dac/dac.c"
             "${f1_dac}/drivers/gpio/gpio.c"
-        LIBRARIES Nexus::IODAC Nexus::IOGPIO Nexus::Arch Nexus::Core
+        LIBRARIES Nexus::IODAC Nexus::IOGPIO Nexus::Arch Nexus::CoreTime
         INCLUDES "${f1_dac}" "${NEXUS_SOURCE_DIR}/io/private"
     )
     nexus_use_cmsis_core(${test_name})

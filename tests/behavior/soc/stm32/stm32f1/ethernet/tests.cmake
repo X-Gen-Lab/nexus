@@ -7,7 +7,7 @@ nexus_google_test(
         "${f1_dir}/drivers/ethernet/mdio.c"
         "${f1_dir}/drivers/gpio/gpio.c"
     INCLUDES "${f1_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOMDIO
+    LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOMDIO
 )
 nexus_use_cmsis_core(stm32f107_mdio)
 target_include_directories(

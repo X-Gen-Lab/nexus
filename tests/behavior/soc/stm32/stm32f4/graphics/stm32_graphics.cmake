@@ -2,7 +2,7 @@
 # Author: Nexus Team
 nexus_google_test(nexus_graphics_api_test
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/graphics/stm32_graphics_api_test.cpp"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IODisplay Nexus::IOImage
 )
 
 # Current modeled pixel buffers use Linux/x86-64 MAP_32BIT. Other hosts need an
@@ -22,7 +22,7 @@ if(
         nexus_google_test(${graphics_test} STM32F4_LL
             SOURCES "${nexus_google_root}/soc/stm32/stm32f4/graphics/stm32_${engine}_test.cpp"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/graphics/${engine}.c"
-            LIBRARIES Nexus::IO Nexus::Arch
+            LIBRARIES Nexus::CoreTime Nexus::IODisplay Nexus::IOImage Nexus::Arch
             INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
                 "${NEXUS_SOURCE_DIR}/io/private"
                 "${graphics_profile}" "${nexus_google_root}/soc/stm32/stm32f4/graphics"

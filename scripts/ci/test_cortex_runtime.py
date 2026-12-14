@@ -159,6 +159,7 @@ class RuntimeAuditTests(unittest.TestCase):
                        item['facts']['cpu']['fpu'] == 'none')
         names = ('core/src/request.c', 'core/src/time.c', 'core/src/fault.c',
                  'arch/arm/cortex_m/nx_arch_cortex_m.c',
+                 'arch/nx_arch_features.c',
                  'arch/arm/cortex_m/nx_arch_cache.c',
                  'arch/arm/cortex_m/nx_arch_cache_control.c',
                  'arch/arm/cortex_m/nx_arch_mpu.c',
@@ -179,45 +180,51 @@ class RuntimeAuditTests(unittest.TestCase):
                                           '-o', str(obj), '-c', str(source)]})
         return root, build, variant, entries
 
-    def test_request_objects_follow_the_consumer_in_the_same_kernel(self):
+    def test_request_and_arch_objects_follow_the_selected_consumer(self):
         with tempfile.TemporaryDirectory() as value:
             root, build, variant, entries = self._m7_database(value)
-            # Only an existing object is evidence for an optional Core unit.
+            database = build / 'compile_commands.json'
             observer = root / 'core/src/request_observer.c'
             observer.write_text('int observer;\n')
             unused = build / 'observer.o'
             probe = dict(entries[0], file=str(observer))
             probe['arguments'] = [
                 *entries[0]['arguments'][:-4], '-o', str(unused), '-c', str(observer)]
-            kernel = [e for e in entries
-                      if Path(e['file']).name != 'request.c']
-            database = build / 'compile_commands.json'
-            database.write_text(json.dumps([*kernel, probe]))
-            self.assertEqual(len(gate.compiled_objects(
-                root, build, variant, request_api='none')), len(kernel))
-            with self.assertRaisesRegex(ValueError, 'core/src/request.c'):
-                gate.compiled_objects(root, build, variant)
-            for suffix in ('time.c', 'fault.c', 'nx_arch_sleep.c', 'wait.c'):
-                with self.subTest(missing=suffix):
-                    database.write_text(json.dumps([
-                        e for e in kernel if Path(e['file']).name != suffix]))
-                    with self.assertRaisesRegex(ValueError, 'source closure'):
-                        gate.compiled_objects(root, build, variant, request_api='none')
-            database.write_text(json.dumps([*entries, probe]))
-            with self.assertRaisesRegex(ValueError, 'unselected.*request.c'):
-                gate.compiled_objects(root, build, variant, request_api='none')
+
+            def audit(objects, consumer):
+                database.write_text(json.dumps(objects))
+                return gate.compiled_objects(root, build, variant, consumer=consumer)
+
+            optional = {'nx_arch_mpu.c', 'nx_arch_security.c', 'nx_arch_nonsecure.c'}
+            cache = {'nx_arch_cache.c', 'nx_arch_cache_control.c'}
+            kernel = [e for e in entries if Path(e['file']).name not in
+                      optional | cache | {'request.c'}]
+            # An unbuilt optional rule is not an object in the kernel image.
+            self.assertEqual(len(audit([*kernel, probe], 'kernel')), len(kernel))
+            for entry in entries:
+                name = Path(entry['file']).name
+                missing = [e for e in entries if e is not entry]
+                if entry not in kernel:
+                    with self.subTest(unselected=name), self.assertRaisesRegex(
+                            ValueError, 'unselected.*' + name):
+                        audit([*kernel, entry], 'kernel')
+                if not name.endswith('port.c'):
+                    with self.subTest(missing=name), self.assertRaisesRegex(
+                            ValueError, 'source closure'):
+                        audit(missing, 'runtime')
+            costs = [e for e in entries if Path(e['file']).name not in optional]
             with self.assertRaisesRegex(ValueError, 'request_observer.c'):
-                gate.compiled_objects(root, build, variant, request_api='observer')
+                audit([*costs, probe], 'cost')
             unused.write_bytes(b'linked by cost probes')
-            self.assertEqual(len(gate.compiled_objects(
-                root, build, variant, request_api='observer')), len(entries) + 1)
+            self.assertEqual(len(audit([*costs, probe], 'cost')), len(costs) + 1)
             with self.assertRaisesRegex(ValueError, 'unselected.*request_observer.c'):
-                gate.compiled_objects(root, build, variant)
-            database.write_text(json.dumps([*kernel, probe]))
-            with self.assertRaisesRegex(ValueError, 'core/src/request.c'):
-                gate.compiled_objects(root, build, variant, request_api='observer')
-            with self.assertRaisesRegex(ValueError, 'request API'):
-                gate.compiled_objects(root, build, variant, request_api='unknown')
+                audit([*entries, probe], 'runtime')
+            with self.assertRaisesRegex(ValueError, 'unselected.*nx_arch_mpu.c'):
+                audit([*entries, probe], 'cost')
+            with self.assertRaisesRegex(ValueError, 'request.c'):
+                audit([*kernel, probe], 'cost')
+            with self.assertRaisesRegex(ValueError, 'consumer'):
+                audit(entries, 'unknown')
 
     def test_generated_m7_kernel_source_is_part_of_the_actual_graph(self):
         with tempfile.TemporaryDirectory() as value:

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: a7c72790a118134f2289ecfc3f1c236b937da7ad91020e227fdace9a64a762a6\n"
+"X-Nexus-Source-SHA256: ec53144fcabf9d8bb455731b967c1dfafdfc2094daf21898d3fd5d197d6069bf\n"
 
 #: ../../../../../docs/reference/diagrams.md:8
 msgid "架构图册"
@@ -491,22 +491,21 @@ msgstr "{download}`Editable DOT <../assets/diagrams/i3c-core-lifecycle.dot>`."
 msgid "FIG-27 统一 OS 源码接口的当前构建依赖"
 msgstr "FIG-27 Current build dependencies for the unified OS source interface"
 
-#: ../../../../../docs/reference/diagrams.md:166
 msgid ""
 "当前任务后端的构建结构。箭头表示构建期依赖，包含编译依赖和链接时的实现选择； 每幅镜像选择一个任务后端，虚线表示可选扩展或按后端需要的依赖。 "
-"业务依赖公共接口，装配侧持有选定后端的静态布局；图中不增加运行时转发层、对象池或 worker。 "
-"设计与退出条件分别见[架构方案](../explanation/os-portability.md)和 "
-"[实施清单](../development/os-portability-plan.md)。"
+"业务依赖公共接口，装配侧持有选定后端的静态布局；图中不增加运行时转发层、对象池或 worker。 接口设计见[OS "
+"架构](../explanation/os-"
+"portability.md)，退出要求见[执行合同](contracts/os/execution.md)。"
 msgstr ""
-"Build structure of the current task backends. Arrows show build-time "
-"dependencies, including compilation dependencies and implementation "
-"selection at link time. Each image selects one task backend; dashed edges "
-"are optional extensions or dependencies required by that backend. Business "
-"code uses public interfaces; assembly code owns the selected backend's "
+"This diagram shows the current task backends. Arrows represent build "
+"dependencies, including compilation requirements and link-time "
+"implementation selection. Each image selects one task backend. Dashed lines "
+"mark optional extensions or backend-specific dependencies. Business logic "
+"uses public interfaces while the assembly holds the selected backend's "
 "static layout. The diagram adds no runtime forwarding layer, object pool or "
-"worker. See the [architecture](../explanation/os-portability.md) and "
-"[implementation checklist](../development/os-portability-plan.md) for the "
-"design and exit conditions."
+"worker. See the [OS architecture](../explanation/os-portability.md) for "
+"interface design and the [execution contract](contracts/os/execution.md) for"
+" exit requirements."
 
 #: ../../../../../docs/reference/diagrams.md:172
 msgid "![FIG-27：统一 OS 源码接口的当前构建依赖](../assets/diagrams/os-portability.svg)"
@@ -646,43 +645,6 @@ msgstr "FIG-34: Execution and shutdown for control and smart devices"
 msgid "{download}`可编辑 DOT <../assets/diagrams/control-smart-devices.dot>`。"
 msgstr ""
 "{download}`Editable DOT <../assets/diagrams/control-smart-devices.dot>`."
-
-#: ../../../../../docs/reference/diagrams.md:218
-msgid "FIG-35 电机与轴控制的调用和退出责任"
-msgstr "FIG-35 Motor and axis control calls and withdrawal responsibilities"
-
-#: ../../../../../docs/reference/diagrams.md:220
-msgid ""
-"实线是显式调用或数据交付，虚线是借用与退出责任。Axis 消费完整目标，Drive 交接有限参考和连续反馈；应用组合按标号连接 "
-"Current、独立电压计算与 Modulation， 完成最终电压 tracking，再返回完整计划。PowerStage 与所选共享域管理硬件， "
-"组件不创建任务或另一个 owner。图表示当前可选软件组合；精确 F407ZG 配置、 独立 ADC "
-"共同域和未实施的硬件模式分别列明，不授予物理电机资格。 详细责任见[电机与轴控制](../explanation/motor-control.md)。"
-msgstr ""
-"Solid lines are explicit calls or data delivery; dashed lines are borrowing "
-"and withdrawal duties. Axis consumes complete targets, while Drive exchanges"
-" finite references and continuous feedback. The application composition "
-"connects Current, independent voltage computation and Modulation in numbered"
-" order, performs final voltage tracking, then returns a complete plan. "
-"PowerStage and the selected shared domain manage hardware; components create"
-" no tasks or second owner. The figure shows the current optional software "
-"composition. Exact F407ZG configurations, independent-ADC common domains and"
-" unimplemented hardware modes are listed separately; no physical motor "
-"qualification is granted. See [motor and axis control](../explanation/motor-"
-"control.md) for detailed responsibilities."
-
-#: ../../../../../docs/reference/diagrams.md:227
-msgid "![FIG-35：电机与轴控制的调用和退出责任](../assets/diagrams/motor-control.svg)"
-msgstr ""
-"![FIG-35: Motor and axis control calls and withdrawal "
-"responsibilities](../assets/diagrams/motor-control.svg)"
-
-#: ../../../../../docs/reference/diagrams.md:227
-msgid "FIG-35：电机与轴控制的调用和退出责任"
-msgstr "FIG-35: Motor and axis control calls and withdrawal responsibilities"
-
-#: ../../../../../docs/reference/diagrams.md:229
-msgid "{download}`可编辑 DOT <../assets/diagrams/motor-control.dot>`。"
-msgstr "{download}`Editable DOT <../assets/diagrams/motor-control.dot>`."
 
 #: ../../../../../docs/reference/diagrams.md:231
 msgid "图资源维护"

@@ -176,6 +176,10 @@ function(nexus_add_firmware target)
         set(startup_target "${target}_nexus_startup")
         add_library(${startup_target} OBJECT ${startup_sources})
         nexus_apply_target_policy(${startup_target})
+        target_include_directories(
+            ${startup_target}
+            PRIVATE "${NEXUS_SOURCE_DIR}/platform/include"
+        )
         target_link_libraries(
             ${startup_target}
             PRIVATE

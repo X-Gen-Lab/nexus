@@ -123,7 +123,7 @@ def source_inputs(root: Path) -> dict:
     names = (
         'scripts/ci/os_wait_cost.py', 'scripts/ci/arch_compile.py',
         'tools/configure/cpu.py', 'tools/configure/kernel.py',
-        'tools/configure/ir.py', 'tools/configure/providers/common.py',
+        'tools/configure/records.py', 'tools/configure/validation.py',
         'os/include/nexus/os/wait.h', 'core/include/nexus/core/time.h',
         'core/include/nexus/core/status.h',
         'tests/integration/resources/os_wait_cost/probe.c',

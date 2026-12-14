@@ -22,7 +22,6 @@ class AuthoredAssembly(Record):
     memory_budgets: Mapping
     layout: str | None
     source_fields: tuple[str, ...]
-    abi: str | None = None
     optimization: str = "Os"
     components: tuple[str, ...] = ()
     os: Mapping | None = None
@@ -51,7 +50,7 @@ MEMORY_FIELDS = {"main_stack_bytes", "libc_heap_bytes", "static_ram_limit_bytes"
                  "image_suffix_bytes", "regions"}
 TOP_REQUIRED = {"schema", "backend", "clock", "memory"}
 TOP_OPTIONAL = {"board", "board_package", "soc_package", "optimization",
-                "components", "layout", "abi", "os", "factory", "can_domain",
+                "components", "layout", "os", "factory", "can_domain",
                 "power", "hardware", "clock_parameters"}
 
 
@@ -157,7 +156,7 @@ def normalize(data, path, root, fail, obj, integer, text, *,
               "backend": data["backend"], "clock_profile": data["clock"],
               "controllers": controllers, "devices": devices,
               "memory_budgets": budgets, "layout": data.get("layout")}
-    for field in ("soc_package", "abi", "optimization", "components", "os", "factory", "can_domain", "power", "hardware", "clock_parameters"):
+    for field in ("soc_package", "optimization", "components", "os", "factory", "can_domain", "power", "hardware", "clock_parameters"):
         if field in data:
             result[field] = data[field]
     return AuthoredAssembly.create(result)
@@ -346,7 +345,6 @@ def editor_schema():
     properties["power"]["properties"]["mode"] = {"const": "fixed-run"}
     properties["power"]["properties"]["controllers"] = {"type": "array", "minItems": 1, "maxItems": 1, "items": {"type": "string"}, "uniqueItems": True}
     properties["components"] = {"type": "array", "items": {"type": "string"}, "uniqueItems": True}
-    properties["abi"] = record({"arch", "fpu", "float_abi"}, {"arch", "fpu", "float_abi"})
     properties["memory"] = record(MEMORY_FIELDS, {"main_stack_bytes"})
     properties["memory"]["properties"]["regions"] = {
         "type": "object", "additionalProperties": record(

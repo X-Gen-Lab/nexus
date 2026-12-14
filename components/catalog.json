@@ -152,11 +152,6 @@
       "target": "Nexus::AlgorithmsCMSISDSP"
     },
     {
-      "id": "cmsis-nn",
-      "entry": "components/algorithms/cmsis_nn/Select.cmake",
-      "target": "Nexus::AlgorithmsCMSISNN"
-    },
-    {
       "id": "lsm6dsox",
       "entry": "components/devices/lsm6dsox/Select.cmake",
       "target": "Nexus::LSM6DSOX"
@@ -170,16 +165,6 @@
       "id": "cia402",
       "entry": "components/protocols/canopen/SelectCia402.cmake",
       "target": "Nexus::CiA402"
-    },
-    {
-      "id": "lvgl",
-      "entry": "components/ui/lvgl/Select.cmake",
-      "target": "Nexus::LVGL"
-    },
-    {
-      "id": "ov2640",
-      "entry": "components/devices/ov2640/Select.cmake",
-      "target": "Nexus::OV2640"
     },
     {
       "id": "mcuboot-swap",

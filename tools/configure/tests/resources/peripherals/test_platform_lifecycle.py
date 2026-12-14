@@ -31,12 +31,14 @@ class PlatformLifecycleEmissionTests(unittest.TestCase):
                 "tests/integration/assemblies/multi_controller_assembly/stm32-zg.toml"):
             with self.subTest(assembly=relative):
                 header, source = bindings.emit(self.resolve(relative))
-                self.assertIn('"nexus/core/platform_lifecycle.h"', header)
+                self.assertIn('"nexus/platform/lifecycle.h"', header)
                 self.assertIn('"platform_lifecycle_impl.h"', source)
-                self.assertIn("nx_platform_lifecycle_start_local(", source)
-                self.assertIn("nx_platform_lifecycle_stop_local(", source)
-                self.assertIn("nx_platform_lifecycle_suspend_local(", source)
-                self.assertIn("nx_platform_lifecycle_resume_local(", source)
+                self.assertEqual(source.count("nx_platform_enter_local("), 4)
+                self.assertEqual(source.count("nx_platform_leave_local("), 4)
+                for mode in ("false", "true", "NX_PLATFORM_STOPPING",
+                             "NX_PLATFORM_SUSPENDING"):
+                    self.assertEqual(source.count(
+                        f"&s_nx_platform_identity, {mode});"), 2)
                 self.assertIn("nx_platform_suspend(void)", header)
                 self.assertIn("nx_platform_resume(void)", header)
                 self.assertIn("static nx_platform_lifecycle_state_t "

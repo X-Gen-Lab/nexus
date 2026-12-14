@@ -8,9 +8,23 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/os/storage.h"
+#include <cstdlib>
 #include <gtest/gtest.h>
 
 namespace {
+TEST(PortableOSAdmission, BorrowedContextMustHaveARepresentableFirstByte) {
+    nx_task_t task{};
+    NX_OS_STACK_DEFINE(stack, 524288);
+    const auto result = nx_task_start(
+        &task, "borrow", stack, sizeof stack, 0, [](void*) {},
+        reinterpret_cast<void*>(UINTPTR_MAX));
+    EXPECT_EQ(result, NX_ERROR_INVALID);
+    if (result == NX_SUCCESS &&
+        nx_task_join_until(&task, NX_DEADLINE_NEVER) != NX_SUCCESS) {
+        std::abort();
+    }
+}
+
 TEST(PortableOSAdmission,
      CompleteCapacityRejectsControlOverlapAndWrappedSpans) {
     struct QueueStorage {

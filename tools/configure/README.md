@@ -126,10 +126,11 @@ python -m tools.configure.packages --schema
 外部 Python 插件，包内 CMake 仍是受信构建代码，哈希保证身份，不是执行沙箱。
 
 `configuration_code_paths.json` 与 `generator-identity.json` 记录实际配置代码的
-失效范围。CPU runtime 不依赖平台装配专用引擎；已验证的非 ThreadX 后端不包含
-ThreadX 策略模块，非 FreeRTOS 后端不包含其 lowpower 策略叶子模块。
-仍无条件导入的 factory／I/O 公共模块与 SDK 校验器的导入闭包
-继续记录。使用归档导入的装配会把 `tools/nexus_tooling/vendor_source.py` 计入代码身份，
+失效范围。独立 CPU Runtime 通过 `runtime.py --assembly` 读取装配，
+复用 `cpu.py` 与 `kernel.py` 的不可变执行配置。源码消费时无需平台 IR、
+factory、I/O 或组件目录。安装 SDK 仍核验完整清单和校验器导入闭包。
+非 ThreadX 后端不包含 ThreadX 策略模块，非 FreeRTOS 后端不包含 lowpower 策略模块。
+使用归档导入的装配会把 `tools/nexus_tooling/vendor_source.py` 计入代码身份，
 把锁文件和逐项核验过的供应商文件计入 `input_paths.json`。CMake 监听这两份路径表，
 并根据 `NEXUS_INPUT_TREES` 检测已选导入目录下文件的增加与删除。
 已安装 Source SDK 的平台与 CPU runtime 同时跟踪清单和校验器。

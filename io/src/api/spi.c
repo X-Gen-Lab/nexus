@@ -147,12 +147,13 @@ nx_result_t nx_spi_port_stop(const nx_spi_port_t* port) {
 
 /** \brief Optional finite-mode method dispatch preserves the exact bus context.
  */
-void nx_spi_port_service(const nx_spi_port_t* port) {
+nx_result_t nx_spi_port_service(const nx_spi_port_t* port) {
     if (port == NULL || port->ops == NULL || port->context == NULL) {
-        return;
+        return NX_ERROR_INVALID;
     }
     if (port->ops->service == NULL) {
-        return;
+        return NX_ERROR_UNSUPPORTED;
     }
     port->ops->service(port->context);
+    return NX_SUCCESS;
 }

@@ -6,6 +6,7 @@ ABI. This package is an unsigned source snapshot, not a promoted release.
 """
 import argparse
 from dataclasses import dataclass
+from functools import cache
 import hashlib
 import json
 import os
@@ -17,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 class SDKError(ValueError):
     pass
@@ -54,10 +56,9 @@ ROOT_FILES = {"CMakeLists.txt", "LICENSE", "README.md", "AGENTS.md", ".gitmodule
 ROOT_DIRS = {"arch", "boards", "cmake", "dependencies", "core", "io", "os",
              "components", "drivers", "integrations", "platform", "tools", "scripts", "soc"}
 MANIFEST = ".nexus-source-sdk.json"
+# The shared configuration engine already owns its verifier and supplier tools.
 SDK_TOOL_FILES = (
-    *configuration_dependencies.VENDOR_TOOLS,
     'scripts/validation/junit.py',
-    'tools/__init__.py',
     'tools/dev/build_lock.py',
     'tools/dev/cache.py',
     'tools/dev/change_paths.py',
@@ -71,20 +72,8 @@ SDK_TOOL_FILES = (
     'tools/dev/provenance.py',
     'tools/dev/serial.py',
     'tools/dev/timings.py',
-    'tools/evidence/common.py',
-    'tools/evidence/identity.py',
     'tools/maintenance/capabilities.py',
-    'tools/maintenance/cmsis_device_lock.py',
     'tools/maintenance/consumer_profiles.py',
-    'tools/maintenance/coremqtt_lock.py',
-    'tools/maintenance/component_lock.py',
-    'tools/maintenance/freertos_transport.py',
-    'tools/maintenance/lwip_lock.py',
-    'tools/maintenance/mbedtls_lock.py',
-    'tools/maintenance/mcuboot_lock.py',
-    'tools/maintenance/source_catalogue.py',
-    'tools/maintenance/st_usb_lock.py',
-    'tools/maintenance/threadx_lock.py',
     'tools/measurement/artifacts.py',
     'tools/measurement/build_profile.py',
     'tools/measurement/build_resources.py',
@@ -92,6 +81,27 @@ SDK_TOOL_FILES = (
     'tools/measurement/resources.py',
     'tools/measurement/retention.py',
     'tools/measurement/workload.c',
+)
+
+# Shared ports outside the IDF-owned directories. An IDF application supplies
+# its own FreeRTOSConfig, kernel, network stack and startup.
+HOSTED_PORT_FILES = (
+    # The scalar budget consumer builds this independently of the IDF adapter.
+    "components/algorithms/src/crc.c",
+    "components/algorithms/include/nexus/algorithms/crc.h",
+    "components/protocols/network/include/nexus/network/byte_stream.h",
+    "dependencies/environment.lock.json",
+    "dependencies/esp-idf.lock.json",
+    "dependencies/esp-idf-linux-cp312.txt",
+    "dependencies/platform-compatibility.json",
+    "dependencies/toolchains.lock.json",
+    "os/wait.c",
+    "os/freertos/freertos.c",
+    "os/freertos/task_runtime.c",
+    "os/freertos/include/nexus/os/freertos.h",
+    "os/freertos/include/nexus/os/detail/backend_storage.h",
+    "os/freertos/private/context.h",
+    "os/freertos/private/deadline.h",
 )
 
 SDK_VERIFICATION_FILES = (
@@ -105,10 +115,6 @@ SDK_VERIFICATION_FILES = (
     'cmake/package/verification/at24c02/f470zg.toml',
     'cmake/package/verification/at24c02/native.toml',
     'cmake/package/verification/at24c02/native/board.json',
-    'cmake/package/verification/foc_control/CMakeLists.txt',
-    'cmake/package/verification/foc_control/main.c',
-    'cmake/package/verification/foc_control/native.toml',
-    'cmake/package/verification/foc_control/f407.toml',
     'cmake/package/verification/common_components/application.c',
     'cmake/package/verification/common_components/application.h',
     'cmake/package/verification/common_components/composition.c',
@@ -320,6 +326,39 @@ def _packages_for_root(root, identifiers, package_records=None):
     return tuple(by_id[name] for name in requested), tuple(policy_inputs), semantic_version
 
 
+def _reference_inputs(root, parts, backend):
+    """Bind reference boards and assemblies to the same part and kernel selection."""
+    references = {}
+    for pattern in ("boards/*/board.json", "tools/configure/assemblies/**/board.json"):
+        for path in root.glob(pattern):
+            name = path.relative_to(root).as_posix()
+            raw, receipt = stable_file(root, name)
+            facts = parse_json(raw)
+            if (facts["soc_family"], facts["soc"]) in parts:
+                references[name] = receipt
+    for pattern in ("boards/*/assemblies/*.toml", "tools/configure/assemblies/*.toml"):
+        for path in root.glob(pattern):
+            relative = path.relative_to(root)
+            owner = (relative.parents[1] / "board.json").as_posix()
+            local = relative.parts[0] == "boards"
+            if local and owner not in references:
+                continue
+            name = relative.as_posix()
+            raw, receipt = stable_file(root, name)
+            spec = tomllib.loads(raw.decode("utf-8"))
+            if spec["backend"] not in {"baremetal", backend}:
+                continue
+            if "board" in spec:
+                board = "boards/" + spec["board"] + "/board.json"
+            elif local and spec["board_package"] == "..":
+                board = owner
+            else:
+                board = (relative.parent / safe_relative(spec["board_package"]) / "board.json").as_posix()
+            if board in references and (not local or board == owner):
+                references[name] = receipt
+    return references
+
+
 def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
                       host_support=False, packages=None, entries=None,
                       development_fixture=False, package_records=None):
@@ -358,6 +397,7 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
                                           components=components, package=package, catalog=catalog))
     except ValueError as error:
         raise SDKError("Invalid source SDK selection: " + str(error)) from error
+    parts = set()
     device_inputs = {}
     catalog_core_commits = {}
     for package in chosen:
@@ -369,6 +409,9 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
         for path in paths:
             name = path.relative_to(root).as_posix()
             raw, receipt = stable_file(root, name)
+            if path == package.fact("soc"):
+                parts.update((package.family, part)
+                             for part in parse_json(raw).get("variants", ()))
             if path == catalog_path:
                 from tools.configure.providers.common import (
                     validate_archive_members, vendor_device_catalog)
@@ -412,6 +455,8 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
             if name in inputs and inputs[name] != receipt:
                 raise SDKError("Shared package metadata changed during selection")
             inputs[name] = receipt
+    references = _reference_inputs(root, parts, backend) if parts else {}
+    inputs.update(references)
     if entries is not None and not development_fixture:
         selected_entries = {}
         for name in inputs:
@@ -422,7 +467,7 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
         blobs = committed_blobs(root, selected_entries)
         if any(digest(blobs[name]) != receipt[0] for name, receipt in inputs.items()):
             raise SDKError("Package metadata differs from the committed source tree")
-    configuration_files = set(CONFIGURATION_FILES)
+    configuration_files = set(CONFIGURATION_FILES).union(references)
     if backend == "idf_freertos":
         configuration_files.update(("tools/esp_idf/generate.py",
                                     "tools/esp_idf/identity.py",
@@ -492,6 +537,8 @@ def dependency_required_files(root, profile, *, selection=None):
 def _required_files(selection, exports, members=()):
     """Project names from the captured locks, never rediscover suppliers."""
     metadata = {name for name, _ in selection.inputs}
+    if selection.backend == "idf_freertos":
+        metadata.update(HOSTED_PORT_FILES)
     for package in selection.packages:
         metadata.update(path.relative_to(selection.root).as_posix() for path in package.inputs)
         metadata.update(package.verification_files)
@@ -664,9 +711,28 @@ def _selected_entries(root, path, export):
 def _selected(name, root, profile, packages, configuration_files):
     if {".git", "__pycache__"}.intersection(PurePosixPath(name).parts):
         return False
+    backend = profile["backend"]
+    hosted = backend == "idf_freertos"
     if name.startswith(("soc/espressif/", "boards/espressif/", "integrations/esp_idf/",
-                        "arch/esp_idf/", "os/esp_idf/")):
-        return profile["backend"] == "idf_freertos"
+                        "arch/esp_idf/", "os/esp_idf/", "platform/hosted/")):
+        return hosted
+    # Runtime.cmake loads the public Secure companion command at discovery.
+    if name == "os/freertos/secure/Integration.cmake":
+        return True
+    if hosted:
+        if name.startswith(("arch/arm/", "arch/native/", "boards/", "drivers/",
+                            "platform/", "tools/configure/assemblies/",
+                            "cmake/package/verification/")) or name == "cmake/package/verify_consumers.py":
+            return False
+        if name.startswith(("components/", "dependencies/", "os/")):
+            return (name in HOSTED_PORT_FILES or name in configuration_files or
+                    name.startswith(("os/include/", "os/private/")))
+    if name.startswith("os/native/"):
+        return profile["host_support"]
+    if name.startswith(("os/freertos/", "os/threadx/")):
+        return name.startswith(f"os/{backend}/") and not PurePosixPath(name).name.startswith("test_")
+    if name == "os/reviewed_patch.py":
+        return backend in {"freertos", "threadx"}
     if any(package.import_lock is not None and
            PurePosixPath(name).is_relative_to(PurePosixPath(package.import_lock).parent)
            for package in packages):
@@ -675,8 +741,8 @@ def _selected(name, root, profile, packages, configuration_files):
         return True
     if name in HOST_SUPPORT_FILES or name.startswith("tests/"):
         return profile["host_support"] and name in HOST_SUPPORT_FILES
-    if name.startswith("tools/configure/assemblies/"):
-        return name.endswith((".toml", ".json"))
+    if name.startswith(("boards/", "tools/configure/assemblies/")):
+        return name in configuration_files
     if name.startswith("tools/configure/"):
         return (name in configuration_files or name in SDK_TOOL_FILES or
                 name.endswith(".schema.json")
@@ -1280,6 +1346,7 @@ def main(argv=None):
         print(f"Source SDK rejected: {exc}", file=sys.stderr)
         return 1
     print(json.dumps({"kind": "nexus_source_sdk_summary", "sdk_kind": result["kind"],
+                      "backend": result["profile"]["backend"],
                       "source_revision": result["source_revision"],
                       "publishable": result["publishable"], "files": len(result["files_sha256"]),
                       "snapshot_sha256": result["snapshot_sha256"]}, sort_keys=True))
@@ -1320,8 +1387,13 @@ def _required_source_members(root, *, selection=None):
 
 CONFIGURATION_FILES = frozenset(name for mode in ("platform", "runtime")
     for name in configuration_dependencies.source_names(mode, None, sdk=True))
-REQUIRED_FILES = tuple(sorted(set(_required_source_members(SOURCE_ROOT)) |
-                              CONFIGURATION_FILES | set(SDK_TOOL_FILES)))
+
+
+@cache
+def default_source_files():
+    """Inventory for checkout contract tests. Actual SDKs resolve their own profile."""
+    return frozenset(_required_source_members(SOURCE_ROOT)).union(
+        CONFIGURATION_FILES, SDK_TOOL_FILES)
 
 
 if __name__ == "__main__":

@@ -3,11 +3,41 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 import re
 
-from tools.configure.generation.calls import C_KEYWORDS as C11_KEYWORDS
-from tools.configure.providers.common import ConfigurationError, fail
 
+C11_KEYWORDS = frozenset("""
+auto break case char const continue default do double else enum extern float
+for goto if inline int long register restrict return short signed sizeof static
+struct switch typedef union unsigned void volatile while _Alignas _Alignof
+_Atomic _Bool _Complex _Generic _Imaginary _Noreturn _Static_assert _Thread_local
+""".split())
 IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
 C_KEYWORDS = C11_KEYWORDS | {"main"}
+UINT32_MAX = (1 << 32) - 1
+
+
+class ConfigurationError(ValueError):
+    """A rejected input has no usable bundle; details describe the rejection."""
+
+    def __init__(self, message, *, code="invalid_configuration", **details):
+        super().__init__(message)
+        self.details = {"code": code, **details}
+
+    def diagnostic(self, source=None):
+        """Keep machine-readable evidence beside the original human message."""
+        result = {**self.details, "message": str(self)}
+        if source is not None:
+            result.setdefault("source", str(source))
+        return result
+
+
+def fail(message, **details):
+    raise ConfigurationError(message, **details)
+
+
+def integer(value, minimum=0, maximum=UINT32_MAX, context="integer"):
+    if type(value) is not int or not minimum <= value <= maximum:
+        fail(f"{context}: integer required in [{minimum}, {maximum}]")
+    return value
 
 
 @contextmanager
@@ -28,7 +58,6 @@ def c_identity(value):
     if identifier in C_KEYWORDS:
         fail(f"Reserved C identifier: {value}")
     return identifier
-
 
 
 def obj(value, required, optional=(), context="object"):

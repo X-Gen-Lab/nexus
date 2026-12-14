@@ -11,13 +11,8 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 COMMON = (
-    "component_catalog",
-    "__init__", "bundle", "dependencies", "contracts", "sdk", "cpu", "kernel", "metadata", "generation/__init__", "generation/factory", "ir", "records",
-    "providers/__init__", "providers/common", "generation/calls",
-    "validation", "resource_graph", "trigger_graph", "dma_topology", "io_traits",
-    "selected_contracts",
-    "enhanced_endpoints", "uart_formats", "stream_profiles", "usb_profiles", "usb_pma",
-    "usb_host", "usb_otg",
+    "__init__", "bundle", "dependencies", "sdk", "cpu", "kernel", "metadata",
+    "records", "validation",
 )
 # Candidates are included until an actual resolution has observed the
 # corresponding branch, independently of Python's process-wide module cache.
@@ -28,6 +23,11 @@ DOMAIN_LEAVES = (
     "policies/timer_waveform", "policies/sai", "policies/packet",
 )
 PLATFORM = (
+    "contracts", "generation/__init__", "generation/factory", "ir",
+    "providers/__init__", "providers/common", "generation/calls",
+    "resource_graph", "trigger_graph", "dma_topology", "io_traits",
+    "selected_contracts", "enhanced_endpoints", "uart_formats", "stream_profiles",
+    "usb_profiles", "usb_pma", "usb_host", "usb_otg",
     "device_graph", "gpio_pad_routes", "pinmux", "policies/bxcan",
     "providers/descriptor", "packages", "package_policy", "generation/static_ir",
     "data_provider", "generation/static_terms", "generation/static_recipe",
@@ -98,6 +98,8 @@ VENDOR_TOOLS = ("tools/nexus_tooling/__init__.py",
 
 SDK = (
     "cmake/package/package_source_sdk.py",
+    "tools/configure/providers/__init__.py", "tools/configure/providers/common.py",
+    "tools/configure/generation/__init__.py", "tools/configure/generation/calls.py",
     "tools/nexus_tooling/packages/__init__.py",
     "tools/nexus_tooling/packages/suppliers.py",
     "tools/configure/packages.py", "tools/configure/providers/descriptor.py",
@@ -130,9 +132,9 @@ def source_names(mode, family, *, sdk=False, external=False,
         raise ValueError("Unknown configuration-code dependency scope")
     names = ["tools/configure/" + name + ".py" for name in COMMON]
     names.append("tools/__init__.py")
-    names.append("components/catalog.json")
     if mode == "platform" or sdk:
-        names.append("tools/maintenance/source_catalogue.py")
+        names.extend(("components/catalog.json", "tools/configure/component_catalog.py",
+                      "tools/maintenance/source_catalogue.py"))
     # Snapshot unknown selections conservatively. Only the validated resolved
     # backend may narrow the final identity; selection never skips validation.
     if backend not in {"baremetal", "native", "freertos"}:

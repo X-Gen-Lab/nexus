@@ -55,12 +55,9 @@ class LowpowerIntegrationTests(unittest.TestCase):
                 runtime.configure(assembly, output)
             self.assertFalse(output.exists())
 
-    def test_cpu_emitter_cannot_publish_a_soc_port_without_soc_facts(self):
+    def test_runtime_ir_rejects_a_soc_timer_port_before_emission(self):
         profile = self.profile()
         policy = kernel.resolve({"profile": "lowpower", "lowpower_port": "timebase"},
                                 profile, 168000000)
-        with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(ValueError, "CPU-only.*SoC"):
-                cpu.emit_profile(profile, Path(directory), clock_hz=168000000,
-                                 inputhash="0" * 64, kernel_profile=policy)
-            self.assertFalse(list(Path(directory).iterdir()))
+        with self.assertRaisesRegex(ValueError, "CPU-only.*SoC"):
+            runtime.RuntimeIR(profile, {}, policy, "Os", 168000000, "0" * 64, {}, {})

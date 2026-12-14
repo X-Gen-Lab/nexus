@@ -1,14 +1,36 @@
 """Strict initial ThreadX policy; no FreeRTOS feature/profile substitution."""
 from collections.abc import Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
 
-from tools.configure.ir import ThreadXKernelProfileIR
-from tools.configure.providers.common import fail, integer
+from tools.configure.records import Record
+from tools.configure.validation import fail, integer
+
+
+@dataclass(frozen=True)
+class ThreadXKernelProfileIR(Record):
+    """Immutable ThreadX decisions, independent of FreeRTOS policy fields."""
+    backend: str
+    profile: str
+    tick_source: str
+    tick_hz: int
+    tick_reload: int | None
+    max_priorities: int
+    syscall_priority: int
+    interrupt_mask: str
+    kernel_policy: str
+    kernel_port: str
+    timer_process_in_isr: bool
+    min_stack_bytes: int
+    stack_alignment_bytes: int
+    definitions: Mapping
 
 
 PORTS = {"native": "linux/gnu", "cortex-m3": "cortex_m3/gnu",
          "cortex-m4": "cortex_m4/gnu"}
 FIELDS = frozenset({"tick_source", "tick_hz", "max_priorities",
                     "interrupt_mask", "syscall_priority"})
+
 
 def validate_platform(board, cpu):
     """A CPU port does not authorize arbitrary SoC/Board startup wiring."""
@@ -26,7 +48,7 @@ def resolve(choices, cpu, clock_hz):
         fail("Unsupported maintained ThreadX CPU port")
     if choices is None:
         choices = {}
-    if not isinstance(choices, dict):
+    if not isinstance(choices, Mapping):
         fail("ThreadX OS policy: expected object")
     unknown = choices.keys() - FIELDS
     if unknown:
@@ -76,15 +98,12 @@ def resolve(choices, cpu, clock_hz):
         "NEXUS_THREADX_BASEPRI": encoded,
         "NEXUS_IRQ_KERNEL_POLICY": {"none": 0, "primask": 1, "basepri": 2}[mask],
     }
-    return ThreadXKernelProfileIR.from_validated({
-        "backend": "threadx", "profile": "static", "tick_source": source,
-        "tick_hz": tick_hz, "tick_reload": reload,
-        "max_priorities": priorities, "syscall_priority": ceiling,
-        "interrupt_mask": mask, "kernel_policy": mask,
-        "kernel_port": PORTS[cpu.arch],
-        "timer_process_in_isr": True, "min_stack_bytes": 200,
-        "stack_alignment_bytes": 8, "definitions": definitions,
-    })
+    return ThreadXKernelProfileIR(
+        backend="threadx", profile="static", tick_source=source, tick_hz=tick_hz,
+        tick_reload=reload, max_priorities=priorities, syscall_priority=ceiling,
+        interrupt_mask=mask, kernel_policy=mask, kernel_port=PORTS[cpu.arch],
+        timer_process_in_isr=True, min_stack_bytes=200, stack_alignment_bytes=8,
+        definitions=MappingProxyType(definitions))
 
 
 def editor_schema():

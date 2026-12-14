@@ -5,27 +5,7 @@ import re
 from types import MappingProxyType
 
 from tools.configure.generation.calls import Address, DirectCall, InitializeSequence, Symbol
-
-UINT32_MAX = (1 << 32) - 1
-
-
-class ConfigurationError(ValueError):
-    """A rejected input has no usable bundle; details describe the rejection."""
-
-    def __init__(self, message, *, code="invalid_configuration", **details):
-        super().__init__(message)
-        self.details = {"code": code, **details}
-
-    def diagnostic(self, source=None):
-        """Keep machine-readable evidence beside the original human message."""
-        result = {**self.details, "message": str(self)}
-        if source is not None:
-            result.setdefault("source", str(source))
-        return result
-
-
-def fail(message, **details):
-    raise ConfigurationError(message, **details)
+from tools.configure.validation import ConfigurationError, UINT32_MAX, fail, integer
 
 
 def context_provider(selection):
@@ -750,12 +730,6 @@ def kernel_policy_constant(result):
     profile = result.kernel
     return ("NX_IRQ_KERNEL_" + profile.kernel_policy.upper()
             if profile is not None else "NX_IRQ_KERNEL_NONE")
-
-
-def integer(value, minimum=0, maximum=UINT32_MAX, context="integer"):
-    if type(value) is not int or not minimum <= value <= maximum:
-        fail(f"{context}: integer required in [{minimum}, {maximum}]")
-    return value
 
 
 def sequence(value, context):

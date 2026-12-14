@@ -1,6 +1,6 @@
 # Actual SDK control flow; only FIFO, digest and write-only key MMIO are ports.
 nexus_google_test(nexus_crypto_api_test SOURCES "${nexus_google_root}/io/crypto_api_test.cpp"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IOCipher Nexus::IOHash
     INCLUDES "${NEXUS_SOURCE_DIR}/io/private"
 )
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -60,23 +60,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             -Wno-int-to-pointer-cast
             -Wno-pointer-to-int-cast
     )
-    foreach(kind cipher hash irq)
-        if(kind STREQUAL "irq")
-            set(driver crypto_irq)
-        else()
-            set(driver "${kind}")
-        endif()
-        set(target nexus_stm32_crypto_${kind}_test)
-        nexus_google_test(${target} STM32F4_LL
-            SOURCES "${crypto_contract}/${kind}_test.cpp"
-                "${NEXUS_SOURCE_DIR}/tests/integration/providers/stm32f407_uart_hal/cpu_model.cpp"
-                "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/crypto/${driver}.c"
-            LIBRARIES Nexus::IO
-            INCLUDES "${crypto_contract}"
-                "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
-                "${NEXUS_SOURCE_DIR}/io/private"
-                "${NEXUS_SOURCE_DIR}/arch/include"
-        )
+    # Only the non-DMA paths have the same CPU model and prelude.
+    set(crypto_includes
+        "${crypto_contract}"
+        "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
+        "${NEXUS_SOURCE_DIR}/io/private"
+        "${NEXUS_SOURCE_DIR}/arch/include"
+    )
+    function(nexus_crypto_model target)
         target_compile_definitions(
             ${target}
             PRIVATE STM32F415xx NEXUS_STM32_MODEL=1
@@ -91,6 +82,28 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             PRIVATE "${NEXUS_SOURCE_DIR}/vendors/st/cmsis_device_f4/Include"
         )
         nexus_use_cmsis_core(${target})
+    endfunction()
+    add_library(nexus_crypto_cpu_model OBJECT)
+    nexus_google_sources(nexus_crypto_cpu_model STM32F4_LL
+        SOURCES "${NEXUS_SOURCE_DIR}/tests/integration/providers/stm32f407_uart_hal/cpu_model.cpp"
+        LIBRARIES Nexus::IOContract
+        INCLUDES ${crypto_includes}
+    )
+    nexus_crypto_model(nexus_crypto_cpu_model)
+    foreach(kind cipher hash irq)
+        if(kind STREQUAL "irq")
+            set(driver crypto_irq)
+        else()
+            set(driver "${kind}")
+        endif()
+        set(target nexus_stm32_crypto_${kind}_test)
+        nexus_google_test(${target} STM32F4_LL
+            SOURCES "${crypto_contract}/${kind}_test.cpp"
+                "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/crypto/${driver}.c"
+            LIBRARIES Nexus::IOCipher Nexus::IOHash nexus_crypto_cpu_model
+            INCLUDES ${crypto_includes}
+        )
+        nexus_crypto_model(${target})
         target_link_options(${target} PRIVATE -Wl,--gc-sections)
         if(NOT kind STREQUAL "irq")
             if(kind STREQUAL "cipher")
@@ -140,30 +153,16 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/crypto/${kind}.c"
                     "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/crypto/${kind}_dma.c"
                     "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/crypto/crypto_dma.c"
-                LIBRARIES Nexus::IO
-                INCLUDES "${crypto_contract}"
-                    "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
-                    "${NEXUS_SOURCE_DIR}/io/private"
-                    "${NEXUS_SOURCE_DIR}/arch/include"
+                LIBRARIES Nexus::IOCipher Nexus::IODMA Nexus::IOHash
+                INCLUDES ${crypto_includes}
             )
+            nexus_crypto_model(${dma_target})
             target_compile_definitions(
                 ${dma_target}
                 PRIVATE
-                    STM32F415xx
-                    NEXUS_STM32_MODEL=1
                     NEXUS_STM32_CRYPTO_DMA=1
                     "NEXUS_STM32_${crypto_kind}_DMA=1"
             )
-            target_compile_options(
-                ${dma_target}
-                PRIVATE "-include${crypto_contract}/model.h"
-            )
-            target_include_directories(
-                ${dma_target}
-                SYSTEM
-                PRIVATE "${NEXUS_SOURCE_DIR}/vendors/st/cmsis_device_f4/Include"
-            )
-            nexus_use_cmsis_core(${dma_target})
             target_link_options(
                 ${dma_target}
                 PRIVATE -Wl,--gc-sections -Wl,--wrap=nx_request_settle

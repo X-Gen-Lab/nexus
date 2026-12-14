@@ -10,7 +10,7 @@ nexus_google_test(nexus_gd32f403_spi_quad_test
         "${gd403_gpio_spl}/Source/gd32f403_spi.c"
         "${gd403_gpio_spl}/Source/gd32f403_gpio.c"
         "${gd403_gpio_spl}/Source/gd32f403_rcu.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOSPI Nexus::Arch
     INCLUDES "${gd403_gpio_package}/../common/spi_quad" "${NEXUS_SOURCE_DIR}/io/private" "${gd403_gpio_package}"
 )
 target_include_directories(

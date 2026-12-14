@@ -139,7 +139,7 @@ class SMBusFactoryTests(unittest.TestCase):
                  "cmake/package/verification/smbus/f407.toml"}
         names.update(path.relative_to(configure.ROOT).as_posix()
                      for path in sources.values())
-        self.assertTrue(names.issubset(package_source_sdk.REQUIRED_FILES))
+        self.assertTrue(names.issubset(package_source_sdk.default_source_files()))
         for path in sources.values():
             self.assertTrue(path.is_file(), path)
         self.assertIn("nx_factory_smbus_binding",

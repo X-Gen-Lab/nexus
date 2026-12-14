@@ -11,6 +11,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY = "dependencies/platform-compatibility.json"
+FACTORY_ABI_EPOCH = 7
 SCHEMA_NAMES = {"assembly_authoring", "assembly_projection", "typed_ir", "board",
                 "soc", "routes", "runtime_assembly", "cpu_facts",
                 "runtime_resolved", "source_sdk_manifest"}

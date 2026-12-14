@@ -7,23 +7,20 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 618d5401e80c6c43cae8702127a221c664daf8cc851a9e71ed272f81e813a5f3\n"
+"X-Nexus-Source-SHA256: 9cdbba871879227ce4ea087ffd70f73c217304a3a130b6bb4b80d7c9ce2fe043\n"
 
-#: ../../../../../../../docs/development/cross-vendor.md:9
-msgid "0.4.0 跨厂商候选与迁移"
-msgstr "0.4.0 cross-vendor candidate and migration"
+msgid "跨厂商装配与验证"
+msgstr "Cross-vendor assembly and verification"
 
-#: ../../../../../../../docs/development/cross-vendor.md:11
-msgid "本页记录跨厂商装配和应用迁移边界。版本号供 CMake 精确匹配，正式发行仍须通过[路线图](roadmap.md)中的全部门禁。五个 HIL 镜像覆盖 NUCLEO-F103RB、启明 V3.1、GD32403Z-EVAL 和梁山派，物理资格为 `not_executed`。GD32F403 修订相关勘误保持 `errata_not_assessed`。"
-msgstr "This page covers cross-vendor assembly and application migration. The version number lets CMake select an exact match. A formal release must also pass all [roadmap](roadmap.md) gates. The five HIL images cover NUCLEO-F103RB, Qiming V3.1, GD32403Z-EVAL and Liangshan Pi. Physical qualification remains `not_executed`. Revision-specific GD32F403 errata remain `errata_not_assessed`."
-
-#: ../../../../docs/development/cross-vendor.md:13
-msgid "重新装配应用"
-msgstr "Rebuild applications"
-
-#: ../../../../../../../docs/development/cross-vendor.md:15
-msgid "从 0.3.0 升级时，固定 SDK 的提交和归档摘要。在新目录使用 `find_package(Nexus 0.4.0 EXACT CONFIG REQUIRED)`，按原有 schema 2 TOML 重新生成并编译全部应用对象。每个工具链和装配使用独立目录。不得混用旧的启动对象、生成头或静态库。参见[消费指南](../guides/use-source-sdk.md)。"
-msgstr "When upgrading from 0.3.0, pin the SDK commit and archive digest. Use `find_package(Nexus 0.4.0 EXACT CONFIG REQUIRED)` in a fresh directory. Regenerate from the original schema 2 TOML and recompile all application objects. Use a separate directory for each toolchain and assembly. Never mix in older startup objects, generated headers or static libraries. See the [consumer guide](../guides/use-source-sdk.md)."
+msgid ""
+"按[源码包指南](../guides/use-source-"
+"sdk.md)为每个工具链和装配创建独立构建目录，重新生成绑定并编译应用。不要混用不同版本的启动对象、生成头或静态库。板卡和勘误限制见[支持范围](../reference/platforms/support.md)。"
+msgstr ""
+"Follow the [source SDK guide](../guides/use-source-sdk.md) to create a "
+"separate build directory for each toolchain and assembly. Regenerate "
+"bindings and compile the application. Never mix startup objects, generated "
+"headers or static libraries from different versions. Check board and errata "
+"restrictions in the [support reference](../reference/platforms/support.md)."
 
 #: ../../../../docs/development/cross-vendor.md:17
 msgid "判断平台是否可运行"
@@ -42,18 +39,14 @@ msgstr ""
 "startup or stop, retain the original plan and storage and use the result to "
 "continue cleanup. Never use suspend and resume to bypass failed release."
 
-#: ../../../../docs/development/cross-vendor.md:21
 msgid ""
-"直接使用 Core 的调用方继续零初始化 `nx_platform_lifecycle_state_t`。将原有 `started` 和 "
-"`suspend_phase` 访问改为用 `nx_platform_lifecycle_ready()` 判断准入，用 `stage` "
-"诊断阶段。保留的资源只表明清理责任。停止前仍须按[借用合同](../explanation/ownership.md)等待结清和观察者退出。"
+"整平台计划和阶段属于 Platform 私有状态。调用方通过生成的 `nexus_bindings.h` "
+"获取入口，用诊断结果定位失败阶段。停止前按[借用合同](../explanation/ownership.md)等待结清和观察者退出。"
 msgstr ""
-"Direct Core callers still zero-initialize `nx_platform_lifecycle_state_t`. "
-"Replace direct reads of `started` and `suspend_phase` with "
-"`nx_platform_lifecycle_ready()` for admission and `stage` for diagnostics. "
-"Retained resources indicate cleanup responsibility only. Before stopping, "
-"wait for settlement and observer exit as required by the [borrowing "
-"contract](../explanation/ownership.md)."
+"Platform privately owns the plan and lifecycle stages. Use the generated "
+"`nexus_bindings.h` entry points and the diagnostics to identify the failing "
+"stage. Before stopping, wait for settlement and observer exit under the "
+"[borrowing contract](../explanation/ownership.md)."
 
 #: ../../../../../../../docs/development/cross-vendor.md:23
 msgid "验证不同板卡上的同一节点"

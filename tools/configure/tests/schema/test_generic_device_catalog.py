@@ -51,14 +51,18 @@ class GenericDeviceCatalogTests(unittest.TestCase):
 
             facts = vendor_device_catalog(json.load(sys.stdin))["chip-alpha"]
             resources = irq_resource_bindings(facts.irq_bindings)
-            resolution_modules = {
-                "tools.configure.resource_graph", "tools.configure.validation",
-                "tools.configure.configure"}
+            # Validation now owns only scalar checks and diagnostics. Reading
+            # IRQ facts needs no resolver, platform IR or backend policy.
+            allowed = {
+                "tools.configure", "tools.configure.validation",
+                "tools.configure.providers", "tools.configure.providers.common",
+                "tools.configure.generation", "tools.configure.generation.calls"}
             print(json.dumps({
                 "resources": {key: {
                     "enum": item.enum, "number": item.number,
                     "handler": item.handler} for key, item in resources.items()},
-                "unexpected_modules": sorted(resolution_modules & sys.modules.keys())
+                "unexpected_modules": sorted(name for name in sys.modules
+                    if name.startswith("tools.configure.") and name not in allowed)
             }))
         """)
         execution = subprocess.run(

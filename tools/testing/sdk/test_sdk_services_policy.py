@@ -75,32 +75,6 @@ class SDKServicesPolicyTests(unittest.TestCase):
                               self.consumers.service_symbols(profile))
                 self.assertIn("No physical", self.consumers.service_scope(profile))
 
-    def test_foc_profiles_copy_the_actual_public_composition(self):
-        profiles = tuple(item for item in consumer_profiles.SERVICE_CONSUMERS
-                         if item.scenario == "foc_control")
-        self.assertEqual({item.arm for item in profiles}, {False, True})
-        prefix = self.prefix()
-        sdk = prefix / "share/nexus/src"
-        relative = Path("cmake/package/verification/foc_control")
-        shutil.copytree(ROOT / relative, sdk / relative)
-        for profile in profiles:
-            with self.subTest(profile=profile.name):
-                output = self.directory / profile.domain
-                output.mkdir()
-                source, _, _ = self.consumers.prepare_service_consumer(
-                    prefix, output, profile, self.command,
-                    expected_revision="a" * 40, fixture=True)
-                self.assertEqual((source / "main.c").read_bytes(),
-                                 (ROOT / relative / "main.c").read_bytes())
-                cmake = (source / "CMakeLists.txt").read_text()
-                for target in ("Nexus::DriveControl", "Nexus::CurrentControl",
-                               "Nexus::ModulationControl"):
-                    self.assertIn(target, cmake)
-                self.assertLessEqual({"nx_drive_step", "nx_current_convert",
-                                      "nx_modulation_phase_plan"},
-                                     self.consumers.service_symbols(profile))
-                self.assertIn("No physical", self.consumers.service_scope(profile))
-
     def test_power_profiles_keep_public_owner_boundary_and_exact_payload(self):
         profiles = tuple(item for item in consumer_profiles.SERVICE_CONSUMERS
                          if item.scenario == "f4_power")
@@ -139,7 +113,7 @@ class SDKServicesPolicyTests(unittest.TestCase):
             names.update(part + "-" + mode + ".toml" for mode in
                          ("adopt-retained", "provision-empty"))
         for name in names:
-            self.assertIn((relative / name).as_posix(), package.REQUIRED_FILES)
+            self.assertIn((relative / name).as_posix(), package.default_source_files())
             self.assertTrue(package.selected((relative / name).as_posix()))
         self.assertFalse(package.selected((relative / "unreviewed.c").as_posix()))
 
@@ -174,14 +148,14 @@ class SDKServicesPolicyTests(unittest.TestCase):
         specification.loader.exec_module(source_sdk)
         for name in ("CMakeLists.txt", "combined.toml", "board/board.json"):
             relative = "tests/integration/assemblies/stm32f4_graphics_sdram/" + name
-            self.assertIn(relative, source_sdk.REQUIRED_FILES)
+            self.assertIn(relative, source_sdk.default_source_files())
             self.assertTrue(source_sdk.selected(relative))
         self.assertFalse(source_sdk.selected(
             "tests/integration/assemblies/stm32f4_graphics_sdram/consumer.c"))
         for name in ("sustained_consumer.c", "sustained_sequence.c",
                      "sustained_sequence.h"):
             relative = "tests/integration/assemblies/stm32f4_graphics/" + name
-            self.assertIn(relative, source_sdk.REQUIRED_FILES)
+            self.assertIn(relative, source_sdk.default_source_files())
             self.assertTrue(source_sdk.selected(relative))
         self.assertEqual((source / "board/board.json").read_bytes(),
                          (ROOT / "tests/integration/assemblies/stm32f4_graphics_sdram/board/board.json").read_bytes())
@@ -208,7 +182,7 @@ class SDKServicesPolicyTests(unittest.TestCase):
         for relative in ("io/include/nexus/io/i2c_long.h",
                          "io/src/mechanisms/i2c_long.c"):
             with self.subTest(path=relative):
-                self.assertNotIn(relative, source_sdk.REQUIRED_FILES)
+                self.assertNotIn(relative, source_sdk.default_source_files())
 
     def test_sdk_required_payload_retains_current_io_and_f4_compile_closure(self):
         specification = importlib.util.spec_from_file_location(
@@ -223,7 +197,7 @@ class SDKServicesPolicyTests(unittest.TestCase):
             "drivers/graphics/stm32f4_graphics_memory.h", "private/stm32f4_irq_wake.h",
             "drivers/uart/instance.h", "drivers/uart/stm32f4_uart_format.h",
             "drivers/uart/stm32f4_uart_wire_config.h")}
-        self.assertLessEqual(generic | private, set(source_sdk.REQUIRED_FILES))
+        self.assertLessEqual(generic | private, set(source_sdk.default_source_files()))
         package = source_sdk.source_packages.load(ROOT / "soc/stm32/stm32f4/package.json")
         self.assertTrue(all(package.exports(ROOT / name) for name in private))
         for name in sorted(generic | private):
@@ -409,7 +383,7 @@ class SDKServicesPolicyTests(unittest.TestCase):
             "f479ni-qspi-quad-board/board.json")}
         package = source_sdk.source_packages.load(ROOT / "soc/stm32/stm32f4/package.json")
         self.assertTrue(all(package.exports(ROOT / name) for name in owned))
-        self.assertLessEqual(owned | reference, set(source_sdk.REQUIRED_FILES))
+        self.assertLessEqual(owned | reference, set(source_sdk.default_source_files()))
         for name in sorted(owned | reference):
             with self.subTest(path=name):
                 self.assertTrue(source_sdk.selected(name))
@@ -453,7 +427,7 @@ class SDKServicesPolicyTests(unittest.TestCase):
         for name in ("CMakeLists.txt", "frame_session.c", "controller_main.c",
                      "ve-frames-raw.toml", "ve_board/board.json"):
             member = (relative / name).as_posix()
-            self.assertIn(member, source_sdk.REQUIRED_FILES)
+            self.assertIn(member, source_sdk.default_source_files())
             self.assertTrue(source_sdk.selected(member))
 
     def test_family_sources_prepare_exact_public_crc_and_board_bytes(self):

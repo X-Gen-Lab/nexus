@@ -13,7 +13,7 @@ foreach(i2c_suite IN ITEMS gd32f403_i2c_test gd32f403_smbus_test)
             "${gd403_i2c_spl}/Source/gd32f403_i2c.c"
             "${gd403_i2c_spl}/Source/gd32f403_gpio.c"
             "${gd403_i2c_spl}/Source/gd32f403_rcu.c"
-        LIBRARIES Nexus::IO Nexus::Arch
+        LIBRARIES Nexus::CoreTime Nexus::IOI2C Nexus::Arch
         INCLUDES "${gd403_i2c_soc}" "${gd403_i2c_soc}/../common/i2c" "${NEXUS_SOURCE_DIR}/io/private"
     )
     nexus_use_cmsis_core(${i2c_suite})

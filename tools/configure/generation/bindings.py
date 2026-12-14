@@ -158,7 +158,7 @@ def emit(result, *, constructions=None):
               ' * \\brief           Fixed typed aliases selected by one assembly.',
               ' * \\author          Nexus Team', ' */',
               '#ifndef NEXUS_BINDINGS_H', '#define NEXUS_BINDINGS_H',
-              '#include "nexus/core/platform_lifecycle.h"']
+              '#include "nexus/platform/lifecycle.h"']
     if uart_formats.probed(result):
         header.insert(-1, '#include "nexus_config.h"')
     for kind in sorted({controller_class(item) for item in selections}):
@@ -393,27 +393,12 @@ def emit(result, *, constructions=None):
                '    .resources_resume = nx_platform_resources_resume', '};',
                r'/** \brief Observe the same serialized coordinator as startup. */',
                'bool nx_platform_ready(void) {',
-               '    return nx_platform_lifecycle_ready(&s_nx_platform_lifecycle);', '}',
-               r'/** \brief Start the static platform through its C coordinator. */',
-               'nx_platform_start_result_t nx_platform_start(void) {',
-               '    return nx_platform_lifecycle_start_local(',
-               '        &s_nx_platform_plan, &s_nx_platform_lifecycle, NULL, &s_nx_platform_identity);', '}',
-               r'/** \brief Add call-scoped metadata to the same C startup path. */',
-               'nx_platform_start_result_t nx_platform_start_diagnosed(nx_platform_diagnostic_t* diagnostic) {',
-               '    return nx_platform_lifecycle_start_local(',
-               '        &s_nx_platform_plan, &s_nx_platform_lifecycle, diagnostic, &s_nx_platform_identity);',
-               '}',
-               r'/** \brief Stop and retry only the remaining C owner receipts. */',
-               'nx_result_t nx_platform_stop(void) {',
-               '    return nx_platform_lifecycle_stop_local(',
-               '        &s_nx_platform_plan, &s_nx_platform_lifecycle, NULL, &s_nx_platform_identity);', '}',
-               r'/** \brief Add call-scoped metadata to the same C stop path. */',
-               'nx_result_t nx_platform_stop_diagnosed(nx_platform_diagnostic_t* diagnostic) {',
-               '    return nx_platform_lifecycle_stop_local(',
-               '        &s_nx_platform_plan, &s_nx_platform_lifecycle, diagnostic, &s_nx_platform_identity);',
-               '}']
-    for name, result_type in (("suspend", "nx_result_t"),
-                              ("resume", "nx_platform_start_result_t")):
+               '    return nx_platform_lifecycle_ready(&s_nx_platform_lifecycle);', '}']
+    for name, result_type, operation, mode in (
+            ("start", "nx_platform_start_result_t", "enter", "false"),
+            ("stop", "nx_result_t", "leave", "NX_PLATFORM_STOPPING"),
+            ("suspend", "nx_result_t", "leave", "NX_PLATFORM_SUSPENDING"),
+            ("resume", "nx_platform_start_result_t", "enter", "true")):
         for diagnosed in (False, True):
             suffix = "_diagnosed" if diagnosed else ""
             arguments = ("nx_platform_diagnostic_t* diagnostic"
@@ -421,8 +406,8 @@ def emit(result, *, constructions=None):
             diagnostic = "diagnostic" if diagnosed else "NULL"
             source += [r'/** \brief Fixed connection to the phased C owner. */',
                        f'{result_type} nx_platform_{name}{suffix}({arguments}) {{',
-                       f'    return nx_platform_lifecycle_{name}_local(',
+                       f'    return nx_platform_{operation}_local(',
                        '        &s_nx_platform_plan, &s_nx_platform_lifecycle, ' +
-                       diagnostic + ', &s_nx_platform_identity);', '}']
+                       f'{diagnostic}, &s_nx_platform_identity, {mode});', '}']
     header += ['#ifdef __cplusplus', '}', '#endif', '#endif', '']
     return '\n'.join(header), '\n'.join(source) + '\n'

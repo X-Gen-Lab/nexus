@@ -8,7 +8,7 @@ function(f1_timer_sequence_test target part)
             "${f1_dir}/drivers/gpio/gpio.c"
             "${f1_dir}/drivers/timer_sequence/sequence.c"
         INCLUDES "${f1_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-        LIBRARIES Nexus::Arch Nexus::Core Nexus::IOGPIO Nexus::IOTimerSequence
+        LIBRARIES Nexus::Arch Nexus::CoreRequest Nexus::CoreTime Nexus::IOGPIO Nexus::IOTimerSequence
     )
     nexus_use_cmsis_core(${target})
     target_include_directories(

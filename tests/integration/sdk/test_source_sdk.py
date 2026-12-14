@@ -202,7 +202,7 @@ class SourceSDKSelectionTests(unittest.TestCase):
         """An otherwise identical outer map cannot omit a mandatory member."""
         import hashlib
 
-        self.assertIn(required[0], source_sdk.REQUIRED_FILES)
+        self.assertIn(required[0], source_sdk.default_source_files())
         with tempfile.TemporaryDirectory(prefix="SDK required plan ") as value:
             root = Path(value) / "prefix/share/nexus/src"
             root.mkdir(parents=True)
@@ -211,7 +211,7 @@ class SourceSDKSelectionTests(unittest.TestCase):
             files = {}
             contents = {}
             # Explicit names keep new omissions executable against the old
-            # production list; deriving the fixture only from REQUIRED_FILES
+            # production list; deriving the fixture only from the inventory
             # would otherwise never create a newly missing source.
             for name in sorted(set(source_sdk.required_files(ROOT)) | set(required)):
                 target = root / name
@@ -261,20 +261,38 @@ class SourceSDKSelectionTests(unittest.TestCase):
 
 
     def test_reviewed_kernel_overlays_are_required_relocatable_sdk_payload(self):
-        required = {"os/reviewed_patch.py",
-                    "os/freertos/patches/m7-integer-port.c.patch",
-                    "os/freertos/patches/m7-integer-portmacro.h.patch",
-                    "os/threadx/patches/linux-lowlevel.patch",
-                    "os/threadx/patches/linux-scheduler.patch"}
+        required = {"os/freertos/patches/m7-integer-port.c.patch",
+                    "os/freertos/patches/m7-integer-portmacro.h.patch"}
         required.update("os/freertos/mpu/patches/" + name + ".patch"
                         for name in (
                             "arm_cm3_mpu-port", "arm_cm4_mpu-port", "v8-port",
                             "v8-baseline-assembly", "v8-mainline-assembly",
                             "v7-veneers", "v8-baseline-veneers",
                             "v8-mainline-veneers"))
-        self.assertFalse(required - set(source_sdk.REQUIRED_FILES),
-                         sorted(required - set(source_sdk.REQUIRED_FILES)))
-        self.assertTrue(all(source_sdk.selected(name) for name in required))
+        threadx = {"os/threadx/patches/linux-lowlevel.patch",
+                   "os/threadx/patches/linux-scheduler.patch"}
+        for backend, selected, omitted in (
+                ("freertos", required, threadx),
+                ("threadx", threadx, required),
+                ("baremetal", set(), required | threadx)):
+            with self.subTest(backend=backend):
+                profile = source_sdk.source_profile(backend=backend)
+                files = set(source_sdk.required_files(ROOT, profile))
+                if selected:
+                    self.assertIn("os/reviewed_patch.py", files)
+                self.assertFalse(selected - files)
+                self.assertFalse(omitted & files)
+                self.assertFalse(any(source_sdk.selected(name, profile=profile)
+                                     for name in omitted))
+
+    def test_native_os_and_hosted_adapters_are_not_standalone_mcu_inputs(self):
+        self.assertFalse(source_sdk.selected("platform/hosted/src/hosted.c"))
+        for host_support in (True, False):
+            profile = source_sdk.source_profile(host_support=host_support)
+            self.assertEqual(source_sdk.selected("os/native/native.c", profile=profile),
+                             host_support)
+            self.assertFalse(source_sdk.selected("os/freertos/test_m7_integer_overlay.py",
+                                                 profile=profile))
 
 
     def test_required_configuration_payload_follows_the_generator_closure(self):
@@ -285,12 +303,14 @@ class SourceSDKSelectionTests(unittest.TestCase):
         updated = importlib.util.module_from_spec(specification)
         with mock_patch.object(dependencies, "COMMON",
                                (*dependencies.COMMON, "new_shared_contract")):
-            specification.loader.exec_module(updated)
+            with mock_patch.object(Path, "glob", side_effect=AssertionError(
+                    "Import must not select boards before receiving an SDK profile")):
+                specification.loader.exec_module(updated)
             self.assertIn("tools/configure/new_shared_contract.py",
-                          updated.REQUIRED_FILES)
+                          updated.default_source_files())
         for mode in ("platform", "runtime"):
             self.assertLessEqual(set(dependencies.source_names(mode, None, sdk=True)),
-                                 set(source_sdk.REQUIRED_FILES))
+                                 set(source_sdk.default_source_files()))
 
     def test_component_construction_helpers_are_required_sdk_payload(self):
         required = {"cmake/platform/Components.cmake",
@@ -387,7 +407,7 @@ class SourceSDKSelectionTests(unittest.TestCase):
                     "cmake/presets/" + name + ".json"))
 
     def test_required_public_verification_sources_survive_snapshot_selection(self):
-        omitted = sorted(name for name in source_sdk.REQUIRED_FILES
+        omitted = sorted(name for name in source_sdk.default_source_files()
                          if name.startswith("cmake/package/verification/io_evolution/")
                          and not source_sdk.selected(name))
         self.assertEqual(omitted, [],
@@ -396,6 +416,25 @@ class SourceSDKSelectionTests(unittest.TestCase):
 
 
 
+
+    def test_board_facts_and_examples_follow_selected_packages_and_kernel(self):
+        f1 = "boards/stm32f103rb_nucleo/"
+        f4 = "tools/configure/assemblies/"
+        selected = source_sdk.resolve_selection(ROOT, packages=["stm32f1"])
+        allowed = (f1 + "board.json", f1 + "assemblies/minimal.toml")
+        self.assertTrue(set(allowed) <= dict(selected.inputs).keys())
+        for path in ("boards/gd32f403z_eval/board.json",
+                     "boards/stm32f407zg_qiming_v41/assemblies/eeprom.toml",
+                     f4 + "qiming-baremetal-empty.toml", f4 + "catalogue.json",
+                     f4 + "f407-audio-reference/ve/board.json"):
+            with self.subTest(path=path):
+                with self.assertRaisesRegex(source_sdk.SDKError, "Unselected source payload"):
+                    source_sdk.check_selected_source_scope(selected, (path,), (path,))
+        for backend in ("baremetal", "freertos", "threadx"):
+            profile = source_sdk.source_profile(backend=backend, packages=["stm32f4"])
+            self.assertTrue(source_sdk.selected(f4 + "sky-baremetal.toml", profile=profile))
+            self.assertEqual(source_sdk.selected(f4 + "sky-freertos.toml", profile=profile),
+                             backend == "freertos")
 
     def test_selected_f407_audio_public_closure_is_required(self):
         required = {
@@ -460,7 +499,7 @@ class SourceSDKSelectionTests(unittest.TestCase):
 
     def test_selected_contract_helper_is_an_explicit_sdk_requirement(self):
         self.assertIn("tools/configure/selected_contracts.py",
-                      source_sdk.REQUIRED_FILES)
+                      source_sdk.default_source_files())
 
     def test_consumer_plan_is_required_even_after_a_rehashed_omission(self):
         required = (
@@ -506,12 +545,12 @@ class SourceSDKSelectionTests(unittest.TestCase):
                     "tools/dev/change_paths.py", "tools/dev/cache.py",
                     "tools/dev/dependencies.py", "tools/dev/provenance.py",
                     "tools/evidence/common.py", "tools/evidence/identity.py"}
-        self.assertTrue(required.issubset(set(source_sdk.REQUIRED_FILES)))
+        self.assertTrue(required.issubset(set(source_sdk.default_source_files())))
 
     def test_metadata_and_memory_generation_are_required_sdk_payload(self):
         required = {"dependencies/platform-compatibility.json",
                     "tools/configure/metadata.py", "tools/configure/memory.py"}
-        self.assertTrue(required.issubset(set(source_sdk.REQUIRED_FILES)))
+        self.assertTrue(required.issubset(set(source_sdk.default_source_files())))
 
     def test_test_framework_payload_is_not_a_firmware_sdk_dependency(self):
         for name in ("ext/googletest/googletest/src/gtest-all.cc",
@@ -620,7 +659,7 @@ class SourceSDKThreadXSelectionTests(unittest.TestCase):
 
     def test_approved_origin_declaration_is_required_and_packaged(self):
         self.assertTrue(source_sdk.selected(".gitmodules"))
-        self.assertIn(".gitmodules", source_sdk.REQUIRED_FILES)
+        self.assertIn(".gitmodules", source_sdk.default_source_files())
 
     def test_all_reviewed_threadx_sources_headers_license_and_owned_composition_are_required(self):
         lock = json.loads((ROOT / "dependencies/threadx.lock.json").read_text())
@@ -947,6 +986,19 @@ class SourceSDKDevelopmentSnapshotTests(unittest.TestCase):
 class SourceSDKPortableConsumerTests(unittest.TestCase):
     """Use real packaged toolchains and consumers, never a synthetic SDK."""
 
+    def test_platform_public_search_path_does_not_expose_implementation(self):
+        platform = ROOT / "platform"
+        for option, path, private in (
+                ("-I", "include", False),
+                ("-I", "clock_domain/include", False),
+                ("-I", ".", True),
+                ("-I", "private", True),
+                ("-I", "include/nexus", True),
+                ("-include", "private/platform_plan.h", True)):
+            with self.subTest(option=option, path=path):
+                entry = {"arguments": ["cc", option, str(platform / path)]}
+                self.assertEqual(consumer_gate.private_compile_inputs(entry, ROOT), private)
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory(prefix="SDK portable ")
         self.addCleanup(directory.cleanup)
@@ -988,6 +1040,9 @@ class SourceSDKPortableConsumerTests(unittest.TestCase):
     def test_f1_only_baremetal_and_host_support_runs_native_gpio_uart(self):
         prefix, sdk, identity = self.export(("stm32f1",))
         self.assertFalse((sdk / "soc/stm32/stm32f4").exists())
+        self.assertTrue((sdk / "boards/stm32f103rb_nucleo/board.json").is_file())
+        self.assertFalse((sdk / "boards/stm32f407_qiming_v31").exists())
+        self.assertFalse((sdk / "tools/configure/assemblies").exists())
         source, build, command = consumer_gate.prepare_consumer(
             prefix, self.directory, "native starter", SourceSDKTests.run_ok,
             chip="native", expected_revision=identity["source_revision"], fixture=True)
@@ -1192,9 +1247,6 @@ class SourceSDKTests(unittest.TestCase):
                 "--output", str(directory / "platform-generated"), "--test-support"],
             "runtime": [sys.executable, "-B", str(self.sdk / "tools/configure/runtime.py"),
                 "--assembly", str(runtime), "--output", str(directory / "runtime-generated")],
-            "cpu": [sys.executable, "-B", str(self.sdk / "tools/configure/cpu.py"),
-                "--facts", str(directory / "cpu.json"), "--backend", "baremetal",
-                "--output", str(directory / "cpu-generated")],
         }
 
     @_isolated_sdk_prefix
@@ -1216,10 +1268,32 @@ assert not sys.dont_write_bytecode
         self.assertEqual(self.verify().returncode, 0)
 
     @_isolated_sdk_prefix
+    def test_runtime_rejects_a_kernel_absent_from_the_verified_sdk(self):
+        command = self.standalone_resolver_commands()["runtime"]
+        assembly = Path(command[command.index("--assembly") + 1])
+        output = Path(command[command.index("--output") + 1])
+        from tools.configure.tests.resources.peripherals.test_cpu_profiles import facts, irq
+        assembly.with_name("cpu.json").write_text(json.dumps({
+            "schema_version": 1, "cpu": facts("cortex-m4"), "irq": irq("cortex-m4"),
+            "clock_hz": 168000000}))
+        policy = assembly.read_text()
+        assembly.write_text(policy.replace("baremetal", "threadx"))
+        self.run_ok(command)
+        self.assertTrue(output.is_dir())
+        assembly.write_text(policy.replace("baremetal", "freertos"))
+        rejected = self.run_process(command)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn("Source SDK", rejected.stderr)
+        self.assertFalse(output.exists())
+
+    @_isolated_sdk_prefix
     def test_standalone_resolvers_reject_source_byte_tamper(self):
         commands = self.standalone_resolver_commands()
-        for command in commands.values():
+        outputs = {name: Path(args[args.index("--output") + 1])
+                   for name, args in commands.items()}
+        for name, command in commands.items():
             self.run_ok(command)
+            self.assertTrue(outputs[name].is_dir(), command)
         target = self.sdk / "io/src/api/gpio.c"
         original = target.read_bytes()
         try:
@@ -1230,7 +1304,7 @@ assert not sys.dont_write_bytecode
                     self.assertNotEqual(rejected.returncode, 0)
                     self.assertIn("Source SDK file identity changed: io/src/api/gpio.c",
                                   rejected.stderr)
-                    self.assertFalse(Path(command[-1]).exists())
+                    self.assertFalse(outputs[name].exists())
         finally:
             target.write_bytes(original)
 
@@ -1732,8 +1806,6 @@ assert not sys.dont_write_bytecode
             'drivers/ip/bxcan/can_controller.h',
             'io/include/nexus/io/advanced_pwm.h',
             'soc/stm32/stm32f4/drivers/ip/advanced_timer/timer_advanced_controller.h',
-            'os/freertos/timebase_lowpower.c',
-            'os/freertos/private/ports/timebase_lowpower.h',
             'soc/stm32/stm32f4/system/timebase_lowpower.c',
             'tools/configure/usb_device.py',
             'tools/configure/ethernet.py',
@@ -2062,14 +2134,13 @@ assert not sys.dont_write_bytecode
         scan = os.scandir
         for mode in ("rewrite", "addition"):
             with self.subTest(mode=mode):
-                passes = 0
                 injected = False
 
                 def inspect(directory):
-                    nonlocal passes, injected
-                    if directory == self.sdk:
-                        passes += 1
-                    elif passes == 2 and not injected:
+                    nonlocal injected
+                    # Board selection may enumerate the root between the two
+                    # inventories. Only inject inside the closing inventory.
+                    if inventory.call_count == 2 and directory != self.sdk and not injected:
                         # The root has been visited. Change it while an actual
                         # descendant is being enumerated on the closing walk.
                         injected = True
@@ -2080,9 +2151,12 @@ assert not sys.dont_write_bytecode
                     return scan(directory)
 
                 try:
-                    with mock_patch.object(os, "scandir", new=inspect):
+                    with mock_patch.object(source_sdk, "_inventory",
+                                           wraps=source_sdk._inventory) as inventory, \
+                            mock_patch.object(os, "scandir", new=inspect):
                         with self.assertRaisesRegex(ValueError, "changed during"):
                             source_sdk.verify(self.sdk)
+                    self.assertEqual(inventory.call_count, 2)
                     self.assertTrue(injected)
                 finally:
                     source.write_bytes(original)

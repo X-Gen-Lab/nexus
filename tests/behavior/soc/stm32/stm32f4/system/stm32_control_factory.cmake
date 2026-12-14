@@ -35,7 +35,7 @@ foreach(control_kind adc pwm exti)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_lifecycle.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_coordinator.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/system_lifecycle.c"
-        LIBRARIES Nexus::IO
+        LIBRARIES Nexus::CoreTime Nexus::IOEXTI Nexus::IOTimer
         INCLUDES "${control_bundle}"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
@@ -70,7 +70,7 @@ nexus_google_test(nexus_stm32_encoder_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/timer/stm32_encoder_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/timer/encoder.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOEncoder Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
 )

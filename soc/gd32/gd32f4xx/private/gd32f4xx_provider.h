@@ -10,8 +10,8 @@
 #include "gd32f4xx_gpio.h"
 #include "gd32f4xx_rcu.h"
 #include "gd32f4xx_usart.h"
-#include "nexus/core/platform_lifecycle.h"
 #include "nexus/io/gpio.h"
+#include "nexus/platform/lifecycle.h"
 
 #ifdef __cplusplus
 extern "C" {

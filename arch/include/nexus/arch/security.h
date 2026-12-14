@@ -23,15 +23,6 @@ typedef struct {
     uint32_t rlar;
 } nx_arch_sau_words_t;
 /**
- * \brief           Query this image's compiled security state.
- *
- * \return          Single-domain, Secure or NonSecure reviewed image state.
- *
- * \note            Bounded read-only Task/IRQ query, no hardware access. This
- *                  does not grant access to another world's memory or devices.
- */
-nx_arch_security_state_t nx_arch_security_state(void);
-/**
  * \brief           Encode an explicit SAU region without hardware access.
  *
  * \param[in]       region: Base aligned to 32 bytes; inclusive limit ending

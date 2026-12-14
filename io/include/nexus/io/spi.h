@@ -249,10 +249,13 @@ nx_result_t nx_spi_port_cancel(const nx_spi_port_t* port,
  * \param[in]       port: Live provider; call while stopping and throughout
  *                  drain.
  *
+ * \return          SUCCESS after one dispatch, INVALID for a malformed port,
+ *                  UNSUPPORTED for a missing method. Dispatch alone proves
+ *                  neither progress nor settlement.
  * \note            Bounded no-wait service. Final publication follows DMA/IRQ
  *                  detach and peripheral-idle proof; failed drain quarantines.
  */
-void nx_spi_port_service(const nx_spi_port_t* port);
+nx_result_t nx_spi_port_service(const nx_spi_port_t* port);
 /**
  * \brief           Close admission and retain active sources until full drain.
  *

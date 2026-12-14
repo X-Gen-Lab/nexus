@@ -67,28 +67,30 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(configure._SnapshotReader({})(path), {"values": [3]})
 
     def test_frozen_decisions_reach_the_ir_without_reselecting(self):
-        with patch.object(configure, "_freeze_assembly",
-                          wraps=configure._freeze_assembly) as freeze:
+        admit = configure.pipeline.admit_target
+        components = configure.pipeline.admit_components
+        with patch.object(configure.pipeline, "admit_target", wraps=admit) as target, \
+                patch.object(configure.pipeline, "admit_components", wraps=components) as selected:
             result = configure.resolve_ir(GPIO)
-        freeze.assert_called_once()
-        plan, = freeze.call_args.args
-        # Integration attaches provider bindings to new controller records,
-        # retaining the selected IDs and options from the frozen graph.
-        self.assertEqual(len(result.controllers), len(plan.graph.controllers))
-        for actual, declared in zip(result.controllers, plan.graph.controllers):
+        target.assert_called_once()
+        selected.assert_called_once()
+        _, intent, _, execution, memory, graph = target.call_args.args
+        self.assertIs(selected.call_args.args[-1], graph)
+        # Integration attaches bindings while retaining the validated graph.
+        for actual, declared in zip(result.controllers, graph.controllers, strict=True):
             self.assertEqual(actual.id, declared.id)
             self.assertIs(actual.options, declared.options)
             self.assertIsNotNone(actual.integration)
-        self.assertIs(result.resource_plan, plan.graph.resources)
-        self.assertIs(result.cpu_profile, plan.execution.cpu)
-        self.assertIs(result.memory_budget, plan.memory.budget)
-        self.assertEqual(result.components, plan.components)
+        self.assertIs(result.resource_plan, graph.resources)
+        self.assertIs(result.cpu_profile, execution.cpu)
+        self.assertIs(result.memory_budget, memory.budget)
+        self.assertEqual(result.components, tuple(selected.call_args.args[0]))
         with self.assertRaises(FrozenInstanceError):
-            plan.graph = None
+            graph.controllers = ()
         with self.assertRaises(TypeError):
-            plan.inputs[0]["sha256"] = "invalid"
+            result.inputs[0]["sha256"] = "invalid"
         with self.assertRaises(TypeError):
-            plan.intent.assembly.memory_budgets["main_stack_bytes"] = 0
+            intent.assembly.memory_budgets["main_stack_bytes"] = 0
 
     def test_unselected_sdram_code_is_not_imported_by_gpio(self):
         script = (

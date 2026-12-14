@@ -72,14 +72,5 @@ if(
     )
 endif()
 set_property(GLOBAL PROPERTY NEXUS_PACKAGE_SOURCE "${_nexus_sdk_source}")
-if(Nexus_FIND_COMPONENTS)
-    if(NOT Nexus_FIND_COMPONENTS STREQUAL "Runtime")
-        message(
-            FATAL_ERROR
-            "The only optional Nexus package component is Runtime"
-        )
-    endif()
-    set(Nexus_Runtime_FOUND TRUE)
-endif()
 include("${_nexus_sdk_source}/cmake/Nexus.cmake")
-set(Nexus_FOUND TRUE)
+_nexus_find_components("${_nexus_sdk_output}")

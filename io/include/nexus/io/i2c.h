@@ -270,11 +270,14 @@ nx_result_t nx_i2c_port_cancel(const nx_i2c_port_t* port,
 /**
  * \brief           Advance deadline and STOP/DMA drain in bounded task context
  * \param[in]       port: Live single executor, serviced throughout stop
+ * \return          SUCCESS after one dispatch, INVALID for a malformed port,
+ *                  UNSUPPORTED for a missing method. Dispatch alone proves
+ *                  neither progress nor settlement.
  * \note            Final publication follows source detach and local wire idle.
  *                  Drain failure quarantines all storage. This invokes no
  *                  payload completion callback and never automatically replays.
  */
-void nx_i2c_port_service(const nx_i2c_port_t* port);
+nx_result_t nx_i2c_port_service(const nx_i2c_port_t* port);
 /**
  * \brief           Close admission and stop only after every borrower drains
  * \param[in]       port: Controller with external producers quiesced
