@@ -101,6 +101,7 @@ target_link_libraries(contract_stm32_system_model PRIVATE Nexus::CoreFault)
 target_link_libraries(
     contract_stm32_io_model
     PRIVATE
+        Nexus::CoreTime
         Nexus::IOADC
         Nexus::IOEXTI
         Nexus::IOFlash
@@ -109,11 +110,12 @@ target_link_libraries(
         Nexus::IOTimer
         Nexus::IOSPI
         Nexus::IOUART
+        Nexus::IOWake
         Nexus::IOWatchdog
 )
 target_link_libraries(
     contract_stm32_constructor_model
-    PRIVATE Nexus::CoreTime Nexus::IOI2C Nexus::IOTimer
+    PRIVATE Nexus::CoreTime Nexus::IOI2C Nexus::IOTimer Nexus::IOWake
 )
 target_compile_options(
     contract_stm32_system_model

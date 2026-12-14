@@ -42,6 +42,7 @@ try:
     from tools.configure.metadata import parse_json, snapshot
     from tools.configure import dependencies as configuration_dependencies
     from tools.configure import packages as source_packages
+    from tools.configure.validation import board_reference
 except ImportError as error:
     # Missing verifier modules are an incomplete SDK, including after an
     # attacker rehashes the payload map. Never accept a reduced checker graph.
@@ -348,12 +349,16 @@ def _reference_inputs(root, parts, backend):
             spec = tomllib.loads(raw.decode("utf-8"))
             if spec["backend"] not in {"baremetal", backend}:
                 continue
-            if "board" in spec:
-                board = "boards/" + spec["board"] + "/board.json"
-            elif local and spec["board_package"] == "..":
-                board = owner
-            else:
-                board = (relative.parent / safe_relative(spec["board_package"]) / "board.json").as_posix()
+            try:
+                board_id, package = board_reference(spec)
+                if board_id is not None:
+                    board = f"boards/{board_id}/board.json"
+                elif local and package == "..":
+                    board = owner
+                else:
+                    board = (relative.parent / safe_relative(package) / "board.json").as_posix()
+            except ValueError as error:
+                raise SDKError(f"Invalid SDK Board reference in {name}: {error}") from error
             if board in references and (not local or board == owner):
                 references[name] = receipt
     return references

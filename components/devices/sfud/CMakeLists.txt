@@ -31,7 +31,11 @@ function(nexus_add_sfud)
     target_link_libraries(
         nexus_sfud
         PUBLIC Nexus::IOSPI Nexus::IOFlash
-        PRIVATE nexus_sfud_upstream nexus_build_options nexus_owned_warnings
+        PRIVATE
+            nexus_sfud_upstream
+            Nexus::CoreTime
+            nexus_build_options
+            nexus_owned_warnings
     )
     add_library(Nexus::SFUD ALIAS nexus_sfud)
 endfunction()

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 67330bb53a69a43c01b5b6fef18c1abd31137b2153440ea3c989a5b06053e5a1\n"
+"X-Nexus-Source-SHA256: ec29dbe46cbc1aa1b55128b49415acbd120d354e058d9b8963a5a56161e262df\n"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:10
 msgid "Modbus RTU and TCP composition"
@@ -19,6 +19,45 @@ msgid ""
 "protocol register policy and executor. The reusable RTU mechanism does not "
 "own a product register map or a hidden worker."
 msgstr "应用选择已结清的字节传输、存储、地址、协议寄存器策略及执行器。可复用 RTU 机制不拥有产品寄存器映射，也不创建隐式工作线程。"
+
+#: docs/reference/api/components/protocols/modbus.md:16
+msgid ""
+"`Nexus::ModbusRTU` requires zero-initialized storage on first use. Keep one "
+"monotonic microsecond clock available through stop. The port reports an "
+"unavailable clock as `UINT64_MAX`. If a byte or receive error has an invalid"
+" timestamp, discard the partial frame and restart the silence interval at "
+"the next valid event."
+msgstr ""
+"首次使用 `Nexus::ModbusRTU` 时必须将存储零初始化。保持同一单调微秒时钟可用，直至停止完成。时钟不可用时，端口返回 "
+"`UINT64_MAX`。若字节或接收错误事件的时间戳无效，丢弃残帧，从下一个有效事件重新计算静默间隔。"
+
+#: docs/reference/api/components/protocols/modbus.md:22
+msgid ""
+"A write and its drain share a finite absolute deadline. The port must "
+"enforce expiry even at equality. A successful `drain` must observe the final"
+" stop bit. A successful `abort_and_settle` must confirm the transmitter is "
+"quiet. Both operations must withdraw all IRQ, DMA and callback references to"
+" the TX buffer before reporting success."
+msgstr ""
+"写入和排空共用一个有限绝对期限，端口在恰好达到期限时也必须按过期处理。`drain` "
+"成功前必须观察到最后一个停止位。`abort_and_settle` 成功前必须确认发送器已静默。两项操作在报告成功前都必须解除 IRQ、DMA "
+"和回调对 TX 缓冲区的全部引用。"
+
+#: docs/reference/api/components/protocols/modbus.md:22
+msgid ""
+"After a write or drain failure, the owner needs a fresh finite budget for "
+"`abort_and_settle`. If the budget cannot be represented or the abort fails, "
+"keep DE asserted and the TX bytes intact. Keep the instance and port alive. "
+"Retry `nx_modbus_rtu_recover` or `nx_modbus_rtu_stop` to complete pending "
+"cleanup. Read `primary` for the original TX result and `cleanup` for the "
+"latest cleanup result. Never clear or reinitialize a live faulted instance. "
+"If the first initialization failed, correct the cause and retry "
+"initialization."
+msgstr ""
+"写入或排空失败后，所有者需要用新的有限预算执行 `abort_and_settle`。若无法表示该预算或撤回失败，保持 DE 有效、TX "
+"字节不变。保持实例和端口有效。重试 `nx_modbus_rtu_recover` 或 `nx_modbus_rtu_stop` 完成剩余清理。用 "
+"`primary` 查看原始 TX 结果，用 `cleanup` "
+"查看最近一次清理结果。已初始化的实例进入故障态后，禁止清零或重新初始化。若首次初始化失败，修正原因后可重试初始化。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:16
 msgid ""
@@ -123,18 +162,16 @@ msgstr "CRC16；非零长度配合无效 NULL 输入时返回零"
 msgid "Initialize an unused or fully quiesced protocol instance."
 msgstr "初始化尚未使用或完全静止的协议实例。"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:35
+#: docs/reference/api/components/protocols/modbus.md:49
 msgid ""
-"Task-only; configuration is copied, contexts stay live. First "
-"direction(false) failure is reported; no worker or UART is created. "
-"Reinitializing a faulted TX borrow is prohibited; stop/recover it first."
-msgstr ""
-"仅限任务上下文；配置被复制，各 context 保持有效。报告首次 direction(false) 失败；不创建工作线程或 "
-"UART。禁止重新初始化仍持有故障 TX 借用的实例，必须先 stop/recover。"
+"Serialize all calls in one task. Keep port contexts and one ready clock "
+"domain live through stop. A faulted live instance rejects initialization "
+"until recover or stop."
+msgstr "在同一任务中串行执行所有调用。保持端口上下文和同一就绪时钟域有效，直至停止完成。已初始化的故障实例在成功恢复或停止前拒绝重新初始化。"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:35
-msgid "[out] Caller-owned storage, no existing transport borrow"
-msgstr "[out] 调用者拥有的存储，不存在先前的传输借用"
+#: docs/reference/api/components/protocols/modbus.md:49
+msgid "[inout] Initially zeroed storage, no live transport borrow"
+msgstr "[inout] 初次使用前已清零的存储，没有仍在生效的传输借用"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:35
 msgid "[in] Explicit register/RS485 ports and finite budgets"
@@ -175,14 +212,15 @@ msgstr "字节并入帧时为 true；丢弃或出错时为 false"
 msgid "Service RTU silence and bounded synchronous RS485 response."
 msgstr "推进 RTU 静默间隔与有界同步 RS485 响应。"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:35
+#: docs/reference/api/components/protocols/modbus.md:49
 msgid ""
-"Task-only, explicit external scheduling. RS485 drain must observe the final "
-"stop bit. Failed abort retains TX bytes and asserted DE in LINK_FAULTED; "
-"keep instance/port alive until successful recover or stop."
+"Task-only. Write and drain share a finite deadline. Failed settlement "
+"retains TX bytes and asserted DE in LINK_FAULTED. Keep the instance and "
+"ports live until recover or stop succeeds. Inspect primary and cleanup "
+"separately before the next reply."
 msgstr ""
-"仅限任务上下文，由外部显式调度。RS485 排空必须观察最终停止位。中止失败时，LINK_FAULTED 保留 TX 字节并保持 DE 置位；直到 "
-"recover 或 stop 成功前，必须保持实例及接口有效。"
+"仅限任务上下文。写入和排空共用一个有限期限。结清失败时，LINK_FAULTED 状态保留 TX 字节并维持 DE 有效。保持实例和端口有效，直到 "
+"recover 或 stop 成功。在下一次应答前分别检查 primary 和 cleanup。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:35
 msgid "[inout] Initialized instance, single execution owner"
@@ -216,27 +254,29 @@ msgstr "[in] 接口单调时钟域中的错误时间戳"
 msgid "Settle retained TX then restore receive silence acquisition."
 msgstr "结清保留的 TX，再恢复接收静默判定。"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:35
-msgid "Explicit task maintenance action, no fabricated recovery."
-msgstr "显式的任务维护动作，不虚构恢复。"
+#: docs/reference/api/components/protocols/modbus.md:49
+msgid ""
+"Task-only. Retry unfinished cleanup with a fresh finite abort budget. A "
+"retry preserves the original TX result."
+msgstr "仅限任务上下文。用新的有限撤回预算重试未完成的清理。重试保留原始 TX 结果。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:35
 msgid "[inout] Initialized serialized instance with live ports"
 msgstr "[inout] 已初始化且串行使用的实例，各接口保持有效"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:35
-msgid "True only after actual port abort/drain and receive direction"
-msgstr "只有实际完成接口中止和排空，并切换到接收方向后才为 true"
+#: docs/reference/api/components/protocols/modbus.md:49
+msgid "True only after settlement and return to receive mode"
+msgstr "仅在已结清且已切回接收模式后返回 true"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:35
 msgid "Settle the port before reclaiming protocol storage."
 msgstr "回收协议存储之前先使端口结清。"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:35
+#: docs/reference/api/components/protocols/modbus.md:49
 msgid ""
-"Stop future feed/poll users first. No future use except explicit "
-"initialization is allowed after successful stop."
-msgstr "必须先停止将来可能调用 feed/poll 的使用者。成功停止后，除显式初始化外不得再次使用。"
+"Stop future feed/poll users first. Repeated stop returns false without "
+"touching the port after successful stop."
+msgstr "先停止后续 feed/poll 调用。成功停止后再次调用 stop 返回 false，不访问端口。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/protocols/modbus.md:35
 msgid "[inout] Initialized, exclusively owned instance"

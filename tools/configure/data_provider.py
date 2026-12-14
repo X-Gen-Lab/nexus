@@ -290,6 +290,11 @@ class Binding:
             tuple(controllers), _headers(value.get("headers", [])), shared, profile_headers,
             tuple(io_domains), receive_only)
 
+    def recipe_for(self, item):
+        """Return the static layout selected by this controller's execution profile."""
+        return (self.recipe.selected(item) if isinstance(self.recipe, RecipeProfiles)
+                else self.recipe)
+
     def headers_for(self, item):
         headers = self.headers
         if isinstance(self.recipe, RecipeProfiles):
@@ -491,6 +496,12 @@ class DataProvider(DomainBridge):
             common.fail("Controller is required for unique package binding selection")
         return candidates[0]
 
+    def validate_children(self, item, children):
+        """Check the selected profile before publishing a resolved assembly."""
+        recipe = self.binding(item.kind, item.mode, item.controller).recipe_for(item)
+        if recipe is not None and recipe.child_groups is not None:
+            recipe.child_groups.validate(children)
+
     def pin_option_fields(self, kind, mode, controller, selection=None):
         """Only explicit construction fields can opt a binding into pad options."""
         if kind not in {"gpio", "exti"}:
@@ -506,7 +517,22 @@ class DataProvider(DomainBridge):
 
     def io_domains(self, item):
         """Expose selected public API needs; CMake still owns source dependencies."""
-        return self.binding(item.kind, item.mode, item.controller).io_domains
+        binding = self.binding(item.kind, item.mode, item.controller)
+        # A DMA sequence replaces the byte endpoint on this controller.
+        if item.kind == "spi" and item.interface_kind == "spi_dma_transaction":
+            return tuple(name for name in binding.io_domains if name != "spi_async")
+        # A storage getter may return NULL. Only the active companion object
+        # needs dispatch, even when several protocols share one binding.
+        companions = {"block": ("block_async", "sdio_io"),
+                      "flash": ("flash_maintenance",)}.get(item.kind)
+        if not companions or binding.recipe is None:
+            return binding.io_domains
+        recipe = binding.recipe_for(item)
+        context = {"item": item, "selected": item.integration}
+        return binding.io_domains + tuple(
+            entry.role for entry in recipe.declarations
+            if entry.role in companions and entry.role not in binding.io_domains
+            and entry.active(context, {}))
 
     def mode_implementation(self, kind, mode, controller=None):
         if any(value.kind == kind and mode in value.modes for value in self.bindings):

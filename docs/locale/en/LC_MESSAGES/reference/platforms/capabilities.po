@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 3a4ccc24a9ab9992aaa65325eeb60454d68aac4fd98176564ef6fbb6a1cb95a1\n"
+"X-Nexus-Source-SHA256: 8b64bcea7eac26213c77b8ceb5ed17d352172e17d1ab4e8782bf163328a81b08\n"
 
 #: ../../../../../docs/reference/platforms/capabilities.md:9
 msgid "当前派生能力矩阵"
@@ -25,6 +25,16 @@ msgstr ""
 #: ../../../../../docs/reference/platforms/capabilities.md:29
 msgid "查询与证据"
 msgstr "Queries and evidence"
+
+#: docs/reference/platforms/capabilities.md:31
+msgid ""
+"`selection.components` 列出装配选定的组件。列表非空时，中英文摘要也会显示这些组件。仅通过 CMake "
+"链接的库请按[实际编译命令](../../guides/troubleshooting.md)核对。"
+msgstr ""
+"`selection.components` lists the components selected by the assembly. Both "
+"language summaries show these components when the list is nonempty. For "
+"libraries linked through CMake alone, check the [actual compile "
+"commands](../../guides/troubleshooting.md)."
 
 #: ../../../../../docs/reference/platforms/capabilities.md:31
 msgid ""

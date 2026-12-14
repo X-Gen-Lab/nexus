@@ -7,6 +7,7 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/io/i2c.h"
+#include "i2c_validation.h"
 
 const nx_i2c_limits_t nx_i2c_bounded_limits = {
     NX_I2C_BOUNDED_MAX_MESSAGES, NX_I2C_BOUNDED_MAX_MESSAGE_BYTES,
@@ -46,7 +47,7 @@ static bool overlap(uintptr_t first, size_t first_size, uintptr_t second,
 
 /** \brief Reject mutable/control aliasing before acquiring hardware or storage.
  */
-static nx_result_t validate_fields(const nx_i2c_request_t* request,
+nx_result_t nx_i2c_validate_fields(const nx_i2c_request_t* request,
                                    const nx_i2c_message_t* messages,
                                    size_t count,
                                    const nx_i2c_limits_t* limits) {
@@ -106,7 +107,8 @@ nx_result_t nx_i2c_request_validate(const nx_i2c_request_t* request) {
         (uintptr_t)request % _Alignof(nx_i2c_request_t) != 0U) {
         return NX_ERROR_INVALID;
     }
-    return validate_fields(request, request->messages, request->count, NULL);
+    return nx_i2c_validate_fields(request, request->messages, request->count,
+                                  NULL);
 }
 
 /** \brief The selected counter budget is checked before any hardware effect.
@@ -119,49 +121,8 @@ nx_result_t nx_i2c_request_validate_limits(const nx_i2c_request_t* request,
         limits->max_message_bytes == 0U || limits->max_total_bytes == 0U) {
         return NX_ERROR_INVALID;
     }
-    return validate_fields(request, request->messages, request->count, limits);
-}
-
-/** \brief Preparation cannot retain payload or change a hardware source. */
-nx_result_t nx_i2c_request_prepare(nx_i2c_request_t* request,
-                                   nx_i2c_message_t* messages, size_t count,
-                                   nx_time_us_t deadline) {
-    if (request == NULL ||
-        (uintptr_t)request % _Alignof(nx_i2c_request_t) != 0U) {
-        return NX_ERROR_INVALID;
-    }
-    nx_result_t result = validate_fields(request, messages, count, NULL);
-    if (result != NX_SUCCESS) {
-        return result;
-    }
-    result = nx_request_prepare(&request->base, deadline);
-    if (result == NX_SUCCESS) {
-        request->messages = messages;
-        request->count = count;
-    }
-    return result;
-}
-
-/** \brief Optional finite modes never silently execute a polling transaction.
- */
-nx_result_t nx_i2c_endpoint_submit(const nx_i2c_endpoint_t* port,
-                                   nx_i2c_request_t* request) {
-    if (port == NULL || port->ops == NULL || port->context == NULL) {
-        return NX_ERROR_INVALID;
-    }
-    return port->ops->submit != NULL ? port->ops->submit(port->context, request)
-                                     : NX_ERROR_UNSUPPORTED;
-}
-
-/** \brief Transfer an existing adapter loan without duplicate admission. */
-nx_result_t nx_i2c_endpoint_start_admitted(const nx_i2c_endpoint_t* port,
-                                           nx_i2c_request_t* request) {
-    if (port == NULL || port->ops == NULL || port->context == NULL) {
-        return NX_ERROR_INVALID;
-    }
-    return port->ops->start_admitted != NULL
-               ? port->ops->start_admitted(port->context, request)
-               : NX_ERROR_UNSUPPORTED;
+    return nx_i2c_validate_fields(request, request->messages, request->count,
+                                  limits);
 }
 
 /** \brief Exact controller identity precedes adapter admission. */
@@ -173,29 +134,6 @@ bool nx_i2c_endpoint_on_port(const nx_i2c_endpoint_t* endpoint,
            endpoint->ops->on_port(endpoint->context, port);
 }
 
-/** \brief Cancellation requests drain rather than revoking any loan. */
-nx_result_t nx_i2c_port_cancel(const nx_i2c_port_t* port,
-                               nx_i2c_request_t* request) {
-    if (port == NULL || port->ops == NULL || port->context == NULL) {
-        return NX_ERROR_INVALID;
-    }
-    return port->ops->cancel != NULL ? port->ops->cancel(port->context, request)
-                                     : NX_ERROR_UNSUPPORTED;
-}
-
-/** \brief Bounded service retains the provider's authoritative request state.
- */
-nx_result_t nx_i2c_port_service(const nx_i2c_port_t* port) {
-    if (port == NULL || port->ops == NULL || port->context == NULL) {
-        return NX_ERROR_INVALID;
-    }
-    if (port->ops->service == NULL) {
-        return NX_ERROR_UNSUPPORTED;
-    }
-    port->ops->service(port->context);
-    return NX_SUCCESS;
-}
-
 /** \brief Successful stop proves complete source release. */
 nx_result_t nx_i2c_port_stop(const nx_i2c_port_t* port) {
     if (port == NULL || port->ops == NULL || port->context == NULL) {
@@ -203,16 +141,4 @@ nx_result_t nx_i2c_port_stop(const nx_i2c_port_t* port) {
     }
     return port->ops->stop != NULL ? port->ops->stop(port->context)
                                    : NX_ERROR_UNSUPPORTED;
-}
-
-/** \brief Actual publisher policy is validated before retaining a wake sink. */
-nx_result_t nx_i2c_port_attach_wake(const nx_i2c_port_t* port,
-                                    const nx_irq_wake_t* wake,
-                                    uint8_t syscall_ceiling) {
-    if (port == NULL || port->ops == NULL || port->context == NULL) {
-        return NX_ERROR_INVALID;
-    }
-    return port->ops->attach_wake != NULL
-               ? port->ops->attach_wake(port->context, wake, syscall_ceiling)
-               : NX_ERROR_UNSUPPORTED;
 }

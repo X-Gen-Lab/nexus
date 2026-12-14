@@ -12,26 +12,48 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 9e1b9cd21a1ee0a2b45732d209afb6ce79f31b31950f81faa050104799758bd1\n"
+"X-Nexus-Source-SHA256: 373e6282497493f55068adef509d8e2cbef212f1379d41691972db3749df0fd1\n"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:10
 msgid "Explicit-state numeric algorithms"
 msgstr "显式状态的数值算法"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:12
+#: docs/reference/api/components/algorithms.md:12
 msgid ""
-"Select `Nexus::Algorithms` for the portable C11 scalar profile. The caller "
-"provides every mutable history, coefficient array and workspace, and "
-"serializes updates with reset and teardown. Algorithms perform no device "
-"I/O, clock read, allocation or scheduling. The [leaf "
+"Link the portable C11 algorithms you call. For example, "
+"`Nexus::AlgorithmsCRC` selects CRC without the math library. XMODEM uses "
+"this target. FlashDB also selects `Nexus::AlgorithmsEndian` for byte order."
+msgstr ""
+"按实际调用链接可移植的 C11 算法。例如，`Nexus::AlgorithmsCRC` 只选择 CRC，无需数学库。XMODEM "
+"使用该目标。FlashDB 还选择 `Nexus::AlgorithmsEndian` 处理字节序。"
+
+#: docs/reference/api/components/algorithms.md:16
+msgid ""
+"Other independent targets are `Nexus::AlgorithmsNumeric`, "
+"`Nexus::AlgorithmsFilter`, `Nexus::AlgorithmsPID` (including `control.h`), "
+"`Nexus::AlgorithmsMotion`, `Nexus::AlgorithmsCalibration` and "
+"`Nexus::AlgorithmsAttitude`. Attitude links calibration. Select "
+"`Nexus::Algorithms` for the full scalar profile including statistics, "
+"interpolation and portable DSP."
+msgstr ""
+"其他可独立选择的目标有 "
+"`Nexus::AlgorithmsNumeric`、`Nexus::AlgorithmsFilter`、`Nexus::AlgorithmsPID`（含"
+" `control.h`）、`Nexus::AlgorithmsMotion`、`Nexus::AlgorithmsCalibration` 和 "
+"`Nexus::AlgorithmsAttitude`。姿态算法链接标定算法。需要包含统计、插值和可移植 DSP 的完整标量算法时，选择 "
+"`Nexus::Algorithms`。"
+
+#: docs/reference/api/components/algorithms.md:22
+msgid ""
+"The caller provides every mutable history, coefficient array and workspace, "
+"and serializes updates with reset and teardown. Algorithms perform no device"
+" I/O, clock read, allocation or scheduling. The [leaf "
 "contract](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
 "SOURCE/components/algorithms/README.md) owns the selected conventions; "
 "public declarations below own each operation."
 msgstr ""
-"选择 `Nexus::Algorithms` 使用可移植 C11 scalar profile。调用者提供全部可变历史、系数数组和 "
-"workspace，并将更新与 reset／teardown 串行化。算法不访问器件、不读 "
-"clock、不分配或调度。选定约定由[叶合同](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
-"DOCUMENTATION-SOURCE/components/algorithms/README.md)维护；每个操作的合同由下方公共声明维护。"
+"调用者提供全部可变历史、系数数组和工作区，保证更新、复位与销毁串行执行。算法不访问器件、不读取时钟、不分配存储，也不执行调度。所选约定由[组件合同](https://github.com/X-Gen-"
+"Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/components/algorithms/README.md)维护，下方公共声明规定各项操作。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/algorithms.md:0
 msgid "Need"

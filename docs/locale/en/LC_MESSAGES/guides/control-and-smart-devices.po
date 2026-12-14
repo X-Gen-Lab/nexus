@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 0bb77c19e5397f10f6850a2a6954b7d894ca5a0f36d9ca6b17505642fea20257\n"
+"X-Nexus-Source-SHA256: e5b2ccec105173d7403958cc2852fb45213d7045a89bf3446f16dc17741b36a8\n"
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:9
 msgid "组合控制与智能器件"
@@ -399,9 +399,9 @@ msgstr ""
 msgid "相对姿态"
 msgstr "Relative attitude"
 
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "`Nexus::Algorithms` 的 `attitude.h`"
-msgstr "`attitude.h` in `Nexus::Algorithms`"
+#: docs/guides/control-and-smart-devices.md:0
+msgid "`Nexus::AlgorithmsAttitude` 的 `attitude.h`"
+msgstr "`attitude.h` in `Nexus::AlgorithmsAttitude`"
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:0
 msgid "SI 单位、连续 dt、初始姿态与质量窗口；无外部参考时 yaw 会漂移"

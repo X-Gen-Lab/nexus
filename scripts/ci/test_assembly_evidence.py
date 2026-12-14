@@ -9,6 +9,49 @@ from scripts.ci import assembly_evidence as evidence
 
 
 class BundleTests(unittest.TestCase):
+    def test_shadow_compares_qualified_cases_independently_of_worker_placement(self):
+        from scripts.ci import assembly_chunks as chunks, verification
+        from tools.evidence.common import atomic_json, digest
+
+        source = "drivers/drive.c"
+        change = dict(path=source, old="drivers", new="drivers",
+                      before=["100644", "blob", "1" * 40], after=["100644", "blob", "2" * 40])
+        first, second = [chunks.Case(name, "", "build/" + name, [["compile", name]], ("output",))
+                         for name in ("drive", "aux")]
+
+        def snapshot(directory, base, checkout, groups, *, mismatch=False):
+            reports = "assembly-results/observed.json"
+            rows = [dict(row, revision="checkout", reports=[reports])
+                    for row in chunks.contracts(groups)]
+            origin = dict(checkout=checkout, base=base, run_id=checkout, attempt="1")
+            plan = dict(source=origin, impact=dict(changes=[change]), obligations=rows,
+                        not_applicable={})
+            atomic_json(directory / "plan.json", plan)
+            receipts = []
+            for i, row in enumerate(rows, 1):
+                path = directory / ("assemblies-" + row["id"]) / reports
+                images = {}
+                for case in row["cases"]:
+                    name = case["name"]
+                    unit = dict(target=name, inputs=[f"drivers/{name}.c"])
+                    images[name] = dict(contexts={name: unit})
+                atomic_json(path, dict(schema=1, source=checkout, chunk=row["id"], images=images,
+                                       assembly="0" * 64 if mismatch else row["assembly"]))
+                receipts.append(verification.result(row, origin, verification.digest(plan),
+                                                    str(i), f"{i:064x}", {reports: digest(path)}))
+            atomic_json(directory / "summary.json", verification.aggregate(plan, receipts))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            before, after = Path(tmp) / "before", Path(tmp) / "after"
+            snapshot(before, "1" * 40, "2" * 40, {"all": [first, second]})
+            snapshot(after, "2" * 40, "3" * 40, {"left": [second], "right": [first]})
+            self.assertEqual(evidence.shadow(before, after).get("images"), ["drive"])
+            snapshot(after, "2" * 40, "3" * 40, {"all": [first, second]}, mismatch=True)
+            self.assertTrue(evidence.shadow(before, after)["full"])
+            altered = chunks.Case("drive", "", "build/drive", [["other"]], ("output",))
+            snapshot(after, "2" * 40, "3" * 40, {"all": [altered, second]})
+            self.assertTrue(evidence.shadow(before, after)["full"])
+
     def test_round_trip_and_only_explicit_roots(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

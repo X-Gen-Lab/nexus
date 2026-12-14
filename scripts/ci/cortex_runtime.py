@@ -421,7 +421,8 @@ def compiled_objects(root: Path, build: Path, variant: dict, *,
                   'arch/arm/cortex_m/nx_arch_nonsecure.c'}
     optional = {
         'kernel': set(),
-        'runtime': cache | protection | {'core/src/request.c'},
+        'runtime': cache | protection | {'core/src/request.c',
+                                         'arch/arm/cortex_m/nx_arch_cycle.c'},
         'cost': cache | {'core/src/request.c', 'core/src/request_observer.c'},
     }
     if consumer not in optional:

@@ -98,7 +98,7 @@ PowerStage 的 `control.toml` 保留边沿对齐 TIM8、ADC1 四个顺序 rank �
 | 绝对角度 | `Nexus::AS5047P` | mode 1／MSB／速率与 CS setup、hold、inactive 时序；原始角度校准 |
 | 电源监测 | `Nexus::INA226` | 分流电阻、量程、校准、触发与 ready；不是快速相电流 ADC |
 | 六轴采样 | `Nexus::LSM6DSOX` 及 I2C/SPI adapter | 实际地址／电气、样本配对、FIFO overrun、timestamp 映射、标定与安装坐标 |
-| 相对姿态 | `Nexus::Algorithms` 的 `attitude.h` | SI 单位、连续 dt、初始姿态与质量窗口；无外部参考时 yaw 会漂移 |
+| 相对姿态 | `Nexus::AlgorithmsAttitude` 的 `attitude.h` | SI 单位、连续 dt、初始姿态与质量窗口；无外部参考时 yaw 会漂移 |
 | 非导出签名 | `Nexus::ATECC608B`、`Nexus::IOP256Signer` | 已 provision/锁定的精确 B 器件与 slot、wake/delay 和有限操作 scope |
 
 器件方法成功只建立各自数字合同。AS5047P 的两帧流水线不能取旧响应冒充当前角度；

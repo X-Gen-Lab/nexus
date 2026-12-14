@@ -46,7 +46,7 @@ foreach(i2c_pair_family stm32)
             "${NEXUS_SOC_SOURCE_${i2c_pair_soc}}/system/platform_lifecycle.c"
             "${NEXUS_SOC_SOURCE_${i2c_pair_soc}}/system/platform_coordinator.c"
             "${NEXUS_SOC_SOURCE_${i2c_pair_soc}}/system/system_lifecycle.c"
-            LIBRARIES Nexus::CoreTime Nexus::IOI2C Nexus::Arch
+            LIBRARIES Nexus::CoreTime Nexus::IOI2CAsync Nexus::IODMA Nexus::Arch
             INCLUDES "${i2c_pair_bundle}"
                 "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async"

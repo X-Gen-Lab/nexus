@@ -8,6 +8,7 @@
 #ifndef NEXUS_ARCH_CORTEX_M_COMPILER_H
 #define NEXUS_ARCH_CORTEX_M_COMPILER_H
 #include "registers.h"
+#include <stdbool.h>
 #include <stdint.h>
 
 #if !(defined(__GNUC__) || defined(__clang__))
@@ -121,5 +122,10 @@ NX_ARCH_HW_INLINE uint32_t nx_arch_hw_cyccnt(void) {
 }
 #endif
 #endif
+
+/** \brief CONTROL.nPRIV describes Thread mode, not a running handler. */
+NX_ARCH_HW_INLINE bool nx_arch_hw_is_privileged(void) {
+    return nx_arch_hw_ipsr() != 0 || (nx_arch_hw_control() & 1u) == 0;
+}
 #undef NX_ARCH_HW_INLINE
 #endif

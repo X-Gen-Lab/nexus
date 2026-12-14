@@ -45,7 +45,7 @@ foreach(i2c_family generic stm32)
     set(i2c_target "nexus_${i2c_family}_i2c_async_test")
     nexus_google_test(${i2c_target} SOURCES "${nexus_google_root}/soc/stm32/stm32f4/i2c/i2c_async_register_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async/i2c_v1_async.c"
-        LIBRARIES Nexus::CoreTime Nexus::IOI2C Nexus::Arch
+        LIBRARIES Nexus::CoreTime Nexus::IOI2CAsync Nexus::IODMA Nexus::Arch
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async"
     )
     target_compile_options(

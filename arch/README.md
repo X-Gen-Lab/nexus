@@ -14,14 +14,17 @@ Arch 为 I/O、SoC 和 OS 适配提供 CPU 局部机制。公共头在
 ## 依赖与源码入口
 
 自主管理平台的 `Nexus::Arch` 提供中断屏蔽、执行上下文、屏障、浅睡眠和受审 CPU
-能力。通过 `nx_arch_features().security_state` 查询镜像安全态。使用 Cache 范围维护或
+能力。通过 `nx_arch_features().security_state` 查询镜像安全态。调用 Cortex-M
+的 `nx_arch_cycle_snapshot()` 时链接 `Nexus::ArchCycle`，`Nexus::IOCycleProbe`
+自动带入该依赖。Native 的同名目标沿用无计数器实现。使用 Cache 范围维护或
 冷态控制时显式链接 `Nexus::ArchCache`，使用 MPU、SAU 或 CMSE 时链接
-`Nexus::ArchProtection`。两个扩展分别依赖基础原语，未选时不参与编译。
+`Nexus::ArchProtection`。三个 Arm 扩展分别依赖基础原语，未选时不参与编译。
 ESP-IDF 使用原生端口，保留能力查询，不编译 Arm 专用机制。
 
 | 入口 | 责任 |
 | --- | --- |
-| `arch.h`、`arm/cortex_m/nx_arch_cortex_m.c` | 屏蔽状态、上下文、屏障、周期快照 |
+| `arch.h`、`arm/cortex_m/nx_arch_cortex_m.c` | 屏蔽状态、上下文、屏障 |
+| `arm/cortex_m/nx_arch_cycle.c` | 已启用的 DWT 周期计数快照 |
 | `atomic.h` | 内联自然对齐 32 位发布／读改写（RMW） |
 | `features.h` | 不可变受审编译能力，不探测已启用状态 |
 | `cache.h`、`cache_control.h` | 范围维护、独立 M7 冷态控制 |

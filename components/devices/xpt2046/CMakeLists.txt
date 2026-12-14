@@ -9,6 +9,6 @@ target_include_directories(
 target_link_libraries(
     nexus_xpt2046
     PUBLIC Nexus::IOSPI Nexus::IOGPIO Nexus::IOEXTI
-    PRIVATE nexus_build_options nexus_owned_warnings
+    PRIVATE Nexus::CoreTime nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::XPT2046 ALIAS nexus_xpt2046)

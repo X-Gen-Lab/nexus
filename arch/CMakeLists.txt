@@ -70,7 +70,21 @@ if(
 )
     message(FATAL_ERROR "Invalid reviewed CPU mechanism capability")
 endif()
-foreach(target nexus_arch nexus_arch_cache nexus_arch_protection)
+set(nexus_arch_targets nexus_arch nexus_arch_cache nexus_arch_protection)
+if(nexus_arch_port STREQUAL "native")
+    add_library(Nexus::ArchCycle ALIAS nexus_arch)
+else()
+    add_library(
+        nexus_arch_cycle
+        STATIC
+        EXCLUDE_FROM_ALL
+        arm/cortex_m/nx_arch_cycle.c
+    )
+    target_link_libraries(nexus_arch_cycle PUBLIC nexus_arch)
+    add_library(Nexus::ArchCycle ALIAS nexus_arch_cycle)
+    list(APPEND nexus_arch_targets nexus_arch_cycle)
+endif()
+foreach(target IN LISTS nexus_arch_targets)
     target_compile_definitions(${target} PRIVATE ${nexus_arch_definitions})
     target_link_libraries(
         ${target}

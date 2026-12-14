@@ -7,7 +7,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_bus_owner
-    PUBLIC Nexus::CoreRequest Nexus::CoreTime nexus_os_wait
+    PUBLIC Nexus::CoreRequest Nexus::CoreTime "$<COMPILE_ONLY:nexus_os_wait>"
     PRIVATE nexus_owned_warnings nexus_build_options
 )
 add_library(nexus_spi_owner STATIC src/spi_owner.c)
@@ -19,13 +19,13 @@ target_link_libraries(
 add_library(nexus_spi_async_owner STATIC src/spi_async_owner.c)
 target_link_libraries(
     nexus_spi_async_owner
-    PUBLIC nexus_bus_owner Nexus::IOSPI
+    PUBLIC nexus_bus_owner Nexus::IOSPIAsync
     PRIVATE nexus_owned_warnings nexus_build_options
 )
 add_library(nexus_spi_dma_owner STATIC src/spi_dma_owner.c)
 target_link_libraries(
     nexus_spi_dma_owner
-    PUBLIC nexus_bus_owner Nexus::IOSPI
+    PUBLIC nexus_bus_owner Nexus::IOSPIDMATransaction
     PRIVATE nexus_arch nexus_owned_warnings nexus_build_options
 )
 add_library(nexus_uart_owner STATIC src/uart_owner.c)

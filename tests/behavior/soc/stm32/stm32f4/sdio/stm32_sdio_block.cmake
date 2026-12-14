@@ -10,7 +10,7 @@ function(nexus_sdio_contract target)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/sdio/sdio.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_cold.c"
-        LIBRARIES Nexus::CoreTime Nexus::IOBlock
+        LIBRARIES Nexus::CoreTime Nexus::IOBlockAsync Nexus::IOSDIO Nexus::IODMA
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"
             "${nexus_google_root}/soc/stm32/stm32f4/sdio"

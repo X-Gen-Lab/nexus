@@ -80,6 +80,18 @@ def text(value, context, empty=False):
     return value
 
 
+def board_reference(data):
+    """Validate the shared selector without opening a Board or loading the IR."""
+    if ("board" in data) == ("board_package" in data):
+        fail("Select exactly one Board id or explicit board_package")
+    if "board_package" in data:
+        return None, text(data["board_package"], "Board package")
+    name = text(data["board"], "Board id")
+    if "/" in name or "\\" in name or ":" in name or name in {".", ".."}:
+        fail("Board id cannot be a path; use explicit board_package")
+    return name, None
+
+
 def identity(value, context):
     text(value, context)
     if not IDENTIFIER.fullmatch(value):

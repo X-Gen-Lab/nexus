@@ -8,7 +8,7 @@ from dataclasses import dataclass, fields, replace
 from types import MappingProxyType
 from typing import ClassVar, TYPE_CHECKING
 
-from tools.configure import usb_pma
+from tools.configure import selected_contracts, usb_pma
 from tools.configure.cpu import CpuProfileIR, InterruptProfileIR
 from tools.configure.usb_pma import PmaEp1Layout, PmaEp2Layout, PmaLayout
 from tools.configure.resource_graph import ResourceClaimIR, ResourcePlanIR
@@ -1945,9 +1945,11 @@ class ConfigurationIR(Record):
     def required_io_domains(self):
         """Project selected public APIs without exposing provider mode names."""
         domains = {item.kind for item in self.controllers}
-        domains.update(item.driver.removesuffix("-endpoint") for item in self.devices
-            if item.kind == "external_bus" and
-            item.driver != "mapped_storage-endpoint")
+        for item in self.devices:
+            if item.kind == "external_bus" and item.driver != "mapped_storage-endpoint":
+                domains.add(selected_contracts.endpoint_class(item))
+            elif item.driver in selected_contracts.ENDPOINT_DRIVERS:
+                domains.add(selected_contracts.endpoint_class(item).removesuffix("_device"))
         requirements = getattr(self.selected_provider, "io_domains", None)
         if requirements is not None:
             for item in self.controllers:
@@ -1999,8 +2001,10 @@ class ConfigurationIR(Record):
             return self
         memory_regions = dma_region_bindings(self)
         readable_regions = dma_region_bindings(self, include_flash=True)
+        validate_children = getattr(provider, "validate_children", None)
         integrated = []
         for item in self.controllers:
+            children = tuple(child for child in self.devices if child.controller == item.id)
             hardware = next((binding for binding in
                 getattr(provider, "CONTROLLER_BINDINGS", ())
                 if binding.controller == item.controller and
@@ -2036,16 +2040,17 @@ class ConfigurationIR(Record):
                 self.provider_context.domain_policies.binding_values(item, configuration=self)
                 if self.provider_context is not None and
                 self.provider_context.domain_policies is not None else MappingProxyType({}),
-                self.provider_context.domain_policies.execution_profile(item,
-                    tuple(child for child in self.devices if child.controller == item.id))
+                self.provider_context.domain_policies.execution_profile(item, children)
                 if self.provider_context is not None and
                 self.provider_context.domain_policies is not None else
                 execution_profile(item) if item.kind == "uart" else "default",
                 self.physical_part.flash, named_pads,
                 next((domain for domain in self.power_stage_domains
                       if item.id in domain.members), None))
-            integrated.append(replace(item, integration=integration,
-                                      provider_context=self.provider_context))
+            owner = replace(item, integration=integration, provider_context=self.provider_context)
+            if children and validate_children is not None:
+                validate_children(owner, children)
+            integrated.append(owner)
         return replace(self, controllers=tuple(integrated))
 
 

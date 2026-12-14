@@ -11,7 +11,7 @@ target_include_directories(
 target_link_libraries(
     nexus_modbus_tcp
     PUBLIC Nexus::CoreTypes
-    PRIVATE nexus_modbus nexus_build_options nexus_owned_warnings
+    PRIVATE nexus_modbus_pdu nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::ModbusTCP ALIAS nexus_modbus_tcp)
 nexus_apply_target_policy(nexus_modbus_tcp)

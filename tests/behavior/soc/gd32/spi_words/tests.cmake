@@ -17,7 +17,7 @@ foreach(family IN ITEMS gd32f403 gd32f4xx)
         SOURCES "${CMAKE_CURRENT_LIST_DIR}/spi_words_test.cpp"
             "${owner}/spi.c" "${owner}/gd_spi_core_ops.c" "${pads}/pads.c"
             "${spl}/Source/${family}_spi.c" "${spl}/Source/${family}_rcu.c"
-        LIBRARIES Nexus::IOSPI Nexus::Arch
+        LIBRARIES Nexus::IOSPITransaction Nexus::CoreTime Nexus::Arch
         INCLUDES "${owner}" "${pads}" "${soc}" "${soc}/private" "${NEXUS_SOURCE_DIR}/io/private"
     )
     target_include_directories(

@@ -4,6 +4,7 @@ function(nexus_cortex_model isa architecture_macro priority_mask dwt_cyccnt)
     set(name "nexus_arch_cortex_${isa}_test")
     nexus_google_test(${name} SOURCES "${nexus_google_root}/arch/arm/cortex_m/arch_cortex_test.cpp"
         "${NEXUS_SOURCE_DIR}/arch/arm/cortex_m/nx_arch_cortex_m.c"
+        "${NEXUS_SOURCE_DIR}/arch/arm/cortex_m/nx_arch_cycle.c"
         INCLUDES "${NEXUS_SOURCE_DIR}/arch/include"
             "${nexus_google_root}/arch/arm/cortex_m"
     )

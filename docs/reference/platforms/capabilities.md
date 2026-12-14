@@ -28,6 +28,8 @@ python tools/dev/dev.py support --assembly tools/configure/assemblies/qiming-bar
 
 ## 查询与证据
 
+`selection.components` 列出装配选定的组件。列表非空时，中英文摘要也会显示这些组件。仅通过 CMake 链接的库请按[实际编译命令](../../guides/troubleshooting.md)核对。
+
 选择查询报告精确型号、Board、模式、资源、预算和输入身份，并通过
 `provider_package` 记录真实 package 的 ID、family 和 scope。事实与 CMake 输入
 使用同一快照身份；工具不从家族 Python 注册表或固定文件名猜来源。查询不运行

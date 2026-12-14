@@ -26,5 +26,5 @@ nexus_google_test(nexus_common_sfud_test
 )
 nexus_google_test(nexus_common_record_test
     SOURCES "${nexus_google_root}/components/services/common_record_test.cpp"
-    LIBRARIES Nexus::FlashDB Nexus::Algorithms
+    LIBRARIES Nexus::FlashDB
 )

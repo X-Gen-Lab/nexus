@@ -10,14 +10,60 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from tools.evidence.common import file_identity
+from tools.evidence.common import EvidenceError, file_identity
 from tools.evidence.identity import canonical_digest
-from tools.measurement import artifacts
+from tools.measurement import artifacts, build_profile
 
 
 ROOT = Path(__file__).resolve().parents[3]
 TOOLCHAIN = ROOT / "cmake/toolchains/arm-gcc.cmake"
+
+
+class ArmAttributeTests(unittest.TestCase):
+    tags = {"Tag_CPU_arch": "v7E-M", "Tag_ABI_enum_size": "small",
+            "Tag_ABI_VFP_args": "VFP registers"}
+    report = (b"  Tag_CPU_arch: v7E-M\n  Tag_ABI_enum_size: small\n"
+              b"  Tag_ABI_VFP_args: VFP registers\n")
+
+    def test_readelf_line_endings_preserve_single_and_batched_attributes(self):
+        for newline in (b"\n", b"\r\n"):
+            for paths, output, expected in (
+                    (["c.o"], self.report, [self.tags]),
+                    (["c.o", "asm.o"], b"File: c.o\n" + self.report +
+                     b"\nFile: asm.o\n  Tag_CPU_arch: v7E-M\n",
+                     [self.tags, {"Tag_CPU_arch": "v7E-M"}])):
+                with self.subTest(newline=newline, paths=paths), patch.object(
+                        build_profile, "run_adapter", return_value=output.replace(b"\n", newline)):
+                    self.assertEqual(build_profile.attributes("readelf", paths), expected)
+
+    def test_non_lto_c_object_requires_exact_attributes(self):
+        entry = {"command": "gcc -c c.c", "directory": str(ROOT), "file": "c.c"}
+        profile = {"cpu": {"compile_options": []},
+                   "languages": {"C": {"argv": ["gcc"], "attributes": self.tags}}}
+        for output in (b"", b"malformed", b"  Tag_CPU_arch: v7E-M\r\n",
+                       self.report.replace(b"small", b"small "),
+                       self.report.replace(b"small", b"int"),
+                       self.report.replace(b"VFP registers", b"Base AAPCS")):
+            with self.subTest(output=output), patch.object(
+                    build_profile, "run_adapter", return_value=output):
+                tags, = build_profile.attributes("readelf", ["c.o"])
+                with self.assertRaisesRegex(EvidenceError, "Object ABI differs"):
+                    artifacts.compilation(entry, "C", profile, tags, ["c.c"])
+
+    def test_windows_ninja_driver_must_match_without_rewriting_the_receipt(self):
+        command = r'"C:\ARM Tools\gcc.exe" -mcpu=cortex-m4 -c c.c'
+        entry = {"command": command, "directory": str(ROOT), "file": "c.c"}
+        profile = {"cpu": {"compile_options": ["-mcpu=cortex-m4"]},
+                   "languages": {"C": {"argv": ["C:/ARM Tools/gcc.exe"],
+                                       "attributes": self.tags}}}
+        with patch.object(sys, "platform", "win32"):
+            unit = artifacts.compilation(entry, "C", profile, self.tags, ["c.c"])
+            self.assertEqual(unit["command"], command)
+            entry["command"] = command.replace("gcc.exe", "other.exe")
+            with self.assertRaisesRegex(EvidenceError, "Object driver differs"):
+                artifacts.compilation(entry, "C", profile, self.tags, ["c.c"])
 
 
 class ImageContractTests(unittest.TestCase):
@@ -122,13 +168,31 @@ class ImageContractTests(unittest.TestCase):
         self.assertNotIn("beta", graph["targets"])
         self.assertIn("nexus_platform", graph["targets"])
         self.assertTrue(all(item["inputs"] for item in graph["compilations"]))
-        self.assertIn("alpha/bin/alpha.elf", graph["link_command"])
+        self.assertIn(f'-o {Path("alpha/bin/alpha.elf")}', graph["link_command"])
         self.assertEqual(set(record["profile"]["languages"]), {"C", "ASM"})
         self.assertEqual(record["profile"]["backend"], "nexus-platform")
         self.assertEqual(record["profile"]["ownership"]["startup"], "provider")
         self.assertEqual(record["profile"]["abi"]["pointer_bytes"], 4)
         self.assertEqual(record["profile"]["abi"]["byte_order"], "LITTLE_ENDIAN")
         self.assertIn("nano.specs", record["profile"]["toolchain"]["runtime"])
+        # Exercise CMake's absolute output paths and Ninja's CRLF dependency
+        # text while keeping the binary log intact for the next build.
+        database = self.build / "compile_commands.json"
+        rows = json.loads(database.read_bytes())
+        for row in rows:
+            row["output"] = str(Path(row["directory"]) / row["output"])
+        database.write_text(json.dumps(rows))
+        adapter = artifacts.run_adapter
+
+        def windows_deps(argv, *args, **kwargs):
+            result = adapter(argv, *args, **kwargs)
+            if "deps" in argv:
+                return result.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            return result
+
+        with patch.object(artifacts, "run_adapter", windows_deps):
+            path = self.build / "alpha/bin/alpha.manifest.json"
+            self.assertEqual(artifacts.verify_manifest(path), record)
         self.assertIn("no work to do", self.compile("alpha"))
         (self.build / "alpha/bin/alpha.manifest.json").unlink()
         self.compile("alpha")

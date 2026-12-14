@@ -257,12 +257,10 @@ int main(void) {
             for target, name in targets.items():
                 with self.subTest(target=target):
                     self.command(build / target)
-                    expected = set()
-                    if name in ("i2c", "spi"):
-                        expected = self.inputs(build, f"nexus_io_{name}", "io")
-                        self.assertTrue(expected)
-                    self.assertEqual(self.inputs(build, target, "io"), expected)
-                    core = {"health": {"stack_observation"}, "sensor": set(),
-                            "i2c": {"request"}, "spi": {"request", "time"}}
-                    self.assertEqual(self.inputs(build, target, "core"),
-                                     {Path("src") / f"{unit}.c" for unit in core[name]})
+                    # Both settled adapters use the caller's clock and a
+                    # synchronous endpoint. Check actual inputs independently
+                    # of whatever the port target happens to contain.
+                    io = {Path(f"src/api/{name}.c")} if name in ("i2c", "spi") else set()
+                    core = {Path("src/stack_observation.c")} if name == "health" else set()
+                    self.assertEqual(self.inputs(build, target, "io"), io)
+                    self.assertEqual(self.inputs(build, target, "core"), core)

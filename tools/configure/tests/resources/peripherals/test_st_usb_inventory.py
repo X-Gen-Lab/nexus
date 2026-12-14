@@ -1,7 +1,9 @@
 """Official ST USB sources remain pinned, organization-owned and optional."""
+from dataclasses import replace
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -19,6 +21,31 @@ class StUsbInventoryTests(unittest.TestCase):
         ("stm32_usb_host", "usb_host", "stm32-mw-usb-host", "3.5.3",
          "9d46e44c858a77bf126920b7bcc258d59afa89b1"),
     )
+
+    def test_target_admission_and_direct_helper_projection_share_vendor_facts(self):
+        from tools.configure import configure, pipeline
+
+        result = configure.resolve_ir(ROOT / "tools/configure/assemblies/qiming-baremetal-empty.toml")
+        context = result.provider_context
+        choices = ("st-usb-host", "st-usb-device")
+        for vendor, family, allowed in (("stm32", "gd32_alias", True),
+                                        ("gigadevice", "other", False),
+                                        ("unknown", "stm32f4", False),
+                                        ("", "stm32f4", False)):
+            with self.subTest(vendor=vendor, family=family), tempfile.TemporaryDirectory() as tmp:
+                descriptor = replace(context.descriptor, vendor=vendor, family=family)
+                selected = replace(context, descriptor=descriptor,
+                                   package=replace(context.package, vendor=vendor, family=family))
+                alias = replace(result, provider_context=selected, soc_family=family)
+                if allowed:
+                    self.assertEqual(pipeline.admit_components(choices, alias, alias), choices)
+                else:
+                    with self.assertRaisesRegex(ValueError, "SLA0044"):
+                        pipeline.admit_components(choices, alias, alias)
+                configure.generate(alias, Path(tmp))
+                enabled = "ON" if allowed else "OFF"
+                self.assertIn(f"set(NEXUS_ST_USB_ALLOWED {enabled})",
+                              (Path(tmp) / "selection.cmake").read_text())
 
     def test_official_usb_sources_have_organization_transport_and_inventory_scope(self):
         for identifier, folder, repository, _, _ in self.RELEASES:

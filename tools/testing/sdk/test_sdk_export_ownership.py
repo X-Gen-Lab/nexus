@@ -79,6 +79,45 @@ class SDKExportOwnershipTests(unittest.TestCase):
         self.assertEqual(self.sdk.owned_source_files(
             self.root, entries, profile=profile), ())
 
+    def test_reference_assembly_requires_one_board_and_stays_with_its_owner(self):
+        self.default_scope()
+        (self.package / "soc.json").write_text(json.dumps({"variants": {"chip": {}}}))
+        board = self.root / "boards/demo"
+        assembly = board / "assemblies/app.toml"
+        assembly.parent.mkdir(parents=True)
+        facts = json.dumps({"soc_family": "reviewed", "soc": "chip"})
+        (board / "board.json").write_text(facts)
+        (self.root / "boards/other").mkdir()
+        (self.root / "boards/other/board.json").write_text(facts)
+        name = assembly.relative_to(self.root).as_posix()
+        for selector, exported in (('board = "demo"', True),
+                                   ('board_package = ".."', True),
+                                   ('board = "other"', False)):
+            with self.subTest(selector=selector):
+                assembly.write_text('backend = "baremetal"\n' + selector)
+                inputs = dict(self.sdk.resolve_selection(self.root).inputs)
+                self.assertEqual(name in inputs, exported)
+                if exported:
+                    self.assertEqual(inputs[name][0], self.sdk.digest(assembly.read_bytes()))
+        for selector in ('board = "demo"\nboard_package = ".."', 'board = "../demo"',
+                         'board_package = "../../other"', 'board = "C:demo"',
+                         'board = ""', ''):
+            with self.subTest(selector=selector), self.assertRaises(self.sdk.SDKError):
+                assembly.write_text('backend = "baremetal"\n' + selector)
+                self.sdk.resolve_selection(self.root)
+
+    def test_retired_component_choices_and_sources_are_absent_from_sdk(self):
+        members = self.sdk.default_source_files()
+        retired = ("components/control/", "components/ui/lvgl/",
+                   "components/algorithms/cmsis_nn/",
+                   "components/algorithms/include/nexus/algorithms/cmsis_nn.h",
+                   "components/devices/ov2640/", "components/devices/wm8978/")
+        self.assertFalse({name for name in members if name.startswith(retired)})
+        for choice in ("cmsis-nn", "lvgl", "ov2640"):
+            with self.subTest(choice=choice), self.assertRaisesRegex(
+                    self.sdk.SDKError, "component"):
+                self.sdk.resolve_selection(ROOT, components=(choice,))
+
     def test_component_selection_belongs_to_the_captured_source_root(self):
         from tools.dev.dependencies import required_submodules
         from tools.evidence.common import EvidenceError

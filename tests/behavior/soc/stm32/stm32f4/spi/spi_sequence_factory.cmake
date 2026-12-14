@@ -95,7 +95,7 @@ foreach(sequence_family stm32)
     )
     target_compile_definitions(
         ${sequence_target}
-        PRIVATE ${sequence_definitions}
+        PRIVATE ${sequence_definitions} NX_STM32F4_SPI_DMA_SEQUENCE=1
     )
     target_compile_options(${sequence_target} PRIVATE ${sequence_options})
     target_link_options(${sequence_target} PRIVATE "-Wl,--gc-sections")

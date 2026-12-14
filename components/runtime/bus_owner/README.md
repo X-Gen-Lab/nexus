@@ -14,6 +14,8 @@
 调用者提供精确数量 slot、短 guard、实际 executor callbacks、单调 clock 和可选
 wake。guard 串行化 producer 与 executor 的 metadata，不能覆盖硬件 start／service／
 cancel、等待、payload copy 或 notification callback。Arch guard 必须恢复输入 mask。
+通用 owner 仅使用 `nx_wait_port_t` 和调用者的 wake 回调。直接调用 `nx_wait_until`
+或 `nx_wait_select` 的消费者需链接 `Nexus::OSWait` 或提供它的 OS 后端。
 
 slot 复用空闲链／FIFO link，准入与结清仅处理固定量 metadata。每个取消 ticket
 是 slot index＋epoch，不向另一 task 传可能回收的 request 指针。epoch 耗尽永久

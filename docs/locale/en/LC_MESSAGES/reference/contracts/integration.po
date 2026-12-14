@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: b06d6c98aed39baa07b8d777715cebeecf512f5b34e9dc4de405161ff7b8842a\n"
+"X-Nexus-Source-SHA256: 443ab6f6070126ed21569a2c1e7dd0b55db38bc706bdc963e49475853a0f7005\n"
 
 #: ../../../../../../docs/reference/contracts/integration.md:9
 msgid "接入与静态装配合同"
@@ -306,17 +306,20 @@ msgstr ""
 "Build resource claims; check mode capabilities, conflicts, clocks, IRQs, "
 "memory, ABI and layout."
 
-#: ../../../../../../docs/reference/contracts/integration.md:84
-msgid "原子写入单份 `resolved.json`，记录所有决定、拒绝项和输入摘要。"
+#: docs/reference/contracts/integration.md:86
+msgid "从配置 IR 生成 `resolved.json`，记录已选配置和输入摘要。若拒绝配置，从诊断中读取原因。"
 msgstr ""
-"Atomically write one `resolved.json` recording decisions, rejections and "
-"input digests."
+"Generate `resolved.json` from the configuration IR to record the selected "
+"configuration and input digests. If the configuration is rejected, read the "
+"diagnostics for the cause."
 
-#: ../../../../../../docs/reference/contracts/integration.md:85
-msgid "从该 IR 导出硬件配置头、只读资源表及 linker 输入；CMake 读取必要选项并按自己声明的目标依赖编译。"
+#: docs/reference/contracts/integration.md:87
+msgid "从同一份 IR 导出硬件配置头、只读资源表及链接输入。重新核验输入后原子发布整组产物。CMake 读取必要选项并按声明的目标依赖编译。"
 msgstr ""
-"Derive hardware headers, read-only resource tables and linker inputs from "
-"IR; CMake reads necessary selections and builds its declared dependencies."
+"Generate hardware configuration headers, read-only resource tables and "
+"linker inputs from the same IR. Recheck inputs before publishing the "
+"complete bundle atomically. CMake reads the required options and builds "
+"according to the declared target dependencies."
 
 #: ../../../../../../docs/reference/contracts/integration.md:86
 msgid "对实际 ELF/map/BIN 验证 vector、startup、handler、区域容量和产物身份；结果成为证据，不能反向冒充硬件资格。"
@@ -373,9 +376,33 @@ msgstr ""
 msgid "解析器从同一次读取的装配和目录快照建立 `IntentPlan`。执行和内存决策共同约束设备图。目标准入再核对时钟、控制器、内核和外部存储，布局与组件检查沿用该图。冲突诊断保留双方的来源。配置依赖包含公共规则与实际使用的领域策略，选择不明时保留完整候选集。已加载的条件策略与当前字节不符时，重启 Python 进程并重新配置。"
 msgstr "The resolver builds `IntentPlan` from a single snapshot of the assembly and catalogs. Execution and memory decisions jointly constrain the device graph. Target admission then checks clocks, controllers, kernel and external storage. Layout and component checks use the same graph. Conflict diagnostics retain both origins. Configuration dependencies include common rules and the domain policies used. An unknown selection keeps all candidates. If a loaded conditional policy differs from the current bytes, restart Python and reconfigure."
 
-#: ../../../../../../../docs/reference/contracts/integration.md:100
-msgid "平台 schema 2 从同一份 IR 产生两个摘要。`configuration_sha256` 绑定完整配置及作者输入，供配置重放和资源审计使用。`image_sha256` 保留作者路径和解析后的布局等决策，排除作者文件原始摘要以及 `static_ram_bytes`、`flash_load_bytes`、`regions` 三项预算限制。平台生成头用 `NEXUS_IMAGE_SHA256` 标识链接约束，CMake 的 `NEXUS_CONFIG_SHA256` 仍指完整配置。旧的 schema 1 镜像沿用完整摘要。产物核验见[构建合同](build-system.md)。"
-msgstr "Platform schema 2 derives two digests from the same IR. `configuration_sha256` binds the entire configuration and authored inputs for replay and resource audits. `image_sha256` retains the author's path and decisions such as resolved layout. It excludes the digest of the original assembly file and the budget limits `static_ram_bytes`, `flash_load_bytes` and `regions`. Generated platform headers use `NEXUS_IMAGE_SHA256` for link constraints. CMake's `NEXUS_CONFIG_SHA256` still identifies the complete configuration. Earlier schema 1 images retain the full digest. See the [build contract](build-system.md) for artifact verification."
+#: docs/reference/contracts/integration.md:100
+msgid ""
+"平台 schema 2 从同一份 IR 产生两个摘要。配置重放与资源审计使用 `configuration_sha256`，对应 CMake 的 "
+"`NEXUS_CONFIG_SHA256`，覆盖完整配置和输入身份。链接约束使用 "
+"`image_sha256`，保留作者逻辑路径、选定装配、控制器实现和布局，排除原始来源字节摘要、未选候选路线及 "
+"`static_ram_bytes`、`flash_load_bytes`、`regions` 三项预算限制。旧的 schema 1 镜像沿用完整摘要。"
+msgstr ""
+"Platform schema 2 derives two digests from the same IR. Configuration replay"
+" and resource audits use `configuration_sha256`, exposed to CMake as "
+"`NEXUS_CONFIG_SHA256`. It covers the full configuration and input "
+"identities. The link contract uses `image_sha256`. It retains the logical "
+"path of the authored file, selected assembly, controller implementations and"
+" layout. It excludes raw source digests, unselected routes and the budget "
+"limits `static_ram_bytes`, `flash_load_bytes` and `regions`. Legacy schema 1"
+" images retain the full digest."
+
+#: docs/reference/contracts/integration.md:102
+msgid ""
+"两种摘要都不能证明实际构建使用了哪些源文件、头文件、工具和选项。按[构建合同](build-"
+"system.md)核验镜像清单及链接收据。应用按需包含[生成头](../configuration/generated-"
+"output.md)，避免把镜像身份传播到所有编译单元。"
+msgstr ""
+"Neither digest establishes which sources, headers, tools and options the "
+"build used. Follow the [build contract](build-system.md) to verify the image"
+" manifest and link receipt. Include [generated "
+"headers](../configuration/generated-output.md) as needed to avoid "
+"propagating the image identity to every translation unit."
 
 #: ../../../../../../docs/reference/contracts/integration.md:96
 msgid "5. 资源占用与编译前检查"

@@ -78,7 +78,7 @@ nexus_google_test(nexus_stm32_adc_cold_direct_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/adc/adc_continuous.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/adc/adc_injected.c"
-    LIBRARIES Nexus::CoreTime Nexus::IOADC Nexus::IOStream
+    LIBRARIES Nexus::CoreTime Nexus::IOADC Nexus::IOStream Nexus::IOADCObserver
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/arch/include"
         "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"

@@ -16,10 +16,19 @@ namespace {
 
 struct ModbusBoundary {
     uint64_t now;
+    nx_modbus_rtu_t* reenter;
+    uint64_t tx_deadline;
+    uint64_t abort_deadline;
+    uint64_t after_write;
+    uint32_t direction_delay;
+    uint32_t abort_delay;
     uint16_t registers[128];
     uint8_t reply[256];
     size_t reply_length;
     unsigned sends;
+    unsigned assertions;
+    unsigned drains;
+    unsigned releases;
     unsigned writes;
     unsigned aborts;
     bool transmit;
@@ -29,6 +38,8 @@ struct ModbusBoundary {
     bool fail_drain;
     bool fail_abort;
     bool fail_direction;
+    bool fail_receive;
+    bool lose_rx_clock;
     bool fail_commit;
     bool unsafe_deassert;
 };
@@ -41,14 +52,24 @@ static uint64_t port_now(void* context) {
 /** \brief DE cannot deassert while the transport retains reply ownership. */
 static bool port_direction(void* context, bool tx) {
     auto* f = static_cast<ModbusBoundary*>(context);
+    if (tx) {
+        ++f->assertions;
+        f->now += f->direction_delay;
+    }
     if (!tx && f->owned) {
         f->unsafe_deassert = true;
         return false;
     }
-    if (f->fail_direction) {
+    if (f->fail_direction || (!tx && f->fail_receive)) {
         return false;
     }
     f->transmit = tx;
+    if (!tx) {
+        ++f->releases;
+        if (f->lose_rx_clock) {
+            f->now = UINT64_MAX;
+        }
+    }
     return true;
 }
 
@@ -59,7 +80,9 @@ static bool port_write(void* context, const uint8_t* bytes, size_t length,
     EXPECT_TRUE(f->transmit);
     EXPECT_FALSE(f->owned);
     EXPECT_LE(length, sizeof(f->reply));
-    EXPECT_GE(deadline, f->now);
+    EXPECT_NE(deadline, UINT64_MAX);
+    EXPECT_GT(deadline, f->now);
+    f->tx_deadline = deadline;
     if (!f->transmit || f->owned || length > sizeof(f->reply) ||
         deadline < f->now) {
         return false;
@@ -68,14 +91,29 @@ static bool port_write(void* context, const uint8_t* bytes, size_t length,
     f->reply_length = length;
     ++f->sends;
     f->owned = true;
+    if (f->reenter != nullptr) {
+        const auto config = f->reenter->config;
+        EXPECT_FALSE(nx_modbus_rtu_init(f->reenter, &config));
+        EXPECT_FALSE(nx_modbus_rtu_stop(f->reenter));
+        EXPECT_FALSE(nx_modbus_rtu_recover(f->reenter));
+        EXPECT_FALSE(nx_modbus_rtu_poll(f->reenter, f->now));
+        EXPECT_FALSE(nx_modbus_rtu_feed(f->reenter, 17, f->now));
+        nx_modbus_rtu_rx_error(f->reenter, f->now);
+        EXPECT_EQ(f->reenter->state, NX_MODBUS_LINK_BUSY);
+    }
+    if (f->after_write != 0) {
+        f->now = f->after_write;
+    }
     return !f->fail_write;
 }
 
 /** \brief Advance wire time only after the port observes completion. */
 static bool port_drain(void* context, uint64_t deadline) {
     auto* f = static_cast<ModbusBoundary*>(context);
+    ++f->drains;
+    EXPECT_EQ(deadline, f->tx_deadline);
     EXPECT_TRUE(f->owned);
-    EXPECT_GE(deadline, f->now);
+    EXPECT_GT(deadline, f->now);
     if (!f->owned || deadline < f->now) {
         return false;
     }
@@ -90,11 +128,14 @@ static bool port_drain(void* context, uint64_t deadline) {
 /** \brief Failed abort preserves the outstanding transport ownership. */
 static bool port_abort(void* context, uint64_t deadline) {
     auto* f = static_cast<ModbusBoundary*>(context);
-    EXPECT_GE(deadline, f->now);
+    f->abort_deadline = deadline;
+    EXPECT_NE(deadline, UINT64_MAX);
+    EXPECT_GT(deadline, f->now);
     if (deadline < f->now) {
         return false;
     }
     ++f->aborts;
+    f->now += f->abort_delay;
     if (f->fail_abort) {
         return false;
     }
@@ -178,9 +219,9 @@ static size_t append_crc(uint8_t* bytes, size_t length) {
     return length + 2;
 }
 
-/** \brief Deliver timed bytes and service the completed t3.5 silence. */
-static bool request(ModbusBoundary* f, nx_modbus_rtu_t* s, uint8_t* bytes,
-                    size_t length) {
+/** \brief Deliver a request and leave its final silence for poll. */
+static bool feed_request(ModbusBoundary* f, nx_modbus_rtu_t* s, uint8_t* bytes,
+                         size_t length) {
     length = append_crc(bytes, length);
     f->now += s->t3_5_us + 100u;
     for (size_t i = 0; i < length; ++i) {
@@ -192,7 +233,13 @@ static bool request(ModbusBoundary* f, nx_modbus_rtu_t* s, uint8_t* bytes,
         f->now += 100;
     }
     f->now += s->t3_5_us;
-    return nx_modbus_rtu_poll(s, f->now);
+    return true;
+}
+
+/** \brief Deliver timed bytes and service the completed t3.5 silence. */
+static bool request(ModbusBoundary* f, nx_modbus_rtu_t* s, uint8_t* bytes,
+                    size_t length) {
+    return feed_request(f, s, bytes, length) && nx_modbus_rtu_poll(s, f->now);
 }
 
 /** \brief Protocol exceptions remain complete CRC-valid wire frames. */
@@ -411,6 +458,14 @@ TEST(ModbusRtu, TxAbortAndRetainedOwnership) {
     ASSERT_FALSE(request(&f, &s, packet, 6));
     ASSERT_TRUE(f.owned && f.transmit && !f.unsafe_deassert);
     ASSERT_TRUE(s.state == NX_MODBUS_LINK_FAULTED && s.tx_length != 0);
+    EXPECT_EQ(s.primary, NX_ERROR_IO);
+    EXPECT_EQ(s.cleanup, NX_ERROR_IO);
+    ModbusBoundary replacement{};
+    const auto config = modbus_config(&replacement);
+    ASSERT_FALSE(nx_modbus_rtu_init(&s, &config));
+    ASSERT_EQ(s.config.port.context, &f);
+    ASSERT_EQ(s.tx_length, f.reply_length);
+    ASSERT_EQ(std::memcmp(s.tx, f.reply, f.reply_length), 0);
     ASSERT_FALSE(nx_modbus_rtu_stop(&s));
     ASSERT_TRUE(s.initialized && f.owned && f.transmit);
     const unsigned sends = f.sends;
@@ -422,7 +477,11 @@ TEST(ModbusRtu, TxAbortAndRetainedOwnership) {
     f.fail_drain = false;
     ASSERT_TRUE(nx_modbus_rtu_recover(&s));
     ASSERT_FALSE(f.owned && !f.transmit && s.tx_length == 0);
+    EXPECT_EQ(s.primary, NX_ERROR_IO);
+    EXPECT_EQ(s.cleanup, NX_SUCCESS);
     ASSERT_TRUE(request(&f, &s, packet, 6));
+    EXPECT_EQ(s.primary, NX_SUCCESS);
+    EXPECT_EQ(s.cleanup, NX_SUCCESS);
     ASSERT_FALSE(f.unsafe_deassert);
 }
 
@@ -453,6 +512,223 @@ TEST(ModbusRtu, TxAbsoluteDeadline) {
     ASSERT_FALSE(request(&f, &s, packet, 6));
     ASSERT_TRUE(s.counters.tx_errors == 1 && f.aborts == 1);
     ASSERT_FALSE(f.owned && !f.transmit && !f.unsafe_deassert);
+}
+
+TEST(ModbusRtu, NeverPassesInfiniteTxDeadline) {
+    for (uint64_t remaining : {100001U, 100000U, 99999U}) {
+        ModbusBoundary f{};
+        nx_modbus_rtu_t s{};
+        ASSERT_NO_FATAL_FAILURE(initialize(&f, &s));
+        uint8_t packet[8] = {17, 3, 0, 0, 0, 1};
+        ASSERT_TRUE(feed_request(&f, &s, packet, 6));
+        f.now = UINT64_MAX - remaining;
+        if (remaining > s.config.tx_timeout_us) {
+            ASSERT_TRUE(nx_modbus_rtu_poll(&s, f.now));
+            EXPECT_EQ(f.tx_deadline, UINT64_MAX - 1U);
+        } else {
+            EXPECT_FALSE(nx_modbus_rtu_poll(&s, f.now));
+            EXPECT_EQ(f.assertions, 0U);
+            EXPECT_EQ(f.sends, 0U);
+            EXPECT_EQ(f.aborts, 0U);
+            EXPECT_FALSE(f.transmit);
+            EXPECT_EQ(s.primary, NX_ERROR_EXHAUSTED);
+            EXPECT_EQ(s.cleanup, NX_SUCCESS);
+        }
+    }
+}
+
+TEST(ModbusRtu, DirectionCanConsumeTheEntireBudget) {
+    ModbusBoundary f{};
+    nx_modbus_rtu_t s{};
+    ASSERT_NO_FATAL_FAILURE(initialize(&f, &s));
+    f.direction_delay = s.config.tx_timeout_us;
+    uint8_t packet[8] = {17, 3, 0, 0, 0, 1};
+    ASSERT_FALSE(request(&f, &s, packet, 6));
+    EXPECT_EQ(f.sends, 0U);
+    EXPECT_EQ(f.aborts, 0U);
+    EXPECT_FALSE(f.transmit);
+    EXPECT_EQ(s.primary, NX_ERROR_TIMEOUT);
+}
+
+TEST(ModbusRtu, WriteExpiryUsesANewAbortBudget) {
+    ModbusBoundary f{};
+    nx_modbus_rtu_t s{};
+    ASSERT_NO_FATAL_FAILURE(initialize(&f, &s));
+    uint8_t packet[8] = {17, 3, 0, 0, 0, 1};
+    ASSERT_TRUE(feed_request(&f, &s, packet, 6));
+    f.after_write = f.now + s.config.tx_timeout_us;
+    ASSERT_FALSE(nx_modbus_rtu_poll(&s, f.now));
+    EXPECT_EQ(f.drains, 0U);
+    EXPECT_EQ(f.aborts, 1U);
+    EXPECT_EQ(f.abort_deadline, f.after_write + s.config.abort_timeout_us);
+    EXPECT_FALSE(f.owned || f.transmit || f.unsafe_deassert);
+}
+
+TEST(ModbusRtu, InvalidAbortBudgetRetainsPortAcrossRecoveryAndStop) {
+    for (uint64_t remaining : {1000U, 999U, 0U}) {
+        ModbusBoundary f{};
+        nx_modbus_rtu_t s{};
+        ASSERT_NO_FATAL_FAILURE(initialize(&f, &s));
+        f.fail_write = true;
+        f.after_write = UINT64_MAX - remaining;
+        uint8_t packet[8] = {17, 3, 0, 0, 0, 1};
+        ASSERT_FALSE(request(&f, &s, packet, 6));
+        EXPECT_FALSE(nx_modbus_rtu_recover(&s));
+        EXPECT_FALSE(nx_modbus_rtu_stop(&s));
+        EXPECT_EQ(f.aborts, 0U);
+        EXPECT_TRUE(s.initialized && f.transmit && f.owned);
+        EXPECT_EQ(s.state, NX_MODBUS_LINK_FAULTED);
+        EXPECT_EQ(s.tx_length, f.reply_length);
+        EXPECT_EQ(s.primary, NX_ERROR_IO);
+        EXPECT_EQ(s.cleanup,
+                  remaining == 0 ? NX_ERROR_STATE : NX_ERROR_EXHAUSTED);
+        EXPECT_FALSE(nx_modbus_rtu_poll(&s, f.now));
+        EXPECT_FALSE(f.unsafe_deassert);
+    }
+}
+
+TEST(ModbusRtu, ClockFailureAndRollbackCannotAuthorizePortAccess) {
+    ModbusBoundary f{};
+    nx_modbus_rtu_t s{};
+    const auto config = modbus_config(&f);
+    f.now = UINT64_MAX;
+    EXPECT_FALSE(nx_modbus_rtu_init(&s, &config));
+    ASSERT_NO_FATAL_FAILURE(initialize(&f, &s));
+    EXPECT_FALSE(nx_modbus_rtu_feed(&s, 17, UINT64_MAX));
+    EXPECT_FALSE(nx_modbus_rtu_poll(&s, UINT64_MAX));
+    nx_modbus_rtu_rx_error(&s, UINT64_MAX);
+    EXPECT_EQ(s.counters.overflows, 1U);
+    EXPECT_EQ(s.counters.clock_errors, 3U);
+    ASSERT_TRUE(nx_modbus_rtu_poll(&s, f.now));
+    uint8_t packet[8] = {17, 3, 0, 0, 0, 1};
+    ASSERT_TRUE(feed_request(&f, &s, packet, 6));
+    const uint64_t observed = f.now;
+    f.after_write = observed - 1U;
+    ASSERT_FALSE(nx_modbus_rtu_poll(&s, observed));
+    EXPECT_EQ(f.drains, 0U);
+    EXPECT_FALSE(nx_modbus_rtu_recover(&s));
+    EXPECT_FALSE(nx_modbus_rtu_stop(&s));
+    EXPECT_EQ(f.aborts, 0U);
+    EXPECT_TRUE(f.owned && f.transmit);
+    EXPECT_EQ(s.primary, NX_ERROR_STATE);
+    EXPECT_EQ(s.cleanup, NX_ERROR_STATE);
+    f.now = observed;
+    ASSERT_TRUE(nx_modbus_rtu_recover(&s));
+    f.after_write = 0;
+    EXPECT_TRUE(request(&f, &s, packet, 6));
+}
+
+TEST(ModbusRtu, ReceiveDirectionFailureRetriesOnlyTheUnfinishedStep) {
+    ModbusBoundary f{};
+    nx_modbus_rtu_t s{};
+    ASSERT_NO_FATAL_FAILURE(initialize(&f, &s));
+    f.fail_receive = true;
+    f.fail_write = true;
+    uint8_t packet[8] = {17, 3, 0, 0, 0, 1};
+    ASSERT_FALSE(request(&f, &s, packet, 6));
+    ASSERT_EQ(s.state, NX_MODBUS_LINK_FAULTED);
+    ASSERT_FALSE(f.owned || f.unsafe_deassert);
+    EXPECT_TRUE(f.transmit);
+    f.fail_receive = false;
+    f.fail_abort = true;
+    EXPECT_TRUE(nx_modbus_rtu_stop(&s));
+    EXPECT_EQ(f.aborts, 1U);
+    EXPECT_FALSE(f.transmit);
+    EXPECT_FALSE(nx_modbus_rtu_stop(&s));
+    EXPECT_EQ(f.aborts, 1U);
+}
+
+TEST(ModbusRtu, MissingByteTimeRequiresFreshSilenceBeforeRegisterWrite) {
+    for (bool overrun : {false, true}) {
+        ModbusBoundary f{};
+        nx_modbus_rtu_t s{};
+        ASSERT_NO_FATAL_FAILURE(initialize(&f, &s));
+        if (overrun) {
+            nx_modbus_rtu_rx_error(&s, UINT64_MAX);
+        } else {
+            EXPECT_FALSE(nx_modbus_rtu_feed(&s, 0xff, UINT64_MAX));
+        }
+        uint8_t packet[8] = {17, 6, 0, 0, 0, 1};
+        append_crc(packet, 6);
+        /* This suffix has a valid CRC but no proof of preceding silence. */
+        for (uint8_t byte : packet) {
+            f.now += 100;
+            EXPECT_FALSE(nx_modbus_rtu_feed(&s, byte, f.now));
+        }
+        f.now += s.t3_5_us;
+        ASSERT_TRUE(nx_modbus_rtu_poll(&s, f.now));
+        EXPECT_EQ(f.writes, 0U);
+        EXPECT_EQ(f.sends, 0U);
+        ASSERT_TRUE(request(&f, &s, packet, 6));
+        EXPECT_EQ(f.writes, 1U);
+    }
+}
+
+TEST(ModbusRtu, FailedSilenceClockDoesNotRepeatCompletedDirectionChange) {
+    ModbusBoundary f{};
+    nx_modbus_rtu_t s{};
+    ASSERT_NO_FATAL_FAILURE(initialize(&f, &s));
+    f.lose_rx_clock = true;
+    uint8_t packet[8] = {17, 3, 0, 0, 0, 1};
+    ASSERT_FALSE(request(&f, &s, packet, 6));
+    EXPECT_EQ(s.primary, NX_SUCCESS);
+    EXPECT_EQ(s.cleanup, NX_ERROR_STATE);
+    EXPECT_FALSE(f.owned || f.transmit);
+    f.lose_rx_clock = false;
+    f.now = f.tx_deadline;
+    const auto completed = f.releases;
+    ASSERT_TRUE(nx_modbus_rtu_recover(&s));
+    EXPECT_EQ(f.releases, completed);
+    EXPECT_EQ(f.aborts, 0U);
+}
+
+TEST(ModbusRtu, LateAbortCannotReopenAdmission) {
+    ModbusBoundary f{};
+    nx_modbus_rtu_t s{};
+    ASSERT_NO_FATAL_FAILURE(initialize(&f, &s));
+    f.fail_write = true;
+    f.abort_delay = s.config.abort_timeout_us;
+    uint8_t packet[8] = {17, 3, 0, 0, 0, 1};
+    ASSERT_FALSE(request(&f, &s, packet, 6));
+    EXPECT_EQ(s.state, NX_MODBUS_LINK_FAULTED);
+    EXPECT_TRUE(f.transmit && s.tx_length != 0);
+    EXPECT_EQ(s.primary, NX_ERROR_IO);
+    EXPECT_EQ(s.cleanup, NX_ERROR_TIMEOUT);
+    EXPECT_FALSE(nx_modbus_rtu_poll(&s, f.now));
+    f.abort_delay = 0;
+    f.fail_abort = true;
+    EXPECT_TRUE(nx_modbus_rtu_stop(&s));
+    EXPECT_EQ(f.aborts, 1U);
+    EXPECT_EQ(s.primary, NX_ERROR_IO);
+    EXPECT_EQ(s.cleanup, NX_SUCCESS);
+}
+
+TEST(ModbusRtu, CallbackCannotTakeOverInFlightReply) {
+    ModbusBoundary f{};
+    nx_modbus_rtu_t s{};
+    ASSERT_NO_FATAL_FAILURE(initialize(&f, &s));
+    f.reenter = &s;
+    uint8_t packet[8] = {17, 3, 0, 0, 0, 1};
+    ASSERT_TRUE(request(&f, &s, packet, 6));
+    EXPECT_EQ(f.aborts, 0U);
+    EXPECT_EQ(f.drains, 1U);
+    EXPECT_FALSE(f.owned || f.transmit || f.unsafe_deassert);
+}
+
+TEST(ModbusRtu, MaintenanceRejectsUnreadyClockThenRetriesInTheSameDomain) {
+    ModbusBoundary f{};
+    nx_modbus_rtu_t s{};
+    const auto config = modbus_config(&f);
+    ASSERT_TRUE(nx_modbus_rtu_init(&s, &config));
+    f.now = UINT64_MAX;
+    ASSERT_FALSE(nx_modbus_rtu_stop(&s));
+    EXPECT_EQ(s.cleanup, NX_ERROR_STATE);
+    EXPECT_EQ(f.aborts, 0U);
+    EXPECT_FALSE(nx_modbus_rtu_init(&s, &config));
+    f.now = UINT64_MAX - config.abort_timeout_us - 1U;
+    ASSERT_TRUE(nx_modbus_rtu_stop(&s));
+    EXPECT_EQ(f.aborts, 1U);
+    EXPECT_EQ(f.abort_deadline, UINT64_MAX - 1U);
 }
 
 TEST(ModbusRtu, ParserFuzz) {

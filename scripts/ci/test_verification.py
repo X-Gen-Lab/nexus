@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts.ci import verification as gate
 
@@ -128,6 +129,28 @@ class VerificationTests(unittest.TestCase):
                      self.results[:-1] + self.results[:1], self.results + [{}]):
             with self.assertRaises(ValueError):
                 gate.aggregate(self.plan, rows)
+
+    def test_worker_completion_order_cannot_change_qualification(self):
+        self.assertEqual(gate.aggregate(self.plan, self.results[::-1]),
+                         gate.aggregate(self.plan, self.results))
+
+    def test_timing_history_never_defines_required_work(self):
+        def selected(plan):
+            tasks = {}
+            for row in plan["obligations"]:
+                if "cases" in row:
+                    tasks.update((case["name"], case) for case in row["cases"])
+                else:
+                    tasks[row["id"]] = {k: v for k, v in row.items() if k != "estimated_seconds"}
+            return tasks
+
+        with mock.patch.object(gate, "WORKER_SECONDS", {}), \
+                mock.patch.object(gate.assembly_chunks, "PROVIDER_SECONDS", {}):
+            missing = gate.plan(self.origin, self.plan["scope"], self.plan["impact"])
+        self.assertEqual(selected(missing), selected(self.plan))
+        self.assertNotEqual(gate.digest(missing), gate.digest(self.plan))
+        with self.assertRaises(ValueError):
+            gate.aggregate(missing, self.results)
 
     def test_selection_reason_and_worker_contract_are_bound_separately(self):
         planned = deepcopy(self.plan)

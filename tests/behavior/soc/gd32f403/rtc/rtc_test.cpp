@@ -166,6 +166,23 @@ TEST_F(F403Rtc, StaleSynchronizationCannotOpen) {
     EXPECT_LT(now, 12001U);
 }
 
+TEST_F(F403Rtc, SynchronizationNeedsAFiniteBudgetBeforeTakingTheGates) {
+    time_step = 0U;
+    now = NX_DEADLINE_NEVER - 12000U;
+    EXPECT_EQ(nx_gd403_rtc_prepare(&rtc), NX_ERROR_EXHAUSTED);
+    EXPECT_EQ(sync_attempts, 0U);
+    EXPECT_EQ(RCU_APB1EN, RCU_APB1EN_TIMER1EN);
+    EXPECT_EQ(rtc.effects, 0U);
+    EXPECT_EQ(nx_gd403_rtc_close(&rtc), NX_SUCCESS);
+
+    now = NX_DEADLINE_NEVER;
+    EXPECT_EQ(nx_gd403_rtc_prepare(&rtc), NX_ERROR_INVALID);
+    now = NX_DEADLINE_NEVER - 12001U;
+    ASSERT_EQ(nx_gd403_rtc_prepare(&rtc), NX_SUCCESS);
+    EXPECT_EQ(sync_attempts, 1U);
+    EXPECT_EQ(nx_gd403_rtc_close(&rtc), NX_SUCCESS);
+}
+
 TEST_F(F403Rtc, BackedUpOscillatorAndGateOwnersAreCheckedBeforeWriting) {
     RCU_BDCTL &= ~static_cast<uint32_t>(RCU_BDCTL_RTCEN);
     EXPECT_EQ(nx_gd403_rtc_prepare(&rtc), NX_ERROR_STATE);
@@ -276,6 +293,12 @@ TEST_F(F403Rtc, SampleIsWithheldOnBudgetOrCoherencyFailure) {
     transition = CounterTransition::Stable;
     high_reads = low_reads = 0U;
     time_step = 600U;
+    EXPECT_EQ(nx_rtc_port_counter_read(&counter, &out), NX_ERROR_TIMEOUT);
+    EXPECT_EQ(low_reads, 1U);
+    EXPECT_EQ(out, 0x5185b3f0U);
+
+    time_step = 0U;
+    now = NX_DEADLINE_NEVER - 1000U;
     EXPECT_EQ(nx_rtc_port_counter_read(&counter, &out), NX_ERROR_TIMEOUT);
     EXPECT_EQ(low_reads, 1U);
     EXPECT_EQ(out, 0x5185b3f0U);

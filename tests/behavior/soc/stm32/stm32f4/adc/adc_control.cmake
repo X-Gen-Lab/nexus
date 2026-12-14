@@ -9,7 +9,8 @@ nexus_google_test(nexus_stm32_adc_group_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/adc/adc_group_automatic.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/adc/adc_trigger.c"
-    LIBRARIES Nexus::NativeModel Nexus::CoreTime Nexus::IOADCGroup Nexus::IOStream Nexus::Arch
+    LIBRARIES Nexus::NativeModel Nexus::CoreTime Nexus::IOADCGroup Nexus::IOStream
+        Nexus::IOADCObserver Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 target_include_directories(

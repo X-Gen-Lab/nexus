@@ -12,7 +12,7 @@
         "drivers/spi_quad/quad.h"
       ],
       "io_domains": [
-        "spi"
+        "spi_transaction"
       ],
       "limits": {
         "max_hz": [

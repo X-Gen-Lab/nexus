@@ -8,5 +8,5 @@ nexus_google_test(nexus_lsm6dsox_test
 )
 nexus_google_test(nexus_common_attitude_test
     SOURCES "${nexus_google_root}/components/algorithms/common_attitude_test.cpp"
-    LIBRARIES Nexus::Algorithms
+    LIBRARIES Nexus::AlgorithmsAttitude
 )

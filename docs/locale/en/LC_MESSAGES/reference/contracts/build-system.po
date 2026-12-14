@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 7e03ce75322e4df573597367b4b9c2f13e3c5e6e877b2233712a09e106676526\n"
+"X-Nexus-Source-SHA256: 94851d7eb02f2e78f5c03e581d5ced2d25c1067523ea1458f1809927be76cc05\n"
 
 #: ../../../../../../docs/reference/contracts/build-system.md:9
 msgid "构建与镜像合同"
@@ -126,9 +126,19 @@ msgstr ""
 "use `Nexus::Lifecycle`. `Nexus::Platform` privately coordinates the whole "
 "platform. Applications call only the generated lifecycle entries."
 
-#: ../../../../docs/reference/contracts/build-system.md:32
-msgid "`Nexus::IOContract` 只提供公共声明及其类型依赖。调用设备操作时链接具体领域，例如 `Nexus::IOGPIO`。CPU Runtime 下的 `Nexus::IO` 选择完整 I/O 领域，生产 Platform 下的聚合范围由装配决定。用目标的实际构建输入和链接命令核对选择。编译数据库还可能列出尚未构建的可选目标。"
-msgstr "`Nexus::IOContract` supplies only public declarations and their type dependencies. Link the domain that provides each device operation, such as `Nexus::IOGPIO`. With CPU Runtime, `Nexus::IO` selects all I/O domains. With a production Platform, the assembly determines the aggregate. Check actual build inputs and link commands for the target. The compilation database can also list optional targets that were never built."
+#: docs/reference/contracts/build-system.md:32
+msgid ""
+"`Nexus::IOContract` 只提供公共声明及其类型依赖。调用设备操作时链接具体领域，例如 `Nexus::IOGPIO`。CPU "
+"Runtime 下的 `Nexus::IO` 聚合公共 I/O 领域，独立扩展按需另链。生产 Platform "
+"的聚合范围由装配决定。用目标的实际构建输入和链接命令核对选择。编译数据库还可能列出尚未构建的可选目标。"
+msgstr ""
+"`Nexus::IOContract` supplies only public declarations and their type "
+"dependencies. Link the domain that provides each device operation, such as "
+"`Nexus::IOGPIO`. With CPU Runtime, `Nexus::IO` aggregates public I/O "
+"domains. Link independent extensions as needed. With a production Platform, "
+"the assembly determines the aggregate. Check actual build inputs and link "
+"commands for the target. The compilation database can also list optional "
+"targets that were never built."
 
 #: ../../../../../../docs/reference/contracts/build-system.md:30
 msgid ""
@@ -215,19 +225,138 @@ msgstr ""
 "the typed IR own specific mode mappings; MCU names and vendor mode strings "
 "must not be added to the common graph."
 
-#: ../../../../../../docs/reference/contracts/build-system.md:46
-msgid ""
-"`Nexus::IOUART` 提供基础字节 UART、格式检查和必要 wake；word、stream、RS485 为显式扩展。应用在 TOML "
-"外装配 RS485 adapter 时也链接其目标。SPI helper 和已选 DMA 路径分别连接真实依赖；ADC stream/group "
-"只选相应机制。按真实函数引用与消费者选编，不按文件名猜测。"
+#: docs/reference/contracts/build-system.md:56
+msgid "装配按已选模式连接实现需要的目标。使用自供端口或在装配外组合组件时，按实际调用链接相应目标。公共头声明可见不代表已链接全部操作。"
 msgstr ""
-"`Nexus::IOUART` provides basic byte UART, format validation, and necessary "
-"wake support; word, stream, and RS485 support are explicit extensions. "
-"Applications that assemble an RS485 adapter outside TOML must also link its "
-"target. SPI helpers and selected DMA paths each link their actual "
-"dependencies; ADC stream/group support selects only the corresponding "
-"mechanisms. Select compilation from actual function references and "
-"consumers, not filename guesses."
+"The assembly links targets required by the selected modes. When supplying "
+"your own ports or composing components outside the assembly, link the "
+"operations you call. Visible public declarations do not guarantee linked "
+"implementations."
+
+#: docs/reference/contracts/build-system.md:0
+msgid "操作"
+msgstr "Operation"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "CMake 目标"
+msgstr "CMake target"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "UART 字节、格式检查和唤醒"
+msgstr "UART bytes, format checks and wake"
+
+#: docs/reference/contracts/build-system.md:0
+msgid ""
+"`Nexus::IOUART`。特殊字宽、连续流和 RS485 分别选 "
+"`Nexus::IOUARTWord`、`Nexus::IOUARTStream`、`Nexus::IOUARTRS485`"
+msgstr ""
+"`Nexus::IOUART`. Select `Nexus::IOUARTWord`, `Nexus::IOUARTStream` and "
+"`Nexus::IOUARTRS485` for special word widths, continuous streaming and RS485"
+" respectively"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "同步 SPI、I²C"
+msgstr "Synchronous SPI and I²C"
+
+#: docs/reference/contracts/build-system.md:0
+msgid ""
+"`Nexus::IOSPI`、`Nexus::IOI2C`。`Nexus::BMP280SPI` 和 `Nexus::TMP117I2C` "
+"分别声明所需端口"
+msgstr ""
+"`Nexus::IOSPI` and `Nexus::IOI2C`. `Nexus::BMP280SPI` and `Nexus::TMP117I2C`"
+" each declare the required port"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "异步 SPI、I²C 请求与推进"
+msgstr "Asynchronous SPI and I²C requests and service"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "`Nexus::IOSPIAsync`、`Nexus::IOI2CAsync`"
+msgstr "`Nexus::IOSPIAsync` and `Nexus::IOI2CAsync`"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "SPI 分段轮询、帧、DMA 事务"
+msgstr "Multi-segment polling SPI, frames and DMA transactions"
+
+#: docs/reference/contracts/build-system.md:0
+msgid ""
+"分别选 "
+"`Nexus::IOSPITransaction`、`Nexus::IOSPIFrames`、`Nexus::IOSPIDMATransaction`"
+msgstr ""
+"`Nexus::IOSPITransaction`, `Nexus::IOSPIFrames` and "
+"`Nexus::IOSPIDMATransaction` respectively"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "I²C 软件总线恢复、目标模式"
+msgstr "I²C software bus recovery and target mode"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "分别选 `Nexus::IOI2CBusClear`、`Nexus::IOI2CTarget`"
+msgstr "`Nexus::IOI2CBusClear` and `Nexus::IOI2CTarget` respectively"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "ADC 单次采样、观察、连续流、分组采样"
+msgstr ""
+"ADC single sampling, observation, continuous streaming and group sampling"
+
+#: docs/reference/contracts/build-system.md:0
+msgid ""
+"分别选 "
+"`Nexus::IOADC`、`Nexus::IOADCObserver`、`Nexus::IOADCStream`、`Nexus::IOADCGroup`"
+msgstr ""
+"`Nexus::IOADC`, `Nexus::IOADCObserver`, `Nexus::IOADCStream` and "
+"`Nexus::IOADCGroup` respectively"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "基础块流、帧布局与二维 DMA 借用"
+msgstr "Basic block streams, frame layout and two-dimensional DMA borrowing"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "基础块流选 `Nexus::IOStream`，帧操作选 `Nexus::IOFrameStream`"
+msgstr ""
+"Use `Nexus::IOStream` for basic block streams and `Nexus::IOFrameStream` for"
+" frame operations"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "同步 Flash 与区域、异步操作、维护"
+msgstr ""
+"Synchronous flash and regions, asynchronous operations and maintenance"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "分别选 `Nexus::IOFlash`、`Nexus::IOFlashAsync`、`Nexus::IOFlashMaintenance`"
+msgstr ""
+"`Nexus::IOFlash`, `Nexus::IOFlashAsync` and `Nexus::IOFlashMaintenance` "
+"respectively"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "同步块设备、异步块传输、SDIO 控制"
+msgstr ""
+"Synchronous block devices, asynchronous block transfers and SDIO control"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "分别选 `Nexus::IOBlock`、`Nexus::IOBlockAsync`、`Nexus::IOSDIO`"
+msgstr ""
+"`Nexus::IOBlock`, `Nexus::IOBlockAsync` and `Nexus::IOSDIO` respectively"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "USB 描述校验"
+msgstr "USB descriptor validation"
+
+#: docs/reference/contracts/build-system.md:0
+msgid "`Nexus::IOUSBProfile`，无需引入 Device 控制器实现"
+msgstr ""
+"`Nexus::IOUSBProfile` works independently of the device controller "
+"implementation"
+
+#: docs/reference/contracts/build-system.md:70
+msgid ""
+"若具体控制器需要 DMA 或独占引脚才能完成传输或恢复，实现必须保留这些依赖。ESP-IDF 托管工程按[托管接入](../../guides/esp-"
+"idf.md)选择组件和模式。"
+msgstr ""
+"If a controller needs DMA or exclusive pin access for transfers or recovery,"
+" its implementation must retain those dependencies. For ESP-IDF hosted "
+"projects, select components and modes through [hosted "
+"integration](../../guides/esp-idf.md)."
 
 #: ../../../../../../docs/reference/contracts/build-system.md:48
 msgid "增量与产物失效"
@@ -249,13 +378,15 @@ msgstr "Application or platform C changes"
 msgid "只重编真实编译依赖"
 msgstr "Recompile only actual compilation dependencies"
 
-#: ../../../../../../docs/reference/contracts/build-system.md:0
-msgid "TOML/选中事实/生成器修改"
-msgstr "TOML, selected facts, or generator changes"
+#: docs/reference/contracts/build-system.md:0
+msgid "TOML、包声明的事实或生成器修改"
+msgstr "Changes to TOML, declared package facts or the generator"
 
-#: ../../../../../../docs/reference/contracts/build-system.md:0
-msgid "重新配置并拒绝陈旧 bundle"
-msgstr "Reconfigure and reject a stale bundle"
+#: docs/reference/contracts/build-system.md:0
+msgid "重新核验输入并拒绝陈旧 bundle。即使修改的是未选路线，也必须检查约束"
+msgstr ""
+"Revalidate inputs and reject stale bundles. Check constraints even when only"
+" an unselected route changed"
 
 #: ../../../../../../docs/reference/contracts/build-system.md:0
 msgid "生成内容相同"

@@ -83,8 +83,8 @@ C 模型与 ARM 镜像分别验收，不能用目录调整或源码存在
 1. 读取 assembly，定位唯一 Board，按其精确料号定位 SoC；检查 schema、版本和依赖锁。
 2. 经同一受控快照读取 package 声明的事实与 binding 文件，校验包边界、资料中的已知／未知条件；展开选中的静态声明与器件。
 3. 建立资源占用表，检查模式能力、冲突、clock、IRQ、memory、ABI 和 layout。
-4. 原子写入单份 `resolved.json`，记录所有决定、拒绝项和输入摘要。
-5. 从该 IR 导出硬件配置头、只读资源表及 linker 输入；CMake 读取必要选项并按自己声明的目标依赖编译。
+4. 从配置 IR 生成 `resolved.json`，记录已选配置和输入摘要。若拒绝配置，从诊断中读取原因。
+5. 从同一份 IR 导出硬件配置头、只读资源表及链接输入。重新核验输入后原子发布整组产物。CMake 读取必要选项并按声明的目标依赖编译。
 6. 对实际 ELF/map/BIN 验证 vector、startup、handler、区域容量和产物身份；结果成为证据，不能反向冒充硬件资格。
 
 `resolved.json` 保存 schema、选中 package/料号/后端、有效选项、clock/memory/ABI、资源 claims、已选器件、证据限制和输入 hash。它不是 CMake target 依赖图，也不包含平台猜测的业务线程、role 或领域策略。
@@ -97,7 +97,9 @@ CMake 的每个库显式声明自己的代码依赖、公共头与私有 SDK 编
 
 解析器从同一次读取的装配和目录快照建立 `IntentPlan`。执行和内存决策共同约束设备图。目标准入再核对时钟、控制器、内核和外部存储，布局与组件检查沿用该图。冲突诊断保留双方的来源。配置依赖包含公共规则与实际使用的领域策略，选择不明时保留完整候选集。已加载的条件策略与当前字节不符时，重启 Python 进程并重新配置。
 
-平台 schema 2 从同一份 IR 产生两个摘要。`configuration_sha256` 绑定完整配置及作者输入，供配置重放和资源审计使用。`image_sha256` 保留作者路径和解析后的布局等决策，排除作者文件原始摘要以及 `static_ram_bytes`、`flash_load_bytes`、`regions` 三项预算限制。平台生成头用 `NEXUS_IMAGE_SHA256` 标识链接约束，CMake 的 `NEXUS_CONFIG_SHA256` 仍指完整配置。旧的 schema 1 镜像沿用完整摘要。产物核验见[构建合同](build-system.md)。
+平台 schema 2 从同一份 IR 产生两个摘要。配置重放与资源审计使用 `configuration_sha256`，对应 CMake 的 `NEXUS_CONFIG_SHA256`，覆盖完整配置和输入身份。链接约束使用 `image_sha256`，保留作者逻辑路径、选定装配、控制器实现和布局，排除原始来源字节摘要、未选候选路线及 `static_ram_bytes`、`flash_load_bytes`、`regions` 三项预算限制。旧的 schema 1 镜像沿用完整摘要。
+
+两种摘要都不能证明实际构建使用了哪些源文件、头文件、工具和选项。按[构建合同](build-system.md)核验镜像清单及链接收据。应用按需包含[生成头](../configuration/generated-output.md)，避免把镜像身份传播到所有编译单元。
 
 ## 5. 资源占用与编译前检查
 

@@ -6,9 +6,11 @@ foreach(family IN ITEMS stm32f103 stm32f107)
     if(family STREQUAL "stm32f107")
         set(selector STM32F107xC)
         set(irq_source)
+        set(irq_contract)
     else()
         set(selector STM32F103xB)
         set(irq_source "${f1_spi_dir}/drivers/spi/spi_irq.c")
+        set(irq_contract Nexus::IOSPIAsync)
     endif()
     nexus_google_test(
         ${target}
@@ -18,7 +20,7 @@ foreach(family IN ITEMS stm32f103 stm32f107)
             "${f1_spi_dir}/drivers/spi/spi.c"
             ${irq_source}
         INCLUDES "${f1_spi_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-        LIBRARIES Nexus::Arch Nexus::IOSPI
+        LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOSPITransaction ${irq_contract}
     )
     nexus_use_cmsis_core(${target})
     target_include_directories(
@@ -42,7 +44,7 @@ nexus_google_test(
         "${f1_spi_dir}/drivers/gpio/gpio.c"
         "${f1_spi_dir}/drivers/spi/spi_frames.c"
     INCLUDES "${f1_spi_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::IOSPI
+    LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOSPIFrames
 )
 nexus_use_cmsis_core(stm32f103_spi_frames_contracts)
 target_include_directories(

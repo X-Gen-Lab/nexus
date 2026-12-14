@@ -8,7 +8,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_smbus
-    PUBLIC Nexus::IOI2C
+    PUBLIC Nexus::IOI2CAsync
     PRIVATE Nexus::CoreTime Nexus::Arch nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::SMBus ALIAS nexus_smbus)

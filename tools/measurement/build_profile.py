@@ -54,7 +54,8 @@ def probe_source(cpu, language, abi):
 def attributes(readelf, objects):
     """Read the object attributes in one invocation. LTO objects may omit tags."""
     output = run_adapter([readelf, "-A", *objects], 30, output_limit=8 << 20).decode()
-    records = re.split(r"^File: .*\n", output, flags=re.MULTILINE)
+    # Windows readelf emits CRLF. Preserve all whitespace within attribute values.
+    records = re.split(r"^File: .*\n", output.replace("\r\n", "\n"), flags=re.MULTILINE)
     if len(objects) > 1:
         records = records[1:]
     if len(records) != len(objects):

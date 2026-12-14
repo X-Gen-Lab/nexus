@@ -33,6 +33,10 @@ foreach(family IN ITEMS gd32f407 gd32f450 gd32f470)
         flash_test.cpp
         model.h
     )
+    target_link_libraries(
+        "${family}_flash_test"
+        PRIVATE Nexus::IOFlashMaintenance
+    )
 endforeach()
 nexus_gd_fmc_host(
     gd32f470_flash_data_test

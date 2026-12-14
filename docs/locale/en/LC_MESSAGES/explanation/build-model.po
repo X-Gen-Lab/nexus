@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: a073c6972a21031967301b44145ea71653405d3228fbd6a7e70009cef0097758\n"
+"X-Nexus-Source-SHA256: a5122b8db101fc53799742c9adc918789e1a6d3adfb67ead11cdd0f4ca78b010\n"
 
 #: ../../../../../../docs/explanation/build-model.md:9
 msgid "构建模型与使用要求"
@@ -197,15 +197,18 @@ msgstr ""
 msgid "增量与失败"
 msgstr "Incremental builds and failure"
 
-#: ../../../../../../docs/explanation/build-model.md:57
+#: docs/explanation/build-model.md:57
 msgid ""
-"普通 C 修改由 Ninja 和编译器依赖触发相关工作。TOML、选中事实或生成器改变重新配置；相同生成内容保留时间戳。无变化构建不应再 "
-"configure、编译或链接。"
+"普通 C 修改由 Ninja "
+"和编译器依赖触发相关工作。TOML、包事实或生成器改变时重新配置。即使只给未选外设的绑定文件加空行，也要核验来源并更新审计记录。相同的生成内容保留时间戳，因此使用这些头的对象可以保持不变。可用"
+" [Ninja 日志](../guides/troubleshooting.md)核对实际执行。"
 msgstr ""
-"Ninja and compiler dependencies schedule work affected by ordinary C "
-"changes. TOML, selected fact or generator changes trigger reconfiguration; "
-"identical generated content retains timestamps. An unchanged build should "
-"not configure, compile or link again."
+"Ninja and compiler dependencies determine what to rebuild after a C change. "
+"Changes to TOML, package facts or the generator trigger reconfiguration. "
+"Even a blank line in the binding file of an unselected peripheral requires "
+"source verification and an updated audit record. Unchanged generated files "
+"keep their timestamps, allowing dependent objects to stay current. Check the"
+" [Ninja log](../guides/troubleshooting.md) for the commands that ran."
 
 #: ../../../../../../docs/explanation/build-model.md:59
 msgid ""

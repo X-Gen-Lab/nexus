@@ -35,6 +35,8 @@ Arch 不依赖 SoC、I/O、内核或厂商 SDK。Core 的 acquire/release public
 
 在 Cortex-M 和 Native 中，`Nexus::Arch` 提供基础原语、浅睡眠和 `nx_arch_features().security_state`。缓存维护和冷态缓存控制需另链接 `Nexus::ArchCache`，MPU、SAU 和 CMSE 需另链接 `Nexus::ArchProtection`。仍须核实所选 CPU 的能力与调用上下文。
 
+直接调用 `nx_arch_cycle_snapshot` 时链接 `Nexus::ArchCycle`。`Nexus::IOCycleProbe` 已声明该依赖。Native 的快照调用始终返回 `false`。
+
 ## CPU 局部互斥与上下文
 
 `nx_arch_irq_save/restore` 保存并恢复输入 PRIMASK，token 只在同 CPU/线程内

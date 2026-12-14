@@ -39,7 +39,6 @@ typedef struct {
     nx_bus_owner_t* owner;
     nx_time_us_t last_observed;
     nx_owner_observation_t observation;
-    bool observed;
 } nx_owner_observer_t;
 /**
  * \brief           Bind an initialized exact owner without creating work.
@@ -55,7 +54,9 @@ nx_result_t nx_owner_observer_bind(nx_owner_observer_t* observer,
  * \param[in]       now: Monotonic timestamp, independent of service result.
  * \param[out]      out: Distinct stable output, no retained references.
  * \return          Actual service result; invalid bindings reject beforehand.
- * \note            Clock reversal never blocks drain or rewrites its result.
+ * \note            NX_DEADLINE_NEVER or clock reversal reports NX_ERROR_IO
+ *                  in diagnostic_result and preserves the last valid time.
+ *                  Clock errors never block drain or change service results.
  *                  Snapshot uses the existing guard outside hardware service.
  *                  No callback, slot scan or worker occurs under that guard.
  *                  Quarantine and elapsed deadlines never release a loan.

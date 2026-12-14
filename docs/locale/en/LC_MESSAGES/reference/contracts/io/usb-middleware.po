@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: aead9821304e616e3d83ba15552432230de15ec89d3cda584a59dd79c9333e7e\n"
+"X-Nexus-Source-SHA256: 4c947ce33f9480dc702191d7fbcb2343dcd1a5d89bd51766a0bb5c5f5f417b00\n"
 
 #: ../../../../../../docs/reference/contracts/io/usb-middleware.md:9
 msgid "ST USB 中间件接入"
@@ -22,6 +22,19 @@ msgstr ""
 #: ../../../../../../docs/reference/contracts/io/usb-middleware.md:13
 msgid "按需官方 Core middleware"
 msgstr "Optional official Core middleware"
+
+#: docs/reference/contracts/io/usb-middleware.md:15
+msgid ""
+"通过 TOML 或直接调用 CMake 选择 ST USB Device 或 Host Core 时，生产平台的包中必须声明 `\"vendor\": "
+"\"stm32\"`。配置器依据所选包的厂商字段判断，不按系列名称前缀推断。内建 Native 模型仅供测试。CPU "
+"Runtime、未知厂商和其他厂商均不能选入。"
+msgstr ""
+"Selecting the ST USB Device or Host Core through TOML or a direct CMake call"
+" requires the production platform package to declare `\"vendor\": "
+"\"stm32\"`. The configurator checks the vendor field in the selected "
+"package. The family name prefix grants no permission. The built-in Native "
+"model is for tests only. CPU Runtime, unknown vendors and other vendors "
+"cannot select these components."
 
 #: ../../../../../../docs/reference/contracts/io/usb-middleware.md:15
 msgid ""

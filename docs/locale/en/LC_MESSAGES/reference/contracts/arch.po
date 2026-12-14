@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 2262e58b7507e1639abd6d0bbd934f6b9408f2896e1d90d31b64dc24743bd35e\n"
+"X-Nexus-Source-SHA256: d409a6cea228e6c25b277a45ef856196e8efe400bf31287783044a5a8ce5251e\n"
 
 #: ../../../../../../docs/reference/contracts/arch.md:9
 msgid "CPU、原子操作与运行时装配契约"
@@ -102,6 +102,15 @@ msgstr ""
 "for cache maintenance and cold cache control, and `Nexus::ArchProtection` "
 "for MPU, SAU and CMSE. Check capabilities and calling context for the "
 "selected CPU."
+
+#: docs/reference/contracts/arch.md:38
+msgid ""
+"直接调用 `nx_arch_cycle_snapshot` 时链接 `Nexus::ArchCycle`。`Nexus::IOCycleProbe` "
+"已声明该依赖。Native 的快照调用始终返回 `false`。"
+msgstr ""
+"Link `Nexus::ArchCycle` when calling `nx_arch_cycle_snapshot` directly. "
+"`Nexus::IOCycleProbe` already declares this dependency. On Native, the "
+"snapshot call always returns `false`."
 
 #: ../../../../../../docs/reference/contracts/arch.md:34
 msgid "CPU 局部互斥与上下文"

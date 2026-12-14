@@ -149,15 +149,22 @@ def selection(assembly, root=ROOT, *, test_support=False, evidence=()):
     validation["configuration"] = "validated"
     if typed.cpu_profile.arch == "native":
         validation["physical_hil"] = "not_applicable"
+    context = typed.provider_context
+    if context.external:
+        provider = dict(context.identity)
+    elif context.package is not None:
+        package = context.package
+        provider = {"id": package.id, "family": package.family, "vendor": package.vendor,
+                    "scope": package.scope, "manifest_sha256": package.manifest_sha256}
+    else:
+        provider = {"family": typed.soc_family, "scope": "native_model"}
     result = {"schema_version": 1, "kind": "selected_support",
             "selection": {key: data[key] for key in
                           ("board", "soc_family", "part", "package",
                            "backend", "clock_profile", "cpu", "irq",
-                           "optimization", "physical_pcb_revision")},
+                           "optimization", "physical_pcb_revision", "components")},
             "configuration_sha256": data["configuration_sha256"],
-            "provider_package": (dict(typed.provider_context.identity)
-                if typed.provider_context.identity is not None else
-                {"family": typed.soc_family, "scope": "native_model"}),
+            "provider_package": provider,
             "os": os_selection(typed, data),
             "silicon_admission": silicon[None],
             "controllers": controllers, "endpoints": endpoints,
@@ -639,9 +646,12 @@ def selection_summary(result, language):
         (label("实板修订", "PCB revision"), selected["physical_pcb_revision"]),
         (label("器件", "Part"), selected["part"]),
         (label("封装", "Package"), selected["package"]),
+        (label("包适用范围", "Package scope"), result["provider_package"].get("scope")),
         (label("运行后端", "Backend"), selected["backend"]),
         (label("时钟", "Clock"), selected["clock_profile"]),
         (label("配置摘要", "Configuration SHA-256"), result["configuration_sha256"])]
+    if selected["components"]:
+        rows.append((label("已选组件", "Selected components"), ", ".join(selected["components"])))
     for item in result["controllers"]:
         values = [item["id"], item["controller"], item["kind"], item["mode"]]
         rows.append((label("控制器", "Controller"), " / ".join(values)))

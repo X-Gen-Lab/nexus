@@ -43,6 +43,8 @@ class ArtifactBuildTests(unittest.TestCase):
             (source / "main.c").write_text(
                 '#include "private.h"\n'
                 '#include "nexus_bindings.h"\n'
+                '#include "nexus_image.h"\n'
+                '_Static_assert(sizeof(NEXUS_IMAGE_SHA256) == 65, "image digest");\n'
                 'int main(void) {\n'
                 '    nx_platform_start_result_t result = nx_platform_start();\n'
                 '    return result.primary == NX_SUCCESS ? 0 : EXIT_FAILED;\n}\n')
@@ -255,22 +257,32 @@ class ArtifactBuildTests(unittest.TestCase):
             author = assembly.read_text()
             before = checked()
             initial = [(digest(path), path.stat().st_mtime_ns) for path in images]
+
+            def recheck_without_rebuild(before):
+                log = graph_build().stdout
+                self.assertIn("ELF budget: passed", log)
+                self.assertNotIn("Building C object", log)
+                self.assertNotIn("Linking C executable", log)
+                after = checked()
+                self.assertNotEqual(before["configuration_sha256"],
+                                    after["configuration_sha256"])
+                self.assertEqual(before["image_sha256"], after["image_sha256"])
+                self.assertEqual([(digest(path), path.stat().st_mtime_ns)
+                                  for path in images], initial)
+                self.assertIn("no work to do", graph_build().stdout)
+                return after
+
+            with self.subTest(change="unselected board binding"):
+                facts = json.loads(board_bytes)
+                led = next(row for row in facts["bindings"] if row["id"] == "led0")
+                led["initial"] = 0
+                board.write_text(json.dumps(facts))
+                before = recheck_without_rebuild(before)
             for flash, ram in ((61440, 32768), (61440, 28672)):
                 with self.subTest(flash=flash, ram=ram):
                     assembly.write_text(author.replace("65536", str(flash)).replace(
                         "32768", str(ram)))
-                    log = graph_build().stdout
-                    self.assertIn("ELF budget: passed", log)
-                    self.assertNotIn("Building C object", log)
-                    self.assertNotIn("Linking C executable", log)
-                    after = checked()
-                    self.assertNotEqual(before["configuration_sha256"],
-                                        after["configuration_sha256"])
-                    self.assertEqual(before["image_sha256"], after["image_sha256"])
-                    self.assertEqual([(digest(path), path.stat().st_mtime_ns)
-                                      for path in images], initial)
-                    self.assertIn("no work to do", graph_build().stdout)
-                    before = after
+                    before = recheck_without_rebuild(before)
             with self.subTest(change="layout"):
                 assembly.write_text(author.replace("2048", "3072"))
                 self.assertIn("Linking C executable", graph_build().stdout)

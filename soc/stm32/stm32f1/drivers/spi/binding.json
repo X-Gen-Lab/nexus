@@ -180,7 +180,8 @@
         "drivers/spi/spi_dma.h"
       ],
       "io_domains": [
-        "dma"
+        "dma",
+        "spi_async"
       ],
       "limits": {
         "max_hz": [
@@ -544,6 +545,9 @@
     {
       "kind": "spi",
       "mode": "irq-transfer",
+      "io_domains": [
+        "spi_async"
+      ],
       "implementation": "spi_irq",
       "controllers": [
         "SPI2"

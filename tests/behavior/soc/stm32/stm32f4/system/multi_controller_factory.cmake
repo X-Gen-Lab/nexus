@@ -41,7 +41,7 @@ foreach(multi_family stm32)
         "${NEXUS_SOC_SOURCE_${multi_soc}}/drivers/spi/spi_dma.c"
         "${NEXUS_SOC_SOURCE_${multi_soc}}/drivers/i2c/i2c_async.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async/i2c_v1_async.c"
-        LIBRARIES Nexus::IOI2C Nexus::IOSPI Nexus::IOUART Nexus::Arch
+        LIBRARIES Nexus::CoreTime Nexus::IOI2CAsync Nexus::IODMA Nexus::IOSPIAsync Nexus::IOUART Nexus::Arch
         INCLUDES "${multi_bundle}" "${NEXUS_SOURCE_DIR}/io/private"
             "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async"
             "${NEXUS_SOC_SOURCE_${multi_soc}}"

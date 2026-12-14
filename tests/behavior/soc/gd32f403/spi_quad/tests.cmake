@@ -10,7 +10,7 @@ nexus_google_test(nexus_gd32f403_spi_quad_test
         "${gd403_gpio_spl}/Source/gd32f403_spi.c"
         "${gd403_gpio_spl}/Source/gd32f403_gpio.c"
         "${gd403_gpio_spl}/Source/gd32f403_rcu.c"
-    LIBRARIES Nexus::IOSPI Nexus::Arch
+    LIBRARIES Nexus::IOSPITransaction Nexus::CoreTime Nexus::Arch
     INCLUDES "${gd403_gpio_package}/../common/spi_quad" "${NEXUS_SOURCE_DIR}/io/private" "${gd403_gpio_package}"
 )
 target_include_directories(
@@ -24,7 +24,7 @@ include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")
 nexus_use_cmsis_core(nexus_gd32f403_spi_quad_test)
 target_compile_definitions(
     nexus_gd32f403_spi_quad_test
-    PRIVATE NX_GD403_GPIO_PORT_MASK=5U
+    PRIVATE GD32F403 NX_GD403_GPIO_PORT_MASK=5U
 )
 set_property(
     SOURCE

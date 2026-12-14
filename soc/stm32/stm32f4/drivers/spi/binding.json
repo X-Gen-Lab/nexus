@@ -344,6 +344,9 @@
     {
       "kind": "spi",
       "mode": "dma",
+      "io_domains": [
+        "spi_async"
+      ],
       "controllers": [
         "SPI1",
         "SPI2",

@@ -229,8 +229,7 @@ init、进入 wait/send/receive 或释放存储。关闭和 join 仍须先完成
 释放的终态。一次 destroy 返回 BUSY 只是防护，不替代未来 publisher 已停止的证明。
 每个成功 milestone 只执行一次；超时继续使用原 absolute deadline 的结果，不靠反复
 构造新 deadline 掩盖失败。恢复重试由外部策略给出新预算，且继续保留未归还资源。
-外部 [UARTOwner 示例](https://github.com/X-Gen-Lab/nexus-examples/tree/codex/next-generation-platform/apps/uart_owner_runtime)
-实现单 coordinator 的单调停止 milestones；失败后只重试失败阶段，不重复已成功 join。
+可参考[旧版 UARTOwner 的停止顺序](https://github.com/X-Gen-Lab/nexus-examples/blob/d98c8a52dd826b684aafbb17e7c43324095eb44e/apps/uart_owner_runtime/lifecycle.c)。协调者记录已完成的阶段，失败后从保留的阶段重试，避免重复已成功的 join。
 
 ## 低功耗、诊断与安全边界
 

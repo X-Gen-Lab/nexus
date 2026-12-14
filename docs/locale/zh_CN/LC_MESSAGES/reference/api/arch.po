@@ -232,13 +232,14 @@ msgstr "Cortex-M ISB、RV32 FENCE.I 或 Xtensa ISYNC 仅作用于本核。Native
 msgid "Snapshot an already enabled free-running cycle counter."
 msgstr "读取已启用自由运行周期计数器的快照。"
 
-#: ../../../../../../docs/reference/api/arch.md:16
+#: docs/reference/api/arch.md:16
 msgid ""
-"Counter frequency follows CPU clock. Use unsigned snapshot subtraction only "
-"for intervals shorter than 2^32 cycles; this counter is neither shared "
-"monotonic time nor a deadline."
+"Link Nexus::ArchCycle on Cortex-M. Counter frequency follows CPU clock. Use "
+"unsigned snapshot subtraction only for intervals shorter than 2^32 cycles; "
+"this counter is neither shared monotonic time nor a deadline."
 msgstr ""
-"计数器频率随 CPU 时钟变化。仅可对短于 2^32 个周期的区间使用无符号快照相减；该计数器既不是共享单调时间，也不是 deadline。"
+"在 Cortex-M 上链接 Nexus::ArchCycle。计数器频率随 CPU 时钟变化。仅可对短于 2^32 "
+"个周期的区间使用无符号快照相减。该计数器不能用作共享单调时间或截止时间。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid "[out] DWT CYCCNT snapshot, unchanged when unavailable."

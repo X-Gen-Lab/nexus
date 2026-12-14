@@ -7,7 +7,7 @@ add_library(nexus_f407_waveform_model OBJECT)
 nexus_google_sources(nexus_f407_waveform_model STM32F4_LL
     SOURCES "${pwm_drivers}/analog.c" "${pwm_f4}/drivers/ip/av/av.c"
         "${pwm_f4}/drivers/timer/timer_waveform.c"
-    LIBRARIES Nexus::CoreTime Nexus::IOStream Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOFrameStream Nexus::Arch
     INCLUDES ${pwm_includes}
 )
 nexus_google_test(nexus_f407_pwm_adc_test STM32F4_LL

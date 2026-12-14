@@ -64,7 +64,7 @@ def emit_bundle(result, output):
     layer alone combines the complete compiler, linker and binding projections.
     """
     from tools.configure import cpu as cpu_profiles
-    from tools.configure import dependencies, kernel, memory as memory_regions, metadata
+    from tools.configure import dependencies, kernel, memory as memory_regions, metadata, pipeline
     from tools.configure.ir import thaw
     from tools.configure.providers import controller_constructions, descriptor
     from tools.configure.ir import ConfigurationIR
@@ -73,10 +73,13 @@ def emit_bundle(result, output):
     write = lambda name, data: (output / name).write_text(data, encoding="utf-8")
     write("resolved.json", json.dumps(resolved_projection(result), indent=2,
                                       sort_keys=True) + "\n")
+    # Image identity is opt-in. A controller change must not invalidate every
+    # translation unit that needs only clock, CPU or kernel definitions.
+    write("nexus_image.h", "#ifndef NEXUS_IMAGE_H\n#define NEXUS_IMAGE_H\n"
+          f'#define NEXUS_IMAGE_SHA256 "{result.image_sha256}"\n#endif\n')
     profile, policy = result.cpu_profile, result.kernel
     header = ["/* Generated from the sole resolved configuration. */",
               "#ifndef NEXUS_CONFIG_H", "#define NEXUS_CONFIG_H",
-              f'#define NEXUS_IMAGE_SHA256 "{result.image_sha256}"',
               f'#define NEXUS_EXACT_PART "{result.part}"',
               f'#define NEXUS_CORE_HZ {result.clock["core_hz"]}u',
               f'#define NEXUS_CLOCK_INPUT_HZ {result.clock["input_hz"]}u',
@@ -94,7 +97,7 @@ def emit_bundle(result, output):
                    "#endif", "#ifndef NX_IO_CYCLE_PROBES",
                    "#define NX_IO_CYCLE_PROBES 1", "#endif"]
     if result.clock["source"] == "hse":
-        header.insert(7, f'#define NEXUS_HSE_HZ {result.clock["input_hz"]}u')
+        header.append(f'#define NEXUS_HSE_HZ {result.clock["input_hz"]}u')
     if "hse_bypass" in result.clock:
         header.append(f'#define NEXUS_CLOCK_HSE_BYPASS {int(result.clock["hse_bypass"])}')
     for field in ("apb1_hz", "apb2_hz", "apb1_timer_hz", "apb2_timer_hz",
@@ -112,6 +115,7 @@ def emit_bundle(result, output):
     pad_banks = sorted({item.kind + "/" + pad.registers for item in result.controllers
                         if item.integration is not None for pad in item.integration.pads})
     cmake = [f'set(NEXUS_SOC_FAMILY "{result.soc_family}")',
+             f'set(NEXUS_ST_USB_ALLOWED {"ON" if pipeline.st_usb_allowed(context) else "OFF"})',
              'set(NEXUS_SOC_SOURCE_DIRECTORY "' +
              source + '")',
              'set(NEXUS_INPUT_TREES "' +
@@ -191,18 +195,6 @@ def emit_bundle(result, output):
             cmake.append(f"set(NEXUS_FEATURE_{name.upper()} {'ON' if enabled else 'OFF'})")
             if macro is not None:
                 header.append(f"#define {macro} {int(enabled)}")
-    for selection in result.controllers:
-        prefix = "NEXUS_" + selection.id.replace("-", "_").upper()
-        header.append(f"#define {prefix}_SELECTED 1")
-        if selection.kind == "gpio":
-            mask = selection.options.mask
-            header.append(f"#define {prefix}_MASK {mask}u")
-        irq = getattr(selection.options, "irq", None)
-        for field in ("rx_capacity", "baud", "irq_priority", "event_capacity"):
-            value = (irq.priority if irq is not None else None) if (
-                field == "irq_priority") else getattr(selection.options, field, None)
-            if value is not None:
-                header.append(f"#define {prefix}_{field.upper()} {value}u")
     header.extend(["#endif", ""])
     write("nexus_config.h", "\n".join(header))
     names = tuple(re.match(r"set\((NEXUS_[A-Za-z0-9_]+)\s", line).group(1)

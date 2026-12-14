@@ -237,7 +237,7 @@ class RuntimeCMakeTests(RuntimeConsumerAssertions, unittest.TestCase):
         with (source / "CMakeLists.txt").open("a") as project:
             project.write(
                 'add_executable(scalar numeric.c)\n'
-                'target_link_libraries(scalar PRIVATE Nexus::Algorithms)\n'
+                'target_link_libraries(scalar PRIVATE Nexus::AlgorithmsNumeric)\n'
                 'get_target_property(profile Nexus::Config NEXUS_BUILD_PROFILE)\n'
                 'file(WRITE "${CMAKE_BINARY_DIR}/profile.txt" "${profile}")\n')
         self.assert_configures(source, build)
@@ -261,7 +261,8 @@ class RuntimeCMakeTests(RuntimeConsumerAssertions, unittest.TestCase):
                          "--native", "--build", build, "--profile", path,
                          "--target", "scalar", "--ninja", "ninja"])
         graph = json.loads(result.stdout)
-        self.assertIn("nexus_algorithms", graph["targets"])
+        self.assertIn("nexus_algorithms_numeric", graph["targets"])
+        self.assertNotIn("nexus_algorithms", graph["targets"])
         self.assertIn("scalar", graph["link_command"])
         self.assertNotIn("app_cpp", graph["targets"])
         self.assertEqual({unit["language"] for unit in graph["compilations"]}, {"C"})
@@ -334,15 +335,21 @@ class RuntimeCMakeTests(RuntimeConsumerAssertions, unittest.TestCase):
         with (source / "CMakeLists.txt").open("a") as project:
             project.write("add_executable(minimal minimal.c)\n"
                           "target_link_libraries(minimal PRIVATE Nexus::Runtime)\n"
+                          "add_executable(observer observer.c)\n"
+                          "target_link_libraries(observer PRIVATE Nexus::OwnerObserver)\n"
                           "add_executable(full main.c)\n"
                           "target_link_libraries(full PRIVATE Nexus::Runtime "
                           "Nexus::Core Nexus::IO)\n")
         (source / "minimal.c").write_text(
             '#include "nexus/core/status.h"\n'
             'int main(void) { return NX_SUCCESS != 0; }\n')
+        (source / "observer.c").write_text(
+            '#include "nexus/components/owner_observer.h"\n'
+            'int main(void) { return nx_owner_observer_bind(NULL, NULL) != NX_ERROR_INVALID; }\n')
         self.assert_configures(source, build)
         run_ok(["cmake", "--build", build, "--parallel", "2"])
         for target, selected in (("minimal", set()),
+                                 ("observer", {"request.c", "time.c"}),
                                  ("app_c", {"gpio.c", "pin_state.c", "request.c", "time.c"}),
                                  ("app_cpp", {"gpio.c", "pin_state.c", "request.c", "time.c"}),
                                  ("full", None)):
@@ -350,6 +357,8 @@ class RuntimeCMakeTests(RuntimeConsumerAssertions, unittest.TestCase):
                 executable = target + (".exe" if os.name == "nt" else "")
                 run_ok([build / "bin" / executable])
                 inputs = run_ok(["ninja", "-C", build, "-t", "inputs", "-E", target])
+                if target == "observer":
+                    self.assertNotIn("/os/wait.c", inputs.stdout.replace("\\", "/"))
                 used = {path.name for line in inputs.stdout.splitlines()
                         if line.endswith(".c") and
                         (path := (build / line).resolve()).is_relative_to(ROOT) and

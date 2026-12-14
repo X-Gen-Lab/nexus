@@ -38,8 +38,12 @@ result/count。借用期间输出 result=BUSY、count=0，避免把尚未发布�
 ## Owner 的显式进度诊断
 
 可选 `Nexus::OwnerObserver` 由唯一 owner 执行者调用。每次调用恰好执行一次真实
-`nx_bus_owner_service`，原样返回服务结果。BUSY 单独计数，其他错误另计；观察时钟
-逆跳写入 diagnostic_result，不覆盖 service_result，也不阻止继续 drain。
+`nx_bus_owner_service`，原样返回服务结果。BUSY 单独计数，其他错误另计。
+
+`observed_at` 记录本次输入的读数。读数为 `NX_DEADLINE_NEVER` 或时钟回退时，
+在 `diagnostic_result` 报告 `NX_ERROR_IO`，保持最近一次有效时间和最大间隔不变。
+时钟错误不覆盖 `service_result`，也不阻止排空。绑定后，`last_observed` 为
+`NX_DEADLINE_NEVER` 表示尚未收到有效读数。
 
 随后在已有短 metadata guard 内复制 active ticket、request state 和 idle；不调用
 硬件、不遍历槽数组。复制结果不保留 request/payload 引用。quarantines 是观察次数，

@@ -160,23 +160,29 @@ def observations(directory, expected):
     checked = aggregate(expected, summary["results"])
     if canonical_digest(summary) != canonical_digest(checked):
         raise ValueError("summary and execution set differ")
-    images, chunks = {}, {}
+    batches = {row["id"]: row for row in expected["obligations"] if "cases" in row}
+    images, cases = {}, {}
     key = "assembly-results/observed.json"
     for receipt in checked["results"]:
         if key not in receipt["reports"]:
             continue
         chunk = receipt["id"]
+        batch = batches.pop(chunk)
         path = directory / ("assemblies-" + chunk) / key
         graph = load_json(path, max_bytes=64 << 20)
         if (digest(path) != receipt["reports"][key] or graph["schema"] != 1
                 or graph["source"] != receipt["checkout"] or graph["chunk"] != chunk
+                or graph["assembly"] != batch["assembly"] or not batch["cases"]
                 or images.keys() & graph["images"].keys()):
             raise ValueError("incomplete or conflicting graph")
-        chunks[chunk] = graph["assembly"]
+        for case in batch["cases"]:
+            if case["name"] in cases:
+                raise ValueError("duplicate assembly case")
+            cases[case["name"]] = case
         images.update(graph["images"])
-    if not chunks or not images:
+    if batches or not cases or not images:
         raise ValueError("missing observed assembly contexts")
-    return dict(schema=1, images=images, chunks=chunks)
+    return dict(schema=1, images=images, cases=cases)
 
 
 def shadow(before, after):
@@ -188,7 +194,8 @@ def shadow(before, after):
             raise ValueError("baseline does not match old graph")
         old = observations(before, left)
         new = observations(after, right)
-        if old["chunks"] != new["chunks"] or old["images"].keys() != new["images"].keys():
+        # Every batch is bound to its own run. Compare the actual cases across runs.
+        if old["cases"] != new["cases"] or old["images"].keys() != new["images"].keys():
             raise ValueError("assembly inventory changed")
         return affected(right["impact"]["changes"], old, new)
     except (ValueError, TypeError, AttributeError, KeyError, OSError):

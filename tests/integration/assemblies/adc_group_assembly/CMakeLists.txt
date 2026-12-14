@@ -12,7 +12,10 @@ find_package(
     NO_DEFAULT_PATH
 )
 nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
-nexus_add_firmware(adc_group_contract SOURCES main.c)
+nexus_add_firmware(adc_group_contract
+    SOURCES main.c
+    LIBRARIES Nexus::IOStream Nexus::IOADCObserver
+)
 nexus_target_warnings(adc_group_contract STRICT)
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
 get_target_property(fixture_config Nexus::Platform NEXUS_CONFIG_DIR)

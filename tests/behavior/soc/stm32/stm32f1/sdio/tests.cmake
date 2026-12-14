@@ -9,7 +9,7 @@ nexus_google_test(
         "${f1_dir}/drivers/sdio/sdio_function.c"
         "${f1_dir}/drivers/gpio/gpio.c"
     INCLUDES "${f1_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOBlock
+    LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOSDIO
 )
 nexus_use_cmsis_core(stm32f103_sdio_contracts)
 target_include_directories(

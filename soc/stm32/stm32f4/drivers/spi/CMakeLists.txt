@@ -24,5 +24,15 @@ if(spi_modes)
             nexus_soc_stm32f4
             PRIVATE "${CMAKE_CURRENT_LIST_DIR}/spi_dma.c"
         )
+        if("spi_dma_transaction" IN_LIST NEXUS_REQUIRED_IO_DOMAINS)
+            set_property(
+                SOURCE
+                    "${CMAKE_CURRENT_LIST_DIR}/spi_dma.c"
+                    TARGET_DIRECTORY
+                    nexus_soc_stm32f4
+                APPEND
+                PROPERTY COMPILE_DEFINITIONS NX_STM32F4_SPI_DMA_SEQUENCE=1
+            )
+        endif()
     endif()
 endif()

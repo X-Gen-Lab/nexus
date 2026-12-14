@@ -123,6 +123,7 @@ add_library(nexus_arch STATIC arch.c)
 target_include_directories(nexus_arch PUBLIC "{ROOT / 'arch/include'}")
 target_link_libraries(nexus_arch PRIVATE nexus_owned_warnings)
 add_library(Nexus::Arch ALIAS nexus_arch)
+add_library(Nexus::ArchCycle ALIAS nexus_arch)
 add_subdirectory("{ROOT / 'core'}" core)
 add_subdirectory("{ROOT / 'io'}" io)
 {component}
@@ -160,6 +161,12 @@ target_link_libraries(consumer PRIVATE {target} nexus_owned_warnings)
             root = Path(folder)
             self.prepare(root, kind)
             self.build_and_run(root)
+            if kind == "usb":
+                objects = {path.stem for path in (root / "build").rglob("*.c.*")
+                           if path.suffix in {".o", ".obj"}}
+                self.assertIn("usb_profile.c", objects)
+                self.assertFalse(objects & {"usb_device.c", "dma.c", "request.c",
+                                             "wake.c"}, sorted(objects))
 
     def test_usb_descriptors_validate_without_a_selected_usb_controller(self):
         self.consumer("usb")

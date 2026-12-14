@@ -18,6 +18,13 @@ from scripts.ci.check_required_jobs import required_jobs
 from tools.evidence.common import atomic_json, digest as file_digest, load_json, sha256_value
 from tools.evidence.identity import canonical_digest as digest
 
+# Runner seconds from CI 49039255013. Missing estimates leave the worker required.
+WORKER_SECONDS = {
+    "style": 145, "docs": 225, "tools": 1139, "sdk": 1479, "tidy": 1205, "cppcheck": 1587,
+    "native-debug": 353, "native-release": 295, "native-asan": 363, "native-tsan": 364,
+    "arch": 338, "threadx": 184, "os-security": 272,
+}
+
 
 def require(condition, message):
     if not condition:
@@ -57,41 +64,40 @@ def hosted_reports(root, event="schedule", impact=None):
 
 def obligations(root):
     """Derive assembly cases from the same declarations as the workers."""
-    # Scheduling hints in runner seconds from CI 49039255013. Never select by cost.
     rows = []
 
-    def add(name, job, estimates, reports, **extra):
-        rows.append(dict(id=name, job=job, reports=reports, estimated_seconds=estimates,
+    def add(name, job, reports, **extra):
+        rows.append(dict(id=name, job=job, reports=reports,
                          revision="head" if name in ("sdk", "style") else "checkout",
                          prerequisites=["changes"], **extra))
 
-    add("style", "code-quality", 145, ["quality/style-gate.json"])
-    add("docs", "docs", 225, ["documentation/documentation-build.json", "quality/docs-tests.json"])
-    add("tools", "tool-contracts", 1139, [
+    add("style", "code-quality", ["quality/style-gate.json"])
+    add("docs", "docs", ["documentation/documentation-build.json", "quality/docs-tests.json"])
+    add("tools", "tool-contracts", [
         f"quality/tools-{suite}.json"
         for suite in ("ci", "configure", "testing", "integration", "freertos")])
-    add("sdk", "tool-contracts", 1479, ["quality/sdk-consumers/verification.json",
-                                      "quality/robot/evidence/verification.json"])
-    for name, seconds in (("tidy", 1205), ("cppcheck", 1587)):
+    add("sdk", "tool-contracts", ["quality/sdk-consumers/verification.json",
+                                  "quality/robot/evidence/verification.json"])
+    for name in ("tidy", "cppcheck"):
         tool = "clang-tidy" if name == "tidy" else name
-        add(name, "code-quality", seconds, [f"quality/{tool}.schedule.json"])
-    for name, cost in (("native-debug", 353), ("native-release", 295),
-                       ("native-asan", 363), ("native-tsan", 364)):
-        add(name, "build-test", cost, [f"{name}/tdd/execution.json",
-                                      f"{name}/tdd/build-schedule.json"])
-    add("arch", "build-test", 338, [name + "/report.json" for name in (
+        add(name, "code-quality", [f"quality/{tool}.schedule.json"])
+    for name in ("native-debug", "native-release", "native-asan", "native-tsan"):
+        add(name, "build-test", [f"{name}/tdd/execution.json", f"{name}/tdd/build-schedule.json"])
+    add("arch", "build-test", [name + "/report.json" for name in (
         "arch-compiler", "cache-control", "cortex-runtime", "os-profiles",
         "os-wait-cost", "os-resources", "stm32-memory")] + ["stm32f4-devices/results.json"])
-    add("esp-hosted", "build-test", None, hosted_reports(root))
-    add("threadx", "build-test", 184, ["os-threadx/report.json"])
-    add("os-security", "build-test", 272, ["os-mpu/mpu-matrix.json",
-                                          "os-secure-runtime/secure-matrix.json"])
+    add("esp-hosted", "build-test", hosted_reports(root))
+    add("threadx", "build-test", ["os-threadx/report.json"])
+    add("os-security", "build-test", ["os-mpu/mpu-matrix.json",
+                                      "os-secure-runtime/secure-matrix.json"])
     for chunk in assembly_chunks.contracts(assembly_chunks.plan(root)):
-        seconds = sum(assembly_chunks.PROVIDER_SECONDS.get(case["name"], 0)
-                      for case in chunk["cases"]) or None
-        add(chunk["id"], "build-test", seconds, ["assembly-results/report.json",
-                                                "assembly-results/observed.json"],
+        add(chunk["id"], "build-test", ["assembly-results/report.json",
+                                       "assembly-results/observed.json"],
             cases=chunk["cases"], assembly=chunk["assembly"])
+    for row in rows:
+        row["estimated_seconds"] = (sum(assembly_chunks.provider_seconds(case["name"])
+                                        for case in row.get("cases", ()) if not case["preset"])
+                                    or WORKER_SECONDS.get(row["id"]))
     return rows
 
 

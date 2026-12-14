@@ -159,6 +159,7 @@ class RuntimeAuditTests(unittest.TestCase):
                        item['facts']['cpu']['fpu'] == 'none')
         names = ('core/src/request.c', 'core/src/time.c', 'core/src/fault.c',
                  'arch/arm/cortex_m/nx_arch_cortex_m.c',
+                 'arch/arm/cortex_m/nx_arch_cycle.c',
                  'arch/nx_arch_features.c',
                  'arch/arm/cortex_m/nx_arch_cache.c',
                  'arch/arm/cortex_m/nx_arch_cache_control.c',
@@ -195,7 +196,8 @@ class RuntimeAuditTests(unittest.TestCase):
                 database.write_text(json.dumps(objects))
                 return gate.compiled_objects(root, build, variant, consumer=consumer)
 
-            optional = {'nx_arch_mpu.c', 'nx_arch_security.c', 'nx_arch_nonsecure.c'}
+            optional = {'nx_arch_mpu.c', 'nx_arch_security.c', 'nx_arch_nonsecure.c',
+                        'nx_arch_cycle.c'}
             cache = {'nx_arch_cache.c', 'nx_arch_cache_control.c'}
             kernel = [e for e in entries if Path(e['file']).name not in
                       optional | cache | {'request.c'}]

@@ -16,9 +16,11 @@
 #include "drivers/spi/dma.h"
 #include "nexus/arch/arch.h"
 #include "nexus/core/time.h"
-#include "spi_dma_sequence_owner.h"
 #include "stm32f4xx_ll_spi.h"
 #include "system/stm32f407_clock.h"
+#if defined(NX_STM32F4_SPI_DMA_SEQUENCE)
+#include "spi_dma_sequence_owner.h"
+#endif
 
 #ifndef NX_STM32_DMA_DISABLE
 #define NX_STM32_DMA_DISABLE(stream, mask) ((stream)->CR &= ~(uint32_t)(mask))
@@ -825,6 +827,7 @@ const nx_spi_endpoint_ops_t nx_stm32_spi_dma_endpoint_ops = {
     .on_port = on_port,
 };
 
+#if defined(NX_STM32F4_SPI_DMA_SEQUENCE)
 /** \brief Validate every future DMA span before first CS or outer admission. */
 static nx_result_t
 sequence_validate(void* context, void* child,
@@ -975,3 +978,4 @@ nx_stm32_spi_dma_owner_attach_wake(const nx_spi_dma_transaction_port_t* port,
     }
     return attach_wake(sequence->context, wake, syscall_ceiling);
 }
+#endif

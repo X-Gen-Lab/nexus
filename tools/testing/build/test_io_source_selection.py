@@ -45,7 +45,7 @@ class IOSourceSelectionTests(unittest.TestCase):
                         self.assertEqual(result.returncode, 0, result.stderr)
 
     def sources(self, kinds=(), *, family="stm32f4", components=(),
-                external_component=False, required_target=None, broker=False,
+                external_component=None, required_target=None, broker=False,
                 network=False, modes=("irq-byte-event",), extra_domains=(),
                 build=False):
         with tempfile.TemporaryDirectory(prefix="nexus io sources ") as folder:
@@ -67,6 +67,7 @@ set(NEXUS_SELECTED_CONTROLLERS "{controllers}")
 add_library(nexus_abi_options INTERFACE)
 add_library(nexus_arch INTERFACE)
 add_library(Nexus::Arch ALIAS nexus_arch)
+add_library(Nexus::ArchCycle ALIAS nexus_arch)
 add_library(nexus_build_options INTERFACE)
 add_library(nexus_owned_warnings INTERFACE)
 add_subdirectory("{ROOT / 'core'}" core EXCLUDE_FROM_ALL)
@@ -88,14 +89,43 @@ set(nexus_lwip_source "{ROOT / 'ext/lwip'}")
 include("{ROOT / 'components/protocols/network/Profiles.cmake'}")
 nexus_lwip_profile("" LwIP LwIPTCP FALSE)
 '''
-            if external_component:
+            if external_component == "bmp280":
+                project += f'''
+add_subdirectory("{ROOT / 'components/devices/bmp280'}" bmp280)
+add_executable(consumer main.c)
+target_link_libraries(consumer PRIVATE Nexus::BMP280SPI)
+'''
+                (root / "main.c").write_text('''
+#include "nexus/components/bmp280_spi.h"
+static nx_result_t transfer(void* context, const uint8_t* tx, uint8_t* rx,
+                            size_t count, nx_time_us_t deadline,
+                            size_t* transferred) {
+    if (count != 2U || tx[0] != 0xd0U || deadline != 10U)
+        return NX_ERROR_INVALID;
+    ++*(unsigned*)context;
+    rx[1] = 0x58U;
+    *transferred = count;
+    return NX_SUCCESS;
+}
+int main(void) {
+    unsigned calls = 0U;
+    const nx_spi_endpoint_ops_t ops = { .transfer = transfer };
+    const nx_spi_endpoint_t endpoint = { &ops, &calls };
+    nx_bmp280_transport_port_t port =
+        nx_bmp280_spi_transport(&endpoint, (nx_clock_t){0});
+    const uint8_t tx[] = {0xd0U, 0U};
+    uint8_t rx[2] = {0};
+    return port.exchange(port.context, tx, rx, 2U, 10U) != NX_SUCCESS ||
+           calls != 1U || rx[1] != 0x58U;
+}
+''')
+            elif external_component == "tmp117":
                 project += f'''
 function(nexus_apply_target_policy target)
 endfunction()
 add_subdirectory("{ROOT / 'components/devices/tmp117'}" tmp117)
 add_executable(consumer main.c)
 target_link_libraries(consumer PRIVATE Nexus::TMP117I2C)
-target_link_options(consumer PRIVATE -Wl,--gc-sections)
 '''
                 (root / "main.c").write_text('''
 #include "nexus/components/tmp117_i2c.h"
@@ -143,36 +173,27 @@ target_link_libraries(consumer PRIVATE {required_target})
                                     capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0,
                              result.stdout + result.stderr)
+            ninja = shutil.which("ninja", path=environment["PATH"])
+            self.assertIsNotNone(ninja, "Prepared Ninja is required")
+            target = ("consumer" if external_component or required_target
+                      else "nexus_io")
+            build = build or bool(external_component)
+            action = ["-v", "-j1"] if build else ["-t", "commands"]
+            result = subprocess.run(
+                [ninja, "-C", str(root / "build"), *action, target],
+                env=environment, capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            command_output = result.stdout
             if external_component:
-                result = subprocess.run(
-                    [cmake, "--build", str(root / "build"), "--target",
-                     "consumer", "--parallel", "1"], env=environment,
-                    capture_output=True, text=True, timeout=60)
-                self.assertEqual(result.returncode, 0,
-                                 result.stdout + result.stderr)
                 result = subprocess.run([str(root / "build/consumer")],
                                         capture_output=True, text=True,
                                         timeout=10)
                 self.assertEqual(result.returncode, 0,
                                  result.stdout + result.stderr)
-            ninja = shutil.which("ninja", path=environment["PATH"])
-            self.assertIsNotNone(ninja, "Prepared Ninja is required")
-            target = ("consumer" if external_component or required_target
-                      else "nexus_io")
-            result = subprocess.run(
-                [ninja, "-C", str(root / "build"), "-t", "commands", target],
-                env=environment, capture_output=True, text=True, timeout=30)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            command_output = result.stdout
-            if build:
-                result = subprocess.run(
-                    [cmake, "--build", str(root / "build"), "--target", target,
-                     "--parallel", "1"], env=environment,
-                    capture_output=True, text=True, timeout=60)
-                self.assertEqual(result.returncode, 0,
-                                 result.stdout + result.stderr)
             sources = set()
             for line in command_output.splitlines():
+                if " -c " not in line:
+                    continue
                 arguments = shlex.split(line)
                 if "-c" not in arguments:
                     continue
@@ -213,6 +234,7 @@ target_link_libraries(consumer PRIVATE {required_target})
                                extra_domains=("uart_stream",), build=True)
         self.assertIn("src/mechanisms/stream.c", sources)
         self.assertIn("src/mechanisms/stream_profile.c", sources)
+        self.assertNotIn("src/mechanisms/frame_stream.c", sources)
         self.assertNotIn("src/api/uart_word.c", sources)
         self.assertNotIn("src/mechanisms/uart_rs485.c", sources)
 
@@ -224,11 +246,11 @@ target_link_libraries(consumer PRIVATE {required_target})
 
     def test_cycle_probe_selects_only_its_two_service_domains(self):
         uart = self.sources(family="native", required_target="Nexus::IOUARTWord")
-        spi = self.sources(family="native", required_target="Nexus::IOSPI")
+        spi = self.sources(family="native", required_target="Nexus::IOSPIDMATransaction")
         probe = self.sources(family="native", required_target="Nexus::IOCycleProbe",
                              build=True)
         self.assertIn("src/api/uart_word.c", uart)
-        self.assertIn("src/api/spi.c", spi)
+        self.assertIn("src/mechanisms/spi_dma_transaction.c", spi)
         self.assertEqual(probe, uart | spi | {"src/mechanisms/cycle_probe.c"})
 
     def test_explicit_rs485_target_needs_no_selected_uart(self):
@@ -240,17 +262,39 @@ target_link_libraries(consumer PRIVATE {required_target})
         self.assertNotIn("src/api/uart_word.c", sources)
         self.assertNotIn("src/mechanisms/stream.c", sources)
 
-    def test_spi_builds_without_unrelated_stream_storage(self):
+    def test_spi_polling_builds_only_the_byte_port(self):
         sources = self.sources(("spi",), modes=("short-poll",), build=True)
-        self.assertIn("src/api/spi.c", sources)
-        self.assertNotIn("src/mechanisms/stream.c", sources)
-        self.assertNotIn("src/mechanisms/frame_stream.c", sources)
-        self.assertNotIn("src/mechanisms/dma.c", sources)
+        self.assertEqual(sources, {"src/api/spi.c", "src/mechanisms/diagnostic.c",
+                                   "src/mechanisms/observation.c"})
+
+    def test_bmp280_builds_only_the_byte_port_for_a_caller_owned_provider(self):
+        self.assertEqual(self.sources(("gpio",), external_component="bmp280"),
+                         {"src/api/spi.c"})
+
+    def test_spi_segments_frames_and_async_do_not_require_dma(self):
+        for domain, source in (("spi_transaction", "src/mechanisms/spi_transaction.c"),
+                               ("spi_frames", "src/api/spi_frames.c"),
+                               ("spi_async", "src/api/spi_async.c")):
+            with self.subTest(domain=domain):
+                sources = self.sources(("spi",), extra_domains=(domain,), build=True)
+                self.assertIn(source, sources)
+                self.assertFalse(any("dma" in name for name in sources))
+
+    def test_spi_dma_transaction_builds_sequence_binding_and_dispatch(self):
+        sources = self.sources(("spi",), extra_domains=("spi_dma_transaction",),
+                               build=True)
+        self.assertLessEqual({"src/mechanisms/spi_dma_owner_binding.c",
+                              "src/mechanisms/spi_dma_sequence.c",
+                              "src/mechanisms/spi_dma_transaction.c"}, sources)
+        self.assertNotIn("src/api/spi_async.c", sources)
+        self.assertNotIn("src/api/spi_frames.c", sources)
+        self.assertNotIn("src/mechanisms/spi_transaction.c", sources)
 
     def test_scalar_adc_builds_without_stream_storage(self):
         sources = self.sources(("adc",), modes=("low-rate-scan",), build=True)
         self.assertIn("src/api/adc.c", sources)
         self.assertIn("src/mechanisms/adc_format.c", sources)
+        self.assertNotIn("src/mechanisms/adc_observer.c", sources)
         self.assertNotIn("src/mechanisms/stream.c", sources)
         self.assertNotIn("src/mechanisms/adc_stream_profile.c", sources)
 
@@ -259,13 +303,34 @@ target_link_libraries(consumer PRIVATE {required_target})
                                extra_domains=("adc_stream",), build=True)
         self.assertIn("src/mechanisms/stream.c", sources)
         self.assertIn("src/mechanisms/adc_stream_profile.c", sources)
+        self.assertNotIn("src/mechanisms/frame_stream.c", sources)
         self.assertNotIn("src/mechanisms/stream_profile.c", sources)
 
+    def test_frame_consumers_keep_geometry_and_stream_storage(self):
+        for domain in ("audio", "capture", "timer_sequence"):
+            with self.subTest(domain=domain):
+                sources = self.sources((domain,), build=True)
+                self.assertIn("src/mechanisms/frame_stream.c", sources)
+                self.assertIn("src/mechanisms/stream.c", sources)
+
+    def test_timer_pulse_needs_no_stream_or_dma(self):
+        self.assertEqual(self.sources(required_target="Nexus::IOTimerPulse",
+                                      build=True), {"src/api/timer_pulse.c"})
+
     def test_explicit_target_keeps_its_public_io_dependency(self):
-        sources = self.sources(required_target="Nexus::IOFlash")
+        sources = self.sources(required_target="Nexus::IOFlash", build=True)
         self.assertIn("src/api/flash.c", sources)
         self.assertIn("src/mechanisms/flash_region.c", sources)
+        self.assertNotIn("src/api/flash_maintenance.c", sources)
         self.assertNotIn("src/api/usb_device.c", sources)
+
+    def test_block_and_companion_ports_only_build_the_requested_dispatch(self):
+        for target, companion in (("Nexus::IOBlock", set()),
+                                  ("Nexus::IOBlockAsync", {"src/api/block_async.c"}),
+                                  ("Nexus::IOSDIO", {"src/api/sdio_io.c"})):
+            with self.subTest(target=target):
+                self.assertEqual(self.sources(required_target=target, build=True),
+                                 {"src/api/block.c"} | companion)
 
     def test_native_platform_builds_only_selected_models(self):
         with tempfile.TemporaryDirectory(prefix="native platform ") as folder:
@@ -321,11 +386,21 @@ target_link_libraries(consumer PRIVATE {required_target})
         self.assertIn("src/api/usb_device.c", sources)
         self.assertIn("src/api/ethernet_frames.c", sources)
         self.assertIn("src/mechanisms/frame_stream.c", sources)
+        self.assertIn("src/mechanisms/i2c_bus_clear.c", sources)
 
     def test_explicit_component_accepts_a_caller_owned_provider(self):
-        self.assertEqual(self.sources(("gpio",), external_component=True), {
-            "src/api/i2c.c", "src/mechanisms/dma.c",
-            "src/mechanisms/i2c_bus_clear.c", "src/mechanisms/wake.c"})
+        self.assertEqual(self.sources(("gpio",), external_component="tmp117"),
+                         {"src/api/i2c.c"})
+
+    def test_i2c_async_recovery_and_target_are_independent(self):
+        for target, expected in (
+                ("Nexus::IOI2CAsync", {"src/api/i2c.c", "src/api/i2c_async.c",
+                                       "src/mechanisms/wake.c"}),
+                ("Nexus::IOI2CBusClear", {"src/mechanisms/i2c_bus_clear.c"}),
+                ("Nexus::IOI2CTarget", {"src/api/i2c_target.c"})):
+            with self.subTest(target=target):
+                self.assertEqual(self.sources(required_target=target, build=True),
+                                 expected)
 
     def test_scalar_broker_does_not_select_uart_or_aggregate_io(self):
         self.assertEqual(self.sources(("gpio", "uart"), broker=True,

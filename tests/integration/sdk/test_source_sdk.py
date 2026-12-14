@@ -1698,6 +1698,7 @@ assert not sys.dont_write_bytecode
                      "core/src/lifecycle.c",
                      "arch/include/nexus/arch/arch.h",
                      "arch/arm/cortex_m/nx_arch_cortex_m.c",
+                     "arch/arm/cortex_m/nx_arch_cycle.c",
                      "arch/arm/cortex_m/private/compiler.h",
                      "arch/arm/cortex_m/private/registers.h",
                      "arch/native/nx_arch_native.c",

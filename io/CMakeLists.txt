@@ -41,9 +41,13 @@ endfunction()
 nexus_io_domain(wake EXPLICIT ALIAS IOWake SOURCES ${nx_io_wake_sources})
 nexus_io_domain(dma EXPLICIT ALIAS IODMA SOURCES ${nx_io_dma_sources})
 nexus_io_domain(stream EXPLICIT ALIAS IOStream
-    SOURCES src/mechanisms/frame_stream.c src/mechanisms/stream.c
-        src/mechanisms/stream_budget.c
+    SOURCES src/mechanisms/stream.c src/mechanisms/stream_budget.c
     DEPENDS nexus_io_dma nexus_io_wake
+    PRIVATE_DEPENDS Nexus::Arch
+)
+nexus_io_domain(frame_stream EXPLICIT ALIAS IOFrameStream
+    SOURCES src/mechanisms/frame_stream.c
+    DEPENDS nexus_io_stream
     PRIVATE_DEPENDS Nexus::Arch
 )
 nexus_io_domain(stream_profile_storage EXPLICIT ALIAS IOStreamProfileStorage
@@ -70,19 +74,41 @@ nexus_io_domain(uart_rs485 ALIAS IOUARTRS485
     DEPENDS nexus_io_uart nexus_io_gpio Nexus::CoreRequest Nexus::CoreTime
     PRIVATE_DEPENDS Nexus::Arch
 )
-nexus_io_domain(spi ALIAS IOSPI
-    SOURCES ${nx_io_spi_sources}
-    DEPENDS nexus_io_wake Nexus::CoreRequest Nexus::CoreTime
+nexus_io_domain(spi ALIAS IOSPI SOURCES ${nx_io_spi_sources})
+nexus_io_domain(spi_async ALIAS IOSPIAsync
+    SOURCES ${nx_io_spi_async_sources}
+    DEPENDS nexus_io_spi nexus_io_wake Nexus::CoreRequest
+)
+nexus_io_domain(spi_frames ALIAS IOSPIFrames
+    SOURCES ${nx_io_spi_frames_sources}
+    DEPENDS Nexus::CoreRequest
+)
+nexus_io_domain(spi_transaction ALIAS IOSPITransaction
+    SOURCES ${nx_io_spi_transaction_sources}
+    DEPENDS nexus_io_spi
+)
+nexus_io_domain(spi_dma_transaction ALIAS IOSPIDMATransaction
+    SOURCES ${nx_io_spi_dma_transaction_sources}
+    DEPENDS nexus_io_spi nexus_io_wake Nexus::CoreRequest Nexus::CoreTime
     PRIVATE_DEPENDS Nexus::Arch
 )
-nexus_io_domain(i2c ALIAS IOI2C
-    SOURCES ${nx_io_i2c_sources}
-    DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
+nexus_io_domain(i2c ALIAS IOI2C SOURCES ${nx_io_i2c_sources})
+nexus_io_domain(i2c_async ALIAS IOI2CAsync
+    SOURCES ${nx_io_i2c_async_sources}
+    DEPENDS nexus_io_i2c nexus_io_wake Nexus::CoreRequest
 )
-nexus_io_domain(i2c_target ALIAS IOI2CTarget SOURCES src/api/i2c_target.c)
+nexus_io_domain(i2c_bus_clear ALIAS IOI2CBusClear
+    SOURCES ${nx_io_i2c_bus_clear_sources}
+)
+nexus_io_domain(i2c_target ALIAS IOI2CTarget SOURCES src/api/i2c_target.c
+    DEPENDS Nexus::CoreRequest
+)
 nexus_io_domain(flash ALIAS IOFlash
-    SOURCES src/api/flash.c src/api/flash_maintenance.c
-        src/mechanisms/flash_region.c
+    SOURCES src/api/flash.c src/mechanisms/flash_region.c
+)
+nexus_io_domain(flash_maintenance ALIAS IOFlashMaintenance
+    SOURCES src/api/flash_maintenance.c
+    DEPENDS nexus_io_flash
 )
 nexus_io_domain(flash_async ALIAS IOFlashAsync SOURCES src/api/flash_async.c
     DEPENDS nexus_io_flash Nexus::CoreRequest
@@ -90,9 +116,12 @@ nexus_io_domain(flash_async ALIAS IOFlashAsync SOURCES src/api/flash_async.c
 nexus_io_domain(nand ALIAS IONAND SOURCES src/api/nand.c
     DEPENDS Nexus::CoreRequest
 )
-nexus_io_domain(block ALIAS IOBlock SOURCES src/api/block.c src/api/block_async.c
-    src/api/sdio_io.c
-    DEPENDS nexus_io_dma Nexus::CoreRequest
+nexus_io_domain(block ALIAS IOBlock SOURCES src/api/block.c)
+nexus_io_domain(block_async ALIAS IOBlockAsync SOURCES src/api/block_async.c
+    DEPENDS nexus_io_block Nexus::CoreRequest
+)
+nexus_io_domain(sdio_io ALIAS IOSDIO SOURCES src/api/sdio_io.c
+    DEPENDS nexus_io_block Nexus::CoreRequest
 )
 nexus_io_domain(external_bus ALIAS IOExternalBus SOURCES src/api/external_bus.c)
 nexus_io_domain(parallel16 ALIAS IOParallel16 SOURCES src/api/parallel16.c)
@@ -120,9 +149,11 @@ nexus_io_domain(image ALIAS IOImage SOURCES src/api/image.c
 nexus_io_domain(dac_tx ALIAS IODACTx SOURCES src/api/dac_tx.c
     DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
-nexus_io_domain(adc ALIAS IOADC
-    SOURCES src/api/adc.c src/mechanisms/adc_observer.c
+nexus_io_domain(adc ALIAS IOADC SOURCES src/api/adc.c
     DEPENDS nexus_io_adc_format
+)
+nexus_io_domain(adc_observer ALIAS IOADCObserver
+    SOURCES src/mechanisms/adc_observer.c
     PRIVATE_DEPENDS Nexus::Arch
 )
 nexus_io_domain(adc_stream ALIAS IOADCStream
@@ -134,9 +165,11 @@ nexus_io_domain(can ALIAS IOCAN SOURCES src/api/can.c
     DEPENDS nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(cec ALIAS IOCEC SOURCES src/api/cec.c)
-nexus_io_domain(usb_device ALIAS IOUSBDevice
-    SOURCES src/api/usb_device.c src/mechanisms/usb_profile.c
-    DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
+nexus_io_domain(usb_profile EXPLICIT ALIAS IOUSBProfile
+    SOURCES src/mechanisms/usb_profile.c
+)
+nexus_io_domain(usb_device ALIAS IOUSBDevice SOURCES src/api/usb_device.c
+    DEPENDS nexus_io_usb_profile nexus_io_dma nexus_io_wake Nexus::CoreRequest
 )
 nexus_io_domain(usb_host ALIAS IOUSBHost SOURCES src/api/usb_host.c
     DEPENDS nexus_io_dma nexus_io_wake Nexus::CoreRequest
@@ -185,22 +218,22 @@ nexus_io_domain(lptim ALIAS IOLPTIM SOURCES src/api/lptim.c
 nexus_io_domain(current_ref ALIAS IOCurrentRef SOURCES src/api/current_ref.c)
 nexus_io_domain(entropy ALIAS IOEntropy SOURCES src/api/entropy.c)
 nexus_io_domain(audio ALIAS IOAudio SOURCES src/api/audio.c
-    DEPENDS nexus_io_stream
+    DEPENDS nexus_io_frame_stream
 )
 nexus_io_domain(capture ALIAS IOCapture SOURCES src/api/capture.c
-    DEPENDS nexus_io_stream
+    DEPENDS nexus_io_frame_stream
 )
 nexus_io_domain(timer_pulse ALIAS IOTimerPulse SOURCES src/api/timer_pulse.c
-    DEPENDS nexus_io_stream
+    DEPENDS Nexus::CoreRequest
 )
 nexus_io_domain(timer_sequence ALIAS IOTimerSequence SOURCES src/api/timer_sequence.c
-    DEPENDS nexus_io_stream
+    DEPENDS nexus_io_frame_stream
 )
 
 nexus_io_domain(cycle_probe EXPLICIT ALIAS IOCycleProbe
     SOURCES src/mechanisms/cycle_probe.c
-    DEPENDS nexus_io_uart_word nexus_io_spi
-    PRIVATE_DEPENDS nexus_arch
+    DEPENDS nexus_io_uart_word nexus_io_spi_dma_transaction
+    PRIVATE_DEPENDS Nexus::ArchCycle
 )
 
 # Common observation is usable without a physical controller. Every other

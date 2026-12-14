@@ -83,6 +83,10 @@ nx_result_t nx_gd32_entropy_prepare(nx_gd32_entropy_state_t* state) {
         return result;
     if (!nx_gd32_system_ready())
         return NX_ERROR_STATE;
+    nx_time_us_t end;
+    result = nx_deadline_finite_after(nx_time_now_us(), 2000U, &end);
+    if (result != NX_SUCCESS)
+        return result;
     nx_arch_irq_state_t saved = nx_arch_irq_save();
     if (!(RCU_AHB2EN & RCU_AHB2EN_TRNGEN)) {
         state->gate = true;
@@ -103,10 +107,14 @@ nx_result_t nx_gd32_entropy_prepare(nx_gd32_entropy_state_t* state) {
     }
     nx_arch_irq_restore(saved);
     /* The iteration ceiling also bounds a stalled monotonic clock. */
-    const nx_time_us_t end = nx_deadline_after(nx_time_now_us(), 2000U);
     unsigned poll = 0U;
-    while (!(RCU_ADDCTL & RCU_ADDCTL_IRC48MSTB)) {
-        if (++poll >= 4096U || nx_deadline_expired(end, nx_time_now_us()))
+    for (;;) {
+        const bool stable = (RCU_ADDCTL & RCU_ADDCTL_IRC48MSTB) != 0U;
+        if (nx_deadline_expired(end, nx_time_now_us()))
+            return NX_ERROR_TIMEOUT;
+        if (stable)
+            break;
+        if (++poll >= 4096U)
             return NX_ERROR_TIMEOUT;
         nx_arch_dsb();
     }

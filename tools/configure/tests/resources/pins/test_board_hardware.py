@@ -168,9 +168,24 @@ mode = 0
         after = self.resolve('[hardware]\ndebug = "jtag"\n')
         self.assertNotEqual(before.configuration_sha256,
                             after.configuration_sha256)
+        self.assertNotEqual(before.image_sha256, after.image_sha256)
         changes = experience.differences(before, after)
         self.assertTrue(any(change["path"].startswith("hardware")
                             for change in changes["changes"]), changes)
+
+    def test_unselected_hardware_options_and_notes_only_change_audit(self):
+        self.options()
+        before = self.gpio('[hardware]\ndebug = "swd"\n')
+        for field, values, extra in (
+                ("options", self.board["hardware_options"]["nor_population"], "w25q64"),
+                ("notes", self.board["unknowns"], "Unverified board fitting")):
+            with self.subTest(field=field):
+                values.append(extra)
+                after = self.gpio('[hardware]\ndebug = "swd"\n')
+                values.pop()
+                self.assertNotEqual(before.configuration_sha256,
+                                    after.configuration_sha256)
+                self.assertEqual(before.image_sha256, after.image_sha256)
 
     def test_generator_source_closure_includes_hardware_contract(self):
         self.options()

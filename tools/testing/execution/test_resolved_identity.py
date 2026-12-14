@@ -28,13 +28,17 @@ class ResolvedIdentityTests(unittest.TestCase):
     def write(self, value):
         self.path.write_text(json.dumps(value))
 
-    def test_image_digest_is_derived_and_only_limits_are_audit_inputs(self):
+    def test_image_digest_is_opt_in_and_ignores_budget_limits_not_layout(self):
         image = self.selected["image_sha256"]
         self.assertRegex(image, r"^[0-9a-f]{64}$")
         self.assertNotEqual(image, self.selected["configuration_sha256"])
-        header = (self.path.parent / "nexus_config.h").read_text()
-        self.assertIn(f'#define NEXUS_IMAGE_SHA256 "{image}"', header)
-        self.assertNotIn(self.selected["configuration_sha256"], header)
+        for name in ("nexus_config.h", "nexus_bindings.h", "nexus_image.h"):
+            header = (self.path.parent / name).read_text()
+            self.assertNotIn(self.selected["configuration_sha256"], header)
+            if name == "nexus_image.h":
+                self.assertIn(f'#define NEXUS_IMAGE_SHA256 "{image}"', header)
+            else:
+                self.assertNotIn("NEXUS_IMAGE_SHA256", header)
         for value in (None, self.selected["configuration_sha256"], "0" * 64):
             with self.subTest(value=value):
                 self.write({**self.selected, "image_sha256": value})
@@ -56,6 +60,58 @@ class ResolvedIdentityTests(unittest.TestCase):
                 self.assertNotEqual(self.selected["configuration_sha256"],
                                     ir.configuration_sha256)
                 self.assertEqual(ir.image_sha256 == image, stable)
+
+    def test_unselected_board_facts_change_only_audit_identity(self):
+        board = self.root / "board/board.json"
+        board.parent.mkdir()
+        original = configure.ROOT / "boards/stm32f407_qiming_v31/board.json"
+        board.write_bytes(original.read_bytes())
+        self.assembly.write_text(self.assembly.read_text().replace(
+            'board = "stm32f407_qiming_v31"', 'board_package = "board"') +
+            '\n[gpio.led0]\nbinding = "led0"\nmode = "output"\n')
+
+        def regenerate():
+            configure.configure(self.assembly, self.path.parent)
+            return resolved_identity(self.path)[0]
+
+        before = regenerate()
+        binding = self.path.parent / "bindings.c"
+        baseline = binding.read_bytes(), binding.stat().st_mtime_ns
+        facts = json.loads(board.read_bytes())
+        for name, selected in (("led1", False), ("led0", True)):
+            with self.subTest(binding=name):
+                led = next(row for row in facts["bindings"] if row["id"] == name)
+                led["initial"] = 0
+                board.write_text(json.dumps(facts))
+                with self.assertRaisesRegex(EvidenceError, "input changed"):
+                    resolved_identity(self.path)
+                after = regenerate()
+                self.assertNotEqual(before["configuration_sha256"],
+                                    after["configuration_sha256"])
+                check = self.assertNotEqual if selected else self.assertEqual
+                check(before["image_sha256"], after["image_sha256"])
+                check(baseline, (binding.read_bytes(), binding.stat().st_mtime_ns))
+                before = after
+
+    def test_uart_baud_does_not_invalidate_gpio_consumer_headers(self):
+        path = configure.ROOT / "tools/configure/assemblies/qiming-baremetal.toml"
+        output = self.path.parent
+        self.assembly.write_bytes(path.read_bytes())
+        configure.configure(self.assembly, output)
+        before = resolved_identity(self.path)[0]
+
+        def gpio_inputs():
+            return {p.name: (p.read_bytes(), p.stat().st_mtime_ns)
+                    for p in output.glob("*.h") if p.name != "nexus_image.h"}
+
+        initial = gpio_inputs()
+        self.assertIn(b"#define NEXUS_LED0_MASK 8u", initial["nexus_bindings.h"][0])
+        self.assembly.write_text(self.assembly.read_text().replace("115200", "57600"))
+        configure.configure(self.assembly, output)
+        after = resolved_identity(self.path)[0]
+        self.assertNotEqual(before["image_sha256"], after["image_sha256"])
+        self.assertEqual(initial, gpio_inputs())
+        self.assertIn(".baud = 57600u", (output / "bindings.c").read_text())
 
     def test_selected_file_preserves_full_configuration_and_file_identity(self):
         selected, artifact = resolved_identity(self.path)

@@ -29,4 +29,4 @@ nx build --checkout . --preset stm32-qiming-baremetal
 
 按[支持范围](docs/reference/platforms/support.md)核对料号、板卡、模式和后端。软件模型、链接和独立消费的证据各有[适用范围](docs/reference/platforms/qualification.md)。实板 HIL 为 `not_executed`，正式发行以 [GitHub Releases](https://github.com/X-Gen-Lab/nexus/releases) 为准。
 
-维护平台时先查[源码地图](docs/development/source-map.md)、[开发流程](docs/development/workflow.md)和[工程合同](docs/reference/contracts/engineering.md)。
+要确认实际编译的能力或排查重复编译，按[排错指南](docs/guides/troubleshooting.md)检查 Ninja 日志。扩展平台时，按[源码地图](docs/development/source-map.md)定位职责，依照 [Board](docs/guides/board-porting.md)、[Provider](docs/guides/provider-porting.md) 或[组件](docs/guides/component-porting.md)指南接入，再按[开发流程](docs/development/workflow.md)和[工程合同](docs/reference/contracts/engineering.md)验证。

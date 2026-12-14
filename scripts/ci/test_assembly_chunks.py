@@ -19,6 +19,49 @@ def workflow(name):
 
 
 class AssemblyScheduling(TestCase):
+    def test_provider_estimates_cannot_select_or_retire_cases(self):
+        from scripts.ci import assembly_chunks as chunks
+
+        def inventory():
+            return sorted((case for group in chunks.plan(ROOT).values() for case in group),
+                          key=lambda case: case.name)
+
+        expected = inventory()
+        for estimates in ({}, {"can_assembly": 1, "retired": 10},
+                          {name: 0 for name in chunks.PROVIDER_SECONDS},
+                          {name: 400 - cost for name, cost in chunks.PROVIDER_SECONDS.items()}):
+            with self.subTest(weights=len(estimates)), \
+                    mock.patch.object(chunks, "PROVIDER_SECONDS", estimates):
+                self.assertEqual(inventory(), expected)
+
+    def test_provider_shards_preserve_every_command_and_output(self):
+        from scripts.ci import assembly_chunks as chunks
+
+        selection = chunks.select(ROOT)
+        expected = [case for cases in chunks.plan(ROOT).values() for case in cases]
+        for count in (1, 3, 7, 100):
+            with self.subTest(count=count):
+                groups = chunks.schedule(selection, provider_shards=count)
+                providers = [group for name, group in groups.items() if name.startswith("provider-")]
+                self.assertEqual(len(providers), min(count, 57))
+                self.assertTrue(all(groups.values()))
+                self.assertCountEqual([case for group in groups.values() for case in group],
+                                      expected)
+        with self.assertRaises(ValueError):
+            chunks.schedule(selection, provider_shards=0)
+
+    def test_incomplete_or_duplicate_schedule_is_rejected_before_dispatch(self):
+        from scripts.ci import assembly_chunks as chunks
+
+        selection = chunks.select(ROOT)
+        names = [case.name for group in chunks.plan(ROOT).values() for case in group
+                 if not case.preset]
+        for members in (names[:-1], names + names[:1], names[:-1] + names[:1]):
+            with self.subTest(length=len(members)), mock.patch.object(
+                    chunks.scheduling, "distribute", return_value=[dict(members=members)]):
+                with self.assertRaises(ValueError):
+                    chunks.schedule(selection)
+
     def test_plan_keeps_all_three_scopes_and_fresh_artifacts(self):
         jobs = workflow("build-matrix")["jobs"]
         self.assertIn("assemblies", jobs)

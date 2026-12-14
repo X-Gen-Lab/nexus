@@ -171,6 +171,13 @@ def emit(result, *, constructions=None):
         header.append(f'#include "{public_include(kind)}"')
     if any(item.kind in {"eth", "eth_frames"} for item in selections):
         header.append('#include "nexus/io/mdio.h"')
+    # Instance tuning stays in the generated constructor. Publish only the
+    # selected faces and GPIO masks needed by applications.
+    for item in selections:
+        prefix = "NEXUS_" + symbol(item.id).upper()
+        header.append(f"#define {prefix}_SELECTED 1")
+        if item.kind == "gpio":
+            header.append(f"#define {prefix}_MASK {item.options.mask}u")
     header += ['#ifdef __cplusplus', 'extern "C" {', '#endif',
                '/** \\brief Startup-only; no scheduler or product worker is created.',
                ' * \\return Primary/cleanup errors and retained effects. On error',

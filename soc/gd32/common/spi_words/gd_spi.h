@@ -13,7 +13,11 @@ typedef struct {
 } nx_gd32_spi_config_t;
 typedef struct {
     const nx_gd32_spi_config_t* config;
-    uint32_t mode, type, speed, pull, af, output;
+    uint32_t mode;
+#if !defined(GD32F403)
+    uint32_t type, speed, pull, af;
+#endif
+    uint32_t output;
     bool ready, active, fault, pins_owned, gate, resetting;
 } nx_gd32_spi_t;
 typedef struct {

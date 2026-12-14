@@ -4,6 +4,9 @@
     {
       "kind": "spi",
       "mode": "irq-frames",
+      "io_domains": [
+        "spi_frames"
+      ],
       "controllers": [
         "SPI2"
       ],

@@ -109,8 +109,6 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     )
     execute_process(COMMAND ${nx_generate} COMMAND_ERROR_IS_FATAL ANY)
     # SPI2 and I2C0 use the polling ports only. GPTimer has no common facade.
-    set(nx_io_spi_sources ${nx_io_spi_port_sources})
-    set(nx_io_i2c_sources ${nx_io_i2c_port_sources})
     set(nx_io_timer_sources "")
     file(READ "${nx_gen}/resolved.json" nx_plan)
     string(JSON nx_count LENGTH "${nx_plan}" bindings)

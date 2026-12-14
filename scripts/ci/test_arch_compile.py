@@ -140,6 +140,15 @@ class CortexCompilerPolicyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'public symbol scope'):
                 gate.check_exports(invalid)
 
+    def test_counter_is_exclusive_to_the_opt_in_object(self):
+        counter = frozenset({'nx_arch_cycle_snapshot'})
+        base = gate.PUBLIC_SYMBOLS - counter
+        for names in (base, counter):
+            exported = ''.join(f'00000000 T {name}\n' for name in names)
+            gate.check_exports(exported, names)
+            with self.assertRaisesRegex(ValueError, 'public symbol scope'):
+                gate.check_exports(exported, gate.PUBLIC_SYMBOLS - names)
+
     def test_unavailable_counter_object_does_not_access_memory(self):
         body = ('00000000 <nx_arch_cycle_snapshot>:\n'
                 ' 0: 2000 movs r0, #0\n 2: 4770 bx lr\n')

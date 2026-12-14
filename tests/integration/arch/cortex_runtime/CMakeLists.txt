@@ -26,6 +26,7 @@ target_link_libraries(
         Nexus::Runtime
         Nexus::CoreRequest
         Nexus::CoreTime
+        Nexus::ArchCycle
         Nexus::ArchCache
         Nexus::ArchProtection
 )

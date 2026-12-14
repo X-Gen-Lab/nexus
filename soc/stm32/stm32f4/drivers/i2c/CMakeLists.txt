@@ -15,6 +15,8 @@ if(i2c_modes)
                 "${CMAKE_CURRENT_LIST_DIR}/i2c_async.c"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async/i2c_v1_async.c"
         )
+        # The shared IRQ/DMA engine validates DMA descriptors before admission.
+        target_link_libraries(nexus_soc_stm32f4 PRIVATE Nexus::IODMA)
         target_compile_definitions(
             nexus_soc_stm32f4
             PRIVATE "NX_I2C_V1_PORT_HEADER=\"drivers/i2c/stm32f407_i2c_port.h\""

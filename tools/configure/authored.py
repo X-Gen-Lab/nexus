@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 
 from tools.configure.ir import Record, freeze
+from tools.configure.validation import board_reference
 from tools.configure.contracts import (
     CONTROLLER_CONTRACTS, CONTROLLER_KINDS, ENDPOINT_FIELDS, USB_ENDPOINT_FIELDS,
     EXTERNAL_ENDPOINT_FIELDS, EXTERNAL_ENDPOINT_KINDS, EXTERNAL_ENDPOINT_REQUIRED,
@@ -69,19 +70,13 @@ def normalize(data, path, root, fail, obj, integer, text, *,
     obj(data, TOP_REQUIRED, TOP_OPTIONAL | KINDS | set(EXTERNAL_ENDPOINT_KINDS) | {"spi_device", "i2c_device", "usb_endpoint"},
         "assembly TOML")
     integer(data["schema"], 2, 2, "assembly schema")
-    if ("board" in data) == ("board_package" in data):
-        fail("Select exactly one Board id or explicit board_package")
-    if "board" in data:
-        name = text(data["board"], "Board id")
-        if "/" in name or "\\" in name or name in {".", ".."}:
-            fail("Board id cannot be a path; use explicit board_package")
+    name, package = board_reference(data)
+    if name is not None:
         package = builtin_board_directory(root, name, fail,
                                           test_support=test_support)
         if not (package / "board.json").is_file():
             fail(f"Unknown Board package id: {name}")
         package = str(package)
-    else:
-        package = text(data["board_package"], "Board package")
     memory = obj(data["memory"], {"main_stack_bytes"},
                  MEMORY_FIELDS - {"main_stack_bytes"},
                  "memory TOML")

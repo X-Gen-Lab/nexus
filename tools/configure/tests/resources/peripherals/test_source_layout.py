@@ -53,6 +53,7 @@ class SourceLayoutTests(unittest.TestCase):
         spec.loader.exec_module(package)
         required = set(package.default_source_files())
         self.assertIn("arch/arm/cortex_m/nx_arch_cortex_m.c", required)
+        self.assertIn("arch/arm/cortex_m/nx_arch_cycle.c", required)
         self.assertNotIn("arch/cortex_m/nx_arch_cortex_m.c", required)
         self.assertTrue((ROOT /
                          "arch/arm/cortex_m/private/compiler.h").is_file())

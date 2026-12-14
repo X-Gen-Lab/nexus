@@ -9,8 +9,17 @@ source_language: en
 
 # Explicit-state numeric algorithms
 
-Select `Nexus::Algorithms` for the portable C11 scalar profile. The caller
-provides every mutable history, coefficient array and workspace, and serializes
+Link the portable C11 algorithms you call. For example, `Nexus::AlgorithmsCRC`
+selects CRC without the math library. XMODEM uses this target. FlashDB also
+selects `Nexus::AlgorithmsEndian` for byte order.
+
+Other independent targets are `Nexus::AlgorithmsNumeric`, `Nexus::AlgorithmsFilter`,
+`Nexus::AlgorithmsPID` (including `control.h`), `Nexus::AlgorithmsMotion`,
+`Nexus::AlgorithmsCalibration` and `Nexus::AlgorithmsAttitude`. Attitude links
+calibration. Select `Nexus::Algorithms` for the full scalar profile including
+statistics, interpolation and portable DSP.
+
+The caller provides every mutable history, coefficient array and workspace, and serializes
 updates with reset and teardown. Algorithms perform no device I/O, clock read,
 allocation or scheduling. The [leaf contract](../../../../components/algorithms/README.md)
 owns the selected conventions; public declarations below own each operation.

@@ -91,7 +91,7 @@ def ninja_records(build, ninja, target):
         rules.write_text("builddir = " + scratch.relative_to(build).as_posix() + "\n")
         for group in batches(objects):
             text = read("-f", str(rules), "-t", "deps", *group)
-            for block in text.strip().split("\n\n"):
+            for block in text.replace("\r\n", "\n").strip().split("\n\n"):
                 header, *paths = block.splitlines()
                 match = re.fullmatch(r"(.+): #deps (\d+), deps mtime \d+ \(VALID\)", header)
                 if match and int(match[2]) == len(paths):
@@ -108,7 +108,10 @@ def inspect_abi(objects, readelf):
 
 
 def compilation(entry, language, profile, tags, deps):
-    argv = shlex.split(entry["command"])
+    # Ninja prints native Windows separators in the compiler path. CMake
+    # records forward slashes. Keep the original command in the receipt.
+    command = entry["command"]
+    argv = shlex.split(command.replace("\\", "/") if sys.platform == "win32" else command)
     expected = profile["languages"][language]
     if expected["argv"][0] not in argv:
         raise EvidenceError("Object driver differs from the probed language")
@@ -130,14 +133,17 @@ def compilation(entry, language, profile, tags, deps):
 def reference_allowed(command, image, resolved):
     """Only the selected ELF's CMake finalizer can enable a test provider."""
     for stage in command.split(" && "):
+        # Windows cmd wrappers quote multiple stages, including directory changes.
+        if "FinalizeFirmware.cmake" not in stage:
+            continue
         argv = shlex.split(stage)
         if len(argv) < 3 or argv[-2] != "-P" or Path(argv[-1]).name != "FinalizeFirmware.cmake":
             continue
         checker, = [arg.removeprefix("-Dcommand=").split(";")
                     for arg in argv if arg.startswith("-Dcommand=")]
-        policy = ["--elf", str(image), "--resolved", str(resolved), "--require-cpu",
-                  "--budget", str(resolved.parent / "resource-budget.json"),
-                  "--report", str(image.with_suffix(".resources.json")), "--allow-reference"]
+        policy = ["--elf", image.as_posix(), "--resolved", resolved.as_posix(), "--require-cpu",
+                  "--budget", (resolved.parent / "resource-budget.json").as_posix(),
+                  "--report", image.with_suffix(".resources.json").as_posix(), "--allow-reference"]
         return checker[-len(policy):] == policy
     return False
 
@@ -147,7 +153,8 @@ def image_graph(args, profile):
     targets, languages = target_graph(build, args.target)
     plan, records, dependencies = ninja_records(build, args.ninja, args.target)
     entries = {item["output"]: item for item in plan if item["output"].endswith((".o", ".obj"))}
-    database = {item["output"]: item for item in json.loads((build / "compile_commands.json").read_text())}
+    database = {Path(item["directory"]) / item["output"]: item
+                for item in json.loads((build / "compile_commands.json").read_text())}
     outputs = [str(build / item) for item in entries]
     arm = profile["cpu"]["arch"] != "native"
     tags = inspect_abi(outputs, args.readelf) if arm else {}
@@ -160,8 +167,8 @@ def image_graph(args, profile):
         target = match[1]
         source = (build / entry["file"]).resolve()
         language = languages[target, source]
-        if obj in database:
-            declared = database[obj]
+        if build / obj in database:
+            declared = database[build / obj]
             if (Path(declared["directory"]) / declared["file"]).resolve() != source:
                 raise EvidenceError(f"Compilation database differs for {obj}")
         elif target in (args.target, args.target + "_nexus_startup"):
@@ -273,7 +280,7 @@ def verify_manifest(path: Path) -> dict:
         build = next(root for root in path.parents
                      if (root / "CMakeFiles/nexus-images.txt").is_file())
         registry = (build / "CMakeFiles/nexus-images.txt").read_text().splitlines()
-        if str(prefix) not in registry:
+        if prefix.as_posix() not in registry:
             raise EvidenceError("Image is not registered by this CMake project")
         args = argparse.Namespace(build=build, target=target, image=path.with_name(target + ".elf"),
                                   platform=receipt["platform"], profile=Path(receipt["profile_file"]["path"]),

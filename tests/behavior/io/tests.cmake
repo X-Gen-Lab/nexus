@@ -24,12 +24,12 @@ nexus_google_test(nexus_spi_async_owner_mock_test SOURCES "${nexus_google_root}/
 
 nexus_google_test(nexus_hardware_contract_test
     SOURCES "${nexus_google_root}/io/dma_test.cpp" "${nexus_google_root}/io/stream_test.cpp" "${nexus_google_root}/os/wake_test.cpp"
-    LIBRARIES Nexus::IOADC Nexus::IOStream Nexus::Arch
+    LIBRARIES Nexus::IOADCObserver Nexus::IOStream Nexus::Arch
 )
 
 nexus_google_test(nexus_i2c_bus_clear_test
     SOURCES "${nexus_google_root}/io/i2c_bus_clear_test.cpp"
-    LIBRARIES Nexus::IOI2C
+    LIBRARIES Nexus::IOI2CBusClear
 )
 
 nexus_google_test(nexus_uart_rs485_test SOURCES "${nexus_google_root}/io/uart_rs485_test.cpp"
@@ -42,7 +42,7 @@ nexus_google_test(nexus_io_observer_test SOURCES "${nexus_google_root}/io/io_obs
 
 nexus_google_test(nexus_io_observation_contract_test
     SOURCES "${nexus_google_root}/io/io_observation_contract_test.cpp"
-    LIBRARIES nexus_io_observation Nexus::IOUART Nexus::IOSPI Nexus::IOI2C
+    LIBRARIES nexus_io_observation Nexus::IOUART Nexus::IOSPIAsync Nexus::IOI2CAsync
 )
 
 nexus_google_test(nexus_io_diagnostic_test
@@ -68,7 +68,7 @@ nexus_google_test(nexus_spi_dma_transaction_test
 )
 
 nexus_google_test(nexus_io_state_machine_test SOURCES "${nexus_google_root}/io/io_state_machine_test.cpp"
-    LIBRARIES Nexus::RequestObserver Nexus::OwnerObserver Nexus::IOADC Nexus::IOI2C Nexus::IOSPI Nexus::IOStream Nexus::IOUART Nexus::UARTOwner
+    LIBRARIES Nexus::RequestObserver Nexus::OwnerObserver Nexus::IOADC Nexus::IOI2CAsync Nexus::IOSPIAsync Nexus::IOStream Nexus::IOUART Nexus::UARTOwner
         Nexus::SPIAsyncOwner Nexus::NativeModel
     INCLUDES "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
 )

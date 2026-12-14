@@ -1,14 +1,16 @@
 # Contract tests for selected pure C algorithms and runtime helpers.
 # Author: Nexus Team
+nexus_google_test(nexus_common_crc_test
+    SOURCES "${nexus_google_root}/components/algorithms/common_crc_test.cpp"
+    LIBRARIES Nexus::AlgorithmsCRC
+)
 nexus_google_test(nexus_common_algorithms_test
     SOURCES "${nexus_google_root}/components/algorithms/common_algorithms_test.cpp"
-    INCLUDES "${NEXUS_SOURCE_DIR}/components/algorithms/include"
     LIBRARIES Nexus::Algorithms
 )
 nexus_google_test(nexus_common_motion_test
     SOURCES "${nexus_google_root}/components/algorithms/common_motion_test.cpp"
-    INCLUDES "${NEXUS_SOURCE_DIR}/components/algorithms/include"
-    LIBRARIES Nexus::Algorithms
+    LIBRARIES Nexus::AlgorithmsCalibration Nexus::AlgorithmsMotion
 )
 nexus_google_test(nexus_common_fsm_test
     SOURCES "${nexus_google_root}/components/runtime/common_fsm_test.cpp"

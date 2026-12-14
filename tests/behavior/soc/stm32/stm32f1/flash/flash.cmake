@@ -4,7 +4,7 @@ function(nexus_f1_flash_contract target device)
         SOURCES
             "${CMAKE_CURRENT_LIST_DIR}/flash_test.cpp"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1/drivers/flash/flash.c"
-        LIBRARIES Nexus::IOFlash Nexus::CoreTime
+        LIBRARIES Nexus::IOFlashMaintenance Nexus::CoreTime
         INCLUDES
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f1"
             "${NEXUS_SOURCE_DIR}/arch/include"

@@ -60,7 +60,7 @@ nexus_google_test(
         "${gd4_spl}/Source/gd32f4xx_spi.c"
         "${gd4_spl}/Source/gd32f4xx_gpio.c"
         "${gd4_spl}/Source/gd32f4xx_rcu.c"
-    LIBRARIES Nexus::IOSPI Nexus::Arch
+    LIBRARIES Nexus::IOSPI Nexus::CoreTime Nexus::Arch
     INCLUDES "${gd4_soc}/../common/spi_words" "${gd4_soc}" "${gd4_soc}/private" "${NEXUS_SOURCE_DIR}/io/private"
 )
 target_link_options(
@@ -76,7 +76,7 @@ nexus_google_test(
         "${gd4_soc}/../common/spi_quad/gd_quad_ops.c"
         "${gd4_spl}/Source/gd32f4xx_spi.c"
         "${gd4_spl}/Source/gd32f4xx_rcu.c"
-    LIBRARIES Nexus::IOSPI Nexus::Arch
+    LIBRARIES Nexus::IOSPITransaction Nexus::CoreTime Nexus::Arch
     INCLUDES "${gd4_soc}/../common/spi_quad" "${gd4_soc}" "${gd4_soc}/private" "${NEXUS_SOURCE_DIR}/io/private"
 )
 target_link_options(

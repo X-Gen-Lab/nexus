@@ -13,13 +13,34 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from scripts.ci import scheduling
 from scripts.ci.reference_matrix import reference_matrix
 from tools.dev import dependencies, process
 from tools.dev.presets import Presets
 from tools.evidence.common import atomic_json
 
-# The previous workflow's audit inventory. Weights are the larger link step
-# in seconds from runs 48970540372 and 48976533115. They only affect placement.
+# The reviewed provider projects. Each case consumes its authored TOMLs.
+PROVIDER_CASES = (
+    "can_assembly", "declared_io_assembly", "ethernet_assembly",
+    "multi_controller_assembly", "rs485_assembly", "stm32_assembly",
+    "stm32f1_adc", "stm32f1_advanced_pwm", "stm32f1_buses", "stm32f1_can",
+    "stm32f1_can_connectivity", "stm32f1_can_normal", "stm32f1_connectivity_dwc",
+    "stm32f1_connectivity_host", "stm32f1_dac", "stm32f1_encoder",
+    "stm32f1_eth_mii", "stm32f1_exti", "stm32f1_family", "stm32f1_flash",
+    "stm32f1_flash_observe", "stm32f1_fsmc", "stm32f1_i2c_10bit",
+    "stm32f1_i2c_master_irq", "stm32f1_i2c_target", "stm32f1_i2s2",
+    "stm32f1_lwip_ipv4", "stm32f1_mdio", "stm32f1_pma_device", "stm32f1_pvd",
+    "stm32f1_pwm", "stm32f1_pwm_adc", "stm32f1_rtc", "stm32f1_sdio",
+    "stm32f1_spi_dma", "stm32f1_spi_dual", "stm32f1_stop", "stm32f1_timer_capture",
+    "stm32f1_timer_pulse", "stm32f1_uart9n1", "stm32f1_uart_flow",
+    "stm32f1_uart_half_duplex", "stm32f1_uart_irda", "stm32f1_uart_lin",
+    "stm32f1_uart_ports", "stm32f1_uart_remap", "stm32f1_uart_rx_dma",
+    "stm32f1_uart_smartcard", "stm32f1_uart_sync", "stm32f1_vldiscovery",
+    "stm32f1_watchdog", "stm32f1_window_watchdog", "stm32f1_wwdg_early_warning",
+    "stm32f4_family", "stm32f4_gpio", "timer_assembly", "usb_assembly",
+)
+
+# Larger link step from runs 48970540372 and 48976533115. Placement only.
 PROVIDER_SECONDS = {
     "can_assembly": 28,
     "declared_io_assembly": 95,
@@ -155,17 +176,11 @@ def preset_case(name, directory, reference=None, *, targets=(), native=False):
     return Case(name, name, directory, commands, tuple(required))
 
 
-def plan(root):
-    groups = {f"provider-{index}": [] for index in range(1, 8)}
-    load = dict.fromkeys(groups, 0)
-    for name in sorted(PROVIDER_SECONDS, key=PROVIDER_SECONDS.get, reverse=True):
-        group = min(load, key=load.get)
-        groups[group].append(provider(root, name))
-        load[group] += PROVIDER_SECONDS[name]
-
+def select(root):
+    """Resolve every required command, output and dependency before scheduling."""
+    selected = [("provider", (), provider(root, name)) for name in PROVIDER_CASES]
     # Keep one preset snapshot per plan. Never cache a previous worker's inputs.
     presets = Presets(root)
-    partitions = {"arm": {}, "feature": {}}
 
     @cache
     def sources(scope, family, backend, components):
@@ -178,26 +193,51 @@ def plan(root):
                           tuple(row["components"]))
         case = preset_case(name, directory, reference, targets=targets,
                            native=row["scope"] == "native")
-        partitions[kind].setdefault(modules, []).append(case)
+        selected.append((kind, modules, case))
 
     for row in reference_matrix(root, presets=presets)["include"]:
         collect("arm", row["preset"], row["build_dir"], row)
     for name, (entry, origin) in presets.rows["configure"].items():
         if (origin == root / "cmake/presets/verification.json" and
                 name.startswith("fixture-io-evolution-") and not entry.get("hidden")):
-            selected = presets.selected("configure", name)
-            directory = Path(selected["binaryDir"]).relative_to(root).as_posix()
+            configure = presets.selected("configure", name)
+            directory = Path(configure["binaryDir"]).relative_to(root).as_posix()
             build = presets.selected("build", name)
             if build["configurePreset"] != name:
                 raise ValueError("feature uses a different configure preset")
             collect("feature", name, directory, targets=build["targets"])
+    if {kind for kind, _, _ in selected} != {"provider", "arm", "feature"}:
+        raise ValueError("empty assembly scope")
+    validate([case for _, _, case in selected])
+    return tuple(selected)
+
+
+def provider_seconds(name):
+    seconds = PROVIDER_SECONDS.get(name)
+    return seconds if type(seconds) is int and seconds > 0 else 21  # historical median
+
+
+def schedule(selection, *, provider_shards=7):
+    """Balance providers and keep fixtures with identical source requirements together."""
+    providers = {case.name: case for kind, _, case in selection if kind == "provider"}
+    weights = {name: 1000 * provider_seconds(name) for name in providers}
+    shards = scheduling.distribute(weights, provider_shards)
+    if sorted(name for shard in shards for name in shard["members"]) != sorted(providers):
+        raise ValueError("provider schedule differs from selection")
+    groups = {f"provider-{i}": [providers[name] for name in shard["members"]]
+              for i, shard in enumerate(shards, 1)}
+    partitions = {"arm": {}, "feature": {}}
+    for kind, modules, case in selection:
+        if kind != "provider":
+            partitions[kind].setdefault(modules, []).append(case)
     for kind, by_sources in partitions.items():
-        if not by_sources:
-            raise ValueError("empty scope: " + kind)
         for index, group in enumerate(by_sources.values(), 1):
             groups[f"{kind}-{index}"] = group
-    validate([case for group in groups.values() for case in group])
     return groups
+
+
+def plan(root):
+    return schedule(select(root))
 
 
 def validate(group):

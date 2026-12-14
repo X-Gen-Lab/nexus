@@ -8,8 +8,12 @@ worker，也不改变请求结清。
 ## 执行与存储
 
 唯一执行者提供单调时间戳和独立输出。硬件 service 在已有 owner guard 外执行，
-之后仅在短 guard 内取得 metadata 快照。观察时间回退是独立诊断错误，不能阻止必须
-执行的 service 或排空。计数饱和不回绕；隔离次数是观察次数，不是不同 operation 数。
+之后仅在短 guard 内取得 metadata 快照。读数为 `NX_DEADLINE_NEVER` 或时间回退时，
+`diagnostic_result` 报 `NX_ERROR_IO`，仍执行 service 或排空，保留其真实结果。
+计数饱和不回绕。快照中 `calls` 非零表示已观察过 service。`observed_at` 记录本次
+读数。`last_observed` 在首次有效读数前为 `NX_DEADLINE_NEVER`，之后仅保留最后
+一次有效值，`max_gap` 按相邻有效读数计算。
+隔离次数按观察次数累计，同一个 operation 可被多次观察。
 
 owner、slot、callback 和侧车必须保持存活，直到所有 wrapper 调用退出且 observer
 已 detach。detach 只撤销侧车引用。timeout、隔离请求或 observer 失败都不允许重用
