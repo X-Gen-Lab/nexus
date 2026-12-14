@@ -408,6 +408,13 @@ class ChangedDomainTests(unittest.TestCase):
                                               "scripts/ci/test_verification_impact.py"))
                 self.assertEqual(discover.call_count, attempt)
 
+    def test_linked_gd32_verifier_keeps_host_and_assembly_contracts(self):
+        folder = "tests/integration/assemblies/gd32_freertos_gpio/"
+        module = folder + "test_selection.py"
+        self.assertIn(module, run_tool_tests.discover_modules("integration"))
+        self.assertEqual(run_tool_tests.commit_tool_plan([folder + "verify.py"]),
+                         {"testing": None, "integration": (module,)})
+
     def test_google_plan_helper_selects_its_complete_behavior_contract(self):
         self.assertEqual(run_tool_tests.commit_tool_plan([
             "tests/cmake/GooglePlan.cmake"]), {"testing": (

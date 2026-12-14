@@ -30,14 +30,15 @@ def _git(root, *args, data=None):
                                    timeout=60)
 
 
-def _metadata(path):
+def _metadata(path, suppliers):
     return (path == component_catalog.CATALOG
+            or (suppliers and path.startswith("soc/") and path.endswith(".json"))
             or (path.startswith(_ASSEMBLY_ROOTS) and path.endswith(".toml"))
             or (path.startswith(("soc/", *_ASSEMBLY_ROOTS)) and
                 PurePosixPath(path).name in {"board.json", "package.json"}))
 
 
-def _base_files(root, base):
+def _base_files(root, base, suppliers):
     try:
         tree = _git(root, "rev-parse", "--verify", "--quiet", "--end-of-options",
                     base + "^{tree}").decode().strip()
@@ -57,7 +58,7 @@ def _base_files(root, base):
         if row:
             entry, raw = row.split(b"\t", 1)
             name = os.fsdecode(raw)
-            if _metadata(name) and entry.startswith(b"100"):
+            if _metadata(name, suppliers) and entry.startswith(b"100"):
                 blobs[name] = entry.split()[-1]
     ids = list(dict.fromkeys(blobs.values()))
     result = _git(root, "cat-file", "--batch", data=b"\n".join(ids) + b"\n") if ids else b""
@@ -73,11 +74,11 @@ def _base_files(root, base):
     return tree, {name: contents[digest] for name, digest in blobs.items()}
 
 
-def _working_files(root, names):
+def _working_files(root, names, suppliers):
     tracked = {os.fsdecode(item) for item in
                _git(root, "ls-files", "-z").split(b"\0") if item}
     return {name: (root / name).read_bytes() for name in tracked.union(names)
-            if _metadata(name) and (root / name).is_file()}
+            if _metadata(name, suppliers) and (root / name).is_file()}
 
 
 def _relative(parent, value):
@@ -93,16 +94,22 @@ def _inventory(files, *, previous=(), suppliers=False):
     catalog = {}
     if suppliers and component_catalog.CATALOG in files:
         catalog = component_catalog.parse(metadata.parse_json(files[component_catalog.CATALOG]))
-    boards = {}
+    boards, imports = {}, {}
     for name, raw in files.items():
         if name.startswith("soc/") and name.endswith("/package.json"):
-            manifest = json.loads(raw)
+            manifest = metadata.parse_json(raw)
             if manifest.get("scope", "production") == "production":
                 family = manifest["family"]
                 if family in packages:
                     raise ValueError("Duplicate production family " + family)
                 packages[family] = str(PurePosixPath(name).parent)
                 requirements[family] = tuple(manifest.get("dependencies", {}).items())
+                if suppliers and "facts" in manifest:
+                    source = _relative(packages[family], manifest["source_directory"])
+                    fact = _relative(source, manifest["facts"]["soc"])
+                    lock = metadata.parse_json(files[fact]).get("source_lock")
+                    if isinstance(lock, str):
+                        imports[family] = posixpath.dirname(lock) + "/"
         elif name.endswith("/board.json"):
             boards[name] = json.loads(raw)
     assemblies = {}
@@ -155,6 +162,8 @@ def _inventory(files, *, previous=(), suppliers=False):
                 selections[key] = [item.identifier for item in runtime_selection(
                     family, backend=key[1], components=key[2], package=package, catalog=catalog)]
             assemblies[name]["suppliers"] = selections[key]
+            if family in imports:
+                assemblies[name]["import_root"] = imports[family]
     return assemblies
 
 
@@ -274,14 +283,17 @@ def plan_hardware(root, paths, *, base="HEAD"):
         if item.paired_driver_checker:
             suppliers[f"tools/maintenance/{item.paired_driver_checker}.py"] = item.identifier
     suppliers["dependencies/freertos-transport.lock.json"] = "freertos"
-    names = sorted(name for name in paths if name in suppliers or _hardware_input(name))
+    vendor_files = {name for name in paths if name.startswith("vendors/")}
+    names = sorted(name for name in paths if name in suppliers or name in vendor_files
+                   or _hardware_input(name))
     result = {"assemblies": [], "contexts": {}, "reasons": {}, "fallbacks": []}
     if not names:
         return result
-    tree, saved = _base_files(root, base)
-    supplier_change = any(name in suppliers for name in names)
+    supplier_change = bool(vendor_files) or any(name in suppliers for name in names)
+    tree, saved = _base_files(root, base, supplier_change)
     old = _inventory(saved, suppliers=supplier_change)
-    new = _inventory(_working_files(root, names), previous=old, suppliers=supplier_change)
+    new = _inventory(_working_files(root, names, supplier_change),
+                     previous=old, suppliers=supplier_change)
     fallbacks, reasons = set(), {}
     package_roots = {row["package"] for row in (*old.values(), *new.values())
                      if row["package"]}
@@ -296,7 +308,10 @@ def plan_hardware(root, paths, *, base="HEAD"):
         owner = next((package for package in package_roots if
                       path.startswith(package + "/")), None)
         source = PurePosixPath(path).suffix.lower() in _SOURCE_SUFFIXES
-        shared = _common_build(path) or path.startswith(_SHARED_ROOTS)
+        # Vendor-common IP has no package root. Only hosted sources leave the ARM graph.
+        shared = (_common_build(path) or path.startswith(_SHARED_ROOTS) or
+                  (owner is None and path.startswith("soc/") and
+                   not path.startswith("soc/espressif/")))
         for assembly in sorted(set(old) | set(new)):
             if assembly not in new:
                 continue
@@ -307,6 +322,12 @@ def plan_hardware(root, paths, *, base="HEAD"):
                 if not any(suppliers[path] in row.get("suppliers", ()) for row in contexts):
                     continue
                 reason = "selected runtime dependency"
+            elif path in vendor_files:
+                # The selected import lock checks every member, even headers never compiled.
+                if not any("import_root" in row and path.startswith(row["import_root"])
+                           for row in contexts):
+                    continue
+                reason = "selected source archive"
             elif path.startswith(("os/freertos/", "os/threadx/")) and not any(
                     row["backend"] == path.split("/")[1] for row in contexts):
                 continue

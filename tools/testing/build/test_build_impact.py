@@ -59,6 +59,8 @@ class HardwareImpactTests(unittest.TestCase):
                     result = build_impact.plan_hardware(self.root, [path, board, changed])
                     self.assertEqual(result["assemblies"], expected)
                 self.assertEqual(build_impact.plan_hardware(self.root, [path])["assemblies"], [])
+                hosted = build_impact.plan_hardware(self.root, ["soc/espressif/gpio.c"])
+                self.assertEqual(hosted["assemblies"], [])
 
     def test_invalid_hosted_tag_cannot_hide_an_arm_assembly(self):
         name = "tools/configure/assemblies/alpha.toml"
@@ -81,7 +83,8 @@ class HardwareImpactTests(unittest.TestCase):
             "tools/configure/assemblies/beta.toml"])
 
     def test_new_platform_and_shared_ip_files_reach_both_families(self):
-        for path in ("platform/clock_domain/src/clock_domain.c",
+        for path in ("soc/st/common/timebase.h", "soc/st/common/ip.cmake",
+                     "platform/clock_domain/src/clock_domain.c",
                      "drivers/ip/bxcan/private.h", "drivers/ip/Engines.cmake"):
             with self.subTest(path=path):
                 self.write(path, "\n")
@@ -262,6 +265,23 @@ class HardwareImpactTests(unittest.TestCase):
         self.git("add", ".")
         self.git("commit", "-qm", "Declared layout input")
         self.assertEqual(build_impact.plan_hardware(self.root, [layout])["assemblies"], [name])
+
+    def test_imported_source_and_lock_follow_both_package_snapshots(self):
+        self.write("soc/st/f4/package.json", json.dumps(
+            {"family": "f4", "source_directory": "src", "facts": {"soc": "part.json"}}))
+        fact = "soc/st/f4/src/part.json"
+        self.write(fact, '{"source_lock":"vendors/st/old/source.lock.json"}')
+        self.git("add", "soc")
+        self.git("commit", "-qm", "Use the previous archive")
+        self.write(fact, '{"source_lock":"vendors/st/new/source.lock.json"}')
+        for archive in ("old", "new", "newer"):
+            for member in ("source.lock.json", "Firmware/chip.h"):
+                with self.subTest(archive=archive, member=member):
+                    plan = build_impact.plan_hardware(
+                        self.root, [f"vendors/st/{archive}/{member}"])
+                    expected = [] if archive == "newer" else [
+                        "tools/configure/assemblies/alpha.toml"]
+                    self.assertEqual(plan["assemblies"], expected)
 
     def test_supplier_selection_reads_each_tree_component_catalogue(self):
         name = "tools/configure/assemblies/alpha.toml"

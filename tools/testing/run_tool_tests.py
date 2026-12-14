@@ -290,6 +290,9 @@ def commit_tool_plan(names):
         role = path_role(name)
         if role == "documentation":
             continue
+        if name == "tests/integration/assemblies/gd32_freertos_gpio/verify.py":
+            if not add((Path(name).with_name("test_selection.py").as_posix(),)):
+                plan["integration"] = None
         # The isolated CTest fixture imports provenance without a configurator.
         if name == "tools/dev/provenance.py" and not add(("scripts/ci/test_platform_ci.py",)):
             plan["ci"] = None

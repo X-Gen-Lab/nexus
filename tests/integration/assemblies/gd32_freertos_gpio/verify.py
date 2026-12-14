@@ -21,7 +21,9 @@ BOARDS = {
 KERNEL = {"nx_os_run", "nx_task_start", "nx_sleep_until", "xTaskCreateStatic",
           "vTaskStartScheduler", "xPortStartScheduler", "nx_freertos_kernel_tick_handler"}
 CORE_VECTORS = {11: "SVC_Handler", 14: "PendSV_Handler", 15: "SysTick_Handler"}
-TIMEBASE_CALLS = {"TIMER1_IRQHandler", "nx_arch_dsb", "nx_arch_irq_save",
+# Keep the exact -Os clone name so objdump also checks its fault path.
+TIMEBASE_CALLS = {"TIMER1_IRQHandler", "nx_gd_timer1_park.constprop.0",
+                  "nx_arch_dsb", "nx_arch_isb", "nx_arch_irq_save",
                   "nx_fault_observe", "timer_interrupt_flag_get",
                   "timer_interrupt_flag_clear", "timer_interrupt_disable"}
 
