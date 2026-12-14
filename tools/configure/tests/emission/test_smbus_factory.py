@@ -69,7 +69,7 @@ class SMBusFactoryTests(unittest.TestCase):
         self.assertNotIn("nx_factory_smbus_binding",
                          (output / "bindings.c").read_text())
 
-    def test_polling_and_ten_bit_endpoints_never_gain_a_pec_binding(self):
+    def test_ordinary_polling_and_ten_bit_endpoints_never_gain_a_pec_binding(self):
         for mode, extra in (("poll-messages", ""),
                 ("irq-messages", "\n[i2c_device.wide]\ncontroller=\"bus\"\n"
                  'driver="i2c-endpoint"\naddress=683\naddress_bits=10\n')):
@@ -135,7 +135,10 @@ class SMBusFactoryTests(unittest.TestCase):
         sources = verify_consumers.service_sources(configure.ROOT, specification)
         names = {"components/buses/smbus/CMakeLists.txt",
                  "components/buses/smbus/include/nexus/components/smbus.h",
-                 "components/buses/smbus/src/smbus.c", "components/buses/smbus/README.md",
+                 "components/buses/smbus/src/smbus.c",
+                 "components/buses/smbus/src/smbus_async.c",
+                 "components/buses/smbus/src/smbus_internal.h",
+                 "components/buses/smbus/README.md",
                  "cmake/package/verification/smbus/f407.toml"}
         names.update(path.relative_to(configure.ROOT).as_posix()
                      for path in sources.values())

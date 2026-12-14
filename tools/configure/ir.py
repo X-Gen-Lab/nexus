@@ -1944,7 +1944,10 @@ class ConfigurationIR(Record):
     @property
     def required_io_domains(self):
         """Project selected public APIs without exposing provider mode names."""
-        domains = {item.kind for item in self.controllers}
+        # Injected PWM/ADC sessions replace the finite request port.
+        domains = {selected_contracts.controller_class(item)
+                   if item.kind == "pwm_adc" else item.kind
+                   for item in self.controllers}
         for item in self.devices:
             if item.kind == "external_bus" and item.driver != "mapped_storage-endpoint":
                 domains.add(selected_contracts.endpoint_class(item))

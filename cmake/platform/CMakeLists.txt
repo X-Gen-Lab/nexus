@@ -102,7 +102,7 @@ if(NEXUS_RUNTIME_POWER)
     )
 endif()
 if(NEXUS_IO_CYCLE_PROBES)
-    target_link_libraries(nexus_platform PRIVATE Nexus::IOCycleProbe)
+    target_link_libraries(nexus_platform PRIVATE Nexus::IOCycleProbeRaw)
     target_compile_definitions(nexus_platform PUBLIC NX_IO_CYCLE_PROBES=1)
 endif()
 get_target_property(

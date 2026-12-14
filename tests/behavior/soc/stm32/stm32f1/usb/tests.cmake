@@ -115,7 +115,7 @@ foreach(host_target IN LISTS host_targets)
             "${f1}"
             "${host_shared}"
             "${f1}/sdk/hal_config/usb"
-        LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOUSBHost Nexus::IODMA
+        LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOUSBHost Nexus::IODMA Nexus::IOWake
     )
     nexus_use_cmsis_core(${host_target})
     target_include_directories(

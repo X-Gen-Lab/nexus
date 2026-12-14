@@ -18,17 +18,22 @@ is created.
 | Target | Public header under `nexus/components/` | Contract |
 | --- | --- | --- |
 | `Nexus::SoftwareI2C`, `Nexus::SoftwareSCCB` | `software_i2c.h`, `software_sccb.h` | [Separate GPIO I2C and SCCB protocols](../../../../components/buses/software_i2c/README.md) |
-| `Nexus::SMBus` | `smbus.h` | [Packet PEC over a selected I2C endpoint](../../../../components/buses/smbus/README.md) |
+| `Nexus::SMBusTransaction`, `Nexus::SMBus` | `smbus.h` | [Packet PEC over a selected I2C endpoint](../../../../components/buses/smbus/README.md) |
 | `Nexus::SoftwareSPI` | `software_spi.h` | [Bounded GPIO mode-zero SPI](../../../../components/buses/software_spi/README.md) |
 | `Nexus::OneWire` | `onewire.h` | [Bounded GPIO slots and failed-withdrawal ownership](../../../../components/buses/onewire/README.md) |
 | `Nexus::I3CController` | `i3c_controller.h`, `i3c_controller_storage.h` | [Explicit SDR controller core and whole-bus reset proof](../../../../components/buses/i3c_controller/README.md) |
 
-SMBus frames packets over the selected I2C endpoint. A caller can submit an
-asynchronous request or call `nx_smbus_transaction` with a blocking binding and
-a finite deadline. A verified read returns `NX_SMBUS_PEC_VALID`. A transport
-failure leaves received bytes untrusted. The generated companion reuses the
-endpoint ID. The [component contract](../../../../components/buses/smbus/README.md)
-describes static binding and buffer lifetimes.
+Link `Nexus::SMBusTransaction` for blocking calls alone or `Nexus::SMBus` for
+the full API. An assembly with `components = ["smbus"]` selects the target
+from the resolved I2C capabilities. The generated binding reuses the endpoint
+ID. See the [component contract](../../../../components/buses/smbus/README.md)
+for eligible modes, addresses and buffer layouts.
+
+For `smbus-host-poll`, call `nx_smbus_transaction` with a finite absolute
+deadline. The call releases packet buffers on return even if the controller
+needs recovery. Consume received data only when the return value is
+`NX_SUCCESS` and the integrity output is `NX_SMBUS_PEC_VALID`. A successful
+write alone leaves integrity unchecked.
 
 ## Select the electrical and execution profile
 
@@ -63,11 +68,16 @@ stop can retain its binding while delayed presence must still settle. Use each
 component's own cleanup contract and a separate finite budget before releasing
 outer GPIO/configuration storage.
 
-SMBus and I3C accept asynchronous requests whose spans remain borrowed through
-acquire-observed SETTLED, including cancellation or QUARANTINED drain. I3C also
-retains assigned/tentative dynamic addresses and copied events; controller reset
-alone is not whole-bus reset proof. These are software protocol scopes. Their
-physical electrical and timing HIL remains `not_executed`.
+The asynchronous SMBus adapter requires endpoint submission and controller
+service and cancellation. Keep servicing it until an acquire load observes
+SETTLED on the outer packet request. Cancellation, timeout and QUARANTINED
+drain all retain the borrow. Stop the adapter before releasing its binding.
+
+Asynchronous I3C requests retain buffers through acquire-observed SETTLED,
+including cancellation or QUARANTINED drain. I3C also retains assigned and
+tentative dynamic addresses and copied events. Resetting the controller alone
+cannot prove that the whole bus has reset. Physical electrical and timing HIL
+for these protocols remains `not_executed`.
 
 ## Public declarations
 

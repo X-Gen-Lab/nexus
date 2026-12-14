@@ -23,6 +23,7 @@ if(
             SOURCES "${nexus_google_root}/soc/stm32/stm32f4/graphics/stm32_${engine}_test.cpp"
                 "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/graphics/${engine}.c"
             LIBRARIES Nexus::CoreTime Nexus::IODisplay Nexus::IOImage Nexus::Arch
+                Nexus::IODMA Nexus::IOWake
             INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
                 "${NEXUS_SOURCE_DIR}/io/private"
                 "${graphics_profile}" "${nexus_google_root}/soc/stm32/stm32f4/graphics"

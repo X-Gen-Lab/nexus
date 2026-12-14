@@ -31,3 +31,7 @@ _nexus_ip_engine(bxcan bxcan can_controller.c)
 _nexus_ip_engine(dwmac dwmac eth_mac.c)
 _nexus_ip_engine(dwmac_frames dwmac eth_frames_mac.c)
 _nexus_ip_engine(dwc_otg_device dwc_otg_device usb_device_controller.c)
+target_link_libraries(
+    nexus_ip_dwc_otg_device
+    INTERFACE Nexus::IODMA Nexus::IOWake
+)

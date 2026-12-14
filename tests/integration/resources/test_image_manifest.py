@@ -157,6 +157,21 @@ class ImageContractTests(unittest.TestCase):
         with self.assertRaises(EvidenceError):
             capture()
 
+    def test_f1_pad_ownership_only_needs_public_gpio_for_signal_consumers(self):
+        public = {ROOT / "io/src/api/gpio.c", ROOT / "io/src/api/pin_state.c"}
+        for fixture, expected in (("stm32f1_buses", set()),
+                                  ("stm32f1_pma_device", public)):
+            with self.subTest(fixture=fixture):
+                source = ROOT / "tests/integration/assemblies" / fixture
+                build = self.build / fixture
+                self.configure(source, build, f"-DNEXUS_SOURCE_ROOT={ROOT}")
+                self.command("cmake", "--build", build, "--parallel", "2")
+                manifest, = (build / "bin").glob("*.manifest.json")
+                graph = json.loads(manifest.read_bytes())["graph"]
+                sources = {Path(unit["source"]) for unit in graph["compilations"]}
+                self.assertIn(ROOT / "soc/stm32/stm32f1/drivers/gpio/gpio.c", sources)
+                self.assertEqual(public & sources, expected)
+
     def test_default_image_has_only_built_compile_contexts(self):
         self.project()
         self.compile("alpha")

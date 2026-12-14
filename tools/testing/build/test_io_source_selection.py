@@ -75,6 +75,16 @@ target_include_directories(nexus_arch INTERFACE "{ROOT / 'arch/include'}")
 target_compile_options(nexus_build_options INTERFACE -ffunction-sections)
 add_subdirectory("{ROOT / 'io'}" io)
 '''
+            if "smbus" in components:
+                project += f'''
+function(nexus_apply_target_policy target)
+endfunction()
+add_library(nexus_component_bindings INTERFACE)
+add_library(nexus_component_api INTERFACE)
+add_subdirectory("{ROOT / 'components/buses/smbus'}" smbus EXCLUDE_FROM_ALL)
+include("{ROOT / 'cmake/platform/Components.cmake'}")
+nexus_resolve_components(selected smbus)
+'''
             if broker:
                 project += f'''
 add_library(nexus_os_wait INTERFACE)
@@ -234,15 +244,79 @@ target_link_libraries(consumer PRIVATE {required_target})
                                extra_domains=("uart_stream",), build=True)
         self.assertIn("src/mechanisms/stream.c", sources)
         self.assertIn("src/mechanisms/stream_profile.c", sources)
+        self.assertIn("src/mechanisms/wake.c", sources)
+        self.assertNotIn("src/mechanisms/dma.c", sources)
         self.assertNotIn("src/mechanisms/frame_stream.c", sources)
         self.assertNotIn("src/api/uart_word.c", sources)
         self.assertNotIn("src/mechanisms/uart_rs485.c", sources)
+
+    def test_ports_do_not_choose_dma_or_irq_helpers_for_the_provider(self):
+        sources = self.sources(
+            required_target="Nexus::IOStream Nexus::IOUSBDevice Nexus::IOUSBHost "
+                            "Nexus::IOImage Nexus::IODisplay Nexus::IOTimerCapture "
+                            "Nexus::IOAdvancedPWM Nexus::IOPWMGroup "
+                            "Nexus::IORTC Nexus::IOLPTIM", build=True)
+        self.assertIn("src/api/rtc.c", sources)
+        self.assertIn("src/api/lptim.c", sources)
+        self.assertNotIn("src/mechanisms/dma.c", sources)
+        self.assertNotIn("src/mechanisms/wake.c", sources)
+
+    def test_frame_stream_keeps_dma_drain_without_irq_signalling(self):
+        sources = self.sources(required_target="Nexus::IOFrameStream", build=True)
+        self.assertIn("src/mechanisms/dma.c", sources)
+        self.assertNotIn("src/mechanisms/wake.c", sources)
 
     def test_required_domains_are_independent_of_provider_mode_names(self):
         sources = self.sources(("uart",), modes=("irq-blocks",),
                                extra_domains=("uart_word",), build=True)
         self.assertIn("src/api/uart_word.c", sources)
         self.assertNotIn("src/mechanisms/stream.c", sources)
+
+    def test_selected_platform_keeps_hardware_without_unrelated_dispatch(self):
+        cases = (
+            ("io_evolution_assembly/f407-uart9n1-probe", "uart_word.c",
+             {"uart_word.c", "cycle_probe.c"},
+             {"cycle_probe_service.c", "spi.c", "spi_dma_transaction.c", "dma.c"}),
+            ("declared_io_assembly/ve-duplex-continuous", "uart_receive.c",
+             {"dma.c", "stream.c"}, {"uart_rs485.c", "uart_word.c"}),
+            ("adc_group_assembly/ve-dual-regular", "adc_group.c",
+             {"adc_group.c", "adc_format.c"}, {"adc.c"}),
+            ("f407_pwm_adc/finite", "timer_waveform.c",
+             {"pwm_adc.c", "adc_format.c"}, {"pwm_group.c", "wake.c", "adc.c"}),
+            ("stm32f1_pwm_adc/f103rb-cycle", "advanced_pwm.c",
+             {"pwm_adc.c", "adc_format.c"}, {"advanced_pwm.c", "wake.c", "adc.c"}),
+            ("stm32f1_pma_device/f103rb", "pma.c",
+             {"usb_device.c"}, {"dma.c", "wake.c"}),
+            ("gd32f470_usbhost/fs", "host.c",
+             {"usb_host.c"}, {"dma.c", "wake.c"}),
+            ("usb_host_assembly/stm32-ve-fs", "usb_host.c",
+             {"usb_host.c", "dma.c", "wake.c"}, set()),
+            ("f407_capture_audio/ve-raw12-duplex", "capture.c",
+             {"frame_stream.c", "dma.c"}, {"wake.c"}),
+        )
+        for name, driver, required, unrelated in cases:
+            with self.subTest(assembly=name), tempfile.TemporaryDirectory() as folder:
+                build = Path(folder)
+                assembly = ROOT / "tests/integration/assemblies" / (name + ".toml")
+                for command in (
+                    ["cmake", "-S", ROOT, "-B", build, "-G", "Ninja",
+                     f"-DCMAKE_TOOLCHAIN_FILE={ROOT / 'cmake/toolchains/arm-gcc.cmake'}",
+                     f"-DNEXUS_ASSEMBLY_FILE={assembly}", "-DNEXUS_BUILD_TESTS=OFF",
+                     "-DNEXUS_BUILD_WORKLOAD=OFF", "-DCMAKE_BUILD_TYPE=Release"],
+                    ["cmake", "--build", build, "--target", "nexus_platform",
+                     "--parallel", "2"],
+                ):
+                    result = subprocess.run(command, capture_output=True,
+                                            text=True, timeout=120)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertTrue(any((build / "soc").rglob(driver + ".obj")), driver)
+                compiled = {obj.stem for obj in (build / "io").rglob("*.c.obj")}
+                self.assertLessEqual(required, compiled)
+                self.assertFalse(unrelated & compiled, sorted(compiled))
+
+    def test_raw_cycle_probe_needs_no_service_or_transport(self):
+        self.assertEqual(self.sources(required_target="Nexus::IOCycleProbeRaw",
+                                      build=True), {"src/mechanisms/cycle_probe.c"})
 
     def test_cycle_probe_selects_only_its_two_service_domains(self):
         uart = self.sources(family="native", required_target="Nexus::IOUARTWord")
@@ -251,7 +325,8 @@ target_link_libraries(consumer PRIVATE {required_target})
                              build=True)
         self.assertIn("src/api/uart_word.c", uart)
         self.assertIn("src/mechanisms/spi_dma_transaction.c", spi)
-        self.assertEqual(probe, uart | spi | {"src/mechanisms/cycle_probe.c"})
+        self.assertEqual(probe, uart | spi | {"src/mechanisms/cycle_probe.c",
+                                              "src/mechanisms/cycle_probe_service.c"})
 
     def test_explicit_rs485_target_needs_no_selected_uart(self):
         sources = self.sources(("gpio",), required_target="Nexus::IOUARTRS485",
@@ -391,6 +466,21 @@ target_link_libraries(consumer PRIVATE {required_target})
     def test_explicit_component_accepts_a_caller_owned_provider(self):
         self.assertEqual(self.sources(("gpio",), external_component="tmp117"),
                          {"src/api/i2c.c"})
+
+    def test_smbus_assembly_and_binding_usage_follow_selected_endpoints(self):
+        sync = {"src/api/i2c.c"}
+        both = sync | {"src/api/i2c_async.c", "src/mechanisms/wake.c"}
+        automatic = "${selected} nexus_component_bindings nexus_component_api"
+        for modes, domains, target, expected in (
+                (("smbus-host-poll",), (), automatic, sync),
+                (("irq-messages",), ("i2c_async",), automatic, both),
+                (("smbus-host-poll", "irq-messages"), ("i2c_async",), automatic, both),
+                (("smbus-host-poll",), (), "Nexus::SMBus", both)):
+            with self.subTest(modes=modes, target=target):
+                self.assertEqual(self.sources(
+                    ("i2c",), components=("smbus",), modes=modes,
+                    extra_domains=domains, required_target=target, build=True),
+                    expected)
 
     def test_i2c_async_recovery_and_target_are_independent(self):
         for target, expected in (

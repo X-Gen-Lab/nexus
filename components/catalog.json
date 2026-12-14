@@ -59,7 +59,7 @@
     {
       "id": "smbus",
       "entry": "",
-      "target": "Nexus::SMBus"
+      "target": "Nexus::SMBusSelected"
     },
     {
       "id": "flash-storage",

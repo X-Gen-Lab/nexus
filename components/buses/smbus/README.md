@@ -1,40 +1,41 @@
 # 可选 SMBus packet PEC 适配器
 
-`Nexus::SMBus` 在已有异步 I2C endpoint 上组合有限 write、read 和 write/read 的
-packet error code（PEC）。它使用公共 Nexus 类型、调用方存储和一个串行执行者；
-未选择组件时，普通 I2C 不增加字段、缓冲区或任务。
+组件在已有 I2C 端点上为写、读或先写后读的包计算和校验 packet error code（PEC）。
+调用方提供存储和唯一的串行执行者。只调用同步事务时链接 `Nexus::SMBusTransaction`。
+显式链接 `Nexus::SMBus` 可取得完整接口，包括同步事务和异步适配器。
+实际可调用的操作取决于端点。未选组件时，普通 I2C 不增加字段、缓冲区或任务。
 
-本组件提供包级 CRC8，不声明硬件 SMBTYPE、SMBus 时钟超时、ALERT／ARA、ARP、
-Host Notify、动态 block count 或完整 SMBus 电气／协议符合性。CRC8 用于发现传输
-错误，不提供身份认证。命令、寄存器、重试及设备策略属于外部产品。
+组件仅处理包级 CRC8。硬件主机模式、超时和 ALERT 采样由具体控制器实现。
+ARA、ARP、Host Notify、动态 block count、命令、寄存器和重试策略归产品。
+CRC8 用于发现传输错误，不能认证对端，也不证明完整的 SMBus 电气或协议符合性。
 
 ## 绑定与构建边界
 
 公共合同在 [smbus.h](include/nexus/components/smbus.h)，实现为 C11。
 `nx_smbus_binding_t` 是同一 endpoint、其 controller 和准确七位 wire address 的
-只读组合；生成集成应从同一 endpoint 事实取得这些字段。手工集成负责地址准确，
-初始化的 `endpoint_on_port` 身份检查不能从 opaque context 验证地址。
+只读组合。生成绑定从同一端点取得这三个字段。手工集成须保证地址准确，
+`nx_i2c_endpoint_on_port` 只核对端点和控制器的归属关系。
 
-在 assembly 中显式选择 `components = ["smbus"]` 后，包含生成的
-`nexus_smbus_factory.h`，通过 `nx_factory_smbus_binding_ref` 与现有
-`NX_I2C_DEVICE_REF_*` 获取绑定；该只读对象直接引用同一组静态接口，不复制
-endpoint、controller 或 ops。只有七位地址 `0x08`～`0x77` 的异步 I2C endpoint
-具有绑定；轮询、十位地址和无效 ID 返回 NULL。普通 factory 头不依赖本组件。
-组件是可选 CMake 目标 `Nexus::SMBus`；未选择时不生成 companion 或静态绑定。
+在有 I2C 端点的装配中选择 `components = ["smbus"]`，包含生成的
+`nexus_smbus_factory.h`，将原有的 `NX_I2C_DEVICE_REF_*` 传给
+`nx_factory_smbus_binding_ref`。只读绑定复用原静态接口，不启动总线或取得引脚。
+生成器只为七位地址 `0x08`～`0x77` 且支持双向传输的下列端点提供绑定。
 
-底层必须支持异步 submit、cancel 和显式 service，并由独立 owner 预先配置。
-初始化本组件不启动总线，不取得引脚，也不调用 controller stop。应用链接可选组件，
-提供持久 owner／binding／request，并在同一未屏蔽 Task 中推进；不自动创建执行者、
-队列或 OS 锁。既有 [I/O 所有权](../../../docs/explanation/ownership.md) 区分 ACCEPTED、
-排空、QUARANTINED 和 acquire-observed SETTLED；本组件分别保留外层包与内层 I2C
-请求，不能以一层的取消替代另一层的结清。
+| 已选 I2C 模式 | 使用方式 |
+| --- | --- |
+| `smbus-host-poll` | GD32F403ZET6 和 GD32F470ZGT6 的[同步主机示例](../../../tests/integration/assemblies/gd32_smbus/host.c)直接调用 `nx_smbus_transaction` |
+| `irq-messages`、`dma-messages` | 端点提供 submit，控制器提供 cancel 和 service，由[异步执行者](../../../cmake/package/verification/smbus/services.c)推进 |
 
-## Payload、wire storage 与 PEC
+普通轮询、单向模式、十位地址及无效 ID 查询返回 NULL。未选组件或没有 I2C 端点时，
+不生成辅助头和静态绑定。选中组件后，装配通过 `Nexus::SMBusSelected` 选择实现。
+已选 `smbus-host-poll` 且无需异步 I2C 时使用 `Nexus::SMBusTransaction`。
+其余情况使用完整的 `Nexus::SMBus`，包括混合装配。
 
-每个非空方向为 1～32 payload 字节，至少一个方向非空。PEC 使用多项式 `0x07`、
-零初值、不反射、不做 final XOR；它包含准确的地址方向字节及整个包的 payload。
-32 字节上限包含调用方提供的 command、count 等 framing 字节，因此不承诺
-command、count 之外另有 32 字节 block data；动态 block count 仍由外部协议处理。
+## 载荷、缓冲区与 PEC
+
+每个非空方向有 1～32 字节载荷，至少一个方向非空。上限包含调用方提供的命令和
+计数字节。PEC 使用多项式 `0x07`、零初值，不反射，不做最终异或。校验覆盖各方向
+的地址字节和整个包的载荷。
 
 | 包形式 | TX 存储 | RX 存储 | I2C 请求 |
 | --- | --- | --- | --- |
@@ -42,31 +43,42 @@ command、count 之外另有 32 字节 block data；动态 block count 仍由外
 | read | 空 | capacity 至少为 payload+1 | 一个 read message，末字节为 PEC |
 | write/read | const payload，不追加 TX PEC | capacity 至少为 payload+1 | 一个 write 和一个 read，中间为 repeated START，PEC 仅在最终 RX |
 
-write-only 的 `tx.pec` 必须指向同一个实际连续 wire allocation 的 payload 尾部；
-adapter 不去除 const，也不复制或改写 TX payload。write/read 的 `tx.pec` 必须为
-NULL。整个 RX capacity、TX wire span、request、owner、binding 和公共 transport
-元数据必须分离；opaque provider control 的完整范围由外部集成保证不重叠。
+仅写包的 `tx.pec` 必须指向同一连续分配内紧接载荷的可写字节。适配器不去除
+const，也不复制或改写 TX 载荷。先写后读的 `tx.pec` 必须为 NULL。RX 全部容量、
+TX 缓冲区、完整性输出或请求、适配器、绑定和传输元数据必须互不重叠。
+外部集成还要保证这些存储与端口私有控制对象的完整范围分离。
 
-prepare 不访问 payload 或修改 PEC。submit 完成校验并接受外层请求后，才写入明确的
-TX PEC 尾部并提交内层 I2C。内层在此之后拒绝时，外层仍按 ACCEPTED 返回 SUCCESS，
-随后以该错误 SETTLED；调用方始终读取最终请求结果判断包是否成功。
+## 同步事务
 
-## 推进、停止与结果
+在中断未屏蔽的任务中，用与端口同域的 Core 有限绝对期限调用
+`nx_smbus_transaction`。独占绑定并保持存储有效，直到调用返回。无需初始化
+`nx_smbus_t`、提交请求或调用 service。每次调用前可将独立的 `integrity` 置为
+`NX_SMBUS_PEC_NOT_CHECKED`。准入检查拒绝时，输出和发送尾字节保持不变。
 
-应用初始化 request base，再 prepare、submit，并调用 service 直到 acquire 观察
-SETTLED。成功计数是 TX 与 RX payload 字节之和，排除地址和 PEC。错误计数为零；
-这不撤销可能已经发生的远端效果或部分 RX 写入，也不允许自动重放。
+通过检查后，组件将完整性置为 `NX_SMBUS_PEC_NOT_CHECKED`，仅写包先填入 TX PEC
+再调用端口。传输失败或实际字节数不符时，不能使用 RX。收到完整包但 PEC 不符时，
+返回 `NX_ERROR_IO`，完整性为 `NX_SMBUS_PEC_ERROR`。读或先写后读只有在返回
+`NX_SUCCESS` 且完整性为 `NX_SMBUS_PEC_VALID` 时才能使用 RX。仅写包不验证对端的
+PEC 策略。调用返回即归还缓冲区，失败时控制器仍可能需要恢复，不能自动重放。
 
-只有内层 I2C 已真实 SETTLED、wire 计数完整且 RX PEC 匹配，包才以 SUCCESS 和
-`NX_SMBUS_PEC_VALID` 结束。短成功、NACK、仲裁丢失或 PEC 不符均不发布有效 RX；
-调用方不得消费失败响应。write 的 PEC 状态保持 `NOT_CHECKED`，因为 ACK 不证明
-对端采用了何种 PEC 校验策略。
+## 异步请求与停止
 
-cancel、deadline 或 stop 不撤销 wire storage 借用。内层 QUARANTINED 时，外层保留
-请求、绑定、消息及全部数据，等待原 provider 显式恢复并继续排空。stop 关闭本组件
-的新准入并推进自己的请求；成功后重复 stop 不调用底层总线。应用等所有消费者停止
-后，再由独立 controller owner 归还硬件。重新初始化递增 owner generation，旧 READY
-请求不能跨代提交；销毁或复用 owner 存储前必须加入所有使用者。
+首次使用前将 `nx_smbus_t` 清零，用 `nx_smbus_initialize` 绑定已配置的异步端点。
+由同一未屏蔽任务初始化请求 base，再 prepare、submit 并调用 service。
+prepare 不访问载荷或修改 PEC。submit
+接受外层请求后，才写入指定的 TX PEC 尾字节并提交内层 I2C。此后内层即使拒绝，
+submit 仍返回 SUCCESS 表示已接纳，外层以该错误结清。
+
+内层 I2C 结清后，组件核对完整字节数及适用的 RX PEC，再发布外层结果。
+调用方以 acquire 语义观察外层 SETTLED 后才可读取结果。成功计数为 TX 和 RX
+载荷字节之和，不含地址和 PEC。读操作还须检查 `NX_SMBUS_PEC_VALID`，仅写包保持
+`NX_SMBUS_PEC_NOT_CHECKED`。错误计数为零，仍可能已有远端效果或部分 RX 写入。
+
+取消、超时或请求停止都不撤销借用。内层进入 QUARANTINED 时，保留请求、绑定、消息
+和全部数据，等待原控制器显式恢复并继续排空。`nx_smbus_stop` 关闭本组件的新准入
+并推进已有请求。成功停止后再次调用不会访问总线。所有消费者停止后，由控制器的
+独立所有者归还硬件。重新初始化会递增代际，旧 READY 请求不能跨代提交。
+销毁或复用所有者存储前必须会合所有使用者。
 
 ## 验证范围
 

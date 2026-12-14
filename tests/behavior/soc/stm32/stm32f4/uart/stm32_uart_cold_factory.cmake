@@ -109,6 +109,9 @@ foreach(
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"
     )
+    if(cold_uart_rx OR cold_uart_tx)
+        target_link_libraries(${cold_uart_target} PRIVATE Nexus::IODMA)
+    endif()
     if(NOT cold_uart_hal)
         target_include_directories(
             ${cold_uart_target}

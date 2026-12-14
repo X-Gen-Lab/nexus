@@ -141,7 +141,7 @@ target_compile_definitions(
     PRIVATE NX_GD32_I2C_TARGET_TX=1
 )
 target_link_libraries(gd32f4xx_i2c_test PRIVATE Nexus::AT24C02)
-target_link_libraries(gd32f470_smbus_test PRIVATE Nexus::SMBus)
+target_link_libraries(gd32f470_smbus_test PRIVATE Nexus::SMBusTransaction)
 target_include_directories(
     gd32f470_smbus_test
     PRIVATE "${gd4_soc}/../common/i2c/include"

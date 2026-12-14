@@ -13,6 +13,10 @@ if(adc_modes)
         "trigger-dma" IN_LIST adc_modes
         OR "trigger-dma-continuous" IN_LIST adc_modes
     )
+        target_link_libraries(
+            nexus_soc_stm32f4
+            PRIVATE Nexus::IODMA Nexus::IOWake
+        )
         target_sources(
             nexus_soc_stm32f4
             PRIVATE

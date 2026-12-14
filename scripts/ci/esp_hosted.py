@@ -115,6 +115,8 @@ def check_providers(root, sources, bindings, *,
     expected = {row["kind"] + ".c" for row in bindings}
     actual = {path.name for path in sources if path.parent == directory}
     require(actual == expected, f"wrong hosted provider set: {sorted(actual ^ expected)}")
+    require(root / "io/src/mechanisms/wake.c" not in sources,
+            "hosted providers do not use the NVIC wake policy")
     socket = root / "integrations/esp_idf/nexus/socket.c"
     advanced = directory / "advanced"
     selected = {socket if name == "socket" else advanced / f"{name}.c" for name in extensions}

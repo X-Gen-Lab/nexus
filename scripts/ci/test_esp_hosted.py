@@ -26,6 +26,9 @@ class HostedEvidenceTests(unittest.TestCase):
         socket = root / "integrations/esp_idf/nexus/socket.c"
         adc = folder / "advanced/adc.c"
         check_providers(root, ports, bindings, extensions=set())
+        with self.assertRaisesRegex(ValueError, "wake"):
+            check_providers(root, ports | {root / "io/src/mechanisms/wake.c"}, bindings,
+                            extensions=set())
         check_providers(root, ports | {socket, adc}, bindings, extensions={"adc", "socket"})
         for extra in (socket, adc, folder / "advanced/twai.c", folder / "advanced/wave.c",
                       folder / "advanced/counter.c", folder / "advanced/partition.c"):

@@ -37,6 +37,8 @@ Arch 不依赖 SoC、I/O、内核或厂商 SDK。Core 的 acquire/release public
 
 直接调用 `nx_arch_cycle_snapshot` 时链接 `Nexus::ArchCycle`。`Nexus::IOCycleProbe` 已声明该依赖。Native 的快照调用始终返回 `false`。
 
+生成的 IRQ 周期探针自动链接 `Nexus::IOCycleProbeRaw`，提供观测的开始、结束和快照操作。任务代码调用 `nx_uart_word_port_service_observed` 或 `nx_spi_dma_transaction_service_observed` 时，显式链接 `Nexus::IOCycleProbe`。
+
 ## CPU 局部互斥与上下文
 
 `nx_arch_irq_save/restore` 保存并恢复输入 PRIMASK，token 只在同 CPU/线程内

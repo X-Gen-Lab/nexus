@@ -24,7 +24,7 @@ nexus_google_test(nexus_spi_async_owner_mock_test SOURCES "${nexus_google_root}/
 
 nexus_google_test(nexus_hardware_contract_test
     SOURCES "${nexus_google_root}/io/dma_test.cpp" "${nexus_google_root}/io/stream_test.cpp" "${nexus_google_root}/os/wake_test.cpp"
-    LIBRARIES Nexus::IOADCObserver Nexus::IOStream Nexus::Arch
+    LIBRARIES Nexus::IOADCObserver Nexus::IOStream Nexus::IODMA Nexus::IOWake Nexus::Arch
 )
 
 nexus_google_test(nexus_i2c_bus_clear_test

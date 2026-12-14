@@ -6,7 +6,7 @@ if(
     OR "irq-transfer" IN_LIST f1_spi
 )
     target_sources(nexus_soc_stm32f1 PRIVATE "${CMAKE_CURRENT_LIST_DIR}/spi.c")
-    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOSPI Nexus::IOGPIO)
+    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOSPI)
 endif()
 if("irq-transfer" IN_LIST f1_spi)
     if(NOT NEXUS_EXACT_PART STREQUAL "STM32F103RBT6")

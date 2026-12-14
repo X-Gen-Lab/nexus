@@ -79,6 +79,7 @@ nexus_google_test(nexus_stm32_adc_cold_direct_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/adc/adc_continuous.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/adc/adc_injected.c"
     LIBRARIES Nexus::CoreTime Nexus::IOADC Nexus::IOStream Nexus::IOADCObserver
+        Nexus::IODMA Nexus::IOWake
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/arch/include"
         "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
@@ -121,7 +122,7 @@ nexus_google_test(nexus_stm32_adc_internal_cold_factory_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_lifecycle.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_coordinator.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/system_lifecycle.c"
-    LIBRARIES Nexus::CoreTime Nexus::IOStream
+    LIBRARIES Nexus::CoreTime Nexus::IOStream Nexus::IODMA Nexus::IOWake
     INCLUDES "${adc_internal_bundle}"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/arch/include"
