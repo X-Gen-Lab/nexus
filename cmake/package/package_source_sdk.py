@@ -332,8 +332,18 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
         host_support, packages = profile["host_support"], profile["packages"]
     if type(host_support) is not bool:
         raise SDKError("SDK host support requires an explicit boolean")
-    chosen, policy_inputs, semantic_version = _packages_for_root(
-        root, packages, package_records)
+    if backend == "idf_freertos":
+        # The external IDF project owns SDK, SoC selection, kernel and lwIP.
+        if (packages not in (None, []) or components or host_support or package_records):
+            raise SDKError("Hosted IDF does not accept standalone package or kernel selections")
+        from tools.configure.metadata import policy_contract
+        name = "dependencies/platform-compatibility.json"
+        data, receipt = stable_file(root, name)
+        semantic_version = policy_contract(parse_json(data))["semantic_version"]
+        chosen, policy_inputs = (), ((name, receipt),)
+    else:
+        chosen, policy_inputs, semantic_version = _packages_for_root(
+            root, packages, package_records)
     from tools.maintenance.source_selection import runtime_selection
     try:
         direct_dependencies = tuple(
@@ -408,6 +418,15 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
         if any(digest(blobs[name]) != receipt[0] for name, receipt in inputs.items()):
             raise SDKError("Package metadata differs from the committed source tree")
     configuration_files = set(CONFIGURATION_FILES)
+    if backend == "idf_freertos":
+        configuration_files.update(("tools/esp_idf/generate.py",
+                                    "tools/esp_idf/identity.py",
+                                    "tools/esp_idf/facts.py",
+                                    "tools/esp_idf/emit.py",
+                                    "tools/configure/generation/calls.py",
+                                    "tools/configure/resource_graph.py",
+                                    "tools/configure/bundle.py",
+                                    "tools/configure/validation.py"))
     for package in chosen:
         # source_names owns the transition from a selected legacy adapter to
         # a pure-data package. Unknown/data families keep the common closure
@@ -640,6 +659,9 @@ def _selected_entries(root, path, export):
 def _selected(name, root, profile, packages, configuration_files):
     if {".git", "__pycache__"}.intersection(PurePosixPath(name).parts):
         return False
+    if name.startswith(("soc/espressif/", "boards/espressif/", "integrations/esp_idf/",
+                        "arch/esp_idf/", "os/esp_idf/")):
+        return profile["backend"] == "idf_freertos"
     if any(package.import_lock is not None and
            PurePosixPath(name).is_relative_to(PurePosixPath(package.import_lock).parent)
            for package in packages):
@@ -1145,7 +1167,7 @@ def verify(root):
         if exported[0] != expected:
             raise SDKError("Exported CMake package identity changed")
     records = identity["dependencies"]
-    if not isinstance(records, list) or not records:
+    if not isinstance(records, list) or (not records and profile["backend"] != "idf_freertos"):
         raise SDKError("Source SDK requires dependency commit identities")
     paths = set()
     for record in records:
@@ -1230,7 +1252,7 @@ def main(argv=None):
     parser.add_argument("--output", type=Path)
     parser.add_argument("--development-fixture", action="store_true")
     parser.add_argument("--verify", type=Path)
-    parser.add_argument("--backend", choices=("baremetal", "freertos", "threadx"),
+    parser.add_argument("--backend", choices=("baremetal", "freertos", "threadx", "idf_freertos"),
                         default="baremetal")
     parser.add_argument("--component", action="append", default=[])
     parser.add_argument("--host-support", action="store_true")
@@ -1273,6 +1295,8 @@ def _required_source_members(root, *, selection=None):
         if (root / name).is_file():
             entries[name] = ("100644", "blob", "")
     directories = [root / directory for directory in ROOT_DIRS if directory != "soc"]
+    if selection.backend == "idf_freertos":
+        directories.append(root / "soc/espressif")
     directories.extend(scope for package in selection.packages
                        for scope in package.export_roots)
     for directory in directories:

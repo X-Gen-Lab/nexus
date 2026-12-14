@@ -8,7 +8,13 @@ source_language: zh_CN
 (development.roadmap)=
 # Nexus 版本路线图
 
-维护者按版本核对工作包和退出条件。0.4.0 的前三波已通过阶段门禁，候选验收和未关闭项见[草稿 PR #97](https://github.com/X-Gen-Lab/nexus/pull/97)。起点为合并 [PR #95](https://github.com/X-Gen-Lab/nexus/pull/95) 的主线 `084ad9f6227802e7c3e931e455b6e24221f51eae`。源码版本不授予发布资格。工作包编号在各版本内独立，0.3 的未决事项继续按下文追踪。
+0.4.0 的[架构重构 PR #97](https://github.com/X-Gen-Lab/nexus/pull/97)已合并。0.5.0 从该基线扩展 SDK 托管模式。下文保留各版独立工作包和验收条件。源码版本不授予发行资格。
+
+## 0.5.0 候选变更与迁移
+
+Heterogeneous MCU Platform 增加 [ESP-IDF 组件消费](../guides/esp-idf.md)、RV32 与 Xtensa 端口、托管生命周期和显式内存借用。按[精确支持范围](../reference/platforms/support.md)选板。自主管理应用升级时在新目录请求 `find_package(Nexus 0.5.0 EXACT CONFIG REQUIRED)`，按原装配重新生成和编译。托管工程单独导出 `idf_freertos` 源码包。不要混用旧对象或在 IDF 工程引入另一套内核。
+
+候选验收分别核对软件行为、镜像与独立消费，在同一冻结树上复验故障和独立审查结论。托管 CI 按受影响的配置选择镜像，公共输入扩大覆盖。远端检查与发布按实际执行记录。物理 HIL 保持 `not_executed`。
 
 ## 0.4.0 架构决策
 

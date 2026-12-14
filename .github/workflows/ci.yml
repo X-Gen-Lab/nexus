@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       plan: ${{ steps.filter.outputs.plan }}
+      hosted: ${{ steps.filter.outputs.hosted }}
       code: ${{ steps.filter.outputs.code }}
       docs: ${{ steps.filter.outputs.docs }}
       workflows: ${{ steps.filter.outputs.workflows }}
@@ -50,6 +51,7 @@ jobs:
     uses: ./.github/workflows/build-matrix.yml
     with:
       plan: ${{ needs.changes.outputs.plan }}
+      hosted: ${{ needs.changes.outputs.hosted }}
     secrets: inherit
 
   code-quality:

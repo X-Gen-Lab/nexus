@@ -253,3 +253,45 @@ def check_robot(directory, source, report, package, wheel):
                 item.get("physical_status") != "not_executed" or
                 item.get("runtime_executed") != (board == "native")):
             raise ValueError("incomplete node " + item["name"])
+
+
+def check_hosted(root, source, path, report):
+    """Bind the hosted worker to this revision, input assembly and actual images."""
+    from scripts.ci.esp_hosted import ARTIFACTS, expected_owners
+    build = path.parent
+    target = build.parent.name
+    assembly = root / "boards/espressif" / target / (build.name + ".toml")
+    pin = load_json(root / "dependencies/esp-idf.lock.json")["commit"]
+    provenance = report.get("provenance")
+    if (not isinstance(provenance, dict) or provenance.get("dirty") is not False
+            or provenance.get("commit") != source["checkout"] or provenance.get("tree") != source["tree"]
+            or provenance.get("root") != str(root)):
+        raise ValueError("unbound hosted source checkout")
+    memory = report.get("memory")
+    if (report.get("target") != target or report.get("source") != source["checkout"]
+            or report.get("source_tree") != source["tree"] or report.get("dirty") is not False
+            or report.get("sdk_commit") != pin
+            or report.get("physical_qualification") != "not_executed"
+            or not isinstance(memory, dict) or not memory
+            or any(type(n) is not int or n <= 0 for n in memory.values())):
+        raise ValueError("incorrect IDF build identity or memory report")
+    psram = (target, build.name) == ("esp32s3", "psram")
+    for name in ("boot", "app"):
+        product = report.get(name)
+        if (not isinstance(product, dict) or type(product.get("units")) is not int
+                or product["units"] < 1 or product.get("owners") != expected_owners(name == "boot", psram)
+                or sha256_value(product.get("compiler")) != report["boot"]["compiler"]):
+            raise ValueError("incomplete or inconsistent IDF owner proof")
+    artifacts = report.get("artifacts")
+    if not isinstance(artifacts, dict) or set(artifacts) != set(ARTIFACTS):
+        raise ValueError("incomplete hosted evidence")
+    for name, item in artifacts.items():
+        member = regular_file(build / name)
+        if item != {"bytes": member.stat().st_size, "sha256": digest(member)}:
+            raise ValueError("IDF artifact changed: " + name)
+    resolved = load_json(build / "esp-idf/nexus/bindings/resolved.json")
+    if (resolved["target"] != target or resolved["assembly_sha256"] != digest(assembly)
+            or resolved["board_sha256"] != digest(assembly.with_name("board.json"))
+            or resolved["soc_sha256"] != digest(root / "soc/espressif/facts" / (target + ".json"))
+            or resolved["sdkconfig_sha256"] != artifacts["config/sdkconfig.json"]["sha256"]):
+        raise ValueError("stale IDF assembly or SDK configuration")

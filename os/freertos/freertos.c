@@ -18,6 +18,45 @@
 #include <limits.h>
 #include <string.h>
 
+#ifdef ESP_PLATFORM
+#include "esp_memory_utils.h"
+#include "nexus/os/esp_idf.h"
+
+/** \brief Advisory observations without scheduler or affinity changes. */
+nx_idf_context_t nx_idf_context(void) {
+    BaseType_t state = xTaskGetSchedulerState();
+    nx_idf_context_t context = {nx_arch_in_isr(),
+                                nx_arch_irq_is_masked(),
+                                state != taskSCHEDULER_NOT_STARTED,
+                                state == taskSCHEDULER_SUSPENDED,
+                                (unsigned)xPortGetCoreID(),
+                                configNUMBER_OF_CORES};
+    return context;
+}
+
+/** \brief A running IDF task owns the entire acquire or release operation. */
+nx_result_t nx_idf_hosted_check(const void* context,
+                                nx_lifecycle_operation_t operation) {
+    (void)context;
+    (void)operation;
+    return nx_freertos_task_context_allowed() ? NX_SUCCESS : NX_ERROR_CONTEXT;
+}
+
+_Static_assert(sizeof(StackType_t) == 1, "ESP-IDF task depths are bytes");
+#define NEXUS_OS_MIN_STACK_WORDS configMINIMAL_STACK_SIZE
+
+/** \brief Require one nonwrapping span in the internal DRAM window. */
+static bool idf_storage(const void* base, size_t bytes) {
+    uintptr_t start = (uintptr_t)base;
+    return base != NULL && bytes != 0 && bytes <= UINTPTR_MAX - start &&
+           esp_ptr_in_dram(base) &&
+           esp_ptr_in_dram((const void*)(start + bytes - 1U));
+}
+#define NX_CONTROL_VALID(ptr, type)                                            \
+    ((uintptr_t)(ptr) % _Alignof(type) == 0 && idf_storage(ptr, sizeof(type)))
+#else
+#define NX_CONTROL_VALID(ptr, type)                                            \
+    ((ptr) != NULL && (uintptr_t)(ptr) % _Alignof(type) == 0)
 /* Native kernel fixtures have no hardware CPU facts; their context model is
  * explicit in the test target. MCU consumers must supply validated facts. */
 #ifndef NEXUS_CPU_EXTERNAL_IRQ_COUNT
@@ -37,6 +76,7 @@
 #define NEXUS_OS_MIN_STACK_WORDS 18U
 #endif
 #endif
+#endif /* ESP_PLATFORM */
 #ifndef NEXUS_OS_STACK_ALIGNMENT_BYTES
 #define NEXUS_OS_STACK_ALIGNMENT_BYTES portBYTE_ALIGNMENT
 #endif
@@ -54,6 +94,12 @@
 
 /** \brief Reject kernel API calls above the maintained syscall ceiling. */
 bool nx_freertos_isr_allowed(void) {
+#ifdef ESP_PLATFORM
+    /* IDF C interrupt handlers only. High-level assembly handlers must
+     * not enter the kernel or call Nexus. */
+    return nx_arch_in_isr() &&
+           xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED;
+#else
     if (!nx_arch_is_privileged() || nx_arch_irq_is_masked()) {
         return false;
     }
@@ -77,6 +123,7 @@ bool nx_freertos_isr_allowed(void) {
 #else
     return false;
 #endif
+#endif /* ESP_PLATFORM */
 }
 
 /** \brief Snapshot the lock-free wake sequence. */
@@ -161,7 +208,8 @@ nx_result_t nx_notify_init(nx_notify_t* notification) {
     if (!nx_freertos_task_context_allowed()) {
         return NX_ERROR_CONTEXT;
     }
-    if (notification == NULL || notification->handle != NULL) {
+    if (!NX_CONTROL_VALID(notification, nx_notify_t) ||
+        notification->handle != NULL) {
         return NX_ERROR_INVALID;
     }
     notification->sequence = 0;
@@ -246,6 +294,9 @@ static bool task_storage_valid(const char* name, const StackType_t* stack,
                                size_t stack_words, UBaseType_t priority,
                                void (*entry)(void*)) {
     if (name == NULL || name[0] == '\0' || stack == NULL || entry == NULL ||
+#ifdef ESP_PLATFORM
+        !idf_storage(stack, stack_words) ||
+#endif
         stack_words < NEXUS_OS_MIN_STACK_WORDS || stack_words > UINT32_MAX ||
         (size_t)(configSTACK_DEPTH_TYPE)stack_words != stack_words ||
         stack_words > SIZE_MAX / sizeof(*stack) ||
@@ -257,16 +308,35 @@ static bool task_storage_valid(const char* name, const StackType_t* stack,
     return true;
 }
 
+/** \brief Select placement before publication, never migrate a live task. */
+static TaskHandle_t create_task(void (*entry)(void*), const char* name,
+                                configSTACK_DEPTH_TYPE depth, void* context,
+                                UBaseType_t priority, StackType_t* stack,
+                                StaticTask_t* control, uint32_t core) {
+#ifdef ESP_PLATFORM
+    if (core != UINT32_MAX) {
+        return xTaskCreateStaticPinnedToCore(entry, name, depth, context,
+                                             priority, stack, control,
+                                             (BaseType_t)core);
+    }
+#else
+    (void)core;
+#endif
+    return xTaskCreateStatic(entry, name, depth, context, priority, stack,
+                             control);
+}
+
 /** \brief Create only caller-selected static task resources. */
-nx_result_t nx_task_start(nx_task_t* task, const char* name, void* stack_memory,
-                          size_t stack_bytes, uint32_t priority,
-                          void (*entry)(void*), void* context) {
+static nx_result_t task_start(nx_task_t* task, const char* name,
+                              void* stack_memory, size_t stack_bytes,
+                              uint32_t priority, void (*entry)(void*),
+                              void* context, uint32_t core) {
     if (!nx_freertos_task_context_allowed()) {
         return NX_ERROR_CONTEXT;
     }
     StackType_t* stack = stack_memory;
     size_t stack_words = stack_bytes / sizeof(*stack);
-    if (task == NULL || (uintptr_t)task % _Alignof(nx_task_t) != 0 ||
+    if (!NX_CONTROL_VALID(task, nx_task_t) ||
         stack_bytes % sizeof(*stack) != 0 ||
         !task_inputs_disjoint(task, sizeof *task, name, stack, stack_bytes,
                               context) ||
@@ -280,9 +350,9 @@ nx_result_t nx_task_start(nx_task_t* task, const char* name, void* stack_memory,
     }
     task->entry = entry;
     task->context = context;
-    task->handle = xTaskCreateStatic(
-        task_entry, name, (configSTACK_DEPTH_TYPE)stack_words, task,
-        priority | portPRIVILEGE_BIT, stack, &task->control);
+    task->handle =
+        create_task(task_entry, name, (configSTACK_DEPTH_TYPE)stack_words, task,
+                    priority | portPRIVILEGE_BIT, stack, &task->control, core);
     if (task->handle == NULL) {
         vSemaphoreDelete(task->finished);
         task->finished = NULL;
@@ -293,6 +363,28 @@ nx_result_t nx_task_start(nx_task_t* task, const char* name, void* stack_memory,
     return NX_SUCCESS;
 }
 
+/** \brief Portable task creation leaves affinity to the kernel. */
+nx_result_t nx_task_start(nx_task_t* task, const char* name, void* stack,
+                          size_t stack_bytes, uint32_t priority,
+                          void (*entry)(void*), void* context) {
+    return task_start(task, name, stack, stack_bytes, priority, entry, context,
+                      UINT32_MAX);
+}
+
+#ifdef ESP_PLATFORM
+/** \brief Validate against configured CPUs, including single-core builds. */
+nx_result_t nx_idf_task_start_pinned(nx_task_t* task, const char* name,
+                                     void* stack, size_t stack_bytes,
+                                     uint32_t priority, void (*entry)(void*),
+                                     void* context, uint32_t core) {
+    if (core >= configNUMBER_OF_CORES) {
+        return NX_ERROR_INVALID;
+    }
+    return task_start(task, name, stack, stack_bytes, priority, entry, context,
+                      core);
+}
+#endif
+
 /** \brief Remove prestart candidate references before returning caller storage.
  */
 nx_result_t nx_task_discard_before_scheduler(nx_task_t* task) {
@@ -300,8 +392,8 @@ nx_result_t nx_task_discard_before_scheduler(nx_task_t* task) {
         xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) {
         return NX_ERROR_CONTEXT;
     }
-    if (task == NULL || (uintptr_t)task % _Alignof(nx_task_t) != 0 ||
-        task->handle == NULL || task->finished == NULL || task->entry == NULL) {
+    if (!NX_CONTROL_VALID(task, nx_task_t) || task->handle == NULL ||
+        task->finished == NULL || task->entry == NULL) {
         return NX_ERROR_INVALID;
     }
     /* The pinned single-core kernel may retain this TCB as its startup
@@ -345,6 +437,18 @@ nx_result_t nx_task_join_until(nx_task_t* task, nx_time_us_t deadline) {
     for (;;) {
         TickType_t ticks = nx_freertos_deadline_ticks(deadline);
         if (xSemaphoreTake(task->finished, ticks) == pdTRUE) {
+#ifdef ESP_PLATFORM
+            /* IDF defers the deletion of a task executing on either core.
+             * Only the wrapper suspends itself after publishing completion.
+             * A third party must never resume, suspend or delete it. */
+            while (eTaskGetState(task->handle) != eSuspended) {
+                if (nx_deadline_expired(deadline, nx_time_now_us())) {
+                    (void)xSemaphoreGive(task->finished);
+                    return NX_ERROR_TIMEOUT;
+                }
+                vTaskDelay(1);
+            }
+#endif
             vTaskDelete(task->handle);
             task->handle = NULL;
             vSemaphoreDelete(task->finished);
@@ -366,7 +470,10 @@ nx_result_t nx_queue_init(nx_queue_t* queue, void* storage,
     if (!nx_freertos_task_context_allowed()) {
         return NX_ERROR_CONTEXT;
     }
-    if (queue == NULL || (uintptr_t)queue % _Alignof(nx_queue_t) != 0 ||
+    if (!NX_CONTROL_VALID(queue, nx_queue_t) ||
+#ifdef ESP_PLATFORM
+        !idf_storage(storage, storage_bytes) ||
+#endif
         storage == NULL || depth == 0 || item_size == 0 ||
         depth > storage_bytes / item_size || depth > UINT32_MAX ||
         item_size > UINT32_MAX ||
@@ -508,8 +615,8 @@ nx_freertos_direct_notify_init(nx_freertos_direct_notify_t* notification,
         return NX_ERROR_CONTEXT;
     }
 #if configUSE_TASK_NOTIFICATIONS == 1
-    if (notification == NULL || receiver == NULL ||
-        notification->receiver != NULL ||
+    if (!NX_CONTROL_VALID(notification, nx_freertos_direct_notify_t) ||
+        receiver == NULL || notification->receiver != NULL ||
         index >= configTASK_NOTIFICATION_ARRAY_ENTRIES) {
         return NX_ERROR_INVALID;
     }
@@ -530,7 +637,8 @@ nx_freertos_direct_notify_init(nx_freertos_direct_notify_t* notification,
 nx_wait_port_t
 nx_freertos_direct_notify_port(nx_freertos_direct_notify_t* notification) {
 #if configUSE_TASK_NOTIFICATIONS == 1
-    if (notification != NULL && notification->receiver != NULL) {
+    if (NX_CONTROL_VALID(notification, nx_freertos_direct_notify_t) &&
+        notification->receiver != NULL) {
         nx_wait_port_t port = {notification, direct_arm, direct_wait,
                                direct_wake};
         return port;
@@ -549,7 +657,8 @@ nx_freertos_direct_notify_destroy(nx_freertos_direct_notify_t* notification) {
         return NX_ERROR_CONTEXT;
     }
 #if configUSE_TASK_NOTIFICATIONS == 1
-    if (notification == NULL || notification->receiver == NULL) {
+    if (!NX_CONTROL_VALID(notification, nx_freertos_direct_notify_t) ||
+        notification->receiver == NULL) {
         return NX_ERROR_INVALID;
     }
     if (nx_atomic_u32_load_acquire(&notification->waiting) != 0) {
@@ -564,35 +673,62 @@ nx_freertos_direct_notify_destroy(nx_freertos_direct_notify_t* notification) {
 }
 
 /** \brief Create an explicit permanent task without any join-only storage. */
-nx_result_t nx_permanent_task_start(nx_permanent_task_t* task, const char* name,
-                                    void* stack_memory, size_t stack_bytes,
-                                    uint32_t priority, void (*entry)(void*),
-                                    void* context) {
+static nx_result_t permanent_task_start(nx_permanent_task_t* task,
+                                        const char* name, void* stack_memory,
+                                        size_t stack_bytes, uint32_t priority,
+                                        void (*entry)(void*), void* context,
+                                        uint32_t core) {
     if (!nx_freertos_task_context_allowed()) {
         return NX_ERROR_CONTEXT;
     }
     StackType_t* stack = stack_memory;
     size_t stack_words = stack_bytes / sizeof(*stack);
-    if (task == NULL || stack_bytes % sizeof(*stack) != 0 ||
-        (uintptr_t)task % _Alignof(nx_permanent_task_t) != 0 ||
+    if (!NX_CONTROL_VALID(task, nx_permanent_task_t) ||
+        stack_bytes % sizeof(*stack) != 0 ||
         !task_inputs_disjoint(task, sizeof *task, name, stack, stack_bytes,
                               context) ||
         !task_storage_valid(name, stack, stack_words, priority, entry) ||
         task->handle != NULL) {
         return NX_ERROR_INVALID;
     }
-    task->handle = xTaskCreateStatic(
-        entry, name, (configSTACK_DEPTH_TYPE)stack_words, context,
-        priority | portPRIVILEGE_BIT, stack, &task->control);
+    task->handle =
+        create_task(entry, name, (configSTACK_DEPTH_TYPE)stack_words, context,
+                    priority | portPRIVILEGE_BIT, stack, &task->control, core);
     return task->handle != NULL ? NX_SUCCESS : NX_ERROR_IO;
 }
+
+/** \brief Portable task creation leaves affinity to the kernel. */
+nx_result_t nx_permanent_task_start(nx_permanent_task_t* task, const char* name,
+                                    void* stack, size_t stack_bytes,
+                                    uint32_t priority, void (*entry)(void*),
+                                    void* context) {
+    return permanent_task_start(task, name, stack, stack_bytes, priority, entry,
+                                context, UINT32_MAX);
+}
+
+#ifdef ESP_PLATFORM
+/** \brief Validate against configured CPUs, including single-core builds. */
+nx_result_t nx_idf_permanent_task_start_pinned(nx_permanent_task_t* task,
+                                               const char* name, void* stack,
+                                               size_t stack_bytes,
+                                               uint32_t priority,
+                                               void (*entry)(void*),
+                                               void* context, uint32_t core) {
+    if (core >= configNUMBER_OF_CORES) {
+        return NX_ERROR_INVALID;
+    }
+    return permanent_task_start(task, name, stack, stack_bytes, priority, entry,
+                                context, core);
+}
+#endif
 
 /** \brief Create one caller-owned binary latch, not a universal waiter pool. */
 nx_result_t nx_channel_waiter_init(nx_channel_waiter_t* waiter) {
     if (!nx_freertos_task_context_allowed()) {
         return NX_ERROR_CONTEXT;
     }
-    if (waiter == NULL || waiter->handle != NULL) {
+    if (!NX_CONTROL_VALID(waiter, nx_channel_waiter_t) ||
+        waiter->handle != NULL) {
         return NX_ERROR_INVALID;
     }
     waiter->active = 0;
@@ -624,15 +760,23 @@ nx_result_t nx_channel_init(nx_channel_t* queue, void* storage,
     if (!nx_freertos_task_context_allowed()) {
         return NX_ERROR_CONTEXT;
     }
-    if (queue == NULL || (uintptr_t)queue % _Alignof(nx_channel_t) != 0 ||
-        maximum_waiters == 0 || maximum_waiters > UINT32_MAX ||
-        item_size == 0 || depth > storage_bytes / item_size ||
+    if (!NX_CONTROL_VALID(queue, nx_channel_t) || maximum_waiters == 0 ||
+        maximum_waiters > UINT32_MAX || item_size == 0 ||
+        depth > storage_bytes / item_size ||
         !storage_disjoint(queue, sizeof *queue, storage, storage_bytes)) {
         return NX_ERROR_INVALID;
     }
     nx_result_t result =
         nx_queue_init(&queue->queue, storage, storage_bytes, depth, item_size);
     if (result == NX_SUCCESS) {
+#ifdef ESP_PLATFORM
+        queue->guard = xSemaphoreCreateMutexStatic(&queue->guard_storage);
+        if (queue->guard == NULL) {
+            vQueueDelete(queue->queue.handle);
+            queue->queue.handle = NULL;
+            return NX_ERROR_IO;
+        }
+#endif
         queue->send_waiters = NULL;
         queue->receive_waiters = NULL;
         queue->maximum_waiters = (uint32_t)maximum_waiters;
@@ -663,8 +807,29 @@ static void queue_unregister(nx_channel_waiter_t** head,
     }
 }
 
-/** \brief Serialize task-only state under a nested scheduler-suspension guard.
- */
+/** \brief IDF scheduler suspension is core-local. Use a per-channel mutex. */
+static void channel_lock(nx_channel_t* queue) {
+#ifdef ESP_PLATFORM
+    while (xSemaphoreTake(queue->guard, portMAX_DELAY) != pdTRUE) {
+        /* A registered waiter cannot return without unlinking itself. */
+    }
+#else
+    (void)queue;
+    vTaskSuspendAll();
+#endif
+}
+
+/** \brief End the task-only critical section before blocking on a latch. */
+static void channel_unlock(nx_channel_t* queue) {
+#ifdef ESP_PLATFORM
+    (void)xSemaphoreGive(queue->guard);
+#else
+    (void)queue;
+    (void)xTaskResumeAll();
+#endif
+}
+
+/** \brief Keep admission, transfer and wake publication serialized. */
 static nx_result_t closable_transfer(nx_channel_t* queue, void* item,
                                      nx_time_us_t deadline,
                                      nx_channel_waiter_t* waiter, bool send) {
@@ -685,17 +850,25 @@ static nx_result_t closable_transfer(nx_channel_t* queue, void* item,
         return NX_ERROR_BUSY;
     }
     (void)xSemaphoreTake(waiter->handle, 0);
-    /* Single-core task-only registry: suspension prevents a give from
-     * switching to an awakened task before broadcasting/unlinking finishes.
-     * Kernel queue calls own their individual short interrupt guards. */
+
     nx_channel_waiter_t** head =
         send ? &queue->send_waiters : &queue->receive_waiters;
     bool registered = false;
     bool expired = false;
     nx_result_t result = NX_ERROR_BUSY;
-    vTaskSuspendAll();
+#ifdef ESP_PLATFORM
+    while (xSemaphoreTake(queue->guard, nx_freertos_deadline_ticks(deadline)) !=
+           pdTRUE) {
+        if (nx_deadline_expired(deadline, nx_time_now_us())) {
+            nx_atomic_u32_store_release(&waiter->active, 0);
+            return NX_ERROR_TIMEOUT;
+        }
+    }
+#else
+    channel_lock(queue);
+#endif
     if (queue->queue.users >= queue->maximum_waiters) {
-        (void)xTaskResumeAll();
+        channel_unlock(queue);
         nx_atomic_u32_store_release(&waiter->active, 0);
         return NX_ERROR_BUSY;
     }
@@ -721,24 +894,30 @@ static nx_result_t closable_transfer(nx_channel_t* queue, void* item,
             result = NX_ERROR_TIMEOUT;
             break;
         }
+#ifdef ESP_PLATFORM
+        if (nx_deadline_expired(deadline, nx_time_now_us())) {
+            result = NX_ERROR_TIMEOUT;
+            break;
+        }
+#endif
         if (!registered) {
             waiter->next = *head;
             *head = waiter;
             registered = true;
         }
-        (void)xTaskResumeAll();
+        channel_unlock(queue);
         TickType_t ticks = nx_freertos_deadline_ticks(deadline);
         expired = ticks == 0;
         if (!expired) {
             (void)xSemaphoreTake(waiter->handle, ticks);
         }
-        vTaskSuspendAll();
+        channel_lock(queue);
     }
     if (registered) {
         queue_unregister(head, waiter);
     }
     --queue->queue.users;
-    (void)xTaskResumeAll();
+    channel_unlock(queue);
     nx_atomic_u32_store_release(&waiter->active, 0);
     return result;
 }
@@ -757,7 +936,7 @@ nx_result_t nx_channel_receive_until(nx_channel_t* queue, void* item,
     return closable_transfer(queue, item, deadline, waiter, false);
 }
 
-/** \brief Suspend task switching while close latches every registered wake. */
+/** \brief Close admission and latch every registered wake under one guard. */
 nx_result_t nx_channel_close(nx_channel_t* queue) {
     if (!nx_freertos_task_context_allowed()) {
         return NX_ERROR_CONTEXT;
@@ -765,11 +944,11 @@ nx_result_t nx_channel_close(nx_channel_t* queue) {
     if (queue == NULL || queue->queue.handle == NULL) {
         return NX_ERROR_INVALID;
     }
-    vTaskSuspendAll();
+    channel_lock(queue);
     queue->closed = true;
     queue_broadcast(queue->send_waiters);
     queue_broadcast(queue->receive_waiters);
-    (void)xTaskResumeAll();
+    channel_unlock(queue);
     return NX_SUCCESS;
 }
 
@@ -781,14 +960,18 @@ nx_result_t nx_channel_destroy(nx_channel_t* queue) {
     if (queue == NULL || queue->queue.handle == NULL) {
         return NX_ERROR_INVALID;
     }
-    vTaskSuspendAll();
+    channel_lock(queue);
     bool busy = !queue->closed || queue->queue.users != 0 ||
                 queue->send_waiters != NULL || queue->receive_waiters != NULL ||
                 uxQueueMessagesWaiting(queue->queue.handle) != 0;
-    (void)xTaskResumeAll();
+    channel_unlock(queue);
     if (busy) {
         return NX_ERROR_BUSY;
     }
+#ifdef ESP_PLATFORM
+    vSemaphoreDelete(queue->guard);
+    queue->guard = NULL;
+#endif
     vQueueDelete(queue->queue.handle);
     queue->queue.handle = NULL;
     return NX_SUCCESS;

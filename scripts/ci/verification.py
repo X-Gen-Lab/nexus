@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 if __package__ in (None, ""):
@@ -22,6 +23,37 @@ from tools.evidence.identity import canonical_digest as digest
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def hosted_reports(root, event="schedule", impact=None):
+    """Resolve the input closure for each hosted board. Unknowns expand it."""
+    from scripts.ci.esp_hosted import CHIPS
+    reports, owners, targets = [], {}, set()
+    for assembly in sorted((root / "boards/espressif").glob("*/*.toml")):
+        spec = tomllib.loads(assembly.read_text(encoding="utf8"))
+        target = spec["target"]
+        require(re.fullmatch(r"esp32[a-z0-9]*", target) and assembly.parent.name == target
+                and re.fullmatch(r"[a-z][a-z0-9_-]*", assembly.stem),
+                "invalid hosted hardware identity")
+        report = f"esp-hosted/{target}/{assembly.stem}/report.json"
+        reports.append(report)
+        targets.add(target)
+        for member in (assembly, assembly.parent / "board.json",
+                       root / "soc/espressif/facts" / (target + ".json")):
+            require(member.is_file(), "incomplete hosted assembly")
+            owners.setdefault(member.relative_to(root).as_posix(), set()).add(report)
+    require(targets == CHIPS.keys(), "incomplete hosted matrix")
+    if (event not in ("push", "pull_request") or not impact or not impact["changes"]
+            or impact.get("history_verified") is not True):
+        return reports
+    if impact["mode"] in ("behavior-test", "prose"):
+        return []
+    affected = set()
+    for row in impact["changes"]:
+        if row["path"] not in owners:
+            return reports
+        affected.update(owners[row["path"]])
+    return [name for name in reports if name in affected]
 
 
 def obligations(root):
@@ -51,6 +83,7 @@ def obligations(root):
     add("arch", "build-test", 338, [name + "/report.json" for name in (
         "arch-compiler", "cache-control", "cortex-runtime", "os-profiles",
         "os-wait-cost", "os-resources", "stm32-memory")] + ["stm32f4-devices/results.json"])
+    add("esp-hosted", "build-test", None, hosted_reports(root))
     add("threadx", "build-test", 184, ["os-threadx/report.json"])
     add("os-security", "build-test", 272, ["os-mpu/mpu-matrix.json",
                                           "os-secure-runtime/secure-matrix.json"])
@@ -70,6 +103,9 @@ def plan(source, scope, impact, root=ROOT):
     for row in obligations(root):
         job = row["job"]
         active = required["build-test"] if row["id"] in ("tidy", "cppcheck") else required[job]
+        if row["id"] == "esp-hosted" and active:
+            row["reports"] = hosted_reports(root, source["event"], impact)
+            active = bool(row["reports"])
         if active:
             row["reason"] = ("required for every change" if row["id"] == "style" else
                              f"{job} required by {impact['mode']}")
@@ -153,6 +189,8 @@ def read_reports(build, row, source):
                     require(report["plan_sha256"] == native_schedule, "build/test schedule mismatch")
                 require(report.get("preset" if name.startswith("native-") else "kind") == name,
                         "wrong schedule identity")
+            elif name == "esp-hosted":
+                validate.check_hosted(ROOT, source, path, report)
             elif name == "style":
                 require(report.get("full_source_check") is True and report.get("source_files_checked"),
                         "incomplete style coverage")
@@ -191,6 +229,11 @@ def publish_worker(args, actual, source):
     require(args.worker in rows, "unknown worker")
     row = rows[args.worker]
     require(actual == source[row["revision"]], "worker checkout differs from event")
+    if args.worker == "esp-hosted":
+        from scripts.ci.verification_impact import select
+        _, impact = select(ROOT, source["base"], source["head"], actual, source["event"])
+        row["reports"] = hosted_reports(ROOT, source["event"], impact)
+        require(row["reports"], "no hosted reports requested")
     reports = read_reports(ROOT / "build", row, source)
     receipt = result(row, source, args.plan, args.artifact,
                      args.sha256.removeprefix("sha256:"), reports)
@@ -219,6 +262,10 @@ def run(args) -> None:
             with args.github_output.open("a", encoding="utf8") as stream:
                 for name, value in scope.items():
                     print(name + "=" + str(value).lower(), file=stream)
+                profiles = [Path(path).parent.relative_to("esp-hosted").as_posix()
+                            for row in expected["obligations"] if row["id"] == "esp-hosted"
+                            for path in row["reports"]]
+                print("hosted=" + " ".join(profiles), file=stream)
                 print("plan=" + sha, file=stream)
         print(sha, impact["mode"], len(expected["obligations"]), "required")
         return

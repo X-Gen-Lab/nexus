@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -142,7 +143,27 @@ def package_exact_text(text, version):
     return True
 
 
-def observe(root=ROOT):
+def observe_hosted(root, source, epoch):
+    """Hosted SDKs use target-specific facts and have no standalone route maps."""
+    from tools.esp_idf.facts import check_facts, expect
+    from tools.esp_idf.generate import TARGETS
+
+    for target in TARGETS:
+        directory = root / "boards/espressif" / target
+        soc = parse_json(source(f"soc/espressif/facts/{target}.json"))
+        board = parse_json(source(directory / "board.json"))
+        check_facts(target, soc, board)
+        assemblies = sorted(directory.glob("*.toml"))
+        if not assemblies:
+            raise ValueError(f"Missing hosted assembly for {target}")
+        for path in assemblies:
+            data = tomllib.loads(source(path))
+            expect(data, "schema", epoch)
+            expect(data, "target", target)
+            expect(data, "backend", "idf_freertos")
+
+
+def observe(root=ROOT, *, backend=None):
     """Inspect real validators/emitters; assertions never configure the platform."""
     root = Path(root).absolute()
     inputs = []
@@ -179,11 +200,13 @@ def observe(root=ROOT):
                "source_sdk_manifest": dict_schema(package, "schema", {"kind", "source_revision"})}
     # Manufacturer namespaces must not hide MCU facts behind the flat Native
     # directory. Every observed fact remains part of the checked input snapshot.
+    if backend == "idf_freertos":
+        observe_hosted(root, source, author_epoch)
     for pattern, name in (("boards/*/board.json", "board"),
                           ("soc/**/soc.json", "soc"),
                           ("soc/**/routes.json", "routes")):
         paths = sorted(root.glob(pattern))
-        if not paths:
+        if not paths and backend != "idf_freertos":
             raise ValueError(f"Missing actual {name} facts")
         for path in paths:
             data = parse_json(source(path.relative_to(root)))
@@ -221,7 +244,7 @@ def check(root=ROOT, expected_factory_epoch=None, generated=None, sdk=None):
             sdk_policy_data, sdk_policy_identity = snapshot(Path(sdk) / POLICY)
             if policy_contract(parse_json(sdk_policy_data)) != policy:
                 raise ValueError("Installed source SDK compatibility policy differs")
-            sdk_observations = observe(Path(sdk))
+            sdk_observations = observe(Path(sdk), backend=installed["profile"]["backend"])
             validate(policy, sdk_observations, expected_factory_epoch)
         except (OSError, ValueError, TypeError, KeyError) as error:
             raise ValueError("Installed source SDK verification failed: " + str(error)) from error

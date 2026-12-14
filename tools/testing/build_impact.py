@@ -111,6 +111,17 @@ def _inventory(files, *, previous=(), suppliers=False):
             continue
         if config.get("backend") == "native":
             continue
+        if config.get("backend") == "idf_freertos":
+            # Only assemblies covered by the SDK-hosted planner can leave
+            # this ARM inventory. A backend typo on a legacy board must fail.
+            directory = PurePosixPath(name).parent
+            board = boards.get((directory / "board.json").as_posix(), {})
+            if (directory.parent != PurePosixPath("boards/espressif")
+                    or config.get("target") != directory.name
+                    or board.get("target") != directory.name
+                    or config.get("board") not in board.get("profiles", {})):
+                raise ValueError("Invalid hosted assembly ownership in " + name)
+            continue
         if not config.get("backend"):
             raise ValueError("Missing backend in " + name)
         parent = str(PurePosixPath(name).parent)
@@ -142,7 +153,8 @@ def _inventory(files, *, previous=(), suppliers=False):
 
 
 def _common_build(name):
-    if name in {"CMakeLists.txt", "tools/maintenance/source_catalogue.py",
+    if name in {"CMakeLists.txt", "cmake/SharedSources.cmake",
+                "tools/maintenance/source_catalogue.py",
                 "tools/maintenance/source_selection.py",
                 "dependencies/toolchains.lock.json", "os/reviewed_patch.py"}:
         return True

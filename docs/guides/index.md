@@ -14,6 +14,7 @@ source_language: zh_CN
 
 source-checkout
 cmake-consumption
+esp-idf
 app-configuration
 io-execution
 use-source-sdk

@@ -1,0 +1,16 @@
+{
+  "esp32s3": {
+    "profile": "full",
+    "target": "esp32s3",
+    "cores": 2,
+    "idf": "v6.0",
+    "tool": "f556eb8b42ff8c0bb748243afa391a216b3482b7d3724e5c2aa6870952b76b74",
+    "config": "74e5b9a661b036d11efd1445b7b2ed7974fd2a317f679c4dc1a40acd90525a6c",
+    "ceilings": {
+      "flash_image": 344064,
+      "iram": 66560,
+      "internal_static": 22272,
+      "external_static": 0
+    }
+  }
+}

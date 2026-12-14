@@ -43,6 +43,29 @@ class HardwareImpactTests(unittest.TestCase):
         self.write("tools/configure/assemblies/" + name + ".toml",
                    f'schema=2\nbackend="baremetal"\nboard="{board}"\n')
 
+    def test_hosted_assembly_never_becomes_an_arm_firmware(self):
+        path = "boards/espressif/esp32c3/example.toml"
+        board = "boards/espressif/esp32c3/board.json"
+        self.write(path, 'schema=2\nbackend="idf_freertos"\ntarget="esp32c3"\nboard="devkit"\n')
+        self.write(board, json.dumps({"target": "esp32c3", "profiles": {"devkit": {}}}))
+        self.git("add", path, board)
+        expected = ["tools/configure/assemblies/alpha.toml",
+                    "tools/configure/assemblies/beta.toml"]
+        for base in ("staged", "committed"):
+            if base == "committed":
+                self.git("commit", "-qm", "Add hosted reference")
+            with self.subTest(base=base):
+                for changed in ("core/src/request.c", "cmake/SharedSources.cmake"):
+                    result = build_impact.plan_hardware(self.root, [path, board, changed])
+                    self.assertEqual(result["assemblies"], expected)
+                self.assertEqual(build_impact.plan_hardware(self.root, [path])["assemblies"], [])
+
+    def test_invalid_hosted_tag_cannot_hide_an_arm_assembly(self):
+        name = "tools/configure/assemblies/alpha.toml"
+        self.write(name, 'schema=2\nbackend="idf_freertos"\ntarget="esp32c3"\nboard="alpha"\n')
+        with self.assertRaisesRegex(ValueError, "hosted"):
+            build_impact.plan_hardware(self.root, [name])
+
     def test_unborn_repository_uses_empty_base(self):
         self.git("symbolic-ref", "HEAD", "refs/heads/unborn")
         selected = build_impact.plan_hardware(self.root, ["boards/alpha/board.json"])

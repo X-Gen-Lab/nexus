@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 9d27ff039ed6b1d3fe373160c3a7054cd0bd26b567ba8653172f02b3ced465ef\n"
+"X-Nexus-Source-SHA256: 74bdebd9e2736c0adb2515795bd0a2d6e850ec921ad1c92d81bb26d809180e90\n"
 
 #: ../../../../../../docs/index.md:9
 msgid "Nexus 嵌入式平台"
@@ -45,6 +45,22 @@ msgstr "[First Native run](tutorials/first-native.md)"
 #: ../../../../../../docs/index.md:0
 msgid "为已有板卡构建固件"
 msgstr "Build firmware for an existing board"
+
+#: ../../../../workspace/nexus/docs/index.md:0
+msgid ""
+"[F407 首次构建](tutorials/first-f407.md)、[F103 "
+"独立参考](reference/platforms/support.md#stm32f1)"
+msgstr ""
+" [F407 first build](tutorials/first-f407.md) and [F103 independent "
+"reference](reference/platforms/support.md#stm32f1)"
+
+#: ../../../../../../docs/index.md:0
+msgid "将 Nexus 接入 ESP32 工程"
+msgstr "Integrate Nexus into an ESP32 project"
+
+#: ../../../../../../docs/index.md:0
+msgid "[ESP-IDF 托管构建](guides/esp-idf.md)"
+msgstr "[Hosted ESP-IDF build](guides/esp-idf.md)"
 
 #: ../../../../../../docs/index.md:0
 msgid "编写 TOML、连接设备与组件"
@@ -87,11 +103,3 @@ msgstr ""
 "parts, modes, and restrictions for production SoCs. Native is an explicit host test model. Software behavior,"
 " ARM linking, SDK consumption, and physical HIL have separate records. The "
 "current physical HIL status is `not_executed`."
-
-#: ../../../../workspace/nexus/docs/index.md:0
-msgid ""
-"[F407 首次构建](tutorials/first-f407.md)、[F103 "
-"独立参考](reference/platforms/support.md#stm32f1)"
-msgstr ""
-" [F407 first build](tutorials/first-f407.md) and [F103 independent "
-"reference](reference/platforms/support.md#stm32f1)"

@@ -23,7 +23,8 @@ from tools.evidence.common import (
 PROJECT = ROOT / "tests/integration/esp32c3"
 MAIN = PROJECT / "main/main.c"
 CRC = ROOT / "components/algorithms/src/crc.c"
-LOCK = load_json(PROJECT / "idf.lock.json")
+LOCK_PATH = ROOT / "dependencies/esp-idf.lock.json"
+LOCK = dict(load_json(LOCK_PATH), target="esp32c3")
 APP = "nexus_c3_probe"
 DRIVER = "riscv32-esp-elf"
 
@@ -237,7 +238,7 @@ def probe(output, archive, expected):
     require(driver and python.is_file(), "missing ESP-IDF compiler or Python")
     compiler = Path(driver).resolve()
     tools = toolchain(sdk, archive, compiler)
-    inputs = [Path(__file__), PROJECT / "idf.lock.json", sdk / "tools/tools.json",
+    inputs = [Path(__file__), LOCK_PATH, sdk / "tools/tools.json",
               PROJECT / "CMakeLists.txt", MAIN.parent / "CMakeLists.txt",
               PROJECT / "components/nexus_crc/CMakeLists.txt", CRC, MAIN, python,
               Path(shutil.which("cmake") or ""), Path(shutil.which("ninja") or "")]

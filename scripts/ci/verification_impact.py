@@ -49,6 +49,7 @@ def select(root, base, head, checkout, event):
     """Union the tested merge and the contribution. A shadow result never narrows CI."""
     changes, reasons = [], []
     mode = "full"
+    history_verified = False
     try:
         if (not re.fullmatch("[0-9a-f]{40}", base or "") or base == "0" * 40 or
                 event not in ("push", "pull_request")):
@@ -64,6 +65,7 @@ def select(root, base, head, checkout, event):
             git(root, "merge-base", "--is-ancestor", base, checkout)
         if not changes:
             raise ValueError("empty change set")
+        history_verified = True
         if codeql_scope(root, event, base, head, checkout)["skip_cpp"]:
             mode = "prose"
         elif all(path_role(row["path"]) == "behavior-test" and
@@ -78,7 +80,8 @@ def select(root, base, head, checkout, event):
     scope = ci_scope(row["path"] for row in changes)
     if mode == "full":
         scope.update(code=True, tooling=True)
-    return scope, dict(mode=mode, changes=changes, fallbacks=reasons, shadow=True)
+    return scope, dict(mode=mode, changes=changes, fallbacks=reasons, shadow=True,
+                       history_verified=history_verified)
 
 
 def compare(full, affected):

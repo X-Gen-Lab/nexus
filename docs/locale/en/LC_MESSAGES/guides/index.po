@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 8b1d57a195bc7df63806d3799683bd4b41572089956d4cf39f3002d222da08bb\n"
+"X-Nexus-Source-SHA256: f8fa5d2e7b1c007b3bc1cc6f3fa090e1bfac0e5de75529d0cea1f39ec24ad9bc\n"
 
 #: ../../../../../../docs/guides/index.md:8
 msgid "按任务查找"

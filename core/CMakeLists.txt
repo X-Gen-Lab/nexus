@@ -1,3 +1,4 @@
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/SharedSources.cmake")
 # Public value types carry ABI requirements without bringing in a provider.
 add_library(nexus_core_types INTERFACE)
 target_include_directories(
@@ -22,13 +23,14 @@ function(nexus_core_unit name alias source)
     target_link_libraries(nexus_core INTERFACE nexus_core_${name})
 endfunction()
 
-nexus_core_unit(time CoreTime src/time.c)
-nexus_core_unit(request CoreRequest src/request.c)
+nexus_core_unit(time CoreTime ${nx_core_time_sources})
+nexus_core_unit(request CoreRequest ${nx_core_request_sources})
+nexus_core_unit(memory_region MemoryRegion ${nx_core_memory_region_sources})
 nexus_core_unit(stack_observation StackObservation src/stack_observation.c)
 nexus_core_unit(request_observer RequestObserver
     src/request_observer.c Nexus::CoreRequest
 )
 nexus_core_unit(fault CoreFault src/fault.c)
 nexus_core_unit(silicon Silicon src/silicon.c)
-nexus_core_unit(lifecycle Lifecycle src/lifecycle.c)
+nexus_core_unit(lifecycle Lifecycle ${nx_core_lifecycle_sources})
 nexus_core_unit(platform_lifecycle PlatformLifecycle src/platform_lifecycle.c)

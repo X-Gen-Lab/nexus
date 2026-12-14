@@ -26,10 +26,102 @@ class VerificationTests(unittest.TestCase):
     def test_aggregate_covers_concrete_workers_and_source_roles(self):
         result = gate.aggregate(self.plan, self.results)
         self.assertEqual(result["status"], "passed")
-        self.assertEqual(len(result["results"]), 26)
+        self.assertEqual(len(result["results"]), 27)
         self.assertEqual(sum(len(r.get("cases", ())) for r in self.plan["obligations"]), 75)
         self.assertEqual({row["id"] for row in self.results if row["checkout"] == "2" * 40},
                          {"style", "sdk"})
+
+    def test_hosted_impact_uses_assembly_ownership_and_expands_shared_changes(self):
+        def selected(*paths, mode="full", event="pull_request"):
+            impact = dict(mode=mode, history_verified=True,
+                          changes=[dict(path=name) for name in paths])
+            return gate.hosted_reports(gate.ROOT, event, impact)
+
+        full = selected()
+        self.assertEqual(len(full), 6)
+        row, = [r for r in self.plan["obligations"] if r["id"] == "esp-hosted"]
+        self.assertEqual(row["reports"], full)
+        self.assertEqual(selected("boards/espressif/esp32c3/spi.toml"),
+                         ["esp-hosted/esp32c3/spi/report.json"])
+        self.assertEqual(len(selected("soc/espressif/facts/esp32s3.json")), 2)
+        self.assertEqual(selected("boards/espressif/esp32c3/spi.toml",
+                                  "boards/espressif/esp32/board.json"),
+                         ["esp-hosted/esp32/example/report.json",
+                          "esp-hosted/esp32c3/spi/report.json"])
+        for path in ("core/src/time.c", "cmake/SharedSources.cmake",
+                     "dependencies/esp-idf.lock.json", "soc/espressif/facts/removed.json",
+                     "boards/espressif/esp32c3/retired.toml", "future/input"):
+            self.assertEqual(selected("boards/espressif/esp32c3/spi.toml", path), full)
+        self.assertEqual(selected("boards/espressif/esp32c3/spi.toml", event="schedule"), full)
+        partial = dict(mode="full", history_verified=False,
+                       changes=[dict(path="boards/espressif/esp32c3/spi.toml")])
+        self.assertEqual(gate.hosted_reports(gate.ROOT, "pull_request", partial), full)
+        self.assertEqual(selected("tests/behavior/esp_os/hosted_test.cpp",
+                                  mode="behavior-test"), [])
+
+    def test_hosted_report_requires_real_artifacts_and_exact_assembly(self):
+        relative = "esp-hosted/esp32c3/example/report.json"
+        row = dict(id="esp-hosted", reports=[relative])
+        with tempfile.TemporaryDirectory() as name:
+            build = Path(name)
+            path = build / relative
+            path.parent.mkdir(parents=True)
+            assembly = gate.ROOT / "boards/espressif/esp32c3/example.toml"
+            config = (path.parent / "config/sdkconfig.json")
+            config.parent.mkdir(parents=True)
+            config.write_text('{"IDF_TARGET":"esp32c3"}')
+            resolved = path.parent / "esp-idf/nexus/bindings/resolved.json"
+            resolved.parent.mkdir(parents=True)
+            identity = dict(target="esp32c3", assembly_sha256=gate.file_digest(assembly),
+                            sdkconfig_sha256=gate.file_digest(config),
+                            board_sha256=gate.file_digest(assembly.with_name("board.json")),
+                            soc_sha256=gate.file_digest(gate.ROOT / "soc/espressif/facts/esp32c3.json"))
+            resolved.write_text(json.dumps(identity))
+            files = {}
+            for entry in ("hosted_check.elf", "hosted_check.map", "hosted_check.bin",
+                          "bootloader/bootloader.elf", "bootloader/bootloader.bin",
+                          "partition_table/partition-table.bin", "compile_commands.json",
+                          "esp-idf/nexus/bindings/resolved.json", "config/sdkconfig.json"):
+                file = path.parent / entry
+                file.parent.mkdir(parents=True, exist_ok=True)
+                if not file.exists():
+                    file.write_text(entry)
+                files[entry] = dict(bytes=file.stat().st_size, sha256=gate.file_digest(file))
+            lock = gate.load_json(gate.ROOT / "dependencies/esp-idf.lock.json")
+            report = dict(status="passed", target="esp32c3", source=self.origin["checkout"],
+                          source_tree=self.origin["tree"], dirty=False,
+                          provenance=dict(commit=self.origin["checkout"], tree=self.origin["tree"],
+                                          dirty=False, root=str(gate.ROOT), submodules=[]),
+                          physical_qualification="not_executed", memory={".iram0.text": 3},
+                          sdk_commit=lock["commit"], artifacts=files,
+                          app=dict(units=10, compiler="a"*64, owners={
+                              "call_start_cpu0": "esp_system", "vTaskStartScheduler": "freertos",
+                              "app_main": "main", "nx_idf_attach": "nexus",
+                              "nx_idf_detach": "nexus", "nx_os_now_us": "nexus",
+                              "esp_timer_get_time": "esp_timer", "nx_arch_critical_enter": "nexus"}),
+                          boot=dict(units=7, compiler="a"*64, owners={"call_start_cpu0": "main"}))
+            path.write_text(json.dumps(report))
+            self.assertTrue(gate.read_reports(build, row, self.origin))
+            for key, value in (("memory", {}), ("memory", {"foo": True}), ("source", "f"*40),
+                               ("target", "esp32"), ("sdk_commit", "a"*40), ("artifacts", {}),
+                               ("provenance", {}), ("dirty", True), ("source_tree", "c"*40),
+                               ("app", {}), ("boot", {**report["boot"], "compiler": "b"*64}),
+                               ("app", {**report["app"], "owners": {"app_main": "main"}}),
+                               ("physical_qualification", "passed")):
+                with self.subTest(field=key), self.assertRaises(ValueError):
+                    path.write_text(json.dumps({**report, key: value}))
+                    gate.read_reports(build, row, self.origin)
+            path.write_text(json.dumps(report))
+            (path.parent / "hosted_check.bin").write_bytes(b"wrong")
+            with self.assertRaises(ValueError):
+                gate.read_reports(build, row, self.origin)
+            (path.parent / "hosted_check.bin").write_text("hosted_check.bin")
+            for key in ("assembly_sha256", "board_sha256", "soc_sha256"):
+                resolved.write_text(json.dumps({**identity, key: "f" * 64}))
+                files["esp-idf/nexus/bindings/resolved.json"]["sha256"] = gate.file_digest(resolved)
+                path.write_text(json.dumps(report))
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    gate.read_reports(build, row, self.origin)
 
     def test_no_skip_empty_duplicate_or_extra_can_authorize(self):
         for rows in ([], self.results[:-1], self.results + self.results[:1],

@@ -7,15 +7,54 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 67905e90349b745facf8c1f18e0e9ffe71a698bee81e0b6268cf224d1a2ef771\n"
+"X-Nexus-Source-SHA256: 8240762f9ee75bc9d4f604c82757ae08e25742c0d59a89040e7935916f1072bc\n"
 
 #: ../../../../../docs/development/roadmap.md:9
 msgid "Nexus 版本路线图"
 msgstr "Nexus release roadmap"
 
-#: ../../../../../../../docs/development/roadmap.md:11
-msgid "维护者按版本核对工作包和退出条件。0.4.0 的前三波已通过阶段门禁，候选验收和未关闭项见[草稿 PR #97](https://github.com/X-Gen-Lab/nexus/pull/97)。起点为合并 [PR #95](https://github.com/X-Gen-Lab/nexus/pull/95) 的主线 `084ad9f6227802e7c3e931e455b6e24221f51eae`。源码版本不授予发布资格。工作包编号在各版本内独立，0.3 的未决事项继续按下文追踪。"
-msgstr "Maintainers track work packages and exit criteria by release. The first three waves of 0.4.0 passed their gates. See [draft PR #97](https://github.com/X-Gen-Lab/nexus/pull/97) for candidate checks and remaining issues. Work started at `084ad9f6227802e7c3e931e455b6e24221f51eae` on main after the merge of [PR #95](https://github.com/X-Gen-Lab/nexus/pull/95). The source version confers no release qualification. Each release numbers its work packages independently. Open items for 0.3 remain listed below."
+#: ../../../../../../docs/development/roadmap.md:11
+msgid ""
+"0.4.0 的[架构重构 PR #97](https://github.com/X-Gen-Lab/nexus/pull/97)已合并。0.5.0 "
+"从该基线扩展 SDK 托管模式。下文保留各版独立工作包和验收条件。源码版本不授予发行资格。"
+msgstr ""
+"The 0.4.0 [architecture refactoring PR #97](https://github.com/X-Gen-"
+"Lab/nexus/pull/97) has merged. Version 0.5.0 extends that baseline with SDK-"
+"hosted operation. The following sections preserve independent work packages "
+"and acceptance criteria per version. The source version confers no release "
+"qualification."
+
+#: ../../../../../../docs/development/roadmap.md:13
+msgid "0.5.0 候选变更与迁移"
+msgstr "0.5.0 candidate changes and migration"
+
+#: ../../../../../../docs/development/roadmap.md:15
+msgid ""
+"Heterogeneous MCU Platform 增加 [ESP-IDF 组件消费](../guides/esp-idf.md)、RV32 与 "
+"Xtensa "
+"端口、托管生命周期和显式内存借用。按[精确支持范围](../reference/platforms/support.md)选板。自主管理应用升级时在新目录请求"
+" `find_package(Nexus 0.5.0 EXACT CONFIG REQUIRED)`，按原装配重新生成和编译。托管工程单独导出 "
+"`idf_freertos` 源码包。不要混用旧对象或在 IDF 工程引入另一套内核。"
+msgstr ""
+"Heterogeneous MCU Platform adds [ESP-IDF component "
+"consumption](../guides/esp-idf.md), RV32 and Xtensa ports, hosted lifecycle "
+"management and explicit memory leases. Select a board from the [exact "
+"support scope](../reference/platforms/support.md). Self-managed applications"
+" should request `find_package(Nexus 0.5.0 EXACT CONFIG REQUIRED)` in a fresh"
+" directory, then regenerate and compile the original assembly. Export a "
+"separate `idf_freertos` source package for hosted projects. Never mix old "
+"objects or introduce a second kernel into an IDF project."
+
+#: ../../../../../../docs/development/roadmap.md:17
+msgid ""
+"候选验收分别核对软件行为、镜像与独立消费，在同一冻结树上复验故障和独立审查结论。托管 CI "
+"按受影响的配置选择镜像，公共输入扩大覆盖。远端检查与发布按实际执行记录。物理 HIL 保持 `not_executed`。"
+msgstr ""
+"Candidate acceptance checks software behavior, images and independent "
+"consumers separately. Recheck faults and independent review findings on the "
+"same frozen tree. Hosted CI selects images by affected configuration and "
+"expands coverage for shared inputs. Record actual remote checks and "
+"releases. Physical HIL remains `not_executed`."
 
 #: ../../../../../docs/development/roadmap.md:13
 msgid "0.4.0 架构决策"

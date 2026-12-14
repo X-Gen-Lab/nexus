@@ -65,13 +65,13 @@ Platform 再停止所选基础设施；它不替应用终止调度器或提前�
 | `Nexus::Platform` | 精确 SoC/Board、选定 provider、静态 factory 和生命周期 | 应用源码、worker、区域、预算与恢复 |
 | `Nexus::Runtime` | Core 和 I/O 公共类型、Arch 及所选 OS 适配，应用显式链接所用领域 | 启动、向量、时钟/内存、Board 与具体 provider |
 
-每个构建目录只含一个工具链和装配，Runtime 与 Platform 互斥。同一装配可创建多个镜像，各镜像独立拥有 startup OBJECT。不同板卡或 CPU/安全域使用独立目录，由产品或 CI 协调。
+每个构建目录只含一个工具链和装配，Runtime 与 Platform 互斥。自主管理装配可创建多个镜像，各镜像独立拥有 startup OBJECT。托管工程保留 IDF 的顶层 `project()`，由 `integrations/esp_idf/nexus` 注册组件。`cmake/SharedSources.cmake` 提供两个宿主共用的 Core、I/O 和 OS 源码定义。
 
 ## 架构决策与验证边界
 
 新增器件时，先在所属 SoC 包声明可用 IP、封装和依赖，再由 Board 选择实际连线。已有模式可复用时，装配和验证从声明派生。新的运行语义仍须在拥有状态的领域实现，并用实际消费者检查。这样能把局部变化限制在对应包内，也能暴露确实需要更改公共合同的情况。
 
-如果厂商构建系统已经拥有启动、工具链、链接和内核，接入方只提供所选组件和窄端口。`tests/integration/esp32c3` 以 ESP-IDF v6.0 验证 ESP32-C3 上的 CRC 组件和时钟回调。该探针检查构建、符号归属与产物，不授予板卡、完整 HAL、实时调度或实板资格。
+在自主管理模式中，Nexus 可以提供启动、系统时钟和所选内核的入口。在 [ESP-IDF 托管模式](../guides/esp-idf.md)中，IDF 拥有启动链、时钟、电源、内核、无线栈和镜像。产品拥有分区、任务、凭据和恢复策略。Nexus 只在运行中的任务内取得装配授权的资源。`platform/hosted/` 复用 Core 的生命周期计划，逆序清理失败时保留收条和首个错误。停止装配不关闭 IDF。独立 CRC 探针仍只验证标量算法与时钟回调。
 
 ## 当前实现位置
 

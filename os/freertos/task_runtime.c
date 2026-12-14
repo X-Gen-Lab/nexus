@@ -14,6 +14,13 @@
 #include "private/context.h"
 #include "private/deadline.h"
 
+#ifdef ESP_PLATFORM
+/** \brief ESP-IDF starts its scheduler before entering app_main. */
+nx_result_t nx_os_run(void (*startup)(void*), void* context) {
+    (void)context;
+    return startup == NULL ? NX_ERROR_INVALID : NX_ERROR_CONTEXT;
+}
+#else
 static uint32_t s_kernel_entered;
 
 /** \brief The caller explicitly enters one cold kernel, never Platform init. */
@@ -45,6 +52,8 @@ nx_result_t nx_os_run(void (*startup)(void*), void* context) {
     for (;;) {
     }
 }
+
+#endif /* ESP_PLATFORM */
 
 /** \brief Physical consumers retain the existing Core clock epoch. */
 nx_time_us_t nx_os_now_us(void) {

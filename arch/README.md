@@ -1,8 +1,8 @@
 # Arch：CPU 原语与显式可选机制
 
 Arch 为 I/O、SoC 和 OS 适配提供 CPU 局部机制。公共头在
-`include/nexus/arch/`，Arm Cortex-M 实现在 `arm/cortex_m/`，宿主实现在
-`native/`。CPU 事实在构建期选择唯一基础实现，没有运行时 CPU factory。
+`include/nexus/arch/`，Arm Cortex-M 实现在 `arm/cortex_m/`，Native 模型在
+`native/`，ESP-IDF 托管实现在 `esp_idf/`。CPU 事实在构建期选择唯一基础实现，没有运行时 CPU factory。
 新架构需要受审实现和编译器合同，不能仅登记名称就宣称支持。
 
 ![FIG-13：Cortex-M 能力分层](../docs/assets/diagrams/cortex-m-capabilities.svg)
@@ -13,7 +13,7 @@ Arch 为 I/O、SoC 和 OS 适配提供 CPU 局部机制。公共头在
 
 ## 依赖与源码入口
 
-`Nexus::Arch` 不调用 I/O、OS 或厂商 SDK，提供屏蔽状态保存恢复、异常身份、权限、
+原有独立构建的 `Nexus::Arch` 不调用 I/O、OS 或厂商 SDK，提供屏蔽状态保存恢复、异常身份、权限、
 排序屏障和可选已启用 DWT 快照。私有硬件辅助函数内联，正常 ARM 不链接模拟替身；
 公共外部函数仍有普通 C 调用边界，不能宣称全部原语零调用成本。
 
@@ -51,6 +51,22 @@ DMB／DSB／ISB 提供不同排序保证，不证明外设或 DMA 已静止。DW
 复位计数器，不是单调截止时间，回绕／频率限制见公共头。能力来自
 显式 CPU 事实，不靠试读任意寄存器或暗中开启可选单元。
 
+## ESP-IDF 托管域
+
+ESP-IDF 组件使用 IDF FreeRTOS 端口，允许 C3／C6 的单 RV32 应用核、
+ESP32／S3 的单核或双核 Xtensa。仅支持已启动的特权任务和可调用内核的 ISR，
+要求指令与数据缓存可用。未覆盖上游实验 SMP 内核、高优先级汇编中断、
+外部直接改写 CPU 屏蔽位和低功耗协处理器。
+
+- `nx_arch_irq_save()` 只保存并提高本核端口屏蔽阈值，令牌不透明。快照的
+  `primask` 为 1 时表示端口阈值阻止让出 CPU。ISR 用 `UINT32_MAX` 标识未知向量。
+- `critical.h` 的 `nx_arch_critical_enter()`／`nx_arch_critical_exit()` 使用同一个
+  静态递归 `portMUX_TYPE`，在双核上互斥。所有参与者必须使用同一协议；只使用
+  本核 IRQ 屏蔽的算法必须限定在同一核。持锁时禁止等待、调度、回调、再取其他锁。
+- RV32 的 FENCE 只建立顺序。Xtensa 使用 MEMW／DSYNC。设备完成状态必须另行确认。
+  以零声明 Cortex-M 可选机制，仅代表这些接口不可用，不描述实际缓存几何。
+  未提供周期快照、缓存维护、睡眠或保护区域编程。
+
 ## 原子与存储责任
 
 `atomic.h` 区分发布与读改写（RMW），不会静默链接 libatomic。自然对齐字的
@@ -58,8 +74,19 @@ acquire 读取和 release 写入不屏蔽 IRQ。M0／M0+ RMW 使用有界 PRIMAS
 恢复排他区；参与者限同 CPU 的特权线程或可配置 IRQ。NMI、HardFault、
 另一核、DMA、另一安全域不在该排他域。
 
-其他维护核（包括 M23）用编译器无锁 RMW；独占重试不保证固定
-周期上界。发布前初始化字，并保持有效直到每个读取者／写入者停止；这些
+ESP-IDF 原子字仅使用核间可见的内部数据 RAM，排除 PSRAM、MMIO 和 DMA 写入。
+ESP32-C3 的 RV32IMC 也以本核端口屏蔽保护 RMW，仅适用于上述参与者。
+M23、C6 与未启用外部 RAM 原子适配的 Xtensa 使用编译器无锁 RMW。
+
+ESP-IDF 6.0 的 S3 PSRAM 配置启用 `CONFIG_STDATOMIC_S32C1I_SPIRAM_WORKAROUND`。
+GCC 使用 `-mdisable-hardware-atomics`，`ATOMIC_INT_LOCK_FREE` 为 1，不能对任意
+地址声明无锁。内部 DRAM 对齐字仍以 L32I／S32I 和 MEMW 发布。读改写由 IDF
+`esp_libc` 分派到内部 DRAM 的 S32C1I 路径，保留双核原子性。禁止将本核中断
+屏蔽用作双核互斥。请求描述符必须完整位于内部 DRAM，校验失败时初始化和
+结算不写入，状态查询返回隔离，准备和提交返回参数错误。无错误通道的
+`nx_atomic_u32_*` 对越界或未对齐原子字在访问前调用 `abort()`。
+
+独占重试不保证固定周期上界。发布前初始化字，并保持有效直到每个读取者／写入者停止；这些
 操作不自动回收请求、通知或队列。
 
 ## 浅睡眠

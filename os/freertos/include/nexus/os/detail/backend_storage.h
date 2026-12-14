@@ -7,10 +7,17 @@
  */
 #ifndef NEXUS_OS_FREERTOS_BACKEND_STORAGE_H
 #define NEXUS_OS_FREERTOS_BACKEND_STORAGE_H
+#ifdef ESP_PLATFORM
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#else
 #include "FreeRTOS.h"
 #include "queue.h"
 #include "semphr.h"
 #include "task.h"
+#endif
 
 /** \brief Native stack elements preserve the selected port's actual layout. */
 typedef StackType_t nx_os_stack_word_t;
@@ -62,6 +69,10 @@ struct nx_channel_waiter {
 
 /** \brief Channel adds only its selected close and waiter-list state. */
 struct nx_channel {
+#ifdef ESP_PLATFORM
+    StaticSemaphore_t guard_storage;
+    SemaphoreHandle_t guard;
+#endif
     nx_queue_t queue;
     nx_channel_waiter_t* send_waiters;
     nx_channel_waiter_t* receive_waiters;

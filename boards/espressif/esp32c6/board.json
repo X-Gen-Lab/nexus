@@ -1,0 +1,35 @@
+{
+  "target": "esp32c6",
+  "pcb": "V1.2",
+  "profiles": {
+    "ESP32-C6-DevKitC-1-N8": {
+      "chip": "ESP32-C6",
+      "module": "ESP32-C6-WROOM-1-N8",
+      "flash_mb": 8,
+      "psram_mb": 0
+    }
+  },
+  "xtal_mhz": 40,
+  "io_mv": 3300,
+  "header_pins": [
+    2,
+    3,
+    6,
+    10,
+    11,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+  ],
+  "console": [
+    16,
+    17
+  ],
+  "rgb_led": 8,
+  "source": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitc-1/user_guide.html",
+  "schematic": "https://dl.espressif.com/dl/schematics/esp32-c6-devkitc-1-schematics_v1.2.pdf",
+  "datasheet": "https://www.espressif.com/sites/default/files/documentation/esp32-c6-wroom-1_wroom-1u_datasheet_en.pdf"
+}

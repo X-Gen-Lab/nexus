@@ -10,6 +10,21 @@ source_language: zh_CN
 
 生产包包括 STM32F4、STM32F1、GD32F4xx 和 GD32F403。支持范围按精确料号、板卡和模式界定。GD32F470 梁山派的裸机参考使用 IRC16M、PD7 和 USART0。GD32F403 使用独立的厂商库和 IRC8M，GD32403Z-EVAL 提供 PF0 输出和经 MAX3232 连接 COM0 的 USART0 双向中断装配，启用串口要求 JP5、JP6 均接 1–2。F403 的专属硅片勘误适用性仍待核实。两块板的实物验收状态均为 `not_executed`。
 
+## ESP-IDF 软件参考
+
+[托管接入](../../guides/esp-idf.md)使用 ESP-IDF 6.0 默认 FreeRTOS，参考装配要求 100 Hz。下表限定软件输入，实际芯片修订、勘误适用性、装配和电气条件仍须在实板上核对。物理资格为 `not_executed`。
+
+| 芯片 | 模组与 PCB | 应用核 |
+| --- | --- | --- |
+| ESP32-C3FH4X | ESP32-C3-MINI-1-N4X，DevKitM-1 V1 | RV32 × 1 |
+| ESP32-S3／ESP32-S3R8 | ESP32-S3-WROOM-1-N8／N16R8，DevKitC-1 V1.1 | Xtensa × 2 |
+| ESP32-D0WD-V3 | ESP32-WROOM-32E-N4，DevKitC V4 | Xtensa × 2 |
+| ESP32-C6 | ESP32-C6-WROOM-1-N8，DevKitC-1 V1.2 | RV32 × 1 |
+
+按[板级接线](../../../boards/espressif/README.md)选择装配，按[外设合同](../../../soc/espressif/README.md)核对 GPIO、EXTI、UART1、I2C0、SPI2、LEDC、GPTimer 与 TWDT。C3 的 SPI 装配与 I2C、EXTI 分开。S3 仅 N16R8 装配要求八线 PSRAM。
+
+[扩展接口](../../../soc/espressif/advanced/include/nexus/esp/advanced.h)由应用另行管理，包括 ADC1 单次或单通道连续采集、PCNT、MCPWM、经典 TWAI、数据分区与 RMT 发送。C3 无 PCNT 和 MCPWM。RMT 发送 DMA 限 S3，内部 DMA 存储由 IDF 管理。这些模式没有自动加入基础装配。USB、I2S、SDMMC、LCD 和 Camera 的 Nexus 托管驱动未提供。C2、S2、C5、H2、P4 仍属规划范围。
+
 ## 型号、Board 与 OS 边界
 
 | 对象 | 精确边界 |

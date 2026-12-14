@@ -5,7 +5,11 @@
  */
 #ifndef NEXUS_FREERTOS_PRIVATE_DEADLINE_H
 #define NEXUS_FREERTOS_PRIVATE_DEADLINE_H
+#ifdef ESP_PLATFORM
+#include "freertos/FreeRTOS.h"
+#else
 #include "FreeRTOS.h"
+#endif
 #include "nexus/core/time.h"
 
 /** \brief Round remaining time up, reserving the native infinite sentinel. */
