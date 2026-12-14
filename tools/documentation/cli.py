@@ -107,7 +107,7 @@ def _safe_report(root, path):
 def run_tests(root, report, tool_prefix=None):
     """Run the complete suite in the verified tuple, without installing it."""
     from tools.documentation import install
-    from tools.testing.run_tool_tests import execute_directory
+    from tools.testing.run_tool_tests import complete_counts, execute_directory
     report.unlink(missing_ok=True)
     environment = install.environment(tool_prefix)
     prefix = Path(environment["NEXUS_DOCS_TOOL_PREFIX"])
@@ -129,14 +129,8 @@ def run_tests(root, report, tool_prefix=None):
             record = json.loads(report.read_text())
         # The existing runner rejects incomplete execution. A child exit alone
         # cannot replace its fresh, nonempty complete-suite result.
-        counts = ("discovered", "executed", "skipped", "failures", "errors",
-                  "expected_failures", "unexpected_successes")
         if (not isinstance(record, dict) or record.get("suite") != "documentation"
-                or record.get("status") != "passed"
-                or any(type(record.get(name)) is not int for name in counts)
-                or record["discovered"] <= 0
-                or record["executed"] != record["discovered"]
-                or any(record[name] != 0 for name in counts[2:])):
+                or record.get("status") != "passed" or not complete_counts(record)):
             raise ValueError("documentation suite lacks a complete passing result")
         _record(report, record)
         print(json.dumps(record, indent=2))

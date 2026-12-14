@@ -183,9 +183,24 @@ class HardwareImpactTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(build_impact.plan_hardware(self.root, [name])["assemblies"],
                                  ["tools/configure/assemblies/alpha.toml"])
-        for name in ("cmake/platform/Firmware.cmake", "integrations/Power.cmake",
-                     "CMakeLists.txt", "tools/configure/generation/emission.py"):
-            self.assertEqual(len(build_impact.plan_hardware(self.root, [name])["assemblies"]), 2)
+        for name in ("CMakeLists.txt", "cmake/Nexus.cmake", "cmake/platform/CMakeLists.txt",
+                     "cmake/platform/Firmware.cmake", "cmake/dependencies/ComponentSource.cmake",
+                     "integrations/Power.cmake", "tools/configure/generation/emission.py",
+                     "dependencies/platform-compatibility.json", "tools/dev/cache.py",
+                     "tools/measurement/workload.c", "tools/measurement/artifacts.py",
+                     "tools/measurement/build_profile.py", "tools/measurement/build_resources.py",
+                     "tools/measurement/resources.py", "tools/measurement/elf.py",
+                     "tools/evidence/common.py", "tools/evidence/identity.py",
+                     "tools/__init__.py", "tools/nexus_tooling/vendor_source.py",
+                     "tools/maintenance/component_lock.py", "tools/maintenance/cmsis_device_lock.py"):
+            with self.subTest(name=name):
+                self.assertEqual(len(build_impact.plan_hardware(self.root, [name])["assemblies"]), 2)
+        for name in ("integrations/esp_idf/nexus/CMakeLists.txt", "tools/esp_idf/emit.py",
+                     "cmake/package/verification/drive_control/CMakeLists.txt",
+                     "tools/measurement/compare.py", "cmake/package/package_source_sdk.py",
+                     "tools/nexus_tooling/packages/suppliers.py"):
+            with self.subTest(name=name):
+                self.assertFalse(build_impact.plan_hardware(self.root, [name])["assemblies"])
 
     def test_real_target_dependencies_exclude_unselected_target_and_expire(self):
         assembly = "tools/configure/assemblies/alpha.toml"
@@ -255,7 +270,8 @@ class HardwareImpactTests(unittest.TestCase):
                    'schema=2\nbackend="freertos"\nboard="alpha"\n')
         self.git("add", ".")
         self.git("commit", "-qm", "One family owns a supplier and kernel")
-        for name in ("vendors/st/stm32f4_hal", "dependencies/stm32f4-hal.lock.json"):
+        for name in ("vendors/st/stm32f4_hal", "dependencies/stm32f4-hal.lock.json",
+                     "tools/maintenance/stm32f4_hal_lock.py"):
             self.assertEqual(build_impact.plan_hardware(self.root, [name])["assemblies"],
                              ["tools/configure/assemblies/alpha.toml",
                               "tools/configure/assemblies/rtos.toml"])

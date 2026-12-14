@@ -30,12 +30,12 @@ def check_arm(relative, report):
 
 
 def check_suite(relative, report):
+    from tools.testing.run_tool_tests import complete_counts
+
     suite = ("documentation" if relative == "quality/docs-tests.json"
              else Path(relative).stem.removeprefix("tools-"))
-    executed = report.get("executed")
     if (report.get("suite") != suite or report.get("scope") != "full-tool-domain" or
-            type(executed) is not int or executed <= 0 or report.get("discovered") != executed or
-            any(report.get(key) != 0 for key in ("skipped", "errors", "failures", "unexpected_successes"))):
+            not complete_counts(report)):
         raise ValueError("incomplete tool suite " + relative)
 
 
@@ -53,7 +53,8 @@ def check_native(directory, preset, report):
     suites = report.get("suites", [])
     for suite in [ctest, *suites]:
         cases = suite.get("cases", [])
-        if (not cases or type(suite.get("passed")) is not int or
+        if (not cases or any(type(suite.get(k)) is not int for k in
+                             ("tests", "passed", "skipped", "failures", "errors")) or
                 suite.get("tests") != suite["passed"] or len(cases) != suite["passed"] or
                 any(suite.get(k) != 0 for k in ("skipped", "failures", "errors")) or
                 any(case.get("status") != "passed" or not case.get("name") for case in cases) or

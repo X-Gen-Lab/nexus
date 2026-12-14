@@ -12,6 +12,7 @@ import tempfile
 import tomllib
 from types import SimpleNamespace
 
+from tools.configure import dependencies, metadata
 from tools.dev.change_paths import classify
 from tools.maintenance.source_catalogue import ALL_SOURCE_DEPENDENCIES
 from tools.maintenance.source_selection import runtime_selection
@@ -153,12 +154,21 @@ def _inventory(files, *, previous=(), suppliers=False):
 
 
 def _common_build(name):
-    if name in {"CMakeLists.txt", "cmake/SharedSources.cmake",
-                "tools/maintenance/source_catalogue.py",
-                "tools/maintenance/source_selection.py",
+    # Shared validators also ship in the SDK. Packaging alone has its own gate.
+    if name in dependencies.VENDOR_TOOLS or (
+            name.startswith("tools/maintenance/") and name in dependencies.SDK):
+        return True
+    if name in {"CMakeLists.txt", "cmake/Nexus.cmake", "cmake/SharedSources.cmake",
+                "cmake/platform/CMakeLists.txt", metadata.POLICY, "tools/dev/cache.py",
+                "tools/measurement/workload.c", "tools/measurement/build_profile.py",
+                "tools/measurement/build_resources.py", "tools/measurement/resources.py",
+                "tools/measurement/artifacts.py", "tools/measurement/elf.py",
+                "tools/evidence/common.py", "tools/evidence/identity.py",
+                "tools/__init__.py", "tools/maintenance/source_catalogue.py",
                 "dependencies/toolchains.lock.json", "os/reviewed_patch.py"}:
         return True
-    if name.startswith(("cmake/platform/", "cmake/toolchains/", "integrations/")):
+    if name.startswith(("cmake/platform/", "cmake/toolchains/", "cmake/dependencies/",
+                        "integrations/")):
         return name.endswith(".cmake")
     return (name.startswith("tools/configure/") and not name.startswith(
             ("tools/configure/tests/", "tools/configure/assemblies/"))
@@ -255,6 +265,9 @@ def plan_hardware(root, paths, *, base="HEAD"):
     classify(paths)
     suppliers = {name: item.identifier for item in ALL_SOURCE_DEPENDENCIES
                  for name in (item.path, item.source_lock) if name}
+    for item in ALL_SOURCE_DEPENDENCIES:
+        if item.paired_driver_checker:
+            suppliers[f"tools/maintenance/{item.paired_driver_checker}.py"] = item.identifier
     suppliers["dependencies/freertos-transport.lock.json"] = "freertos"
     names = sorted(name for name in paths if name in suppliers or _hardware_input(name))
     result = {"assemblies": [], "contexts": {}, "reasons": {}, "fallbacks": []}

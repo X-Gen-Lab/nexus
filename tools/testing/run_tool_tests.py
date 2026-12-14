@@ -258,8 +258,9 @@ def discover_modules(suite):
 
 def commit_tool_plan(names):
     """Select complete modules; absent coverage keeps its full-domain fallback."""
-    from tools.dev.change_paths import behavioral
+    from tools.dev.change_paths import path_role
     plan = {}
+    discovered = {}
 
     def add(files):
         for name in files:
@@ -286,7 +287,8 @@ def commit_tool_plan(names):
             plan[suite] = None
 
     for name in names:
-        if not behavioral(name):
+        role = path_role(name)
+        if role == "documentation":
             continue
         # The isolated CTest fixture imports provenance without a configurator.
         if name == "tools/dev/provenance.py" and not add(("scripts/ci/test_platform_ci.py",)):
@@ -298,7 +300,7 @@ def commit_tool_plan(names):
             if not add(IMAGE_CONSUMERS):
                 fallback(name, IMAGE_CONSUMERS)
         files = COMMIT_ALIASES.get(name)
-        if files is None and name.startswith("tests/behavior/"):
+        if files is None and role == "behavior-test":
             continue
         if not (ROOT / name).is_file():
             domain = module_domain(name)
@@ -346,8 +348,9 @@ def commit_tool_plan(names):
         if files is None and directory is not None and Path(name).suffix == ".py":
             domain = next((suite for suite, path in CI_SUITES.items()
                            if path == directory), None)
-            modules = discover_modules(domain) if domain is not None else None
-            matches = tuple(module for module in modules or ()
+            if domain is not None and domain not in discovered:
+                discovered[domain] = discover_modules(domain)
+            matches = tuple(module for module in discovered.get(domain) or ()
                             if Path(module).name == "test_" + Path(name).stem + ".py")
             files = matches if len(matches) == 1 else ()
         # Even a narrow alias can introduce a cross-domain import cycle.
@@ -381,6 +384,15 @@ class TimedResult(unittest.TextTestResult):
                                 reverse=True)
         del self.slowest_tests[10:]
         super().stopTest(test)
+
+
+def complete_counts(record):
+    """Check the counts shared by full tool and documentation receipts."""
+    counts = ("discovered", "executed", "skipped", "failures", "errors",
+              "expected_failures", "unexpected_successes")
+    return (all(type(record.get(name)) is int for name in counts)
+            and record["discovered"] == record["executed"] > 0
+            and all(record[name] == 0 for name in counts[2:]))
 
 
 def execute(suite, files=None):

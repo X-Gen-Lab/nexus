@@ -183,6 +183,29 @@ class VerificationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     gate.read_reports(root, row, self.origin)
 
+    def test_tool_receipts_require_complete_integer_counts(self):
+        report = dict(suite="ci", status="passed", scope="full-tool-domain",
+                      discovered=1, executed=1, skipped=0, errors=0, failures=0,
+                      unexpected_successes=0, expected_failures=0)
+        member = "quality/tools-ci.json"
+        row = dict(id="tools", reports=[member])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / member
+            path.parent.mkdir()
+            path.write_text(json.dumps(report))
+            self.assertTrue(gate.read_reports(root, row, self.origin))
+            for key, value in (("discovered", True), ("errors", False),
+                               ("expected_failures", 1), ("expected_failures", None)):
+                record = dict(report)
+                if value is None:
+                    del record[key]
+                else:
+                    record[key] = value
+                path.write_text(json.dumps(record))
+                with self.subTest(record=record), self.assertRaisesRegex(ValueError, "incomplete"):
+                    gate.read_reports(root, row, self.origin)
+
     def test_native_case_counts_are_counts_not_flags(self):
         origin = self.origin
         row = dict(id="native-debug", reports=["tdd/execution.json"])
@@ -208,6 +231,8 @@ class VerificationTests(unittest.TestCase):
                           dict(suites=[dict(suite, binary="other")]),
                           dict(suites=[dict(suite, binary="contract", cases=[suite["cases"][0]] * 2)]),
                           dict(ctest={**suite, "skipped": 1}),
+                          dict(ctest={**suite, "errors": False}),
+                          dict(ctest={**suite, "tests": 2.0}),
                           dict(suites=[{**suite, "failed": 1, "passed": 1}])):
                 path.write_text(json.dumps({**report, **delta}))
                 with self.assertRaises(ValueError):
