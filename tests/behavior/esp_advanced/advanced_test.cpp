@@ -84,7 +84,7 @@ extern "C" int driver_event(const char* name) {
 }
 
 TEST(EspAdvanced, AdcModesOwnershipAndStopRetry) {
-    nx_esp_adc_t adc{}, other{};
+    static nx_esp_adc_t adc{}, other{};
     int sample = -1;
     masked = true;
     EXPECT_EQ(NX_ERROR_CONTEXT, nx_esp_adc_read(&adc, &sample));
@@ -110,8 +110,8 @@ TEST(EspAdvanced, AdcModesOwnershipAndStopRetry) {
 }
 
 TEST(EspAdvanced, CountAndPwmExcludePinsAndRetainAfterSetupError) {
-    nx_esp_pcnt_t pcnt{};
-    nx_esp_mcpwm_t pwm{};
+    static nx_esp_pcnt_t pcnt{};
+    static nx_esp_mcpwm_t pwm{};
     ASSERT_EQ(NX_SUCCESS, nx_esp_pcnt_open(&pcnt, 3));
     EXPECT_EQ(NX_ERROR_BUSY, nx_esp_mcpwm_open(&pwm, 3, 100, 10));
     int count{};
@@ -133,7 +133,7 @@ TEST(EspAdvanced, CountAndPwmExcludePinsAndRetainAfterSetupError) {
 }
 
 TEST(EspAdvanced, RmtRejectsOverwritesAndRetainsOnDrainFailure) {
-    nx_esp_rmt_t rmt{};
+    static nx_esp_rmt_t rmt{};
     ASSERT_EQ(NX_SUCCESS, nx_esp_rmt_open(&rmt, 4, true));
     EXPECT_EQ(NX_ERROR_INVALID, nx_esp_rmt_send(&rmt, 0U, 12U));
     EXPECT_EQ(NX_SUCCESS, nx_esp_rmt_send(&rmt, 4U, 12U));
@@ -146,7 +146,7 @@ TEST(EspAdvanced, RmtRejectsOverwritesAndRetainsOnDrainFailure) {
 }
 
 TEST(EspAdvanced, TwaiRetainsCopiedFrameAcrossFailedDrain) {
-    nx_esp_twai_t can{};
+    static nx_esp_twai_t can{};
     ASSERT_EQ(NX_SUCCESS, nx_esp_twai_open(&can, 3, 4, 500000U));
     uint8_t payload[8]{};
     EXPECT_EQ(NX_ERROR_INVALID, nx_esp_twai_send(&can, 2048, payload, 8U));
@@ -184,7 +184,7 @@ TEST(EspAdvanced, TwaiRetainsCopiedFrameAcrossFailedDrain) {
 }
 
 TEST(EspAdvanced, ExplicitPartitionAuthorityBoundsAndFlashFaults) {
-    nx_esp_partition_t partition{};
+    static nx_esp_partition_t partition{};
     uint8_t data[32]{};
     ASSERT_EQ(NX_SUCCESS, nx_esp_partition_open(&partition, "log", false));
     EXPECT_EQ(NX_ERROR_PERMISSION,
@@ -204,12 +204,12 @@ TEST(EspAdvanced, ExplicitPartitionAuthorityBoundsAndFlashFaults) {
 }
 
 TEST(EspAdvanced, RejectsIsrAndInactiveSchedulerBeforeAnyDriverOrClaim) {
-    nx_esp_adc_t adc{};
-    nx_esp_pcnt_t counter{};
-    nx_esp_mcpwm_t pwm{};
-    nx_esp_twai_t bus{};
-    nx_esp_rmt_t pulse{};
-    nx_esp_partition_t part{};
+    static nx_esp_adc_t adc{};
+    static nx_esp_pcnt_t counter{};
+    static nx_esp_mcpwm_t pwm{};
+    static nx_esp_twai_t bus{};
+    static nx_esp_rmt_t pulse{};
+    static nx_esp_partition_t part{};
     const unsigned before = sdk_calls;
     scheduler = 0;
     EXPECT_EQ(NX_ERROR_CONTEXT, nx_esp_adc_open(&adc, 1, 0));

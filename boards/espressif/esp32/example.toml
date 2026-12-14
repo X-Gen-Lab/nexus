@@ -33,13 +33,6 @@ allocation = "idf_dynamic"
 [watchdog]
 mode = "twdt_user"
 
-[i2c]
-mode = "master"
-port = 0
-sda = 25
-scl = 26
-address = 80
-
 [exti]
 mode = "both_edges"
 pin = 27

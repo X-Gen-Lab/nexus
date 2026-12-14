@@ -93,12 +93,18 @@ class HostedTests(unittest.TestCase):
                 audit = json.loads(result["resolved.json"])
                 self.assertEqual(audit["target"], target)
                 owners = {item["owner"] for item in audit["resources"]["claims"]}
-                self.assertTrue({"pwm", "exti", "i2c", "timer", "watchdog"} <= owners)
+                self.assertLessEqual({"pwm", "exti", "timer", "watchdog"}, owners)
+                self.assertEqual("i2c" in owners, target != "esp32")
                 self.assertEqual("spi" in owners, target != "esp32c3")
                 self.assertIn("nx_hosted_attach", source)
-                self.assertIn("nx_esp_i2c_init", source)
+                self.assertEqual("nx_esp_i2c_init" in source, target != "esp32")
                 self.assertEqual(audit["runtime"]["tick_hz"], 100)
                 self.assertEqual(audit["hil"], "not_executed")
+
+    def test_classic_esp32_rejects_implicit_gpio_recovery(self):
+        config = (BOARDS / "esp32/example.toml").read_text()
+        config += '\n[i2c]\nmode = "master"\nport = 0\nsda = 25\nscl = 26\naddress = 80\n'
+        self.run_cli("esp32", config, "GPIO recovery")
 
     def test_refusals(self):
         for old, new, error in (

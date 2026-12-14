@@ -221,7 +221,7 @@ TEST_F(Hosted, JoinRetainsStorageAcrossCrossCoreDeleteRace) {
 }
 TEST_F(Hosted, RejectsShortAndExternalStorage) {
     NX_OS_STACK_DEFINE(stack, 4096);
-    nx_task_t task{};
+    static nx_task_t task{};
     EXPECT_EQ(nx_task_start(&task, "worker", stack, 128, 2, entry, nullptr),
               NX_ERROR_INVALID);
     nx_permanent_task_t worker{};
@@ -233,6 +233,7 @@ TEST_F(Hosted, RejectsShortAndExternalStorage) {
     EXPECT_EQ(
         nx_task_start(&task, "worker", stack, sizeof(stack), 2, entry, nullptr),
         NX_ERROR_INVALID);
+    kernel.outside = nullptr;
 }
 TEST_F(Hosted, MutexCreationFailureUnwindsQueue) {
     nx_channel_t channel{};
@@ -311,7 +312,7 @@ TEST_F(Hosted, BusyMutexHonorsTryAndLeavesWaiterReusable) {
 }
 
 TEST_F(Hosted, DirectNotificationRejectsExternalControlBeforeBinding) {
-    nx_freertos_direct_notify_t slot{};
+    static nx_freertos_direct_notify_t slot{};
     auto receiver = xTaskGetCurrentTaskHandle();
     kernel.outside = &slot;
     EXPECT_EQ(nx_freertos_direct_notify_init(&slot, receiver, 0),
@@ -434,7 +435,7 @@ TEST_F(Hosted, DiagnosticsReportKernelStateAndIsrWithoutStartingAnything) {
 }
 
 TEST_F(Hosted, CloseBetweenRegisterAndSleepReturnsBorrowedWaiter) {
-    nx_channel_t channel{};
+    static nx_channel_t channel{};
     unsigned data{}, item{};
     nx_channel_waiter_t waiter{};
     ASSERT_EQ(

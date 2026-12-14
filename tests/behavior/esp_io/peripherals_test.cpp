@@ -30,6 +30,10 @@ struct Peripheral {
     void* arg;
     int lock;
     int combined;
+    int buses;
+    int delete_bus;
+    TickType_t ticks;
+    TickType_t delay;
     spi_transaction_t* pending;
     uint32_t duty;
     int deleted;
@@ -38,6 +42,9 @@ struct Peripheral {
 Peripheral s;
 } /* namespace */
 extern "C" {
+TickType_t xTaskGetTickCount(void) {
+    return s.ticks;
+}
 int xTaskGetSchedulerState(void) {
     return s.suspended ? 0 : taskSCHEDULER_RUNNING;
 }
@@ -62,8 +69,10 @@ int gpio_isr_handler_add(int, void (*handler)(void*), void* arg) {
     return ESP_OK;
 }
 int gpio_isr_handler_remove(int) {
-    if (!s.fault)
+    if (!s.fault) {
         s.handler = nullptr;
+        s.arg = nullptr;
+    }
     return s.fault;
 }
 int gpio_set_intr_type(int, int) {
@@ -73,6 +82,7 @@ int gpio_intr_disable(int) {
     return s.fault;
 }
 int i2c_new_master_bus(const i2c_master_bus_config_t* config, void** out) {
+    ++s.buses;
     EXPECT_EQ(config->i2c_port, 0);
     *out = &s;
     return ESP_OK;
@@ -88,7 +98,7 @@ int i2c_master_bus_rm_device(void*) {
     return s.fault;
 }
 int i2c_del_master_bus(void*) {
-    return s.fault;
+    return s.delete_bus ? s.delete_bus : s.fault;
 }
 int i2c_master_transmit_receive(void*, const uint8_t* tx, size_t tx_size,
                                 uint8_t* rx, size_t rx_size, int timeout) {
@@ -97,6 +107,7 @@ int i2c_master_transmit_receive(void*, const uint8_t* tx, size_t tx_size,
     EXPECT_EQ(rx_size, 2U);
     EXPECT_GT(timeout, 0);
     ++s.combined;
+    s.ticks += s.delay;
     std::memset(rx, 0x5a, rx_size);
     return s.fault;
 }
@@ -220,6 +231,58 @@ TEST_F(EspPeripheral, SuspendedSchedulerRejectsBlockingSetup) {
     EXPECT_EQ(nx_esp_i2c_stop(&bus), NX_SUCCESS);
     EXPECT_EQ(nx_esp_spi_stop(&spi), NX_SUCCESS);
 }
+TEST_F(EspPeripheral, I2cExcludesOtherPinsUntilBothHandlesAreReleased) {
+    nx_esp_i2c_t bus{}, other{};
+    ASSERT_EQ(nx_esp_i2c_init(&bus, 4, 5, 0x41), NX_SUCCESS);
+    EXPECT_EQ(nx_esp_i2c_init(&other, 6, 7, 0x41), NX_ERROR_BUSY);
+    EXPECT_EQ(s.buses, 1);
+    EXPECT_FALSE(other.owned);
+    EXPECT_TRUE(bus.ready);
+    s.fault = ESP_FAIL;
+    EXPECT_EQ(nx_esp_i2c_stop(&bus), NX_ERROR_IO);
+    EXPECT_EQ(nx_esp_i2c_init(&other, 6, 7, 0x41), NX_ERROR_BUSY);
+    s.fault = ESP_OK;
+    s.delete_bus = ESP_FAIL;
+    EXPECT_EQ(nx_esp_i2c_stop(&bus), NX_ERROR_IO);
+    EXPECT_EQ(bus.device, nullptr);
+    EXPECT_EQ(nx_esp_i2c_init(&other, 6, 7, 0x41), NX_ERROR_BUSY);
+    EXPECT_EQ(s.buses, 1);
+    s.delete_bus = ESP_OK;
+    EXPECT_EQ(nx_esp_i2c_stop(&bus), NX_SUCCESS);
+    EXPECT_EQ(nx_esp_i2c_init(&other, 6, 7, 0x41), NX_SUCCESS);
+    EXPECT_EQ(nx_esp_i2c_stop(&other), NX_SUCCESS);
+}
+TEST_F(EspPeripheral, I2cDistinguishesWaitExhaustionFromNack) {
+    nx_esp_i2c_t bus{};
+    ASSERT_EQ(nx_esp_i2c_init(&bus, 4, 5, 0x41), NX_SUCCESS);
+    uint8_t reg = 0xaa;
+    uint8_t data[2] = {};
+    nx_i2c_message_t msgs[] = {nx_i2c_message_write(&reg, 1),
+                               nx_i2c_message_read(data, 2)};
+    size_t count = 99;
+    auto transfer = [&](nx_time_us_t budget) {
+        return nx_i2c_endpoint_transaction(&bus.endpoint, msgs, 2,
+                                           nx_time_now_us() + budget, &count);
+    };
+    s.fault = ESP_ERR_INVALID_RESPONSE;
+    EXPECT_EQ(transfer(5000), NX_ERROR_TIMEOUT);
+    EXPECT_EQ(transfer(9999), NX_ERROR_TIMEOUT);
+    EXPECT_EQ(s.combined, 0);
+    EXPECT_EQ(transfer(10000), NX_ERROR_NACK);
+    s.ticks = UINT32_MAX;
+    s.delay = 2;
+    EXPECT_EQ(transfer(25000), NX_ERROR_TIMEOUT);
+    s.delay = 100;
+    EXPECT_EQ(transfer(2000000), NX_ERROR_TIMEOUT);
+    EXPECT_EQ(count, 0U);
+    EXPECT_EQ(data[0], 0);
+    s.fault = ESP_OK;
+    s.delay = 0;
+    EXPECT_EQ(transfer(20000), NX_SUCCESS);
+    EXPECT_EQ(count, 3U);
+    EXPECT_EQ(data[0], 0x5a);
+    EXPECT_EQ(nx_esp_i2c_stop(&bus), NX_SUCCESS);
+}
 TEST_F(EspPeripheral, I2cCombinedPreservesOutputOnNackAndRejectsAliasing) {
     nx_esp_i2c_t bus{};
     EXPECT_EQ(nx_esp_i2c_init(&bus, 1, 2, 127), NX_ERROR_INVALID);
@@ -340,7 +403,7 @@ TEST_F(EspPeripheral, WatchdogOnlyFeedsItsSubscription) {
     EXPECT_EQ(s.deleted, 2);
 }
 TEST_F(EspPeripheral, ExtiReportsLossAfterOlderEdgesAndBeforeNewOnes) {
-    nx_esp_exti_t input{};
+    static nx_esp_exti_t input{};
     ASSERT_EQ(nx_esp_exti_init(&input, 4), NX_SUCCESS);
     ASSERT_NE(s.handler, nullptr);
     gpio_set_level(4, 1);
@@ -361,9 +424,11 @@ TEST_F(EspPeripheral, ExtiReportsLossAfterOlderEdgesAndBeforeNewOnes) {
     s.fault = ESP_FAIL;
     EXPECT_EQ(nx_exti_port_stop(&input.port), NX_ERROR_IO);
     EXPECT_TRUE(input.owned);
+    EXPECT_EQ(s.arg, &input);
     s.fault = 0;
     EXPECT_EQ(nx_exti_port_stop(&input.port), NX_SUCCESS);
     EXPECT_EQ(s.handler, nullptr);
+    EXPECT_EQ(s.arg, nullptr);
     EXPECT_EQ(s.lock, 0);
 }
 } /* namespace */

@@ -101,6 +101,8 @@ def plan(target, config, board_path, sdkconfig):
     if data["backend"] != "idf_freertos":
         fail("Hosted backend must be idf_freertos")
     hardware, runtime = reconcile(target, data, soc, board, sdk)
+    if target == "esp32" and "i2c" in data:
+        fail("ESP32 I2C requires implicit GPIO recovery in this IDF version")
     bindings, resources = peripherals(data, hardware)
     return HostedPlan(target, data["board"], hardware, runtime, bindings, resources,
                       *(hashlib.sha256(raw).hexdigest() for raw in inputs))
