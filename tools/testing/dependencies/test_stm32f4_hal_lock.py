@@ -2,6 +2,7 @@
 from __future__ import annotations
 from contextlib import redirect_stdout
 import copy
+from hashlib import sha256
 import io
 import json
 import importlib.util
@@ -276,7 +277,7 @@ class STM32F4OfficialSourceTests(unittest.TestCase):
         self.end_session(pending, result["configure_snapshot_sha256"])
 
     def test_cmake_input_batches_preserve_the_flat_projection_and_final_lease(self):
-        paths = [f"path with space [x]/{n}" for n in range(130)]
+        paths = [f"path with space [x]/入口 {n}" for n in range(130)]
         args = ["--source", str(self.source), "--lock", str(self.lock_path),
                 "--cmsis-source", str(self.cmsis)]
         def run(*mode):
@@ -296,8 +297,13 @@ class STM32F4OfficialSourceTests(unittest.TestCase):
         values = [path for group in groups for path in group]
         self.assertEqual(record.pop("configure_input_count"), len(values))
         self.assertEqual(values, flat.pop("configure_inputs"))
+        tokens = [value.encode() for value in values]
+        expected = sha256(b"".join(b"%d:" % len(token) + token for token in tokens))
+        self.assertEqual(record.pop("configure_inputs_sha256"), expected.hexdigest())
         self.assertEqual(record, flat)
         self.assertEqual(official.cmake_batches(paths), [paths[:64], paths[64:128], paths[128:]])
+        self.assertNotEqual(official.input_digest(["a", "bc"]), official.input_digest(["ab", "c"]))
+        self.assertNotEqual(official.input_digest(paths), official.input_digest(reversed(paths)))
 
     def test_configure_snapshot_is_pending_inputs_consumed_by_final_proof(self):
         pending, digest = self.begin_session()

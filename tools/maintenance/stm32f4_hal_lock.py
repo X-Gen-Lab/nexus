@@ -388,6 +388,15 @@ def cmake_batches(paths):
     return [paths[start:start + size] for start in range(0, len(paths), size)]
 
 
+def input_digest(paths):
+    """Bind path boundaries and order independently of the batch partition."""
+    digest = hashlib.sha256()
+    for path in paths:
+        raw = path.encode("utf8")
+        digest.update(str(len(raw)).encode("ascii") + b":" + raw)
+    return digest.hexdigest()
+
+
 def main(argv=None, *, verify_sdk):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
@@ -413,6 +422,7 @@ def main(argv=None, *, verify_sdk):
             if args.cmake_batches:
                 paths = result.pop("configure_inputs")
                 result.update(configure_input_count=len(paths),
+                              configure_inputs_sha256=input_digest(paths),
                               configure_input_batches=cmake_batches(paths))
         elif args.end_configure:
             result = end_configure(source, lock_path, cmsis, args.end_configure,

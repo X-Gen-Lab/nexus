@@ -78,21 +78,60 @@ function(_nexus_stm32f4_admit_inputs source)
     # without depending on directories touched by ordinary Git lock traffic.
     # string(JSON) parses its whole argument on every call. Extract each
     # batch once, then validate and register all paths in their original order.
-    string(JSON total GET "${identity}" configure_input_count)
+    string(
+        JSON kind
+        ERROR_VARIABLE error
+        TYPE "${identity}"
+        configure_input_count
+    )
+    string(
+        JSON total
+        ERROR_VARIABLE error
+        GET "${identity}"
+        configure_input_count
+    )
+    string(
+        JSON expected
+        ERROR_VARIABLE error
+        GET "${identity}"
+        configure_inputs_sha256
+    )
+    string(
+        JSON shape
+        ERROR_VARIABLE error
+        TYPE "${identity}"
+        configure_input_batches
+    )
+    if(
+        NOT kind STREQUAL "NUMBER"
+        OR NOT total MATCHES "^[1-9][0-9]*$"
+        OR NOT expected MATCHES "^[0-9a-f]+$"
+        OR NOT shape STREQUAL "ARRAY"
+    )
+        file(REMOVE "${pending}")
+        message(FATAL_ERROR "invalid STM32F4 configure inventory")
+    endif()
     string(JSON batches LENGTH "${identity}" configure_input_batches)
-    if(batches LESS 1 OR total LESS 1)
+    if(batches LESS 1)
         file(REMOVE "${pending}")
         message(FATAL_ERROR "STM32F4 configure inputs are empty")
     endif()
     set(seen 0)
+    set(projection "")
     math(EXPR last_batch "${batches} - 1")
     foreach(group RANGE 0 ${last_batch})
+        string(JSON kind TYPE "${identity}" configure_input_batches ${group})
+        if(NOT kind STREQUAL "ARRAY")
+            file(REMOVE "${pending}")
+            message(FATAL_ERROR "invalid STM32F4 configure input batch")
+        endif()
         string(JSON batch GET "${identity}" configure_input_batches ${group})
         string(JSON count LENGTH "${batch}")
-        if(count LESS 1)
+        if(count LESS 1 OR count GREATER 64)
             file(REMOVE "${pending}")
             message(FATAL_ERROR "incomplete STM32F4 configure inputs")
         endif()
+        set(chunk "")
         math(EXPR last "${count} - 1")
         foreach(index RANGE 0 ${last})
             string(JSON path GET "${batch}" ${index})
@@ -108,15 +147,20 @@ function(_nexus_stm32f4_admit_inputs source)
                     "STM32F4 configure input is not a regular file"
                 )
             endif()
+            # CMake LENGTH counts bytes, matching the UTF-8 length prefix in Python.
+            string(LENGTH "${path}" size)
+            string(APPEND chunk "${size}:${path}")
             set_property(
                 DIRECTORY "${CMAKE_SOURCE_DIR}"
                 APPEND
                 PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}"
             )
         endforeach()
+        string(APPEND projection "${chunk}")
         math(EXPR seen "${seen} + ${count}")
     endforeach()
-    if(NOT seen EQUAL total)
+    string(SHA256 actual "${projection}")
+    if(NOT seen EQUAL total OR NOT actual STREQUAL expected)
         file(REMOVE "${pending}")
         message(FATAL_ERROR "incomplete STM32F4 configure inputs")
     endif()

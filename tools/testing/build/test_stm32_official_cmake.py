@@ -107,12 +107,20 @@ class STM32OfficialCMakeTests(unittest.TestCase):
                             (root / "pending-path").write_text(pending)
                             digest = hashlib.sha256(raw).hexdigest()
                             call["snapshot_sha256"] = digest
+                            paths = [payload.as_posix(), args.lock, Path(__file__).as_posix()]
+                            sequence = b"".join(b"%d:" % len(p.encode()) + p.encode() for p in paths)
+                            groups = [paths[:2], paths[2:]]
+                            if (root / "truncate").exists():
+                                groups[-1] = []
+                            if (root / "duplicate").exists():
+                                groups[-1] = [paths[0]]
+                            if (root / "reorder").exists():
+                                groups.reverse()
                             print(json.dumps({
                                 "configure_snapshot_sha256": digest,
                                 "configure_input_count": 4 if (root / "missing").exists() else 3,
-                                "configure_input_batches": [[payload.as_posix(), args.lock],
-                                    [] if (root / "truncate").exists() else
-                                    [Path(__file__).as_posix()]],
+                                "configure_inputs_sha256": hashlib.sha256(sequence).hexdigest(),
+                                "configure_input_batches": groups,
                                 "configure_file_probes": [glob.escape(
                                     (root / "optional [metadata]?.lock")
                                     .as_posix())]}))
@@ -508,7 +516,7 @@ class STM32OfficialCMakeTests(unittest.TestCase):
         self.assert_session_pair(fixture, self.session_calls(fixture))
 
     def test_configure_session_rejects_truncated_input_batches(self):
-        for fault in ("truncate", "missing"):
+        for fault in ("truncate", "missing", "duplicate", "reorder"):
             with self.subTest(fault=fault):
                 fixture = self.official_fixture(fault)
                 (fixture / fault).touch()
