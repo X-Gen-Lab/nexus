@@ -58,7 +58,7 @@ function(_nexus_stm32f4_admit_inputs source)
             "${source}/vendors/st/stm32f4_hal" --lock
             "${source}/dependencies/stm32f4-hal.lock.json" --cmsis-source
             "${source}/vendors/st/cmsis_device_f4" --begin-configure
-            "${pending}"
+            "${pending}" --cmake-batches
         RESULT_VARIABLE result
         ERROR_VARIABLE error
         OUTPUT_VARIABLE identity
@@ -76,29 +76,50 @@ function(_nexus_stm32f4_admit_inputs source)
     # One projection of the admitted inputs owns configure dependencies too.
     # Exact absent candidates observe packed/loose refs and optional Git files
     # without depending on directories touched by ordinary Git lock traffic.
-    string(JSON count LENGTH "${identity}" configure_inputs)
-    if(count LESS 1)
+    # string(JSON) parses its whole argument on every call. Extract each
+    # batch once, then validate and register all paths in their original order.
+    string(JSON total GET "${identity}" configure_input_count)
+    string(JSON batches LENGTH "${identity}" configure_input_batches)
+    if(batches LESS 1 OR total LESS 1)
         file(REMOVE "${pending}")
         message(FATAL_ERROR "STM32F4 configure inputs are empty")
     endif()
-    math(EXPR last "${count} - 1")
-    foreach(index RANGE 0 ${last})
-        string(JSON path GET "${identity}" configure_inputs ${index})
-        if(
-            NOT IS_ABSOLUTE "${path}"
-            OR NOT EXISTS "${path}"
-            OR IS_DIRECTORY "${path}"
-            OR IS_SYMLINK "${path}"
-        )
+    set(seen 0)
+    math(EXPR last_batch "${batches} - 1")
+    foreach(group RANGE 0 ${last_batch})
+        string(JSON batch GET "${identity}" configure_input_batches ${group})
+        string(JSON count LENGTH "${batch}")
+        if(count LESS 1)
             file(REMOVE "${pending}")
-            message(FATAL_ERROR "STM32F4 configure input is not a regular file")
+            message(FATAL_ERROR "incomplete STM32F4 configure inputs")
         endif()
-        set_property(
-            DIRECTORY "${CMAKE_SOURCE_DIR}"
-            APPEND
-            PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}"
-        )
+        math(EXPR last "${count} - 1")
+        foreach(index RANGE 0 ${last})
+            string(JSON path GET "${batch}" ${index})
+            if(
+                NOT IS_ABSOLUTE "${path}"
+                OR NOT EXISTS "${path}"
+                OR IS_DIRECTORY "${path}"
+                OR IS_SYMLINK "${path}"
+            )
+                file(REMOVE "${pending}")
+                message(
+                    FATAL_ERROR
+                    "STM32F4 configure input is not a regular file"
+                )
+            endif()
+            set_property(
+                DIRECTORY "${CMAKE_SOURCE_DIR}"
+                APPEND
+                PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}"
+            )
+        endforeach()
+        math(EXPR seen "${seen} + ${count}")
     endforeach()
+    if(NOT seen EQUAL total)
+        file(REMOVE "${pending}")
+        message(FATAL_ERROR "incomplete STM32F4 configure inputs")
+    endif()
     string(JSON count LENGTH "${identity}" configure_file_probes)
     if(count GREATER 0)
         math(EXPR last "${count} - 1")

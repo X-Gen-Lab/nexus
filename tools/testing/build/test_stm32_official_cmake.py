@@ -67,6 +67,7 @@ class STM32OfficialCMakeTests(unittest.TestCase):
 
                 root = Path(__file__).resolve().parents[2]
                 parser = argparse.ArgumentParser()
+                parser.add_argument("--cmake-batches", action="store_true")
                 for option in ("source", "lock", "cmsis-source",
                                "begin-configure", "end-configure",
                                "snapshot-sha256"):
@@ -97,6 +98,8 @@ class STM32OfficialCMakeTests(unittest.TestCase):
                         if current[0] != "approved":
                             raise ValueError("current source bytes changed")
                         if phase == "begin":
+                            if not args.cmake_batches:
+                                raise ValueError("expected bounded CMake input batches")
                             raw = json.dumps(current).encode()
                             Path(pending).parent.mkdir(parents=True,
                                                        exist_ok=True)
@@ -106,8 +109,10 @@ class STM32OfficialCMakeTests(unittest.TestCase):
                             call["snapshot_sha256"] = digest
                             print(json.dumps({
                                 "configure_snapshot_sha256": digest,
-                                "configure_inputs": [payload.as_posix(),
-                                    args.lock, Path(__file__).as_posix()],
+                                "configure_input_count": 4 if (root / "missing").exists() else 3,
+                                "configure_input_batches": [[payload.as_posix(), args.lock],
+                                    [] if (root / "truncate").exists() else
+                                    [Path(__file__).as_posix()]],
                                 "configure_file_probes": [glob.escape(
                                     (root / "optional [metadata]?.lock")
                                     .as_posix())]}))
@@ -501,6 +506,16 @@ class STM32OfficialCMakeTests(unittest.TestCase):
             str(fixture / "tools/maintenance/stm32f4_hal_lock.py")])
         self.assertTrue(all(Path(name).is_file() for name in inputs))
         self.assert_session_pair(fixture, self.session_calls(fixture))
+
+    def test_configure_session_rejects_truncated_input_batches(self):
+        for fault in ("truncate", "missing"):
+            with self.subTest(fault=fault):
+                fixture = self.official_fixture(fault)
+                (fixture / fault).touch()
+                result = self.configure("nexus_stm32f4_official(provider)\n", module_root=fixture)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("incomplete STM32F4 configure inputs", result.stderr)
+                self.assertFalse(list((self.root / "build").rglob("*.pending.json")))
 
     def test_configure_session_exact_missing_probe_triggers_reconfigure(self):
         fixture = self.official_fixture()
