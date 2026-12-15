@@ -7,37 +7,35 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/io/dac_tx.h"
+#include "dispatch_checks.h"
 
-/** \brief Reject wrapping and misaligned metadata before its first access. */
-static bool span(const void* pointer, size_t size, size_t alignment) {
-    return pointer != NULL && (uintptr_t)pointer % alignment == 0U &&
-           size <= UINTPTR_MAX - (uintptr_t)pointer;
-}
-/** \brief Both input extents have already passed nonwrapping admission. */
-static bool overlap(const void* a, size_t an, const void* b, size_t bn) {
-    return (uintptr_t)a < (uintptr_t)b + bn && (uintptr_t)b < (uintptr_t)a + an;
-}
 /** \brief A face selects only shared methods and its stable instance state. */
 static bool valid(const nx_dac_tx_port_t* port) {
-    return span(port, sizeof(*port), _Alignof(nx_dac_tx_port_t)) &&
-           span(port->ops, sizeof(*port->ops), _Alignof(nx_dac_tx_ops_t)) &&
+    return nx_io_dispatch_span(port, sizeof(*port),
+                               _Alignof(nx_dac_tx_port_t)) &&
+           nx_io_dispatch_span(port->ops, sizeof(*port->ops),
+                               _Alignof(nx_dac_tx_ops_t)) &&
            port->context != NULL;
 }
 /** \brief A provider must never mutate its own face or shared operation table.
  */
 static bool descriptor(const nx_dac_tx_port_t* port,
                        const nx_dac_tx_request_t* request) {
-    return span(request, sizeof(*request), _Alignof(nx_dac_tx_request_t)) &&
-           !overlap(request, sizeof(*request), port, sizeof(*port)) &&
-           !overlap(request, sizeof(*request), port->ops, sizeof(*port->ops));
+    return nx_io_dispatch_span(request, sizeof(*request),
+                               _Alignof(nx_dac_tx_request_t)) &&
+           !nx_io_dispatch_overlap(request, sizeof(*request), port,
+                                   sizeof(*port)) &&
+           !nx_io_dispatch_overlap(request, sizeof(*request), port->ops,
+                                   sizeof(*port->ops));
 }
 /** \brief Static preparation cannot admit hardware or consume frame bytes. */
 nx_result_t nx_dac_tx_prepare(nx_dac_tx_request_t* request, const void* data,
                               size_t length, uint32_t trigger_hz,
                               nx_time_us_t deadline) {
-    if (!span(request, sizeof(*request), _Alignof(nx_dac_tx_request_t)) ||
-        !span(data, length, 1U) || length == 0U ||
-        overlap(request, sizeof(*request), data, length)) {
+    if (!nx_io_dispatch_span(request, sizeof(*request),
+                             _Alignof(nx_dac_tx_request_t)) ||
+        !nx_io_dispatch_span(data, length, 1U) || length == 0U ||
+        nx_io_dispatch_overlap(request, sizeof(*request), data, length)) {
         return NX_ERROR_INVALID;
     }
     nx_result_t result = nx_request_prepare(&request->base, deadline);
