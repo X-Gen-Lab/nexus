@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 443ab6f6070126ed21569a2c1e7dd0b55db38bc706bdc963e49475853a0f7005\n"
+"X-Nexus-Source-SHA256: 434cc61683ff7598980fb51ed3a3b4618b3219f30ed07f5a7a0ccee30d9ef32f\n"
 
 #: ../../../../../../docs/reference/contracts/integration.md:9
 msgid "接入与静态装配合同"
@@ -378,31 +378,124 @@ msgstr "The resolver builds `IntentPlan` from a single snapshot of the assembly 
 
 #: docs/reference/contracts/integration.md:100
 msgid ""
-"平台 schema 2 从同一份 IR 产生两个摘要。配置重放与资源审计使用 `configuration_sha256`，对应 CMake 的 "
-"`NEXUS_CONFIG_SHA256`，覆盖完整配置和输入身份。链接约束使用 "
-"`image_sha256`，保留作者逻辑路径、选定装配、控制器实现和布局，排除原始来源字节摘要、未选候选路线及 "
-"`static_ram_bytes`、`flash_load_bytes`、`regions` 三项预算限制。旧的 schema 1 镜像沿用完整摘要。"
+"从作者输入到固件分四步核对。TOML "
+"和硬件事实保留输入身份。准入时检查完整目录，包括未选项。有效装配只取已选实例、端点连接、共享域、资源、顺序、容量和实现。最后核对实际生成的文件与构建产物。查询与生成沿用同一份解析结果，不能从审计"
+" JSON 重新选择资源。"
 msgstr ""
-"Platform schema 2 derives two digests from the same IR. Configuration replay"
-" and resource audits use `configuration_sha256`, exposed to CMake as "
-"`NEXUS_CONFIG_SHA256`. It covers the full configuration and input "
-"identities. The link contract uses `image_sha256`. It retains the logical "
-"path of the authored file, selected assembly, controller implementations and"
-" layout. It excludes raw source digests, unselected routes and the budget "
-"limits `static_ram_bytes`, `flash_load_bytes` and `regions`. Legacy schema 1"
-" images retain the full digest."
+"Check four stages from authored input to firmware. Preserve the identity of "
+"the TOML and hardware facts. Validate the complete catalogue at admission, "
+"including unused entries. The effective assembly covers selected instances, "
+"endpoint connections, shared domains, resources, order, capacities and "
+"implementations. Finally, inspect the generated files and build artifacts. "
+"Queries and generation use the same resolved decisions. Neither may reselect"
+" resources from audit JSON."
 
 #: docs/reference/contracts/integration.md:102
 msgid ""
-"两种摘要都不能证明实际构建使用了哪些源文件、头文件、工具和选项。按[构建合同](build-"
-"system.md)核验镜像清单及链接收据。应用按需包含[生成头](../configuration/generated-"
-"output.md)，避免把镜像身份传播到所有编译单元。"
+"平台 schema 2 的 `configuration_sha256` 对应 CMake 的 "
+"`NEXUS_CONFIG_SHA256`，覆盖完整配置和输入身份。`diff` 和 `image_sha256` "
+"共用有效装配。链接摘要另保留作者逻辑路径，排除 `static_ram_bytes`、`flash_load_bytes`、`regions` "
+"三项预算上限。旧的 schema 1 镜像沿用完整摘要。"
 msgstr ""
-"Neither digest establishes which sources, headers, tools and options the "
-"build used. Follow the [build contract](build-system.md) to verify the image"
-" manifest and link receipt. Include [generated "
-"headers](../configuration/generated-output.md) as needed to avoid "
-"propagating the image identity to every translation unit."
+"For platform schema 2, `configuration_sha256` corresponds to CMake's "
+"`NEXUS_CONFIG_SHA256` and covers the entire configuration and input "
+"identities. Both `diff` and `image_sha256` use the effective assembly. The "
+"link digest also retains the logical path of the authored file and excludes "
+"the three budget limits `static_ram_bytes`, `flash_load_bytes` and "
+"`regions`. Legacy schema 1 images use the full digest."
+
+#: docs/reference/contracts/integration.md:0
+msgid "同一路径上的单项改动"
+msgstr "Single change at the same path"
+
+#: docs/reference/contracts/integration.md:0
+msgid "重新准入"
+msgstr "Revalidate"
+
+#: docs/reference/contracts/integration.md:0
+msgid "有效差异"
+msgstr "Effective difference"
+
+#: docs/reference/contracts/integration.md:0
+msgid "固件输入及检查"
+msgstr "Firmware inputs and checks"
+
+#: docs/reference/contracts/integration.md:0
+msgid "链接摘要"
+msgstr "Link digest"
+
+#: docs/reference/contracts/integration.md:0
+msgid "修改已选 CAN 过滤器的匹配 ID"
+msgstr "Change a selected CAN filter match ID"
+
+#: docs/reference/contracts/integration.md:0
+msgid "是"
+msgstr "Yes"
+
+#: docs/reference/contracts/integration.md:0
+msgid "有"
+msgstr "Present"
+
+#: docs/reference/contracts/integration.md:0
+msgid "更新静态过滤表，复核过滤器组归属"
+msgstr "Update the static filter table and verify filter bank ownership"
+
+#: docs/reference/contracts/integration.md:0
+msgid "改变"
+msgstr "Changes"
+
+#: docs/reference/contracts/integration.md:0
+msgid "更换已选 GPIO 引脚"
+msgstr "Move a selected GPIO to another pin"
+
+#: docs/reference/contracts/integration.md:0
+msgid "更新引脚连接，重新核对资源冲突"
+msgstr "Update the pin connection and check for resource conflicts"
+
+#: docs/reference/contracts/integration.md:0
+msgid "修改同一路线未选的 UART 模式或 DMA 候选"
+msgstr "Edit an unused UART mode or DMA candidate on the same route"
+
+#: docs/reference/contracts/integration.md:0
+msgid "无"
+msgstr "None"
+
+#: docs/reference/contracts/integration.md:0
+msgid "合法且已选决定不变时，保留编译和链接输入"
+msgstr ""
+"Keep compile and link inputs unchanged if validation succeeds and selected "
+"decisions are unchanged"
+
+#: docs/reference/contracts/integration.md:0
+msgid "不变"
+msgstr "Unchanged"
+
+#: docs/reference/contracts/integration.md:0
+msgid "只调整静态 RAM 上限"
+msgstr "Adjust only the static RAM limit"
+
+#: docs/reference/contracts/integration.md:0
+msgid "重查预算，实际布局不变"
+msgstr "Recheck the budget without changing the actual layout"
+
+#: docs/reference/contracts/integration.md:0
+msgid "修改实际接收容量或主栈大小"
+msgstr "Change the allocated receive capacity or main stack size"
+
+#: docs/reference/contracts/integration.md:0
+msgid "更新存储或布局，重查预算"
+msgstr "Update storage or layout and recheck the budget"
+
+#: docs/reference/contracts/integration.md:112
+msgid ""
+"按[构建合同](build-system.md)核验镜像清单及链接收据中的源码、头文件、工具与选项。对 ELF、BIN 和交付文件分别计算实际字节的 "
+"SHA-256。应用按需包含[生成头](../configuration/generated-output.md)，避免把镜像身份传播到所有编译单元。"
+msgstr ""
+"Follow the [build contract](build-system.md) to verify sources, headers, "
+"tools and options in the image manifest and link receipt. Compute SHA-256 "
+"over the actual bytes of each ELF, BIN and delivery file separately. Include"
+" the [generated header](../configuration/generated-output.md) only where "
+"needed to avoid propagating image identity to every translation unit."
 
 #: ../../../../../../docs/reference/contracts/integration.md:96
 msgid "5. 资源占用与编译前检查"

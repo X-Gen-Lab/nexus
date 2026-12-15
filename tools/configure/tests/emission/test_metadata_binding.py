@@ -1,6 +1,7 @@
 """Generated identities bind the canonical source-interface metadata bytes."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -43,6 +44,29 @@ class MetadataBindingTests(unittest.TestCase):
         value = json.loads(self.policy_path.read_text())
         value.update(changes)
         self.policy_path.write_text(json.dumps(value))
+
+    def test_regular_file_admission_observes_the_leaf_once_without_following(self):
+        path = self.policy_path
+        with patch("os.stat", wraps=os.stat) as follow, \
+                patch("os.lstat", wraps=os.lstat) as direct:
+            self.assertEqual(metadata.regular(path), path)
+        calls = [call for call in follow.call_args_list if Path(call.args[0]) == path]
+        self.assertFalse(any(call.kwargs.get("follow_symlinks", True) for call in calls))
+        observations = len(calls) + sum(
+            Path(call.args[0]) == path for call in direct.call_args_list)
+        self.assertEqual(observations, 1)
+
+    def test_regular_file_rechecks_every_parent_before_normalization(self):
+        parent = self.policy_path.parent
+        alias = self.root / "alias"
+        alias.symlink_to(parent, target_is_directory=True)
+        cycle = self.root / "cycle"
+        cycle.symlink_to(cycle, target_is_directory=True)
+        metadata.regular(self.policy_path)
+        for path in (alias / ".." / metadata.POLICY, alias / self.policy_path.name,
+                     parent, parent / "missing.json", cycle / "file"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                metadata.regular(path)
 
     def test_owner_observer_is_an_explicit_optional_component(self):
         self.assembly.write_text(self.assembly.read_text().replace(

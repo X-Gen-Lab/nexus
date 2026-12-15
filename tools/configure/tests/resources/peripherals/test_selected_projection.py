@@ -52,13 +52,56 @@ class SelectedProjectionTests(unittest.TestCase):
             "TIM2_IRQHandler": 28, "USART1_IRQHandler": 37})
         self.assertEqual(set(emitted["board_bindings"]), {"uart1"})
         self.assertEqual(set(emitted["routes"]), {"usart1-pa9-pa10"})
+        route = emitted["routes"]["usart1-pa9-pa10"]
+        self.assertEqual(route["modes"], [selected.controllers[0].mode])
+        self.assertFalse(route.get("dma"))
+        self.assertNotIn("mode_dma", route)
         self.assertEqual(emitted["controllers"], selected.to_dict()["controllers"])
         self.assertEqual(emitted["configuration_sha256"],
                          selected.configuration_sha256)
 
+    def test_can_filter_fields_reach_diff_and_the_generated_consumer(self):
+        example = configure.ROOT / (
+            "tests/integration/assemblies/can_assembly/stm32-both.toml")
+        assembly = self.output.parent / "app.toml"
+        original = example.read_text()
+
+        def render(text):
+            assembly.write_text(text)
+            selected = configure.resolve_ir(assembly)
+            configure.generate(selected, self.output)
+            return selected, (self.output / "bindings.c").read_bytes()
+
+        self.output.mkdir()
+        before, source = render(original)
+        for previous, replacement in (
+                ("id=291", "id=292"), ("mask=2047", "mask=2046"),
+                ("fifo=0", "fifo=1"), ("bank=0", "bank=0,tag=42"),
+                ("remote=false", "remote=true"),
+                ("match_remote=true", "match_remote=false"),
+                ('format="standard"', 'format="extended"')):
+            with self.subTest(field=previous):
+                after, generated = render(original.replace(previous, replacement, 1))
+                self.assertNotEqual(source, generated)
+                self.assertNotEqual(before.image_sha256, after.image_sha256)
+                changes = experience.differences(before, after)["changes"]
+                field = "tag" if "tag=" in replacement else previous.split("=")[0]
+                self.assertIn(f"can_domain.filters[0].{field}",
+                              [item["path"] for item in changes])
+                if field == "id":
+                    self.assertEqual(len(changes), 1, changes)
+        after, _ = render(original.replace("id=291", "id=292")
+                          .replace("static_ram_limit_bytes=8192",
+                                   "static_ram_limit_bytes=9000"))
+        paths = {item["path"] for item in
+                 experience.differences(before, after)["changes"]}
+        self.assertIn("memory_budgets.static_ram_bytes", paths)
+        self.assertTrue(any(path.startswith("can_domain.filters") for path in paths))
+
     def test_spi_endpoint_keeps_its_chip_select_binding_without_gpio_instance(self):
         selected, emitted = self.emit("tests/integration/assemblies/stm32_assembly/ve-spi.toml")
         self.assertEqual(set(emitted["board_bindings"]), {"spi0", "cs0"})
+        self.assertEqual(emitted["board_bindings"]["cs0"]["initial"], 8)
         self.assertEqual(set(emitted["routes"]),
                          {"spi1-pa5-pa6-pa7", "gpio-pe3"})
         self.assertEqual(emitted["devices"], selected.to_dict()["devices"])

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: bc51d62a0f7b1332ff53bccbc38d192426d7d3c5356f6182ae0e5a2d4c9b8bb2\n"
+"X-Nexus-Source-SHA256: 05040601cf12c31fd677f40e7ad768d0cb0efe0cde5e3419d7e7e3d57d942b88\n"
 
 #: ../../../../../../docs/reference/platforms/qualification.md:9
 msgid "软件与物理验证边界"
@@ -111,6 +111,87 @@ msgstr ""
 #: ../../../../../../docs/reference/platforms/qualification.md:0
 msgid "被观察设备及已声明范围"
 msgstr "Observed devices and declared scope"
+
+#: docs/reference/platforms/qualification.md:23
+msgid "如何判断一项交付声明"
+msgstr "How to assess a delivery claim"
+
+#: docs/reference/platforms/qualification.md:25
+msgid ""
+"对同一冻结版本分列四项结论。每项给出范围、原始证据和缺口，分别注明通过、 失败、未执行或证据不足。任一项通过都不能代替其他项，也不表示已正式发行。"
+msgstr ""
+"Report four separate outcomes for the same frozen version. Give each outcome"
+" a scope, original evidence, gaps and a status of passed, failed, not "
+"executed or insufficient evidence. A pass in one area cannot establish any "
+"other outcome or confirm a formal release."
+
+#: docs/reference/platforms/qualification.md:0
+msgid "结论"
+msgstr "Outcome"
+
+#: docs/reference/platforms/qualification.md:0
+msgid "通过条件"
+msgstr "Conditions for passing"
+
+#: docs/reference/platforms/qualification.md:0
+msgid "架构合格"
+msgstr "Architecture Qualified"
+
+#: docs/reference/platforms/qualification.md:0
+msgid "独立审查确认职责、依赖方向、资源所有权与维护成本符合[工程合同](../contracts/engineering.md)"
+msgstr ""
+"Independent review confirms that responsibilities, dependency direction, "
+"resource ownership and maintenance costs meet the [engineering "
+"contract](../contracts/engineering.md)"
+
+#: docs/reference/platforms/qualification.md:0
+msgid "软件合格"
+msgstr "Software Qualified"
+
+#: docs/reference/platforms/qualification.md:0
+msgid "声明范围的合同与故障恢复、支持矩阵、构建与资源、独立 SDK 消费及可重建性验证均通过"
+msgstr ""
+"All checks of contracts and fault recovery, the support matrix, builds and "
+"resources, independent SDK consumption and rebuildability pass for the "
+"declared scope"
+
+#: docs/reference/platforms/qualification.md:0
+msgid "实板合格"
+msgstr "Hardware Qualified"
+
+#: docs/reference/platforms/qualification.md:0
+msgid "在指定硬件、镜像和负载上实测所声明的行为、资源及时间约束并通过"
+msgstr ""
+"Measurements on the specified hardware, image and workload confirm the "
+"declared behavior, resource and timing constraints"
+
+#: docs/reference/platforms/qualification.md:0
+msgid "产品已验证"
+msgstr "Product Validated"
+
+#: docs/reference/platforms/qualification.md:0
+msgid "真实消费者能独立使用，有可复核的[同任务对照](../../development/roadmap.md)证明产品周期内的净收益"
+msgstr ""
+"Actual consumers can work independently, and a verifiable [comparison of "
+"identical tasks](../../development/roadmap.md) shows a net benefit over the "
+"product lifetime"
+
+#: docs/reference/platforms/qualification.md:35
+msgid ""
+"描述单项平台能力时，把证据标在精确料号、封装、板卡、路由、模式和后端上。 S0 表示只有实现，S1 表示配置、编译和链接已通过，S2 "
+"表示软件模型、接口合同 与故障验证已通过，S3 表示实板行为、资源与时序已验证，S4 表示有真实产品采用 "
+"和持续维护记录。逐项列出已取得的证据，不能从产品采用反推实板测量，或把单个 "
+"模式的结果推广到整个系列。[维护承诺](../contracts/engineering.md)另行判定。"
+msgstr ""
+"For a platform capability, associate evidence with the exact part number, "
+"package, board, route, mode and backend. S0 records implementation alone. S1"
+" records successful configuration, compilation and linking. S2 records "
+"passing software model, interface contract and fault tests. S3 records "
+"verified board behavior, resource use and timing. S4 records real product "
+"adoption and ongoing maintenance. List the evidence actually obtained. "
+"Product adoption cannot establish board measurements, and one mode cannot "
+"qualify an entire family. Assess [maintenance "
+"commitments](../contracts/engineering.md) separately."
 
 #: ../../../../../../docs/reference/platforms/qualification.md:23
 msgid "源码、配置和产物一起读取"

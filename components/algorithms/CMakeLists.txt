@@ -1,18 +1,52 @@
 # Scalar algorithms are opt-in and retain no execution/OS state.
 # Author: Nexus Team
+if(NOT TARGET Nexus::Config)
+    # In a standalone C project the application owns the ABI and toolchain.
+    get_filename_component(root "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+    set(manifest "${root}/.nexus-source-sdk.json")
+    if(EXISTS "${manifest}" OR IS_SYMLINK "${manifest}")
+        # A relocated SDK still requires the normal source and revision checks.
+        include("${root}/cmake/NexusConfig.cmake")
+        # Watch the installed inputs for edits. Only nexus_scalar selects sources.
+        file(
+            GLOB inputs
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/nexus/algorithms/*.h"
+        )
+        set_property(
+            DIRECTORY
+            APPEND
+            PROPERTY
+                CMAKE_CONFIGURE_DEPENDS
+                    "${manifest}"
+                    "${root}/core/include/nexus/core/status.h"
+                    ${inputs}
+        )
+    elseif(NEXUS_EXPECTED_SOURCE_REVISION OR DEFINED Nexus_SOURCE_REVISION)
+        message(FATAL_ERROR "Missing expected Nexus source SDK manifest")
+    endif()
+    set(CMAKE_C_STANDARD 11)
+    set(CMAKE_C_STANDARD_REQUIRED ON)
+    set(CMAKE_C_EXTENSIONS OFF)
+endif()
+
 function(nexus_scalar target alias)
     cmake_parse_arguments(PARSE_ARGV 2 ALG "MATH" "" "")
     add_library(${target} STATIC EXCLUDE_FROM_ALL ${ALG_UNPARSED_ARGUMENTS})
-    nexus_apply_target_policy(${target})
     target_include_directories(
         ${target}
         PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
     )
-    target_link_libraries(
-        ${target}
-        PUBLIC Nexus::CoreTypes
-        PRIVATE nexus_build_options nexus_owned_warnings
-    )
+    if(TARGET Nexus::Config)
+        nexus_apply_target_policy(${target})
+        target_link_libraries(
+            ${target}
+            PUBLIC Nexus::CoreTypes
+            PRIVATE nexus_build_options nexus_owned_warnings
+        )
+    else()
+        target_include_directories(${target} PUBLIC "${root}/core/include")
+    endif()
     if(ALG_MATH AND NOT MSVC)
         target_link_libraries(${target} PRIVATE m)
     endif()
@@ -48,4 +82,6 @@ target_link_libraries(
         Nexus::AlgorithmsMotion
         Nexus::AlgorithmsAttitude
 )
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmsis_dsp/CMSISDSP.cmake")
+if(TARGET Nexus::Config)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmsis_dsp/CMSISDSP.cmake")
+endif()

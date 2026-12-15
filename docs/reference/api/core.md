@@ -17,6 +17,10 @@ Use [Core resource transactions](../../../core/include/nexus/core/lifecycle.h) f
 
 For an assembled platform use `nx_platform_start()` and `nx_platform_stop()` from `nexus_bindings.h`. Platform owns the plan for System, shared resources and physical controllers. Check the [result and diagnostic types](../../../platform/include/nexus/platform/lifecycle.h) for primary errors, cleanup errors and retained effects. Serialize lifecycle calls and join users before stop. Factory lookup and ordinary I/O stay independent of this sequence.
 
+Keep `primary` and `cleanup` separately. After a failed cold start, keep admission closed. If rollback fails or effects remain, the lifecycle owner keeps the contexts alive and retries `nx_platform_stop()` after addressing the fault. A failed stop may already have withdrawn some ports. Continue required drain service and retry stop without repeating application I/O. A failed resume with incomplete rollback requires a suspend retry because System remains live.
+
+`remaining_effects` can include permanent resources or a previously running platform. A refused restart gives the caller no right to stop that platform. With a fresh zeroed diagnostic, `nx_platform_start_diagnosed()` reports `NX_PLATFORM_PHASE_CONTEXT` for a context refusal or a restart rejected before acquisition. Synchronous reentry preserves the diagnostic. The [robot consumer](../../../tests/integration/robot/node.c) separates admission, final indicator access and withdrawal so a retry never writes a released GPIO.
+
 (fault_8h)=
 
 ## fault.h

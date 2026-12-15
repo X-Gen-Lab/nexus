@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts.ci import verification_impact as impact
 
@@ -53,6 +54,38 @@ class ImpactTests(unittest.TestCase):
         _, valid = impact.select(self.root, self.first, head, head, "push")
         self.assertTrue(valid["history_verified"])
 
+    def test_push_checkout_must_be_the_event_head_before_reducing_work(self):
+        self.write("tests/behavior/core/flag.cpp", "int another;")
+        checkout = self.commit()
+        scope, selection = impact.select(self.root, self.first, self.first, checkout, "push")
+        self.assertFalse(selection["history_verified"])
+        self.assertTrue(scope["tooling"])
+        self.assertEqual(selection["mode"], "full")
+
+    def test_only_a_documentation_change_needs_the_prose_proof(self):
+        with mock.patch.object(impact, "codeql_scope", wraps=impact.codeql_scope) as proof:
+            self.write("docs/development/workflow.md", "More prose.\n")
+            self.assertEqual(self.select()[1]["mode"], "prose")
+            proof.assert_called_once()
+            proof.reset_mock()
+            self.write("components/drive/drive.c", "int changed;")
+            self.assertEqual(self.select()[1]["mode"], "full")
+            proof.assert_not_called()
+
+    def test_merge_resolution_cannot_hide_a_contribution(self):
+        self.write("components/drive/drive.c", "int contributed;")
+        head = self.commit()
+        tree = self.git("rev-parse", self.first + "^{tree}")
+        merge = self.git("commit-tree", tree, "-p", self.first, "-p", head,
+                         "-m", "test: resolve contribution")
+        self.git("update-ref", "HEAD", merge)
+        scope, selection = impact.select(self.root, self.first, head, merge, "pull_request")
+        self.assertTrue(selection["history_verified"])
+        self.assertTrue(scope["tooling"])
+        self.assertEqual(selection["mode"], "full")
+        self.assertEqual([row["path"] for row in selection["changes"]],
+                         ["components/drive/drive.c"])
+
     def test_rename_keeps_retired_owner_and_replacement(self):
         old = "components/drive/drive.c"
         new = "components/sense/read.c"
@@ -97,6 +130,17 @@ class ImpactTests(unittest.TestCase):
         self.assertFalse(impact.compare(full, {"module:b": "failed"})["force_full"])
         for extra in ({}, {"unknown": "passed"}):
             self.assertTrue(impact.compare(full, extra)["force_full"])
+
+    def test_shadow_missing_evidence_is_not_a_measured_failure(self):
+        full = {"a": "failed", "b": "cancelled", "c": "not_executed", "d": "passed"}
+        report = impact.compare(full, {"d": "passed"})
+        self.assertEqual(report["missed_failures"], ["a"])
+        self.assertEqual(report["incomplete"], ["b", "c"])
+        self.assertTrue(report["force_full"])
+        report = impact.compare(full, {"a": "passed", "d": "cancelled"})
+        self.assertEqual(report["disagreements"], ["a", "d"])
+        self.assertEqual(report["incomplete"], ["b", "c", "d"])
+        self.assertTrue(report["force_full"])
 
 
 if __name__ == "__main__":

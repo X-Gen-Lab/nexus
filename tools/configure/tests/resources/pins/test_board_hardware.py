@@ -186,6 +186,21 @@ mode = 0
                 self.assertNotEqual(before.configuration_sha256,
                                     after.configuration_sha256)
                 self.assertEqual(before.image_sha256, after.image_sha256)
+                self.assertEqual(experience.differences(before, after)["changes"], [])
+
+    def test_gpio_output_does_not_select_sleep_state(self):
+        states = {"default": {"mode": "input", "pull": "none"},
+                  "sleep": {"mode": "input", "pull": "up"}}
+        self.board["bindings"][0]["pin_states"] = states
+        before = self.gpio()
+        states["sleep"]["pull"] = "down"
+        after = self.gpio()
+        self.assertNotEqual(before.configuration_sha256, after.configuration_sha256)
+        self.assertEqual(experience.differences(before, after)["changes"], [])
+        self.assertEqual(before.image_sha256, after.image_sha256)
+        states["sleep"]["pull"] = "unsupported"
+        with self.assertRaisesRegex(gate.ConfigurationError, "pin states pull"):
+            self.gpio()
 
     def test_generator_source_closure_includes_hardware_contract(self):
         self.options()

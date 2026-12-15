@@ -11,31 +11,10 @@ def resolved_projection(result):
     """Project selected facts; full IR still owns validation and identity."""
     from tools.configure.ir import thaw
 
-    names = {item.binding for item in result.controllers}
-    for item in result.devices:
-        for field in ("binding", "cs_binding"):
-            name = getattr(item.options, field, None)
-            if name is not None:
-                names.add(name)
-    bindings = {name: result.board_bindings[name] for name in sorted(names)}
-    routes = ({item.route for item in result.controllers} |
-              {item["route"] for item in bindings.values()})
-    projection = result.projection()
-    projection.update(
-        schema_version=RESOLVED_SCHEMA_VERSION,
-        image_sha256=result.image_sha256,
-        board_bindings=bindings,
-        routes={name: result.routes[name] for name in sorted(routes)})
+    projection = result.selected_projection()
+    projection.update(schema_version=RESOLVED_SCHEMA_VERSION,
+                      image_sha256=result.image_sha256)
     context = result.provider_context
-    policy = context.binding_policy if context else None
-    if result.cpu_profile.arch.startswith("cortex-m") and policy and policy.irq_facts:
-        claimed = {claim.key[4:] for claim in result.claims
-                   if claim.key.startswith("irq:")}
-        # Core exceptions belong to Arch/OS. The device catalog numbers
-        # external interrupts relative to the end of the core vector table.
-        projection["cortex_m_irq_vectors"] = {
-            binding.handler: binding.number
-            for name, binding in policy.irq_facts.items() if name in claimed}
     if result.fact_references is not None:
         path = context.package.fact("references")
         label = path.relative_to(context.directory).as_posix()

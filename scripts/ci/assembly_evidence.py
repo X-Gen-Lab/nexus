@@ -97,16 +97,38 @@ def project(record, root):
                 dependencies={name: entry["dependencies"] for name, entry in targets.items()})
 
 
+def _contexts(graph):
+    """Keep the image in the key. Several images may share a compiler context."""
+    if graph["schema"] != 1 or not graph["images"]:
+        raise ValueError("missing observed images")
+    records = {}
+    for name, image in graph["images"].items():
+        if not image["contexts"]:
+            raise ValueError("missing compiler contexts")
+        for identity, unit in image["contexts"].items():
+            if not unit["target"] or not isinstance(unit["inputs"], list):
+                raise ValueError("invalid compiler context")
+            records[name, identity] = unit
+    return records
+
+
+def _unavailable():
+    return dict(full=True, shadow=True, comparison="unavailable",
+                reason="incomplete or incompatible observation sets")
+
+
 def affected(changes, old, new):
-    """Only suggest smaller sets for private edits covered on both sides."""
-    images, targets, contexts = set(), set(), set()
-    full = dict(full=True, shadow=True, reason="unknown or shared input, graph or ownership")
-    if not changes:
-        return full
-    for graph in (old, new):
-        if not graph or graph.get("schema") != 1 or not graph.get("images"):
-            return full
+    """Check private-source predictions against both complete compiler graphs."""
+    full = dict(full=True, shadow=True, comparison="full",
+                reason="unknown or shared input or ownership")
     try:
+        before, after = _contexts(old), _contexts(new)
+        if old["images"].keys() != new["images"].keys() or any(
+                not image[field] or image[field] != new["images"][name][field]
+                for name, image in old["images"].items()
+                for field in ("profile", "assembly", "dependencies")):
+            return _unavailable()
+        paths = set()
         for change in changes:
             path = change["path"]
             if (not path.startswith(("drivers/", "components/", "soc/")) or
@@ -115,23 +137,33 @@ def affected(changes, old, new):
                     not all(change[key] and change[key][:2] == ["100644", "blob"]
                             for key in ("before", "after"))):
                 return full
-            observed = False
-            for graph in (old, new):
-                for name, image in graph["images"].items():
-                    if not image["contexts"]:
-                        return full
-                    for identity, unit in image["contexts"].items():
-                        if path in unit["inputs"]:
-                            observed = True
-                            images.add(name)
-                            targets.add(unit["target"])
-                            contexts.add(identity)
-            if not observed:
-                return full
-    except (KeyError, TypeError, AttributeError):
-        return full
-    return dict(full=False, shadow=True, images=sorted(images), targets=sorted(targets),
-                contexts=sorted(contexts), reason="private source in observed target closure")
+            paths.add(path)
+        selected, targets, observed = set(), set(), set()
+        for graph in (before, after):
+            for key, unit in graph.items():
+                matches = paths.intersection(unit["inputs"])
+                if matches:
+                    observed.update(matches)
+                    selected.add(key)
+                    targets.add(unit["target"])
+        if not paths or observed != paths:
+            return full
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return _unavailable()
+
+    # One recompilation normally retires one identity and adds another.
+    changed = {key for key in before.keys() | after.keys()
+               if before.get(key) != after.get(key)}
+    missed = [dict(image=name, context=identity)
+              for name, identity in sorted(changed - selected)]
+    counts = dict(changed_contexts=len(changed), missed_contexts=missed)
+    if missed:
+        return dict(full=True, shadow=True, comparison="missed", **counts,
+                    reason="changed compiler contexts outside the prediction")
+    return dict(full=False, shadow=True, comparison="covered", **counts,
+                images=sorted({name for name, _ in selected}), targets=sorted(targets),
+                contexts=sorted({identity for _, identity in selected}),
+                reason="private source in observed target closure")
 
 
 def bundle(root, chunk):
@@ -190,16 +222,17 @@ def shadow(before, after):
     try:
         left = load_json(before / "plan.json", max_bytes=64 << 20)
         right = load_json(after / "plan.json", max_bytes=64 << 20)
-        if left["source"]["checkout"] != right["source"]["base"]:
+        if (left["source"]["checkout"] != right["source"]["base"] or
+                right["impact"].get("history_verified") is not True):
             raise ValueError("baseline does not match old graph")
         old = observations(before, left)
         new = observations(after, right)
         # Every batch is bound to its own run. Compare the actual cases across runs.
-        if old["cases"] != new["cases"] or old["images"].keys() != new["images"].keys():
+        if old["cases"] != new["cases"]:
             raise ValueError("assembly inventory changed")
         return affected(right["impact"]["changes"], old, new)
     except (ValueError, TypeError, AttributeError, KeyError, OSError):
-        return dict(shadow=True, full=True, reason="incomplete or incompatible observation sets")
+        return _unavailable()
 
 
 def main():

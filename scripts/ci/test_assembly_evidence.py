@@ -19,12 +19,14 @@ class BundleTests(unittest.TestCase):
         first, second = [chunks.Case(name, "", "build/" + name, [["compile", name]], ("output",))
                          for name in ("drive", "aux")]
 
-        def snapshot(directory, base, checkout, groups, *, mismatch=False):
+        def snapshot(directory, base, checkout, groups, *, mismatch=False, history=True,
+                     extra=None, profile="arm"):
             reports = "assembly-results/observed.json"
             rows = [dict(row, revision="checkout", reports=[reports])
                     for row in chunks.contracts(groups)]
             origin = dict(checkout=checkout, base=base, run_id=checkout, attempt="1")
-            plan = dict(source=origin, impact=dict(changes=[change]), obligations=rows,
+            plan = dict(source=origin, impact=dict(changes=[change], history_verified=history),
+                        obligations=rows,
                         not_applicable={})
             atomic_json(directory / "plan.json", plan)
             receipts = []
@@ -34,7 +36,11 @@ class BundleTests(unittest.TestCase):
                 for case in row["cases"]:
                     name = case["name"]
                     unit = dict(target=name, inputs=[f"drivers/{name}.c"])
-                    images[name] = dict(contexts={name: unit})
+                    contexts = {name: unit}
+                    if extra == name:
+                        contexts["shared"] = dict(target="bus", inputs=["drivers/bus.c"])
+                    images[name] = dict(contexts=contexts, profile=profile,
+                                        assembly=name, dependencies={name: []})
                 atomic_json(path, dict(schema=1, source=checkout, chunk=row["id"], images=images,
                                        assembly="0" * 64 if mismatch else row["assembly"]))
                 receipts.append(verification.result(row, origin, verification.digest(plan),
@@ -46,6 +52,21 @@ class BundleTests(unittest.TestCase):
             snapshot(before, "1" * 40, "2" * 40, {"all": [first, second]})
             snapshot(after, "2" * 40, "3" * 40, {"left": [second], "right": [first]})
             self.assertEqual(evidence.shadow(before, after).get("images"), ["drive"])
+            for case in ("drive", "aux"):
+                with self.subTest(case=case):
+                    snapshot(after, "2" * 40, "3" * 40, {"all": [first, second]}, extra=case)
+                    report = evidence.shadow(before, after)
+                    self.assertTrue(report["full"])
+                    self.assertEqual(report["comparison"], "missed")
+                    self.assertEqual(report["missed_contexts"],
+                                     [{"image": case, "context": "shared"}])
+            for flaw in (dict(history=False), dict(history=None), dict(profile="other")):
+                with self.subTest(flaw=flaw):
+                    snapshot(after, "2" * 40, "3" * 40, {"all": [first, second]}, **flaw)
+                    report = evidence.shadow(before, after)
+                    self.assertTrue(report["full"])
+                    self.assertEqual(report["comparison"], "unavailable")
+                    self.assertNotIn("missed_contexts", report)
             snapshot(after, "2" * 40, "3" * 40, {"all": [first, second]}, mismatch=True)
             self.assertTrue(evidence.shadow(before, after)["full"])
             altered = chunks.Case("drive", "", "build/drive", [["other"]], ("output",))
@@ -86,9 +107,14 @@ class BundleTests(unittest.TestCase):
 
     def test_observed_contexts_never_exclude_an_old_owner(self):
         def graph(file):
+            def image(identity, target, source):
+                unit = dict(target=target, inputs=[source])
+                return dict(contexts={identity: unit}, profile="arm", assembly="f4",
+                            dependencies={target: []})
+
             return {"schema": 1, "images": {
-                "image": {"contexts": {"old": {"target": "drive", "inputs": [file]}}},
-                "other": {"contexts": {"aux": {"target": "spi", "inputs": ["drivers/spi.c"]}}},
+                "image": image("old", "drive", file),
+                "other": image("aux", "spi", "drivers/spi.c"),
             }}
         before = graph("drivers/drive.c")
         after = graph("drivers/brake.c")
@@ -105,6 +131,40 @@ class BundleTests(unittest.TestCase):
             for unknown in ({"old": None}, {"path": "unknown.c"}, {"path": "public.h"},
                             {"path": "tools/gen.py"}, {"path": "core/src/time.c"}):
                 self.assertTrue(evidence.affected([{**row, **unknown}], before, after)["full"])
+
+    def test_shadow_counts_changed_contexts_per_image_in_both_directions(self):
+        source = "drivers/drive.c"
+        change = dict(path=source, old="drivers", new="drivers",
+                      before=["100644", "blob", "1" * 40], after=["100644", "blob", "2" * 40])
+
+        def image(identity):
+            contexts = {"base": dict(target="spi", inputs=["drivers/spi.c"]),
+                        identity: dict(target="drive", inputs=[source])}
+            return dict(contexts=contexts, profile="arm", assembly="f4",
+                        dependencies={"drive": ["spi"]})
+
+        before = dict(schema=1, images={"one": image("old"), "two": image("old")})
+        after = dict(schema=1, images={"one": image("new"), "two": image("new")})
+        for key in ("profile", "assembly", "dependencies"):
+            incomplete = image("old")
+            del incomplete[key]
+            graph = dict(schema=1, images={"one": incomplete})
+            with self.subTest(missing=key):
+                self.assertEqual(evidence.affected([change], graph, graph)["comparison"],
+                                 "unavailable")
+        reported = evidence.affected([change], before, after)
+        self.assertFalse(reported["full"])
+        self.assertEqual(reported["comparison"], "covered")
+        self.assertEqual(reported["changed_contexts"], 4)
+        self.assertEqual(reported["missed_contexts"], [])
+        before["images"]["two"]["contexts"]["lost"] = dict(target="other", inputs=["other.c"])
+        missed = evidence.affected([change], before, after)
+        self.assertTrue(missed["full"])
+        self.assertEqual(missed["missed_contexts"], [{"image": "two", "context": "lost"}])
+        shared = evidence.affected([change, dict(change, path="public.h")], before, after)
+        self.assertTrue(shared["full"])
+        self.assertEqual(shared["comparison"], "full")
+        self.assertNotIn("missed_contexts", shared)
 
     def test_published_job_keeps_failed_attempts_and_a_verified_bundle(self):
         import yaml

@@ -8,16 +8,31 @@
  */
 #include "node.h"
 
+/* The host fault test gives this entry a separate C symbol. */
+int main(void);
+
+/** \brief Retry a busy withdrawal once, preserving the node on failure. */
+static int finish(robot_node_t* node, int failure) {
+    nx_result_t joined = robot_join(node);
+    if (joined == NX_ERROR_BUSY && !node->pending) {
+        joined = robot_join(node);
+    }
+    return joined == NX_SUCCESS ? failure : 3;
+}
+
 /** \brief Poll one command at a time and close admission on a transport fault.
  */
 int main(void) {
     static robot_node_t node;
     if (robot_open(&node) != NX_SUCCESS) {
-        return 1;
+        return node.phase == ROBOT_RELEASING ? finish(&node, 1) : 1;
     }
     for (;;) {
         nx_result_t result =
             node.pending ? robot_service(&node) : robot_receive(&node);
+        if (node.pending && result != NX_SUCCESS && result != NX_ERROR_BUSY) {
+            break;
+        }
         if (node.fault && !node.pending) {
             if (result != NX_ERROR_TIMEOUT ||
                 robot_recover(&node) != NX_SUCCESS) {
@@ -25,7 +40,11 @@ int main(void) {
             }
         }
     }
-    nx_result_t stopped = robot_stop(&node);
-    nx_result_t joined = robot_join(&node);
-    return stopped == NX_SUCCESS && joined == NX_SUCCESS ? 0 : 2;
+    if (robot_stop(&node) != NX_SUCCESS) {
+        return 3;
+    }
+    if (node.pending) {
+        (void)robot_service(&node);
+    }
+    return finish(&node, 2);
 }

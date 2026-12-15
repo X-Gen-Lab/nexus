@@ -69,8 +69,10 @@ class STM32F4OfficialSourceTests(unittest.TestCase):
             return state["status"]
         if len(arguments) == 3 and arguments[:2] == ("rev-parse", "--git-path"):
             return str(source / ".git" / arguments[2])
-        if arguments == ("rev-parse", "--absolute-git-dir"):
-            return str(source / ".git")
+        if arguments[:2] == ("rev-parse", "--absolute-git-dir"):
+            self.assertEqual(arguments[2::2], ("--git-path",) * 5)
+            return "\n".join(str(source / ".git" / name)
+                             for name in ("", *arguments[3::2]))
         self.fail("Unexpected Git identity query: " + repr(arguments))
 
     def verify(self, **options):

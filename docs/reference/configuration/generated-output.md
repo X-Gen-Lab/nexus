@@ -27,7 +27,9 @@ source_language: zh_CN
 
 ## 输出身份
 
-`resolved.json` 只列出选中的路线。`fact_references` 通过路径和 SHA-256 引用原始事实。完整 IR 仍用于校验与候选查询。按[装配合同](../contracts/integration.md)区分完整配置与有效装配的摘要，另用镜像清单核对实际编译和链接输入。
+`resolved.json` 的 `board_bindings` 连接实例与路线。`routes` 只列已选接线，控制器路线的 `modes` 和 `dma` 只描述所用模式和通路。端点独占的片选引脚无需虚构 GPIO 实例。读取 `controllers` 核对实际掩码、初始值和已选引脚状态。查看候选能力用 `list-bindings`。升级后重新生成整组文件。
+
+`fact_references` 通过路径和 SHA-256 引用原始事实。按[装配合同](../contracts/integration.md)区分完整配置与有效装配的摘要，另用镜像清单核对实际编译和链接输入。
 
 SDK解析与checkout可能有不同输入来源和配置摘要。审查真实输入，不删除身份字段来强行匹配。当前格式值见[SDK与格式合同](../contracts/sdk-format.md)。
 

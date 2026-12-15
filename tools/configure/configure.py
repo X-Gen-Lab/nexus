@@ -30,7 +30,7 @@ from tools.configure import integration_package, adc, dac, device_view
 from tools.configure.ir import (
     CanDomainIR, CanFilterIR, ConfigurationIR, ControllerIR,
     EndpointIR, FactoryOptions, FlashRegionIR, MemoryBudgetIR, PhysicalPartIR, PwmSharedOwnerIR,
-    RuntimePowerIR, VendorDeviceIR, freeze, thaw)
+    RuntimePowerIR, VendorDeviceIR, effective_projection, freeze, thaw)
 from tools.configure import resource_graph, trigger_graph, dma_topology, board_hardware, gpio_electrical
 from tools.configure import device_graph, component_catalog, pipeline, validation
 from tools.configure.contracts import (
@@ -1255,8 +1255,6 @@ def _seal_inputs(root, intent, facts, graph, layout, sources, read, input_paths)
 
 def _seal_configuration(resolved, author_label):
     """Keep the full evidence digest and derive the link contract from the same IR."""
-    from tools.configure.generation.emission import resolved_projection
-
     def digest(value):
         return hashlib.sha256(json.dumps(
             value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -1264,26 +1262,12 @@ def _seal_configuration(resolved, author_label):
     projection = resolved.to_dict()
     del projection["configuration_sha256"]
     full = digest(projection)
-    # Keep exact source bytes and unselected candidates in the audit digest.
-    # Only decisions that survived admission contribute to the link contract.
-    projection = resolved_projection(resolved)
-    for field in ("inputs", "fact_references", "configuration_sha256",
-                  "image_sha256", "limitations", "physical_qualified"):
-        projection.pop(field, None)
-    projection["hardware"] = projection.get("hardware", {}).get("selected", {})
-    if "soc_package" in projection:
-        projection["soc_package"].pop("manifest_sha256", None)
+    projection = effective_projection(resolved)
+    # Limits affect admission and diagnostics, not the allocated layout.
     for limit in ("static_ram_bytes", "flash_load_bytes", "regions"):
         projection["memory_budgets"].pop(limit, None)
-    # The compact public projection omits private pad, DMA and IRQ connections.
-    provider = resolved.selected_provider
-    image = digest({
-        "image_contract": 2, "author": author_label, "configuration": projection,
-        "device": thaw(resolved.physical_part.device),
-        "io_domains": resolved.required_io_domains,
-        "controllers": [
-            (provider.mode_implementation(item.kind, item.mode, item.controller),
-             thaw(item.integration)) for item in resolved.controllers]})
+    image = digest({"image_contract": 3, "author": author_label,
+                    "configuration": projection})
     return replace(resolved, configuration_sha256=full, image_sha256=image)
 
 

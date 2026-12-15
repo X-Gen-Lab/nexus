@@ -276,6 +276,59 @@ class ConfigurationExperienceTests(unittest.TestCase):
         self.assertFalse(any(key.startswith("dma:")
                              for key in mode["resource_keys"]))
 
+    def test_board_candidates_use_the_same_mode_irqs_as_resolved_owners(self):
+        root = configure.ROOT / "tests/integration/assemblies"
+        for relative in ("stm32f1_sdio/ze-4bit-rx-dma.toml",
+                         "stm32f1_sdio/ze-4bit-tx-dma-irq.toml",
+                         "stm32f1_sdio_io/ze-1bit-read-dma-irq.toml",
+                         "gd32f470_sdio_memory/dma-tx.toml",
+                         "timer_advanced_inputs/ve-capture1-encoder8.toml"):
+            with self.subTest(assembly=relative):
+                assembly = root / relative
+                board = tomllib.loads(assembly.read_text())["board_package"]
+                status, output, errors = self.command(
+                    "list-bindings", "--board-package",
+                    str(assembly.parent / board), "--json",
+                    source_root=configure.ROOT)
+                self.assertEqual(status, 0, errors)
+                rows = {item["binding"]: item for item in
+                        json.loads(output)["bindings"]}
+                resolved = configure.resolve_ir(assembly)
+                for item in resolved.controllers:
+                    row = rows[item.binding]
+                    self.assertEqual(row["selected_by"], [])
+                    mode = row["mode_contracts"][item.mode]
+                    self.assertEqual(set(mode["resource_keys"]),
+                                     {c.key for c in resolved.claims
+                                      if c.owner == item.id})
+
+    def test_selected_binding_resources_match_generated_claims_and_dma(self):
+        root = configure.ROOT / "tests/integration/assemblies"
+        for relative in ("stm32f1_sdio/ze-4bit-rx-dma-irq.toml",
+                         "gd32f470_sdio_memory/dma-rx.toml",
+                         "dac_assembly/ve-dma.toml",
+                         "adc_external_assembly/ve-dma.toml"):
+            with self.subTest(assembly=relative):
+                assembly = root / relative
+                status, output, errors = self.command(
+                    "list-bindings", "--assembly", str(assembly), "--json",
+                    source_root=configure.ROOT)
+                self.assertEqual(status, 0, errors)
+                rows = json.loads(output)["bindings"]
+                generated = self.root / assembly.parent.name
+                generated.mkdir()
+                configure.generate(configure.resolve_ir(assembly), generated)
+                artifact = json.loads((generated / "resolved.json").read_text())
+                item, = artifact["controllers"]
+                row = next(r for r in rows if r["binding"] == item["binding"])
+                mode = row["mode_contracts"][item["mode"]]
+                self.assertEqual(mode["dma"], item["dma"])
+                keys = {claim["key"] for claim in artifact["claims"]
+                        if claim["owner"] == item["id"]}
+                self.assertEqual(set(mode["resource_keys"]), keys)
+                self.assertEqual({c["key"] for c in mode["occupied_resources"]},
+                                 keys)
+
     def test_bound_soc_view_rejects_changed_facts(self):
         resolved = configure.resolve_ir(self.assembly, self.root, test_support=True)
         path = self.root / "tests/support/native/soc.json"
@@ -283,6 +336,22 @@ class ConfigurationExperienceTests(unittest.TestCase):
         with self.assertRaisesRegex(configure.ConfigurationError,
                                     "differ from the resolved input"):
             experience.binding_facts(configure, resolved, self.root)
+
+    def test_audit_and_generated_json_cannot_replace_resolved_owners(self):
+        from tools.configure.generation.emission import resolved_projection
+
+        self.assembly.write_text(self.base +
+            '[gpio.first]\nbinding="led0"\nmode="output"\n')
+        ir = configure.resolve_ir(self.assembly, self.root, test_support=True)
+        for view in (ir.to_dict(), resolved_projection(ir)):
+            for function, args in (
+                    (experience.differences, (ir, view)),
+                    (experience.differences, (view, view)),
+                    (experience.bindings_view, (view,)),
+                    (experience.binding_facts, (configure, view, self.root))):
+                with self.subTest(schema=view["schema_version"], query=function.__name__):
+                    with self.assertRaisesRegex(TypeError, "ConfigurationIR"):
+                        function(*args)
 
     def test_factory_order_impact_uses_selected_public_class(self):
         path = self.root / "tests/support/native/board/board.json"
@@ -303,7 +372,11 @@ class ConfigurationExperienceTests(unittest.TestCase):
             "diff", "--assembly", str(self.assembly), "--against", str(other),
             "--json")
         self.assertEqual(status, 0, errors)
-        impacts = json.loads(output)["impacts"]
+        delta = json.loads(output)
+        order = next(item for item in delta["changes"]
+                     if item["path"] == "controllers.$order")
+        self.assertEqual(order["after"], ["second", "first"])
+        impacts = delta["impacts"]
         item = next(value for value in impacts
                     if value["path"] == "factory_ids.uart")
         self.assertEqual(item["before"], ["first", "second"])
@@ -442,10 +515,9 @@ class ConfigurationExperienceTests(unittest.TestCase):
         self.assertIn("measure", storage["obligation"])
 
     def test_diff_keeps_instance_order_as_an_explicit_change(self):
-        before = configure.resolve_ir(self.assembly, self.root, test_support=True).to_dict()
-        before["controllers"] = [{"id": "first"}, {"id": "second"}]
+        before = {"controllers": [{"id": "first"}, {"id": "second"}]}
         after = dict(before, controllers=list(reversed(before["controllers"])))
-        changes = experience.differences(before, after)["changes"]
+        changes = experience.projection_changes(before, after)
         self.assertEqual(len(changes), 1)
         self.assertEqual(changes[0]["path"], "controllers.$order")
         self.assertEqual(changes[0]["after"], ["second", "first"])
@@ -468,9 +540,7 @@ class ConfigurationExperienceTests(unittest.TestCase):
         self.assertIn(str(other), errors)
 
     def test_diff_distinguishes_missing_from_explicit_null(self):
-        before = configure.resolve_ir(self.assembly, self.root, test_support=True).to_dict()
-        after = dict(before, runtime_power=None)
-        changes = experience.differences(before, after)["changes"]
+        changes = experience.projection_changes({}, {"runtime_power": None})
         self.assertEqual(len(changes), 1)
         self.assertEqual(changes[0]["path"], "runtime_power")
         self.assertFalse(changes[0]["before_present"])

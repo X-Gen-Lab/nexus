@@ -24,7 +24,7 @@ from tools.configure.contracts import CONTROLLER_SELECTION_FIELDS, ENDPOINT_SELE
 from tools.configure.ir import (
     CanDomainIR, CanFilterIR, ClockPlanIR, ControllerIR, EndpointIR,
     PowerStageDomainIR, PwmSharedOwnerIR, thaw)
-from tools.configure.providers.common import fail, mode_traits, route_dma, sequence
+from tools.configure.providers.common import fail, sequence
 from tools.configure.resource_graph import normalize_resource, resource_claims, reserved_claims
 from tools.configure.selection import (
     normalize_controller, validate_controller_execution, validate_selection)
@@ -156,8 +156,9 @@ def resolve(assembly, *, root, soc, board, routes, bindings,
             validate_controller_execution(
                 selection, route, hardware, irq_profile=irq_profile,
                 kernel_profile=kernel_profile, host=host)
-            traits = mode_traits(route["kind"], mode)
-            if traits.dma and not route_dma(route, mode):
+            traits, irqs, resources, lanes = resource_graph.mode_resources(
+                route, hardware, mode)
+            if traits.dma and not lanes:
                 fail("DMA mode has no reviewed DMA route")
             if traits.dma:
                 provider.validate_dma(route, mode, normalize_resource)
@@ -175,30 +176,21 @@ def resolve(assembly, *, root, soc, board, routes, bindings,
                 for key in domain_resources:
                     claim(key, "power-stage-domain:" + domain,
                           "power-stage-domain", physical)
-            if route["kind"] == "external_bus":
-                claim("ip:" + route["controller"] + "/control", name, mode,
-                      route["id"])
-            elif route["kind"] != "gpio" and not shared_pwm:
-                claim("controller:" + route["controller"], name, mode, route["id"])
-            for pin in route["pins"]:
-                claim("pin:" + pin["pin"], name, mode, route["id"])
-            if traits.irq:
-                for irq in hardware["irq"]:
-                    key = normalize_resource("irq:" + irq)
-                    if key in domain_keys:
-                        continue
-                    priority = selection.get("irq_priority")
-                    selected_binding = (provider.binding(route["kind"], mode,
-                        route["controller"]) if hasattr(provider, "binding") else None)
-                    irq_claims.claim(key, name, mode, route["id"],
-                        kind=route["kind"], priority=priority,
-                        calls_os=selection.get("calls_os", False),
-                        shared=provider.shares_irq(route["kind"], key),
-                        contract=getattr(selected_binding, "shared_irq", None))
+            for key in resource_graph.route_keys(route, shared_pwm=shared_pwm):
+                claim(key, name, mode, route["id"])
+            for key in irqs:
+                if key in domain_keys:
+                    continue
+                priority = selection.get("irq_priority")
+                selected_binding = (provider.binding(route["kind"], mode,
+                    route["controller"]) if hasattr(provider, "binding") else None)
+                irq_claims.claim(key, name, mode, route["id"],
+                    kind=route["kind"], priority=priority,
+                    calls_os=selection.get("calls_os", False),
+                    shared=provider.shares_irq(route["kind"], key),
+                    contract=getattr(selected_binding, "shared_irq", None))
 
-            for resource in (*hardware.get("resources", ()),
-                             *route.get("resources", ()),
-                             *route.get("mode_resources", {}).get(mode, ())):
+            for resource in resources:
                 if normalize_resource(resource) not in domain_keys:
                     claim(resource, name, mode, route["id"])
             for key, value in route.get("register_settings", {}).items():
@@ -215,11 +207,8 @@ def resolve(assembly, *, root, soc, board, routes, bindings,
                     claim(resource, name, mode, route["id"])
             if route["kind"] == "usb_host" and selection["engine"] == "dma":
                 claim("usb-dma:" + route["controller"], name, mode, route["id"])
-            if traits.dma:
-                for dma in route_dma(route, mode):
-                    claim("dma:" + dma, name, mode, route["id"])
-                    if traits.dma_irq:
-                        claim(provider.dma_irq(dma), name, mode, route["id"])
+            for key in resource_graph.dma_keys(provider, traits, lanes):
+                claim(key, name, mode, route["id"])
             selected.append(normalize_controller(
                 selection, route, binding, hardware, provider, clock=clock,
                 clock_plan=clock_plan, clock_profile=assembly.clock_profile,

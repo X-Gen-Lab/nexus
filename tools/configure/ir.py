@@ -1824,6 +1824,23 @@ class ControllerIntegrationIR:
     named_pads: Mapping | None = None
     power_stage_domain: PowerStageDomainIR | None = None
 
+    def connections(self, can_domain):
+        """Keep private wiring without duplicating the canonical shared plans."""
+        shared = {"controller", "resources", "dma", "irq", "irq_profile",
+                  "clock_plan", "clock_inputs", "pins", "physical_flash",
+                  "power_stage_domain", "named_pads", "hardware"}
+        result = {field.name: getattr(self, field.name) for field in fields(self)
+                  if field.name not in shared}
+        # The register bank has a fixed bus, but its IRQ and DMA catalogues
+        # also describe other modes. The bindings above select the actual lanes.
+        if self.hardware is not None:
+            result["apb"] = self.hardware.apb
+        if (can_domain is not None and self.constants and
+                self.constants.get("can_filters") is can_domain.filters):
+            result["constants"] = {key: value for key, value in self.constants.items()
+                                   if key != "can_filters"}
+        return result
+
 
 @dataclass(frozen=True)
 class RuntimePowerIR:
@@ -1993,6 +2010,48 @@ class ConfigurationIR(Record):
             result["soc_package"] = self.provider_context.identity
         return result
 
+    def selected_projection(self):
+        """Keep the wiring in use, including endpoints without a GPIO owner."""
+        bindings = {item.binding for item in self.controllers}
+        for child in self.devices:
+            for field in ("binding", "cs_binding"):
+                name = getattr(child.options, field, None)
+                if name is not None:
+                    bindings.add(name)
+        # Named states belong to the controller that actually selects them.
+        # Keep endpoint wiring such as the initial level of a chip select.
+        selected = {name: {key: value for key, value in self.board_bindings[name].items()
+                           if key not in {"pin_states", "pin_state_resolution"}}
+                    for name in sorted(bindings)}
+        owners_by_route = {}
+        for item in self.controllers:
+            owners_by_route.setdefault(item.route, []).append(item)
+        routes = {}
+        for name in sorted({binding["route"] for binding in selected.values()}):
+            route = self.routes[name]
+            # An ADC/DAC instance can use a subset of the candidate pads.
+            # Endpoints such as SPI chip selects have no controller instance.
+            owners = owners_by_route.get(name, ())
+            row = {key: route[key] for key in ("id", "kind", "controller")}
+            row["pins"] = (tuple(pin for item in owners for pin in item.pins)
+                           if owners else route["pins"])
+            if owners:
+                row["modes"] = tuple(dict.fromkeys(item.mode for item in owners))
+                lanes = tuple(lane for item in owners for lane in item.dma)
+                if lanes:
+                    row["dma"] = lanes
+            routes[name] = row
+        result = self.projection()
+        result.update(board_bindings=selected, routes=routes)
+        policy = self.provider_context.binding_policy if self.provider_context else None
+        if self.cpu_profile.arch.startswith("cortex-m") and policy and policy.irq_facts:
+            claimed = {claim.key[4:] for claim in self.claims
+                       if claim.key.startswith("irq:")}
+            result["cortex_m_irq_vectors"] = {
+                binding.handler: binding.number
+                for name, binding in policy.irq_facts.items() if name in claimed}
+        return result
+
     def with_integrations(self):
         """Reference canonical selected plans without copying or re-resolving."""
         from tools.configure.providers.common import kernel_policy_constant, owned_claims
@@ -2055,6 +2114,30 @@ class ConfigurationIR(Record):
                 validate_children(owner, children)
             integrated.append(owner)
         return replace(self, controllers=tuple(integrated))
+
+
+def effective_projection(result):
+    """Share admitted decisions between change explanations and image identity."""
+    if not isinstance(result, ConfigurationIR):
+        raise TypeError("Effective decisions require ConfigurationIR")
+    data = result.selected_projection()
+    for name in ("inputs", "fact_references", "configuration_sha256",
+                 "image_sha256", "limitations", "physical_qualified", "schema_version"):
+        data.pop(name, None)
+    data = thaw(data)
+    data["hardware"] = data.get("hardware", {}).get("selected", {})
+    if "soc_package" in data:
+        data["soc_package"].pop("manifest_sha256", None)
+    data["device"] = thaw(result.physical_part.device)
+    data["io_domains"] = list(result.required_io_domains)
+    provider = result.selected_provider
+    data["integrations"] = {}
+    for item in result.controllers:
+        integration = thaw(item.integration.connections(result.can_domain))
+        integration["implementation"] = provider.mode_implementation(
+            item.kind, item.mode, item.controller)
+        data["integrations"][item.id] = integration
+    return data
 
 
 def controller_ir(item, family):

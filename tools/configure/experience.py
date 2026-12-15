@@ -12,11 +12,10 @@ import os
 from pathlib import Path
 import sys
 
-from tools.configure import selected_contracts, board_hardware, packages
+from tools.configure import (
+    board_hardware, packages, resource_graph, selected_contracts, timer_advanced)
 from tools.configure.generation import factory
-from tools.configure.ir import thaw
-from tools.configure.providers import maintained
-from tools.configure.providers.common import mode_traits, route_dma
+from tools.configure.ir import ConfigurationIR, effective_projection, thaw
 from tools.configure.resource_graph import json_value, normalize_resource
 
 
@@ -159,9 +158,6 @@ def difference_impacts(before, after, changes):
                    "Review caller storage and measure the linked image; "
                    "declared capacity is not a measured saving.")
 
-    if not all(hasattr(item, "controllers") for item in (before, after)):
-        return impacts
-
     def faces(result):
         controllers = {item.id: item for item in result.controllers}
         records = {"controllers." + item.id: selected_contracts.describe(item)
@@ -217,15 +213,8 @@ def difference_impacts(before, after, changes):
     return impacts
 
 
-def differences(before, after):
-    """Compare effective decisions rather than source-path/hash churn."""
-    old, new = project(before), project(after)
-    fields = ("part", "board", "soc_family", "backend", "cpu_profile",
-              "kernel_profile", "clock_profile", "clock", "clock_plan",
-              "optimization", "controllers", "devices", "components",
-              "claims", "memory", "flash", "layout", "memory_budgets",
-              "factory", "runtime_power", "trigger_plan",
-              "resource_plan", "pwm_shared_owners", "dma_topology", "hardware")
+def projection_changes(old, new):
+    """Describe field changes, preserving absence and instance order."""
     changes = []
     missing = object()
 
@@ -249,6 +238,12 @@ def differences(before, after):
                     [item["id"] for item in right])
             compare(path, {item["id"]: item for item in left},
                     {item["id"]: item for item in right})
+        elif (isinstance(left, list) and isinstance(right, list) and
+              len(left) == len(right) and
+              all(isinstance(item, dict) for item in left + right)):
+            # A CAN filter's numeric ID is a match value, not an instance ID.
+            for index, (previous, current) in enumerate(zip(left, right)):
+                compare(f"{path}[{index}]", previous, current)
         else:
             changes.append({"path": path,
                             "before_present": left is not missing,
@@ -256,11 +251,18 @@ def differences(before, after):
                             "before": None if left is missing else left,
                             "after": None if right is missing else right})
 
-    for field in fields:
+    for field in sorted(old.keys() | new.keys()):
         compare(field, old.get(field, missing), new.get(field, missing))
+    return changes
+
+
+def differences(before, after):
+    """Compare resolved decisions without importing audit files as input."""
+    changes = projection_changes(effective_projection(before),
+                                 effective_projection(after))
     return {"schema_version": 1,
-            "before_configuration": old["configuration_sha256"],
-            "after_configuration": new["configuration_sha256"],
+            "before_configuration": before.configuration_sha256,
+            "after_configuration": after.configuration_sha256,
             "measurement": "declared configuration, not measured",
             "changes": changes,
             "impacts": difference_impacts(before, after, changes)}
@@ -347,16 +349,17 @@ def board_catalogue(gate, root, *, board=None, board_package=None,
 
 def binding_facts(gate, result, root):
     """Read the exact SoC bytes bound by IR without changing its identity."""
-    data = project(result)
-    context = getattr(result, "provider_context", None)
-    metadata = (context.descriptor if context is not None else
-                gate.descriptor.maintained(data["soc_family"], root=root))
-    if context is not None and context.package is not None:
+    if not isinstance(result, ConfigurationIR):
+        raise TypeError("Assembly queries require ConfigurationIR")
+    data = result.to_dict()
+    context = result.provider_context
+    metadata = context.descriptor
+    if context.package is not None:
         path = context.package.fact("soc")
         catalog_path = (context.package.fact("device_catalog")
                         if "device_catalog" in context.package.facts else None)
     else:
-        source = context.source_directory if context is not None else root / metadata.source_directory
+        source = context.source_directory
         path = source / "soc.json"
         catalog_path = source / metadata.device_catalog if metadata.device_catalog is not None else None
     snapshots = {}
@@ -365,7 +368,7 @@ def binding_facts(gate, result, root):
     def bound_fact(source):
         label = ("soc-package/" + context.identity["id"] + "/" +
                  source.relative_to(context.directory).as_posix()
-                 if context is not None and context.external else
+                 if context.external else
                  source.relative_to(root).as_posix())
         expected = next((item["sha256"] for item in data["inputs"]
                          if item["path"] == label), None)
@@ -375,13 +378,13 @@ def binding_facts(gate, result, root):
         return facts
 
     facts = (packages.read_soc(context.package, read=bound_fact)
-             if context is not None and context.package is not None else bound_fact(path))
+             if context.package is not None else bound_fact(path))
     catalog = bound_fact(catalog_path) if catalog_path is not None else None
-    provider = context.provider if context is not None else maintained(data["soc_family"], root=root)
-    selected = gate.resolve_device_facts(facts, data["part"], provider,
+    selected = gate.resolve_device_facts(facts, data["part"], context.provider,
                                         catalog=catalog)
     return {**data, "controller_facts": thaw(selected.soc["controllers"]),
-            "_provider_context": context}
+            "_provider_context": context,
+            "_controllers": result.controllers}
 
 
 def bindings_view(result, *, kind=None):
@@ -390,52 +393,59 @@ def bindings_view(result, *, kind=None):
     context = getattr(result, "provider_context", None)
     if context is None:
         context = data.get("_provider_context")
-    provider = context.provider if context is not None else maintained(data["soc_family"])
+    if context is None:
+        raise TypeError("Binding queries require ConfigurationIR or a verified catalogue")
+    provider = context.provider
+    controllers = getattr(result, "controllers", data.get("_controllers", ()))
+    facts = data.get("controller_facts")
+    if facts is None:
+        facts = getattr(provider, "soc", {}).get("controllers", {})
+    claims = data.get("resource_plan", {}).get("claims", data["claims"])
+
+    def occupied_resources(resources):
+        return [claim for claim in claims if any(
+            resource_graph.related(claim["key"], key) for key in resources)]
+
     rows = []
     for name, binding in sorted(data["board_bindings"].items()):
         route = data["routes"][binding["route"]]
         if kind is not None and route["kind"] != kind:
             continue
-        keys = ({"controller:" + route["controller"]}
-                if route["kind"] != "gpio" else set())
-        keys.update("pin:" + pin["pin"] for pin in route["pins"])
-        claims = data.get("resource_plan", {}).get("claims", data["claims"])
-
-        def occupied_resources(resources):
-            return [claim for claim in claims if any(
-                claim["key"] == key or claim["key"].startswith(key + "/") or
-                key.startswith(claim["key"] + "/") for key in resources)]
-
+        keys = set(resource_graph.route_keys(route))
+        hardware = (timer_advanced.selected_hardware(
+            route, facts[route["controller"]], provider)
+            if route["controller"] in facts else {"irq": ()})
         occupied = occupied_resources(keys)
         selected = [item["id"] for item in data["controllers"]
                     if item["binding"] == name]
         modes = {}
         for mode in route["modes"]:
-            shape = mode_traits(route["kind"], mode)
-            hardware = data.get("controller_facts", {}).get(
-                route["controller"], {})
-            dma = route_dma(route, mode) if shape.dma else []
-            resources = (hardware.get("resources", []) +
-                         route.get("resources", []) +
-                         route.get("mode_resources", {}).get(mode, []))
-            resource_keys = set(keys)
-            resource_keys.update(normalize_resource(item) for item in resources)
-            if shape.irq:
-                resource_keys.update(normalize_resource("irq:" + item)
-                                     for item in hardware.get("irq", []))
-            for lane in dma:
-                resource_keys.add(normalize_resource("dma:" + lane))
-                resource_keys.add(normalize_resource(provider.dma_irq(lane)))
+            shape, irqs, resources, dma = resource_graph.mode_resources(
+                route, hardware, mode)
+            owners = [item for item in controllers
+                      if item.binding == name and item.mode == mode]
+            if owners:
+                # Options may narrow pads or select extra triggers and DMA.
+                resource_keys = {claim.key for item in owners
+                                 for claim in item.integration.resources}
+                dma = [lane for item in owners for lane in item.dma]
+                scope = "selected controller claims"
+            else:
+                dma_keys = resource_graph.dma_keys(provider, shape, dma)
+                resource_keys = {*keys, *irqs, *route.get("register_settings", {})}
+                resource_keys.update(map(normalize_resource, resources))
+                resource_keys.update(map(normalize_resource, dma_keys))
+                scope = ("reviewed mode facts; selected options "
+                         "and complete reservation checks still required")
             modes[mode] = {
                 "implementation": provider.mode_implementation(
                     route["kind"], mode, route["controller"]),
                 "model": provider.MODEL,
-                "execution": asdict(shape), "dma": dma,
-                "resources": resources, "resource_keys": sorted(resource_keys),
+                "execution": asdict(shape), "dma": list(dma),
+                "resources": list(resources), "resource_keys": sorted(resource_keys),
                 "occupied_resources": occupied_resources(resource_keys),
                 "admission": "configuration-required",
-                "resource_scope": "reviewed mode facts; selected options "
-                "and complete reservation checks still required"}
+                "resource_scope": scope}
         rows.append({"binding": name, "kind": route["kind"],
                      "controller": route["controller"], "route": route["id"],
                      "modes": route["modes"], "pins": route["pins"],

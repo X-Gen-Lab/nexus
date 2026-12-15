@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 732f8f2d1cd462ece9917635a0441fc93d1a6db9369d27fd6d56134c194aa466\n"
+"X-Nexus-Source-SHA256: db182bc0450279173eeac36e5868c259df630ce48f929579f18cfafdb1d8e141\n"
 
 #: ../../../../../../docs/reference/configuration/generated-output.md:9
 msgid "生成 bundle 与读取方式"
@@ -124,14 +124,27 @@ msgstr "Output identity"
 
 #: docs/reference/configuration/generated-output.md:30
 msgid ""
-"`resolved.json` 只列出选中的路线。`fact_references` 通过路径和 SHA-256 引用原始事实。完整 IR "
-"仍用于校验与候选查询。按[装配合同](../contracts/integration.md)区分完整配置与有效装配的摘要，另用镜像清单核对实际编译和链接输入。"
+"`resolved.json` 的 `board_bindings` 连接实例与路线。`routes` 只列已选接线，控制器路线的 `modes` 和 "
+"`dma` 只描述所用模式和通路。端点独占的片选引脚无需虚构 GPIO 实例。读取 `controllers` "
+"核对实际掩码、初始值和已选引脚状态。查看候选能力用 `list-bindings`。升级后重新生成整组文件。"
 msgstr ""
-"`resolved.json` lists only selected routes. `fact_references` records the "
-"paths and SHA-256 digests of source facts. Validation and candidate queries "
-"still use the full IR. The [assembly contract](../contracts/integration.md) "
-"distinguishes the full configuration digest from the effective assembly "
-"digest. Use the image manifest to check actual compile and link inputs."
+"In `resolved.json`, `board_bindings` connects instances to routes. The "
+"`routes` section lists only the selected wiring. On controller routes, "
+"`modes` and `dma` describe only the modes and paths in use. A dedicated "
+"endpoint chip select does not require a separate GPIO instance. Read "
+"`controllers` for the actual masks, initial levels and selected pin states. "
+"Use `list-bindings` to inspect alternatives. Regenerate the entire bundle "
+"after upgrading."
+
+#: docs/reference/configuration/generated-output.md:32
+msgid ""
+"`fact_references` 通过路径和 SHA-256 "
+"引用原始事实。按[装配合同](../contracts/integration.md)区分完整配置与有效装配的摘要，另用镜像清单核对实际编译和链接输入。"
+msgstr ""
+"The `fact_references` entry identifies the original facts by path and "
+"SHA-256. The [assembly contract](../contracts/integration.md) distinguishes "
+"the full configuration digest from the effective assembly digest. Check the "
+"image manifest separately for actual compile and link inputs."
 
 #: ../../../../../../docs/reference/configuration/generated-output.md:31
 msgid ""

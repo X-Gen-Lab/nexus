@@ -163,6 +163,44 @@ def prepare_consumer(directory, entry, call=None, *, languages="C CXX"):
 
 
 class RuntimeConsumerAssertions:
+    def assert_crc_consumer(self, source, root, *arguments):
+        """Use only the scalar directory in a C application with its own ABI."""
+        source.mkdir(parents=True)
+        build = source / "build"
+        (source / "CMakeLists.txt").write_text(
+            'cmake_minimum_required(VERSION 3.31)\n'
+            'project(crc_check LANGUAGES C)\n'
+            'add_subdirectory("${NEXUS_SOURCE}/components/algorithms" nx-algorithms)\n'
+            'if(TARGET Nexus::Config OR TARGET Nexus::Runtime OR TARGET Nexus::Platform)\n'
+            '    message(FATAL_ERROR "Unexpected runtime or platform")\n'
+            'endif()\n'
+            'add_executable(crc_check main.c)\n'
+            'target_link_libraries(crc_check PRIVATE Nexus::AlgorithmsCRC)\n')
+        (source / "main.c").write_text(
+            '#include "nexus/algorithms/crc.h"\n\n'
+            'int main(void) {\n'
+            '    const nx_crc_model_t* model = &nx_crc32_iso_hdlc;\n'
+            '    uint32_t state = model->initial;\n'
+            '    uint32_t result = 0;\n'
+            '    return nx_crc_update(model, "123456789", 9, &state) != NX_SUCCESS ||\n'
+            '           nx_crc_finish(model, state, &result) != NX_SUCCESS ||\n'
+            '           result != UINT32_C(0xCBF43926);\n'
+            '}\n')
+        self.assert_configures(source, build, f"-DNEXUS_SOURCE={root}", *arguments)
+        run_ok(["cmake", "--build", build, "--parallel", "2"])
+        run_ok([build / ("crc_check.exe" if os.name == "nt" else "crc_check")])
+        deps = run_ok(["ninja", "-C", build, "-t", "deps"]).stdout
+        files = {(build / line.strip()).resolve() for line in deps.splitlines()
+                 if line.startswith(" ")}
+        self.assertEqual({path for path in files if path.is_relative_to(root)}, {
+            root / "core/include/nexus/core/status.h",
+            root / "components/algorithms/include/nexus/algorithms/crc.h",
+            root / "components/algorithms/src/crc.c",
+        })
+        commands = run_ok(["ninja", "-C", build, "-t", "commands", "crc_check"])
+        self.assertNotIn("-lm", commands.stdout.split())
+        return build
+
     def configure(self, source, build, *arguments):
         return run_process(["cmake", "-S", source, "-B", build,
                             "-G", "Ninja", *arguments])
@@ -213,6 +251,10 @@ class RuntimeCMakeTests(RuntimeConsumerAssertions, unittest.TestCase):
 
     def consumer(self, call=None):
         return prepare_consumer(self.directory, self.entry, call)
+
+    def test_checkout_crc_builds_without_python_or_assembly(self):
+        self.assert_crc_consumer(self.directory / "crc", ROOT,
+                                 "-DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE")
 
     def test_native_c_and_cpp_link_shared_production_targets_and_run(self):
         source, build = self.consumer()
@@ -493,6 +535,32 @@ class RuntimeInstalledSDKTests(RuntimeConsumerAssertions, unittest.TestCase):
         self.assert_public_graph(build, original_source=ROOT)
         bundle = Path((build / "runtime-config-dir.txt").read_text())
         self.assertTrue(bundle.is_relative_to(build))
+
+    def test_relocated_crc_rechecks_sdk_before_consumption(self):
+        source = self.consumer_directory / "crc"
+        manifest = self.sdk / ".nexus-source-sdk.json"
+        identity = manifest.read_bytes()
+        revision = json.loads(identity)["source_revision"]
+        build = self.assert_crc_consumer(
+            source, self.sdk, "-DNEXUS_ALLOW_SOURCE_SDK_FIXTURE=ON",
+            f"-DNEXUS_EXPECTED_SOURCE_REVISION={revision}")
+        target = self.sdk / "components/algorithms/src/crc.c"
+        original = target.read_bytes()
+        try:
+            target.write_bytes(original + b"\n/* changed */\n")
+            result = run_process(["cmake", "--build", build, "--parallel", "2"])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("file identity changed: components/algorithms/src/crc.c",
+                          " ".join((result.stdout + result.stderr).split()))
+        finally:
+            target.write_bytes(original)
+        try:
+            manifest.unlink()
+            result = self.configure(source, build)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("manifest", result.stdout + result.stderr)
+        finally:
+            manifest.write_bytes(identity)
 
     def test_discovery_is_idempotent_before_and_after_runtime_assembly(self):
         source, build = prepare_consumer(
