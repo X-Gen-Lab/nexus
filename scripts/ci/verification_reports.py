@@ -149,6 +149,14 @@ def check_native(directory, preset, report, *, require_schedule=True):
     beginning, end = report.get("runtime_ns", ())
     if type(beginning) is not int or type(end) is not int or not 0 < beginning <= end:
         raise ValueError("Invalid Native execution window")
+    if {p.name for p in (directory / "google").iterdir()} != {name + ".xml" for name in binaries}:
+        raise ValueError("Unexpected Native XML inventory")
+    expected = {f"discovery-{index}.attempts" for index in range(len(binaries))}
+    for folder in directory.glob("discovery-*.attempts"):
+        if folder.name not in expected and any(
+                "-" not in p.name or int(p.name.partition("-")[0]) >= beginning
+                for p in folder.iterdir() if (p / "receipt.json").exists()):
+            raise ValueError("Unplanned Native discovery attempt")
     build = directory.parent
     start = beginning
 

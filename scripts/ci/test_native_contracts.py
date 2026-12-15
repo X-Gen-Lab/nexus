@@ -345,6 +345,19 @@ class NativeExecutionTests(unittest.TestCase):
         claimed["build_schedule_sha256"] = "a" * 64
         with self.assertRaisesRegex(ValueError, "build schedule"):
             check_native(self.output, "native-debug", claimed)
+        start, _ = claimed["runtime_ns"]
+        extra = self.output / "google/additional.xml"
+        extra.write_text("<failed/>")
+        with self.subTest(path=extra), self.assertRaises(ValueError):
+            verify()
+        extra.unlink()
+        extra = self.output / f"discovery-2.attempts/{start}-extra/receipt.json"
+        extra.parent.mkdir(parents=True)
+        extra.write_text('{"outcome":"timed_out","exit_code":124}')
+        with self.subTest(path=extra), self.assertRaises(ValueError):
+            verify()
+        extra.unlink()
+        verify()
         for stage in ("ctest-plan", "discovery-0", "discovery-1", "ctest-execution"):
             view = self.output / (stage + ".command.json")
             raw = Path(json.loads(view.read_text())["attempt_receipt"])
