@@ -16,9 +16,10 @@ Device、startup 和 HAL／LL／SPL。公共产品接口使用 Nexus 类型。Ar
 | `arm/CMSIS_6` | 官方 Arm v6.4.0，gitlink `af1b110e46a1720349f6f125e386e126767699bd` | Apache-2.0，保留 LICENSE 与头部通知 |
 | `st/cmsis_device_{f1,f4,g4,h7,u5}` | 五个已登记 STM32 family 的官方 Device 库存，精确 gitlink | 保留上游通知；不建立五个 family 的生产支持 |
 | `st/stm32{f1,f4,g4,h7,u5}_hal` | 对应官方 HAL／LL 子模块，精确 gitlink | 保留上游通知 |
-| `st/cmsis_device_h5`、`st/stm32h5_hal` | H563 I3C 有界软件参考的锁定 Device／HAL 依赖 | 目录存在不建立完整 H5 SoC／Board 支持 |
+| `st/cmsis_device_h5`、`st/stm32h5_hal` | 已退役 H563 I3C 参考保留的 Device／HAL 库存 | 目录存在不建立完整 H5 SoC／Board 支持 |
 | `st/usb_device`、`st/usb_host` | 官方 Device v2.11.4／Host v3.5.3，匹配 STM32CubeF4 v1.28.3；组织 fork 与精确 gitlink | SLA0044 Rev5，保留原始 LICENSE；只供 ST 器件相关集成 |
 | `gigadevice/gd32f30x` | 官方 GD32F30x 3.0.3 选定头与 startup，逐文件 source lock | 原始 BSD-3-Clause、Apache-2.0 与 GigaDevice 通知，见该目录 README／LICENSES |
+| [`gigadevice/gd32f403`](gigadevice/gd32f403/README.md) | 官方 GD32F403 Firmware 子树，版本以归档锁为准 | BSD-3-Clause、Apache-2.0 与 GigaDevice 通知，见该目录 LICENSES |
 | `gigadevice/gd32f4xx` | 官方 GD32F4xx 3.3.3 Firmware 子树，逐文件 source lock | BSD-3-Clause、Apache-2.0 与两份原始 Arm Cortex-M 分发通知，见该目录 README／LICENSES |
 
 GigaDevice 导入与所选上游字节一致，Git attributes 保留原始行尾。其外层导入 README
@@ -32,9 +33,8 @@ python3 scripts/ci/verify_vendor_source.py --root vendors/gigadevice/gd32f4xx
 ## CPU Core 与 Device 分别选择
 
 保留的 STM32F103、F407、G474、H743、U575 与 GD32F303、F470 来源曾通过共享
-`arm/CMSIS_6` 的显式 Core 探针；这不建立七个 family 的当前生产支持。当前生产
-维护 [STM32F4 系列支持包](../soc/stm32/stm32f4/README.md)，精确器件与模式以
-[支持范围](../docs/reference/platforms/support.md)为准；其他来源作为库存保留。具体 Device、IRQ、
+`arm/CMSIS_6` 的显式 Core 探针。当前生产维护的精确料号、板卡与模式以
+[支持范围](../docs/reference/platforms/support.md)为准。保留的库存不自动进入装配。具体 Device、IRQ、
 startup 和 HAL／LL 仍来自各自锁定来源；Core 迁移不自动启用芯片、外设或安全域。
 精确版本、上游 pack 字段和许可证身份见 [VERSIONS.md](VERSIONS.md)。
 

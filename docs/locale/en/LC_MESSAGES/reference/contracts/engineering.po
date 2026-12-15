@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 135e58f866dc7a863b9329331615a63b45f8aea2afa326b29b9108c109b6762f\n"
+"X-Nexus-Source-SHA256: 9d9d87c10be48b1ecc70ba19358924df16cb899a93e0366bb81f74a461325f97\n"
 
 #: ../../../../../../docs/reference/contracts/engineering.md:9
 msgid "平台工程手册"
@@ -64,14 +64,14 @@ msgstr ""
 
 msgid ""
 "重要变更在同一 PR "
-"比较基线和候选。记录自有代码、公共接口、直接依赖、配置选择、运行状态和验证义务的增减。通过一次局部修改说明需要理解哪些模块、谁承担升级与退役成本、何处节省后续工作。未选组件不得增加产品依赖。"
+"标明基线和候选的提交、工具、配置与计量单位。对照自有实现与测试规模、公共接口、直接依赖、配置选择、运行状态和验证义务。说明谁承担升级与退役成本。未选组件不得增加产品依赖。"
 msgstr ""
-"For substantial changes, compare the baseline and candidate in the same PR. "
-"Record additions and removals in first-party code, public interfaces, direct"
-" dependencies, configuration choices, runtime state and verification "
-"obligations. Use a local change to show which modules need to be understood,"
-" who bears upgrade and retirement costs and where future work is saved. "
-"Unselected components must add no product dependencies."
+"For substantial changes, identify the base and candidate commits, tools, "
+"configuration and units in the same PR. Compare the size of owned "
+"implementation and tests, public interfaces, direct dependencies, "
+"configuration choices, runtime state and verification obligations. Identify "
+"who owns upgrades and retirement. Unselected components must add no product "
+"dependencies."
 
 #: docs/reference/contracts/engineering.md:25
 msgid ""
@@ -112,16 +112,96 @@ msgstr ""
 "Identify commitments to scale back."
 
 msgid ""
-"禁止循环或逆向的层级依赖、重复硬件所有者、相互冲突的权威事实、无合同的稳定能力、无证据的支持声明和缺失的必要验证。超出同类变更基线的规模、分支复杂度、依赖数或文件数触发范围审查。记录保留或精简的依据，不按行数拒绝变更。持续观察同类装配的构建时间、等待时间和变更传播范围。"
+"禁止循环或逆向的层级依赖、重复硬件所有者、相互冲突的权威事实、无合同的稳定能力、无证据的支持声明和缺失的必要验证。与同类变更基线比较有效代码行、分支、嵌套、依赖和触达文件。异常增长触发范围审查，不能只按行数拒绝变更或拆散状态机。"
 msgstr ""
-"Reject dependency cycles, reversed layer dependencies, duplicate hardware "
-"owners, conflicting authoritative facts, stable capabilities without "
-"contracts, unsupported claims and missing required verification. Review "
-"scope when size, branching complexity, dependency count or file count "
-"exceeds the baseline for comparable changes. Record the rationale for "
-"retention or simplification. Line counts alone do not justify rejection. "
-"Track build time, waiting time and change propagation for comparable "
-"assemblies."
+"Reject cyclic or reversed layer dependencies, duplicate hardware owners, "
+"conflicting sources of truth, stable capabilities without contracts, "
+"unsupported claims and missing required verification. Compare logical lines "
+"of code, branching, nesting, dependencies and files touched with similar "
+"changes. Unusual growth triggers scope review. Never reject changes or split"
+" state machines solely on line count."
+
+msgid "变更风险与验收"
+msgstr "Change risk and acceptance"
+
+msgid "按最高适用风险选择审查范围。风险等级与能力的维护层级相互独立。"
+msgstr ""
+"Use the highest applicable risk level to choose the review scope. Risk "
+"levels are independent of capability maintenance tiers."
+
+msgid "风险"
+msgstr "Risk"
+
+msgid "触发条件"
+msgstr "Trigger"
+
+msgid "验收要求"
+msgstr "Acceptance criteria"
+
+msgid "R0"
+msgstr "R0"
+
+msgid "说明或格式，合同不变"
+msgstr "Explanatory or formatting changes with no contract change"
+
+msgid "检查内容、链接、翻译和格式。"
+msgstr "Check content, links, translations and formatting."
+
+msgid "R1"
+msgstr "R1"
+
+msgid "既有合同内的私有修复或重构"
+msgstr "Private fixes or refactoring under an existing contract"
+
+msgid "修复保留真实失败和通过记录，纯重构证明行为等价。"
+msgstr ""
+"Keep actual failing and passing results for fixes. Demonstrate equivalent "
+"behavior for pure refactoring."
+
+msgid "R2"
+msgstr "R2"
+
+msgid "公共接口、配置或可选能力变更"
+msgstr "Changes to public interfaces, configuration or optional capabilities"
+
+msgid "先确认合同和消费者，独立核对失败路径、资源和适用的 SDK 消费。"
+msgstr ""
+"Confirm the contract and consumers first. Independently review failure "
+"paths, resources and applicable SDK consumption."
+
+msgid "R3"
+msgstr "R3"
+
+msgid "核心语义、资源归属、并发、时钟、IRQ／DMA、生命周期、持久化、恢复或跨层构建"
+msgstr ""
+"Core semantics, resource ownership, concurrency, clocks, IRQ/DMA, lifecycle,"
+" persistence, recovery or cross-layer builds"
+
+msgid "实施前约定不变量和验收用例，独立复核故障、迟事件及受影响矩阵。"
+msgstr ""
+"Agree on invariants and acceptance cases before implementation. "
+"Independently verify failures, late events and the affected matrix."
+
+msgid "R4"
+msgstr "R4"
+
+msgid "新子系统、第三方依赖、治理机制、门禁或支持承诺变更"
+msgstr ""
+"New subsystems or changes to third-party dependencies, governance "
+"mechanisms, gates or support commitments"
+
+msgid "单独取得维护者批准，独立审查来源、迁移、退出和门禁反例。"
+msgstr ""
+"Obtain separate maintainer approval. Independently review provenance, "
+"migration, retirement and gate counterexamples."
+
+msgid ""
+"预算例外在原 PR 写明范围、理由、独立合同、验证、批准者与复审条件。实现者不能自行批准放宽门禁、改变支持承诺或发行。例外不能豁免正确性和必要验证。"
+msgstr ""
+"Record the scope, rationale, independent contract, verification, approver "
+"and review conditions of any budget exception in the original PR. "
+"Implementers cannot approve their own gate relaxations, support changes or "
+"releases. Exceptions cannot waive correctness or required verification."
 
 msgid ""
 "独立审查时先查可删除的入口、重复状态和无效转发，再核对故障路径、借用与资源约束。风险决定复验范围。需求满足、适用门禁通过且剩余复杂度有依据时停止。未通过项保留原始证据，不能用评分抵消。"

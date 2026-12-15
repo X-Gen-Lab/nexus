@@ -8,7 +8,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: a723ad815bf8b1b9e87060e5011822e5479e2390e180a5a8c2050b8e03565aeb\n"
+"X-Nexus-Source-SHA256: ae7a8919e9e6cea39d2fe420baa8ab500f1f72c86a8b4fd31d61c32bb04b8268\n"
 
 #: ../../../../docs/development/workflow.md:9
 msgid "Develop with TDD and normal commit gates"
@@ -340,6 +340,19 @@ msgstr ""
 #: ../../../../docs/development/workflow.md:136
 msgid "Keep feedback fast and evidence complete"
 msgstr "快速反馈与完整证据"
+
+msgid ""
+"For substantial changes, apply the [risk and acceptance "
+"rules](../reference/contracts/engineering.md). Before editing, agree on a "
+"representative task and its success criteria. Have someone outside the "
+"implementation start at the README and repeat an equivalent task on each "
+"revision. Record the outcome, hints, files touched, active time and tool "
+"wait separately. Label AI-assisted trials and leave human acceptance pending"
+" until an independent person has performed the task."
+msgstr ""
+"重要变更按[风险与验收规则](../reference/contracts/engineering.md)执行。动手前约定代表性任务及成功判据。请未参与实现的人从"
+" README 开始，在两个版本上分别执行难度相当的任务。分开记录结果、提示、触达文件、动手时间和工具等待时间。标明 AI "
+"辅助演练。独立人员完成任务前，人工验收保持待定。"
 
 #: ../../../../docs/development/workflow.md:138
 msgid ""

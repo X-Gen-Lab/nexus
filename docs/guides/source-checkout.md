@@ -49,8 +49,10 @@ git status --short
 
 ## 准备工具
 
-消费工程需要 Python 3.11+、CMake 3.31+、Ninja 和对应 C 编译器。ARM 使用平台锁定
-的工具链，见 `dependencies/toolchains.lock.json` 与现有安装器帮助。平台贡献者
+装配工程需要 Python 3.11+、CMake 3.31+、Ninja 和对应 C 编译器。固件清单需要
+`ninja -t list` 列出 `compdb-targets`。若缺少该工具，按 `dependencies/environment-tools.txt`
+准备锁定版本，在新构建目录配置，并核对 CMake 选中的 Ninja 与命令行一致。
+ARM 工具链见 `dependencies/toolchains.lock.json` 与现有安装器帮助。平台贡献者
 另按[开发流程](../development/workflow.md)安装格式与提交工具。
 
 使用安装 Source SDK 时保留整个 prefix，直接按[消费指南](use-source-sdk.md)验证

@@ -12,7 +12,6 @@ Nexus follows strict coding standards for quality and safety.
 
 ## C Standard
 
-- C11 for source code
 - C11 for production code and maintained C contract fixtures
 - C++17 for host GoogleTest/GoogleMock and external ABI consumer checks; neither
   the test framework nor its C++ runtime enters firmware
@@ -241,6 +240,12 @@ The following practices are NOT allowed:
 - Duplicating `\param` and `\return` in source files (only in headers)
 
 ## Ownership and evidence
+
+Keep a wrapper when it enforces a distinct contract such as validation,
+hardware isolation or ABI compatibility. Give mutually exclusive phases one
+state and keep independent obligations separate. Preserve the first failure
+through cleanup and retry. For cached derived data, identify the source,
+writer, invalidation rule and measured benefit.
 
 Public declarations specify context, deadlines, retained storage and failure
 state. Describe why a volatile read, ordering barrier or drain is necessary.
