@@ -7,7 +7,7 @@ import subprocess
 from scripts.ci import verification_reports as validate
 from scripts.ci.qualification.receipts import check_chunk, require
 from tools.dev.process import development_environment
-from tools.evidence.common import digest, file_identity, load_json
+from tools.evidence.common import digest, file_identity, load_json, verify_file_identity
 from tools.evidence.identity import canonical_digest
 
 
@@ -70,11 +70,14 @@ def check_crc(root, record):
     """Require the current CRC translation unit, even when the linker discards it."""
     graph = record["graph"]
     path = str(root / CRC_SOURCE)
-    units = [u["target"] for u in graph["compilations"] if u["source"] == path]
+    units = [u for u in graph["compilations"] if u["source"] == path]
     compiler = record["profile"]["languages"]["C"]["compiler"]
-    require(units == [CRC_TARGET] and graph["files"][path] == digest(path) and
+    require(len(units) == 1 and units[0]["target"] == CRC_TARGET and graph["files"][path] == digest(path) and
             compiler["sha256"] == crc_compiler(root),
             "CRC implementation missing or stale in selected ARM firmware")
+    folder = root / "build/affected-arm" / Path(CRC_ASSEMBLY).with_suffix("")
+    obj = verify_file_identity(units[0]["object"])
+    require(obj.resolve().is_relative_to(folder.resolve()), "CRC object outside the selected build")
 
 
 def check_links(root, source, report, *, selected=None):

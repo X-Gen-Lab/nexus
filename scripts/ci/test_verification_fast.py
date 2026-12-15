@@ -12,7 +12,7 @@ from unittest.mock import patch
 from scripts.ci import impact_graph, test_verification_impact, verification as gate
 from scripts.ci import verification_commands, verification_inventory as catalog
 from scripts.ci.qualification import evidence
-from tools.evidence.common import atomic_json, digest, load_json
+from tools.evidence.common import atomic_json, digest, file_identity, load_json
 from tools.evidence.identity import canonical_digest
 from tools.testing.build_impact import frozen_assemblies
 
@@ -213,15 +213,28 @@ class FastTests(TestCase):
 
     def test_short_arm_report_must_link_the_current_crc_object(self):
         source = str(self.root / self.crc)
-        current = dict(compilations=[dict(source=source, target="nexus_algorithms_crc")],
+        folder = self.root / "build/affected-arm" / Path(self.selected).with_suffix("")
+        folder.mkdir(parents=True)
+        obj = folder / "crc.c.obj"
+        obj.write_bytes(b"CRC-1")
+        unit = dict(source=source, target="nexus_algorithms_crc", object=file_identity(obj))
+        current = dict(compilations=[unit],
                        files={source: digest(self.root / self.crc)})
-        compiler = {"sha256": digest(self.root / "compiler")}
+        compiler = file_identity(self.root / "compiler")
         profile = {"languages": {"C": {"compiler": compiler}}}
         evidence.check_crc(self.root, {"graph": current, "profile": profile})
         for changes in (dict(files={source: "d" * 64}), dict(compilations=[]),
-                        dict(compilations=[dict(source=source, target="unrelated")])):
-            with self.assertRaises(ValueError):
+                        dict(compilations=[dict(unit, target="unrelated")]),
+                        dict(compilations=[dict(unit, object=file_identity(self.root / "other.c"))])):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
                 evidence.check_crc(self.root, {"graph": {**current, **changes}, "profile": profile})
+        obj.write_bytes(b"CRC-2")
+        with self.subTest(changed="same size"), self.assertRaises(ValueError):
+            evidence.check_crc(self.root, {"graph": current, "profile": profile})
+        obj.unlink()
+        with self.subTest(changed="absent"), self.assertRaises(ValueError):
+            evidence.check_crc(self.root, {"graph": current, "profile": profile})
+        obj.write_bytes(b"CRC-1")
         compiler["sha256"] = "d" * 64
         with self.assertRaises(ValueError):
             evidence.check_crc(self.root, {"graph": current, "profile": profile})
