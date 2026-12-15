@@ -6,7 +6,7 @@ import re
 import shutil
 import sys
 
-from scripts.ci.qualification.evidence import TOOL_DOMAINS
+from scripts.ci.qualification.receipts import TOOL_DOMAINS, hosted_reports
 from scripts.ci.verification_impact import git
 from scripts.ci.verification_reports import ARM_SCOPES
 from tools.configure.metadata import load_policy
@@ -36,8 +36,6 @@ def _sdk(root, jobs):
 
 
 def _hosted(root, reports, jobs):
-    from scripts.ci.qualification.receipts import hosted_reports
-
     if (not reports or len(reports) != len(set(reports))
             or not set(reports) <= set(hosted_reports(root))):
         raise ValueError("expected distinct hosted profiles from this checkout")

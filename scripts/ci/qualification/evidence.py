@@ -5,17 +5,13 @@ import shutil
 import subprocess
 
 from scripts.ci import verification_reports as validate
-from scripts.ci.qualification.receipts import check_chunk, require
+from scripts.ci.qualification.receipts import TOOL_DOMAINS, check_chunk, require
 from tools.dev.process import development_environment
 from tools.evidence.common import digest, file_identity, load_json, verify_file_identity
 from tools.evidence.identity import canonical_digest
 
 
 PROFILES = ("developer", "fast", "pr", "integration", "release", "hardware")
-TOOL_DOMAINS = {
-    "tools": ("ci", "configure", "testing"),
-    "integration": ("integration", "freertos"),
-}
 POLICY = {
     "version": 1,
     "selection": "shadow",

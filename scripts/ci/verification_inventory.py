@@ -5,6 +5,7 @@ import re
 
 from scripts.ci import native_contracts, robot_consumer
 from scripts.ci.qualification import evidence as qualification
+from scripts.ci.qualification.receipts import TOOL_DOMAINS
 from tools.evidence.common import load_json, regular_file, sha256_value
 from tools.evidence.identity import canonical_digest
 from tools.maintenance import consumer_profiles as sdk
@@ -13,7 +14,7 @@ from tools.testing import build_impact, run_tool_tests as tools
 
 def _python(worker, detailed):
     instances, deferred = [], []
-    suites = {**qualification.TOOL_DOMAINS, "docs": ("documentation",),
+    suites = {**TOOL_DOMAINS, "docs": ("documentation",),
               "esp-hosted": ("esp-idf",)}[worker]
     for suite in suites:
         modules = tools.discover_modules(suite)
@@ -111,7 +112,7 @@ def _worker(root, row, detailed):
         if not re.fullmatch(r"(?:provider|feature|arm)-[1-9][0-9]*", name):
             raise ValueError("wrong assembly worker " + name)
         return list(_assemblies(row["cases"])), []
-    if name in qualification.TOOL_DOMAINS or name in ("docs", "esp-hosted"):
+    if name in TOOL_DOMAINS or name in ("docs", "esp-hosted"):
         if root.resolve() != tools.ROOT:
             raise ValueError("unittest checkout differs from inventory")
         instances, deferred = _python(name, detailed)

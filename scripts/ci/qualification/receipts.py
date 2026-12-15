@@ -7,6 +7,13 @@ from tools.evidence.common import sha256_value
 from tools.evidence.identity import canonical_digest as digest
 
 
+# Offline commands and hosted receipts must agree on the complete partition.
+TOOL_DOMAINS = {
+    "tools": ("ci", "configure", "testing"),
+    "integration": ("integration", "freertos"),
+}
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)

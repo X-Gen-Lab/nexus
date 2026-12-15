@@ -11,6 +11,7 @@ import time
 
 from scripts.ci import verification_commands
 from scripts.ci.qualification import evidence as qualification
+from scripts.ci.qualification.receipts import TOOL_DOMAINS
 from tools.dev import process
 from tools.evidence.common import atomic_json, digest, identifier, load_json
 from tools.evidence.identity import canonical_digest
@@ -52,7 +53,7 @@ def _environment(root, name, jobs, source):
     if name != "arm-empty" and name.startswith(("provider-", "arm-", "feature-")):
         env.update(GITHUB_SHA=source["checkout"], GITHUB_RUN_ID=source["run_id"],
                    GITHUB_RUN_ATTEMPT=source["attempt"])
-    if name in qualification.TOOL_DOMAINS:
+    if name in TOOL_DOMAINS:
         env["NEXUS_TOOL_NATIVE_DATABASE"] = str(root / "build/native-debug/compile_commands.json")
     if name == "esp-hosted":
         for key in ("CC", "CXX", "LD_LIBRARY_PATH"):

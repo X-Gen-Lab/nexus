@@ -15,7 +15,7 @@ if __package__ in (None, ""):
 from scripts.ci import assembly_chunks, verification_reports as validate
 from scripts.ci.qualification import evidence as qualification
 from scripts.ci.qualification.evidence import read_reports
-from scripts.ci.qualification.receipts import aggregate, hosted_reports, require, result
+from scripts.ci.qualification.receipts import TOOL_DOMAINS, aggregate, hosted_reports, require, result
 from scripts.ci.check_required_jobs import required_jobs
 from tools.evidence.common import atomic_json, digest as file_digest, load_json, sha256_value
 from tools.evidence.identity import canonical_digest as digest
@@ -41,7 +41,7 @@ def obligations(root, *, profile="pr"):
 
     add("style", "code-quality", ["quality/style-gate.json"])
     add("docs", "docs", ["documentation/documentation-build.json", "quality/docs-tests.json"])
-    for worker, suites in qualification.TOOL_DOMAINS.items():
+    for worker, suites in TOOL_DOMAINS.items():
         add(worker, "tool-contracts", [f"quality/tools-{suite}.json" for suite in suites])
     add("sdk", "tool-contracts", ["quality/sdk-consumers/verification.json",
                                   "quality/robot/evidence/verification.json"])
