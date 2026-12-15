@@ -4,13 +4,13 @@ from dataclasses import dataclass, field
 import re
 from types import MappingProxyType
 
+from tools.configure import validation as _validation
 from tools.configure.generation.calls import Address, DirectCall, InitializeSequence, Symbol
-from tools.configure.validation import (
-    ConfigurationError as ConfigurationError,
-    UINT32_MAX as UINT32_MAX,
-    fail,
-    integer,
-)
+
+ConfigurationError = _validation.ConfigurationError
+UINT32_MAX = _validation.UINT32_MAX
+fail = _validation.fail
+integer = _validation.integer
 
 
 def context_provider(selection):

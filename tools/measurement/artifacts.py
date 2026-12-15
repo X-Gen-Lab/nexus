@@ -48,7 +48,9 @@ def target_graph(build, name):
         dependencies = [item["id"] for item in data.get("dependencies", [])]
         targets[target] = {
             "type": data["type"],
-            "dependencies": [records[dep]["name"] for dep in dependencies],
+            # CMake enumerates dependency edges in no guaranteed order.
+            # Preserve multiplicity. Ninja records the actual link order.
+            "dependencies": sorted(records[dep]["name"] for dep in dependencies),
             "artifacts": [item["path"] for item in data.get("artifacts", [])],
         }
         pending.extend(dependencies)

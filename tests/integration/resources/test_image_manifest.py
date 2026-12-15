@@ -420,6 +420,27 @@ class ImageContractTests(unittest.TestCase):
 
         self.check_external_ram_change(update)
 
+    def test_cmake_dependency_order_preserves_the_link_but_extra_edges_do_not(self):
+        self.project()
+        self.compile("alpha")
+        image = self.build / "alpha/bin/alpha.manifest.json"
+        original = self.manifest("alpha")
+        replies = self.build / ".cmake/api/v1/reply"
+        target, = replies.glob("target-alpha-*.json")
+        data = json.loads(target.read_bytes())
+        dependencies = data["dependencies"]
+        self.assertGreater(len({item["id"] for item in dependencies}), 1)
+
+        # Replay a different enumeration of the same CMake edges. Neither
+        # Ninja's ordered link command nor the consumer's inputs have changed.
+        dependencies.reverse()
+        target.write_text(json.dumps(data))
+        self.assertEqual(artifacts.verify_manifest(image), original)
+        dependencies.append(dependencies[0])
+        target.write_text(json.dumps(data))
+        with self.assertRaises(EvidenceError):
+            artifacts.verify_manifest(image)
+
     def test_verifier_rejects_stale_inputs_and_a_different_sibling_elf(self):
         self.project()
         self.compile("alpha")

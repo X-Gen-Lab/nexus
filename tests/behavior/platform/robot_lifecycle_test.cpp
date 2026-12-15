@@ -24,6 +24,8 @@ unsigned release_calls;
 /** \brief Restore the real generated assembly after every injection. */
 class RobotLifecycle : public testing::Test {
   protected:
+    nx_uart_ops_t unavailable_ops{};
+    nx_uart_port_t unavailable{};
     robot_node_t node{};
 
     void SetUp() override {
@@ -101,9 +103,9 @@ TEST_F(RobotLifecycle, FailedDispatchCannotReleaseThePendingReply) {
     const auto* console = node.console;
     ASSERT_EQ(nx_native_uart_model_receive(console, 1U, 0U), NX_SUCCESS);
     ASSERT_EQ(robot_receive(&node), NX_SUCCESS);
-    auto missing = *console->ops;
-    missing.service = nullptr;
-    const nx_uart_port_t unavailable{&missing, console->context};
+    unavailable_ops = *console->ops;
+    unavailable_ops.service = nullptr;
+    unavailable = {&unavailable_ops, console->context};
     node.console = &unavailable;
     EXPECT_EQ(robot_service(&node), NX_ERROR_UNSUPPORTED);
     EXPECT_TRUE(node.fault);
