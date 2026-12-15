@@ -48,10 +48,32 @@ class LedgerIntegration(unittest.TestCase):
                 for leaf in names:
                     self.assertNotIn(leaf, leaves)
                     leaves.add(leaf)
+        self.assertNotIn("cppcheck", leaves)
+        self.assertIn("tidy", leaves)
         self.assertEqual(leaves, {r["id"] for r in verification.obligations(ROOT)})
         steps = jobs["status-check"]["steps"]
         self.assertTrue(any("verification.py gate" in step.get("run", "") for step in steps))
         self.assertTrue(any("actions/download-artifact@" in step.get("uses", "") for step in steps))
+
+    def test_hosted_events_and_full_software_qualification_have_distinct_analysis(self):
+        scope = dict(code=True, docs=True, tooling=True, workflows=True)
+        impact = dict(mode="full", changes=[])
+        for event in ("pull_request", "push", "merge_group", "schedule", "workflow_dispatch"):
+            plan = verification.plan(dict(event=event), scope, impact)
+            hosted = {row["id"] for row in plan["obligations"]}
+            self.assertIn("tidy", hosted)
+            self.assertNotIn("cppcheck", hosted, event)
+        for profile in ("developer", "integration", "fast", "release"):
+            plan = verification.plan(dict(event="push"), scope, impact, profile=profile)
+            rows = {row["id"]: row for row in plan["obligations"]}
+            if profile == "release":
+                self.assertEqual(set(rows), hosted | {"cppcheck", "arm-empty"})
+                self.assertIn("native-debug", rows["cppcheck"]["prerequisites"])
+                self.assertEqual(rows["cppcheck"]["reports"], ["quality/cppcheck.schedule.json"])
+            else:
+                self.assertNotIn("cppcheck", rows, profile)
+                if profile != "developer":
+                    self.assertEqual(set(rows), hosted | {"arm-empty"})
 
     def test_local_cli_recomputes_plan_and_rejects_incomplete_receipts(self):
         with tempfile.TemporaryDirectory() as temporary:

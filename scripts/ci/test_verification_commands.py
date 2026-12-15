@@ -14,7 +14,7 @@ class WorkerCommands(unittest.TestCase):
     def setUpClass(cls):
         cls.work = verification.ROOT / "build/a run with spaces"
         cls.rows = {row["id"]: row for row in
-                    verification.obligations(verification.ROOT)}
+                    verification.obligations(verification.ROOT, profile="release")}
 
     def commands(self, worker, jobs=4, **changes):
         from scripts.ci.verification_commands import commands

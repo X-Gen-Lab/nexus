@@ -71,13 +71,13 @@ class FastTests(TestCase):
         rows = [dict(id=name, runner="test", job="build-test", reports=["a"], claims=["O02"],
                      prerequisites=["changes"]) for name in (
                          "style", "sdk", "esp-hosted", "tools", "native-debug", "native-release",
-                         "native-asan", "native-tsan", "tidy", "cppcheck", "arm-1", "provider-1")]
+                         "native-asan", "native-tsan", "tidy", "arm-1", "provider-1")]
         rows[-1].update(cases=[dict(name="fixture", preset="", directory="build/fixture",
                                     commands=[["provider", "--fixture", self.other]])])
         rows[-2].update(cases=[dict(name="side", preset="native", directory="build/side",
                                     required=["bin/host"])])
         for p in (patch.object(gate, "ROOT", self.root),
-                  patch.object(gate, "obligations", side_effect=lambda root: deepcopy(rows)),
+                  patch.object(gate, "obligations", side_effect=lambda root, *, profile: deepcopy(rows)),
                   patch("shutil.which", return_value=str(self.root / "compiler"))):
             p.start()
             self.addCleanup(p.stop)
@@ -100,13 +100,13 @@ class FastTests(TestCase):
         plan = self.plan()
         rows = {r["id"]: r for r in plan["obligations"]}
         self.assertEqual(set(rows), {"style", "tools", "sdk", "native-debug", "native-release",
-                                     "native-asan", "native-tsan", "tidy", "cppcheck", "esp-hosted",
+                                     "native-asan", "native-tsan", "tidy", "esp-hosted",
                                      "arm-1", "arm-empty"})
         self.assertEqual(set(plan["not_applicable"]), {"provider-1"})
         self.assertEqual(set(plan["impact"]["excluded"]), {"arm:" + self.other, self.provider})
         self.assertEqual(plan["impact"]["graph"], canonical_digest(self.graph))
         self.assertEqual(plan["impact"]["fallbacks"], [])
-        self.assertIn("native-debug", rows["cppcheck"]["prerequisites"])
+        self.assertIn("native-debug", rows["tidy"]["prerequisites"])
         arm = rows["arm-empty"]
         self.assertEqual(arm["assemblies"], [self.selected])
         self.assertEqual(catalog.inventory(self.root, [arm])["arm-empty"]["instances"],

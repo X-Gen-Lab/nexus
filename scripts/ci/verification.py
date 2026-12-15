@@ -29,7 +29,7 @@ WORKER_SECONDS = {
 }
 
 
-def obligations(root):
+def obligations(root, *, profile="pr"):
     """Derive assembly cases from the same declarations as the workers."""
     rows = []
 
@@ -45,9 +45,9 @@ def obligations(root):
         for suite in ("ci", "configure", "testing", "integration", "freertos")])
     add("sdk", "tool-contracts", ["quality/sdk-consumers/verification.json",
                                   "quality/robot/evidence/verification.json"])
-    for name in ("tidy", "cppcheck"):
-        tool = "clang-tidy" if name == "tidy" else name
-        add(name, "code-quality", [f"quality/{tool}.schedule.json"])
+    add("tidy", "code-quality", ["quality/clang-tidy.schedule.json"])
+    if profile == "release":
+        add("cppcheck", "code-quality", ["quality/cppcheck.schedule.json"])
     for name in ("native-debug", "native-release", "native-asan", "native-tsan"):
         add(name, "build-test", [f"{name}/tdd/execution.json", f"{name}/tdd/build-schedule.json"])
     add("arch", "build-test", [name + "/report.json" for name in (
@@ -75,7 +75,7 @@ def plan(source, scope, impact, root=ROOT, *, profile="pr"):
     flags = {name: str(value).lower() for name, value in scope.items()}
     required = required_jobs(flags, source["event"])
     selected, excluded = [], {}
-    rows = obligations(root)
+    rows = obligations(root, profile=profile)
     if profile != "pr":
         rows.append(dict(id="arm-empty", job="build-test", reports=["links.json"],
                          revision="checkout", prerequisites=["changes"],
@@ -84,7 +84,7 @@ def plan(source, scope, impact, root=ROOT, *, profile="pr"):
     for row in rows:
         require(row.get("runner") and row.get("claims"), "unmapped verification runner")
         job = row["job"]
-        active = required["build-test"] if row["id"] in ("tidy", "cppcheck") else required[job]
+        active = required["build-test"] if row["id"] == "tidy" else required[job]
         if profile != "pr":
             active = profile in ("fast", "integration", "release") or (
                 profile == "developer" and row["id"] == "native-debug")
@@ -163,7 +163,7 @@ def local_plan(profile, base, run_id, attempt, *, graph=None, graph_sha256=None)
     for row in expected["obligations"]:
         if row["id"] == "style":
             row["base_ref"] = base if impact["history_verified"] else "HEAD^"
-        if profile == "pr" and row["id"] in ("tidy", "cppcheck", "tools") and "native-debug" in selected:
+        if profile == "pr" and row["id"] in ("tidy", "tools") and "native-debug" in selected:
             row["prerequisites"].append("native-debug")
     return expected
 

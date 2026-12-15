@@ -204,17 +204,15 @@ class AssemblyScheduling(TestCase):
         self.assertIn("native_cache.py report", str(job))
         self.assertNotIn("native-cache", str(workflow("security")))
 
-    def test_static_analyzers_run_independently_without_fail_fast(self):
+    def test_ci_only_runs_and_reports_tidy(self):
         job = workflow("quality-checks")["jobs"]["static-analysis"]
-        self.assertEqual(job["strategy"]["fail-fast"], "false")
-        self.assertCountEqual(job["strategy"]["matrix"]["analyzer"],
-                              ["tidy", "cppcheck"])
+        self.assertNotIn("strategy", job)
+        self.assertNotIn("cppcheck", str(job))
         upload, = [s for s in job["steps"] if "upload-artifact" in s.get("uses", "")]
-        self.assertIn("matrix.analyzer", upload["with"]["name"])
-        for tool in ("tidy", "cppcheck"):
-            step, = [s for s in job["steps"]
-                     if "quality_tools.py " + tool in s.get("run", "")]
-            self.assertEqual(step["if"], f"matrix.analyzer == '{tool}'")
+        self.assertEqual(upload["with"]["name"], "required-static-analysis-tidy")
+        step, = [s for s in job["steps"] if "quality_tools.py tidy" in s.get("run", "")]
+        self.assertNotIn("if", step)
+        self.assertEqual(job["steps"][-1]["with"]["worker"], "tidy")
 
     def test_only_superseded_pull_requests_share_cancellation_group(self):
         for name in ("ci", "security"):

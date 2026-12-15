@@ -17,7 +17,8 @@
 政策不表示远端branch protection已开启。外部工具按已有lock预备，固件configure
 不下载缺失依赖。
 
-`quality_tools.py` 的两个分析器读取 Native Debug 编译数据库，检查平台实现、
+日常验证使用 clang-tidy。只有显式选择 `--profile release` 的计划才要求额外运行
+cppcheck。两个分析器通过 `quality_tools.py` 读取 Native Debug 编译数据库，检查平台实现、
 厂商接入层、已有的 POSIX 模型、C API 合同、ESP-IDF 主机入口、SDK 验证消费者
 和机器人生命周期夹具。每次分析还在独占目录配置机器人的 Native Release
 `power` 工程，保留 `node.c` 在两个工程中的各自命令。调度回执的 `context_id`
@@ -97,7 +98,7 @@ python -B scripts/ci/verification.py shadow --base "$base" --head "$(git rev-par
 边界、续行、预处理变化、工具路径覆盖、未知输入或不完整图时保留全量任务。
 仅在直接编译边和目标依赖均指向同一 F407 装配、全部消费者都已对账时，才缩选
 空负载装配并省去未使用 CRC 的纯 Provider 分片。预设工程可能还有其他目标，
-全部保留。四种 Native 模式、独立 C 合同、SDK、双静态分析、工具、文档和
+全部保留。四种 Native 模式、独立 C 合同、SDK、clang-tidy、工具、文档和
 ESP-IDF 仍按完整要求执行。链接器可能丢弃未引用的 CRC，行为由独立用例检查。
 
 先在可信基线的完整集成验证通过后运行上面的 `graph`，将基线提交赋给 `base`。

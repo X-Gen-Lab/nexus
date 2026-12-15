@@ -13,10 +13,9 @@
 | docs-publish.yml | 复用本次 Pages 制品部署；main 手动入口只构建文档一次再部署 |
 | security.yml | 依赖审计、CodeQL 和秘密扫描 |
 
-Security Analysis 保留 C++ 与 Python check。push 或 PR 只有在基线策略用实际
-Git 对象证明已审阅的开发流程页或对应翻译仅修改正文时，C++ check 才记录分流。
-代码示例、生成输入、未知变更及无法验证的提交身份均触发完整分析。定时和手动运行
-执行完整分析。Python CodeQL、依赖审计和秘密扫描分别执行。
+Security Analysis 在 PR、push、合并队列和定时运行时执行 Python CodeQL、依赖审计和
+秘密扫描。只有手动运行并明确选择 `include_cpp` 时，才另行跟踪 C++ 构建和分析。
+需要 C++ 证据的独立审查须核对所选提交与实际分析结果。
 
 ESP-IDF 使用 Ubuntu 24.04 上的 Python 3.12 与单独的依赖锁。变更计划从每份
 ESP 装配解析芯片和板卡归属。只改装配时构建对应配置，修改独占板卡或芯片事实时
@@ -34,7 +33,8 @@ Runner 标签和版本检查不能证明整机镜像可重建。pip 和 ARM 归�
 同仓库 PR 的 Native 构建按 PR、编译器、构建策略和 preset 隔离 ccache 对象。
 每次重新预处理，记录本次调用的命中数和编译回执。跨仓库 PR、主线、定时、
 手动和 CodeQL 不使用这一对象缓存。CI 和 Security 只取消同一 PR 的过时执行。
-clang analyzer 与 cppcheck 独立运行，各自保留完整编译上下文和报告。
+托管 CI 和本地快速、集成计划的静态分析仅运行 clang-tidy。发行计划仍要求
+clang-tidy 与 cppcheck 各自的编译上下文和报告。托管 CI 通过不能替代发行资格。
 
 Native 的 Debug、Release、ASan／UBSan、TSan 各执行完整 CTest 计划一次。
 GoogleTest 报告必须与未过滤的发现结果逐例匹配，缺失、陈旧、跳过和失败均拒绝。

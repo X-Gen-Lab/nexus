@@ -21,7 +21,7 @@ class InventoryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.root = verification.ROOT
-        cls.rows = verification.obligations(cls.root) + [{"id": "arm-empty"}]
+        cls.rows = verification.obligations(cls.root, profile="release") + [{"id": "arm-empty"}]
         cls.workers = {row["id"]: row for row in cls.rows}
 
     def test_full_declarations_keep_consumers_and_workloads_separate(self):

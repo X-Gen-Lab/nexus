@@ -27,7 +27,7 @@ class VerificationTests(unittest.TestCase):
     def test_aggregate_covers_concrete_workers_and_source_roles(self):
         result = gate.aggregate(self.plan, self.results)
         self.assertEqual(result["status"], "passed")
-        self.assertEqual(len(result["results"]), 27)
+        self.assertEqual(len(result["results"]), 26)
         self.assertEqual(sum(len(r.get("cases", ())) for r in self.plan["obligations"]), 75)
         self.assertEqual({row["id"] for row in self.results if row["checkout"] == "2" * 40},
                          {"style", "sdk"})
