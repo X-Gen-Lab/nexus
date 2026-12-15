@@ -45,7 +45,6 @@ def _environment(root, name, jobs, source):
                    GITHUB_RUN_ATTEMPT=source["attempt"])
     if name == "tools":
         env["NEXUS_TOOL_NATIVE_DATABASE"] = str(root / "build/native-debug/compile_commands.json")
-        env["NEXUS_ARM_GCC"] = "arm-none-eabi-gcc"
     if name == "esp-hosted":
         for key in ("CC", "CXX", "LD_LIBRARY_PATH"):
             env.pop(key, None)

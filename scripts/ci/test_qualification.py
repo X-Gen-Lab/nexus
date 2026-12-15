@@ -75,6 +75,17 @@ class PolicyTests(unittest.TestCase):
             for name in ("tools", "sdk", "arm-empty"):
                 self.assertNotIn("GITHUB_RUN_ID", _environment(gate.ROOT, name, 4, source))
 
+    def test_tools_keep_the_prepared_compiler_or_path_discovery(self):
+        from scripts.ci.verification_run import _environment
+        for compiler in (None, "/opt/arm/bin/arm-none-eabi-gcc"):
+            initial = {} if compiler is None else {"NEXUS_ARM_GCC": compiler}
+            with self.subTest(compiler=compiler), mock.patch.dict("os.environ", initial, clear=True):
+                env = _environment(gate.ROOT, "tools", 4, {})
+                if compiler is None:
+                    self.assertNotIn("NEXUS_ARM_GCC", env)
+                else:
+                    self.assertEqual(env["NEXUS_ARM_GCC"], compiler)
+
     def test_existing_receipts_cannot_hide_an_unmapped_obligation(self):
         with mock.patch.object(gate, "obligations", return_value=[
                 dict(id="new-runner", job="docs", reports=["x"], revision="checkout")]):
