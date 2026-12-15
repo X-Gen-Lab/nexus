@@ -5,7 +5,7 @@ import subprocess
 
 from scripts.ci import verification_reports as validate
 from scripts.ci.qualification.receipts import check_chunk, require
-from tools.evidence.common import digest, load_json
+from tools.evidence.common import digest, file_identity, load_json
 from tools.evidence.identity import canonical_digest
 
 
@@ -50,6 +50,7 @@ def contract(row):
 
 def check_links(root, source, report):
     """Derive the full empty-workload inventory directly from the frozen Git tree."""
+    from tools.measurement.artifacts import previous_link, read_manifest
     from tools.testing.arm_links import linked_image
     from tools.testing.build_impact import frozen_assemblies
 
@@ -61,11 +62,18 @@ def check_links(root, source, report):
     for name, image in zip(sorted(inventory), report["links"], strict=True):
         directory = root / "build/affected-arm" / Path(name).with_suffix("")
         link = linked_image(directory / "bin", assembly=root / name)
-        if image != {"assembly": name, **link}:
+        prefix = directory / "bin/nexus_firmware"
+        path = prefix.with_suffix(".manifest.json")
+        record = read_manifest(path)
+        previous_link(path, record)
+        artifacts = {key: file_identity(prefix.with_suffix(suffix)) for key, suffix in (
+            ("elf", ".elf"), ("binary", ".bin"), ("map", ".map"), ("resources", ".resources.json"))}
+        if (record["assembly"] != file_identity(root / name) or record["artifacts"] != artifacts
+                or image != {"assembly": name, "manifest_sha256": digest(path), **link}):
             raise ValueError("wrong ARM image or resource evidence for " + name)
 
 
-def read_reports(build, row, source, *, root=Path(__file__).resolve().parents[3]):
+def read_reports(build, row, source, *, root=Path(__file__).resolve().parents[3], window=None):
     reports = {}
     name = row["id"]
     native_schedule = package = None
@@ -96,8 +104,8 @@ def read_reports(build, row, source, *, root=Path(__file__).resolve().parents[3]
                 from scripts.ci.scheduling import validate_schedule
                 validate_schedule(report)
                 if name in ("tidy", "cppcheck"):
-                    from scripts.ci.quality_tools import validate_consumers
-                    validate_consumers(root, report)
+                    from scripts.ci.quality_tools import validate_execution
+                    validate_execution(root, report, path.parent, window=window)
                 if name.startswith("native-"):
                     require(report["plan_sha256"] == native_schedule, "build/test schedule mismatch")
                 require(report.get("preset" if name.startswith("native-") else "kind") == name,
@@ -105,19 +113,18 @@ def read_reports(build, row, source, *, root=Path(__file__).resolve().parents[3]
             elif name == "esp-hosted":
                 validate.check_hosted(root, source, path, report)
             elif name == "style":
-                require(report.get("full_source_check") is True and report.get("source_files_checked"),
-                        "incomplete style coverage")
+                validate.check_style(root, report)
                 if "base_ref" in row:
                     require(report.get("base_ref") == row["base_ref"], "wrong style baseline")
             elif name == "tools" or relative.endswith("docs-tests.json"):
                 validate.check_suite(relative, report)
             elif name == "sdk" and "robot/" in relative:
                 wheel, = (build / "wheels").glob("*.whl")
-                validate.check_robot(path.parent, source, report, package, wheel)
+                validate.check_robot(path.parent, source, report, package, wheel, window=window)
             elif name == "sdk":
-                package = validate.check_sdk(path.parent, source, report)
+                package = validate.check_sdk(path.parent, source, report, window=window)
             elif name == "docs":
-                validate.check_documentation(source, report)
+                validate.check_documentation(source, report, path.parent, window=window)
             else:
                 validate.check_arm(relative, report, directory=path.parent)
         reports[relative] = digest(path)
@@ -162,6 +169,7 @@ def _command_history(root, folder, row, actual, commands, plan_sha):
                "wrong execution identity, time or transcript")
         end = receipt["finished_ns"]
     _check(not paths, "unexpected command receipts")
+    return receipt["started_ns"], receipt["finished_ns"]
 
 
 def _inspect(root, output, plan, execution, missing, failures):
@@ -207,14 +215,19 @@ def _inspect(root, output, plan, execution, missing, failures):
                        and rows[dependency]["finished_ns"] <= actual["started_ns"],
                        "prerequisite incomplete")
             commands = verification_commands.commands(root, output, row, jobs // workers)
-            _command_history(root, output / "logs" / name, row, actual, commands,
-                             execution["plan"])
+            last_start, last_end = _command_history(
+                root, output / "logs" / name, row, actual, commands, execution["plan"])
             directory = report_root(root, output, row)
+            if row.get("runner") == "ctest":
+                runtime = load_json(directory / row["reports"][0], max_bytes=64 << 20)
+                start, end = runtime["runtime_ns"]
+                _check(last_start <= start <= end <= last_end, "Native runtime outside command window")
             for relative in row["reports"]:
                 modified = (directory / relative).stat().st_mtime_ns
                 _check(actual["started_ns"] <= modified <= actual["finished_ns"],
                        "report outside execution window")
-            checked = read_reports(directory, row, plan["source"])
+            checked = read_reports(directory, row, plan["source"], root=root,
+                                   window=(actual["started_ns"], actual["finished_ns"]))
             _check(checked == actual["reports"], "changed reports")
             if "cases" in row:
                 from scripts.ci.assembly_evidence import validate_commands

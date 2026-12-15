@@ -3,6 +3,7 @@
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
 import os
+from pathlib import Path
 import signal
 import subprocess
 import threading
@@ -29,6 +30,9 @@ def arm(root, output, *, jobs):
                                    tree=tree)
     if selection["assemblies"] != sorted(assemblies):
         raise ValueError("incomplete full ARM selection")
+    for name, image in zip(selection["assemblies"], selection["links"], strict=True):
+        folder = root / "build/affected-arm" / Path(name).with_suffix("")
+        image["manifest_sha256"] = digest(folder / "bin/nexus_firmware.manifest.json")
     atomic_json(output / "links.json", dict(tree=tree, assemblies=selection["assemblies"],
                                             links=selection["links"]))
 
@@ -72,7 +76,7 @@ def _run(root, output, execution, row, jobs, started, cancelled):
                     result.update(status="blocked")
                 return result
         directory = qualification.report_root(root, output, row)
-        reports = qualification.read_reports(directory, row, source)
+        reports = qualification.read_reports(directory, row, source, root=root)
         result.update(status="pass", reports=reports)
     except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError,
             subprocess.SubprocessError) as error:

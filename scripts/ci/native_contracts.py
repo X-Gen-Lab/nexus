@@ -9,6 +9,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,7 +21,7 @@ from tools.dev.presets import binary_directory
 from tools.dev import process
 from tools.dev.build_lock import build_lock
 from tools.dev.native_matrix import SANITIZER_OPTIONS
-from tools.evidence.common import load_json, regular_file
+from tools.evidence.common import digest, load_json, regular_file
 
 
 SANITIZERS = {"native-asan": ["address", "undefined"], "native-tsan": ["thread"]}
@@ -200,6 +201,12 @@ def ctest_names(plan, binaries, build):
     return set(names), standalone
 
 
+def executable_hashes(plan, build):
+    """Bind each runtime command to build-local executable bytes."""
+    return {row["name"]: digest(checked_binary(row["command"][0], build))
+            for row in plan["tests"]}
+
+
 def runtime_results(preset, build, env, output, *, run,
                     observe_only=False, report=None):
     """Execute one complete CTest plan and validate every Google case identity."""
@@ -221,6 +228,7 @@ def runtime_results(preset, build, env, output, *, run,
         env.pop("LSAN_OPTIONS", None)
         env.update(mode["options"])
     if not observe_only:
+        started_ns = time.time_ns()
         ctest = shutil.which("ctest", path=env["PATH"])
         if not ctest:
             raise ValueError("Missing maintained CTest executable")
@@ -229,6 +237,7 @@ def runtime_results(preset, build, env, output, *, run,
             output / "ctest-plan.txt"))
         planned, standalone = ctest_names(plan, binaries, build)
         check_ctest_settings(plan)
+        hashes = executable_hashes(plan, build)
     discovered = {}
     for index, binary in enumerate(binaries):
         listing = run([str(binary), "--gtest_filter=*", "--gtest_list_tests"],
@@ -267,8 +276,11 @@ def runtime_results(preset, build, env, output, *, run,
             raise ValueError("GoogleTest execution differs from discovered "
                              "case identities: " + binary.name)
         results.append({"binary": binary.name, **evidence})
+    if hashes != executable_hashes(plan, build):
+        raise ValueError("Native executable changed during execution")
     return {"passed": sum(result["passed"] for result in results),
             "suites": results, "ctest": ctest_result,
+            "executable_sha256": hashes, "runtime_ns": [started_ns, time.time_ns()],
             "standalone": [dict(item, status="passed") for item in standalone],
             **({"instrumentation": mode} if mode else {})}
 

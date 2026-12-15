@@ -468,6 +468,100 @@ class RequiredAnalysisTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "consumer"):
                     quality_tools.validate_consumers(self.root, record)
 
+    def qualification_fixture(self, kind, *, omit_production=False):
+        from scripts.ci.qualification.evidence import read_reports
+        from tools.evidence.common import atomic_json, digest
+        from tools.evidence.identity import canonical_digest
+
+        self.robot_database()
+        native = self.build / "native-debug"
+        native.mkdir(exist_ok=True)
+        database = native / "compile_commands.json"
+        entries = json.loads((self.build / database.name).read_bytes())
+        atomic_json(database, entries[1:] if omit_production else entries)
+        name = "clang-tidy" if kind == "tidy" else kind
+        tool = Path(self.tool(0)).rename(self.root / ("clang-tidy-14" if kind == "tidy" else kind))
+        path = self.build / "quality" / (name + ".txt")
+        self.assertEqual(quality_tools.run(kind, self.root, native, str(tool), path,
+                                           parallel=2), 0, path.read_text())
+        schedule = path.with_suffix(".schedule.json")
+        record = json.loads(schedule.read_bytes())
+        if omit_production:
+            # All remaining inner commands are genuine successes. A count and a
+            # matching database hash alone cannot expose the missing unit.
+            atomic_json(database, entries)
+            record["database_sha256"] = digest(database)
+            record["plan_sha256"] = canonical_digest({
+                k: v for k, v in record.items()
+                if k not in ("status", "results", "completed", "plan_sha256")
+            })
+
+        def admit():
+            atomic_json(schedule, record)
+            row = {"id": kind, "reports": [schedule.relative_to(self.build).as_posix()]}
+            return read_reports(self.build, row, {}, root=self.root)
+
+        return record, admit
+
+    def test_analyzer_qualification_rebuilds_full_membership_from_both_databases(self):
+        for kind in ("tidy", "cppcheck"):
+            with self.subTest(kind=kind):
+                _, admit = self.qualification_fixture(kind, omit_production=True)
+                with self.assertRaisesRegex(ValueError, "analysis plan"):
+                    admit()
+
+    def test_analyzer_qualification_rejects_replayed_contexts_and_unclaimed_attempts(self):
+        record, admit = self.qualification_fixture("tidy")
+        self.assertTrue(admit())
+        paths = [Path(r["receipt"]["path"]) for r in record["results"]]
+        attempts = [json.loads(path.read_bytes()) for path in paths]
+        start = min(r["started_ns"] for r in attempts)
+        end = max(r["finished_ns"] for r in attempts)
+        directory = self.build / "quality"
+        quality_tools.validate_execution(self.root, record, directory, window=(start, end))
+        for window in ((start + 1, end), (start, end - 1)):
+            with self.subTest(window=window), self.assertRaisesRegex(ValueError, "window"):
+                quality_tools.validate_execution(self.root, record, directory, window=window)
+        extra = paths[0].parents[1] / "retry"
+        extra.mkdir()
+        shutil.copyfile(paths[0], extra / "receipt.json")
+        with self.assertRaisesRegex(ValueError, "attempts"):
+            admit()
+
+    def test_analyzer_qualification_checks_actual_receipts_and_context_databases(self):
+        from tools.evidence.common import atomic_json, file_identity
+
+        for kind in ("tidy", "cppcheck"):
+            record, admit = self.qualification_fixture(kind)
+            self.assertTrue(admit())
+            result = record["results"][0]
+            receipt = Path(result["receipt"]["path"])
+            original = json.loads(receipt.read_bytes())
+            context = receipt.parents[2]
+            for path in (receipt, receipt.with_name("stdout.txt"),
+                         receipt.with_name("stderr.txt"), context / "compile_commands.json",
+                         context.parent / "power/compile_commands.json",
+                         self.build / "native-debug/compile_commands.json"):
+                with self.subTest(kind=kind, altered=path.name):
+                    before = path.read_bytes()
+                    path.write_bytes(before + b" ")
+                    try:
+                        with self.assertRaises(ValueError):
+                            admit()
+                    finally:
+                        path.write_bytes(before)
+            for change in ({"outcome": "timed_out", "exit_code": 124},
+                           {"child_returncode": False}, {"cwd": str(self.build)},
+                           {"command": [str(self.root / "unused"), "--version"]}):
+                with self.subTest(kind=kind, change=change):
+                    atomic_json(receipt, {**original, **change})
+                    result["receipt"] = file_identity(receipt)
+                    with self.assertRaises(ValueError):
+                        admit()
+            receipt.unlink()
+            with self.assertRaises((FileNotFoundError, ValueError)):
+                admit()
+
     def test_missing_consumer_context_fails_even_when_other_node_is_present(self):
         for missing in ("node.c", "run.c", "uart_only.c", "chassis.c", "power.c"):
             with self.subTest(missing=missing):

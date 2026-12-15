@@ -105,9 +105,127 @@ class PolicyTests(unittest.TestCase):
                 mock.patch("tools.testing.build_impact.frozen_assemblies",
                            return_value=("1" * 40, {"a": {}})), mock.patch(
                 "tools.testing.arm_links.affected_arm_links",
-                return_value=dict(assemblies=["a"], links=[{}])) as link:
+                return_value=dict(assemblies=["a"], links=[{}])) as link, \
+                mock.patch("scripts.ci.verification_run.digest", return_value="b" * 64):
             verification_run.arm(gate.ROOT, Path(folder) / "output", jobs=1)
             self.assertEqual(link.call_args.args[2]["NEXUS_BUILD_JOBS"], "1")
+
+
+class StyleEvidenceTests(unittest.TestCase):
+    def test_recorded_style_inputs_match_the_owned_source_set(self):
+        from tools.evidence.common import digest
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            name = "owned.c"
+            (root / name).write_bytes(b"int value;\n")
+            path = root / "quality/style-gate.json"
+            row = dict(id="style", reports=["quality/style-gate.json"])
+            record = dict(path=name, source_sha256=digest(root / name))
+            report = dict(status="passed", full_source_check=True, selection_scope="full",
+                          source_files_checked=1, records=[record], errors=[])
+            with mock.patch("scripts.tools.format.find_source_files", return_value=[root / name]):
+                atomic_json(path, report)
+                self.assertTrue(gate.read_reports(root, row, {}, root=root))
+                for delta in (dict(records=[]), dict(records=[record, record]),
+                              dict(records=[dict(record, source_sha256="0" * 64)]),
+                              dict(source_files_checked=-1), dict(source_files_checked=True),
+                              dict(errors=["unexpected failure"])):
+                    atomic_json(path, dict(report, **delta))
+                    with self.subTest(delta=delta), self.assertRaises(ValueError):
+                        gate.read_reports(root, row, {}, root=root)
+
+
+class ArmLinkTests(unittest.TestCase):
+    def test_budget_pass_alone_does_not_prove_the_image_set(self):
+        from scripts.ci.qualification import evidence
+        from tools.evidence.common import digest, file_identity
+
+        tree = "1" * 40
+        source = dict(checkout="a" * 40, tree=tree)
+        name = "profiles/example.toml"
+        with tempfile.TemporaryDirectory() as tmp, mock.patch(
+                "tools.testing.build_impact.frozen_assemblies", return_value=(tree, {name: {}})), \
+                mock.patch("tools.testing.arm_links.linked_image", return_value=dict(part="F103")):
+            root = Path(tmp)
+            image = root / "build/affected-arm/profiles/example/bin/nexus_firmware.elf"
+            image.parent.mkdir(parents=True)
+            (root / name).parent.mkdir()
+            (root / name).write_bytes(b"assembly")
+            row = dict(assembly=name, part="F103")
+            report = dict(tree=tree, assemblies=[name], links=[row])
+            with self.assertRaises((ValueError, OSError)):
+                evidence.check_links(root, source, report)
+            products = {}
+            for key, suffix in (("elf", ".elf"), ("binary", ".bin"),
+                                ("map", ".map"), ("resources", ".resources.json")):
+                path = image.with_suffix(suffix)
+                path.write_bytes(b"initial")
+                products[key] = file_identity(path)
+            path = image.with_suffix(".manifest.json")
+            manifest = dict(artifacts=products, assembly=file_identity(root / name))
+            atomic_json(path, manifest)
+            row["manifest_sha256"] = digest(path)
+            with mock.patch("tools.measurement.artifacts.read_manifest", return_value=manifest), \
+                    mock.patch("tools.measurement.artifacts.previous_link"):
+                evidence.check_links(root, source, report)
+                for suffix in (".bin", ".map", ".resources.json", ".manifest.json"):
+                    pending = image.with_suffix(suffix)
+                    saved = pending.read_bytes()
+                    pending.write_bytes(b"changed")
+                    with self.assertRaises(ValueError):
+                        evidence.check_links(root, source, report)
+                    pending.write_bytes(saved)
+
+
+class SiteEvidenceTests(unittest.TestCase):
+    def test_verified_site_needs_complete_commands_and_fresh_published_bytes(self):
+        from tools.documentation import build, publication
+        from tools.evidence.common import digest
+
+        source = dict(checkout="a" * 40, tree="b" * 40)
+        relative = "documentation/documentation-build.json"
+        worker = dict(id="docs", reports=[relative])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            folder = root / "documentation"
+            site = folder / "site"
+            for lang in ("en", "zh_CN", ""):
+                (site / lang).mkdir(parents=True, exist_ok=True)
+                (site / lang / "index.html").write_text("published")
+            receipts = []
+            for stage in ("doxygen", "gettext", "html-en", "html-zh_CN"):
+                path = folder / "work" / (stage + ".attempts") / "1" / "receipt.json"
+                path.parent.mkdir(parents=True)
+                row = dict(stage="documentation-" + stage, command=[stage], outcome="completed",
+                           exit_code=0, child_returncode=0, withdrawal_complete=True,
+                           withdrawal_stable=True, withdrawn_processes=[])
+                for stream in ("stdout", "stderr"):
+                    transcript = path.with_name(stream + ".txt")
+                    transcript.write_bytes(b"ok")
+                    row[stream] = dict(bytes=2, sha256=digest(transcript))
+                atomic_json(path, row)
+                receipts.append(str(path))
+            view = dict(schema_version=2, kind="nexus_documentation_build", mode="verify",
+                        status="passed", scope="all", languages=["en", "zh_CN"],
+                        source=dict(commit=source["checkout"], tree=source["tree"], dirty=False),
+                        publication_id=publication.mark(site), files=build.inventory(site))
+            atomic_json(folder / publication.PUBLISHED, view)
+            report = dict(view, command_receipts=receipts, translations=dict(errors=[]),
+                          source_check=dict(status="passed", errors=[]))
+            atomic_json(root / relative, report)
+            self.assertTrue(gate.read_reports(root, worker, source))
+            for invalid in (receipts[:1], receipts[::-1], receipts + receipts[:1]):
+                atomic_json(root / relative, dict(report, command_receipts=invalid))
+                with self.assertRaises(ValueError):
+                    gate.read_reports(root, worker, source)
+            atomic_json(root / relative, report)
+            atomic_json(path, dict(row, outcome="timed_out", exit_code=124))
+            with self.assertRaises(ValueError):
+                gate.read_reports(root, worker, source)
+            atomic_json(path, row)
+            (site / "zh_CN/index.html").write_text("changed")
+            with self.assertRaises(ValueError):
+                gate.read_reports(root, worker, source)
 
 
 class ExecutionTests(unittest.TestCase):
@@ -140,7 +258,8 @@ class ExecutionTests(unittest.TestCase):
                      f"Path('build/{name}.json').write_text('{{}}')\n"
                      f"raise SystemExit({self.exit_codes.get(name, 0)})"]]
 
-        def read_reports(build, row, source):
+        def read_reports(build, row, source, *, root, window=None):
+            self.assertEqual(root, self.root)
             return {name: gate.file_digest(build / name) for name in row["reports"]}
 
         for target, function in (("scripts.ci.verification_commands.commands", commands),
@@ -196,6 +315,15 @@ class ExecutionTests(unittest.TestCase):
         atomic_json(self.output / "plan.json", self.plan)
         atomic_json(path, actual)
         self.assertEqual(self.check(self.root, self.output, self.plan)["verdict"], "FAIL")
+
+    def test_republishing_an_old_native_runtime_is_not_a_new_execution(self):
+        self.plan["obligations"] = [dict(id="native-debug", runner="ctest", claims=["O03"],
+                                         prerequisites=[], reports=["native-debug.json"])]
+        command = [sys.executable, "-B", "-c",
+                   "from pathlib import Path\nPath('build').mkdir()\n"
+                   "Path('build/native-debug.json').write_text('{\"runtime_ns\":[1,2]}')"]
+        with mock.patch("scripts.ci.verification_commands.commands", return_value=[command]):
+            self.assertEqual(self.run_once()["verdict"], "FAIL")
 
     def test_unplanned_attempt_is_not_an_implicit_retry(self):
         self.assertEqual(self.run_once()["verdict"], "PASS")

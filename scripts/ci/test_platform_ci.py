@@ -359,6 +359,9 @@ class WorkflowContracts(unittest.TestCase):
             'uses', '').startswith('actions/upload-artifact@')).splitlines()
         self.assertIn('build/documentation/site/', upload)
         self.assertIn('build/documentation/documentation-build.json', upload)
+        self.assertIn('build/documentation/last-published.json', upload)
+        for name in ('receipt.json', 'stdout.txt', 'stderr.txt'):
+            self.assertIn('build/documentation/work/*.attempts/*/' + name, upload)
         self.assertNotIn('build/documentation/', upload)
 
     def test_source_jobs_prepare_only_the_reviewed_selected_closure(self):

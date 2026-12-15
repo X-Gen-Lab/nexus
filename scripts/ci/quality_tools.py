@@ -23,7 +23,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.ci import scheduling
 from tools.dev import process
-from tools.evidence.common import atomic_json, digest, sha256_value
+from tools.evidence.common import (
+    atomic_json, digest, load_json, regular_file, sha256_value, verify_file_identity,
+)
 from tools.evidence.identity import canonical_digest
 
 OWNED = {"core", "io", "os", "components", "arch", "boards", "soc", "drivers", "platform",
@@ -64,6 +66,10 @@ TIDY_CHECKS = ",".join((
     "-bugprone-easily-swappable-parameters", "-bugprone-macro-parentheses",
     "-bugprone-reserved-identifier", "-cert-dcl37-c", "-cert-dcl51-cpp",
 ))
+CPPCHECK_OPTIONS = (
+    "--enable=warning,performance,portability", "--check-level=exhaustive",
+    "--error-exitcode=2", "--xml", "--xml-version=2", "--suppress=missingIncludeSystem",
+)
 
 # Operand grammar is shared by compiler queries and conservative deduplication.
 # Unknown syntax remains verbatim in context identity; it is never guessed away.
@@ -816,10 +822,85 @@ def database_bytes(kind, entry):
 
 def validate_database(kind, entry, directory):
     """The single-entry database consumed by the analyzer must survive the run intact."""
-    actual = (directory / "compile_commands.json").read_bytes()
+    actual = regular_file(directory / "compile_commands.json").read_bytes()
     if actual != database_bytes(kind, entry):
         raise ValueError("Changed analysis context database")
     return hashlib.sha256(actual).hexdigest()
+
+
+def tidy_command(tool, root, entry, directory):
+    return [tool, entry["file"], "-p", str(directory),
+            "--checks=" + TIDY_CHECKS, "--warnings-as-errors=*",
+            "--header-filter=" + re.escape(str(root)) +
+            "/(" + "|".join(sorted(OWNED | PUBLIC_CONSUMERS | {CONSUMER})) + ")/.*"]
+
+
+def _validate_attempt(root, kind, entry, result, directory, window):
+    """Check the original attempt, never the latest log view or a copied summary."""
+    from scripts.ci.verification_reports import command_receipt
+
+    identity = result["receipt"]
+    path = root / identity["path"]
+    if path.parents[1] != directory / "analysis.attempts" or path.name != "receipt.json":
+        raise ValueError("Analyzer receipt belongs to a different run")
+    if not path.is_file():
+        raise FileNotFoundError("Missing analyzer receipt " + str(path))
+    verify_file_identity({**identity, "path": str(path)})
+    command = command_receipt(path, "required-static-analysis")
+    raw = load_json(path)
+    start, end = raw["started_ns"], raw["finished_ns"]
+    if (type(start) is not int or type(end) is not int or not 0 < start <= end
+            or window is not None and not window[0] <= start <= end <= window[1]):
+        raise ValueError("Analyzer attempt outside command window")
+    if (raw["cwd"] != str(root) or type(raw["exit_code"]) is not int
+            or type(raw["child_returncode"]) is not int
+            or round(raw["duration_seconds"] * 1000) != result["elapsed_ms"]
+            or any(type(raw[name]["bytes"]) is not int or
+                   root / raw[name]["path"] != path.with_name(name + ".txt")
+                   for name in ("stdout", "stderr"))):
+        raise ValueError("Wrong analyzer process identity or transcript")
+    # Python 3.11 may retain paths relative to the runner's working directory.
+    # The executable can also have an absolute path in an isolated toolchain.
+    if not isinstance(command, list) or canonical_digest(command) != result.get("command_sha256"):
+        raise ValueError("Changed analyzer command")
+    if kind == "tidy":
+        valid = (Path(command[0]).name == "clang-tidy-14" and len(command) >= 4
+                 and root / command[3] == directory
+                 and command == tidy_command(command[0], root, entry, command[3]))
+    else:
+        valid = (Path(command[0]).name == "cppcheck" and len(command) >= 2
+                 and command[1].startswith("--project=")
+                 and root / command[1].removeprefix("--project=") == directory / "compile_commands.json"
+                 and all(flag in command for flag in CPPCHECK_OPTIONS))
+    if not valid or result["database_sha256"] != validate_database(kind, entry, directory):
+        raise ValueError("Wrong analyzer command or single-entry database")
+    return path
+
+
+def validate_execution(root, report, directory, window=None):
+    """Rebuild the entire expected schedule from both databases on this worker."""
+    root = root.resolve()
+    directory = directory.absolute()
+    kind = report["kind"]
+    name = "clang-tidy" if kind == "tidy" else kind
+    run = (root / report["results"][0]["receipt"]["path"]).parents[3]
+    if run.parent != directory / (name + ".contexts") or not run.name.startswith("run-"):
+        raise ValueError("Unexpected analyzer run directory")
+    native, power = directory.parent / "native-debug", run / "power"
+    primary = digest(native / "compile_commands.json")
+    secondary = digest(power / "compile_commands.json")
+    selected = commands(root, native) + commands(root, power, consumer_only=True)
+    contexts = analysis_contexts(selected)
+    plan = analysis_plan(kind, root, selected, contexts, report["parallel"], primary)
+    plan["consumer_database_sha256"] = secondary
+    if canonical_digest(plan) != report["plan_sha256"]:
+        raise ValueError("Incomplete or changed analysis plan")
+    validate_consumers(root, report)
+    paths = set()
+    for index, (context, result) in enumerate(zip(contexts, report["results"], strict=True)):
+        paths.add(_validate_attempt(root, kind, context["entry"], result, run / str(index), window))
+    if paths != set(run.glob("*/analysis.attempts/*/receipt.json")):
+        raise ValueError("Unexpected analyzer attempts")
 
 
 def analyze_context(kind, root, tool, index, context, directory, cancel_event,
@@ -832,10 +913,7 @@ def analyze_context(kind, root, tool, index, context, directory, cancel_event,
         database = directory / "compile_commands.json"
         if kind == "tidy":
             database.write_text(json.dumps([compilation_entry(entry)]))
-            argv = [tool, entry["file"], "-p", str(directory),
-                    "--checks=" + TIDY_CHECKS, "--warnings-as-errors=*",
-                    "--header-filter=" + re.escape(str(root)) +
-                    "/(" + "|".join(sorted(OWNED | PUBLIC_CONSUMERS | {CONSUMER})) + ")/.*"]
+            argv = tidy_command(tool, root, entry, directory)
         else:
             projected = cppcheck_compilation_entry(entry)
             database.write_text(json.dumps([projected]))
@@ -855,10 +933,7 @@ def analyze_context(kind, root, tool, index, context, directory, cancel_event,
             exclusions = sorted({alias for header in external for path in
                                  (header["path"], header["canonical_path"])
                                  for alias in (path, str(Path(path).relative_to(root)))})
-            argv = [tool, "--project=" + str(database), *observed, *forced,
-                    "--enable=warning,performance,portability",
-                    "--check-level=exhaustive", "--error-exitcode=2", "--xml",
-                    "--xml-version=2", "--suppress=missingIncludeSystem",
+            argv = [tool, "--project=" + str(database), *observed, *forced, *CPPCHECK_OPTIONS,
                     *("--suppress=*:" + path for path in exclusions)]
         output.write("Invocation: " + json.dumps(argv) + "\n")
         result = execute(argv, cwd=root, log=directory / "analysis.log",
@@ -871,6 +946,7 @@ def analyze_context(kind, root, tool, index, context, directory, cancel_event,
         completed = None
         if result.returncode == 0:
             completed = scheduling.execution(result.receipt_path, argv, index, identity)
+            completed["command_sha256"] = canonical_digest(argv)
             completed["database_sha256"] = validate_database(kind, entry, directory)
         return result.returncode, output.getvalue(), completed
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:

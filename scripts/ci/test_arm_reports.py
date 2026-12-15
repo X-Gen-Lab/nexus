@@ -61,6 +61,15 @@ class ArmReports(unittest.TestCase):
                     command[stream] = dict(bytes=4, sha256="1" * 64, path=path)
                 data["commands"].append(command)
         reports.check_arm(relative, data)
+        with tempfile.TemporaryDirectory() as path:
+            folder = Path(path)
+            for command in data["commands"]:
+                for stream in ("stdout", "stderr"):
+                    log = folder / Path(command[stream]["path"]).name
+                    log.write_bytes(b"raw")
+                    command[stream] = arm.arch_compile.digest(log)
+            with self.assertRaises(ValueError):
+                reports.check_arm(relative, data, directory=folder)
         for item, field, value in (
                 (data, "variants", data["variants"][:-1]),
                 (data, "expected_rejections", []),
@@ -82,6 +91,50 @@ class ArmReports(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     reports.check_arm(relative, data)
                 item[field] = saved
+
+    def test_cache_probe_requires_its_own_intact_object_and_dependencies(self):
+        from scripts.ci.qualification.arm import arch_compile
+        data = dict(scope=reports.ARM_SCOPES["cache-control"], physical_status="not_executed",
+                    status="passed", profiles=[], commands=[])
+        names = ["cortex-m7-" + option + "-reviewed" for option in ("O0", "Os", "O2")]
+        names += [cpu + "-O2-absent" for cpu in arch_compile.PROFILES]
+        labels = ["gcc-version", "nm-version", "objdump-version", "readelf-version"]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp).resolve()
+
+            def record(name):
+                path = folder / name
+                path.write_bytes(b"raw")
+                return arch_compile.digest(path)
+
+            def check():
+                reports.check_arm("cache-control/report.json", data, directory=folder)
+
+            for name in names:
+                data["profiles"].append(dict(name=name, status="passed", object=record(name + ".o"),
+                                             dependencies=record(name + ".d")))
+                labels.extend(name + "-" + step for step in ("compile", "undefined", "exports", "disassembly"))
+            for i, label in enumerate(labels):
+                data["commands"].append(dict(argv=["compiler"], cwd=tmp, returncode=0,
+                                             stdout=record(f"{i:03}-{label}.stdout"),
+                                             stderr=record(f"{i:03}-{label}.stderr")))
+            check()
+            row, other = data["profiles"][:2]
+            saved = row.pop("dependencies")
+            with self.assertRaises(ValueError):
+                check()
+            row["dependencies"] = saved
+            obj = row["object"]
+            row["object"] = other["object"]
+            with self.assertRaises(ValueError):
+                check()
+            row["object"] = obj
+            Path(obj["path"]).write_bytes(b"bad")
+            with self.assertRaises(ValueError):
+                check()
+            Path(obj["path"]).unlink()
+            with self.assertRaises(ValueError):
+                check()
 
     def test_transcripts_are_not_accepted_from_another_run(self):
         from scripts.ci.qualification.arm import check_commands

@@ -1,9 +1,10 @@
 """Check the individual software targets and negative probes behind ARM summaries."""
 
+import json
 from pathlib import Path
 import sys
 
-from tools.evidence.common import load_json, regular_file, sha256_value, stream_digest
+from tools.evidence.common import file_identity, load_json, regular_file, sha256_value, stream_digest
 
 # The standalone target runners use sibling imports when invoked as scripts.
 ROOT = Path(__file__).resolve().parents[3]
@@ -198,6 +199,160 @@ def _match(rows, expected, key):
                 raise ValueError("wrong target identity: " + field)
 
 
+def _artifact(record, path):
+    """Bind the declared file to this variant before reading it, including identical outputs."""
+    identity = file_identity(path)
+    if type(record["bytes"]) is not int or record != {
+            "path": identity["path"], "bytes": identity["size"], "sha256": identity["sha256"]}:
+        raise ValueError("wrong target artifact " + str(path))
+    return identity
+
+
+def _objects(row, build, *, threadx=False):
+    # CMake also lists optional targets. Check only the recorded consumer's built objects.
+    database = regular_file(build / "compile_commands.json")
+    expected = set()
+    for entry in json.loads(database.read_bytes()):
+        if threadx and "/ext/threadx/" not in Path(entry["file"]).as_posix():
+            continue
+        path = Path(entry["directory"]) / entry["output"]
+        if not path.is_relative_to(build) or ".." in path.parts:
+            raise ValueError("object outside the target build")
+        if threadx or path.is_file():
+            expected.add(path)
+    records = (row["compiled_kernel_objects"] if threadx else
+               [item["object"] for item in row["compiled_objects"]])
+    if not records or sorted(Path(item["path"]) for item in records) != sorted(expected):
+        raise ValueError("incomplete target object inventory " + str(build))
+    for item in records:
+        _artifact(item, Path(item["path"]))
+
+
+def _firmware(row, build, *, threadx=False):
+    stem = "nexus_threadx_runtime" if threadx else "nexus_stm32_memory"
+    binary = build / "bin" / stem
+    generated = build / "nexus/generated"
+    elf = _artifact(row["elf"], binary.with_suffix(".elf"))
+    _artifact(row["bin"], binary.with_suffix(".bin"))
+    _artifact(row["map"], binary.with_suffix(".map"))
+    resolved = _artifact(row["resolved"], generated / "resolved.json")
+    report = binary.with_suffix(".resources.json")
+    _artifact(row["resource_report" if threadx else "resources"], report)
+    _artifact(row["database" if threadx else "compile_commands"], build / "compile_commands.json")
+    budget = generated / "resource-budget.json"
+    resources = load_json(report)
+    if (resources["status"] != "passed" or resources["kind"] != "elf_resource_budget"
+            or resources["physical_status"] != "not_executed" or resources["violations"] != []
+            or resources["elf"] != elf or resources["resolved"] != resolved
+            or resources["budget"] != file_identity(budget)
+            or (resources != row["resources"] if threadx else resources["metrics"] != row["metrics"])):
+        raise ValueError("inconsistent target resource report " + str(report))
+    if threadx:
+        _artifact(row["assembly"], build.parent / "inputs/assembly.toml")
+        _objects(row, build, threadx=True)
+    else:
+        _artifact(row["budget"], budget)
+        _artifact(row["memory_ld"], generated / "memory.ld")
+
+
+def _memory_rejections(rows, directory):
+    from scripts.ci.qualification import memory_budget
+    by_kind = {row["kind"]: row for row in rows}
+    tamper = by_kind["budget_tamper"]
+    rejected = directory / "ccm-budget-rejected.json"
+    _artifact(tamper["report"], rejected)
+    _artifact(tamper["budget"], directory / "ccm-too-small-budget.json")
+    memory_budget.check_budget_tamper(load_json(rejected))
+
+    # A failed budget withdraws the published firmware but retains the measurement.
+    overflow = by_kind["authored_budget_overflow"]
+    _artifact(overflow["assembly"], directory / "ccm-authored-budget.toml")
+    build = directory / "ccm-authored-overflow"
+    elf = build / "bin/nexus_stm32_memory.elf"
+    report = elf.with_suffix(".resources.json")
+    _artifact(overflow["report"], report)
+    measured = load_json(report)
+    memory_budget.check_budget_overflow(measured, "ccm")
+    resolved = _artifact(overflow["resolved"], build / "nexus/generated/resolved.json")
+    budget = _artifact(overflow["budget"], build / "nexus/generated/resource-budget.json")
+    if (overflow["region"] != "ccm" or overflow["elf_status"] != "withdrawn"
+            or measured["budget"] != budget or measured["resolved"] != resolved
+            or overflow["elf"] != memory_budget.withdrawn_elf(elf, measured["elf"])):
+        raise ValueError("wrong withdrawn firmware evidence")
+
+
+def _runtime_image(row, build, stem):
+    _artifact(row["elf"], build / (stem + ".elf"))
+    _artifact(row["map"], build / (stem + ".map"))
+    _artifact(row["resolved"], build / "nexus-runtime/generated/resolved-cpu.json")
+
+
+def _outputs(kind, report, rows, directory):
+    targets = {"cortex-runtime": "nexus_cortex_runtime", "os-profiles": "nexus_os_kernel_profile",
+               "os-resources": "nexus_os_resources"}
+    for row in rows:
+        name = row["define" if kind == "stm32f4-devices" else "name"]
+        folder = directory / name
+        build = folder / "build"
+        if kind in targets:
+            _runtime_image(row, build, targets[kind])
+            _artifact(row["assembly"], folder / "inputs/runtime.toml")
+            _artifact(row["facts"], folder / "inputs/cpu.json")
+            _artifact(row["database"], build / "compile_commands.json")
+            _objects(row, build)
+        elif kind == "os-secure-runtime":
+            for domain in ("secure", "nonsecure"):
+                image = row["images"][domain]
+                stage = folder / domain / "build"
+                _runtime_image(image, stage, "nexus_" + domain + "_contract")
+                _objects(image, stage)
+            _artifact(row["import"], folder / "secure/build/secure-import.o")
+        elif kind == "os-mpu":
+            _runtime_image(row, build, "nexus_os_mpu")
+            _artifact(row["compile_database"], build / "compile_commands.json")
+            port = build / "nexus-runtime/os/freertos"
+            _artifact(row["derived_port"], port / "mpu-port/port.c")
+            _artifact(row["derived_veneers"], port / "mpu-port/veneers.c")
+            _artifact(row["tick_entry_object"], port / "CMakeFiles/nx_freertos_hooks.dir/systick.c.obj")
+        elif kind == "os-threadx":
+            _firmware(row, build, threadx=True)
+        elif kind == "stm32-memory":
+            _firmware(row, folder)
+        elif kind == "stm32f4-devices":
+            _artifact(row["elf"], folder / "probe.elf")
+        elif kind == "os-wait-cost":
+            _artifact(row["elf"], directory / (name + ".elf"))
+        elif kind == "cache-control":
+            _artifact(row["object"], directory / (name + ".o"))
+            _artifact(row["dependencies"], directory / (name + ".d"))
+        elif kind == "arch-compiler":
+            _artifact(row["atomic_object"], directory / (name + "-atomics.o"))
+            for field, ext in (("object", ".o"), ("assembly", ".s")):
+                _artifact(row["production_atomic"][field], directory / (name + "-nexus-atomics" + ext))
+                for item in row["dwt_profiles"]:
+                    if item["status"] == "compiled":
+                        stem = name + "-dwt" + str(item["dwt"])
+                        _artifact(item[field], directory / (stem + ext))
+                        _artifact(item["cycle_" + field], directory / (stem + "-cycle" + ext))
+        else:
+            raise ValueError("unknown target output contract " + kind)
+    if kind == "arch-compiler":
+        _artifact(report["atomic_probe"], directory / "atomic-probe.c")
+        for item in report["cmsis_layout"]["profiles"]:
+            _artifact(item["object"], directory / (item["cpu"] + "-cmsis-layout.o"))
+    elif kind == "stm32-memory":
+        _memory_rejections(report["negative_executions"], directory)
+    elif kind == "os-threadx":
+        for item in report["expected_rejections"]:
+            _artifact(item["assembly"], directory / item["name"] / "inputs/assembly.toml")
+    elif kind == "os-profiles":
+        for item in report["expected_rejections"]:
+            folder = directory / "expected-rejections" / item["name"]
+            _artifact(item["assembly"], folder / "inputs/runtime.toml")
+            _artifact(item["facts"], folder / "inputs/cpu.json")
+            _objects(item, folder / "build")
+
+
 def check(kind, report, directory):
     field, positive, negative, commands, refusals = _plan(kind)
     if (report["status"] != "passed" or not positive or
@@ -227,3 +382,5 @@ def check(kind, report, directory):
     check_commands(report["commands"], commands, directory)
     check_commands(report.get("expected_rejection_commands", []), refusals,
                    directory and directory / "expected-rejections")
+    if directory is not None:
+        _outputs(kind, report, rows, directory)

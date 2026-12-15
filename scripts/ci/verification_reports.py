@@ -54,17 +54,57 @@ def check_suite(relative, report):
         raise ValueError("incomplete tool identities " + relative)
 
 
-def check_documentation(source, report):
+def check_style(root, report):
+    from scripts.tools import format as formatting
+
+    if (report.get("full_source_check") is not True or report.get("selection_scope") != "full"
+            or report.get("errors") != [] or type(report.get("source_files_checked")) is not int):
+        raise ValueError("incomplete style coverage")
+    try:
+        paths = formatting.find_source_files(root)
+    except formatting.FormatError as error:
+        raise ValueError(str(error)) from error
+    expected = sorted((p.relative_to(root).as_posix(), digest(p)) for p in paths)
+    actual = [(item["path"], item["source_sha256"]) for item in report["records"]]
+    if not expected or len(expected) != report["source_files_checked"] or actual != expected:
+        raise ValueError("style results differ from owned sources")
+
+
+def check_documentation(source, report, directory, *, window=None):
+    from tools.documentation import build, publication
+
     identity = report.get("source", {})
-    if (report.get("mode") != "verify" or report.get("scope") != "all" or
-            sorted(report.get("languages", [])) != ["en", "zh_CN"] or
+    if (report.get("kind") != "nexus_documentation_build" or
+            report.get("mode") != "verify" or report.get("scope") != "all" or
+            report.get("languages") != ["en", "zh_CN"] or
             identity.get("commit") != source["checkout"] or identity.get("tree") != source.get("tree")
-            or identity.get("dirty") is not False or not report.get("command_receipts")):
+            or identity.get("dirty") is not False or report.get("translations", {}).get("errors") != []
+            or report.get("source_check", {}).get("status") != "passed"
+            or report.get("source_check", {}).get("errors") != []):
         raise ValueError("incomplete documentation or wrong checkout")
+    work = directory / "work"
+    receipts = [Path(path) for path in report["command_receipts"]]
+    if set(receipts) != set(work.glob("*.attempts/*/receipt.json")):
+        raise ValueError("missing or unexpected documentation commands")
+    stages = ["doxygen", "gettext", "html-en", "html-zh_CN"]
+    for path, stage in zip(receipts, stages, strict=True):
+        if path.parent.parent != work / (stage + ".attempts"):
+            raise ValueError("wrong documentation command directory")
+        command_receipt(path, "documentation-" + stage, window=window)
+    with publication.lock(directory):
+        view = publication.read(directory)
+        files = build.inventory(directory / "site")
+        if (publication.attempt(directory, view) != report or view.get("files") != files
+                or report.get("files") != files or not {
+                    "index.html", "en/index.html", "zh_CN/index.html"} <= files.keys()):
+            raise ValueError("published documentation differs from the verified site")
 
 
 def check_native(directory, preset, report, *, require_schedule=True):
-    from scripts.ci.native_contracts import check_ctest_settings, discovered_cases, instrumentation
+    from scripts.ci.native_build import verify_schedule
+    from scripts.ci.native_contracts import (
+        check_ctest_settings, discovered_cases, executable_hashes, instrumentation,
+    )
     from scripts.validation.junit import validate_junit
 
     ctest = report.get("ctest", {})
@@ -101,29 +141,74 @@ def check_native(directory, preset, report, *, require_schedule=True):
                 for path, row in commands.items() if path in declared]
     if (report.get("standalone") != expected or
             any(commands[path]["name"] != Path(path).stem for path in declared) or
+            report.get("executable_sha256") != executable_hashes(plan, directory.parent) or
             report.get("instrumentation") != instrumentation(preset, directory.parent) or
             ctest != validate_junit(directory.parent / "ctest-results.xml")):
         raise ValueError("Native standalone, instrumentation or CTest evidence differs " + preset)
 
+    beginning, end = report.get("runtime_ns", ())
+    if type(beginning) is not int or type(end) is not int or not 0 < beginning <= end:
+        raise ValueError("Invalid Native execution window")
+    build = directory.parent
+    start = beginning
+
+    def attempt(stage, arguments):
+        nonlocal start
+        view = load_json(directory / (stage + ".command.json"))
+        raw = Path(view.pop("attempt_receipt", ""))
+        attempts = directory / (stage + ".attempts")
+        # Older attempts can coexist on a warm developer tree. Only this
+        # invocation's attempt may back the latest view for each stage.
+        current = [p for p in attempts.iterdir()
+                   if "-" not in p.name or int(p.name.partition("-")[0]) >= beginning]
+        if (current != [raw.parent] or raw.name != "receipt.json" or load_json(raw) != view or
+                view["cwd"] != str(build.parent.parent) or
+                not start <= view["started_ns"] <= view["finished_ns"] <= end):
+            raise ValueError("Native command attempt differs " + stage)
+        command = command_receipt(raw, stage)
+        if command != arguments:
+            raise ValueError("Native command differs " + stage)
+        text = "".join(raw.with_name(name + ".txt").read_text(errors="replace")
+                       for name in ("stdout", "stderr"))
+        if (directory / (stage + ".txt")).read_text(errors="replace") != text:
+            raise ValueError("Native command log differs " + stage)
+        start = view["finished_ns"]
+
+    ctest_tool = load_json(directory / "ctest-plan.command.json").get("command", [""])[0]
+    if Path(ctest_tool).stem != "ctest":
+        raise ValueError("Unexpected Native test runner")
+    attempt("ctest-plan", [ctest_tool, "--test-dir", str(build), "--show-only=json-v1"])
     for index, (binary, suite) in enumerate(zip(binaries, suites, strict=True)):
+        attempt(f"discovery-{index}", [registration["executables"][index],
+                                        "--gtest_filter=*", "--gtest_list_tests"])
         discovery = directory / f"discovery-{index}.txt"
         expected = discovered_cases(regular_file(discovery).read_text(encoding="utf-8"))
         evidence = validate_junit(directory / "google" / (binary + ".xml"), google=True)
         if (suite != dict(evidence, binary=binary) or
                 {(c["classname"], c["name"]) for c in suite["cases"]} != expected):
             raise ValueError("Native discovery mismatch " + binary)
+    attempt("ctest-execution", [ctest_tool, "--preset", preset, "--test-dir", str(build),
+                                "--output-on-failure", "--no-tests=error", "--parallel", "1",
+                                "--output-junit", str(build / "ctest-results.xml")])
     if not require_schedule and "build_schedule_sha256" not in report:
         return None
-    return sha256_value(report.get("build_schedule_sha256"))
+    schedule = sha256_value(report.get("build_schedule_sha256"))
+    if schedule != verify_schedule(preset, build):
+        raise ValueError("Native runtime and build schedule differ")
+    return schedule
 
 
-def command_receipt(path, stage):
+def command_receipt(path, stage, *, window=None):
     record = load_json(path)
     if (record.get("stage") != stage or record.get("outcome") != "completed" or
             record.get("withdrawal_complete") is not True or record.get("withdrawal_stable") is not True or
-            record.get("withdrawn_processes") != [] or record.get("exit_code") != 0 or
-            record.get("child_returncode") != 0 or not record.get("command")):
+            record.get("withdrawn_processes") != [] or not record.get("command") or
+            any(type(record.get(key)) is not int or record[key] != 0
+                for key in ("exit_code", "child_returncode"))):
         raise ValueError("unfinished command " + path.name)
+    if window is not None and not (
+            window[0] <= record["started_ns"] <= record["finished_ns"] <= window[1]):
+        raise ValueError("command outside worker interval " + stage)
     for name in ("stdout", "stderr"):
         output = regular_file(path.with_name(name + ".txt"), nonempty=False)
         with output.open("rb") as stream:
@@ -133,20 +218,20 @@ def command_receipt(path, stage):
     return record["command"]
 
 
-def sdk_commands(directory, report):
+def sdk_commands(directory, report, *, window=None):
     receipts = set()
     for command in report["commands"]:
         path = directory / command["receipt"]
         if (path in receipts or path.parents[2] != directory or path.name != "receipt.json" or
                 path.parents[1].name != Path(command["log"]).stem + ".attempts" or
-                command_receipt(path, "source-sdk-consumer") != command["argv"]):
+                command_receipt(path, "source-sdk-consumer", window=window) != command["argv"]):
             raise ValueError("missing, repeated or mismatched SDK command")
         receipts.add(path)
     if not receipts or receipts != set(directory.glob("command-*.attempts/*/receipt.json")):
         raise ValueError("incomplete SDK command inventory")
 
 
-def robot_commands(directory, item):
+def robot_commands(directory, item, *, window=None):
     name = item.get("name", "workspace")
     role = name.split("-")[0]
     expected = 4 if name == "workspace" else 5 if role == "uart_only" else 7
@@ -158,10 +243,10 @@ def robot_commands(directory, item):
         if (path.parents[1] != root / f"command-{index:02}.attempts" or path.name != "receipt.json" or
                 command["exit_code"] != 0 or digest(path) != command["sha256"]):
             raise ValueError("wrong robot command " + name)
-        command_receipt(path, "external-robot")
+        command_receipt(path, "external-robot", window=window)
     if name != "workspace":
         nested, = (root / "developer-commands").rglob("receipt.json")
-        argv = command_receipt(nested, "development")
+        argv = command_receipt(nested, "development", window=window)
         if (argv[1:2] != ["--build"] or argv[-2:] != ["--target", role] or
                 item != load_json(root / "result.json")):
             raise ValueError("wrong robot build " + name)
@@ -252,7 +337,7 @@ def sdk_products(directory, report, rows):
                 sdk_product(elf.with_suffix(suffix), manifest["artifacts"][key])
 
 
-def check_sdk(directory, source, report):
+def check_sdk(directory, source, report, *, window=None):
     if (report.get("source_revision") != source["head"] or
             report.get("source_tree") != source.get("tree") or not report.get("consumers") or
             report.get("scope") != "full-consumers"):
@@ -268,14 +353,14 @@ def check_sdk(directory, source, report):
         raise ValueError("wrong SDK source or publication status")
     sha256_value(sdk["snapshot_sha256"])
     sdk_products(directory, report, consumer_rows(report, sdk))
-    sdk_commands(directory, report)
+    sdk_commands(directory, report, window=window)
     archive = report["archive"]
     if digest(directory / Path(archive["path"]).name) != archive["sha256"]:
         raise ValueError("SDK archive mismatch")
     return archive, sdk["snapshot_sha256"]
 
 
-def check_robot(directory, source, report, package, wheel):
+def check_robot(directory, source, report, package, wheel, *, window=None):
     from scripts.ci.robot_consumer import MODELS, node_names, verify_evidence
 
     if (not package or report.get("scope") != "external-robot" or
@@ -287,9 +372,9 @@ def check_robot(directory, source, report, package, wheel):
             [item["name"] for item in report["nodes"]] != node_names()):
         raise ValueError("wrong robot SDK or node inventory")
     verify_evidence(directory, report, wheel)
-    robot_commands(directory, report)
+    robot_commands(directory, report, window=window)
     for item in report["nodes"]:
-        robot_commands(directory, item)
+        robot_commands(directory, item, window=window)
         board = item["name"].split("-")[-1]
         if (item.get("part") != MODELS[board] or item.get("status") != "passed" or
                 item.get("physical_status") != "not_executed" or

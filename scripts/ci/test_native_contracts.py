@@ -1,6 +1,7 @@
 """Exercise single-pass CI execution and complete case-level admission."""
 
 from contextlib import redirect_stderr, redirect_stdout
+from hashlib import sha256
 import io
 import json
 import os
@@ -137,6 +138,9 @@ class NativeExecutionTests(unittest.TestCase):
         record = json.loads(self.summary.read_text())
         self.assertEqual(record["passed"], 4)
         self.assertEqual(record["ctest"]["passed"], 3)
+        self.assertEqual(record.get("executable_sha256"), {
+            binary.name: sha256(binary.read_bytes()).hexdigest()
+            for binary in [*self.binaries, self.ordinary]})
         self.assertEqual(record.get("standalone"), [
             dict(name="ordinary", binary="ordinary", arguments=[], status="passed")])
         for binary in self.binaries:
@@ -319,6 +323,42 @@ class NativeExecutionTests(unittest.TestCase):
         self.ordinary.write_text(
             self.ordinary.read_text().replace("SystemExit(0)", "SystemExit(1)"))
         self.assert_rejected()
+
+    def test_executable_changed_during_native_execution_cannot_pass(self):
+        self.ordinary.write_text(
+            f"#!{sys.executable}\nfrom pathlib import Path\n"
+            "Path(__file__).write_text('changed after launch')\n")
+        self.assert_rejected()
+
+    def test_native_review_requires_current_raw_attempts_and_transcripts(self):
+        from scripts.ci.verification_reports import check_native
+
+        def verify():
+            report = json.loads(self.summary.read_text())
+            check_native(self.output, "native-debug", report, require_schedule=False)
+
+        for _ in range(2):
+            result, diagnostic = self.execute()
+            self.assertEqual(result, 0, diagnostic)
+            verify()
+        claimed = json.loads(self.summary.read_text())
+        claimed["build_schedule_sha256"] = "a" * 64
+        with self.assertRaisesRegex(ValueError, "build schedule"):
+            check_native(self.output, "native-debug", claimed)
+        for stage in ("ctest-plan", "discovery-0", "discovery-1", "ctest-execution"):
+            view = self.output / (stage + ".command.json")
+            raw = Path(json.loads(view.read_text())["attempt_receipt"])
+            for member in (view, raw, raw.with_name("stdout.txt"), raw.with_name("stderr.txt")):
+                before = member.read_bytes()
+                member.write_text('{"outcome":"timed_out","exit_code":124}')
+                with self.subTest(path=member), self.assertRaises(ValueError):
+                    verify()
+                member.write_bytes(before)
+        extra = self.output / "ctest-execution.attempts/01/receipt.json"
+        extra.parent.mkdir()
+        extra.write_text('{"outcome":"timed_out","exit_code":124}')
+        with self.assertRaises(ValueError):
+            verify()
 
     def test_ctest_cannot_turn_failed_independent_exits_into_success(self):
         self.ordinary.write_text(

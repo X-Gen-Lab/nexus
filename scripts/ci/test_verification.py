@@ -308,64 +308,77 @@ class VerificationTests(unittest.TestCase):
                     gate.validate.check_suite(member, dict(report, case_ids=ids))
 
     def test_native_case_counts_are_counts_not_flags(self):
-        from scripts.validation.junit import validate_junit
+        from hashlib import sha256
+
+        from scripts.ci.test_native_contracts import NativeExecutionTests
 
         origin = self.origin
         row = dict(id="native-debug", reports=["tdd/execution.json"])
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / row["reports"][0]
-            path.parent.mkdir()
-            xml = ('<testsuites name="AllTests"><testsuite>' +
-                   ''.join(f'<testcase name="{k}" classname="Contracts" status="run" '
-                           'result="completed"/>' for k in ("one", "two")) +
-                   '</testsuite></testsuites>')
-            ctest = Path(tmp) / "ctest-results.xml"
-            ctest.write_text(xml)
-            google = path.parent / "google/contract.xml"
-            google.parent.mkdir()
-            google.write_text(xml)
-            suite = validate_junit(google, google=True)
-            ordinary = dict(name="two", binary="two", arguments=[], status="passed")
-            report = dict(preset="native-debug", passed=2, ctest=suite, standalone=[ordinary],
-                          suites=[dict(binary="contract", **suite)], build_schedule_sha256="a" * 64)
-            (Path(tmp) / "google-contracts.json").write_text(json.dumps(
-                {"schema": 1, "executables": ["bin/contract"], "standalone": ["bin/two"]}))
-            (path.parent / "ctest-plan.txt").write_text(json.dumps(
-                {"tests": [dict(name="one", command=["bin/contract"]),
-                           dict(name="two", command=["bin/two"])]}))
-            (path.parent / "discovery-0.txt").write_text("Contracts.\n  one\n  two\n")
-            path.write_text(json.dumps(report))
-            self.assertTrue(gate.read_reports(Path(tmp), row, origin))
-            expect = gate.validate.check_native
-            unscheduled = report.copy()
-            del unscheduled["build_schedule_sha256"]
+        fixture = NativeExecutionTests("test_all_ctest_and_google_cases_execute_once_with_clean_settings")
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        result, diagnostic = fixture.execute()
+        self.assertEqual(result, 0, diagnostic)
+        path = fixture.summary
+        ctest = fixture.build / "ctest-results.xml"
+        google = fixture.output / "google/first.xml"
+        report = json.loads(path.read_text())
+        suite = report["suites"][0]
+        ordinary, = report["standalone"]
+        binaries = {file.name: file for file in [*fixture.binaries, fixture.ordinary]}
+        hashes = {name: sha256(binary.read_bytes()).hexdigest() for name, binary in binaries.items()}
+        report["build_schedule_sha256"] = "a" * 64
+        path.write_text(json.dumps(report))
+        schedule = self.enterContext(mock.patch("scripts.ci.native_build.verify_schedule",
+                                               return_value="a" * 64))
+        self.assertTrue(gate.read_reports(fixture.build, row, origin))
+        schedule.assert_called_once_with(row["id"], fixture.build)
+        expect = gate.validate.check_native
+        for name, binary in binaries.items():
+            other = binary.with_suffix(".real")
+            binary.rename(other)
+            with self.subTest(missing=name), self.assertRaises(ValueError):
+                expect(path.parent, row["id"], report)
+            binary.symlink_to(other)
+            with self.subTest(alias=name), self.assertRaises(ValueError):
+                expect(path.parent, row["id"], report)
+            binary.unlink()
+            binary.write_bytes(b"changed")
+            with self.subTest(changed=name), self.assertRaises(ValueError):
+                expect(path.parent, row["id"], report)
+            other.replace(binary)
+        unscheduled = report.copy()
+        del unscheduled["build_schedule_sha256"]
+        with self.assertRaises(ValueError):
+            expect(path.parent, row["id"], unscheduled)
+        self.assertIsNone(expect(path.parent, row["id"], unscheduled, require_schedule=False))
+        partial = dict(suite, passed=1, tests=1, cases=suite["cases"][:1])
+        second = report["suites"][1]
+        path.write_text(json.dumps(dict(report, suites=[partial, second], passed=3)))
+        with self.assertRaises(ValueError):
+            gate.read_reports(fixture.build, row, origin)
+        for delta in (dict(passed=True), dict(passed=3), dict(passed=0),
+                      dict(executable_sha256={}), dict(executable_sha256=hashes | {"extra": "a" * 64}),
+                      dict(suites=[dict(suite, binary="other"), second]),
+                      dict(suites=[dict(suite, cases=[suite["cases"][0]] * 2), second]),
+                      dict(standalone=[]), dict(standalone=[ordinary, ordinary]),
+                      dict(standalone=[dict(ordinary, status="skipped")]),
+                      dict(standalone=[dict(ordinary, binary="other")]),
+                      dict(standalone=[dict(ordinary, arguments=["missing"])]),
+                      dict(ctest={**report["ctest"], "skipped": 1}),
+                      dict(ctest={**report["ctest"], "errors": False}),
+                      dict(ctest={**report["ctest"], "tests": 3.0}),
+                      dict(suites=[{**suite, "failed": 1, "passed": 1}, second])):
+            path.write_text(json.dumps({**report, **delta}))
             with self.assertRaises(ValueError):
-                expect(path.parent, row["id"], unscheduled)
-            self.assertIsNone(expect(path.parent, row["id"], unscheduled, require_schedule=False))
-            partial = dict(suite, passed=1, tests=1, binary="contract", cases=suite["cases"][:1])
-            path.write_text(json.dumps(dict(report, suites=[partial], passed=1)))
+                gate.read_reports(fixture.build, row, origin)
+        path.write_text(json.dumps(report))
+        for member in (ctest, google):
+            xml = member.read_text()
+            member.write_text(xml + " ")
             with self.assertRaises(ValueError):
-                gate.read_reports(Path(tmp), row, origin)
-            for delta in (dict(passed=True), dict(passed=3), dict(passed=0),
-                          dict(suites=[dict(suite, binary="other")]),
-                          dict(suites=[dict(suite, binary="contract", cases=[suite["cases"][0]] * 2)]),
-                          dict(standalone=[]), dict(standalone=[ordinary, ordinary]),
-                          dict(standalone=[dict(ordinary, status="skipped")]),
-                          dict(standalone=[dict(ordinary, binary="other")]),
-                          dict(standalone=[dict(ordinary, arguments=["missing"])]),
-                          dict(ctest={**suite, "skipped": 1}),
-                          dict(ctest={**suite, "errors": False}),
-                          dict(ctest={**suite, "tests": 2.0}),
-                          dict(suites=[{**suite, "failed": 1, "passed": 1}])):
-                path.write_text(json.dumps({**report, **delta}))
-                with self.assertRaises(ValueError):
-                    gate.read_reports(Path(tmp), row, origin)
-            path.write_text(json.dumps(report))
-            for member in (ctest, google):
-                member.write_text(xml.replace('name="two"', 'name="three"'))
-                with self.assertRaises(ValueError):
-                    gate.read_reports(Path(tmp), row, origin)
-                member.write_text(xml)
+                gate.read_reports(fixture.build, row, origin)
+            member.write_text(xml)
 
     def test_receipts_bind_actual_transcript_and_command(self):
         from hashlib import sha256
@@ -379,10 +392,15 @@ class VerificationTests(unittest.TestCase):
                 (folder / name).write_bytes(b"")
             receipt.write_text(json.dumps(dict(
                 command=command, stage="source-sdk-consumer", exit_code=0, child_returncode=0,
+                started_ns=11, finished_ns=15,
                 outcome="completed", withdrawal_complete=True, withdrawal_stable=True,
                 withdrawn_processes=[], stdout=empty, stderr=empty)))
             verify = gate.validate.command_receipt
             self.assertEqual(verify(receipt, "source-sdk-consumer"), command)
+            for window in ((12, 16), (10, 14), (16, 24)):
+                with self.subTest(window=window), self.assertRaises(ValueError):
+                    verify(receipt, "source-sdk-consumer", window=window)
+            self.assertEqual(verify(receipt, "source-sdk-consumer", window=(10, 16)), command)
             (folder / "stdout.txt").write_text("unexpected")
             with self.assertRaises(ValueError):
                 verify(receipt, "source-sdk-consumer")
