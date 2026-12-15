@@ -269,6 +269,18 @@ if __name__ == "__main__":
     for flag in ("build", "root", "output", "assembly"):
         parser.add_argument("--" + flag, required=True, type=Path)
     parser.add_argument("--target", required=True, choices=CHIPS)
+    parser.add_argument("--budget", action="store_true",
+                        help="enforce the hosted fixture budget and bind memory.json")
+    parser.add_argument("--tool-report", type=Path, help="bind the shared ESP-IDF unittest receipt")
     args = parser.parse_args()
-    atomic_json(args.output, report(args.build.resolve(), args.root.resolve(), args.target,
-                                    args.assembly.resolve()))
+    build = args.build.resolve()
+    assembly = args.assembly.resolve()
+    result = report(build, args.root.resolve(), args.target, assembly)
+    if args.budget:
+        from scripts.ci.esp_budget import hosted_budget
+        memory = build / "memory.json"
+        atomic_json(memory, hosted_budget(args.root.resolve(), assembly, build / "hosted_check.elf"))
+        result["budget_sha256"] = digest(memory)
+    if args.tool_report:
+        result["tool_report_sha256"] = digest(args.tool_report)
+    atomic_json(args.output, result)

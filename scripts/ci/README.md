@@ -17,6 +17,79 @@
 政策不表示远端branch protection已开启。外部工具按已有lock预备，固件configure
 不下载缺失依赖。
 
+`quality_tools.py` 的两个分析器读取 Native Debug 编译数据库，检查平台实现、
+厂商接入层、已有的 POSIX 模型、C API 合同、ESP-IDF 主机入口、SDK 验证消费者
+和机器人生命周期夹具。每次分析还在独占目录配置机器人的 Native Release
+`power` 工程，保留 `node.c` 在两个工程中的各自命令。调度回执的 `context_id`
+用于跨目录对账，`identity` 绑定实际编译参数和目录。后者不能由前者替代。
+仅在目标数据库中出现的 SDK 工程、厂商源码和其他测试内部夹具不在这项
+Native 分析范围内，仍按各自的编译、链接或运行合同验收。主机分析不授予
+ARM、ESP-IDF 目标或硬件资格。
+
 每个runner的参数和输出所有权以其 `--help` 与对应fixture合同为准。纯文档整理
 运行相关文档检查；生产／工具行为变更先执行真实RED再实现GREEN。Native、ARM、
 Source SDK、离线复现、候选与HIL的范围分别记录，不继承旧执行counts。
+
+## 从计划到本地判定
+
+在已准备所选依赖的检出根目录运行。用 `inventory` 查入口，`--detailed` 会实际展开
+unittest，读取各模式的 CTest、GoogleTest 和静态分析清单。未生成的清单列在
+`deferred`，发现条目不计为执行通过。各义务的 `claims` 对应计划内
+`policy.claims` 的判据、风险和责任。空负载 ARM、独立消费者、不同构建模式和
+不同分析上下文保留各自的身份。
+
+以下示例在 Linux 执行一轮完整集成验证。先按[维护流程](../../docs/development/workflow.md)
+准备锁定的主机、ARM、文档、工作流和分析工具。设置 `NEXUS_DOCS_TOOL_PREFIX`
+指向已安装的文档目录，准备匹配来源锁的 ESP-IDF、工具和 Python 环境，设置
+`IDF_COMPONENT_MANAGER=0`。使用没有本次目标产物的独立检出，保留原有工作树。
+各 Native 构建须能产生全新的 Ninja 记录，装配、SDK 和机器人目录也须未被占用。
+`--output` 仅隔离本轮计划、日志和分片回执，不改变各工具的构建目录。
+
+```sh
+set -eu
+base=$(git rev-parse HEAD^)
+run=$(date +%s)
+out="build/verification/$run"
+python -B scripts/ci/verification.py plan --profile integration --base "$base" \
+    --run-id "$run" --output "$out"
+sha=$(python -c 'import json,sys
+from tools.evidence.identity import canonical_digest
+print(canonical_digest(json.load(open(sys.argv[1], encoding="utf8"))))' "$out/plan.json")
+python -B scripts/ci/verification.py execute --profile integration --base "$base" \
+    --run-id "$run" --plan "$sha" --jobs 8 --workers 2 --output "$out"
+python -B scripts/ci/verification.py qualify --profile integration --plan "$sha" --output "$out"
+python -B scripts/ci/verification.py inventory --detailed --output "$out"
+```
+
+`execute` 也能直接创建计划。每次换用新执行编号和新目录。总编译槽在并行任务之间
+平分，装配命令每组至少需要四个槽。按可用内存限制 `--workers`。各项只执行一次，
+保留首次错误，阻塞依赖它的任务。用 `python tools/dev/dev.py timings <日志目录>`
+检查原始进程回执。并行时长有重叠，整轮耗时按 `execution.json` 的起止时间计算。
+
+默认 `execute` 执行 `developer`，只跑本地 Debug，允许未提交修改。`--profile pr`
+沿用变更范围。`integration` 和 `release` 对干净候选执行完整软件矩阵。
+`plan` 不带 `--profile` 时属于现有 CI，与 `result`、`gate` 配套。保留计划摘要和
+原始构建目录，独立复核须使用相同输入和工具路径。`decision.json` 的 `PASS`、
+`FAIL`、`BLOCKED` 分别返回 0、1、2。缺证、运行中断、未做独立发行审查均不可
+放行。硬件状态为 `not_executed`，`hardware` 不从软件结果取得实板资格。
+
+## 重建依赖图与复验增量
+
+基线和候选均使用完整 Git 提交号。`--arm` 可指向基线的 `build/affected-arm`
+或保存其清单与输入记录的归档。`--ci` 指向含同一基线 `plan.json` 及全部
+`assemblies-*` 目录的回执根。将构图时打印的规范摘要独立留存。
+
+```sh
+python -B scripts/ci/verification.py graph --base "$base" --arm "$arm" --ci "$ci" --output "$graph"
+python -B scripts/ci/verification.py shadow --base "$base" --head "$(git rev-parse HEAD)" \
+    --graph "$graph/graph.json" --graph-sha256 "$graph_sha" --output "$out"
+```
+
+`shadow` 只比较冻结提交。可再同时传入 `--full`、`--affected`，每个 JSON 对象
+从镜像 ID 映射到独立实跑的 `passed` 或 `failed`。漏选、缺项、身份不符和未知输入
+要求全量回退。图不参与当前必跑项的裁剪，没有实跑映射时不产生检出能力结论。
+
+使用新目录设置 `NEXUS_BUILD_CONTRACT_EVIDENCE_DIR`，运行
+`python -B -m unittest -v tests.integration.resources.test_build_artifacts`，
+在 `arm-artifacts-contract.json` 中核对无变化、预算、链接布局和源码变化的
+编译、重链、资源检查次数与文件摘要。纯阈值仍须重新检查，未知依赖保守重链。

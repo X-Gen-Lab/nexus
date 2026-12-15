@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import tomllib
 import unittest
+from unittest.mock import patch
 
 from scripts.ci import sdk_consumers
 from tools.maintenance.consumer_profiles import consumer_plan
@@ -23,6 +24,43 @@ def load_packaging_tool(name):
 
 
 class SDKChangeTests(unittest.TestCase):
+    def test_base_products_require_each_compiled_language_after_relocation(self):
+        from scripts.ci.verification_reports import sdk_products
+        from tools.evidence.common import file_identity
+        from tools.maintenance import consumer_profiles
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            build = root / "native build"
+
+            def product(name):
+                path = build / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("{}" if name.endswith(".json") else name)
+                return file_identity(path)
+
+            inputs = {"resolved": product("nexus/generated/resolved.json"),
+                      "compile_commands": product("compile_commands.json")}
+            images = {lang: {"elf": product("bin/installed_" + lang)}
+                      for lang in ("c", "cpp")}
+            image = {"images": images, "inputs": inputs}
+            entry = {"base_image": image}
+            report = {"profile": {"packages": ["stm32f4"]}, "consumers": [entry]}
+            rows = [{"name": "native", "scope": "native_executed"}]
+            with patch.object(consumer_profiles, "consumer_plan",
+                              return_value=consumer_plan()[:1]):
+                sdk_products(root, report, rows)
+                for wrong in ({}, {"base_image": {**image, "images": {"c": images["c"]}}},
+                              {"base_image": {**image, "images": {
+                                  "c": images["cpp"], "cpp": images["c"]}}},
+                              {"base_image": {**image, "inputs": {
+                                  **inputs, "compile_commands": inputs["resolved"]}}}):
+                    with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                        sdk_products(root, dict(report, consumers=[wrong]), rows)
+                (build / "bin/installed_cpp").write_text("replacement")
+                with self.assertRaises(ValueError):
+                    sdk_products(root, report, rows)
+
     def test_private_edit_skips_but_shared_lock_and_unknown_expand(self):
         private = "soc/other/other_family/drivers/uart/uart.c"
         device = "components/devices/tmp117/src/tmp117.c"

@@ -21,22 +21,37 @@ ARM_SCOPES = {
 }
 
 
-def check_arm(relative, report):
+def check_arm(relative, report, *, directory=None):
+    from scripts.ci.qualification import arm
+
     kind = Path(relative).parent.name
     field = "kind" if kind == "os-threadx" else "scope"
     if (report.get(field) != ARM_SCOPES[kind] or not report.get("commands") or
             report.get("physical_status") != "not_executed"):
         raise ValueError("missing or mismatched ARM report " + relative)
+    try:
+        arm.check(kind, report, directory)
+    except (KeyError, TypeError, AttributeError, IndexError) as error:
+        raise ValueError("malformed target evidence " + relative) from error
 
 
 def check_suite(relative, report):
-    from tools.testing.run_tool_tests import complete_counts
+    from tools.testing.module_workers import module_digests
+    from tools.testing.run_tool_tests import complete_counts, discover_cases
 
     suite = ("documentation" if relative == "quality/docs-tests.json"
              else Path(relative).stem.removeprefix("tools-"))
-    if (report.get("suite") != suite or report.get("scope") != "full-tool-domain" or
+    if (report.get("status") != "passed" or report.get("suite") != suite or
+            report.get("scope") != "full-tool-domain" or
             not complete_counts(report)):
         raise ValueError("incomplete tool suite " + relative)
+    expected = discover_cases(suite)
+    cases = sorted(case for ids in expected.values() for case in ids)
+    flat = suite in ("documentation", "esp-idf")
+    if (len(cases) != report["executed"] or
+            report.get("case_ids") != (cases if flat else expected) or
+            (not flat and report.get("modules") != module_digests(expected))):
+        raise ValueError("incomplete tool identities " + relative)
 
 
 def check_documentation(source, report):
@@ -48,7 +63,10 @@ def check_documentation(source, report):
         raise ValueError("incomplete documentation or wrong checkout")
 
 
-def check_native(directory, preset, report):
+def check_native(directory, preset, report, *, require_schedule=True):
+    from scripts.ci.native_contracts import check_ctest_settings, discovered_cases, instrumentation
+    from scripts.validation.junit import validate_junit
+
     ctest = report.get("ctest", {})
     suites = report.get("suites", [])
     for suite in [ctest, *suites]:
@@ -63,6 +81,7 @@ def check_native(directory, preset, report):
     registration = load_json(directory.parent / "google-contracts.json")
     binaries = [Path(name).name for name in registration["executables"]]
     plan = load_json(directory / "ctest-plan.txt", max_bytes=64 << 20)
+    check_ctest_settings(plan)
     tests = [row["name"] for row in plan["tests"]]
     if (report.get("preset") != preset or type(report.get("passed")) is not int or
             not suites or report["passed"] != sum(s["passed"] for s in suites) or
@@ -70,13 +89,31 @@ def check_native(directory, preset, report):
             sorted(binaries) != sorted(s["binary"] for s in suites) or
             len(set(tests)) != len(tests) or sorted(tests) != sorted(c["name"] for c in ctest["cases"])):
         raise ValueError("Native discovery and execution differ " + preset)
-    from scripts.ci.native_contracts import discovered_cases
+    commands = {row["command"][0]: row for row in plan["tests"]}
+    declared = registration.get("standalone")
+    if (not isinstance(declared, list) or not declared or len(set(declared)) != len(declared) or
+            len(tests) != len(declared) + len(binaries) or len(commands) != len(tests) or
+            set(commands) != set(declared + registration["executables"]) or
+            any(commands[path]["command"] != [path] for path in registration["executables"])):
+        raise ValueError("Incomplete Native executable coverage " + preset)
+    expected = [dict(name=Path(path).stem, binary=Path(path).name, status="passed",
+                     arguments=row["command"][1:])
+                for path, row in commands.items() if path in declared]
+    if (report.get("standalone") != expected or
+            any(commands[path]["name"] != Path(path).stem for path in declared) or
+            report.get("instrumentation") != instrumentation(preset, directory.parent) or
+            ctest != validate_junit(directory.parent / "ctest-results.xml")):
+        raise ValueError("Native standalone, instrumentation or CTest evidence differs " + preset)
 
     for index, (binary, suite) in enumerate(zip(binaries, suites, strict=True)):
         discovery = directory / f"discovery-{index}.txt"
         expected = discovered_cases(regular_file(discovery).read_text(encoding="utf-8"))
-        if suite["binary"] != binary or {(c["classname"], c["name"]) for c in suite["cases"]} != expected:
+        evidence = validate_junit(directory / "google" / (binary + ".xml"), google=True)
+        if (suite != dict(evidence, binary=binary) or
+                {(c["classname"], c["name"]) for c in suite["cases"]} != expected):
             raise ValueError("Native discovery mismatch " + binary)
+    if not require_schedule and "build_schedule_sha256" not in report:
+        return None
     return sha256_value(report.get("build_schedule_sha256"))
 
 
@@ -170,30 +207,35 @@ def sdk_products(directory, report, rows):
         configuration = load_json(resolved)
         database = build / "compile_commands.json"
         regular_file(database)
-        image = consumer.get("service_image") or consumer.get("selected_image") or consumer.get("eeprom_image")
+        field = {"base": "base_image", "services": "service_image",
+                 "selected": "selected_image", "at24c02": "eeprom_image"}[kind]
+        image = consumer.get(field)
+        if not image or {k for k in consumer if k.endswith("_image")} != {field}:
+            raise ValueError("missing or conflicting SDK evidence " + row["name"])
         if kind == "services":
             check_service_retention(spec, configuration, image["retention"])
-        if image:
-            inputs = image.get("inputs", image)
-            sdk_product(resolved, inputs["resolved"])
-            if "compile_commands" in inputs:
-                sdk_product(database, inputs["compile_commands"])
-            products = list(image["images"].values()) if "images" in image else [image]
+        inputs = image.get("inputs", image)
+        sdk_product(resolved, inputs["resolved"])
+        if "compile_commands" in inputs or kind == "base":
+            sdk_product(database, inputs["compile_commands"])
+        if kind in {"base", "at24c02"}:
+            if set(image.get("images", {})) != {"c", "cpp"}:
+                raise ValueError("missing SDK language " + row["name"])
+            products = [image["images"][lang] for lang in ("c", "cpp")]
         else:
-            products = [None, None]  # The base reference always builds both C and C++.
+            products = [image]
         observed = set()
         for index, product in enumerate(products):
-            if product:
-                files = product.get("artifacts", product.get("inputs", product))
-                elf = build / "bin" / PureWindowsPath(files["elf"]["path"]).name
-                sdk_product(elf, files["elf"])
-                retention = product.get("retention")
-                if retention:
-                    sdk_product(build / PureWindowsPath(retention["path"]).name, retention)
-            else:
+            files = product.get("artifacts", product.get("inputs", product))
+            elf = build / "bin" / PureWindowsPath(files["elf"]["path"]).name
+            if kind == "base":
                 suffix = "" if row["scope"] == "native_executed" else ".elf"
-                elf = build / "bin" / (("installed_c", "installed_cpp")[index] + suffix)
-                regular_file(elf)
+                if elf.name != ("installed_c", "installed_cpp")[index] + suffix:
+                    raise ValueError("wrong SDK base language " + elf.name)
+            sdk_product(elf, files["elf"])
+            retention = product.get("retention")
+            if retention:
+                sdk_product(build / PureWindowsPath(retention["path"]).name, retention)
             if elf in observed:
                 raise ValueError("repeated SDK product")
             observed.add(elf)
@@ -204,8 +246,7 @@ def sdk_products(directory, report, rows):
                     manifest["image_sha256"] != configuration["image_sha256"]):
                 raise ValueError("different SDK configuration")
             sdk_product(resolved, manifest["resolved"])
-            if product:
-                sdk_arm_outputs(product, manifest["artifacts"])
+            sdk_arm_outputs(product, manifest["artifacts"])
             for key, suffix in (("elf", ".elf"), ("binary", ".bin"), ("map", ".map"),
                                 ("resources", ".resources.json")):
                 sdk_product(elf.with_suffix(suffix), manifest["artifacts"][key])
@@ -258,11 +299,13 @@ def check_robot(directory, source, report, package, wheel):
 
 def check_hosted(root, source, path, report):
     """Bind the hosted worker to this revision, input assembly and actual images."""
+    from scripts.ci.esp_budget import check_budget, hosted_policy, summarize
     from scripts.ci.esp_hosted import ARTIFACTS, expected_owners
+    from tools.evidence.identity import canonical_digest
     build = path.parent
     target = build.parent.name
     assembly = root / "boards/espressif" / target / (build.name + ".toml")
-    pin = load_json(root / "dependencies/esp-idf.lock.json")["commit"]
+    lock = load_json(root / "dependencies/esp-idf.lock.json")
     provenance = report.get("provenance")
     if (not isinstance(provenance, dict) or provenance.get("dirty") is not False
             or provenance.get("commit") != source["checkout"] or provenance.get("tree") != source["tree"]
@@ -271,7 +314,7 @@ def check_hosted(root, source, path, report):
     memory = report.get("memory")
     if (report.get("target") != target or report.get("source") != source["checkout"]
             or report.get("source_tree") != source["tree"] or report.get("dirty") is not False
-            or report.get("sdk_commit") != pin
+            or report.get("sdk_commit") != lock["commit"]
             or report.get("physical_qualification") != "not_executed"
             or not isinstance(memory, dict) or not memory
             or any(type(n) is not int or n <= 0 for n in memory.values())):
@@ -296,3 +339,30 @@ def check_hosted(root, source, path, report):
             or resolved["soc_sha256"] != digest(root / "soc/espressif/facts" / (target + ".json"))
             or resolved["sdkconfig_sha256"] != artifacts["config/sdkconfig.json"]["sha256"]):
         raise ValueError("stale IDF assembly or SDK configuration")
+    budget = build / "memory.json"
+    if not report.get("budget_sha256") or report["budget_sha256"] != digest(budget):
+        raise ValueError("unbound hosted budget")
+    receipt = load_json(budget)
+    label, policy = hosted_policy(root, assembly)
+    if (receipt.get("units") != "bytes" or receipt.get("budgets_checked") != [label]
+            or receipt.get("assembly_sha256") != resolved["assembly_sha256"]
+            or canonical_digest(receipt.get("ceilings")) != canonical_digest(policy["ceilings"])
+            or not isinstance(receipt.get("records"), dict) or set(receipt["records"]) != {label}):
+        raise ValueError("wrong hosted budget or workload")
+    # Reconstruct the charge from the independent ELF layout and actual BIN.
+    sizes = summarize(memory, artifacts["hosted_check.bin"]["bytes"])
+    expected = dict(profile="full", target=target, tool=report["app"]["compiler"],
+                    config=resolved["sdkconfig_sha256"], idf=lock["tag"],
+                    cores=load_json(build / "config/sdkconfig.json")["FREERTOS_NUMBER_OF_CORES"],
+                    files={name: item["sha256"] for name, item in artifacts.items()
+                           if name.startswith("hosted_check.")},
+                    sections=memory, sizes=sizes, physical_qualification="not_executed")
+    observed = receipt["records"][label]
+    if (not isinstance(observed, dict) or not sizes["iram"] or not sizes["internal_static"]
+            or canonical_digest({k: observed.get(k) for k in expected}) != canonical_digest(expected)):
+        raise ValueError("hosted memory evidence does not match the application")
+    check_budget(label, expected, policy)
+    tools = build.parents[1] / "tools-esp-idf.json"
+    if not report.get("tool_report_sha256") or report["tool_report_sha256"] != digest(tools):
+        raise ValueError("unbound hosted tool report")
+    check_suite(tools.name, load_json(tools))

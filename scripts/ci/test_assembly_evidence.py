@@ -1,14 +1,131 @@
 """Round-trip the selected outputs and compare actual old and new target closures."""
 
+from copy import deepcopy
 from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts.ci import assembly_evidence as evidence
 
 
 class BundleTests(unittest.TestCase):
+    def test_provider_audit_must_settle_each_selected_toml(self):
+        from scripts.ci import assembly_chunks as chunks
+        from scripts.ci.arch_compile import digest
+        from tools.evidence.common import atomic_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            fixtures = root / "tests/integration/assemblies/example"
+            fixtures.mkdir(parents=True)
+            paths = [fixtures / "a.toml", fixtures / "b.toml"]
+            for path in paths:
+                path.write_text(path.name)
+            case = chunks.provider(root, "example")
+            source = {"commit": "2" * 40}
+            rows = [dict(status="passed", assembly=digest(path)) for path in paths]
+            report = dict(status="passed", source_before=source, source_after=source,
+                          fixture_count=2, source_inputs_stable=True, tools_stable=True,
+                          physical_status="not_executed", fixtures=rows,
+                          kind="selected_provider_assembly_matrix")
+            report_path = root / case.directory / "report.json"
+            atomic_json(report_path, report)
+            evidence.validate_provider(root, case, source["commit"])
+            for change in (dict(status="failed"), dict(source_inputs_stable=False),
+                           dict(source_after={"commit": "3" * 40}), dict(fixture_count=1),
+                           dict(fixtures=rows[:1]), dict(fixtures=rows[:1] * 2),
+                           dict(fixtures=[rows[0], dict(rows[1], status="failed")])):
+                atomic_json(report_path, {**report, **change})
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    evidence.validate_provider(root, case, source["commit"])
+
+    def test_bundle_checks_the_completed_attempt_at_its_isolated_output(self):
+        from scripts.ci import assembly_chunks as chunks
+        from tools.evidence.common import atomic_json, load_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            output = root / "reports" / "feature-2"
+            case = chunks.Case("example", "native", "build/example",
+                               [["-c", "pass"]], ("bin/app",))
+            (root / case.directory / "bin").mkdir(parents=True)
+            (root / case.directory / "bin/app").write_bytes(b"app")
+            group = [case]
+            chunk = "feature-2"
+            digest = chunks.digest(group)
+            report = dict(source="2" * 40, run_id="15", attempt="3", chunk=chunk,
+                          digest=digest, plan=chunks.contracts({chunk: group})[0]["cases"],
+                          results=[dict(name="example", status="PASS", exits=[0])])
+            path = output / "assembly-results/report.json"
+            env = dict(GITHUB_SHA="2" * 40, GITHUB_RUN_ID="15", GITHUB_RUN_ATTEMPT="3")
+            with mock.patch.object(chunks, "plan", return_value={chunk: group}), \
+                    mock.patch.dict(evidence.os.environ, env):
+                for change in ({"attempt": "2"}, {"results": []}, {"plan": []}):
+                    atomic_json(path, {**report, **change})
+                    with self.assertRaises(ValueError):
+                        evidence.bundle(root, chunk, output=output)
+                    self.assertFalse((output / "assembly-evidence.tgz").exists())
+                atomic_json(path, report)
+                with self.assertRaises(ValueError):
+                    evidence.bundle(root, chunk, output=output)
+                log = path.parent / case.name / "0.log"
+                result = chunks.process.run(
+                    [evidence.sys.executable, *case.commands[0]], cwd=root,
+                    env=evidence.os.environ, stage=case.name, log=log)
+                self.assertEqual(result.returncode, 0)
+                evidence.bundle(root, chunk, output=output)
+                self.assertEqual(load_json(path.parent / "observed.json")["images"], {})
+                self.assertTrue((output / "assembly-evidence.tgz").is_file())
+                self.assertFalse((root / "build/assembly-evidence.tgz").exists())
+                with self.assertRaises(ValueError):
+                    evidence.bundle(root, chunk, output=output)
+
+    def test_provider_fixtures_and_preset_images_have_exact_membership(self):
+        from scripts.ci import assembly_chunks as chunks
+        from tools.evidence.common import digest
+
+        plan = chunks.contracts(chunks.plan(evidence.ROOT))
+        cases = {case["name"]: case for row in plan for case in row["cases"]}
+        selected = [cases[k] for k in ("can_assembly", "stm32-f103rb-baremetal",
+                                      "fixture-io-evolution-native-uart9n1")]
+        fixtures = sorted((evidence.ROOT / "tests/integration/assemblies/can_assembly").glob("*.toml"))
+        name = "stm32-f103rb-baremetal"
+        preset = chunks.dependencies.preset_selection(evidence.ROOT, name)
+        self.assertEqual(len(fixtures), 2)
+
+        def image(target, assembly):
+            startup = target + "_nexus_startup"
+            return dict(profile="1" * 64, manifest=assembly, assembly=assembly,
+                        contexts={"3" * 64: dict(target=target, inputs=["app.c"]),
+                                  "4" * 64: dict(target=startup, inputs=["start.S"])},
+                        dependencies={target: [startup], startup: []})
+
+        images = {f"{name}/bin/nexus_firmware.manifest.json":
+                  image("nexus_firmware", preset["assembly"]["sha256"])}
+        for i, fixture in enumerate(fixtures):
+            key = (f"controller-routes/can_assembly/{i:03d}-can_assembly-{fixture.stem}"
+                   "/bin/can_controller_fixture.manifest.json")
+            images[key] = image("can_controller_fixture", digest(fixture))
+        evidence.validate_images(selected, images)
+        evidence.validate_images(selected[-1:], {})
+        preset_key, first, second = images
+        invalid = [{k: v for k, v in images.items() if k != omitted} for omitted in images]
+        invalid += [{**images, first: images[second]}, {**images, "extra": images[first]},
+                    {**images, first: dict(images[first], contexts={})},
+                    {**images, first: dict(images[first], manifest=images[second]["manifest"])},
+                    {**images, preset_key: dict(images[preset_key], assembly="f" * 64)}]
+        incomplete = deepcopy(images)
+        del incomplete[second]["contexts"]["4" * 64]
+        invalid.append(incomplete)
+        malformed = deepcopy(images)
+        malformed[first]["dependencies"] = list(images[first]["dependencies"])
+        invalid.append(malformed)
+        for i, changed in enumerate(invalid):
+            with self.subTest(case=i), self.assertRaises(ValueError):
+                evidence.validate_images(selected, changed)
+
     def test_shadow_compares_qualified_cases_independently_of_worker_placement(self):
         from scripts.ci import assembly_chunks as chunks, verification
         from tools.evidence.common import atomic_json, digest

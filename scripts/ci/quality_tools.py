@@ -23,11 +23,28 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.ci import scheduling
 from tools.dev import process
-from tools.evidence.common import atomic_json, digest
+from tools.evidence.common import atomic_json, digest, sha256_value
 from tools.evidence.identity import canonical_digest
 
 OWNED = {"core", "io", "os", "components", "arch", "boards", "soc", "drivers", "platform",
-         "tools"}
+         "tools", "integrations"}
+
+# Native fault injection uses the chassis policy and renamed entry points.
+# The standalone power project compiles node.c under Release and supplies main.
+CONSUMER = "tests/integration/robot"
+CONSUMER_PROFILES = {
+    "robot-lifecycle": {"node.c", "chassis.c", "run.c", "uart_only.c"},
+    "robot-power": {"node.c", "power.c", "scenario.c"},
+}
+SDK = "cmake/package/verification"
+NATIVE_SDK = {
+    f"{SDK}/io_evolution/consumers/native-time-empty.c",
+    f"{SDK}/io_evolution/consumers/native-time-pair.c",
+    f"{SDK}/mcuboot_boot/public_key.c",
+}
+NATIVE_CONSUMERS = {"tests/integration/c_api", "tests/integration/esp_idf/main"}
+PUBLIC_CONSUMERS = NATIVE_CONSUMERS | {SDK}
+CONSUMER_SCOPES = set(CONSUMER_PROFILES) | {"public-consumer"}
 
 # Register models compile the production translation units separately with
 # their actual model defines. The compilation database is the scope authority.
@@ -327,7 +344,7 @@ def predefines(entry: dict, output, *, log_directory=None,
     return ["-D" + name + ("=" + value if value else "=") for name, value in sorted(definitions.items())]
 
 
-def commands(root: Path, build: Path) -> list[dict]:
+def commands(root: Path, build: Path, *, consumer_only=False) -> list[dict]:
     raw = json.loads((build / "compile_commands.json").read_text())
     if not isinstance(raw, list):
         raise ValueError("compilation database must be a list")
@@ -342,18 +359,94 @@ def commands(root: Path, build: Path) -> list[dict]:
             relative = source.relative_to(root)
         except ValueError:
             continue
+        entry = {**entry, "file": str(source), "directory": str(directory)}
         model_source = HOST_MODELS.get(relative.as_posix())
-        if relative.parts and (relative.parts[0] in OWNED or model_source):
-            if not source.is_file():
-                raise ValueError(f"missing compilation source: {source}")
-            if model_source and not (root / model_source).is_file():
-                raise ValueError(f"missing modeled production source: {model_source}")
-            selected.append({**entry, "file": str(source), "directory": str(directory),
-                             "nexus_analysis_scope": "host-model" if model_source else "production",
-                             "nexus_production_source": model_source or relative.as_posix()})
+        if relative.is_relative_to(CONSUMER) and relative.suffix == ".c":
+            scope = "robot-power" if consumer_only else "robot-lifecycle"
+        elif consumer_only or not relative.parts:
+            continue
+        elif relative.suffix == ".c" and any(
+                relative.is_relative_to(path) for path in PUBLIC_CONSUMERS):
+            scope = "public-consumer"
+        elif model_source or relative.parts[0] in OWNED:
+            scope = "host-model" if model_source else "production"
+        else:
+            continue
+        if not source.is_file():
+            raise ValueError(f"missing compilation source: {source}")
+        if model_source and not (root / model_source).is_file():
+            raise ValueError(f"missing modeled production source: {model_source}")
+        if scope in CONSUMER_SCOPES:
+            compiler_query(entry)
+        selected.append({**entry, "nexus_build": str(build),
+                         "nexus_analysis_scope": scope,
+                         "nexus_production_source": model_source or relative.as_posix()})
     if not selected:
         raise ValueError("zero owned translation units; analysis cannot pass")
     return selected
+
+
+def configure_consumer(root, directory, cancel_event, timeout):
+    """Get the missing consumer contexts from their own CMake project."""
+    source = root / CONSUMER
+    build = directory / "power"
+    argv = ["cmake", "-S", str(source), "-B", str(build), "-G", "Ninja",
+            "-DCMAKE_BUILD_TYPE=Release", "-DROBOT_NODE=power",
+            "-DNEXUS_TEST_SUPPORT=ON", f"-DNexus_DIR={root / 'cmake'}",
+            f"-DNEXUS_ASSEMBLY_FILE={source / 'native.toml'}"]
+    result = execute(argv, cwd=root, log=directory / "consumer.log",
+                     cancel_event=cancel_event, timeout=timeout)
+    if result.returncode:
+        if result.returncode == 130:
+            cancel_event.set()
+        raise ValueError(f"consumer configure exited {result.returncode}: "
+                         f"{result.receipt_path}")
+    return build
+
+
+def check_context_ids(rows):
+    if len({sha256_value(row.get("context_id")) for row in rows}) != len(rows):
+        raise ValueError("Duplicate logical analysis context")
+
+
+def validate_consumers(root, report):
+    """Check the scheduled profiles against the checkout, including new units."""
+    sha256_value(report.get("consumer_database_sha256"))
+    check_context_ids(report["contexts"])
+    expected = {(profile, f"{CONSUMER}/{name}")
+                for profile, names in CONSUMER_PROFILES.items() for name in names}
+    files = {p.relative_to(root).as_posix(): p
+             for base in PUBLIC_CONSUMERS | {CONSUMER}
+             for p in (root / base).rglob("*.c")}
+    # The SDK also ships target-only consumers. Their ARM commands cannot be
+    # inferred from this Native database. Native contract trees are exhaustive.
+    required = {source for source in files
+                if not source.startswith(SDK + "/") or source in NATIVE_SDK}
+    observed = set()
+    for row in report["contexts"]:
+        scope, source = row.get("scope"), row.get("source")
+        if not isinstance(scope, str) or not isinstance(source, str):
+            raise ValueError("Missing analysis source or scope")
+        if scope in CONSUMER_SCOPES:
+            if (source not in files or row.get("source_sha256") != digest(files[source])
+                    or (scope in CONSUMER_PROFILES) != source.startswith(CONSUMER + "/")):
+                raise ValueError(f"Unknown or changed consumer: {source}")
+            entry = row.get("compilation_entry")
+            if (not isinstance(entry, dict) or not isinstance(entry.get("directory"), str)
+                    or not isinstance(entry.get("file"), str)
+                    or not entry["file"].replace("\\", "/").endswith("/" + source)
+                    or row["identity"] != context_identity(entry, analysis_arguments(entry))):
+                raise ValueError(f"Mismatched consumer compilation: {source}")
+            if "results" in report:
+                result = report["results"][row["index"]]
+                expected_database = database_bytes(report["kind"], entry)
+                if result["database_sha256"] != hashlib.sha256(expected_database).hexdigest():
+                    raise ValueError(f"Mismatched consumer database: {source}")
+            observed.add((scope, source))
+    missing = sorted(expected - observed)
+    uncovered = sorted(required - {source for _, source in observed})
+    if missing or uncovered:
+        raise ValueError(f"Missing consumer contexts: {missing}, uncovered: {uncovered}")
 
 
 def compilation_entry(entry: dict) -> dict:
@@ -680,8 +773,21 @@ class AnalysisInputs:
                 raise ValueError('External header ownership changed during analysis')
 
 
+def context_identity(entry, arguments):
+    return canonical_digest([entry["directory"], entry["file"], arguments])
+
+
+def logical_context(root, entry, arguments):
+    """Inventory identity only. Execution still uses the unmodified context."""
+    def portable(value):
+        return value.replace(entry["nexus_build"], "$BUILD").replace(str(root), "$ROOT")
+
+    return canonical_digest([entry["nexus_analysis_scope"], entry["nexus_production_source"],
+                             portable(entry["directory"]), [portable(arg) for arg in arguments]])
+
+
 def analysis_plan(kind, root, selected, contexts, parallel, database_sha256):
-    """Keep full semantic identities separate from path-portable timing hints."""
+    """Keep full semantic identities separate from inventory and timing hints."""
     costs, median = scheduling.history(kind)
     rows = []
     for index, context in enumerate(contexts):
@@ -689,19 +795,29 @@ def analysis_plan(kind, root, selected, contexts, parallel, database_sha256):
         arguments = analysis_arguments(entry)
         # A historical cost can only change placement, never equivalence.
         hint = canonical_digest([arg.replace(str(root), "$ROOT") for arg in arguments[1:]])[:20]
-        identity = canonical_digest([entry["directory"], entry["file"], arguments])
-        rows.append({"index": index, "identity": identity,
+        rows.append({"index": index, "identity": context_identity(entry, arguments),
+                     "context_id": logical_context(root, entry, arguments),
+                     "scope": entry["nexus_analysis_scope"],
+                     "source": entry["nexus_production_source"],
                      "compilation_indexes": context["compilation_indexes"],
                      "estimated_ms": costs.get(hint, median), "measured": hint in costs})
+        if entry["nexus_analysis_scope"] in CONSUMER_SCOPES:
+            rows[-1]["source_sha256"] = digest(entry["file"])
+            rows[-1]["compilation_entry"] = compilation_entry(entry)
+    check_context_ids(rows)
     return scheduling.plan(kind, parallel, 4, rows, len(selected), database_sha256=database_sha256)
+
+
+def database_bytes(kind, entry):
+    projected = (compilation_entry(entry) if kind == "tidy"
+                 else cppcheck_compilation_entry(entry))
+    return json.dumps([projected]).encode()
 
 
 def validate_database(kind, entry, directory):
     """The single-entry database consumed by the analyzer must survive the run intact."""
-    projected = (compilation_entry(entry) if kind == "tidy"
-                 else cppcheck_compilation_entry(entry))
     actual = (directory / "compile_commands.json").read_bytes()
-    if actual != json.dumps([projected]).encode():
+    if actual != database_bytes(kind, entry):
         raise ValueError("Changed analysis context database")
     return hashlib.sha256(actual).hexdigest()
 
@@ -718,8 +834,8 @@ def analyze_context(kind, root, tool, index, context, directory, cancel_event,
             database.write_text(json.dumps([compilation_entry(entry)]))
             argv = [tool, entry["file"], "-p", str(directory),
                     "--checks=" + TIDY_CHECKS, "--warnings-as-errors=*",
-                    "--header-filter=" + str(root) +
-                    "/(" + "|".join(sorted(OWNED)) + ")/.*"]
+                    "--header-filter=" + re.escape(str(root)) +
+                    "/(" + "|".join(sorted(OWNED | PUBLIC_CONSUMERS | {CONSUMER})) + ")/.*"]
         else:
             projected = cppcheck_compilation_entry(entry)
             database.write_text(json.dumps([projected]))
@@ -778,13 +894,25 @@ def run(kind: str, root: Path, build: Path, tool: str, report: Path, *,
         database = build / "compile_commands.json"
         initial = digest(database)
         selected = commands(root, build.resolve())
-        contexts = analysis_contexts(selected)
-        plan = analysis_plan(kind, root, selected, contexts, parallel, initial)
-        atomic_json(schedule, {**plan, "status": "planned"})
-        inputs = AnalysisInputs()
         attempts = report.parent / (report.stem + ".contexts")
         attempts.mkdir(exist_ok=True)
         directory = Path(tempfile.mkdtemp(prefix="run-", dir=attempts))
+        if threading.current_thread() is threading.main_thread():
+            for signum in (signal.SIGINT, signal.SIGTERM):
+                previous[signum] = signal.getsignal(signum)
+                signal.signal(signum, lambda signum, frame: cancel_event.set())
+        consumer = None
+        if root == ROOT or (root / CONSUMER).exists():
+            consumer = configure_consumer(root, directory.resolve(), cancel_event, timeout)
+            consumer_digest = digest(consumer / "compile_commands.json")
+            selected.extend(commands(root, consumer, consumer_only=True))
+        contexts = analysis_contexts(selected)
+        plan = analysis_plan(kind, root, selected, contexts, parallel, initial)
+        if consumer:
+            plan["consumer_database_sha256"] = consumer_digest
+            validate_consumers(root, plan)
+        atomic_json(schedule, {**plan, "status": "planned"})
+        inputs = AnalysisInputs()
         with report.open("w", encoding="utf-8") as output:
             output.write(f"Owned translation units: {len(selected)}\n")
             output.write(f"Unique analysis contexts: {len(contexts)}\n")
@@ -814,10 +942,6 @@ def run(kind: str, root: Path, build: Path, tool: str, report: Path, *,
                     output.write("Analysis execution failed: analyzer could not be launched\n")
                 output.write(f"Version command failed: {version.returncode}\n")
                 return 130 if version.returncode == 130 else 1
-            if threading.current_thread() is threading.main_thread():
-                for signum in (signal.SIGINT, signal.SIGTERM):
-                    previous[signum] = signal.getsignal(signum)
-                    signal.signal(signum, lambda signum, frame: cancel_event.set())
             # Workers never share a database, output stream, forced-header
             # wrapper or runner log. Wait for every retained result even after
             # one finding; cancellation withdraws active children and prevents
@@ -847,9 +971,14 @@ def run(kind: str, root: Path, build: Path, tool: str, report: Path, *,
                 return 130 if cancel_event.is_set() else 1
             if digest(database) != initial:
                 raise ValueError("Compilation database changed during analysis")
+            if consumer and digest(consumer / "compile_commands.json") != consumer_digest:
+                raise ValueError("Changed consumer compilation database")
             for index, context in enumerate(contexts):
                 validate_database(kind, context["entry"], directory / str(index))
-            atomic_json(schedule, scheduling.completed(plan, results))
+            completed = scheduling.completed(plan, results)
+            if consumer:
+                validate_consumers(root, completed)
+            atomic_json(schedule, completed)
             return 0
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         with report.open("a", encoding="utf-8") as output:

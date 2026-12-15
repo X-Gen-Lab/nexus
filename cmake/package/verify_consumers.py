@@ -22,8 +22,8 @@ if __name__ == "__main__":
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.configure.metadata import load_policy  # noqa: E402
 from tools.dev import process  # noqa: E402
-from tools.evidence.common import file_identity, regular_file  # noqa: E402
-from tools.maintenance.consumer_profiles import (BASE_CONSUMERS, EEPROM_CONSUMERS,
+from tools.evidence.common import atomic_json, file_identity, regular_file  # noqa: E402
+from tools.maintenance.consumer_profiles import (BASE_CONSUMERS, CONSUMER_POLICY, EEPROM_CONSUMERS,
                                      EEPROM_DIRECTORY, EEPROM_SOURCES,
                                      EEPROMConsumer, F103RB_CONSUMER,
                                      FULL_CONSUMER_PACKAGES,
@@ -1499,6 +1499,39 @@ def positive_parallel(value):
         raise argparse.ArgumentTypeError(str(error)) from error
 
 
+def check_base_images(sdk, source, build, arm, run_checked):
+    """Bind the independent C and C++ programs to this build's inputs."""
+    database = build / "compile_commands.json"
+    inputs = {"compile_commands": file_identity(database),
+              "resolved": file_identity(build / "nexus/generated/resolved.json")}
+    public = [entry for entry in json.loads(database.read_bytes())
+              if Path(entry["file"]).name in {"main.c", "main.cpp"}]
+    if sorted(Path(entry["file"]) for entry in public) != [
+            source / "main.c", source / "main.cpp"]:
+        raise ValueError("Both base consumer translation units must compile")
+    if any(private_compile_inputs(entry, sdk) for entry in public):
+        raise ValueError("Private implementation input leaked into product source")
+    images = {}
+    for language in ("c", "cpp"):
+        target = "installed_" + language
+        executable = build / "bin" / (target + (".elf" if arm else ""))
+        image = {"elf": file_identity(executable)}
+        if arm:
+            for suffix in ("bin", "map", "resources.json"):
+                image[suffix] = file_identity(executable.with_suffix("." + suffix))
+            budget = json.loads(Path(image["resources.json"]["path"]).read_bytes())
+            if (budget["status"] != "passed" or budget.get("violations")
+                    or budget["elf"] != image["elf"] or budget["resolved"] != inputs["resolved"]):
+                raise ValueError("MCU consumer resource/configuration binding failed")
+        else:
+            run_checked([str(executable)])
+        images[language] = image
+    for item in [*inputs.values(), *(item for image in images.values() for item in image.values())]:
+        if file_identity(item["path"]) != item:
+            raise ValueError("Base inputs changed during observation")
+    return {"inputs": inputs, "images": images}
+
+
 def verify_consumer(kind, specification, prefix, output, identity, run_checked):
     """Execute one complete independent chain from the shared transport plan."""
     sdk = prefix / "share/nexus/src"
@@ -1510,23 +1543,7 @@ def verify_consumer(kind, specification, prefix, output, identity, run_checked):
         run_checked(command)
         run_checked(["cmake", "--build", str(build), "--parallel", "1",
                      "--target", "installed_c", "installed_cpp"])
-        commands = json.loads((build / "compile_commands.json").read_text())
-        for entry in commands:
-            if Path(entry["file"]).name not in {"main.c", "main.cpp"}:
-                continue
-            if private_compile_inputs(entry, sdk):
-                raise ValueError(
-                    "Private implementation input leaked into product source")
-        if arm:
-            for application in ("installed_c", "installed_cpp"):
-                resources = json.loads((build / "bin" /
-                    (application + ".resources.json")).read_text())
-                if resources["status"] != "passed":
-                    raise ValueError(
-                        "MCU consumer resource/configuration binding failed")
-        else:
-            for application in ("installed_c", "installed_cpp"):
-                run_checked([str(build / "bin" / application)])
+        return check_base_images(sdk, source, build, arm, run_checked)
     elif kind == "at24c02":
         return verify_eeprom(prefix, output, specification, identity, run_checked)
     elif kind == "services":
@@ -1552,7 +1569,6 @@ def verify_consumer(kind, specification, prefix, output, identity, run_checked):
         return image
     else:
         raise ValueError("Unknown consumer plan domain")
-    return None
 
 
 class ConsumerCancelled(Exception):
@@ -1680,6 +1696,7 @@ def main(argv=None):
     prefix, output = args.prefix.absolute(), args.output.absolute()
     records = []
     report = {"schema_version": 1, "kind": "source_sdk_consumer_verification",
+              "consumer_policy": CONSUMER_POLICY,
               "prefix": str(prefix), "status": "failed",
               "physical_status": "not_executed", "commands": records,
               "selected_images": [], "service_images": [],
@@ -1805,9 +1822,8 @@ def main(argv=None):
                                         identity, command_runner(
                                             position + 1, local_records[position]))
                 outcome["status"] = "passed"
-                if image is not None:
-                    outcome[{"services": "service_image", "at24c02": "eeprom_image",
-                             "selected": "selected_image"}[kind]] = image
+                outcome[{"base": "base_image", "services": "service_image",
+                         "at24c02": "eeprom_image", "selected": "selected_image"}[kind]] = image
             except ConsumerCancelled as error:
                 outcome["error"] = str(error)
             except Exception as error:
@@ -1884,8 +1900,6 @@ def main(argv=None):
             error.exit_code = 130
             remember_failure(0, error)
         if failures:
-            report["failures"] = failures
-            report["first_failure"] = failures[0]
             raise ValueError(failures[0]["error"])
         if len(results) != len(plan) or any(
                 item is None or item["status"] != "passed" for item in results):
@@ -1900,18 +1914,20 @@ def main(argv=None):
     except Exception as error:
         if not failures:
             remember_failure(0, error)
-        report["failures"] = failures
-        report["first_failure"] = failures[0]
-        report["error"] = failures[0]["error"]
-        print(f"Source SDK consumers rejected: {report['error']}",
-              file=sys.stderr)
     finally:
         if scratch is not None:
-            scratch.cleanup()
+            try:
+                scratch.cleanup()
+            except OSError as error:
+                remember_failure(0, ValueError(f"SDK archive cleanup failed: {error}"))
+    if failures:
+        report.update(status="failed", failures=failures,
+                      first_failure=failures[0], error=failures[0]["error"])
+        print(f"Source SDK consumers rejected: {report['error']}",
+              file=sys.stderr)
     if (output_prepared and output.is_dir() and
             (output / ".nexus-sdk-consumer-check").is_file()):
-        (output / "verification.json").write_text(
-            json.dumps(report, indent=2, sort_keys=True) + "\n")
+        atomic_json(output / "verification.json", report)
     return 0 if report["status"] == "passed" else 1
 
 

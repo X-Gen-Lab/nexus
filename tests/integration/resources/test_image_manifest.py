@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -258,6 +259,167 @@ class ImageContractTests(unittest.TestCase):
         repaired = self.manifest("beta")
         self.assertEqual(repaired["linked_configuration_sha256"], current["configuration_sha256"])
 
+    def test_ram_recheck_distinguishes_compile_timing_from_link_inputs(self):
+        self.project()
+        self.compile("alpha")
+        before = self.manifest("alpha")
+        # Replay a timing-only change in Ninja's observed command history.
+        # The command, object, deps and all their mtimes are unchanged.
+        log = self.build / ".ninja_log"
+        lines = log.read_text().splitlines()
+        unit, = [row for row in before["graph"]["compilations"]
+                 if row["target"] == "alpha"]
+        obj = Path(unit["object"]["path"]).relative_to(self.build).as_posix()
+        index, = [i for i, line in enumerate(lines)
+                  if line.split("\t")[3:4] == [obj]]
+        fields = lines[index].split("\t")
+        fields[1] = str(int(fields[1]) + 1)
+        lines[index] = "\t".join(fields)
+        log.write_text("\n".join(lines) + "\n")
+        assembly = self.source / "assembly.toml"
+        assembly.write_text(assembly.read_text().replace("32768", "28672"))
+        output = self.compile("alpha")
+        self.assertIn("ELF budget: passed", output)
+        self.assertNotIn("Building", output)
+        self.assertNotIn("Linking", output)
+        manifest = self.build / "alpha/bin/alpha.manifest.json"
+        current = artifacts.verify_manifest(manifest)
+        self.assertNotEqual(before["configuration_sha256"],
+                            current["configuration_sha256"])
+        self.assertEqual(current["artifacts"]["elf"], before["artifacts"]["elf"])
+        self.assertEqual(current["linked_configuration_sha256"],
+                         before["configuration_sha256"])
+
+    def test_ram_overrun_withdraws_unchanged_image_but_source_can_fix_it(self):
+        self.project()
+        assembly = self.source / "assembly.toml"
+        original = assembly.read_text()
+        source = self.source / "shared.c"
+        small = source.read_text()
+        source.write_text("static volatile char extra[4096];\n" +
+                          small.replace("? OFFSET", "? extra[0]"))
+        self.compile("alpha")
+        prefix = self.build / "alpha/bin/alpha"
+        report = prefix.with_suffix(".resources.json")
+        limit = original.replace("32768", "4096")
+        assembly.write_text(limit)
+        rejected = self.compile("alpha", success=False)
+        self.assertIn("ELF budget: failed", rejected)
+        self.assertNotIn("Linking", rejected)
+        self.assertNotIn("Building", rejected)
+        violation, = json.loads(report.read_bytes())["violations"]
+        self.assertTrue(violation["metric"].startswith("ram."))
+        self.assertEqual(violation["maximum"], 4096)
+        for suffix in (".elf", ".bin", ".map", ".manifest.json"):
+            self.assertFalse(prefix.with_suffix(suffix).exists())
+        receipt = self.build / "alpha/CMakeFiles/alpha.nexus-link.json"
+        self.assertFalse(receipt.exists())
+        assembly.write_text(original)
+        self.compile("alpha")
+        # The old image would still violate the new limit. The current
+        # application removes the allocation, so it must get a fresh link.
+        assembly.write_text(limit)
+        source.write_text(small)
+        rebuilt = self.compile("alpha")
+        self.assertIn("Linking", rebuilt)
+        self.assertIn("ELF budget: passed", rebuilt)
+        artifacts.verify_manifest(prefix.with_suffix(".manifest.json"))
+
+    def test_pending_generator_can_fix_a_tightened_ram_limit_on_first_build(self):
+        self.project()
+        source = self.source / "shared.c"
+        source.write_text(source.read_text().replace("private.h", "gen.h"))
+        with (self.source / "alpha/CMakeLists.txt").open("a") as cmake:
+            cmake.write(
+                'set(input "${CMAKE_CURRENT_SOURCE_DIR}/../private.h")\n'
+                'set(header "${CMAKE_CURRENT_BINARY_DIR}/gen.h")\n'
+                'add_custom_command(OUTPUT "${header}" COMMAND "${CMAKE_COMMAND}" '
+                '-E copy_if_different "${input}" "${header}" DEPENDS "${input}" VERBATIM)\n'
+                'target_sources(alpha PRIVATE "${header}")\n'
+                'target_include_directories(alpha PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")\n')
+        private = self.source / "private.h"
+        private.write_text("static volatile char extra[4096];\n#define OFFSET extra[0]\n")
+        command = ("cmake", "--build", self.build, "--target", "alpha", "--parallel", "1")
+        self.command(*command)
+        report = self.build / "alpha/bin/alpha.resources.json"
+        self.assertGreater(json.loads(report.read_bytes())["metrics"]["ram"]["sram"]
+                           ["reserved_bytes"], 4096)
+        assembly = self.source / "assembly.toml"
+        assembly.write_text(assembly.read_text().replace("32768", "4096"))
+        private.write_text("#define OFFSET 0\n")
+        rebuilt = self.command(*command)
+        self.assertIn("Linking", rebuilt)
+        self.assertIn("ELF budget: passed", rebuilt)
+        artifacts.verify_manifest(self.build / "alpha/bin/alpha.manifest.json")
+
+    def check_external_ram_change(self, update):
+        def link(size):
+            update(size)
+            self.compile("alpha")
+            report = self.build / "alpha/bin/alpha.resources.json"
+            return json.loads(report.read_bytes())["metrics"]["ram"]["sram"]["reserved_bytes"]
+
+        self.assertGreater(link(4096), 4096)
+        assembly = self.source / "assembly.toml"
+        assembly.write_text(assembly.read_text().replace("32768", "4096"))
+        self.assertLessEqual(link(8), 4096)
+        artifacts.verify_manifest(self.build / "alpha/bin/alpha.manifest.json")
+
+    def test_link_depends_can_fix_a_tightened_ram_limit(self):
+        self.project()
+        layout = self.source / "alpha/extra.ld"
+        template = ROOT / "tests/integration/assemblies/gd32_family_matrix/fault_noinit.ld"
+        with (self.source / "alpha/CMakeLists.txt").open("a") as cmake:
+            cmake.write('set(layout "${CMAKE_CURRENT_LIST_DIR}/extra.ld")\n'
+                        'target_link_options(alpha BEFORE PRIVATE "LINKER:-T,${layout}")\n'
+                        'set_property(TARGET alpha APPEND PROPERTY LINK_DEPENDS "${layout}")\n')
+
+        def update(size):
+            layout.write_text(template.read_text().replace(
+                "KEEP(*(.bss.nx_matrix_fault))", f". += {size};"))
+
+        self.check_external_ram_change(update)
+
+    def test_changed_prelink_command_can_fix_a_tightened_ram_limit(self):
+        self.project()
+        main = self.source / "shared.c"
+        main.write_text("volatile char extra[4096];\n" + main.read_text())
+        cmake = self.source / "alpha/CMakeLists.txt"
+        application = cmake.read_text() + (
+            'set(flags "${CMAKE_CURRENT_BINARY_DIR}/flags.rsp")\n'
+            'target_link_options(alpha PRIVATE "LINKER:@${flags}")\n'
+            'add_custom_command(TARGET alpha PRE_LINK COMMAND "${CMAKE_COMMAND}" '
+            '-E echo --undefined=extra > "${flags}" VERBATIM)\n')
+
+        def update(size):
+            symbol = "extra" if size > 8 else "main"
+            cmake.write_text(application.replace("--undefined=extra", "--undefined=" + symbol))
+
+        self.check_external_ram_change(update)
+
+    def test_prebuilt_link_input_can_fix_a_tightened_ram_limit(self):
+        self.project()
+        source = self.source / "external.c"
+        obj = self.source / "prebuilt.o"
+        (self.source / "private.h").write_text(
+            "extern volatile char extra[];\n#define OFFSET extra[0]\n")
+        with (self.source / "alpha/CMakeLists.txt").open("a") as cmake:
+            cmake.write('target_link_libraries(alpha PRIVATE '
+                        '"${CMAKE_CURRENT_SOURCE_DIR}/../prebuilt.o")\n')
+        database = json.loads((self.build / "compile_commands.json").read_bytes())
+        main = self.source / "shared.c"
+        unit, = [row for row in database if "alpha.dir/" in row["output"]
+                 and Path(row["file"]) == main]
+        command = shlex.split(unit["command"])
+        command[command.index("-o") + 1] = str(obj)
+        command[command.index(str(main))] = str(source)
+
+        def update(size):
+            source.write_text(f"volatile char extra[{size}];\n")
+            subprocess.run(command, cwd=unit["directory"], timeout=30, check=True)
+
+        self.check_external_ram_change(update)
+
     def test_verifier_rejects_stale_inputs_and_a_different_sibling_elf(self):
         self.project()
         self.compile("alpha")
@@ -353,9 +515,27 @@ class ImageContractTests(unittest.TestCase):
         path = self.build / "alpha/bin/alpha.manifest.json"
         original = path.read_bytes()
         sibling = self.manifest("beta")["graph"]
+        for malformed in ({"rule_commands_sha256": "missing"}, {"unknown_rule": 1}):
+            with self.subTest(malformed=malformed):
+                record = json.loads(original)
+                record["graph"].update(malformed)
+                record.pop("manifest_sha256")
+                record["manifest_sha256"] = canonical_digest(record)
+                path.write_text(json.dumps(record))
+                with self.assertRaises(EvidenceError):
+                    artifacts.read_manifest(path)
+        archived = json.loads(original)
+        archived["graph"].pop("rule_commands_sha256", None)
+        archived.pop("manifest_sha256")
+        archived["manifest_sha256"] = canonical_digest(archived)
+        path.write_text(json.dumps(archived))
+        self.assertEqual(artifacts.read_manifest(path), archived)
+        with self.assertRaises(EvidenceError):
+            artifacts.verify_manifest(path)
         for reason, change in (
                 ("sibling", lambda m: m.update(graph=sibling)),
                 ("object", lambda m: m["graph"]["compilations"].pop()),
+                ("timing", lambda m: m["graph"]["compilations"][0].update(ninja=None)),
                 ("headers", lambda m: m["graph"].update(files={})),
                 ("platform", lambda m: m.update(platform="other")),
                 ("link", lambda m: m.update(linked_configuration_sha256="0" * 64))):

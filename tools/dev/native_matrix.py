@@ -24,6 +24,11 @@ from tools.evidence.common import (atomic_json, file_identity, parse_json,
                                    regular_file, sha256_value)
 
 PRESETS = ("native-debug", "native-release", "native-asan", "native-tsan")
+SANITIZER_OPTIONS = {
+    "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1",
+    "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1",
+    "TSAN_OPTIONS": "halt_on_error=1",
+}
 
 
 def capacity():
@@ -173,9 +178,7 @@ def main(arguments=None):
         env = process.development_environment(ROOT, jobs=jobs // modes)
         # Sanitizer settings are explicit for every child. Each maintained
         # preset selects which runtime is linked; no test filters are added.
-        env.update({"ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1",
-                    "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1",
-                    "TSAN_OPTIONS": "halt_on_error=1"})
+        env.update(SANITIZER_OPTIONS)
         builds = selected_builds(args.presets, env)
         output = args.output or (ROOT / "build/quality/native-matrix" /
                  (str(time.time_ns()) + "-" + uuid.uuid4().hex))

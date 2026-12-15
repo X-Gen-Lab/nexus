@@ -87,13 +87,20 @@ def select(root, base, head, checkout, event):
                        history_verified=history_verified)
 
 
-def compare(full, affected):
+def compare(full, affected, *, expected_full=None, expected_affected=None):
     """A missed failure forces expansion. Retain both sets and unequal outcomes."""
     missed = sorted(k for k in full.keys() - affected.keys() if full[k] == "failed")
     changed = sorted(k for k in full.keys() & affected.keys() if full[k] != affected[k])
     extra = sorted(affected.keys() - full.keys())
     incomplete = sorted({key for observed in (full, affected)
                          for key, status in observed.items() if status not in ("passed", "failed")})
+    membership = {}
+    for name, expected, observed in (("full", expected_full, full),
+                                     ("affected", expected_affected, affected)):
+        if expected is not None:
+            membership["missing_" + name] = sorted(set(expected) - observed.keys())
+            membership["unexpected_" + name] = sorted(observed.keys() - set(expected))
     return dict(missed_failures=missed, disagreements=changed, unknown=extra,
                 full=sorted(full), affected=sorted(affected), incomplete=incomplete,
-                force_full=bool(missed or changed or extra or incomplete or not affected))
+                force_full=bool(missed or changed or extra or incomplete or not affected
+                                or any(membership.values())), **membership)

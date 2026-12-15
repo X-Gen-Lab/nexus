@@ -27,8 +27,12 @@ python tools/dev/dev.py build --preset native-debug
 python scripts/ci/native_contracts.py --preset native-debug
 ```
 
-Python 集成域通过现有工具执行器运行。嵌套的 `test_*.py` 须在每级目录包含
-`__init__.py` 才会被发现。未纳入发现范围的独立夹具按所在目录说明单独执行。
+Python 集成域通过现有工具执行器运行。它逐项核对目录中的 `test_*.py`。
+包内模块由 unittest 发现。独立工程无需添加 Python 包标记，在
+[`STANDALONE_MODULES`](__init__.py) 登记相对路径后，执行器会按完整模块名
+运行每个入口。新增未登记、重复登记、已删除或已迁入包的独立入口都会使检查失败。
+共享的 `resources/test_evidence_support.py` 只提供 ARM 链接夹具，在
+`SUPPORT_MODULES` 标明。回执保留它的空用例列表，实际判据由调用夹具的测试执行。
 
 ```sh
 python tools/testing/run_tool_tests.py --suite integration \

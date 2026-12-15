@@ -85,6 +85,24 @@ def read_catalog(path: Path) -> tuple[dict[str, str], dict[str, str], bool]:
     return {key: value.strip() for key, value in metadata.items()}, messages, fuzzy
 
 
+def _diagnostic_defaults(messages: dict[str, str]) -> bool:
+    """Keep the reviewed success defaults and primary error in the same API note."""
+    notes = [(source, target) for source, target in messages.items()
+             if 'NX_PLATFORM_PHASE_NONE' in source and 'SIZE_MAX' in source]
+    if len(notes) != 1:
+        return False
+    source, target = notes[0]
+    english = (r'\bsuccess\b[^.]*\bphases\s+are\s+NX_PLATFORM_PHASE_NONE\b',
+               r'\bindices\s+are\s+SIZE_MAX\b[^.]*no controller',
+               r'\bCleanup\b[^.]*\b(never|not)\b[^.]*\bprimary\b')
+    chinese = (r'成功[^。]*阶段[均都]?(?:重置)?为\s*NX_PLATFORM_PHASE_NONE\b',
+               r'索引[均都]?(?:重置)?为\s*SIZE_MAX\b[^。]*(无|没有)控制器',
+               r'清理[^。]*不[^。]*(覆盖|取代|替换)主')
+    return (all(re.search(pattern, source, re.IGNORECASE) for pattern in english)
+            and all(re.search(pattern, target) for pattern in chinese)
+            and not re.search(r'(清|置为?|设为|归)\s*[零0]', target))
+
+
 def translation_status(source: str, docname: str, requested: str,
                        locale_root: Path, required_messages: tuple[str, ...] = ()) -> dict[str, str]:
     """Classify a catalog and the actual language used after safe fallback."""
@@ -115,6 +133,10 @@ def translation_status(source: str, docname: str, requested: str,
             or metadata.get('Language') != requested or not messages
             or not all(messages.values()) or not complete):
         return result
+    if (docname == 'reference/api/core' and requested == 'zh_CN'
+            and not _diagnostic_defaults(messages)):
+        return {**result, 'status': 'invalid',
+                'reason': 'check platform diagnostic defaults and primary error retention'}
     result.update(status='reviewed', actual_language=requested)
     return result
 

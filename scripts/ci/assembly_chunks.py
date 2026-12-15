@@ -219,6 +219,7 @@ def provider_seconds(name):
 
 def schedule(selection, *, provider_shards=7):
     """Balance providers and keep fixtures with identical source requirements together."""
+    validate([case for _, _, case in selection])
     providers = {case.name: case for kind, _, case in selection if kind == "provider"}
     weights = {name: 1000 * provider_seconds(name) for name in providers}
     shards = scheduling.distribute(weights, provider_shards)
@@ -266,6 +267,13 @@ def matrix(obligations):
         for row in obligations if "cases" in row]}
 
 
+def provider_fixtures(command):
+    paths = [Path(command[i + 1]) for i, arg in enumerate(command) if arg == "--fixture"]
+    if not paths or len(set(paths)) != len(paths):
+        raise ValueError("missing or duplicate provider fixture")
+    return paths
+
+
 def prepare_providers(root, group, expected, *, allow_network=False):
     """Resolve the same explicit fixtures that the provider worker will link."""
     validate(group)
@@ -275,8 +283,7 @@ def prepare_providers(root, group, expected, *, allow_network=False):
     for case in group:
         if case.preset or "--fixture" not in case.commands[0]:
             raise ValueError("expected provider fixtures")
-        args = case.commands[0]
-        assemblies.extend(root / args[i + 1] for i, arg in enumerate(args) if arg == "--fixture")
+        assemblies.extend(root / path for path in provider_fixtures(case.commands[0]))
     return dependencies.prepare_assemblies(root, assemblies, allow_network=allow_network)
 
 
@@ -301,11 +308,26 @@ def run_case(root, case, row, evidence):
     return "PASS"
 
 
-def execute(root, group, expected, *, chunk="local"):
+def report_root(root, group, output):
+    """Allow independent local workers to retain reports alongside CI's default."""
+    output = root / "build" if output is None else Path(output)
+    archive = output / "assembly-evidence.tgz"
+    if (not output.is_absolute() or output.resolve() != output or
+            archive.exists() or archive.is_symlink()):
+        raise ValueError("expected an absolute report root with no existing archive")
+    for case in group:
+        folder = (root / case.directory).resolve()
+        for path in (archive, output / "assembly-results"):
+            if path.is_relative_to(folder) or folder.is_relative_to(path):
+                raise ValueError("assembly reports cannot overlap case outputs")
+    return output
+
+
+def execute(root, group, expected, *, chunk="local", output=None):
     validate(group)
     if digest(group) != expected:
         raise ValueError("assembly plan changed after selection")
-    evidence = root / "build/assembly-results"
+    evidence = report_root(root, group, output) / "assembly-results"
     evidence.mkdir(parents=True, exist_ok=False)
     results = [{"name": c.name, "status": "NOT_EXECUTED", "exits": []}
                for c in group]
@@ -335,7 +357,9 @@ def main():
     commands.add_parser("plan")
     prepare = commands.add_parser("prepare", allow_abbrev=False)
     prepare.add_argument("--allow-network", action="store_true")
-    for worker in (commands.add_parser("run"), prepare):
+    run = commands.add_parser("run", allow_abbrev=False)
+    run.add_argument("--output", type=Path, help="absolute report root (default: build)")
+    for worker in (run, prepare):
         worker.add_argument("--chunk", required=True)
         worker.add_argument("--digest", required=True)
     args = parser.parse_args()
@@ -350,7 +374,7 @@ def main():
                                    allow_network=args.allow_network)
         atomic_json(ROOT / "build/setup-dependencies.json", report)
         return 0
-    return execute(ROOT, groups[args.chunk], args.digest, chunk=args.chunk)
+    return execute(ROOT, groups[args.chunk], args.digest, chunk=args.chunk, output=args.output)
 
 
 if __name__ == "__main__":

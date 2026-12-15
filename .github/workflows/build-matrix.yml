@@ -54,7 +54,8 @@ jobs:
           source "$sdk/export.sh"
           python -m pip install -r dependencies/esp-idf-linux-cp312.txt
           python -m pip check
-          python -B -m unittest tools.esp_idf.test_generate tools.esp_idf.test_identity
+          python -B tools/testing/run_tool_tests.py --suite esp-idf \
+            --report build/esp-hosted/tools-esp-idf.json
           python -B tools/esp_idf/identity.py --sdk "$sdk" --archives \
             --compiler "$(command -v riscv32-esp-elf-gcc)"
       - name: Configure, link and inspect selected images offline
@@ -81,12 +82,9 @@ jobs:
               -DIDF_TARGET="$target" -DSDKCONFIG="$out/sdkconfig" "${defaults[@]}" \
               -DNEXUS_ROOT="$PWD" -DNEXUS_ASSEMBLY="$assembly"
             cmake --build "$out" --parallel 4
-            python -B scripts/ci/esp_hosted.py --build "$out" --target "$target" \
+            python -B scripts/ci/esp_hosted.py --budget --build "$out" --target "$target" \
+              --tool-report build/esp-hosted/tools-esp-idf.json \
               --root "$PWD" --assembly "$assembly" --output "$out/report.json"
-            if [[ "${profile#*/}" == example ]]; then
-              python -B scripts/ci/esp_budget.py --image "$target" full "$out/hosted_check.elf" \
-                --limits "tests/integration/esp_budget/$target.json" --output "$out/memory.json"
-            fi
           done
       - name: Preserve hosted artifacts and evidence
         if: always()
@@ -95,6 +93,7 @@ jobs:
         with:
           name: esp-hosted
           path: |
+            build/esp-hosted/tools-esp-idf.json
             build/esp-hosted/**/report.json
             build/esp-hosted/**/memory.json
             build/esp-hosted/**/*.elf

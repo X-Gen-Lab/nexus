@@ -254,12 +254,66 @@ class ArtifactBuildTests(unittest.TestCase):
                               for item in data["configuration_inputs"]])
                 return json.loads(generated.read_bytes())
 
+            trials = {}
+            manifest = graph_elf.with_suffix(".manifest.json")
+
+            def observe(change, command):
+                audit = json.loads(graph_report.read_bytes())
+                resolved = json.loads(generated.read_bytes())
+                output = command.stdout
+                # Read the bytes in the consumer build, independently of the
+                # link receipt. Keep the command index for failure diagnosis.
+                trial = trials[change] = {
+                    "command_index": len(commands) - 1,
+                    "returncode": command.returncode,
+                    "compiles": len(re.findall(
+                        r"^\[\d+/\d+\] Building (?:C|ASM) object ",
+                        output, re.MULTILINE)),
+                    "links": output.count("Linking C executable"),
+                    "checks": output.count("ELF budget: "),
+                    "status": audit["status"], "violations": audit["violations"],
+                    "budget": json.loads(budget.read_bytes()),
+                    "metrics": audit["metrics"],
+                    "configuration_sha256": resolved["configuration_sha256"],
+                    "image_sha256": resolved["image_sha256"],
+                    "assembly": digest(assembly),
+                    "bundle": {p.name: digest(p) for p in config.iterdir()},
+                    "objects": {p.relative_to(build).as_posix(): digest(p)
+                                for p in object_files},
+                    "elf": digest(graph_elf) if graph_elf.exists() else None,
+                    "manifest": digest(manifest) if manifest.exists() else None,
+                }
+                self.assertEqual(trial["status"],
+                                 "failed" if command.returncode else "passed")
+                return trial
+
             author = assembly.read_text()
             before = checked()
+            object_files = [Path(row["object"]["path"]) for row in
+                            json.loads(manifest.read_bytes())["graph"]["compilations"]]
+            unchanged = observe("unchanged", graph_build())
+            self.assertEqual((unchanged["compiles"], unchanged["links"],
+                              unchanged["checks"]), (0, 0, 0))
+            main = source / "main.c"
+            main.write_text(main.read_text().replace(
+                "int main(void) {", "int main(void) {\n    static volatile int active;"
+                "\n    active = 1;\n    (void)active;"))
+            edited = observe("source", graph_build())
+            self.assertEqual((edited["compiles"], edited["links"]), (1, 1))
+            self.assertNotEqual(edited["objects"], unchanged["objects"])
+            self.assertNotEqual(edited["elf"], unchanged["elf"])
+            self.assertEqual(edited["bundle"], unchanged["bundle"])
+            checked()
             initial = [(digest(path), path.stat().st_mtime_ns) for path in images]
 
-            def recheck_without_rebuild(before):
-                log = graph_build().stdout
+            def recheck_without_rebuild(before, change):
+                command = graph_build()
+                log = command.stdout
+                trial = observe(change, command)
+                self.assertEqual(trial["objects"], edited["objects"])
+                for name, sha in edited["bundle"].items():
+                    if name.endswith((".c", ".h", ".ld")):
+                        self.assertEqual(trial["bundle"][name], sha, name)
                 self.assertIn("ELF budget: passed", log)
                 self.assertNotIn("Building C object", log)
                 self.assertNotIn("Linking C executable", log)
@@ -277,20 +331,36 @@ class ArtifactBuildTests(unittest.TestCase):
                 led = next(row for row in facts["bindings"] if row["id"] == "led0")
                 led["initial"] = 0
                 board.write_text(json.dumps(facts))
-                before = recheck_without_rebuild(before)
+                before = recheck_without_rebuild(before, "unselected")
             for flash, ram in ((61440, 32768), (61440, 28672)):
                 with self.subTest(flash=flash, ram=ram):
                     assembly.write_text(author.replace("65536", str(flash)).replace(
                         "32768", str(ram)))
-                    before = recheck_without_rebuild(before)
+                    label = "ram_limit" if ram == 28672 else "flash_limit"
+                    before = recheck_without_rebuild(before, label)
+                    limits = trials[label]["budget"]
+                    self.assertEqual(limits["flash_loaded_max"], flash)
+                    self.assertIn(ram, limits["ram_reserved_max"].values())
             with self.subTest(change="layout"):
-                assembly.write_text(author.replace("2048", "3072"))
-                self.assertIn("Linking C executable", graph_build().stdout)
+                threshold = assembly.read_text()
+                assembly.write_text(threshold.replace("2048", "3072"))
+                command = graph_build()
+                layout = observe("layout", command)
+                self.assertIn("ELF does not bind this resolved configuration",
+                              command.stdout)
+                self.assertEqual(layout["links"], 1)
+                self.assertNotEqual(layout["bundle"]["memory.ld"],
+                                    edited["bundle"]["memory.ld"])
+                self.assertNotEqual(layout["elf"], edited["elf"])
                 changed_layout = checked()
                 self.assertNotEqual(before["image_sha256"], changed_layout["image_sha256"])
             with self.subTest(change="overrun"):
-                assembly.write_text(author.replace("65536", "64"))
-                self.assertIn("ELF budget: failed", graph_build(success=False).stdout)
+                assembly.write_text(assembly.read_text().replace("61440", "64"))
+                rejected = graph_build(success=False)
+                self.assertIn("ELF budget: failed", rejected.stdout)
+                overrun = observe("overrun", rejected)
+                self.assertEqual((overrun["compiles"], overrun["links"],
+                                  overrun["checks"]), (0, 0, 1))
                 self.assertTrue(json.loads(graph_report.read_bytes())["violations"])
                 self.assertFalse(any(path.exists() for path in images))
             assembly.write_text(author)
@@ -308,7 +378,6 @@ class ArtifactBuildTests(unittest.TestCase):
             graph_build()
             checked()
             with self.subTest(change="link error"):
-                main = source / "main.c"
                 working = main.read_bytes()
                 main.write_text("extern int missing(void);\n"
                                 "int main(void) { return missing(); }\n")
@@ -325,6 +394,7 @@ class ArtifactBuildTests(unittest.TestCase):
                 output.mkdir(parents=True, exist_ok=True)
                 result = {"schema_version": 1, "kind": "build_artifacts_contract",
                           "physical_status": "not_executed", "commands": commands,
+                          "incremental": trials,
                           "declared_translation_units": len(json.loads(
                               (build / "compile_commands.json").read_text())),
                           "first_build_compiled_translation_units": len(re.findall(

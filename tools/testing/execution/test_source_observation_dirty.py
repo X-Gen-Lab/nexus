@@ -7,16 +7,51 @@ allowing a dirty development record does not qualify a clean candidate, an OCI
 image, an offline reproduction or any produced software/hardware artifact.
 """
 
+import hashlib
 import json
 import os
 from pathlib import Path
 import stat
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
+from tools.evidence import identity
 from tools.evidence.common import EvidenceError
 from tools.evidence.identity import observe_git_source, verify_source
+
+
+class PortableSourceObservationTests(unittest.TestCase):
+    def test_untracked_file_on_hosts_without_nonblocking_open(self):
+        # Windows lacks O_NONBLOCK. Read real bytes on both Windows and CI.
+        host = SimpleNamespace(**vars(os))
+        vars(host).pop("O_NONBLOCK", None)
+        with tempfile.TemporaryDirectory() as directory, patch.object(identity, "os", host):
+            root = Path(directory)
+            for name in ("input", "tool.exe"):
+                with self.subTest(file=name):
+                    for data in (b"first\r\n\x1a", b"other\r\n\x1a"):
+                        (root / name).write_bytes(data)
+                        record = identity._untracked_identity(root, name.encode())
+                        self.assertEqual(record["bytes"], len(data))
+                        self.assertEqual(record["sha256"], hashlib.sha256(data).hexdigest())
+
+    def test_untracked_file_change_during_read_still_rejects(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "input"
+            path.write_bytes(b"first")
+
+            def change_after_read(stream):
+                digest = hashlib.sha256(stream.read()).hexdigest()
+                path.write_bytes(b"changed")
+                return digest
+
+            with patch.object(identity, "stream_digest", change_after_read), \
+                    self.assertRaisesRegex(EvidenceError, "changed during observation"):
+                identity._untracked_identity(root, b"input")
 
 
 class DirtyGitSourceObservationTests(unittest.TestCase):

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: cf1751db409f837cdeebf16c2233a32e45496e3a1dfc2cd5979accd93b984126\n"
+"X-Nexus-Source-SHA256: 135e58f866dc7a863b9329331615a63b45f8aea2afa326b29b9108c109b6762f\n"
 
 #: ../../../../../../docs/reference/contracts/engineering.md:9
 msgid "平台工程手册"
@@ -297,6 +297,36 @@ msgstr ""
 #: ../../../../../../../docs/reference/contracts/engineering.md:75
 msgid "对照执行计划与回执"
 msgstr "Match verification results to the plan"
+
+#: docs/reference/contracts/engineering.md:108
+msgid ""
+"`scripts/ci/verification.py` 的 `inventory` 枚举验证入口，`--detailed` 展开可用的用例与编译上下文。 "
+"集成域同时核对包内模块和显式登记的独立入口。共享夹具不计作用例。每个 Native 模式分别核对 "
+"GoogleTest 和独立 C 合同。缺失、重复或跳过的用例不能通过验收。"
+msgstr ""
+"In `scripts/ci/verification.py`, `inventory` lists verification entry points. "
+"Add `--detailed` to expand available cases and compilation contexts. "
+"The integration suite checks both package modules and explicitly registered "
+"standalone entry points. Shared fixtures do not count as test cases. "
+"Each Native mode checks GoogleTest cases and standalone C contracts separately. "
+"Missing, duplicate or skipped cases prevent acceptance."
+
+#: docs/reference/contracts/engineering.md:112
+msgid ""
+"`plan` 列出本次义务，`execute` 执行计划，`qualify` 复核原始回执。 "
+"`developer` 仅提供 Native Debug 反馈，`pr` 沿用变更门禁，`integration` 和 `release` "
+"执行完整软件矩阵。`graph` 和 `shadow` 只评估选择策略，保留既有必跑项。 "
+"本地软件矩阵通过后，发行资格仍为 `BLOCKED`。发行负责人须另行核验独立冷构建的复现结果和审查结论。 "
+"实板资格单独核验。"
+msgstr ""
+"`plan` lists the obligations for this run, `execute` runs the plan and "
+"`qualify` checks the original receipts. The `developer` profile provides "
+"Native Debug feedback only. The `pr` profile uses the existing change gates. "
+"Both `integration` and `release` run the complete software matrix. "
+"`graph` and `shadow` evaluate selection only. All mandatory checks remain in force. "
+"Release qualification remains `BLOCKED` after the local software matrix passes. "
+"The release owner must separately verify the independent cold build reproduction "
+"and review findings. Hardware qualification requires separate verification."
 
 #: ../../../../../../../docs/reference/contracts/engineering.md:77
 msgid "在干净检出根目录运行 `python -B scripts/ci/verification.py plan --base \"$(git rev-parse HEAD^)\" --run-id 1`。把每次本地运行的编号换成独立值。在 `build/verification/plan.json` 查看改动两侧的归属、选择理由、预计成本和报告路径。PR 同时考虑贡献分支及实际合并树的变更。只有已审的纯正文和私有行为用例改动可以缩小既有作业范围。基线不明、生成器、公共接口、工具链或未知输入走完整矩阵。"

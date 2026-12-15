@@ -54,6 +54,8 @@ class AssemblyScheduling(TestCase):
         from scripts.ci import assembly_chunks as chunks
 
         selection = chunks.select(ROOT)
+        with self.assertRaises(ValueError):
+            chunks.schedule(selection + selection[:1])
         names = [case.name for group in chunks.plan(ROOT).values() for case in group
                  if not case.preset]
         for members in (names[:-1], names + names[:1], names[:-1] + names[:1]):
@@ -249,6 +251,29 @@ class ChunkExecution(TestCase):
 
     def report(self):
         return json.loads((self.root / "build/assembly-results/report.json").read_text())
+
+    def test_isolated_output_keeps_case_locations_and_rejects_stale_evidence(self):
+        case = self.case("firmware", 0)
+        expected = self.runner.digest([case])
+        output = self.root / "reports" / "arm-1"
+        args = ["assembly_chunks.py", "run", "--chunk", "arm-1",
+                "--digest", expected, "--output", str(output)]
+        with mock.patch.object(self.runner, "ROOT", self.root), \
+                mock.patch.object(self.runner, "plan", return_value={"arm-1": [case]}), \
+                mock.patch("sys.argv", args):
+            self.assertEqual(self.runner.main(), 0)
+            self.assertTrue((output / "assembly-results/report.json").is_file())
+            self.assertTrue((self.root / case.directory / "output").is_file())
+            self.assertFalse((self.root / "build/assembly-results").exists())
+            with self.assertRaises((FileExistsError, ValueError)):
+                self.runner.main()
+        for path in (Path("relative"), self.root / case.directory / "inside",
+                     self.root / "archive"):
+            if path.name == "archive":
+                path.mkdir()
+                (path / "assembly-evidence.tgz").write_bytes(b"old")
+            with self.subTest(output=path), self.assertRaises(ValueError):
+                self.runner.execute(self.root, [case], expected, output=path)
 
     def test_source_and_attempt_are_bound_to_each_report(self):
         identity = {"GITHUB_SHA": "a" * 40, "GITHUB_RUN_ID": "100",

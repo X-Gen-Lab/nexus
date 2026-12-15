@@ -399,6 +399,47 @@ class SDKExportOwnershipTests(unittest.TestCase):
         self.assertEqual(self.sdk.owned_source_files(self.root, entries, profile=profile),
                          ("vendors/acme/reviewed/driver.c",))
 
+    def test_import_scope_is_projected_once_for_a_selection(self):
+        self.default_scope()
+        lock = "vendors/acme/reviewed/source.lock.json"
+        facts = self.package / "soc.json"
+        facts.write_text(json.dumps({"source_lock": lock}))
+        entries = {f"vendors/acme/{group}/{n}.c": ("100644", "blob", "a" * 40)
+                   for group in ("reviewed", "reviewed2") for n in range(8)}
+        with patch.object(self.sdk, "PurePosixPath",
+                          wraps=self.sdk.PurePosixPath) as paths:
+            selection = self.sdk.resolve_selection(self.root)
+            self.assertEqual(self.sdk.owned_source_files(
+                self.root, entries, selection=selection),
+                tuple(f"vendors/acme/reviewed/{n}.c" for n in range(8)))
+            self.assertEqual(self.sdk.reviewed_import_directories(
+                selection=selection), ("vendors/acme/reviewed",))
+            self.assertEqual(sum(call.args == (lock,) for call in paths.call_args_list), 1)
+        facts.write_text(json.dumps({"source_lock": lock.replace("reviewed", "reviewed2")}))
+        self.assertEqual(self.sdk.owned_source_files(self.root, entries),
+                         tuple(f"vendors/acme/reviewed2/{n}.c" for n in range(8)))
+
+    def test_regular_read_prepares_path_once_but_rechecks_after_read(self):
+        name = "soc/acme/reviewed/soc.json"
+        target = self.root / name
+        read = Path.read_bytes
+
+        def replace(path):
+            data = read(path)
+            replacement = path.with_suffix(".replacement")
+            replacement.write_bytes(data)
+            replacement.replace(path)
+            return data
+
+        with patch.object(self.sdk, "safe_relative",
+                          wraps=self.sdk.safe_relative) as normalized:
+            with patch.object(Path, "read_bytes", new=replace):
+                with self.assertRaisesRegex(ValueError, "changed during read"):
+                    self.sdk.stable_file(self.root, name)
+            normalized.assert_called_once_with(name)
+        target.write_bytes(b"new bytes")
+        self.assertEqual(self.sdk.stable_file(self.root, name)[0], b"new bytes")
+
     def test_publishable_import_fact_matches_the_same_source_tree(self):
         self.default_scope()
         self.committed_package()

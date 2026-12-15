@@ -2,8 +2,10 @@
 """Execute the full Native runtime plan with case-level Google evidence."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -17,6 +19,53 @@ from scripts.validation.junit import prepare_report, validate_junit
 from tools.dev.presets import binary_directory
 from tools.dev import process
 from tools.dev.build_lock import build_lock
+from tools.dev.native_matrix import SANITIZER_OPTIONS
+from tools.evidence.common import load_json, regular_file
+
+
+SANITIZERS = {"native-asan": ["address", "undefined"], "native-tsan": ["thread"]}
+
+
+def instrumentation(preset, build):
+    """Check actual compiled contexts. Record vendor omissions separately."""
+    if preset not in SANITIZERS:
+        return None
+    expected = SANITIZERS[preset]
+    database = regular_file(build / "compile_commands.json").read_bytes()
+    objects, external = set(), []
+    for entry in json.loads(database):
+        source = (Path(entry["directory"]) / entry["file"]).resolve()
+        output = entry["output"]
+        if not output or output in objects:
+            raise ValueError("Missing or duplicate Native object")
+        objects.add(output)
+        args = entry.get("arguments") or shlex.split(entry["command"])
+        flags = [arg for arg in args if arg.startswith(("-fsanitize=", "-fno-sanitize=",
+                                                       "-fsanitize-ignorelist", "-fsanitize-blacklist"))]
+        if not flags and any(source.is_relative_to(ROOT / name) for name in ("ext", "vendors")):
+            external.append(output)
+        elif flags != ["-fsanitize=" + ",".join(expected)]:
+            raise ValueError("Unexpected sanitizer flags for " + str(source))
+    if len(objects) <= len(external):
+        raise ValueError("Missing instrumented Native compilation")
+    return dict(sanitizers=expected, database_sha256=hashlib.sha256(database).hexdigest(),
+                instrumented=len(objects) - len(external), uninstrumented_external=sorted(external),
+                options=SANITIZER_OPTIONS)
+
+
+def check_ctest_settings(plan):
+    """Native contracts must exit successfully under the runner's actual settings."""
+    protected = set(SANITIZER_OPTIONS) | {"LSAN_OPTIONS"}
+    for test in plan["tests"]:
+        for prop in test.get("properties", ()):
+            name = prop["name"]
+            if name in ("WILL_FAIL", "PASS_REGULAR_EXPRESSION") and prop["value"]:
+                raise ValueError("CTest cannot override Native exit status: " + test["name"])
+            if name in ("ENVIRONMENT", "ENVIRONMENT_MODIFICATION"):
+                for setting in prop["value"]:
+                    key = setting.partition("=")[0]
+                    if key in protected or key.startswith("GTEST_"):
+                        raise ValueError("CTest cannot override Native settings: " + key)
 
 
 def validate_google_report(report, *, not_before_ns=None, expected_cases=None):
@@ -92,7 +141,7 @@ def selected_build(preset):
 
 def google_binaries(build):
     """Require a nonempty unique executable plan inside this Native build."""
-    manifest = json.loads((build / "google-contracts.json").read_text())
+    manifest = load_json(build / "google-contracts.json")
     names = manifest.get("executables")
     if (manifest.get("schema") != 1 or not isinstance(names, list) or not names
             or any(not isinstance(name, str) for name in names)
@@ -108,7 +157,7 @@ def google_binaries(build):
 
 
 def ctest_names(plan, binaries, build):
-    """Admit build-local runtime commands and every unfiltered Google binary."""
+    """Match the complete CMake executable inventory to CTest commands."""
     tests = plan.get("tests")
     if not isinstance(tests, list) or not tests:
         raise ValueError("CTest plan contains zero tests")
@@ -117,6 +166,16 @@ def ctest_names(plan, binaries, build):
             or len(names) != len(set(names))):
         raise ValueError("CTest plan names are missing or duplicated")
     registrations = {}
+    standalone = []
+    manifest = load_json(build / "google-contracts.json")
+    if manifest["executables"] != [str(path) for path in binaries]:
+        raise ValueError("Native executable inventory changed during discovery")
+    declared = manifest.get("standalone")
+    if not isinstance(declared, list) or not declared or not all(isinstance(p, str) for p in declared):
+        raise ValueError("Missing standalone Native contract plan")
+    expected = {checked_binary(p, build).resolve() for p in declared}
+    if len(expected) != len(declared) or expected.intersection(binaries):
+        raise ValueError("Ambiguous standalone Native contract plan")
     for item in tests:
         command = item.get("command")
         if (not isinstance(command, list) or not command or not command[0]
@@ -126,12 +185,19 @@ def ctest_names(plan, binaries, build):
         # complete tool domains, rather than each parent sanitizer profile.
         binary = checked_binary(command[0], build).resolve()
         registrations.setdefault(binary, []).append(command)
+        if binary in expected:
+            if item["name"] != binary.stem:
+                raise ValueError("Standalone Native contract name differs from target")
+            standalone.append(dict(name=item["name"], binary=binary.name, arguments=command[1:]))
     for binary in binaries:
         commands = registrations.get(binary.resolve(), [])
         if len(commands) != 1 or commands[0] != [str(binary)]:
             raise ValueError("GoogleTest binary is not registered exactly once "
                              "with an unfiltered CTest command: " + str(binary))
-    return set(names)
+    if (set(registrations) != expected.union(binaries) or
+            len(standalone) != len(expected)):
+        raise ValueError("Native CTest registrations differ from executable inventory")
+    return set(names), standalone
 
 
 def runtime_results(preset, build, env, output, *, run,
@@ -150,6 +216,10 @@ def runtime_results(preset, build, env, output, *, run,
     if not observe_only:
         report.unlink(missing_ok=True)
     binaries = google_binaries(build)
+    mode = instrumentation(preset, build)
+    if mode:
+        env.pop("LSAN_OPTIONS", None)
+        env.update(mode["options"])
     if not observe_only:
         ctest = shutil.which("ctest", path=env["PATH"])
         if not ctest:
@@ -157,7 +227,8 @@ def runtime_results(preset, build, env, output, *, run,
         plan = json.loads(run(
             [ctest, "--test-dir", str(build), "--show-only=json-v1"], env,
             output / "ctest-plan.txt"))
-        planned = ctest_names(plan, binaries, build)
+        planned, standalone = ctest_names(plan, binaries, build)
+        check_ctest_settings(plan)
     discovered = {}
     for index, binary in enumerate(binaries):
         listing = run([str(binary), "--gtest_filter=*", "--gtest_list_tests"],
@@ -197,7 +268,9 @@ def runtime_results(preset, build, env, output, *, run,
                              "case identities: " + binary.name)
         results.append({"binary": binary.name, **evidence})
     return {"passed": sum(result["passed"] for result in results),
-            "suites": results, "ctest": ctest_result}
+            "suites": results, "ctest": ctest_result,
+            "standalone": [dict(item, status="passed") for item in standalone],
+            **({"instrumentation": mode} if mode else {})}
 
 
 def execute_native(args, build, *, matrix_output=None):

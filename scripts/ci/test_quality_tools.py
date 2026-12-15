@@ -421,6 +421,168 @@ class RequiredAnalysisTests(unittest.TestCase):
         self.assertEqual([entry['file'] for entry in quality_tools.commands(self.root, self.build)],
                          [str(self.source), str(runtime)])
 
+    def robot_database(self, *, omit=None, power="power.c"):
+        product = self.root / "tests/integration/robot"
+        product.mkdir(parents=True, exist_ok=True)
+        native = ("node.c", "run.c", "uart_only.c", "chassis.c")
+        for name in (*native, "power.c", "scenario.c"):
+            (product / name).write_text("int consumer;\n")
+        (product / "native.toml").touch()
+        (product / "CMakeLists.txt").write_text(
+            "cmake_minimum_required(VERSION 3.21)\nproject(consumer C)\n"
+            "set(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n"
+            f"add_library(power OBJECT node.c scenario.c {power})\n"
+            "target_compile_definitions(power PRIVATE POWER_PROFILE=1)\n")
+        self.database([self.source, *(product / p for p in native if p != omit)])
+        return product
+
+    def test_consumer_contexts_reach_both_analyzers(self):
+        product = self.robot_database()
+        for kind in ("tidy", "cppcheck"):
+            with self.subTest(kind=kind):
+                self.assertEqual(quality_tools.run(
+                    kind, self.root, self.build, self.tool(0), self.report,
+                    parallel=2), 0, self.report.read_text())
+                calls = [json.loads(line.removeprefix("Invocation: "))
+                         for line in self.report.read_text().splitlines()
+                         if line.startswith("Invocation: ")]
+                self.assertEqual(len(calls), 8)
+                databases = [(Path(cmd[cmd.index("-p") + 1]) / "compile_commands.json"
+                              if kind == "tidy" else Path(cmd[1].split("=", 1)[1]))
+                             for cmd in calls]
+                actual = [json.loads(path.read_text())[0] for path in databases]
+                self.assertCountEqual([Path(row["file"]) for row in actual],
+                                      [self.source, product / "node.c", *product.glob("*.c")])
+                node = [row for row in actual if Path(row["file"]).name == "node.c"]
+                self.assertCountEqual(["-DPOWER_PROFILE=1" in quality_tools.compilation_arguments(r)
+                                       for r in node], [False, True])
+                if kind == "tidy":
+                    header_filter = next(a.split("=", 1)[1] for a in calls[0]
+                                         if a.startswith("--header-filter="))
+                    self.assertRegex(str(product / "node.h"), header_filter)
+                    self.assertNotRegex(str(product.parent / "other/test.h"), header_filter)
+                record = json.loads(self.report.with_suffix(".schedule.json").read_text())
+                quality_tools.validate_consumers(self.root, record)
+                row = next(r for r in record["contexts"] if r["source"].endswith("/run.c"))
+                row["source"] = "tests/integration/robot/uart_only.c"
+                with self.assertRaisesRegex(ValueError, "consumer"):
+                    quality_tools.validate_consumers(self.root, record)
+
+    def test_missing_consumer_context_fails_even_when_other_node_is_present(self):
+        for missing in ("node.c", "run.c", "uart_only.c", "chassis.c", "power.c"):
+            with self.subTest(missing=missing):
+                self.robot_database(omit=missing, power="" if missing == "power.c" else "power.c")
+                self.assertEqual(quality_tools.run(
+                    "tidy", self.root, self.build, self.tool(0), self.report), 1)
+                self.assertIn(missing, self.report.read_text())
+                self.assertFalse(self.report.with_suffix(".schedule.json").exists())
+
+    def test_new_uncovered_consumer_cannot_be_silently_ignored(self):
+        product = self.robot_database()
+        (product / "new_role.c").write_text("int unregistered;\n")
+        self.assertEqual(quality_tools.run(
+            "cppcheck", self.root, self.build, self.tool(0), self.report), 1)
+        self.assertIn("new_role.c", self.report.read_text())
+
+    def test_consumer_configuration_failure_prevents_analysis(self):
+        product = self.robot_database()
+        (product / "CMakeLists.txt").write_text('message(FATAL_ERROR "invalid consumer")\n')
+        self.assertEqual(quality_tools.run(
+            "tidy", self.root, self.build, self.tool(0), self.report), 1)
+        self.assertIn("consumer", self.report.read_text())
+        self.assertFalse(self.report.with_suffix(".schedule.json").exists())
+
+    def test_public_consumers_and_hosted_implementations_use_real_database_entries(self):
+        files = [
+            "cmake/package/verification/io_evolution/consumers/native-time-pair.c",
+            "cmake/package/verification/mcuboot_boot/public_key.c",
+            "tests/integration/c_api/native_io_test.c",
+            "tests/integration/esp_idf/main/main.c",
+            "integrations/esp_idf/nexus_connect/station.c",
+        ]
+        for name in files:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("int unit;\n")
+        self.database([self.source, *(self.root / name for name in files)])
+        selected = quality_tools.commands(self.root, self.build)
+        self.assertEqual([r["nexus_production_source"] for r in selected[1:]], files)
+        self.assertEqual([r["nexus_analysis_scope"] for r in selected[1:]],
+                         ["public-consumer"] * 4 + ["production"])
+
+    def test_native_public_consumers_need_an_actual_command(self):
+        self.robot_database()
+        for name in ("tests/integration/c_api/new.c",
+                     "cmake/package/verification/io_evolution/consumers/native-time-pair.c"):
+            with self.subTest(name=name):
+                new = self.root / name
+                new.parent.mkdir(parents=True)
+                new.write_text("int next;\n")
+                self.assertEqual(quality_tools.run(
+                    "tidy", self.root, self.build, self.tool(0), self.report), 1)
+                self.assertIn(name, self.report.read_text())
+                new.unlink()
+
+    def test_consumer_results_must_match_actual_input_contexts(self):
+        product = self.robot_database()
+        self.assertEqual(quality_tools.run(
+            "tidy", self.root, self.build, self.tool(0), self.report), 0)
+        record = json.loads(self.report.with_suffix(".schedule.json").read_text())
+        first, second = [r for r in record["contexts"] if r["source"].endswith("/node.c")]
+        results = record["results"]
+        for row, key, value in (
+            (record, "consumer_database_sha256", None),
+            (first, "identity", second["identity"]),
+            (first, "context_id", second["context_id"]),
+            (first, "context_id", ""),
+            (results[first["index"]], "database_sha256",
+             results[second["index"]]["database_sha256"]),
+        ):
+            with self.subTest(key=key), patch.dict(row, {key: value}):
+                with self.assertRaises(ValueError):
+                    quality_tools.validate_consumers(self.root, record)
+        (product / "power.c").write_text("int changed;\n")
+        with self.assertRaisesRegex(ValueError, "consumer"):
+            quality_tools.validate_consumers(self.root, record)
+
+    def test_consumer_source_arguments_resolve_in_the_compiler_directory(self):
+        product = self.robot_database()
+        database = self.build / "compile_commands.json"
+        rows = json.loads(database.read_text())
+        rows[1].update(directory=str(product), file="node.c",
+                       arguments=["cc", "-c", "node.c"])
+        database.write_text(json.dumps(rows))
+        self.assertEqual(quality_tools.commands(self.root, self.build)[1]["file"],
+                         str(product / "node.c"))
+        rows[1]["arguments"][-1] = "run.c"
+        database.write_text(json.dumps(rows))
+        with self.assertRaisesRegex(ValueError, "translation unit"):
+            quality_tools.commands(self.root, self.build)
+
+    def test_consumer_logical_identity_survives_relocation_but_not_macro_changes(self):
+        previous = None
+        for suffix in ("a", "b"):
+            root = self.root / suffix
+            source = root / "tests/integration/robot/run.c"
+            directory = root / ("build-" + suffix)
+            source.parent.mkdir(parents=True)
+            source.write_text("int consumer;\n")
+            directory.mkdir()
+            rows = [{"directory": str(directory), "file": str(source),
+                     "arguments": ["cc", f"-I{directory}/generated", f"-I{root}/core",
+                                   f"-DMODE={mode}", "-c", str(source)]}
+                    for mode in ("a", "b")]
+            (directory / "compile_commands.json").write_text(json.dumps(rows))
+            selected = quality_tools.commands(root, directory)
+            contexts = quality_tools.analysis_contexts(selected)
+            plan = quality_tools.analysis_plan("tidy", root, selected, contexts, 1, "a" * 64)
+            self.assertTrue(all(r.get("context_id") for r in plan["contexts"]))
+            pair = [r["context_id"] for r in plan["contexts"]]
+            self.assertNotEqual(*pair)
+            if previous:
+                self.assertEqual(pair, previous)
+            previous = pair
+
     def test_shared_driver_in_actual_cmake_database_is_owned(self):
         self.assertIsNotNone(shutil.which("cmake"),
                              "CMake is required for the real database contract")

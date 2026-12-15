@@ -29,6 +29,7 @@ class QualificationViewTests(unittest.TestCase):
         self.sdk = dict(identity, kind="nexus-installed-source-sdk", schema=3, publishable=True,
                         source_dirty=False, files_sha256=files, snapshot_sha256=view.canonical_digest(files))
         self.data = dict(identity, kind="source_sdk_consumer_verification", schema_version=1,
+                         consumer_policy=profiles.CONSUMER_POLICY,
                          status="passed", scope="full-consumers", physical_status="not_executed")
         self.write()
 
@@ -60,6 +61,7 @@ class QualificationViewTests(unittest.TestCase):
     def test_stale_or_unqualified_report(self):
         for field, value in (("source_revision", "d" * 40), ("source_tree", "e" * 40),
                              ("status", "not_executed"), ("scope", "selected-consumers"),
+                             ("consumer_policy", "obsolete"),
                              ("physical_status", "passed"), ("schema_version", True)):
             with self.subTest(field=field), patch.dict(self.data, {field: value}):
                 self.write()

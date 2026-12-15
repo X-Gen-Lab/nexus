@@ -3,6 +3,7 @@
 from contextlib import redirect_stderr
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -92,6 +93,22 @@ class ToolRunnerTests(unittest.TestCase):
         self.assertEqual(record["executed"], 1)
         self.assertEqual(record["status"], "passed")
         self.assertEqual(Path(discover.call_args.args[0]), ROOT / "tools/documentation")
+        self.assertEqual(set(run_tool_tests.discover_modules("documentation")), {
+            p.relative_to(ROOT).as_posix()
+            for p in (ROOT / "tools/documentation").rglob("test_*.py")})
+
+    def test_independent_inventory_distinguishes_reused_fixtures_from_cases(self):
+        discovered = run_tool_tests.discover_cases("integration")
+        self.assertEqual(set(discovered), set(run_tool_tests.discover_modules("integration")))
+        helper = "tests/integration/resources/test_evidence_support.py"
+        self.assertEqual([path for path, ids in discovered.items() if not ids], [helper])
+        self.assertIn("assemblies.gd32_family_matrix.test_family_matrix.ExactPartMatrixTests."
+                      "test_linker_uses_code_area_and_fmc_keeps_physical_capacity",
+                      discovered["tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py"])
+        names = [case for ids in discovered.values() for case in ids]
+        self.assertEqual(len(names), len(set(names)))
+        with self.assertRaises(ValueError):
+            run_tool_tests.discover_cases("unknown")
 
     def run_fixture(self, tests):
         with patch("unittest.TestLoader.discover", return_value=tests), \
@@ -107,15 +124,76 @@ class ToolRunnerTests(unittest.TestCase):
         self.assertEqual(Path(discover.call_args.args[0]), ROOT / "scripts/ci")
 
     def test_ci_only_domains_discover_their_complete_maintained_directories(self):
-        for scope, directory in (("integration", "tests/integration"),
-                                 ("freertos", "os/freertos")):
-            tests = unittest.TestSuite([unittest.FunctionTestCase(lambda: None)])
-            with patch("unittest.TestLoader.discover", return_value=tests) as discover, \
-                    redirect_stderr(io.StringIO()):
-                result = execute(scope)
-            self.assertEqual(result["executed"], 1)
-            self.assertEqual(Path(discover.call_args.args[0]), ROOT / directory)
+        tests = unittest.TestSuite([unittest.FunctionTestCase(lambda: None)])
+        with patch("unittest.TestLoader.discover", return_value=tests) as discover, \
+                redirect_stderr(io.StringIO()):
+            result = execute("freertos")
+        self.assertEqual(result["executed"], 1)
+        self.assertEqual(Path(discover.call_args.args[0]), ROOT / "os/freertos")
+        for scope in ("integration", "freertos"):
             self.assertNotIn(scope, run_tool_tests.SUITES)
+        expected = {p.relative_to(ROOT).as_posix()
+                    for p in (ROOT / "tests/integration").rglob("test_*.py")}
+        self.assertEqual(set(run_tool_tests.discover_modules("integration")), expected)
+
+    def test_full_integration_reconciles_package_and_standalone_entry_points(self):
+        with tempfile.TemporaryDirectory(prefix="integration inventory ") as name:
+            root = Path(name)
+            runner = self.copy_cli(root)
+            directory = root / "tests/integration"
+            directory.mkdir(parents=True)
+            (root / "tests/__init__.py").touch()
+            registry = directory / "__init__.py"
+            source = ("import unittest\nclass Consumer(unittest.TestCase):\n"
+                      "    def test_link(self): pass\n")
+            entries = ("left/test_link.py", "right/test_link.py")
+            fixtures = "SUPPORT_MODULES = ('owned/test_helper.py',)\n"
+            for entry in ("owned/test_link.py", *entries):
+                path = directory / entry
+                path.parent.mkdir()
+                path.write_text(source)
+            (directory / "owned/__init__.py").touch()
+            (directory / "owned/test_helper.py").write_text("def helper(): pass\n")
+            registry.write_text(fixtures + f"STANDALONE_MODULES = {entries!r}\n")
+            report = root / "execution.json"
+            command = [sys.executable, "-B", str(runner), "--suite", "integration",
+                       "--jobs", "2", "--report", str(report)]
+            result = subprocess.run(command, capture_output=True, text=True,
+                                    cwd=root, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            record = json.loads(report.read_text())
+            self.assertEqual(record["discovered"], 3)
+            expected = {f"tests/integration/{name}/test_link.py":
+                        [f"{name}.test_link.Consumer.test_link"]
+                        for name in ("owned", "left", "right")}
+            expected["tests/integration/owned/test_helper.py"] = []
+            self.assertEqual(record["case_ids"], expected)
+            direct = subprocess.run(
+                [sys.executable, "-B", "-c",
+                 "import json; from tools.testing.run_tool_tests import execute; "
+                 "print(json.dumps(execute('integration')))"],
+                cwd=root, capture_output=True, text=True, timeout=30)
+            self.assertEqual(direct.returncode, 0, direct.stdout + direct.stderr)
+            self.assertEqual(json.loads(direct.stdout)["case_ids"],
+                             sorted(case for ids in expected.values() for case in ids))
+            for invalid in (entries[:1], entries * 2, entries + ("missing.py",),
+                            entries + ("owned/test_link.py",)):
+                with self.subTest(registry=invalid):
+                    registry.write_text(fixtures + f"STANDALONE_MODULES = {invalid!r}\n")
+                    report.write_text('{"status":"passed"}')
+                    result = subprocess.run(command, capture_output=True, text=True,
+                                            cwd=root, timeout=30)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(report.exists())
+            registry.write_text(fixtures + f"STANDALONE_MODULES = {entries!r}\n")
+            for body in ("", "import os\nos._exit(0)\n",
+                         source.replace("pass", "self.skipTest('no fixture')")):
+                with self.subTest(body=body):
+                    (directory / entries[0]).write_text(body)
+                    result = subprocess.run(command, capture_output=True, text=True,
+                                            cwd=root, timeout=30)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(report.exists())
 
     def test_ci_only_domain_uses_real_cli_and_fresh_nonzero_report(self):
         with tempfile.TemporaryDirectory(prefix="tool domain ") as name:
@@ -140,6 +218,8 @@ class ToolRunnerTests(unittest.TestCase):
             self.assertEqual(record.pop("workers"), 1)
             self.assertEqual(set(record.pop("modules")),
                              {"os/freertos/test_fixture.py"})
+            self.assertEqual(record.pop("case_ids"), {
+                "os/freertos/test_fixture.py": ["test_fixture.Domain.test_complete"]})
             durations = record.pop("module_durations_seconds")
             self.assertEqual(set(durations), {"os/freertos/test_fixture.py"})
             self.assertGreaterEqual(record.pop("duration_seconds"), max(durations.values()))
@@ -153,6 +233,84 @@ class ToolRunnerTests(unittest.TestCase):
                 "expected_failures": 0, "unexpected_successes": 0,
                 "status": "passed", "scope": "full-tool-domain",
                 "qualification": False})
+
+    def test_hosted_tools_are_independent_of_regular_ci_domains(self):
+        self.assertNotIn("esp-idf", run_tool_tests.CI_SUITES)
+        cases = run_tool_tests.discover_cases("esp-idf")
+        self.assertEqual(set(cases), set(run_tool_tests.discover_modules("esp-idf")))
+        self.assertIn("test_identity.IdentityTests.test_exact_pins",
+                      cases["tools/esp_idf/test_identity.py"])
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            runner = self.copy_cli(root)
+            directory = root / "tools/esp_idf"
+            directory.mkdir()
+            for item in ("test_generate", "test_identity"):
+                (directory / (item + ".py")).write_text(
+                    "import unittest\nclass Hosted(unittest.TestCase):\n"
+                    "    def test_run(self): pass\n")
+            report = root / "hosted.json"
+            command = [sys.executable, "-B", str(runner), "--suite", "esp-idf",
+                       "--report", str(report)]
+            result = subprocess.run(command, cwd=root, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            record = json.loads(report.read_text())
+            self.assertEqual(record["scope"], "full-tool-domain")
+            self.assertEqual(record["case_ids"], [
+                "test_generate.Hosted.test_run", "test_identity.Hosted.test_run"])
+            rejected = subprocess.run(command + ["--files", "tools/esp_idf/test_identity.py"],
+                                      cwd=root, capture_output=True, timeout=30)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertFalse(report.exists())
+
+    def test_worker_reads_utf8_assembly_input_independent_of_host_locale(self):
+        with tempfile.TemporaryDirectory(prefix="tool input ") as name:
+            root = Path(name)
+            runner = self.copy_cli(root)
+            directory = root / "tools/testing"
+            (root / "board.json").write_text('{"name":"电源"}', encoding="utf-8")
+            for entry in ("test_a.py", "test_b.py"):
+                (directory / entry).write_text(
+                    "import json, os, unittest\nfrom pathlib import Path\n"
+                    "class Assembly(unittest.TestCase):\n"
+                    "    def test_board(self):\n"
+                    "        board = json.loads(Path('board.json').read_text())\n"
+                    "        self.assertEqual(board['name'], '\\u7535\\u6e90')\n"
+                    "        self.assertEqual(os.environ['PYTHONUTF8'], '0')\n")
+            report = root / "execution.json"
+            env = dict(os.environ, LC_ALL="C", PYTHONUTF8="0",
+                       PYTHONCOERCECLOCALE="0", NEXUS_BUILD_JOBS="2")
+            for jobs in ("1", "2"):
+                with self.subTest(jobs=jobs):
+                    result = subprocess.run([sys.executable, "-B", str(runner),
+                        "--suite", "testing", "--jobs", jobs, "--report", str(report)],
+                        capture_output=True, cwd=root, timeout=30, env=env)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(json.loads(report.read_text())["executed"], 2)
+
+    def test_worker_counts_are_checked_before_pool_addition(self):
+        from types import SimpleNamespace
+        from tools.testing import module_workers
+
+        name = "os/freertos/test_m7_integer_overlay.py"
+        record = dict(suite="freertos", status="passed", files=[name],
+                      discovered=1, executed=1, skipped=0, errors=0, failures=0,
+                      unexpected_successes=0, expected_failures=0, slowest_tests=[],
+                      case_ids=["test_m7_integer_overlay.Contract.test_port"])
+
+        def fake_worker(command, **kwargs):
+            path = Path(command[-2])
+            path.write_text(json.dumps({**record, field: value}))
+            receipt = path.with_suffix(".receipt")
+            receipt.write_text('{"duration_seconds":0.05}')
+            return SimpleNamespace(returncode=0, receipt_path=receipt)
+
+        for field, value in (("discovered", True), ("executed", True),
+                             ("errors", False), ("skipped", False)):
+            with self.subTest(field=field), \
+                    patch.object(module_workers.process, "run", side_effect=fake_worker), \
+                    self.assertRaises(ValueError):
+                run_tool_tests.run_modules("freertos", [name], 1)
 
     def test_ci_only_domain_skip_cannot_reuse_a_previous_success(self):
         with tempfile.TemporaryDirectory() as name:
@@ -176,14 +334,34 @@ class ToolRunnerTests(unittest.TestCase):
 
     def test_actual_execution_reports_nonzero_count(self):
         observed = []
-        fixture = unittest.TestSuite([
-            unittest.FunctionTestCase(lambda: observed.append("first")),
-            unittest.FunctionTestCase(lambda: observed.append("second"))])
+        def first():
+            observed.append("first")
+
+        def second():
+            observed.append("second")
+
+        fixture = unittest.TestSuite([unittest.FunctionTestCase(first),
+                                      unittest.FunctionTestCase(second)])
         record = self.run_fixture(fixture)
         self.assertEqual(observed, ["first", "second"])
         self.assertEqual(record["executed"], 2)
         self.assertEqual(record["discovered"], 2)
         self.assertEqual(record["status"], "passed")
+
+    def test_equal_case_counts_do_not_hide_duplicate_or_unfinished_tests(self):
+        class MissingSuccess(unittest.TestCase):
+            def run(self, result=None):
+                result.startTest(self)
+                result.stopTest(self)
+
+        class WrongIdentity(unittest.TestCase):
+            def runTest(self):
+                self.id = lambda: "substituted"
+
+        first = unittest.FunctionTestCase(lambda: None)
+        for cases in ([first, first], [MissingSuccess()], [WrongIdentity()]):
+            with self.subTest(cases=cases), self.assertRaises(ValueError):
+                self.run_fixture(unittest.TestSuite(cases))
 
     def test_directory_wall_time_includes_discovery_and_class_fixtures(self):
         class Fixture(unittest.TestCase):
@@ -210,9 +388,12 @@ class ToolRunnerTests(unittest.TestCase):
         self.assertNotIn("module_durations_seconds", record)
 
     def test_slowest_cases_use_actual_result_durations_and_keep_only_ten(self):
-        cases = [unittest.FunctionTestCase(lambda: None,
-                                           description=f"case-{index}")
-                 for index in range(12)]
+        cases = []
+        for index in range(12):
+            def example():
+                pass
+            example.__name__ = f"case_{index}"
+            cases.append(unittest.FunctionTestCase(example))
         times = [0, *[value for index in range(12) for value in (0, index + 1)], 20]
         with patch.object(run_tool_tests, "perf_counter", side_effect=times,
                           create=True):
@@ -311,6 +492,13 @@ HOST_GRAPH = "tools/testing/execution/test_host_dependencies.py"
 
 
 class ChangedDomainTests(unittest.TestCase):
+    def test_integration_registry_and_shared_fixture_retain_complete_consumers(self):
+        for path in ("tests/integration/__init__.py",
+                     "tests/integration/resources/test_evidence_support.py"):
+            with self.subTest(path=path):
+                self.assertEqual(run_tool_tests.commit_tool_plan([path]),
+                                 {"testing": None, "integration": None})
+
     def test_wheel_inputs_keep_installed_consumer_and_import_checks(self):
         for name in ("pyproject.toml", "tools/nexus_tooling/cli.py",
                      "tools/nexus_tooling/sdk.py", "tools/nexus_tooling/packaging/recipe.py",

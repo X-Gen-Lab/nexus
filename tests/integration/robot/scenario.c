@@ -15,7 +15,7 @@
 #define REQUIRE(condition)                                                     \
     do {                                                                       \
         if (!(condition)) {                                                    \
-            fprintf(stderr, "Scenario failed at line %d\n", __LINE__);         \
+            (void)fprintf(stderr, "Scenario failed at line %d\n", __LINE__);   \
             return 1;                                                          \
         }                                                                      \
     } while (0)

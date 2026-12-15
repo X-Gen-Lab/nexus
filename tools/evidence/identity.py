@@ -32,9 +32,14 @@ def _git_output(root: Path, *args) -> bytes:
     return result.stdout
 
 
-def _stat_signature(value) -> tuple:
-    return (value.st_dev, value.st_ino, value.st_mode, value.st_size,
-            value.st_mtime_ns, value.st_ctime_ns)
+def _stat_signature(value, *, cross_api=False) -> tuple:
+    mode, stamp = value.st_mode, value.st_ctime_ns
+    if cross_api and os.name == "nt":
+        # Windows derives executable bits from the filename, and fstat and
+        # lstat can disagree on ctime. Match creation time across these APIs.
+        mode &= ~0o111
+        stamp = getattr(value, "st_birthtime_ns", stamp)
+    return value.st_dev, value.st_ino, mode, value.st_size, value.st_mtime_ns, stamp
 
 
 def _untracked_identity(root: Path, name: bytes) -> dict:
@@ -51,13 +56,15 @@ def _untracked_identity(root: Path, name: bytes) -> dict:
         if stat.S_ISLNK(before.st_mode):
             record.update(kind="symlink", target_hex=os.fsencode(os.readlink(path)).hex())
         elif stat.S_ISREG(before.st_mode):
-            flags = os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0)
+            flags = (os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                     | getattr(os, "O_NOFOLLOW", 0))
             with os.fdopen(os.open(path, flags), "rb") as stream:
-                if _stat_signature(os.fstat(stream.fileno())) != _stat_signature(before):
+                opened = os.fstat(stream.fileno())
+                if _stat_signature(opened, cross_api=True) != _stat_signature(before, cross_api=True):
                     raise EvidenceError("source changed during observation")
                 record.update(kind="file", bytes=before.st_size,
                               sha256=stream_digest(stream))
-                if _stat_signature(os.fstat(stream.fileno())) != _stat_signature(before):
+                if _stat_signature(os.fstat(stream.fileno())) != _stat_signature(opened):
                     raise EvidenceError("source changed during observation")
         else:
             raise EvidenceError("unsupported untracked source file type")

@@ -14,7 +14,9 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
 from scripts.ci import assembly_chunks
-from tools.evidence.common import atomic_json, digest, load_json
+from tools.dev.dependencies import preset_selection
+from tools.evidence.common import (atomic_json, digest, load_json, regular_file,
+                                   sha256_value, verify_file_identity)
 from tools.evidence.identity import canonical_digest
 from tools.measurement.artifacts import read_manifest
 
@@ -117,6 +119,16 @@ def _unavailable():
                 reason="incomplete or incompatible observation sets")
 
 
+def is_private_change(change):
+    """Only a modification to an existing, still owned implementation is eligible."""
+    path = change["path"]
+    return (path.startswith(("drivers/", "components/", "soc/")) and
+            path.endswith((".c", ".cpp")) and bool(change["old"]) and
+            change["old"] == change["new"] != "unowned" and
+            all(change[key] and change[key][:2] == ["100644", "blob"]
+                for key in ("before", "after")))
+
+
 def affected(changes, old, new):
     """Check private-source predictions against both complete compiler graphs."""
     full = dict(full=True, shadow=True, comparison="full",
@@ -130,14 +142,9 @@ def affected(changes, old, new):
             return _unavailable()
         paths = set()
         for change in changes:
-            path = change["path"]
-            if (not path.startswith(("drivers/", "components/", "soc/")) or
-                    not path.endswith((".c", ".cpp")) or not change["old"] or
-                    change["old"] != change["new"] or change["old"] == "unowned" or
-                    not all(change[key] and change[key][:2] == ["100644", "blob"]
-                            for key in ("before", "after"))):
+            if not is_private_change(change):
                 return full
-            paths.add(path)
+            paths.add(change["path"])
         selected, targets, observed = set(), set(), set()
         for graph in (before, after):
             for key, unit in graph.items():
@@ -166,27 +173,148 @@ def affected(changes, old, new):
                 reason="private source in observed target closure")
 
 
-def bundle(root, chunk):
+def _expected_images(root, cases):
+    from scripts.ci.provider_assemblies import fixture_directory
+
+    for case in cases:
+        folder = PurePosixPath(case["directory"]).relative_to("build")
+        if not case["preset"]:
+            fixtures = assembly_chunks.provider_fixtures(case["commands"][0])
+            for index, path in enumerate(fixtures):
+                build = folder / fixture_directory(index, path)
+                yield build / "bin", None, digest(root / path)
+        else:
+            for name in case["required"]:
+                if name.endswith(".elf"):
+                    selected = preset_selection(root, case["preset"])
+                    image = folder / name
+                    yield image.parent, image.stem, selected["assembly"]["sha256"]
+
+
+def validate_images(cases, images, root=ROOT):
+    """Require one image per provider TOML or preset ELF and none for host builds."""
+    try:
+        pending = {}
+        for directory, target, assembly in _expected_images(root, cases):
+            key = directory, target
+            if key in pending:
+                raise ValueError(f"duplicate planned image: {directory}")
+            pending[key] = assembly
+        seen = set()
+        for name, image in images.items():
+            path = PurePosixPath(name)
+            target = path.name.removesuffix(".manifest.json")
+            key = path.parent, target
+            if key not in pending:
+                key = path.parent, None
+            identity = sha256_value(image["manifest"])
+            sha256_value(image["profile"])
+            if (not target or path.as_posix() != name or not name.endswith(".manifest.json")
+                    or identity in seen or pending.pop(key) != image["assembly"]):
+                raise ValueError("unplanned or duplicated image: " + name)
+            seen.add(identity)
+            dependencies = image["dependencies"]
+            if not isinstance(dependencies, dict) or any(
+                    not isinstance(edges, list) or not set(edges) <= dependencies.keys()
+                    for edges in dependencies.values()):
+                raise ValueError("invalid image dependencies: " + name)
+            observed = set()
+            for context, unit in image["contexts"].items():
+                sha256_value(context)
+                if (unit["target"] not in dependencies or not isinstance(unit["inputs"], list)
+                        or not all(isinstance(p, str) and p for p in unit["inputs"])):
+                    raise ValueError("invalid image context: " + name)
+                observed.add(unit["target"])
+            if {target, target + "_nexus_startup"} - observed:
+                raise ValueError("incomplete image contexts: " + name)
+        if pending:
+            raise ValueError("missing assembly images: " + str(list(pending)))
+    except (KeyError, TypeError, AttributeError, IndexError) as error:
+        raise ValueError(f"unmatched or invalid assembly image: {error}") from error
+
+
+def validate_provider(root, case, checkout):
+    """Reject an incomplete audit even if every link produced a manifest."""
+    from scripts.ci.arch_compile import digest as input_identity
+
+    report = load_json(root / case.directory / "report.json", max_bytes=64 << 20)
+    fixtures = assembly_chunks.provider_fixtures(case.commands[0])
+    source = report.get("source_before")
+    if (report.get("kind") != "selected_provider_assembly_matrix"
+            or report.get("status") != "passed"
+            or report.get("physical_status") != "not_executed"
+            or report.get("source_inputs_stable") is not True
+            or report.get("tools_stable") is not True
+            or not source or source != report.get("source_after")
+            or (checkout and source.get("commit") != checkout)
+            or type(report.get("fixture_count")) is not int
+            or report["fixture_count"] != len(fixtures)):
+        raise ValueError("incomplete provider audit: " + case.name)
+    for path, row in zip(fixtures, report.get("fixtures", []), strict=True):
+        if row.get("status") != "passed" or row.get("assembly") != input_identity(root / path):
+            raise ValueError("wrong or incomplete provider fixture: " + str(path))
+
+
+def validate_commands(cases, result, root=ROOT):
+    """Check the original command attempts before binding results to the bundle."""
+    from scripts.ci.verification_reports import command_receipt
+
+    remaining = set(result.glob("*/*.attempts/*/receipt.json"))
+    for case in cases:
+        for index, argv in enumerate(case["commands"]):
+            folder = result / case["name"] / f"{index}.attempts"
+            matches = list(folder.glob("*/receipt.json"))
+            if len(matches) != 1:
+                raise ValueError(f"expected one assembly command receipt in {folder}")
+            attempt, = matches
+            remaining.remove(attempt)
+            if (command_receipt(attempt, case["name"]) != [sys.executable, *argv]
+                    or load_json(attempt)["cwd"] != str(root.resolve())):
+                raise ValueError("wrong assembly command: " + case["name"])
+    if remaining:
+        raise ValueError("unexpected assembly command attempts")
+
+
+def bundle(root, chunk, *, output=None):
+    from scripts.ci.qualification.receipts import check_chunk
+
     group = assembly_chunks.plan(root)[chunk]
     build = root / "build"
-    result = build / "assembly-results"
+    output = assembly_chunks.report_root(root, group, output)
+    result = output / "assembly-results"
     report = load_json(result / "report.json")
-    if report["chunk"] != chunk or report["digest"] != assembly_chunks.digest(group):
-        raise ValueError("archive plan differs from execution")
+    contract, = assembly_chunks.contracts({chunk: group})
+    check_chunk(contract, report, dict(checkout=os.environ.get("GITHUB_SHA"),
+                run_id=os.environ.get("GITHUB_RUN_ID"), attempt=os.environ.get("GITHUB_RUN_ATTEMPT")))
+    validate_commands(contract["cases"], result, root)
+    observed = result / "observed.json"
+    if observed.exists() or observed.is_symlink():
+        raise ValueError("assembly observation must be fresh")
     directories = [root / case.directory for case in group]
     images = {}
-    for folder in directories:
+    for case, folder in zip(group, directories, strict=True):
+        for required in case.required:
+            regular_file(folder / required)
+        if not case.preset:
+            validate_provider(root, case, report["source"])
         for path in sorted(folder.rglob("*.manifest.json")):
             name = path.relative_to(build).as_posix()
-            images[name] = project(read_manifest(path), PurePosixPath(root.as_posix()))
-    archive = pack(build, directories, build / "assembly-evidence.tgz")
-    atomic_json(result / "observed.json", dict(schema=1, source=report["source"],
+            record = read_manifest(path)
+            for kind, suffix in (("elf", ".elf"), ("map", ".map"),
+                                 ("binary", ".bin"), ("resources", ".resources.json")):
+                artifact = verify_file_identity(record["artifacts"][kind])
+                if artifact != path.with_name(record["target"] + suffix):
+                    raise ValueError("artifact belongs to another image: " + name)
+            images[name] = project(record, PurePosixPath(root.as_posix()))
+    validate_images(contract["cases"], images, root)
+    archive = pack(build, directories, output / "assembly-evidence.tgz")
+    atomic_json(observed, dict(schema=1, source=report["source"],
                 chunk=chunk, assembly=report["digest"], images=images, archive=archive))
 
 
 def observations(directory, expected):
     """Only use the graph whose hash was reported by the completed worker."""
-    from scripts.ci.verification import aggregate
+    from scripts.ci.qualification.receipts import aggregate
 
     summary = load_json(directory / "summary.json")
     checked = aggregate(expected, summary["results"])
@@ -240,9 +368,12 @@ def main():
     command = parser.add_mutually_exclusive_group(required=True)
     command.add_argument("--chunk")
     command.add_argument("--shadow", type=Path, nargs=2, metavar=("BEFORE", "AFTER"))
+    parser.add_argument("--output", type=Path, help="absolute report root (default: build)")
     args = parser.parse_args()
     if args.chunk:
-        bundle(ROOT, args.chunk)
+        bundle(ROOT, args.chunk, output=args.output)
+    elif args.output:
+        parser.error("--output requires --chunk")
     else:
         import json
         print(json.dumps(shadow(*args.shadow), sort_keys=True))

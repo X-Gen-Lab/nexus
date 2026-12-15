@@ -12,6 +12,40 @@ import threading
 
 from tools.dev import build_lock, process
 
+COUNTS = ("discovered", "executed", "skipped", "failures", "errors",
+          "expected_failures", "unexpected_successes")
+
+
+def inventory(root, suite, interpreter, environment):
+    """Discover one whole domain without leaking its imports to other domains."""
+    with tempfile.TemporaryDirectory(prefix="nexus-unittest-inventory-") as temp:
+        path = Path(temp) / "inventory.json"
+        completed = process.run(
+            [interpreter, "-B", "-X", "utf8", "-m", "tools.testing.module_workers",
+             "--discover", suite, path], cwd=root, env=environment,
+            stage="discover-" + suite, reject_background=True)
+        if completed.returncode or not path.is_file():
+            raise ValueError(f"Discovery of {suite} exited {completed.returncode}\n" +
+                             completed.stdout + completed.stderr)
+        result = json.loads(path.read_text())
+        check_identities(result)
+        return result
+
+
+def check_identities(modules):
+    """Require globally unique case identities within a single domain."""
+    ids = [case for group in modules.values() for case in group]
+    if not ids:
+        raise ValueError("Tool suite discovers zero tests")
+    if (any(not isinstance(case, str) or not case for case in ids)
+            or len(set(ids)) != len(ids)):
+        raise ValueError("Invalid or duplicate unittest identities")
+
+
+def module_digests(modules):
+    return {name: hashlib.sha256(json.dumps(ids).encode()).hexdigest()
+            for name, ids in modules.items()}
+
 
 def run(suite, selected, jobs, *, root, directory, full):
     """Schedule a validated selection without loading the parent runner."""
@@ -38,8 +72,9 @@ def run(suite, selected, jobs, *, root, directory, full):
         relative = Path(name).relative_to(directory)
         path = scratch / relative.with_suffix(".json")
         path.parent.mkdir(parents=True, exist_ok=True)
+        # Decode repository inputs as UTF-8 without changing child command environments.
         completed = process.run(
-            [sys.executable, "-B", "-m", "tools.testing.module_workers",
+            [sys.executable, "-B", "-X", "utf8", "-m", "tools.testing.module_workers",
              suite, name, str(path), "full" if full else "selected"],
             cwd=root, env=env, log=path.with_suffix(".log"),
             stage=name, cancel_event=cancel, reject_background=True)
@@ -50,6 +85,14 @@ def run(suite, selected, jobs, *, root, directory, full):
             raise ValueError(f"{name} exited {completed.returncode}\n" +
                              completed.stdout + completed.stderr)
         record = json.loads(path.read_text())
+        if (record.get("status") != "passed" or record.get("suite") != suite
+                or record.get("files") != [name]
+                or not isinstance(record.get("case_ids"), list)
+                or any(type(record.get(field)) is not int for field in COUNTS)
+                or any(record[field] for field in COUNTS[2:])
+                or record.get("executed") != len(record["case_ids"])
+                or record.get("discovered") != record["executed"]):
+            raise ValueError("Incomplete module receipt for " + name)
         # The existing process receipt includes startup, imports and class
         # fixtures that unittest case timings intentionally do not measure.
         record["process_duration_seconds"] = json.loads(
@@ -78,11 +121,9 @@ def run(suite, selected, jobs, *, root, directory, full):
                 signal.signal(sig, handler)
     if interrupted or any(record is None for record in records):
         raise ValueError("Tool module execution cancelled")
-    summary = {field: sum(record[field] for record in records) for field in (
-        "discovered", "executed", "skipped", "failures", "errors",
-        "expected_failures", "unexpected_successes")}
-    if not summary["discovered"]:
-        raise ValueError("Tool suite discovers zero tests")
+    summary = {field: sum(record[field] for record in records) for field in COUNTS}
+    modules = {name: record["case_ids"] for name, record in zip(selected, records)}
+    check_identities(modules)
     slowest = sorted((item for record in records for item in
                       record["slowest_tests"]),
                      key=lambda item: item["duration_seconds"], reverse=True)
@@ -91,8 +132,7 @@ def run(suite, selected, jobs, *, root, directory, full):
                    slowest_tests=slowest[:10], workers=count,
                    module_durations_seconds={name: r["process_duration_seconds"]
                                              for name, r in zip(selected, records)},
-                   modules={name: r["case_set_sha256"]
-                            for name, r in zip(selected, records)})
+                   case_ids=modules, modules=module_digests(modules))
     if not full:
         summary["files"] = selected
     return summary
@@ -100,10 +140,12 @@ def run(suite, selected, jobs, *, root, directory, full):
 
 if __name__ == "__main__":
     from tools.testing import run_tool_tests as runner
-    scope, filename, output, discovery = sys.argv[1:]
-    result = runner.execute_directory(
-        runner.ROOT / runner.CI_SUITES[scope], scope, files=[filename],
-        record_cases=True, allow_empty_module=discovery == "full")
-    result["case_set_sha256"] = hashlib.sha256(
-        json.dumps(sorted(result.pop("case_ids"))).encode()).hexdigest()
+    if sys.argv[1] == "--discover":
+        scope, output = sys.argv[2:]
+        result = runner._inventory(scope)
+    else:
+        scope, filename, output, discovery = sys.argv[1:]
+        result = runner.execute_directory(
+            runner.ROOT / runner.CI_SUITES[scope], scope, files=[filename],
+            allow_empty_module=discovery == "full")
     Path(output).write_text(json.dumps(result))

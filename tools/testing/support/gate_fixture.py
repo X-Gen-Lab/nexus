@@ -32,7 +32,7 @@ class GateFixture(unittest.TestCase):
             "testPresets": [{"name": "native-debug", "configurePreset": "native-debug"}],
         }))
         (self.build / "google-contracts.json").write_text(json.dumps({
-            "schema": 1, "executables": [str(self.binary)]
+            "schema": 1, "executables": [str(self.binary)], "standalone": [str(self.ordinary)]
         }))
         # This fixture exercises orchestration with external commands replaced.
         self.enterContext(patch.object(tdd_gate, "affected_arm_links",

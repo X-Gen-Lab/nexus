@@ -29,8 +29,15 @@ SoC。模型与 production C 共享实际实现，不能另写一份成功算法
 
 普通入口为 `tools/dev/dev.py test --preset native-debug`，行为提交按
 `python scripts/ci/tdd_gate.py --all --preset native-debug` 执行既定完整门禁。
-hook 与 Native CI 共享同一完整 CTest 计划，随后逐例核对未过滤的 GoogleTest
-发现结果和 XML 身份。C11 消费程序与 GoogleTest 程序均通过实际入口执行。RED
+hook 与 Native CI 共享同一完整 CTest 计划。CMake 从集成目录的可执行目标与
+GoogleTest 聚合目标分别生成 `google-contracts.json` 的 `standalone` 和
+`executables`。运行时逐项核对 CTest 命令、独立 C 程序、未过滤的 GoogleTest
+发现结果和新 XML。独立 C 程序单列在 `execution.json` 的 `standalone`，
+不重复计入 GoogleTest 用例数。
+
+ASan+UBSan 和 TSan 检查实际编译数据库，强制在首个错误停止，拒绝 CTest
+覆盖失败退出码和检查选项。`instrumentation.uninstrumented_external` 记录
+未插桩的外部依赖对象。运行成功不证明这些对象内的访问已被检查。RED
 必须是实际预期行为失败；GREEN、新报告和完整执行身份分别保存。空、跳过或旧报告
 不能替代通过。规则见[工程手册](../docs/reference/contracts/engineering.md)。
 

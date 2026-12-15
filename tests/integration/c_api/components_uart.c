@@ -19,7 +19,8 @@
 #define CHECK(condition)                                                       \
     do {                                                                       \
         if (!(condition)) {                                                    \
-            fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition);    \
+            (void)fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__,           \
+                          #condition);                                         \
             abort();                                                           \
         }                                                                      \
     } while (0)
@@ -434,10 +435,11 @@ static void multi_producer(void) {
         {&concurrent, 1}, {&concurrent, 2}, {&concurrent, 3}};
     nx_task_t tasks[4] = {0};
     void* stacks[4];
+    const size_t stack_bytes = (size_t)256U * 1024U;
     for (size_t i = 0; i < 4; ++i) {
         /* Host instrumentation storage, not an MCU stack budget. */
-        CHECK(posix_memalign(&stacks[i], 4096, 256U * 1024U) == 0);
-        CHECK(nx_task_start(&tasks[i], "fixture", stacks[i], 256U * 1024U, 0U,
+        CHECK(posix_memalign(&stacks[i], 4096, stack_bytes) == 0);
+        CHECK(nx_task_start(&tasks[i], "fixture", stacks[i], stack_bytes, 0U,
                             i == 0 ? executor_task : producer_task,
                             i == 0 ? (void*)&concurrent
                                    : (void*)&producers[i - 1]) == NX_SUCCESS);

@@ -122,9 +122,10 @@ SDK manifest 的 `source_exports.members` 保存从选中包导出范围与精�
 嵌套获取的来源审查仍由独立的 transport 锁负责。器件头与启动文件来自所选家族的
 器件目录。扩展已审查的供应商范围时，同步审查锁、来源目录记录和实际消费者。
 
-每次验证重新读取清单和全部来源，并复核文件及目录身份。一次调用中的锁投影
-只用于本次选定的来源，不能作为可变前缀的后续校验证据。搬迁需在两次调用之间
-移动整个前缀，消费期间由调用者保持输入稳定。
+每次验证重新读取清单和全部来源，并复核文件及目录身份。只在一次验证中复用同一
+包选择的导入目录和同一前缀内的路径拆分。每次读取前后仍检查各级路径和文件身份，
+结束时复查内容和完整目录。校验结果不写入缓存。搬迁需在两次调用之间移动整个
+前缀，消费期间由调用者保持输入稳定。
 
 ## 完整安装消费者验证
 
@@ -158,6 +159,20 @@ python cmake/package/verify_consumers.py \
 编译／运行／链接失败、私有 include 泄漏或资源／配置绑定失败均拒绝。SDK 和输出
 必须为无 symlink 的 canonical 路径，互不包含。准入失败不改 SDK 或旧报告，只向
 stderr 写诊断；只允许失效已准入的自有输出目录。
+
+基础 C、C++ 工程在各自的 `base_image` 内记录两个程序、编译数据库与有效配置
+的摘要，ARM 另记录 BIN、map 和资源报告。完整验收要求 `consumer_policy` 与
+当前消费计划一致，并核对每个目标的实际文件。旧报告只能随原版本解读。
+
+在同一来源、工具链和并发下用不同的输出目录分别执行冷建与重复构建。可用以下
+命令统计真实消费回执，或单独定位一次整包校验的开销。前者分列配置与构建的
+累计命令时间，后者仅测量准入步骤。两者都不能代替重新执行独立消费者。
+
+```sh
+python tools/dev/dev.py timings build/quality/sdk-consumers
+sdk=/relocated/nexus-sdk/share/nexus/src
+python -B -m cProfile -s cumtime "$sdk/cmake/package/package_source_sdk.py" --verify "$sdk"
+```
 
 包带格式和注释策略，但 `find_package` 不向消费者 Git 安装 hook。TOML reader、
 typed resolver／factory、维护 assembly 和来源 lock 属于 SDK；host googletest、

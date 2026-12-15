@@ -17,6 +17,8 @@ SUITES = {"testing": "tools/testing", "configure": "tools/configure/tests",
 # Full CI additionally owns standalone SDK/build contracts and the kernel overlay.
 CI_SUITES = {**SUITES, "integration": "tests/integration",
              "freertos": "os/freertos"}
+CLI_SUITES = {**CI_SUITES, "esp-idf": "tools/esp_idf"}
+DISCOVERY_SUITES = {**CLI_SUITES, "documentation": "tools/documentation"}
 SCOPE_POLICY = {"tools/testing/run_tool_tests.py", "tools/dev/change_paths.py",
                 "scripts/ci/tdd_gate.py"}
 SDK_TOOLS = {"cmake/package/package_source_sdk.py",
@@ -195,13 +197,13 @@ def changed_suites(names):
     return tuple(suite for suite in SUITES if suite in selected)
 
 
-def module_domain(name):
+def module_domain(name, domains=CI_SUITES):
     path = Path(name)
     if (path.is_absolute() or path.as_posix() != name
             or not path.name.startswith("test_") or path.suffix != ".py"
             or not path.stem.isidentifier()):
         return None
-    for suite, directory in CI_SUITES.items():
+    for suite, directory in domains.items():
         if path.is_relative_to(directory):
             relative = path.relative_to(directory)
             if all(part.isidentifier() for part in relative.parts[:-1]):
@@ -216,29 +218,44 @@ def package_directories(directory, path):
             for depth in range(1, len(relative.parts)))
 
 
-def module_source(suite, name):
+def standalone_modules(suite, *, support=False):
+    """Return the test-owned declarations outside unittest package discovery."""
+    if suite != "integration":
+        return ()
+    from tests.integration import STANDALONE_MODULES, SUPPORT_MODULES
+
+    entries = SUPPORT_MODULES if support else STANDALONE_MODULES
+    names = tuple(f"{CI_SUITES[suite]}/{path}" for path in entries)
+    if len(set(names)) != len(names):
+        raise ValueError("Duplicate standalone integration module")
+    return names
+
+
+def module_source(suite, name, standalone=()):
     """Require a canonical module below its explicit discovery domain."""
-    directory = ROOT / CI_SUITES[suite]
+    directory = ROOT / DISCOVERY_SUITES[suite]
     source = ROOT / name
-    if (module_domain(name) != suite or not source.is_file()
+    if (module_domain(name, DISCOVERY_SUITES) != suite or not source.is_file()
             or source.resolve() != source):
         raise ValueError("Select existing test modules from one tool domain")
-    if any(not (package / "__init__.py").is_file()
-           for package in package_directories(directory, source)):
+    if name not in standalone and any(not (package / "__init__.py").is_file()
+            for package in package_directories(directory, source)):
         raise ValueError("Nested test modules require explicit packages")
     return source
 
 
 def discover_modules(suite):
     """List independent modules, deferring executable package setup to unittest."""
-    directory = ROOT / CI_SUITES[suite]
+    if suite not in DISCOVERY_SUITES:
+        raise ValueError("Unknown maintained tool scope")
+    directory = ROOT / DISCOVERY_SUITES[suite]
     for path in directory.rglob("__init__.py"):
         packages = tuple(package_directories(directory, path))
         if not packages or not all(package.name.isidentifier()
                 and (package / "__init__.py").is_file() for package in packages):
             continue
         try:
-            statements = ast.parse(path.read_text()).body
+            statements = ast.parse(path.read_bytes()).body
         except SyntaxError:
             return None
         if any(not (isinstance(statement, ast.Expr)
@@ -247,13 +264,24 @@ def discover_modules(suite):
                for statement in statements):
             return None
     selected = []
+    outside = set()
     for path in sorted(directory.rglob("test_*.py")):
+        name = path.relative_to(ROOT).as_posix()
         if all((package / "__init__.py").is_file()
                for package in package_directories(directory, path)):
-            name = path.relative_to(ROOT).as_posix()
             module_source(suite, name)
             selected.append(name)
-    return tuple(selected)
+        elif suite == "integration":
+            outside.add(name)
+    declared = standalone_modules(suite)
+    if not set(standalone_modules(suite, support=True)).issubset(selected):
+        raise ValueError("Missing or unowned integration support module")
+    if outside != set(declared):
+        raise ValueError("Standalone integration inventory mismatch: " +
+                         str(sorted(outside.symmetric_difference(declared))))
+    for name in declared:
+        module_source(suite, name, declared)
+    return tuple(sorted([*selected, *declared]))
 
 
 def commit_tool_plan(names):
@@ -289,6 +317,11 @@ def commit_tool_plan(names):
     for name in names:
         role = path_role(name)
         if role == "documentation":
+            continue
+        if name.startswith("tests/integration/") and (
+                name == "tests/integration/__init__.py"
+                or name in standalone_modules("integration", support=True)):
+            plan.update(testing=None, integration=None)
             continue
         if name == "tests/integration/assemblies/gd32_freertos_gpio/verify.py":
             if not add((Path(name).with_name("test_selection.py").as_posix(),)):
@@ -367,16 +400,18 @@ def commit_tool_plan(names):
 
 
 class TimedResult(unittest.TextTestResult):
-    """Retain ten observed case durations in the existing unittest result."""
+    """Retain success callbacks separately from starts and elapsed time."""
 
-    def __init__(self, *arguments, record_cases=False, **keywords):
+    def __init__(self, *arguments, **keywords):
         super().__init__(*arguments, **keywords)
         self.slowest_tests = []
-        self.case_ids = [] if record_cases else None
+        self.case_ids = []
+
+    def addSuccess(self, test):
+        self.case_ids.append(test.id())
+        super().addSuccess(test)
 
     def startTest(self, test):
-        if self.case_ids is not None:
-            self.case_ids.append(test.id())
         super().startTest(test)
         self._started = perf_counter()
 
@@ -400,41 +435,97 @@ def complete_counts(record):
 
 def execute(suite, files=None):
     """Return actual runner counts; loading or skipping tests is not a pass."""
-    if suite not in CI_SUITES:
+    if suite not in CLI_SUITES:
         raise ValueError("Unknown maintained tool scope")
-    return execute_directory(ROOT / CI_SUITES[suite], suite, files=files)
+    if suite == "esp-idf" and files is not None:
+        raise ValueError("Hosted tools require the complete domain")
+    return execute_directory(ROOT / CLI_SUITES[suite], suite, files=files)
 
 
-def execute_directory(directory, suite, *, files=None, record_cases=False,
-                      allow_empty_module=False):
+def _cases(tests):
+    for test in tests:
+        if isinstance(test, unittest.TestSuite):
+            yield from _cases(test)
+        else:
+            yield test
+
+
+def _load(directory, suite, files=None):
+    """Use native discovery plus declared leaves, or load one explicit selection."""
+    loader = unittest.TestLoader()
+    standalone = standalone_modules(suite)
+    if files is None and suite == "integration" and discover_modules(suite) is None:
+        raise ValueError("Integration package hooks obscure module discovery")
+    tests = (loader.discover(str(directory), pattern="test_*.py")
+             if files is None else unittest.TestSuite())
+    if str(directory) not in sys.path:
+        sys.path.insert(0, str(directory))
+    for filename in standalone if files is None else files:
+        source = module_source(suite, filename, standalone)
+        name = ".".join(source.relative_to(directory).with_suffix("").parts)
+        cases = loader.loadTestsFromName(name)
+        module = sys.modules.get(name)
+        if module is not None and Path(module.__file__).resolve() != source:
+            raise ValueError("Test module was imported from another domain")
+        tests.addTests(cases)
+    if loader.errors:
+        raise ValueError("Incomplete unittest discovery: " + "\n".join(loader.errors))
+    return tests
+
+
+def _inventory(suite):
+    """Reconstruct expected cases from the candidate in a single-domain process."""
+    if suite not in DISCOVERY_SUITES:
+        raise ValueError("Unknown maintained tool scope")
+    directory = ROOT / DISCOVERY_SUITES[suite]
+    expected = {p.relative_to(ROOT).as_posix() for p in directory.rglob("test_*.py")}
+    modules = {name: [] for name in standalone_modules(suite, support=True)}
+    paths = {}
+    for test in _cases(_load(directory, suite)):
+        module = sys.modules[type(test).__module__]
+        if module not in paths:
+            paths[module] = Path(module.__file__).resolve().relative_to(ROOT).as_posix()
+        modules.setdefault(paths[module], []).append(test.id())
+    if not expected or expected != modules.keys():
+        raise ValueError("Incomplete unittest module inventory: " +
+                         str(sorted(expected.symmetric_difference(modules))))
+    return {name: sorted(ids) for name, ids in sorted(modules.items())}
+
+
+def discover_cases(suite):
+    """Isolate overlapping module names and use the documentation tool tuple."""
+    from tools.testing.module_workers import inventory
+
+    interpreter, environment = sys.executable, os.environ
+    if suite == "documentation":
+        from tools.documentation import install
+        prefix = os.getenv("NEXUS_DOCS_TOOL_PREFIX")
+        if not prefix and os.getenv("RUNNER_TEMP"):
+            prefix = Path(os.environ["RUNNER_TEMP"]) / "nexus-docs-tools"
+        environment = install.environment(prefix)
+        interpreter = Path(environment["NEXUS_DOCS_TOOL_PREFIX"]) / "venv/bin/python"
+    elif suite not in DISCOVERY_SUITES:
+        raise ValueError("Unknown maintained tool scope")
+    return inventory(ROOT, suite, interpreter, environment)
+
+
+def execute_directory(directory, suite, *, files=None, allow_empty_module=False):
     """Use the same admission for documentation's separate locked environment."""
     started = perf_counter()
-    loader = unittest.TestLoader()
-    if files is None:
-        tests = loader.discover(str(directory), pattern="test_*.py")
-    else:
-        selected = sorted(set(files))
-        if not selected:
-            raise ValueError("Select existing test modules from one tool domain")
-        sources = [module_source(suite, name) for name in selected]
-        if str(directory) not in sys.path:
-            sys.path.insert(0, str(directory))
-        tests = unittest.TestSuite()
-        for source in sources:
-            name = ".".join(source.relative_to(directory).with_suffix("").parts)
-            cases = loader.loadTestsFromName(name)
-            module = sys.modules.get(name)
-            if module is not None and Path(module.__file__).resolve() != source:
-                raise ValueError("Test module was imported from another domain")
-            tests.addTests(cases)
-    expected = tests.countTestCases()
-    if expected == 0 and not allow_empty_module:
+    if files is not None:
+        if not files or len(files) != len(set(files)):
+            raise ValueError("Select distinct existing test modules from one tool domain")
+        files = sorted(files)
+    tests = _load(directory, suite, files)
+    expected_ids = sorted(test.id() for test in _cases(tests))
+    expected = len(expected_ids)
+    helper = files and files[0] in standalone_modules(suite, support=True)
+    if not expected and (not allow_empty_module or (suite == "integration" and not helper)):
         raise ValueError("Tool suite discovers zero tests")
-    def result_class(*args, **kwargs):
-        return TimedResult(*args, record_cases=record_cases, **kwargs)
-
+    if len(set(expected_ids)) != expected:
+        raise ValueError("Duplicate unittest identity")
     result = unittest.TextTestRunner(verbosity=1, failfast=True,
-                                     resultclass=result_class).run(tests)
+                                     resultclass=TimedResult).run(tests)
     record = {"suite": suite, "discovered": expected,
               "executed": result.testsRun, "skipped": len(result.skipped),
               "failures": len(result.failures), "errors": len(result.errors),
@@ -445,18 +536,20 @@ def execute_directory(directory, suite, *, files=None, record_cases=False,
               "scope": "full-tool-domain" if files is None else "commit-tools",
               "qualification": False}
     if files is not None:
-        record["files"] = selected
+        record["files"] = files
     if (not result.wasSuccessful() or result.testsRun != expected
-            or result.skipped or result.expectedFailures):
+            or result.skipped or result.expectedFailures
+            or sorted(result.case_ids) != expected_ids):
         raise ValueError("Tool suite did not completely pass: " + json.dumps(record))
-    if record_cases:
-        record["case_ids"] = result.case_ids
+    record["case_ids"] = sorted(result.case_ids)
     return {**record, "status": "passed"}
 
 
 def run_modules(suite, files, jobs):
     """Validate the complete selection before starting isolated workers."""
     from tools.testing.module_workers import run
+    if suite == "esp-idf":
+        return execute(suite, files)
     started = perf_counter()
     if files is None:
         selected = discover_modules(suite)
@@ -465,20 +558,23 @@ def run_modules(suite, files, jobs):
             record["duration_seconds"] = perf_counter() - started
             return record
     else:
-        selected = sorted(set(files))
-    if not selected:
-        raise ValueError("Select existing test modules from one tool domain")
+        selected = sorted(files)
+    if not selected or len(selected) != len(set(selected)):
+        raise ValueError("Select distinct existing test modules from one tool domain")
+    standalone = standalone_modules(suite)
     for name in selected:
-        module_source(suite, name)
+        module_source(suite, name, standalone)
     record = run(suite, selected, jobs, root=ROOT,
                  directory=CI_SUITES[suite], full=files is None)
+    if not complete_counts(record):
+        raise ValueError("Incomplete tool module counts")
     record["duration_seconds"] = perf_counter() - started
     return record
 
 
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=tuple(CI_SUITES), required=True)
+    parser.add_argument("--suite", choices=tuple(CLI_SUITES), required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--files", nargs="+",
                         help="run complete named modules as commit-tools")

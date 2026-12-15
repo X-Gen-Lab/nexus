@@ -1136,10 +1136,12 @@ msgstr ""
 msgid "Caller-owned metadata, accessed only during this call."
 msgstr "调用者拥有的元数据，仅在本次调用期间访问。"
 
-#: ../../../../../../docs/reference/api/core.md:99
+#: docs/reference/api/core.md:95
 msgid ""
 "Controller indices are resolved controller positions, not typed factory IDs."
-" SIZE_MAX means no controller. Success clears every field. Cleanup never "
-"replaces primary facts."
+" On success both phases are NX_PLATFORM_PHASE_NONE and both controller "
+"indices are SIZE_MAX (no controller). Cleanup never replaces primary facts."
 msgstr ""
-"控制器索引表示解析后的控制器位置，不是强类型 factory ID。SIZE_MAX 表示没有控制器。成功时重置所有字段。清理结果绝不覆盖主结果事实。"
+"控制器索引表示解析后的控制器位置，不是强类型 factory ID。"
+"成功时两个阶段均为 NX_PLATFORM_PHASE_NONE，两个控制器索引均为 SIZE_MAX（无控制器）。"
+"清理结果绝不覆盖主诊断。"

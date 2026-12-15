@@ -4,7 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 
-CONSUMER_POLICY = "nexus-sdk-consumers-v38"
+CONSUMER_POLICY = "nexus-sdk-consumers-v39"
 DEFAULT_CONSUMER_PACKAGES = ("stm32f4",)
 FULL_CONSUMER_PACKAGES = ("stm32f1", *DEFAULT_CONSUMER_PACKAGES,
                           "gd32f403", "gd32f4xx")
@@ -357,11 +357,37 @@ def _image_commands(commands, kind, image, native, build, binaries):
     _require(next(pending, None) is None, "extra image observation")
 
 
+def _base_products(record, build, native):
+    """Match both language outputs to the original configure/build paths."""
+    from tools.evidence.common import sha256_value
+
+    def check(files, expected):
+        _require(isinstance(files, dict) and files.keys() == expected.keys(),
+                 "incomplete base SDK inputs or products")
+        for key, name in expected.items():
+            observed = files[key]
+            _require(PureWindowsPath(observed["path"]).as_posix() == build + "/" + name
+                     and type(observed["size"]) is int and observed["size"] > 0,
+                     "wrong base SDK file " + name)
+            sha256_value(observed["sha256"])
+
+    image = record.get("base_image", {})
+    check(image.get("inputs"), {"resolved": "nexus/generated/resolved.json",
+                                "compile_commands": "compile_commands.json"})
+    _require(set(image.get("images", {})) == {"c", "cpp"}, "missing base language")
+    for language, files in image["images"].items():
+        binary = "bin/installed_" + language
+        expected = ({"elf": binary} if native else
+                    {ext: binary + "." + ext for ext in ("elf", "bin", "map", "resources.json")})
+        check(files, expected)
+
+
 def require_full_consumers(report, sdk):
     """Require software-only success for the complete installed SDK profile."""
     profile = report["profile"]
     _require(type(report["schema_version"]) is int and report["schema_version"] == 1
              and report["kind"] == "source_sdk_consumer_verification"
+             and report.get("consumer_policy") == CONSUMER_POLICY
              and report["status"] == "passed" and report["scope"] == "full-consumers"
              and report["physical_status"] == "not_executed" and profile == sdk["profile"]
              and profile["host_support"] is True
@@ -453,6 +479,7 @@ def consumer_rows(report, sdk):
         build, selected = _command_inputs(commands[index], report, name, kind, assembly, native, binaries)
         if kind == "base":
             _require(len(commands[index]) == (5 if native else 3), "unexpected base observations")
+            _base_products(record, build, native)
         else:
             _require(PureWindowsPath(actual).as_posix() == selected
                      and PureWindowsPath(inputs["resolved"]["path"]).as_posix() ==

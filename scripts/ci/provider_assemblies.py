@@ -9,6 +9,8 @@ physical operation, electrical behavior and timing remain unexecuted.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from datetime import datetime, timezone
 import json
 import os
@@ -18,6 +20,8 @@ import shlex
 import shutil
 import subprocess
 import sys
+from threading import Event
+from time import monotonic
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -402,8 +406,73 @@ def verify_snapshot(root, fixtures, original):
         raise EvidenceError("maintained source input snapshot changed during matrix")
 
 
+def fixture_directory(index, path):
+    """This is the build location. The authored TOML identifies the fixture."""
+    return f"{index:03d}-{path.parent.name}-{path.stem}"
+
+
+def build_and_audit(fixtures, output, recorder, tools, report, serial_audit):
+    """Overlap at most one independent build with a prior, read-only source audit."""
+    root = recorder.root
+    parallel = report["parallel_jobs"]
+    overlap = not serial_audit and parallel > 1 and len(fixtures) > 1
+    jobs = parallel - int(overlap)
+    recorder.env = execution.execution_environment(recorder.env, jobs=jobs)
+    report["build_jobs"] = jobs
+    report["overlap_audit"] = overlap
+    stop = Event()
+
+    def build_fixture(index):
+        started = monotonic()
+        fixture = fixtures[index]
+        path = Path(fixture["assembly"])
+        build = output / fixture_directory(index, path)
+        recorder.execute([tools["cmake"], "-S", fixture["project"], "-B", str(build),
+            "-G", "Ninja", "-DCMAKE_MAKE_PROGRAM=" + tools["ninja"],
+            "-DCMAKE_TOOLCHAIN_FILE=" + str(root / "cmake/toolchains/arm-gcc.cmake"),
+            "-DPython3_EXECUTABLE=" + tools["python"],
+            "-DNEXUS_SOURCE_ROOT=" + str(root),
+            "-DNEXUS_ASSEMBLY_FILE=" + str(path)], f"fixture-{index}-configure")
+        if stop.is_set():
+            return
+        recorder.execute([tools["cmake"], "--build", str(build), "--parallel", str(jobs)],
+                         f"fixture-{index}-build")
+        if stop.is_set():
+            return
+        dependencies = recorder.execute([tools["ninja"], "-C", str(build), "-t", "deps"],
+                                        f"fixture-{index}-dependencies")
+        return build, dependencies, started, monotonic()
+
+    with (ThreadPoolExecutor(max_workers=1) if overlap else nullcontext()) as worker:
+        pending = worker.submit(build_fixture, 0) if worker else None
+        try:
+            for index, fixture in enumerate(fixtures):
+                build, dependencies, start, end = (
+                    pending.result() if pending else build_fixture(index))
+                # The next build may append commands. Only publish the complete prefix.
+                commands = recorder.commands.copy()
+                if worker and index + 1 < len(fixtures):
+                    pending = worker.submit(build_fixture, index + 1)
+                audit = monotonic()
+                row = inspect(build, fixture, Path(tools["gcc"]), root=root)
+                row["assembly"] = arch_compile.digest(Path(fixture["assembly"]))
+                row["project"] = arch_compile.digest(
+                    Path(fixture["project"]) / "CMakeLists.txt")
+                row["compiler_dependencies"] = [arch_compile.digest(path) for path in
+                                                dependency_paths(dependencies, build)]
+                verify_inputs(report["source_inputs"])
+                row["build_ms"] = round(1000 * (end - start))
+                row["audit_wait_ms"] = round(1000 * (audit - end))
+                row["audit_ms"] = round(1000 * (monotonic() - audit))
+                report["fixtures"].append(row)
+                atomic_json(output / "report.json", {**report, "commands": commands})
+        finally:
+            # Drain the in-flight command before the caller publishes any failure.
+            stop.set()
+
+
 def run(root, assemblies, compiler, output, *, family=None, parallel=None,
-        project=None):
+        project=None, serial_audit=False):
     root = root.resolve()
     output = fresh_output(output, root)
     report = {"schema_version": 1, "kind": "selected_provider_assembly_matrix",
@@ -418,7 +487,6 @@ def run(root, assemblies, compiler, output, *, family=None, parallel=None,
         if any(name.startswith("GIT_") for name in os.environ):
             raise EvidenceError("Git environment overrides cannot qualify source identity")
         parallel = execution.parallel_jobs(os.environ, requested=parallel)
-        recorder.env = execution.execution_environment(recorder.env, jobs=parallel)
         report["parallel_jobs"] = parallel
         if not 1 <= parallel <= 16:
             raise EvidenceError("parallel count must be 1..16")
@@ -439,28 +507,7 @@ def run(root, assemblies, compiler, output, *, family=None, parallel=None,
         recorder.env["PATH"] = str(Path(tools["gcc"]).parent) + os.pathsep + recorder.env["PATH"]
         for name, tool in tools.items():
             recorder.execute([tool, "--version"], name + "-version")
-        for index, fixture in enumerate(fixtures):
-            path = Path(fixture["assembly"])
-            build = output / f"{index:03d}-{path.parent.name}-{path.stem}"
-            recorder.execute([tools["cmake"], "-S", fixture["project"], "-B", str(build),
-                "-G", "Ninja", "-DCMAKE_MAKE_PROGRAM=" + tools["ninja"],
-                "-DCMAKE_TOOLCHAIN_FILE=" + str(root / "cmake/toolchains/arm-gcc.cmake"),
-                "-DPython3_EXECUTABLE=" + tools["python"],
-                "-DNEXUS_SOURCE_ROOT=" + str(root),
-                "-DNEXUS_ASSEMBLY_FILE=" + str(path)], f"fixture-{index}-configure")
-            recorder.execute([tools["cmake"], "--build", str(build), "--parallel", str(parallel)],
-                             f"fixture-{index}-build")
-            dependencies = recorder.execute([tools["ninja"], "-C", str(build), "-t", "deps"],
-                                            f"fixture-{index}-dependencies")
-            row = inspect(build, fixture, Path(tools["gcc"]), root=root)
-            row["assembly"] = arch_compile.digest(path)
-            row["project"] = arch_compile.digest(
-                Path(fixture["project"]) / "CMakeLists.txt")
-            row["compiler_dependencies"] = [arch_compile.digest(path) for path in
-                                            dependency_paths(dependencies, build)]
-            report["fixtures"].append(row)
-            verify_inputs(report["source_inputs"])
-            atomic_json(output / "report.json", report)
+        build_and_audit(fixtures, output, recorder, tools, report, serial_audit)
         report["source_after"] = source_identity.observe_git_source(root)
         if report["source_after"] != report["source_before"]:
             raise EvidenceError("Git source identity changed during matrix")
@@ -487,6 +534,8 @@ def main(arguments=None):
     parser.add_argument("--family")
     parser.add_argument("--compiler", default="arm-none-eabi-gcc")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--serial-audit", action="store_true",
+                        help="finish auditing each build before starting the next one")
     parser.add_argument("--parallel", type=int,
                         help="Explicit build jobs; default inherits "
                              "NEXUS_BUILD_JOBS/CMAKE_BUILD_PARALLEL_LEVEL or 2")
@@ -497,6 +546,7 @@ def main(arguments=None):
         parallel = execution.parallel_jobs(os.environ, requested=args.parallel)
         return run(args.root, args.fixture, args.compiler, args.output,
                    family=args.family, parallel=parallel,
+                   serial_audit=args.serial_audit,
                    project=args.project[0] if args.project else None)
     except (OSError, ValueError) as error:
         print("Provider assembly gate rejected: " + str(error), file=sys.stderr)

@@ -10,6 +10,7 @@
 #include "nexus/io/native/rtc_lptim_model.h"
 #include "nexus_bindings.h"
 #include "nexus_factory_strong.h"
+#include <errno.h>
 #include <inttypes.h>
 #include <stdio.h>
 
@@ -42,22 +43,29 @@ static bool readonly_mapping(const void* pointer, size_t size) {
     char line[256];
     bool complete = false;
     while (fgets(line, sizeof(line), maps) != NULL) {
-        uintptr_t first = 0U;
-        uintptr_t last = 0U;
-        char permissions[5] = {0};
-        if (sscanf(line, "%" SCNxPTR "-%" SCNxPTR " %4s", &first, &last,
-                   permissions) != 3 ||
-            cursor < first || cursor >= last) {
+        char* end;
+        errno = 0;
+        uintmax_t first = strtoumax(line, &end, 16);
+        if (errno != 0 || end == line || *end != '-' || cursor < first) {
             continue;
         }
-        if (permissions[0] != 'r' || permissions[1] == 'w') {
+        const char* start = end + 1;
+        uintmax_t last = strtoumax(start, &end, 16);
+        if (errno != 0 || end == start || *end != ' ' || last > UINTPTR_MAX ||
+            cursor >= last) {
+            continue;
+        }
+        while (*end == ' ') {
+            ++end;
+        }
+        if (end[0] != 'r' || end[1] != '-') {
             break;
         }
         if (limit <= last) {
             complete = true;
             break;
         }
-        cursor = last;
+        cursor = (uintptr_t)last;
     }
     (void)fclose(maps);
     return complete;

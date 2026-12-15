@@ -286,7 +286,8 @@ function(nexus_add_firmware target)
             OUTPUT "${stamp}"
             COMMAND
                 "${CMAKE_COMMAND}" "-Dstamp=${stamp}" "-Dimage=${image}"
-                "-Dmanifest=${manifest}"
+                "-Dmanifest=${manifest}" "-Dlink_receipt=${link_receipt}"
+                "-Dbinary=${binary}" "-Dmap=${map}"
                 "-Dmanifest_command=${manifest_command}"
                 "-Dcommand=${Python3_EXECUTABLE};${check_arguments}" -P
                 "${recheck}"

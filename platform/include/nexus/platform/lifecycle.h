@@ -37,8 +37,10 @@ typedef enum {
 /**
  * \brief           Caller-owned metadata, accessed only during this call.
  * \note            Controller indices are resolved controller positions, not
- *                  typed factory IDs. SIZE_MAX means no controller. Success
- *                  clears every field. Cleanup never replaces primary facts.
+ *                  typed factory IDs. On success both phases are
+ *                  NX_PLATFORM_PHASE_NONE and both controller indices are
+ *                  SIZE_MAX (no controller). Cleanup never replaces primary
+ *                  facts.
  */
 typedef struct {
     nx_platform_phase_t phase;
