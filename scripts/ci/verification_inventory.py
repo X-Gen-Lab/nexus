@@ -128,6 +128,11 @@ def _worker(root, row, detailed):
         return list(_sdk()), []
     if name == "arm-empty":
         _, assemblies = build_impact.frozen_assemblies(root, "HEAD")
+        if "assemblies" in row:
+            from scripts.ci.qualification.evidence import CRC_ASSEMBLY
+            if row["assemblies"] != [CRC_ASSEMBLY] or CRC_ASSEMBLY not in assemblies:
+                raise ValueError("unreviewed ARM discovery scope")
+            assemblies = row["assemblies"]
         return ["arm-empty/" + path for path in assemblies], []
     if detailed and name in ("arch", "threadx", "os-security"):
         from scripts.ci.qualification.arm import instances

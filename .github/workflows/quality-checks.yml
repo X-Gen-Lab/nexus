@@ -125,10 +125,10 @@ jobs:
         run: .venv/bin/python tools/dev/dev.py configure --preset native-debug
       - name: Run required clang analyzer
         if: matrix.analyzer == 'tidy'
-        run: .venv/bin/python scripts/ci/quality_tools.py tidy --build-dir build/native-debug --tool clang-tidy-14 --parallel 2 --report build/quality/clang-tidy.txt
+        run: .venv/bin/python scripts/ci/quality_tools.py tidy --build-dir build/native-debug --tool clang-tidy-14 --parallel 4 --report build/quality/clang-tidy.txt
       - name: Run required cppcheck
         if: matrix.analyzer == 'cppcheck'
-        run: .venv/bin/python scripts/ci/quality_tools.py cppcheck --build-dir build/native-debug --tool cppcheck --parallel 2 --report build/quality/cppcheck.txt
+        run: .venv/bin/python scripts/ci/quality_tools.py cppcheck --build-dir build/native-debug --tool cppcheck --parallel 4 --report build/quality/cppcheck.txt
       - name: Retain reports on success and failure
         if: always()
         id: evidence

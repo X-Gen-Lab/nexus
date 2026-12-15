@@ -168,10 +168,10 @@ class ToolRunnerTests(unittest.TestCase):
                         for name in ("owned", "left", "right")}
             expected["tests/integration/owned/test_helper.py"] = []
             self.assertEqual(record["case_ids"], expected)
+            script = ("import json; from tools.testing.run_tool_tests import execute; "
+                      "print(json.dumps(execute('integration')))")
             direct = subprocess.run(
-                [sys.executable, "-B", "-c",
-                 "import json; from tools.testing.run_tool_tests import execute; "
-                 "print(json.dumps(execute('integration')))"],
+                [sys.executable, "-B", "-c", script],
                 cwd=root, capture_output=True, text=True, timeout=30)
             self.assertEqual(direct.returncode, 0, direct.stdout + direct.stderr)
             self.assertEqual(json.loads(direct.stdout)["case_ids"],

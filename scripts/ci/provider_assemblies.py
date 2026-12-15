@@ -434,11 +434,11 @@ def build_and_audit(fixtures, output, recorder, tools, report, serial_audit):
             "-DNEXUS_SOURCE_ROOT=" + str(root),
             "-DNEXUS_ASSEMBLY_FILE=" + str(path)], f"fixture-{index}-configure")
         if stop.is_set():
-            return
+            return None
         recorder.execute([tools["cmake"], "--build", str(build), "--parallel", str(jobs)],
                          f"fixture-{index}-build")
         if stop.is_set():
-            return
+            return None
         dependencies = recorder.execute([tools["ninja"], "-C", str(build), "-t", "deps"],
                                         f"fixture-{index}-dependencies")
         return build, dependencies, started, monotonic()

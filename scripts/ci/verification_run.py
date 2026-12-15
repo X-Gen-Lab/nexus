@@ -16,7 +16,7 @@ from tools.evidence.common import atomic_json, digest, identifier, load_json
 from tools.evidence.identity import canonical_digest
 
 
-def arm(root, output, *, jobs):
+def arm(root, output, *, jobs, fast=False):
     from scripts.ci.native_contracts import environment, execute
     from tools.testing.arm_links import affected_arm_links
     from tools.testing.build_impact import frozen_assemblies
@@ -24,12 +24,21 @@ def arm(root, output, *, jobs):
     tree, assemblies = frozen_assemblies(root, "HEAD")
     if not assemblies:
         raise ValueError("empty full ARM inventory")
+    names = sorted(assemblies)
+    if fast:
+        assembly = qualification.CRC_ASSEMBLY
+        parent = load_json(output.parent / "plan.json", max_bytes=64 << 20)
+        planned = [r.get("assemblies") for r in parent["obligations"] if r["id"] == "arm-empty"]
+        if (parent["profile"] != "fast" or parent["impact"]["mode"] != "private-crc"
+                or parent["source"]["tree"] != tree or planned != [[assembly]]
+                or assembly not in assemblies):
+            raise ValueError("missing fast ARM consumer plan")
+        names = [assembly]
     output.mkdir(parents=True, exist_ok=False)
     env = process.execution_environment(environment(), jobs=jobs)
-    selection = affected_arm_links(root, sorted(assemblies), env, output, execute,
-                                   tree=tree)
-    if selection["assemblies"] != sorted(assemblies):
-        raise ValueError("incomplete full ARM selection")
+    selection = affected_arm_links(root, names, env, output, execute, tree=tree)
+    if selection["assemblies"] != names:
+        raise ValueError("incomplete planned ARM selection")
     for name, image in zip(selection["assemblies"], selection["links"], strict=True):
         folder = root / "build/affected-arm" / Path(name).with_suffix("")
         image["manifest_sha256"] = digest(folder / "bin/nexus_firmware.manifest.json")

@@ -147,6 +147,8 @@ jobs:
           arm: 'true'
       - name: Export, relocate and exercise the selected consumers
         if: steps.scope.outputs.selected == 'true'
+        env:
+          NEXUS_BUILD_JOBS: '4'
         run: .venv/bin/python scripts/ci/sdk_consumers.py --output build/quality/sdk-consumers --allow-network
       - name: Run external robot nodes from the delivered archive and wheel
         run: |

@@ -422,7 +422,7 @@ class SourceSDKSelectionTests(unittest.TestCase):
         f4 = "tools/configure/assemblies/"
         selected = source_sdk.resolve_selection(ROOT, packages=["stm32f1"])
         allowed = (f1 + "board.json", f1 + "assemblies/minimal.toml")
-        self.assertTrue(set(allowed) <= dict(selected.inputs).keys())
+        self.assertEqual(set(allowed) - dict(selected.inputs).keys(), set())
         for path in ("boards/gd32f403z_eval/board.json",
                      "boards/stm32f407zg_qiming_v41/assemblies/eeprom.toml",
                      f4 + "qiming-baremetal-empty.toml", f4 + "catalogue.json",

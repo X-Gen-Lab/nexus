@@ -229,7 +229,7 @@ class WorkflowContracts(unittest.TestCase):
                 self.assertEqual([item['argv'] for item in records], [
                     ['tools/dev/dev.py', 'configure', '--preset', 'native-debug'],
                     ['tools/dev/dev.py', 'build', '--preset', 'native-debug',
-                     '--parallel', '2']])
+                     '--parallel', '4']])
                 if mode == 'complete':
                     self.assertEqual(records[0]['timeout'], 1800)
                     self.assertEqual(records[1]['timeout'], 3600,
@@ -765,16 +765,21 @@ class WorkflowContracts(unittest.TestCase):
                 self.assertIn(report, upload['with']['path'].splitlines())
 
     def test_static_analysis_uses_the_explicit_worker_budget(self):
-        steps = workflow('quality-checks.yml')['jobs']['static-analysis']['steps']
-        selected = [step['run'] for step in steps
+        job = workflow('quality-checks.yml')['jobs']['static-analysis']
+        tools = {'tidy': 'clang-tidy-14', 'cppcheck': 'cppcheck'}
+        self.assertCountEqual(job['strategy']['matrix']['analyzer'], tools)
+        selected = [step for step in job['steps']
                     if 'scripts/ci/quality_tools.py' in step.get('run', '')]
-        self.assertEqual(len(selected), 2)
-        for command in selected:
-            arguments = shlex.split(command)
-            with self.subTest(command=command):
-                self.assertIn('--parallel', arguments)
-                self.assertEqual(arguments[arguments.index('--parallel') + 1],
-                                 '2')
+        self.assertCountEqual([step['if'] for step in selected],
+                              [f"matrix.analyzer == '{kind}'" for kind in tools])
+        for step in selected:
+            arguments = shlex.split(step['run'])
+            with self.subTest(command=step['run']):
+                kind = arguments[arguments.index('scripts/ci/quality_tools.py') + 1]
+                self.assertEqual(step['if'], f"matrix.analyzer == '{kind}'")
+                self.assertEqual(arguments[arguments.index('--tool') + 1], tools[kind])
+                self.assertEqual(arguments.count('--parallel'), 1)
+                self.assertEqual(arguments[arguments.index('--parallel') + 1], '4')
 
     def analyzer_installation(self, directory, *, update_status=0, install_status=0):
         root = Path(directory)

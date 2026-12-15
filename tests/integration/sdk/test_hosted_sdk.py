@@ -46,7 +46,7 @@ class HostedSDKTests(unittest.TestCase):
                      "os/threadx/threadx.c", "os/native/native.c", "os/freertos/mpu/task.c",
                      "platform/clock_domain/src/clock_domain.c", "dependencies/threadx.lock.json"):
             with self.subTest(unselected=name):
-                self.assertFalse(name in files)
+                self.assertNotIn(name, files)
                 with self.assertRaisesRegex(sdk.SDKError, "Unselected source payload"):
                     sdk.check_selected_source_scope(selection, (name,), (name,))
 

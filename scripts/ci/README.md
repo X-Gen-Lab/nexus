@@ -58,7 +58,8 @@ print(canonical_digest(json.load(open(sys.argv[1], encoding="utf8"))))' "$out/pl
 python -B scripts/ci/verification.py execute --profile integration --base "$base" \
     --run-id "$run" --plan "$sha" --jobs 8 --workers 2 --output "$out"
 python -B scripts/ci/verification.py qualify --profile integration --plan "$sha" --output "$out"
-python -B scripts/ci/verification.py inventory --detailed --output "$out"
+python -B scripts/ci/verification.py inventory --profile integration --base "$base" \
+    --run-id "$run" --detailed --output "$out"
 ```
 
 `execute` 也能直接创建计划。每次换用新执行编号和新目录。总编译槽在并行任务之间
@@ -87,7 +88,44 @@ python -B scripts/ci/verification.py shadow --base "$base" --head "$(git rev-par
 
 `shadow` 只比较冻结提交。可再同时传入 `--full`、`--affected`，每个 JSON 对象
 从镜像 ID 映射到独立实跑的 `passed` 或 `failed`。漏选、缺项、身份不符和未知输入
-要求全量回退。图不参与当前必跑项的裁剪，没有实跑映射时不产生检出能力结论。
+要求全量回退。两个结果文件只供 `shadow` 使用，没有实跑映射时不产生检出能力结论。
+
+### 本地 CRC 快速反馈
+
+显式使用 `--profile fast` 时，从完整集成计划开始。唯一开放的改动是干净提交中
+`components/algorithms/src/crc.c` 的实现正文。保留原有头部与包含关系，遇到注释
+边界、续行、预处理变化、工具路径覆盖、未知输入或不完整图时保留全量任务。
+仅在直接编译边和目标依赖均指向同一 F407 装配、全部消费者都已对账时，才缩选
+空负载装配并省去未使用 CRC 的纯 Provider 分片。预设工程可能还有其他目标，
+全部保留。四种 Native 模式、独立 C 合同、SDK、双静态分析、工具、文档和
+ESP-IDF 仍按完整要求执行。链接器可能丢弃未引用的 CRC，行为由独立用例检查。
+
+先在可信基线的完整集成验证通过后运行上面的 `graph`，将基线提交赋给 `base`。
+独立复核基线、图和影子对照，使用留存的规范摘要 `graph_sha`。禁止从候选提供的
+未知图现场生成信任摘要。在新的干净候选检出中执行下列命令。
+
+```sh
+set -eu
+run=$(date +%s)
+out="build/verification/$run"
+set -- --profile fast --base "$base" --run-id "$run" --output "$out" \
+    --graph "$graph/graph.json" --graph-sha256 "$graph_sha"
+python -B scripts/ci/verification.py plan "$@"
+sha=$(python -c 'import json,sys
+from tools.evidence.identity import canonical_digest
+print(canonical_digest(json.load(open(sys.argv[1], encoding="utf8"))))' "$out/plan.json")
+python -B scripts/ci/verification.py execute "$@" --plan "$sha" --jobs 8 --workers 2
+python -B scripts/ci/verification.py qualify "$@" --plan "$sha"
+python -B scripts/ci/verification.py inventory "$@" --detailed
+```
+
+在 `plan.json` 查看 `impact.mode`、`excluded` 与 `fallbacks`。缺图或校验异常时
+回退全量，未提交修改不能执行。复核必须重建原计划，错图或错候选会使判定失败。
+发现漏选立即停用该策略，换用 `--profile integration` 在新目录完整复测。
+即使回退全量，`fast` 的 `decision.json` 仍标记 `feedback_only`。PR、集成、
+发行和实板各自使用原有门禁，均不接受该回执替代。
+
+### 增量构建
 
 使用新目录设置 `NEXUS_BUILD_CONTRACT_EVIDENCE_DIR`，运行
 `python -B -m unittest -v tests.integration.resources.test_build_artifacts`，

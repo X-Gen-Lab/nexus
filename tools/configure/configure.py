@@ -28,8 +28,7 @@ from tools.configure import cpu as cpu_profiles
 from tools.configure import bundle, dependencies, sdk, enhanced_endpoints, packages
 from tools.configure import integration_package, adc, dac, device_view
 from tools.configure.ir import (
-    CanDomainIR, CanFilterIR, ConfigurationIR, ControllerIR,
-    EndpointIR, FactoryOptions, FlashRegionIR, MemoryBudgetIR, PhysicalPartIR, PwmSharedOwnerIR,
+    ConfigurationIR, FactoryOptions, FlashRegionIR, MemoryBudgetIR, PhysicalPartIR,
     RuntimePowerIR, VendorDeviceIR, effective_projection, freeze, thaw)
 from tools.configure import resource_graph, trigger_graph, dma_topology, board_hardware, gpio_electrical
 from tools.configure import device_graph, component_catalog, pipeline, validation

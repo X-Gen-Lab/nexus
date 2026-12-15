@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
+import unittest.mock as mock
 
 from scripts.ci import verification as gate
 from tools.evidence.common import atomic_json, load_json
@@ -330,9 +330,9 @@ class ExecutionTests(unittest.TestCase):
     def test_republishing_an_old_native_runtime_is_not_a_new_execution(self):
         self.plan["obligations"] = [dict(id="native-debug", runner="ctest", claims=["O03"],
                                          prerequisites=[], reports=["native-debug.json"])]
-        command = [sys.executable, "-B", "-c",
-                   "from pathlib import Path\nPath('build').mkdir()\n"
-                   "Path('build/native-debug.json').write_text('{\"runtime_ns\":[1,2]}')"]
+        script = ("from pathlib import Path\nPath('build').mkdir()\n"
+                  "Path('build/native-debug.json').write_text('{\"runtime_ns\":[1,2]}')")
+        command = [sys.executable, "-B", "-c", script]
         with mock.patch("scripts.ci.verification_commands.commands", return_value=[command]):
             self.assertEqual(self.run_once()["verdict"], "FAIL")
 

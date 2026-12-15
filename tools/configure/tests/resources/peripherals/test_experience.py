@@ -2,6 +2,7 @@
 from tools.configure.tests.native_fixture import native_fixture, with_native_support
 
 from contextlib import redirect_stderr, redirect_stdout
+from functools import partial
 import io
 import json
 from pathlib import Path
@@ -344,14 +345,14 @@ class ConfigurationExperienceTests(unittest.TestCase):
             '[gpio.first]\nbinding="led0"\nmode="output"\n')
         ir = configure.resolve_ir(self.assembly, self.root, test_support=True)
         for view in (ir.to_dict(), resolved_projection(ir)):
-            for function, args in (
-                    (experience.differences, (ir, view)),
-                    (experience.differences, (view, view)),
-                    (experience.bindings_view, (view,)),
-                    (experience.binding_facts, (configure, view, self.root))):
-                with self.subTest(schema=view["schema_version"], query=function.__name__):
+            for query in (
+                    partial(experience.differences, ir, view),
+                    partial(experience.differences, view, view),
+                    partial(experience.bindings_view, view),
+                    partial(experience.binding_facts, configure, view, self.root)):
+                with self.subTest(schema=view["schema_version"], query=query.func.__name__):
                     with self.assertRaisesRegex(TypeError, "ConfigurationIR"):
-                        function(*args)
+                        query()
 
     def test_factory_order_impact_uses_selected_public_class(self):
         path = self.root / "tests/support/native/board/board.json"

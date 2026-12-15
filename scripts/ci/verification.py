@@ -15,7 +15,7 @@ if __package__ in (None, ""):
 from scripts.ci import assembly_chunks, verification_reports as validate
 from scripts.ci.qualification import evidence as qualification
 from scripts.ci.qualification.evidence import read_reports
-from scripts.ci.qualification.receipts import aggregate, check_chunk, hosted_reports, require, result
+from scripts.ci.qualification.receipts import aggregate, hosted_reports, require, result
 from scripts.ci.check_required_jobs import required_jobs
 from tools.evidence.common import atomic_json, digest as file_digest, load_json, sha256_value
 from tools.evidence.identity import canonical_digest as digest
@@ -86,7 +86,7 @@ def plan(source, scope, impact, root=ROOT, *, profile="pr"):
         job = row["job"]
         active = required["build-test"] if row["id"] in ("tidy", "cppcheck") else required[job]
         if profile != "pr":
-            active = profile in ("integration", "release") or (
+            active = profile in ("fast", "integration", "release") or (
                 profile == "developer" and row["id"] == "native-debug")
             if active and profile == "developer":
                 row.update(profile=profile, reports=row["reports"][:1])
@@ -101,7 +101,7 @@ def plan(source, scope, impact, root=ROOT, *, profile="pr"):
         else:
             excluded[row["id"]] = (f"outside {profile} feedback" if profile != "pr" else
                                   f"{impact['mode']} has no applicable {row['id']} inputs")
-    if profile in ("integration", "release"):
+    if profile in ("fast", "integration", "release"):
         for row in selected:
             if row["id"] in ("tidy", "cppcheck", "tools"):
                 row["prerequisites"].append("native-debug")
@@ -141,7 +141,7 @@ def publish_worker(args, actual, source):
     atomic_json(args.output / "result.json", receipt)
 
 
-def local_plan(profile, base, run_id, attempt):
+def local_plan(profile, base, run_id, attempt, *, graph=None, graph_sha256=None):
     """Bind dirty developer work to its actual bytes, never to just the last commit."""
     from scripts.ci.verification_impact import select
     from tools.evidence.identity import observe_git_source
@@ -156,6 +156,9 @@ def local_plan(profile, base, run_id, attempt):
         impact.update(mode="full", history_verified=False)
         impact["fallbacks"].append("uncommitted inputs")
     expected = plan(source, scope, impact, profile=profile)
+    if profile == "fast":
+        from scripts.ci import verification_fast
+        verification_fast.select(ROOT, expected, graph, graph_sha256)
     selected = {row["id"] for row in expected["obligations"]}
     for row in expected["obligations"]:
         if row["id"] == "style":
@@ -165,13 +168,14 @@ def local_plan(profile, base, run_id, attempt):
     return expected
 
 
-def decide(output, trusted):
+def decide(output, trusted, *, graph=None, graph_sha256=None):
     path = output / "decision.json"
     path.unlink(missing_ok=True)
     prior = load_json(output / "plan.json", max_bytes=64 << 20)
     require(digest(prior) == sha256_value(trusted), "wrong plan digest")
     source = prior["source"]
-    expected = local_plan(prior["profile"], source["base"], source["run_id"], source["attempt"])
+    expected = local_plan(prior["profile"], source["base"], source["run_id"], source["attempt"],
+                          graph=graph, graph_sha256=graph_sha256)
     decision = qualification.evaluate(ROOT, output, expected)
     if digest(expected) != trusted:
         decision["failures"].append("candidate or policy differs from frozen plan")
@@ -187,23 +191,25 @@ def local(args):
     from tools.dev.build_lock import build_lock
 
     output = args.output.absolute()
+    inputs = dict(graph=args.graph, graph_sha256=args.graph_sha256)
     if args.command == "qualify":
-        (output / "decision.json").unlink(missing_ok=True)
         prior = load_json(output / "plan.json", max_bytes=64 << 20)
+        require(prior["profile"] != "fast" or args.event == "push", "fast is local feedback only")
         for key in ("profile", "run_id", "attempt", "base", "head"):
             requested = getattr(args, key)
             actual = prior["profile"] if key == "profile" else prior["source"][key]
             require(requested is None or requested == actual, key + " does not match the plan")
         if prior["profile"] == "hardware":
-            return decide(output, args.plan)
+            return decide(output, args.plan, **inputs)
         with build_lock(ROOT / "build/verification-runtime"):
-            return decide(output, args.plan)
+            return decide(output, args.plan, **inputs)
     jobs = process.parallel_jobs(os.environ, requested=args.jobs, default=4)
     if args.command == "arm":
-        return verification_run.arm(ROOT, output, jobs=jobs)
+        verification_run.arm(ROOT, output, jobs=jobs, fast=args.profile == "fast")
+        return 0
     profile = args.profile or ("integration" if args.command == "inventory" else "developer")
     require(args.run_id.isdecimal() and args.attempt.isdecimal(), "invalid execution identity")
-    expected = local_plan(profile, args.base, args.run_id, args.attempt)
+    expected = local_plan(profile, args.base, args.run_id, args.attempt, **inputs)
     require(not args.head or args.head == expected["source"]["checkout"],
             "head does not match the local checkout")
     sha = digest(expected)
@@ -212,17 +218,20 @@ def local(args):
         rows = expected["obligations"]
         workers = inventory(ROOT, rows, detailed=args.detailed)
         atomic_json(output / "inventory.json", dict(schema=1, kind="verification-inventory",
-                    source=expected["source"], policy=qualification.POLICY, workers=workers,
+                    source=expected["source"], policy=expected["policy"], workers=workers,
                     obligations=rows, qualification=False))
         print(len(rows), "workers,", sum(len(r["instances"]) for r in workers.values()),
               "identities,", sum(len(r["deferred"]) for r in workers.values()), "deferred")
-        return
+        return 0
     print(sha, profile, len(expected["obligations"]), "required", flush=True)
+    if profile == "fast":
+        impact = expected["impact"]
+        print("feedback only", impact["mode"], *impact["fallbacks"], flush=True)
     if args.command == "plan":
         require(not args.github_output, "local profiles cannot replace the CI plan")
         require(not (output / "execution.json").exists(), "output belongs to an earlier run")
         atomic_json(output / "plan.json", expected)
-        return
+        return 0
     require(not args.plan or args.plan == sha, "execution does not match the requested plan")
     if profile == "hardware":
         path = output / "plan.json"
@@ -230,12 +239,12 @@ def local(args):
             require(digest(load_json(path)) == sha, "different hardware plan")
         else:
             atomic_json(path, expected)
-        return decide(output, sha)
+        return decide(output, sha, **inputs)
     require(profile == "developer" or not expected["source"]["dirty"],
             "qualification requires a clean checkout")
     with build_lock(ROOT / "build/verification-runtime"):
         verification_run.execute(ROOT, output, expected, jobs=jobs, workers=args.workers)
-        return decide(output, sha)
+        return decide(output, sha, **inputs)
 
 
 def projection(args):
@@ -247,7 +256,7 @@ def projection(args):
         graph = impact_graph.build(ROOT, args.base, args.arm, args.ci)
         atomic_json(args.output / "graph.json", graph)
         print(digest(graph), len(graph["images"]), "observed images")
-        return
+        return 0
     require(args.graph and args.graph_sha256, "provide --graph and its trusted --graph-sha256")
     require(bool(args.full) == bool(args.affected), "both outcome maps are required for comparison")
     head = args.head or git(ROOT, "rev-parse", "HEAD").decode().strip()
@@ -261,12 +270,18 @@ def projection(args):
         affected=load_json(args.affected) if args.affected else None)
     atomic_json(args.output / "shadow.json", result)
     print(len(result["selected"]), "shadow candidates, force_full =", result["force_full"])
-    if args.full and result["force_full"]:
-        return 1
+    return 1 if args.full and result["force_full"] else 0
 
 
 def run(args):
     from scripts.ci.verification_impact import git, select
+    # Even an invalid invocation must retire the previous completion marker.
+    marker = {"qualify": "decision.json", "result": "result.json", "gate": "summary.json"}
+    if args.command in marker:
+        (args.output / marker[args.command]).unlink(missing_ok=True)
+    require(args.command == "shadow" or not (args.full or args.affected),
+            "--full and --affected are only valid for shadow comparison")
+    require(args.profile != "fast" or args.event == "push", "fast is local feedback only")
     if args.command != "qualify":
         defaults = dict(base=os.getenv("NEXUS_CHANGE_BASE", ""), head=os.getenv("NEXUS_CHANGE_HEAD"),
                         run_id=os.getenv("GITHUB_RUN_ID", str(os.getpid())),
@@ -281,15 +296,11 @@ def run(args):
         return local(args)
     require(not args.profile, "hosted CI always recomputes its own profile")
     summary = args.output / "summary.json"
-    if args.command == "gate":
-        summary.unlink(missing_ok=True)
-    if args.command == "result":
-        (args.output / "result.json").unlink(missing_ok=True)
     actual, source = execution(args)
     source["tree"] = git(ROOT, "rev-parse", "HEAD^{tree}").decode().strip()
     if args.command == "result":
         publish_worker(args, actual, source)
-        return
+        return 0
     require(source["checkout"] == actual, "gate checkout differs from event")
     scope, impact = select(ROOT, source["base"], source["head"], actual, source["event"])
     expected = plan(source, scope, impact)
@@ -308,7 +319,7 @@ def run(args):
                 print("assemblies=" + json.dumps(matrix, separators=(",", ":")), file=stream)
                 print("plan=" + sha, file=stream)
         print(sha, impact["mode"], len(expected["obligations"]), "required")
-        return
+        return 0
     require(args.plan == sha, "recomputed plan differs from change detection")
     receipts = []
     for directory in sorted((args.output / "receipts").iterdir()):
@@ -322,6 +333,7 @@ def run(args):
     checked = aggregate(expected, receipts)
     atomic_json(summary, checked)
     print(sha, len(receipts), "completed")
+    return 0
 
 
 def main():
@@ -329,7 +341,7 @@ def main():
     parser.add_argument("command", choices=("inventory", "plan", "execute", "qualify",
                                              "graph", "shadow", "arm", "result", "gate"))
     parser.add_argument("--profile", choices=qualification.PROFILES,
-                        help="local scope, default execute runs developer, inventory runs integration")
+                        help="local scope, fast is CRC feedback only, execution defaults to developer")
     parser.add_argument("--detailed", action="store_true", help="expand available native test lists")
     parser.add_argument("--jobs", type=int, help="total build jobs, inherits NEXUS_BUILD_JOBS or 4")
     parser.add_argument("--workers", type=int, default=1, help="concurrent, disjoint local workers")

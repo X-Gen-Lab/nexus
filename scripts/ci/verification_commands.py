@@ -146,7 +146,7 @@ def commands(root: Path, output: Path, row: dict, jobs: int) -> list[list[str]]:
         report = "clang-tidy" if name == "tidy" else "cppcheck"
         return [_python("scripts/ci/quality_tools.py", name, "--build-dir",
                         "build/native-debug", "--tool", tool, "--parallel",
-                        str(min(2, jobs)), "--report",
+                        str(min(4, jobs)), "--report",
                         f"build/quality/{report}.txt")]
     if name in ("native-debug", "native-release", "native-asan", "native-tsan"):
         preset = ["--preset", name]
@@ -164,8 +164,9 @@ def commands(root: Path, output: Path, row: dict, jobs: int) -> list[list[str]]:
     if name == "esp-hosted":
         return _hosted(root, row["reports"], jobs)
     if name == "arm-empty":
+        profile = ["--profile", "fast"] if "assemblies" in row else []
         return [_python("scripts/ci/verification.py", "arm", "--output",
-                        str(output / "arm-empty"))]
+                        str(output / "arm-empty"), *profile)]
     if row.get("cases") and re.fullmatch(
             r"(provider|arm|feature)-[1-9][0-9]*", name):
         if jobs < 4:

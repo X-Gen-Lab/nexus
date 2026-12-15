@@ -92,6 +92,12 @@ class WorkerCommands(unittest.TestCase):
         self.assertEqual(robot[robot.index("--expected-revision") + 1],
                          sdk[sdk.index("--head") + 1])
 
+    def test_analyzers_use_the_worker_budget_up_to_four_slots(self):
+        for analyzer in ("tidy", "cppcheck"):
+            for budget in (1, 2, 3, 4, 8):
+                command, = self.commands(analyzer, jobs=budget)
+                self.assertEqual(command[command.index("--parallel") + 1], str(min(budget, 4)))
+
     def test_locked_bilingual_site(self):
         with patch.dict(os.environ, NEXUS_DOCS_TOOL_PREFIX=str(self.work)):
             test, build = self.commands("docs")

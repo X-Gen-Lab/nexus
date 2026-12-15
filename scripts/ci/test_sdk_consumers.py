@@ -260,6 +260,8 @@ class SDKChangeTests(unittest.TestCase):
         self.assertIn("scripts/ci/sdk_consumers.py", commands)
         self.assertIn("--plan", commands)
         self.assertIn("--output build/quality/sdk-consumers", commands)
+        export, = [s for s in steps if "--output build/quality/sdk-consumers" in s.get("run", "")]
+        self.assertEqual(export.get("env", {}).get("NEXUS_BUILD_JOBS"), "4")
         evidence, = [step for step in steps if step.get("id") == "evidence"]
         upload = evidence["with"]["path"].splitlines()
         self.assertIn("build/quality/robot/evidence/**", upload)

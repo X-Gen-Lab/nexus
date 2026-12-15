@@ -1,15 +1,17 @@
 """Match reviewed responsibilities to original reports and complete process transcripts."""
 
 from pathlib import Path
+import shutil
 import subprocess
 
 from scripts.ci import verification_reports as validate
 from scripts.ci.qualification.receipts import check_chunk, require
+from tools.dev.process import development_environment
 from tools.evidence.common import digest, file_identity, load_json
 from tools.evidence.identity import canonical_digest
 
 
-PROFILES = ("developer", "pr", "integration", "release", "hardware")
+PROFILES = ("developer", "fast", "pr", "integration", "release", "hardware")
 POLICY = {
     "version": 1,
     "selection": "shadow",
@@ -48,13 +50,44 @@ def contract(row):
     return dict(runner=name, claims=claims[name])
 
 
-def check_links(root, source, report):
-    """Derive the full empty-workload inventory directly from the frozen Git tree."""
+CRC_SOURCE = "components/algorithms/src/crc.c"
+CRC_ASSEMBLY = "cmake/package/verification/common_components/f407.toml"
+CRC_TARGET = "nexus_algorithms_crc"
+
+
+def crc_compiler(root):
+    env = development_environment(root)
+    compiler = shutil.which("arm-none-eabi-gcc", path=env["PATH"])
+    require(compiler and not any(env.get(k) for k in (
+        "CFLAGS", "CXXFLAGS", "ASMFLAGS", "LDFLAGS", "CPATH", "C_INCLUDE_PATH",
+        "CPLUS_INCLUDE_PATH", "GCC_EXEC_PREFIX", "COMPILER_PATH", "LIBRARY_PATH",
+        "CMAKE_PREFIX_PATH", "CMAKE_PROGRAM_PATH", "CMAKE_TOOLCHAIN_FILE")),
+        "unknown compiler or environment override")
+    return digest(Path(compiler).resolve())
+
+
+def check_crc(root, record):
+    """Require the current CRC translation unit, even when the linker discards it."""
+    graph = record["graph"]
+    path = str(root / CRC_SOURCE)
+    units = [u["target"] for u in graph["compilations"] if u["source"] == path]
+    compiler = record["profile"]["languages"]["C"]["compiler"]
+    require(units == [CRC_TARGET] and graph["files"][path] == digest(path) and
+            compiler["sha256"] == crc_compiler(root),
+            "CRC implementation missing or stale in selected ARM firmware")
+
+
+def check_links(root, source, report, *, selected=None):
+    """Derive the inventory from Git and bind the fast consumer to its compiled CRC input."""
     from tools.measurement.artifacts import previous_link, read_manifest
     from tools.testing.arm_links import linked_image
     from tools.testing.build_impact import frozen_assemblies
 
     tree, inventory = frozen_assemblies(root, source["checkout"])
+    if selected is not None:
+        require(selected == [CRC_ASSEMBLY] and CRC_ASSEMBLY in inventory,
+                "unreviewed ARM selection")
+        inventory = selected
     if (not inventory or tree != source["tree"] or report["tree"] != tree
             or report["assemblies"] != sorted(inventory)
             or len(report["links"]) != len(inventory)):
@@ -66,6 +99,8 @@ def check_links(root, source, report):
         path = prefix.with_suffix(".manifest.json")
         record = read_manifest(path)
         previous_link(path, record)
+        if selected is not None:
+            check_crc(root, record)
         artifacts = {key: file_identity(prefix.with_suffix(suffix)) for key, suffix in (
             ("elf", ".elf"), ("binary", ".bin"), ("map", ".map"), ("resources", ".resources.json"))}
         if (record["assembly"] != file_identity(root / name) or record["artifacts"] != artifacts
@@ -92,7 +127,7 @@ def read_reports(build, row, source, *, root=Path(__file__).resolve().parents[3]
                     and bundle.get("sha256") == digest(archive), "wrong archive for " + name)
             validate_images(row["cases"], report["images"], root=root)
         elif name == "arm-empty":
-            check_links(root, source, report)
+            check_links(root, source, report, selected=row.get("assemblies"))
         elif "cases" in row:
             check_chunk(row, report, source)
         elif relative.endswith("/execution.json"):
@@ -260,7 +295,9 @@ def evaluate(root, output, plan):
     if plan["source"]["dirty"] and profile != "developer":
         missing.append("dirty checkout")
     verdict = "FAIL" if failures else "BLOCKED" if missing else "PASS"
-    return dict(schema=1, kind="verification-decision", source=plan["source"],
+    feedback = (dict(feedback_only=True, selection=plan["impact"]["mode"])
+                if profile == "fast" else {})
+    return dict(schema=1, kind="verification-decision", source=plan["source"], **feedback,
                 profile=profile, plan=canonical_digest(plan), verdict=verdict,
                 obligations=len(plan["obligations"]),
                 claims=sorted({c for row in plan["obligations"] for c in row["claims"]}),

@@ -5,7 +5,12 @@ import re
 from types import MappingProxyType
 
 from tools.configure.generation.calls import Address, DirectCall, InitializeSequence, Symbol
-from tools.configure.validation import ConfigurationError, UINT32_MAX, fail, integer
+from tools.configure.validation import (
+    ConfigurationError as ConfigurationError,
+    UINT32_MAX as UINT32_MAX,
+    fail,
+    integer,
+)
 
 
 def context_provider(selection):
