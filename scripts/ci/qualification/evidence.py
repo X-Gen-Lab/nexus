@@ -178,36 +178,31 @@ def report_root(root, output, row):
     return root / "build"
 
 
-def _check(condition, message):
-    if not condition:
-        raise ValueError(message)
-
-
 def _command_history(root, folder, row, actual, commands, plan_sha):
     from scripts.ci.verification_reports import command_receipt
 
     paths = set(folder.glob("*.attempts/*/receipt.json"))
-    _check(commands and len(actual["commands"]) == len(commands), "incomplete command list")
+    require(commands and len(actual["commands"]) == len(commands), "incomplete command list")
     end = actual["started_ns"]
     for index, (argv, recorded) in enumerate(zip(commands, actual["commands"], strict=True)):
         attempts = folder / f"{index}.attempts"
         candidates = list(attempts.glob("*/receipt.json"))
         if not candidates:
             raise FileNotFoundError("missing command receipt " + str(attempts))
-        _check(len(candidates) == 1, "duplicate command attempt")
+        require(len(candidates) == 1, "duplicate command attempt")
         path, = candidates
         paths.remove(path)
         receipt = load_json(path)
         stage = f"verification/{plan_sha}/{row['id']}/{index}"
-        _check(digest(path) == recorded and command_receipt(path, stage) == argv
-               and receipt["cwd"] == str(root) and type(receipt["exit_code"]) is int
-               and type(receipt["child_returncode"]) is int
-               and all(receipt[key]["path"] == str(path.with_name(key + ".txt"))
-                       for key in ("stdout", "stderr"))
-               and end <= receipt["started_ns"] <= receipt["finished_ns"] <= actual["finished_ns"],
-               "wrong execution identity, time or transcript")
+        require(digest(path) == recorded and command_receipt(path, stage) == argv
+                and receipt["cwd"] == str(root) and type(receipt["exit_code"]) is int
+                and type(receipt["child_returncode"]) is int
+                and all(receipt[key]["path"] == str(path.with_name(key + ".txt"))
+                        for key in ("stdout", "stderr"))
+                and end <= receipt["started_ns"] <= receipt["finished_ns"] <= actual["finished_ns"],
+                "wrong execution identity, time or transcript")
         end = receipt["finished_ns"]
-    _check(not paths, "unexpected command receipts")
+    require(not paths, "unexpected command receipts")
     return receipt["started_ns"], receipt["finished_ns"]
 
 
@@ -215,21 +210,21 @@ def _inspect(root, output, plan, execution, missing, failures):
     from scripts.ci import verification_commands
 
     expected = {row["id"]: row for row in plan["obligations"]}
-    _check(len(expected) == len(plan["obligations"]), "duplicate planned obligation")
-    _check(execution["kind"] == "verification-execution" and type(execution["schema"]) is int
-           and execution["schema"] == 1
-           and execution["plan"] == canonical_digest(plan)
-           and canonical_digest(execution["source"]) == canonical_digest(plan["source"]),
-           "different source or plan")
+    require(len(expected) == len(plan["obligations"]), "duplicate planned obligation")
+    require(execution["kind"] == "verification-execution" and type(execution["schema"]) is int
+            and execution["schema"] == 1
+            and execution["plan"] == canonical_digest(plan)
+            and canonical_digest(execution["source"]) == canonical_digest(plan["source"]),
+            "different source or plan")
     jobs, workers = execution["jobs"], execution["workers"]
-    _check(type(jobs) is int and type(workers) is int and 0 < workers <= jobs,
-           "invalid resource allocation")
+    require(type(jobs) is int and type(workers) is int and 0 < workers <= jobs,
+            "invalid resource allocation")
     rows = {r["id"]: r for r in execution["results"]}
-    _check(len(rows) == len(execution["results"]) and rows.keys() <= expected.keys(),
-           "unexpected or duplicate execution")
-    _check((output / "plan.json").stat().st_mtime_ns <= execution["started_ns"]
-           and {p.name for p in (output / "logs").iterdir()} <= expected.keys(),
-           "late plan or unplanned attempts")
+    require(len(rows) == len(execution["results"]) and rows.keys() <= expected.keys(),
+            "unexpected or duplicate execution")
+    require((output / "plan.json").stat().st_mtime_ns <= execution["started_ns"]
+            and {p.name for p in (output / "logs").iterdir()} <= expected.keys(),
+            "late plan or unplanned attempts")
     if not expected:
         missing.append("no software obligations")
     for name, row in expected.items():
@@ -245,14 +240,14 @@ def _inspect(root, output, plan, execution, missing, failures):
             failures.append(name + ": " + actual.get("diagnostic", str(actual["status"])))
             continue
         try:
-            _check(type(actual["exit_code"]) is int and actual["exit_code"] == 0
-                   and execution["started_ns"] <= actual["started_ns"]
-                   <= actual["finished_ns"] <= execution.get("finished_ns", actual["finished_ns"]),
-                   "bad command exit or time")
+            require(type(actual["exit_code"]) is int and actual["exit_code"] == 0
+                    and execution["started_ns"] <= actual["started_ns"]
+                    <= actual["finished_ns"] <= execution.get("finished_ns", actual["finished_ns"]),
+                    "bad command exit or time")
             for dependency in set(row["prerequisites"]) - {"changes"}:
-                _check(rows.get(dependency, {}).get("status") == "pass"
-                       and rows[dependency]["finished_ns"] <= actual["started_ns"],
-                       "prerequisite incomplete")
+                require(rows.get(dependency, {}).get("status") == "pass"
+                        and rows[dependency]["finished_ns"] <= actual["started_ns"],
+                        "prerequisite incomplete")
             commands = verification_commands.commands(root, output, row, jobs // workers)
             last_start, last_end = _command_history(
                 root, output / "logs" / name, row, actual, commands, execution["plan"])
@@ -260,14 +255,14 @@ def _inspect(root, output, plan, execution, missing, failures):
             if row.get("runner") == "ctest":
                 runtime = load_json(directory / row["reports"][0], max_bytes=64 << 20)
                 start, end = runtime["runtime_ns"]
-                _check(last_start <= start <= end <= last_end, "Native runtime outside command window")
+                require(last_start <= start <= end <= last_end, "Native runtime outside command window")
             for relative in row["reports"]:
                 modified = (directory / relative).stat().st_mtime_ns
-                _check(actual["started_ns"] <= modified <= actual["finished_ns"],
-                       "report outside execution window")
+                require(actual["started_ns"] <= modified <= actual["finished_ns"],
+                        "report outside execution window")
             checked = read_reports(directory, row, plan["source"], root=root,
                                    window=(actual["started_ns"], actual["finished_ns"]))
-            _check(checked == actual["reports"], "changed reports")
+            require(checked == actual["reports"], "changed reports")
             if "cases" in row:
                 from scripts.ci.assembly_evidence import validate_commands
                 validate_commands(row["cases"], directory / "assembly-results", root)

@@ -1,9 +1,11 @@
 """Keep host libraries acyclic, including local imports and Native dispatch."""
 import ast
+from functools import cache
 from graphlib import TopologicalSorter
 from importlib.util import resolve_name
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from tools.configure.dependencies import VENDOR_VERIFIER
 from tools.maintenance.source_catalogue import ALL_DEPENDENCIES
@@ -47,12 +49,16 @@ def imports(path, files):
 
 class HostDependencyTests(unittest.TestCase):
     def test_single_library_changes_retain_the_graph_contract(self):
-        from tools.testing.run_tool_tests import commit_tool_plan
+        from tools.testing import run_tool_tests as runner
+        # This read-only sweep uses one module inventory per domain. Recompute
+        # the selection for each library and discard the inventory at teardown.
+        self.enterContext(patch.object(runner, "discover_modules",
+                                       cache(runner.discover_modules)))
         gate = Path(__file__).resolve().relative_to(ROOT).as_posix()
         for _, path in modules():
             name = path.relative_to(ROOT).as_posix()
             with self.subTest(name=name):
-                plan = commit_tool_plan([name])
+                plan = runner.commit_tool_plan([name])
                 self.assertIn("testing", plan)
                 if plan["testing"] is not None:
                     self.assertIn(gate, plan["testing"])
@@ -79,12 +85,14 @@ class HostDependencyTests(unittest.TestCase):
         graph.add("tools.configure.sdk", verifier)
         graph.add("tools.maintenance.compatibility", verifier)
         graph.add("tools.configure.configure", vendor)
-        # Paired checkers come from the actual source catalogue.
+        # suppliers._driver imports the paired checker named by the catalogue.
+        loader = "tools.nexus_tooling.packages.suppliers"
+        self.assertIn(loader, files)
         for item in ALL_DEPENDENCIES:
             if item.paired_driver_checker:
                 checker = "tools.maintenance." + item.paired_driver_checker
                 self.assertIn(checker, files)
-                graph.add(verifier, checker)
+                graph.add(loader, checker)
         graph.prepare()
 
 
