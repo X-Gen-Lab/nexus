@@ -6,14 +6,9 @@ from tools.configure.providers.common import context_provider, fail, integer
 DRIVERS = selected_contracts.ENDPOINT_DRIVERS
 
 
-def class_name(device):
-    """Keep enhanced factory IDs separate from legacy endpoint namespaces."""
-    return selected_contracts.endpoint_class(device)
-
-
 def face_type(device):
     """Return the actual typed public face, never an old endpoint alias."""
-    selected = class_name(device)
+    selected = selected_contracts.endpoint_class(device)
     return "nx_" + selected.removesuffix("_device") + "_endpoint_t"
 
 

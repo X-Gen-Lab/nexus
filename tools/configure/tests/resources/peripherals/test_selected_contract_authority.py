@@ -5,24 +5,20 @@ Platform GoogleTests, linked resource measurements or physical qualification.
 """
 from tools.configure.tests.native_fixture import native_fixture
 from dataclasses import FrozenInstanceError, replace
-import importlib
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from tools.configure import matrix, configure, dependencies
+from tools.configure import configure, dependencies, matrix, selected_contracts
 from tools.configure.generation import bindings, factory
 from tools.configure.ir import ControllerIR
 
 
 class SelectedContractAuthorityTests(unittest.TestCase):
-    def compiler(self):
-        return importlib.import_module("tools.configure.selected_contracts")
-
     def selected(self, fixture):
         result = configure.resolve_ir(configure.ROOT / fixture, test_support=native_fixture(configure.ROOT / fixture))
-        records = self.compiler().for_configuration(result)
+        records = selected_contracts.for_configuration(result)
         return result, records
 
     def test_host_time_inputs_keep_selected_mechanisms(self):
@@ -228,7 +224,7 @@ class SelectedContractAuthorityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             assembly = Path(temporary) / reference.name
             assembly.write_text(reference.read_text().replace(
-                "../stm32f1_buses/board", str(board)).replace(
+                '"../stm32f1_buses/board"', json.dumps(str(board))).replace(
                     "address = 82", "address = 677\naddress_bits = 10"))
             with self.assertRaisesRegex(
                     ValueError, r"(?i)(ten.bit|10.bit|address_bits|7.bit)"):
@@ -319,11 +315,9 @@ class SelectedContractAuthorityTests(unittest.TestCase):
     def test_selected_endpoint_ceiling_is_its_authored_device_ceiling(self):
         fixture = configure.ROOT / (
             "tests/integration/assemblies/io_evolution_assembly/f407-spi-transaction.toml")
+        board = fixture.parent.parent / "stm32_assembly/zg_board"
         original = fixture.read_text().replace(
-            'board_package = "../stm32_assembly/zg_board"',
-            'board_package = "' + str(configure.ROOT /
-                                      "tests/integration/assemblies/stm32_assembly/zg_board")
-            + '"')
+            '"../stm32_assembly/zg_board"', json.dumps(str(board)))
         beginning, endpoint = original.split("[spi_device.sensor0]", 1)
         endpoint = endpoint.replace("max_hz = 1000000", "max_hz = 500000", 1)
         for driver, namespace in (("spi-transaction", "spi_transaction_device"),
@@ -335,7 +329,7 @@ class SelectedContractAuthorityTests(unittest.TestCase):
                 path.write_text(contents.replace('driver = "spi-transaction"',
                                                   'driver = "' + driver + '"'))
                 result = configure.resolve_ir(path, test_support=native_fixture(path))
-                records = self.compiler().for_configuration(result)
+                records = selected_contracts.for_configuration(result)
                 controller, = [row for row in records
                                 if row.public_class == "spi"]
                 selected, = [row for row in records
@@ -343,10 +337,6 @@ class SelectedContractAuthorityTests(unittest.TestCase):
                 self.assertEqual(controller.fields["configured_max_hz"],
                                  1000000)
                 self.assertEqual(selected.fields["configured_max_hz"], 500000)
-
-
-
-
 
 
 
@@ -360,32 +350,26 @@ class ExistingConsumerAuthorityTests(unittest.TestCase):
         self.assertEqual(sum(row["path"] == helper
                              for row in identity["files"]), 1)
 
+    def gpio_controller(self):
+        item = ControllerIR.create({
+            "id": "pin", "binding": "pin", "kind": "gpio",
+            "pins": (), "route": "capability-rejection-fixture",
+            "controller": "GPIO0", "mode": "input", "mask": 1,
+            "initial": 0}, "native")
+        resolved = configure.resolve_ir(configure.ROOT /
+            "tests/support/native/assemblies/native-gpio.toml",
+            test_support=True)
+        return replace(item, provider_context=resolved.provider_context)
 
     def test_factory_model_flag_cannot_disagree_with_its_actual_provider(self):
-        item = ControllerIR.create({
-            "id": "pin", "binding": "pin", "kind": "gpio",
-            "pins": (), "route": "capability-rejection-fixture",
-            "controller": "GPIO0", "mode": "input", "mask": 1,
-            "initial": 0}, "native")
-        resolved = configure.resolve_ir(configure.ROOT /
-            "tests/support/native/assemblies/native-gpio.toml",
-            test_support=True)
-        item = replace(item, provider_context=resolved.provider_context)
+        item = self.gpio_controller()
         with self.assertRaisesRegex(ValueError, "model.*provider"):
-            factory._capability(item, False)
+            selected_contracts.capability(item, False)
 
     def test_capability_class_cannot_invent_a_face_for_another_kind(self):
-        item = ControllerIR.create({
-            "id": "pin", "binding": "pin", "kind": "gpio",
-            "pins": (), "route": "capability-rejection-fixture",
-            "controller": "GPIO0", "mode": "input", "mask": 1,
-            "initial": 0}, "native")
-        resolved = configure.resolve_ir(configure.ROOT /
-            "tests/support/native/assemblies/native-gpio.toml",
-            test_support=True)
-        item = replace(item, provider_context=resolved.provider_context)
+        item = self.gpio_controller()
         with self.assertRaisesRegex(ValueError, "class.*selected"):
-            factory._capability(item, True, public_class="mdio")
+            selected_contracts.capability(item, True, public_class="mdio")
 
 
 if __name__ == "__main__":

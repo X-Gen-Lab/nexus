@@ -1,10 +1,12 @@
 """Static faces and common lifecycle order; SoC modules emit hardware wiring."""
 from tools.configure.providers import controller_constructions
 from tools.configure.ir import ConfigurationIR
-from tools.configure.generation.factory import (interface_type, public_include,
-                                     controller_class, controller_ordinals)
+from tools.configure.contracts import EXTERNAL_ENDPOINT_KINDS
+from tools.configure.generation.factory import (
+    controller_ordinals, interface_type, public_include, symbol,
+)
+from tools.configure.selected_contracts import controller_class, endpoint_class
 from tools.configure import gpio_phase
-from tools.configure import enhanced_endpoints
 from tools.configure import coupled_assembly
 from tools.configure import stream_profiles, uart_formats
 from tools.configure.generation.calls import DirectCall, InitializeSequence, Symbol
@@ -50,10 +52,6 @@ def _power_connections(nodes):
                    str(node.retain_on_failed_resume).lower() + ' };']
     source += ['    default: return nx_platform_acquire(index);', '    }', '}']
     return source, "nx_platform_suspend_controller", "nx_platform_resume_controller"
-
-
-def symbol(name):
-    return name.replace("-", "_")
 
 
 def _static_connections(construction):
@@ -163,11 +161,9 @@ def emit(result, *, constructions=None):
         header.insert(-1, '#include "nexus_config.h"')
     for kind in sorted({controller_class(item) for item in selections}):
         header.append(f'#include "{public_include(kind)}"')
-    for kind in sorted({enhanced_endpoints.class_name(item)
-                        for item in result.devices} &
-                       {"spi_transaction_device",
-                        "spi_dma_transaction_device", "memory_window",
-                        "parallel16", "flash_async", "nand", "mapped_storage"}):
+    extra_headers = {"spi_transaction_device", "spi_dma_transaction_device",
+                     *EXTERNAL_ENDPOINT_KINDS}
+    for kind in sorted({endpoint_class(item) for item in result.devices} & extra_headers):
         header.append(f'#include "{public_include(kind)}"')
     if any(item.kind in {"eth", "eth_frames"} for item in selections):
         header.append('#include "nexus/io/mdio.h"')
@@ -356,7 +352,7 @@ def emit(result, *, constructions=None):
         source.append(f"void {connection.name}(void);")
         source.extend(connection.render())
     for device in result.devices:
-        class_name = enhanced_endpoints.class_name(device)
+        class_name = endpoint_class(device)
         header.append(f'extern const {interface_type(class_name, "endpoint")}* const nx_device_{symbol(device.id)};')
     for item in provider.shared_irqs(result):
         if isinstance(item, IrqConnection):

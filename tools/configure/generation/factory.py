@@ -4,7 +4,10 @@ from dataclasses import dataclass
 import json
 
 from tools.configure.ir import ConfigurationIR
-from tools.configure.contracts import CONTROLLER_CONTRACTS, CONTROLLER_KINDS
+from tools.configure.contracts import (
+    CONTROLLER_CONTRACTS, CONTROLLER_KINDS, EXTERNAL_ENDPOINT_KINDS,
+)
+from tools.configure.selected_contracts import controller_class, endpoint_class
 from tools.configure import io_traits, selected_contracts
 from tools.configure.providers import controller_constructions, for_selection
 from tools.configure import enhanced_endpoints
@@ -71,39 +74,26 @@ def _typed(result):
 def classes(result):
     """Project selected controller and endpoint namespaces in stable order."""
     result = _typed(result)
-    records = [(kind, "port", [item for item in result.controllers
-                              if controller_class(item) == kind])
-               for kind in KINDS if kind != "mdio"]
-    for kind in ("uart_word", "spi_dma_transaction", "spi_frames", "spi_multiline", "pin_state",
-                 "pwm_adc_loop", "power_stage"):
-        instances = [item for item in result.controllers
-                     if controller_class(item) == kind]
-        if instances:
-            records.append((kind, "port", instances))
-    records += [(kind + "_device", "endpoint", [item for item in result.devices
-                  if enhanced_endpoints.class_name(item) == kind + "_device"])
-                for kind in ("spi", "i2c")]
-    for name in ("spi_transaction_device", "spi_dma_transaction_device"):
-        instances = [item for item in result.devices
-                     if enhanced_endpoints.class_name(item) == name]
-        if instances:
-            records.append((name, "endpoint", instances))
-    records.append(("usb_endpoint", "endpoint", [item for item in result.devices
-                    if item.kind == "usb_device"]))
-    for name in ("memory_window", "parallel16", "flash_async", "nand",
-                 "mapped_storage"):
-        instances = [item for item in result.devices
-                     if selected_contracts.endpoint_class(item) == name]
-        if instances:
-            records.append((name, "endpoint", instances))
-    records.append(("mdio", "port", [item for item in result.controllers
-                                    if item.kind in {"mdio", "eth", "eth_frames"}]))
-    return [record for record in records if record[2]]
+    ports, endpoints = {}, {}
+    for item in result.controllers:
+        ports.setdefault(controller_class(item), []).append(item)
+    for item in result.devices:
+        endpoints.setdefault(endpoint_class(item), []).append(item)
 
-
-def controller_class(item):
-    """Physical UART resource and nominal word face remain distinct facts."""
-    return selected_contracts.controller_class(item)
+    # Namespace order is stable across assemblies. IDs within each namespace
+    # follow the resolved order, including the shared MDIO companion face.
+    port_order = KINDS + ("uart_word", "spi_dma_transaction", "spi_frames",
+                          "spi_multiline", "pin_state", "pwm_adc_loop", "power_stage")
+    endpoint_order = ("spi_device", "i2c_device", "spi_transaction_device",
+                      "spi_dma_transaction_device", "usb_endpoint", *EXTERNAL_ENDPOINT_KINDS)
+    records = [(kind, "port", ports[kind]) for kind in port_order
+               if kind != "mdio" and kind in ports]
+    records.extend((kind, "endpoint", endpoints[kind]) for kind in endpoint_order
+                   if kind in endpoints)
+    mdio = [item for item in result.controllers if item.kind in {"mdio", "eth", "eth_frames"}]
+    if mdio:
+        records.append(("mdio", "port", mdio))
+    return records
 
 
 def _uart_instances(result):
@@ -505,12 +495,6 @@ def emit_smbus(result):
     return "\n".join(header), "\n".join(source) + "\n"
 
 
-def _capability(item, model, endpoint=None, *, public_class=None):
-    """Keep the existing optional ABI as a selected-contract projection."""
-    return selected_contracts.capability(item, model, endpoint,
-                                         public_class=public_class)
-
-
 def emit_capabilities(result):
     """Optional selected-only readonly metadata stays outside the I/O face."""
     result = _typed(result)
@@ -521,7 +505,7 @@ def emit_capabilities(result):
             item = (next(port for port in result.controllers
                          if port.id == instance.controller)
                     if shape == "endpoint" else instance)
-            flags, units, size, alignment, messages = _capability(
+            flags, units, size, alignment, messages = selected_contracts.capability(
                 item, for_selection(result).MODEL,
                 instance if shape == "endpoint" else None,
                 public_class=class_name)
