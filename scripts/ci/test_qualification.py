@@ -102,6 +102,8 @@ class PolicyTests(unittest.TestCase):
                 return_value=(dict(code=True, docs=True, tooling=True, workflows=True),
                               dict(mode="full", history_verified=True, changes=[]))):
             plan = gate.local_plan("integration", base, "19", "1")
+        local = {worker["id"]: worker for worker in plan["obligations"]}
+        self.assertIn("tools", local["integration"]["prerequisites"])
         row, = [row for row in plan["obligations"] if row["id"] == "style"]
         with mock.patch.dict("os.environ", NEXUS_STYLE_BASE_REF="HEAD"):
             steps = commands(gate.ROOT, gate.ROOT / "build/out", row, 4)

@@ -492,6 +492,29 @@ def _child_operations(typed, provider, item):
         yield contract.controller, contract.kind, contract.mode, ops.name
 
 
+def _production_fixtures(root):
+    """Select the same authored inputs for one production capability scan."""
+    integration = root / "tests/integration"
+    paths = set((root / "tools/configure/assemblies").glob("*.toml"))
+    paths.update((root / "boards").glob("*/assemblies/*.toml"))
+    paths.update(integration.rglob("*.toml"))
+    paths.update((root / "cmake/package/verification").rglob("*.toml"))
+    for fixture in sorted(paths):
+        authored = tomllib.loads(fixture.read_text(encoding="utf-8"))
+        # Assembly directories require a schema even when the field is absent.
+        if (fixture.is_relative_to(integration) and
+                not fixture.parent.name.endswith("_assembly") and "schema" not in authored):
+            continue
+        if authored.get("backend") == "native":
+            continue
+        package_path = authored.get("soc_package")
+        if isinstance(package_path, str):
+            manifest = fixture.parent / package_path / "package.json"
+            if manifest.is_file() and packages.load(manifest).scope != "production":
+                continue
+        yield fixture
+
+
 def collect(root=ROOT):
     """Reject failed resolution or missing selected production definitions."""
     root = Path(root).resolve()
@@ -542,28 +565,7 @@ def collect(root=ROOT):
             for mode in route["modes"]:
                 declared[(family, binding["controller"], route["kind"], mode)].add(board["id"])
     selected = defaultdict(lambda: {"fixtures": set(), "exports": set()})
-    assembly_paths = [*(root / "tools/configure/assemblies").glob("*.toml"),
-                      *(root / "boards").glob("*/assemblies/*.toml")]
-    contract_paths = []
-    for path in (root / "tests/integration").rglob("*.toml"):
-        # Authored inputs carry schema even outside the assembly directories.
-        # Existing assembly directories retain strict validation if it is absent.
-        if (path.parent.name.endswith("_assembly") or
-                "schema" in tomllib.loads(path.read_text(encoding="utf-8"))):
-            contract_paths.append(path)
-    sdk_paths = (root / "cmake/package/verification").rglob("*.toml")
-    fixture_paths = sorted(set(assembly_paths) | set(contract_paths)
-                           | set(sdk_paths))
-    for fixture in fixture_paths:
-        authored = tomllib.loads(fixture.read_text(encoding="utf-8"))
-        if authored.get("backend") == "native":
-            continue
-        package_path = authored.get("soc_package")
-        if isinstance(package_path, str):
-            manifest = fixture.parent / package_path / "package.json"
-            if manifest.is_file() and packages.load(manifest).scope != "production":
-                continue
-        typed = configure.resolve_ir(fixture, root)
+    for fixture, typed in configure.resolve_fixtures(_production_fixtures(root), root):
         if (typed.provider_context.package is not None and
                 typed.provider_context.package.scope != "production"):
             raise ValueError("Production capability collection requires a production package")

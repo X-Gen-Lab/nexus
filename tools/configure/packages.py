@@ -4,7 +4,6 @@ Loading a package never imports provider code or constructs a source build
 graph. CMake owns translation units; exports describe package ownership only.
 """
 from collections.abc import Mapping
-from copy import deepcopy
 from dataclasses import dataclass
 import hashlib
 import json
@@ -121,6 +120,15 @@ def _pairs(items):
     return result
 
 
+def _copy_json(value):
+    """Decoded JSON is a tree. Only its objects and arrays need private copies."""
+    if type(value) is dict:
+        return {key: _copy_json(item) for key, item in value.items()}
+    if type(value) is list:
+        return list(map(_copy_json, value))
+    return value
+
+
 class FactReader:
     """Seal standalone package reads without importing the configure command."""
     def __init__(self, snapshots=None):
@@ -145,7 +153,7 @@ class FactReader:
             fail("Package input changed after its first read: " + str(path))
         # Validators may normalize nested dicts and lists. No mutable view
         # may become the source for another consumer of the same bytes.
-        return deepcopy(document)
+        return _copy_json(document)
 
     def __call__(self, path):
         return self._read(path, selected=True)
@@ -194,13 +202,18 @@ class Package:
 
     def exports(self, path):
         """Check an owned path; no development subtree is implicitly exported."""
-        path = Path(path).absolute()
-        if {"..", ".git", "__pycache__"}.intersection(path.parts):
-            return False
-        # Inspect the same ancestry once for all shared roots and exclusions.
-        ancestry = {path, *path.parents}
-        return (not ancestry.isdisjoint(self.export_roots) and
-                ancestry.isdisjoint(self.export_excludes))
+        return exports_any((self,), path)
+
+
+def exports_any(packages, path):
+    """Prepare one ancestry while retaining each package's own exclusions."""
+    path = Path(path).absolute()
+    if {"..", ".git", "__pycache__"}.intersection(path.parts):
+        return False
+    ancestry = {path, *path.parents}
+    return any(not ancestry.isdisjoint(package.export_roots) and
+               ancestry.isdisjoint(package.export_excludes)
+               for package in packages)
 
 
 def load(path, *, read=None):

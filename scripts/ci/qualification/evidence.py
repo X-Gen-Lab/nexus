@@ -12,6 +12,10 @@ from tools.evidence.identity import canonical_digest
 
 
 PROFILES = ("developer", "fast", "pr", "integration", "release", "hardware")
+TOOL_DOMAINS = {
+    "tools": ("ci", "configure", "testing"),
+    "integration": ("integration", "freertos"),
+}
 POLICY = {
     "version": 1,
     "selection": "shadow",
@@ -41,6 +45,7 @@ def contract(row):
         return dict(runner="ctest", claims=["O03", "O05"])
     claims = {
         "style": ["O05"], "docs": ["O06"], "tools": ["O02", "O05"],
+        "integration": ["O01", "O02", "O04", "O05"],
         "sdk": ["O01", "O04"], "tidy": ["O03", "O05"], "cppcheck": ["O03", "O05"],
         "arch": ["O04"], "threadx": ["O04"], "os-security": ["O03", "O04"],
         "esp-hosted": ["O02", "O04", "O06"], "arm-empty": ["O02", "O04"],
@@ -154,7 +159,7 @@ def read_reports(build, row, source, *, root=Path(__file__).resolve().parents[3]
                 validate.check_style(root, report)
                 if "base_ref" in row:
                     require(report.get("base_ref") == row["base_ref"], "wrong style baseline")
-            elif name == "tools" or relative.endswith("docs-tests.json"):
+            elif name in TOOL_DOMAINS or relative.endswith("docs-tests.json"):
                 validate.check_suite(relative, report)
             elif name == "sdk" and "robot/" in relative:
                 wheel, = (build / "wheels").glob("*.whl")

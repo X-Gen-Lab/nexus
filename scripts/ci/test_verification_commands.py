@@ -75,13 +75,15 @@ class WorkerCommands(unittest.TestCase):
         self.assertNotIn("--require-build-schedule", test)
 
     def test_full_tools_and_sdk(self):
-        steps = self.commands("tools")
+        steps = self.commands("tools") + self.commands("integration")
         suites = [cmd[cmd.index("--suite") + 1] for cmd in steps
                   if "--suite" in cmd]
         self.assertCountEqual(suites, CI_SUITES)
         self.assertEqual(suites, ["ci", "configure", "testing",
                                   "integration", "freertos"])
         self.assertFalse(any("--files" in cmd for cmd in steps))
+        self.assertEqual(sum("doctor" in cmd for cmd in steps), 1)
+        self.assertIn("tools/maintenance/compatibility.py", self.commands("integration")[0])
         sdk, wheel, robot = self.commands("sdk", jobs=1)
         self.assertIn("--all", sdk)
         self.assertIn("--no-index", wheel)
@@ -142,6 +144,8 @@ class WorkerCommands(unittest.TestCase):
             self.commands("tools", jobs=0)
         with self.assertRaises(ValueError):
             self.commands("tools", reports=self.rows["tools"]["reports"][:-1])
+        with self.assertRaises(ValueError):
+            self.commands("integration", reports=self.rows["tools"]["reports"])
         for reports in ([], ["future/report.json"]):
             with self.assertRaises(ValueError):
                 self.commands("arch", reports=reports)

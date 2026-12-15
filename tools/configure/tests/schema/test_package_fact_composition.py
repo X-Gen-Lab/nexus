@@ -10,6 +10,27 @@ from tools.configure import configure, experience, packages
 from tools.configure.tests.f4_fixture import copy_package
 
 
+class FactReaderTests(unittest.TestCase):
+    def test_discovery_and_selection_have_private_nested_fact_views(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        path = Path(temporary.name) / "nested.json"
+        source = b'{"rows":[{"levels":[false,1,null,"mode"]}]}'
+        path.write_bytes(source)
+        reader = packages.FactReader()
+        discovered = reader.discover_family(path)
+        self.assertNotIn(path, reader.snapshots)
+        discovered["rows"][0]["levels"].clear()
+        selected = reader(path)
+        self.assertEqual(selected, json.loads(source))
+        selected["rows"][0]["extra"] = True
+        self.assertEqual(reader(path), json.loads(source))
+        self.assertEqual(reader.snapshots[path], source)
+        path.write_bytes(source.replace(b"1", b"2"))
+        with self.assertRaisesRegex(ValueError, "changed after its first read"):
+            reader(path)
+
+
 class PackageFactCompositionTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

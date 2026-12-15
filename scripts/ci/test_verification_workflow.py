@@ -1,7 +1,9 @@
 """Cross-check the actual reusable workflow leaves with the executable ledger."""
 
 import json
+import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -20,6 +22,52 @@ def workflow(name):
 
 
 class LedgerIntegration(unittest.TestCase):
+    def test_parallel_workers_execute_their_own_complete_suites(self):
+        from tools.testing.run_tool_tests import CI_SUITES
+
+        job = workflow("enterprise-tools")["jobs"]["tooling"]
+        self.assertEqual(job["strategy"]["fail-fast"], "false")
+        self.assertEqual(job["strategy"]["matrix"], {"worker": ["tools", "integration"]})
+        self.assertNotIn("needs", job)
+        steps = job["steps"]
+        self.assertEqual(steps[-1]["with"]["worker"], "${{ matrix.worker }}")
+        evidence, = [s for s in steps if s.get("id") == "evidence"]
+        self.assertIn("matrix.worker", evidence["with"]["name"])
+        rows = {r["id"]: r for r in verification.obligations(ROOT)}
+        executed = []
+        for name in job["strategy"]["matrix"]["worker"]:
+            self.assertEqual(rows[name]["prerequisites"], ["changes"])
+            commands = [s["run"] for s in steps if s.get("if") == f"matrix.worker == '{name}'"]
+            suites = re.findall(r"--suite\s+(\w+)", "\n".join(commands))
+            self.assertEqual(rows[name]["reports"], [f"quality/tools-{s}.json" for s in suites])
+            executed.extend(suites)
+        self.assertCountEqual(executed, CI_SUITES)
+
+    def test_history_cache_contains_costs_only_outside_current_reports(self):
+        steps = workflow("enterprise-tools")["jobs"]["tooling"]["steps"]
+        restore, = [s for s in steps if s.get("uses", "").startswith("actions/cache@")]
+        options = restore["with"]
+        self.assertEqual(options["path"], "${{ runner.temp }}/nexus-tool-times")
+        self.assertIn("matrix.worker", options["restore-keys"])
+        self.assertTrue(options["key"].startswith(options["restore-keys"]))
+        export, = [s["run"] for s in steps if "module_durations_seconds" in s.get("run", "")]
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            quality = work / "build/quality"
+            quality.mkdir(parents=True)
+            costs = dict(suite="testing", module_durations_seconds={"old.py": 12.0})
+            original = dict(costs, status="passed", executed=1, duration_seconds=12.5,
+                            history_hits=1, first_submitted=["old.py"])
+            report = quality / "tools-testing.json"
+            report.write_text(json.dumps(original))
+            program = export.split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0]
+            subprocess.run([sys.executable, "-c", program], cwd=work,
+                           env={**os.environ, "RUNNER_TEMP": temporary},
+                           check=True, capture_output=True)
+            hint = work / "nexus-tool-times" / report.name
+            self.assertEqual(json.loads(hint.read_bytes()), costs)
+            self.assertEqual(json.loads(report.read_bytes()), original)
+
     def test_all_called_workers_issue_after_upload(self):
         jobs = workflow("ci")["jobs"]
         leaves = set()

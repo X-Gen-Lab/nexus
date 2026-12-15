@@ -52,7 +52,7 @@ def _environment(root, name, jobs, source):
     if name != "arm-empty" and name.startswith(("provider-", "arm-", "feature-")):
         env.update(GITHUB_SHA=source["checkout"], GITHUB_RUN_ID=source["run_id"],
                    GITHUB_RUN_ATTEMPT=source["attempt"])
-    if name == "tools":
+    if name in qualification.TOOL_DOMAINS:
         env["NEXUS_TOOL_NATIVE_DATABASE"] = str(root / "build/native-debug/compile_commands.json")
     if name == "esp-hosted":
         for key in ("CC", "CXX", "LD_LIBRARY_PATH"):

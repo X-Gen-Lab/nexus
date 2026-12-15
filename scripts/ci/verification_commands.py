@@ -6,11 +6,11 @@ import re
 import shutil
 import sys
 
+from scripts.ci.qualification.evidence import TOOL_DOMAINS
 from scripts.ci.verification_impact import git
 from scripts.ci.verification_reports import ARM_SCOPES
 from tools.configure.metadata import load_policy
 from tools.evidence.common import sha256_value
-from tools.testing.run_tool_tests import CI_SUITES
 
 
 def _python(*args):
@@ -125,16 +125,13 @@ def commands(root: Path, output: Path, row: dict, jobs: int) -> list[list[str]]:
                  "--report", "build/quality/docs-tests.json"],
                 [*cli, "build", "--tool-prefix", prefix, "--mode", "verify",
                  "--language", "all", "--output", "build/documentation"]]
-    if name == "tools":
-        doctor = _python("tools/dev/dev.py", "doctor", "--target", "contracts")
-        result = [doctor]
-        suites = [Path(path).stem.removeprefix("tools-")
-                  for path in row["reports"]]
-        if sorted(suites) != sorted(CI_SUITES):
+    if name in TOOL_DOMAINS:
+        suites = TOOL_DOMAINS[name]
+        if row["reports"] != [f"quality/tools-{suite}.json" for suite in suites]:
             raise ValueError("expected one report per tool domain")
+        result = ([_python("tools/dev/dev.py", "doctor", "--target", "contracts")]
+                  if name == "tools" else [_python("tools/maintenance/compatibility.py")])
         for suite in suites:
-            if suite == "integration":
-                result.append(_python("tools/maintenance/compatibility.py"))
             result.append(_python("tools/testing/run_tool_tests.py", "--suite",
                                   suite, "--jobs", str(jobs), "--report",
                                   f"build/quality/tools-{suite}.json"))

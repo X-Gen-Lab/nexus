@@ -17,8 +17,12 @@ defaults:
 
 jobs:
   tooling:
-    name: Configuration, build and SDK failure boundaries
+    name: Full suites (${{ matrix.worker }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [tools, integration]
     # Allow real SDK builds, the complete test plan and evidence uploads.
     timeout-minutes: 60
     env:
@@ -65,6 +69,7 @@ jobs:
               output.write(f"CXX={directory / 'g++'}\n")
           PY
       - name: Prepare workflow lint and commit-hook environments for tool tests
+        if: matrix.worker == 'tools'
         run: |
           .venv/bin/python tools/dev/dependencies.py actionlint-prepare \
             --root "$GITHUB_WORKSPACE" --install-dir "$GITHUB_WORKSPACE/.venv/nexus-actionlint" \
@@ -73,10 +78,25 @@ jobs:
       - name: Use the installed CLI tools for real consumer builds
         run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - name: Prepare the actual compiler and generated inputs for tool fixtures
+        if: matrix.worker == 'tools'
         run: |
           .venv/bin/python tools/dev/dev.py doctor --target contracts
           .venv/bin/python tools/dev/dev.py configure --preset native-debug
+      - name: Restore module timing hints
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/nexus-tool-times
+          key: tool-times-v1-${{ matrix.worker }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: tool-times-v1-${{ matrix.worker }}-
+      - name: Select measured module costs
+        run: |
+          history="$RUNNER_TEMP/nexus-tool-times"
+          if [[ ! -d "$history" ]]; then
+            history="$GITHUB_WORKSPACE/scripts/ci/tool-history"
+          fi
+          echo "NEXUS_TOOL_HISTORY=$history" >> "$GITHUB_ENV"
       - name: Execute each tool domain once
+        if: matrix.worker == 'tools'
         run: |
           .venv/bin/python -B tools/testing/run_tool_tests.py --suite ci --report build/quality/tools-ci.json
           .venv/bin/python -B tools/testing/run_tool_tests.py --suite configure --report build/quality/tools-configure.json
@@ -84,21 +104,40 @@ jobs:
         env:
           NEXUS_TOOL_NATIVE_DATABASE: ${{ github.workspace }}/build/native-debug/compile_commands.json
       - name: Check declared source compatibility
+        if: matrix.worker == 'integration'
         run: |
           .venv/bin/python tools/maintenance/compatibility.py
       - name: Execute tamper, budget, HIL and relocated SDK boundaries
+        if: matrix.worker == 'integration'
         run: |
           mkdir -p build/quality
           .venv/bin/python -B tools/testing/run_tool_tests.py --suite integration --report build/quality/tools-integration.json 2>&1 | tee build/quality/tool-integration.log
           .venv/bin/python -B tools/testing/run_tool_tests.py --suite freertos --report build/quality/tools-freertos.json
         env:
           NEXUS_ARM_GCC: arm-none-eabi-gcc
+      - name: Retain only module durations for scheduling
+        run: |
+          .venv/bin/python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          directory = Path(os.environ["RUNNER_TEMP"]) / "nexus-tool-times"
+          directory.mkdir(exist_ok=True)
+          for path in sorted(Path("build/quality").glob("tools-*.json")):
+              report = json.loads(path.read_bytes())
+              hints = {key: report[key] for key in ("suite", "module_durations_seconds")}
+              (directory / path.name).write_text(json.dumps(hints), encoding="utf8")
+              print(report["suite"], report["executed"], "tests in",
+                    round(report["duration_seconds"], 2), "s,",
+                    report["history_hits"], "timing hints,", report["first_submitted"])
+          PY
       - name: Preserve executed tool evidence
         if: always()
         id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tool-contracts
+          name: tool-contracts-${{ matrix.worker }}
           path: |
             build/setup-dependencies.json
             build/quality/tool-integration.log
@@ -119,7 +158,7 @@ jobs:
         if: success() && inputs.plan != ''
         with:
           plan: ${{ inputs.plan }}
-          worker: tools
+          worker: ${{ matrix.worker }}
           artifact: ${{ steps.evidence.outputs.artifact-id }}
           sha256: ${{ steps.evidence.outputs.artifact-digest }}
 

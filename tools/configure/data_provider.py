@@ -5,6 +5,8 @@ references only; hardware admission, lifecycle and algorithms stay in C.
 """
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields as dataclass_fields
+from functools import lru_cache
+import json
 import re
 from types import MappingProxyType
 
@@ -303,6 +305,36 @@ class Binding:
         return headers
 
 
+def _json_layout(value):
+    """Keep non-JSON inputs on the original validation path without coercion."""
+    if type(value) is dict:
+        return all(type(key) is str and _json_layout(item)
+                   for key, item in value.items())
+    if type(value) is list:
+        return all(map(_json_layout, value))
+    return value is None or type(value) in (str, int, bool)
+
+
+def _prepare_layout(software):
+    from tools.configure.generation.static_fragments import StaticFragments
+    fragments = StaticFragments.from_validated(software.get("static_fragments", {}))
+    bindings = tuple(Binding.create(item, fragments=fragments)
+                     for item in software["bindings"])
+    for index, item in enumerate(bindings):
+        for other in bindings[:index]:
+            if (item.kind == other.kind and set(item.modes).intersection(other.modes) and
+                    (not item.controllers or not other.controllers or
+                     set(item.controllers).intersection(other.controllers))):
+                common.fail("Duplicate data provider controller/mode binding")
+    return bindings, freeze(software)
+
+
+@lru_cache(maxsize=2)
+def _prepared_json_layout(source):
+    """Reuse only frozen software declarations within this Python process."""
+    return _prepare_layout(json.loads(source))
+
+
 @dataclass(frozen=True)
 class DataProvider(DomainBridge):
     """A selected data package; no runtime registry or host code extension."""
@@ -383,18 +415,16 @@ class DataProvider(DomainBridge):
         raw = self.software["bindings"]
         if not isinstance(raw, list) or not raw:
             common.fail("Data provider requires at least one binding")
-        from tools.configure.generation.static_fragments import StaticFragments
-        fragments = StaticFragments.from_validated(self.software.get("static_fragments", {}))
-        bindings = tuple(Binding.create(item, fragments=fragments) for item in raw)
-        for index, item in enumerate(bindings):
-            for other in bindings[:index]:
-                if (item.kind == other.kind and set(item.modes).intersection(other.modes) and
-                        (not item.controllers or not other.controllers or
-                         set(item.controllers).intersection(other.controllers))):
-                    common.fail("Duplicate data provider controller/mode binding")
+        # All files have been read and merged for this resolution. Preserve
+        # declaration order and distinguish boolean flags from integer bounds.
+        if _json_layout(self.software):
+            source = json.dumps(self.software, ensure_ascii=False, separators=(",", ":"))
+            bindings, software = _prepared_json_layout(source)
+        else:
+            bindings, software = _prepare_layout(self.software)
         object.__setattr__(self, "bindings", bindings)
         object.__setattr__(self, "soc", freeze(self.soc))
-        object.__setattr__(self, "software", freeze(self.software))
+        object.__setattr__(self, "software", software)
 
     def for_soc(self, soc):
         """Bind the exact normalized fact view without reparsing static layouts."""

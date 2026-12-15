@@ -106,6 +106,35 @@ class SDKRequiredAdmissionTests(unittest.TestCase):
                                     "file identity changed: core/ordinary.c"):
             self.sdk.verify(self.root)
 
+    def test_payload_path_is_prepared_once_per_admission_and_bytes_are_reread(self):
+        self.complete_required_map()
+        self.write_manifest()
+        name = self.payload.relative_to(self.root).as_posix()
+        original = self.sdk.safe_relative
+        read = Path.read_bytes
+        prepared = []
+        reads = []
+
+        def observe(path):
+            if path == name:
+                prepared.append(path)
+            return original(path)
+
+        def capture(path):
+            data = read(path)
+            if path == self.payload:
+                reads.append(data)
+            return data
+
+        with mock_patch.object(self.sdk, "safe_relative", new=observe), \
+                mock_patch.object(Path, "read_bytes", new=capture):
+            for attempt in (1, 2):
+                self.payload.write_bytes(f"changed bytes {attempt}\n".encode())
+                with self.assertRaisesRegex(self.sdk.SDKError,
+                                            "file identity changed: core/ordinary.c"):
+                    self.sdk.verify(self.root)
+                self.assertEqual(prepared, [name] * attempt)
+        self.assertEqual(reads, [b"changed bytes 1\n", b"changed bytes 2\n"])
 
     def test_complete_required_map_still_checks_vendor_catalog_identities(self):
         self.complete_required_map()

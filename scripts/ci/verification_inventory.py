@@ -13,7 +13,7 @@ from tools.testing import build_impact, run_tool_tests as tools
 
 def _python(worker, detailed):
     instances, deferred = [], []
-    suites = {"tools": tools.CI_SUITES, "docs": ("documentation",),
+    suites = {**qualification.TOOL_DOMAINS, "docs": ("documentation",),
               "esp-hosted": ("esp-idf",)}[worker]
     for suite in suites:
         modules = tools.discover_modules(suite)
@@ -111,7 +111,7 @@ def _worker(root, row, detailed):
         if not re.fullmatch(r"(?:provider|feature|arm)-[1-9][0-9]*", name):
             raise ValueError("wrong assembly worker " + name)
         return list(_assemblies(row["cases"])), []
-    if name in ("docs", "tools", "esp-hosted"):
+    if name in qualification.TOOL_DOMAINS or name in ("docs", "esp-hosted"):
         if root.resolve() != tools.ROOT:
             raise ValueError("unittest checkout differs from inventory")
         instances, deferred = _python(name, detailed)

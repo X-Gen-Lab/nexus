@@ -72,8 +72,12 @@ def policy_digest():
     return hashlib.sha256(source).hexdigest()
 
 
+def _policy_module(name):
+    return sys.modules.get("tools.configure." + name.replace("/", "."))
+
+
 def _check_policy(name, expected):
-    module = sys.modules.get("tools.configure." + name.replace("/", "."))
+    module = _policy_module(name)
     if module is not None and getattr(module, "POLICY_SHA256", None) != expected:
         raise ValueError(f"Loaded policy differs from source: {name}.py; restart Python")
 
@@ -89,6 +93,27 @@ def use_policy(policy):
     for observed in observers:
         observed.add(name)
     return policy
+
+
+def policy_versions(domains):
+    """Bind prepared part facts to the exact policy code used to admit them."""
+    versions = []
+    for name in sorted(domains):
+        digest = getattr(_policy_module(name), "POLICY_SHA256", None)
+        if not digest:
+            raise ValueError(f"Missing loaded policy identity: {name}.py")
+        versions.append((name, digest))
+    return tuple(versions)
+
+
+def recheck_policies(versions):
+    """Repeat source checks and propagate the same leaves to active observers."""
+    with observe_domains():
+        for name, digest in versions:
+            module = _policy_module(name)
+            if getattr(module, "POLICY_SHA256", None) != digest:
+                raise ValueError(f"Loaded policy changed during fixture resolution: {name}.py")
+            use_policy(module)
 
 
 VENDOR_VERIFIER = "tools/nexus_tooling/vendor_source.py"

@@ -387,6 +387,24 @@ class SDKExportOwnershipTests(unittest.TestCase):
                     selection, members, {unexpected: "a" * 64,
                                          "core/request.c": "b" * 64})
 
+    def test_multi_package_ownership_keeps_exclusions_with_their_owner(self):
+        self.default_scope()
+        other = self.second_package()
+        packages = self.sdk.source_packages
+        reviewed, unselected = (packages.load(path / "package.json")
+                                for path in (self.package, other))
+        for candidate, expected in (
+                (self.package / "drivers/new.c", True),
+                (self.package / "testing/private.c", False),
+                (self.package / "testing_more/public.c", True),
+                (other / "drivers/new.c", True),
+                (other / "testing/private.c", False),
+                (other / "../reviewed/drivers/new.c", False),
+                (other.parent / "other/drivers/new.c", False)):
+            with self.subTest(candidate=candidate):
+                for owners in ((unselected, reviewed), (reviewed, unselected)):
+                    self.assertEqual(packages.exports_any(owners, candidate), expected)
+
     def test_tracked_import_scope_comes_only_from_selected_package_facts(self):
         self.default_scope()
         (self.package / "soc.json").write_text(json.dumps({

@@ -33,6 +33,12 @@ testing 域集中执行一次全局能力和派生文档检查；局部外设测
 `duration_seconds` 记录整域执行时间。并行模块的 `module_durations_seconds`
 包含解释器启动、导入、类夹具和清理。并行模块时长可重叠，整域耗时以整体字段为准。
 
+可将 `NEXUS_TOOL_HISTORY` 指向独立的历史报告目录。调度器从 `tools-<suite>.json`
+读取同域的 `module_durations_seconds`，按耗时降序提交本次发现的模块。新模块
+按零秒排队，同耗时保留发现顺序。文件缺失、域不符或时长无效时沿用发现顺序。
+历史记录只影响排队，所有选定模块仍独立运行，回执仍按原顺序记录。设置该目录时，
+回执中的 `history_hits` 表示有历史耗时的模块数，`first_submitted` 列出首批提交的模块。
+
 完整模块默认在独立进程中执行，worker 数继承调用方的 `NEXUS_BUILD_JOBS` 或
 `CMAKE_BUILD_PARALLEL_LEVEL`；独立调用未提供预算时使用 2 个槽。
 `--jobs N` 或 `NEXUS_TOOL_JOBS=N` 可限制本次工具并发，执行器按总预算分配各

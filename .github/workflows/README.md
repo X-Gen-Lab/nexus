@@ -38,7 +38,17 @@ clang-tidy 与 cppcheck 各自的编译上下文和报告。托管 CI 通过不�
 
 Native 的 Debug、Release、ASan／UBSan、TSan 各执行完整 CTest 计划一次。
 GoogleTest 报告必须与未过滤的发现结果逐例匹配，缺失、陈旧、跳过和失败均拒绝。
-与编译模式无关的 Python 工具测试只由独立工具 job 执行一次。
+与编译模式无关的 Python 测试分给两个独立 Runner。tools 执行 ci、configure、
+testing，integration 执行兼容性检查、integration 和 freertos。两个任务并行，
+各自准备锁定来源、上传工件和回执。汇总要求两份独立回执以及五域完整报告。
+同机离线执行时，集成任务等待工具任务完成，保持原来共享检出的执行顺序。
+
+两个任务分别从独立的临时目录读取上一轮模块耗时。缓存只保存域名、模块路径
+和耗时，按任务区分并在成功后更新。首次无缓存时采用
+[CI 49578234461](https://github.com/X-Gen-Lab/nexus/actions/runs/49578234461)
+中 testing 和 integration 至少耗时 10 秒的模块作为初始排序参考，存放在
+`scripts/ci/tool-history/`。模块是否执行由本次发现决定。没有历史的模块同样
+必须结清，旧耗时与当次报告分开保存。
 
 文档验证保持只读权限；普通 `documentation` 制品包含离线站点与报告，上传不代表
 网站已更新。可信 `main` push 在文档验证和 `CI Status` 成功后，复用同次运行的

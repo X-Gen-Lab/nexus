@@ -279,6 +279,11 @@ class SourceSelection:
                              for package in self.packages
                              if package.import_lock is not None}))
 
+    @cached_property
+    def verification_files(self):
+        return frozenset(name for package in self.packages
+                         for name in package.verification_files)
+
 
 def _requested_ids(value):
     if (not isinstance(value, (tuple, list)) or not value or
@@ -552,9 +557,9 @@ def _required_files(selection, exports, members=()):
     metadata = {name for name, _ in selection.inputs}
     if selection.backend == "idf_freertos":
         metadata.update(HOSTED_PORT_FILES)
+    metadata.update(selection.verification_files)
     for package in selection.packages:
         metadata.update(path.relative_to(selection.root).as_posix() for path in package.inputs)
-        metadata.update(package.verification_files)
     return tuple(sorted(set(members) | metadata | selection.configuration_files |
                         set(SDK_TOOL_FILES) | ROOT_FILES | _supplier_names(exports, selection) |
                         set(HOST_SUPPORT_FILES if selection.host_support else ())))
@@ -785,7 +790,7 @@ def _selected(name, selection):
     if any(parent == "." or name == parent or name.startswith(parent + "/")
            for parent in selection.import_directories):
         return True
-    if any(name in package.verification_files for package in selection.packages):
+    if name in selection.verification_files:
         return True
     if name in HOST_SUPPORT_FILES or name.startswith("tests/"):
         return selection.host_support and name in HOST_SUPPORT_FILES
@@ -799,8 +804,8 @@ def _selected(name, selection):
         return name in SDK_TOOL_FILES or name in configuration_files
     if name.startswith("soc/"):
         path = selection.root / name
-        return name == "soc/README.md" or any(
-            package.exports(path) for package in selection.packages)
+        return name == "soc/README.md" or source_packages.exports_any(
+            selection.packages, path)
     if name.startswith("cmake/package/verification/external_provider/") or name.startswith(
             "cmake/package/verification/common_services/external/"):
         return False
@@ -830,7 +835,7 @@ def owned_source_files(root, entries, *, profile=None, selection=None):
                         if kind == "blob" and _selected(name, selection)))
 
 
-def check_source_exports(value, files):
+def check_source_exports(value, files, *, _prepare=safe_relative):
     """Require the frozen source member set before opening payload bytes.
 
     This is unsigned snapshot consistency. It does not authenticate a source
@@ -844,7 +849,7 @@ def check_source_exports(value, files):
             members != sorted(set(members)) or not isinstance(packages, list)):
         raise SDKError("Invalid source SDK export members")
     for name in members:
-        safe_relative(name)
+        _prepare(name)
     if any(name not in files for name in members):
         raise SDKError("Installed source SDK is missing required sources/licenses")
     ids, manifests = set(), set()
@@ -862,12 +867,12 @@ def check_source_exports(value, files):
     return tuple(members)
 
 
-def check_selected_source_scope(selection, members, files):
+def check_selected_source_scope(selection, members, files, *, _prepare=safe_relative):
     """Keep unselected SoC sources and undeclared platform files out of SDKs."""
     members = set(members)
-    contracts = {name for package in selection.packages for name in package.verification_files}
+    contracts = selection.verification_files
     for name in files:
-        safe_relative(name)
+        _prepare(name)
         if name.startswith("tests/integration/") and name not in contracts:
             raise SDKError("Unselected package contract in SDK: " + name)
         if name.startswith(("vendors/", "ext/")):
@@ -1226,7 +1231,15 @@ def verify(root):
     files = identity["files_sha256"]
     if not isinstance(files, dict) or not files:
         raise SDKError("Source SDK requires a complete file identity")
-    check_source_exports(identity["source_exports"], files)
+    # Share only lexical paths between the declaration, ownership and payload
+    # passes. Each read still checks current filesystem identities and bytes.
+    directories = {}
+
+    @cache
+    def prepare_member(name):
+        return _Member.prepare(root, name, directories)
+
+    check_source_exports(identity["source_exports"], files, _prepare=prepare_member)
     # Missing mandatory names already disqualify the manifest. Reject before
     # reading payload bytes; accepted manifests still undergo every check below.
     raw_profile = identity["profile"]
@@ -1241,7 +1254,8 @@ def verify(root):
     selection = resolve_selection(root, raw_profile,
         package_records=identity["source_exports"]["packages"])
     profile = selection.profile
-    check_selected_source_scope(selection, identity["source_exports"]["members"], files)
+    check_selected_source_scope(selection, identity["source_exports"]["members"], files,
+                                _prepare=prepare_member)
     closure = runtime_dependency_closure(profile, root=root, selection=selection)
     lock_receipts = {}
     exports = _exports(root, closure, selection, receipts=lock_receipts)
@@ -1251,11 +1265,10 @@ def verify(root):
     for name, expected in selection.device_inputs.items():
         if files.get(name) != expected:
             raise SDKError("Catalogued vendor device file differs from its lock: " + name)
-    directories = {}
     for name, expected in files.items():
         if not isinstance(expected, str) or not HEX64.fullmatch(expected):
             raise SDKError("Invalid source SDK file digest")
-        member = _Member.prepare(root, name, directories)
+        member = prepare_member(name)
         _, actual_file = member.read()
         if name in lock_receipts and actual_file != lock_receipts[name]:
             raise SDKError("Source SDK supplier lock changed during verification: " + name)
@@ -1425,8 +1438,7 @@ def _required_source_members(root, *, selection=None):
     if (root / "soc/README.md").is_file():
         entries["soc/README.md"] = ("100644", "blob", "")
     # Verification sources intentionally live outside production roots.
-    for name in (*SDK_VERIFICATION_FILES, *(file for package in selection.packages
-                                           for file in package.verification_files)):
+    for name in (*SDK_VERIFICATION_FILES, *selection.verification_files):
         if (root / name).is_file():
             entries[name] = ("100644", "blob", "")
     return owned_source_files(root, entries, selection=selection)

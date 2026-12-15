@@ -46,7 +46,11 @@ class InventoryTests(unittest.TestCase):
             prefix = "module/" + suite + "/"
             self.assertEqual({name.removeprefix(prefix)
                               for name in identities if name.startswith(prefix)}, expected)
-        for name in ("tools", "docs", "native-debug", "cppcheck", "tidy"):
+        self.assertCountEqual(found["integration"]["deferred"],
+                              ["unittest/integration", "unittest/freertos"])
+        self.assertCountEqual(found["tools"]["deferred"],
+                              ["unittest/testing", "unittest/configure", "unittest/ci"])
+        for name in ("tools", "integration", "docs", "native-debug", "cppcheck", "tidy"):
             self.assertTrue(found[name]["deferred"])
 
     def test_fixtures_survive_rescheduling_and_duplicates_fail(self):

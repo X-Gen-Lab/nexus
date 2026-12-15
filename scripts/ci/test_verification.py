@@ -27,10 +27,23 @@ class VerificationTests(unittest.TestCase):
     def test_aggregate_covers_concrete_workers_and_source_roles(self):
         result = gate.aggregate(self.plan, self.results)
         self.assertEqual(result["status"], "passed")
-        self.assertEqual(len(result["results"]), 26)
+        self.assertEqual(len(result["results"]), 27)
         self.assertEqual(sum(len(r.get("cases", ())) for r in self.plan["obligations"]), 75)
         self.assertEqual({row["id"] for row in self.results if row["checkout"] == "2" * 40},
                          {"style", "sdk"})
+
+    def test_tool_and_integration_receipts_are_individually_mandatory(self):
+        workers = {r["id"]: r for r in self.results}
+        for name, suites in (("tools", ("ci", "configure", "testing")),
+                             ("integration", ("integration", "freertos"))):
+            self.assertCountEqual(workers[name]["reports"],
+                                  [f"quality/tools-{suite}.json" for suite in suites])
+            with self.assertRaisesRegex(ValueError, "missing results"):
+                gate.aggregate(self.plan, [r for r in self.results if r["id"] != name])
+        bad = deepcopy(workers)
+        bad["integration"]["reports"] = bad["tools"]["reports"]
+        with self.assertRaisesRegex(ValueError, "incomplete report set"):
+            gate.aggregate(self.plan, bad.values())
 
     def test_hosted_impact_uses_assembly_ownership_and_expands_shared_changes(self):
         def selected(*paths, mode="full", event="pull_request"):

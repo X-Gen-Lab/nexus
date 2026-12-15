@@ -5,6 +5,7 @@ CMake remains the authority for source targets. This tool never discovers source
 code, creates workers, selects application policy, or invents a hardware route.
 """
 from collections.abc import Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 import hashlib
 import json
@@ -1013,6 +1014,27 @@ def resolve_device_facts(soc, part, provider, *, catalog=None):
 
 
 @dataclass(frozen=True)
+class _PartFacts:
+    """Board-independent decisions for one exact part in one selected package."""
+    selected: DeviceFacts
+    context: integration_package.ProviderContext
+    routes: Mapping
+    references: Mapping | None
+    inputs: tuple[Path, ...]
+
+    def recheck(self, root, read):
+        # Rediscover the unique owner and its contained paths on every use.
+        # Each fixture still seals these bytes together with its own inputs.
+        package = packages.find(root, self.selected.device.family, read=read)
+        if (package != self.context.package or
+                set(self.inputs) != {path for path, _ in self.context.input_digests}):
+            fail("Selected SoC package changed during fixture resolution")
+        for path, digest in self.context.input_digests:
+            if hashlib.sha256(read.snapshot_bytes(path)).hexdigest() != digest:
+                fail("SoC package input changed during fixture resolution: " + str(path))
+
+
+@dataclass(frozen=True)
 class _FactResolution:
     """One selected fact owner, with exact identity derived from Board data."""
     board: Mapping
@@ -1040,28 +1062,16 @@ class _FactResolution:
         return self.device.physical
 
 
-def _resolve_facts(assembly, *, root, assembly_directory, read,
-                    test_support=False, snapshots=None,
-                    allow_legacy_provider=True) -> _FactResolution:
-    """Select and admit one Board/SoC package before execution choices.
-
-    JSON facts remain read-only leaves. Their input paths stay with the single
-    selection so byte-identity sealing cannot omit a newly consumed fact file.
-    """
-    board_name = text(assembly.board_package, "Board package")
-    board_dir = board_directory(assembly_directory / board_name)
-    board_path = board_dir / "board.json"
-    board = validate_board_declaration(read(board_path))
-    family = identity(board["soc_family"], "SoC family")
+def _resolve_part(soc_package, family, part, *, root, assembly_directory, read,
+                  test_support, snapshots, allow_legacy_provider):
     context = integration_package.select(
-        assembly.soc_package, family=family, root=root,
+        soc_package, family=family, root=root,
         assembly_directory=assembly_directory, test_support=test_support, read=read,
         allow_legacy_provider=allow_legacy_provider)
     if context.package is not None:
         context = replace(context, binding_policy=context.provider.binding_policy,
                           domain_policies=context.provider.domain_policies)
     provider = context.provider
-    part = identity(board["soc"], "exact part")
     soc_dir = context.source_directory
     source_owner = root / ("tests/support/native" if family == "native" and
                            test_support else "soc")
@@ -1120,23 +1130,53 @@ def _resolve_facts(assembly, *, root, assembly_directory, read,
     if context.binding_policy is not None:
         for route in routes.values():
             context.binding_policy.validate_route(route)
-    hardware = board_hardware.select(validate_board_context(board),
-                                     assembly.hardware)
-    bindings = resolve_bindings(board, routes, part, hardware,
-                                pad_facts=getattr(provider, "PAD_FACTS", None))
-    inputs = [board_path, soc_path, routes_path, *context.inputs]
+    inputs = [soc_path, routes_path, *context.inputs]
     if catalog_path is not None:
         inputs.append(catalog_path)
     if reference_path is not None:
         inputs.append(reference_path)
+    return _PartFacts(selected, context, freeze(routes), freeze(references), tuple(inputs))
+
+
+def _resolve_facts(assembly, *, root, assembly_directory, read,
+                   test_support=False, snapshots=None, allow_legacy_provider=True,
+                   prepared=None) -> _FactResolution:
+    """Admit each Board and its actual hardware choices independently."""
+    board_name = text(assembly.board_package, "Board package")
+    board_dir = board_directory(assembly_directory / board_name)
+    board_path = board_dir / "board.json"
+    board = validate_board_declaration(read(board_path))
+    family = identity(board["soc_family"], "SoC family")
+    part = identity(board["soc"], "exact part")
+    key = (root, family, part)
+    reuse = prepared is not None and assembly.soc_package is None and not test_support
+    if reuse and key in prepared:
+        facts, policies = prepared[key]
+        facts.recheck(root, read)
+        dependencies.recheck_policies(policies)
+    else:
+        with (dependencies.observe_domains() if reuse else nullcontext()) as domains:
+            facts = _resolve_part(
+                assembly.soc_package, family, part, root=root, read=read,
+                assembly_directory=assembly_directory, test_support=test_support,
+                snapshots=snapshots, allow_legacy_provider=allow_legacy_provider)
+        if (reuse and facts.context.package is not None
+                and facts.context.package.scope == "production"):
+            prepared[key] = facts, dependencies.policy_versions(domains)
+    selected = facts.selected
+    hardware = board_hardware.select(validate_board_context(board),
+                                     assembly.hardware)
+    bindings = resolve_bindings(board, facts.routes, part, hardware,
+                                pad_facts=getattr(selected.provider, "PAD_FACTS", None))
+    inputs = [board_path, *facts.inputs]
     for name in sequence(board.get("inputs", []), "declared Board inputs"):
         inputs.append(contained_file(board_dir, name))
     return _FactResolution(
-        board=freeze(board), soc=freeze(soc), routes=freeze(routes),
+        board=freeze(board), soc=selected.soc, routes=facts.routes,
         controller_profiles=selected.controller_profiles,
-        bindings=freeze(bindings), provider=provider,
-        references=freeze(references), inputs=tuple(dict.fromkeys(inputs)),
-        provider_context=context, hardware=hardware, device=device)
+        bindings=freeze(bindings), provider=selected.provider,
+        references=facts.references, inputs=tuple(dict.fromkeys(inputs)),
+        provider_context=facts.context, hardware=hardware, device=selected.device)
 
 
 
@@ -1271,7 +1311,7 @@ def _seal_configuration(resolved, author_label):
 
 
 def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
-             allow_legacy_provider=True):
+             allow_legacy_provider=True, prepared=None):
     """Validate all input facts before producing the sole resolved decision."""
     root = root.resolve()
     snapshots = {}
@@ -1289,6 +1329,7 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
     assembly = intent.assembly
     facts = _resolve_facts(assembly, root=root, assembly_directory=intent.path.parent,
                            read=read, test_support=test_support, snapshots=snapshots,
+                           prepared=prepared if verified_sdk is None else None,
                            allow_legacy_provider=allow_legacy_provider)
     execution = _resolve_execution(assembly, facts)
     memory = _resolve_memory(assembly, facts.variant, facts.provider, facts.part)
@@ -1347,16 +1388,26 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
 normalize_resource = resource_graph.normalize_resource
 
 
-def resolve_ir(assembly_path, root=ROOT, *, input_paths=None,
-               test_support=False, allow_legacy_provider=True):
-    """Resolve immutable IR; artifact verification disables legacy host code."""
+def _checked_ir(assembly_path, root, **options):
     try:
-        return _resolve(assembly_path, root, input_paths=input_paths,
-                        test_support=test_support,
-                        allow_legacy_provider=allow_legacy_provider)
+        return _resolve(assembly_path, root, **options)
     except ValueError as error:
         details = error.details if isinstance(error, ConfigurationError) else {}
         raise ConfigurationError(f"{assembly_path}: {error}", **details) from error
+
+
+def resolve_ir(assembly_path, root=ROOT, *, input_paths=None,
+               test_support=False, allow_legacy_provider=True):
+    """Resolve immutable IR; artifact verification disables legacy host code."""
+    return _checked_ir(assembly_path, root, input_paths=input_paths,
+                       test_support=test_support, allow_legacy_provider=allow_legacy_provider)
+
+
+def resolve_fixtures(assembly_paths, root=ROOT):
+    """Share only verified built-in part facts for this production scan."""
+    prepared = {}
+    for path in assembly_paths:
+        yield path, _checked_ir(path, root, prepared=prepared)
 
 
 def generate(result, output):

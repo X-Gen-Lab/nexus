@@ -22,7 +22,8 @@ from tools.evidence.identity import canonical_digest as digest
 
 # CI 49039255013 plus local 3ed85a177 wall times for ARM and ESP. Estimates only order work.
 WORKER_SECONDS = {
-    "style": 145, "docs": 225, "tools": 1139, "sdk": 1479, "tidy": 1205, "cppcheck": 1587,
+    "style": 145, "docs": 225, "sdk": 1479, "tidy": 1205, "cppcheck": 1587,
+    "tools": 643, "integration": 387,  # Suite steps in CI 49578234461
     "native-debug": 353, "native-release": 295, "native-asan": 363, "native-tsan": 364,
     "arch": 338, "threadx": 184, "os-security": 272,
     "arm-empty": 319, "esp-hosted": 297,
@@ -40,9 +41,8 @@ def obligations(root, *, profile="pr"):
 
     add("style", "code-quality", ["quality/style-gate.json"])
     add("docs", "docs", ["documentation/documentation-build.json", "quality/docs-tests.json"])
-    add("tools", "tool-contracts", [
-        f"quality/tools-{suite}.json"
-        for suite in ("ci", "configure", "testing", "integration", "freertos")])
+    for worker, suites in qualification.TOOL_DOMAINS.items():
+        add(worker, "tool-contracts", [f"quality/tools-{suite}.json" for suite in suites])
     add("sdk", "tool-contracts", ["quality/sdk-consumers/verification.json",
                                   "quality/robot/evidence/verification.json"])
     add("tidy", "code-quality", ["quality/clang-tidy.schedule.json"])
@@ -161,6 +161,9 @@ def local_plan(profile, base, run_id, attempt, *, graph=None, graph_sha256=None)
         verification_fast.select(ROOT, expected, graph, graph_sha256)
     selected = {row["id"] for row in expected["obligations"]}
     for row in expected["obligations"]:
+        if row["id"] == "integration":
+            # Local workers share a checkout and the tool preparation. CI uses separate runners.
+            row["prerequisites"].append("tools")
         if row["id"] == "style":
             row["base_ref"] = base if impact["history_verified"] else "HEAD^"
         if profile == "pr" and row["id"] in ("tidy", "tools") and "native-debug" in selected:

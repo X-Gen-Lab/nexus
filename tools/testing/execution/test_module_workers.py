@@ -39,10 +39,14 @@ class ToolWorkersTests(unittest.TestCase):
             "    def test_behavior(self):\n" +
             "".join("        " + line + "\n" for line in body.splitlines()))
 
-    def start(self, workers, timeout="10", allocation=None, files=(), explicit=True):
+    def start(self, workers, timeout="10", allocation=None, files=(), explicit=True,
+              history=None):
         env = dict(os.environ)
         env.pop("NEXUS_BUILD_LEASES", None)
         env.pop("NEXUS_TOOL_JOBS", None)
+        env.pop("NEXUS_TOOL_HISTORY", None)
+        if history is not None:
+            env["NEXUS_TOOL_HISTORY"] = str(history)
         env.update(NEXUS_COMMAND_TIMEOUT=timeout, NEXUS_BUILD_JOBS=str(workers if allocation is None else allocation))
         self.report.write_text("stale result")
         return subprocess.Popen([sys.executable, "-B",
@@ -89,6 +93,58 @@ assert 'tools.testing.run_tool_tests' not in sys.modules
         self.assertEqual(record["modules"], {module: hashlib.sha256(
             json.dumps(["test_cost.Contract.test_fast"]).encode()).hexdigest()})
         self.assertEqual(record["executed"], 1)
+
+    def test_history_reorders_real_workers_without_reordering_evidence(self):
+        names = ["tools/testing/test_" + key + ".py" for key in "abcd"]
+        for key in "abcd":
+            self.module(key, """
+self.assertNotIn('NEXUS_TOOL_HISTORY', os.environ)
+with Path('order').open('a') as log:
+    print(__name__, file=log)
+""")
+        (self.root / "tools-testing.json").write_text(json.dumps({
+            "suite": "testing", "status": "passed", "executed": 99,
+            "module_durations_seconds": {
+                "tools/testing/test_removed.py": 100,
+                names[2]: 5, names[3]: 8.5, names[1]: 5},
+        }))
+        # One worker makes actual starts observable without timing assumptions.
+        status, output = self.finish(self.start(1, history=self.root))
+        self.assertEqual(status, 0, output)
+        self.assertEqual((self.root / "order").read_text().splitlines(),
+                         ["test_d", "test_b", "test_c", "test_a"])
+        record = json.loads(self.report.read_text())
+        self.assertEqual(record["history_hits"], 3)
+        self.assertEqual(record["first_submitted"], [names[3]])
+        self.assertEqual(record["executed"], 4)
+        for field in ("case_ids", "modules", "module_durations_seconds"):
+            self.assertEqual(list(record[field]), names)
+        for name in names:
+            self.assertEqual(record["case_ids"][name],
+                             [Path(name).stem + ".Contract.test_behavior"])
+        self.module("a", "self.fail('new module failed')")
+        status, output = self.finish(self.start(2, history=self.root))
+        self.assertNotEqual(status, 0)
+        self.assertIn("new module failed", output)
+        self.assertFalse(self.report.exists())
+
+    def test_invalid_history_has_no_scheduling_weight(self):
+        from tools.testing.module_workers import historical_durations
+
+        path = self.root / "tools-testing.json"
+        self.assertEqual(historical_durations(self.root, "testing"), {})
+        for content in ("{", "[]", '{"suite":"testing"}',
+                        '{"suite":"ci","module_durations_seconds":{"other":1}}'):
+            with self.subTest(content=content):
+                path.write_text(content)
+                self.assertEqual(historical_durations(self.root, "testing"), {})
+        for invalid in (True, -1, "2", None, float("nan"), float("inf")):
+            with self.subTest(seconds=invalid):
+                path.write_text(json.dumps({
+                    "suite": "testing",
+                    "module_durations_seconds": {"good": 1, "bad": invalid},
+                }))
+                self.assertEqual(historical_durations(self.root, "testing"), {})
 
     def test_default_workers_inherit_the_callers_build_budget(self):
         for name in ("first", "second"):

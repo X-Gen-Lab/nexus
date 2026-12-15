@@ -18,6 +18,64 @@ LEAF = "tools/configure/policies/sdram.py"
 
 
 class PipelineTests(unittest.TestCase):
+    def test_fixture_batch_reuses_only_exact_part_facts(self):
+        same_part = ROOT / "boards/stm32f407zg_qiming_core/assemblies/minimal.toml"
+        other = GPIO.with_name("sky-baremetal-empty.toml")
+        with dependencies.observe_domains() as expected_domains:
+            expected = configure.resolve_ir(GPIO)
+        fixtures = configure.resolve_fixtures([same_part, GPIO, other], ROOT)
+        with patch.object(configure, "resolve_device_facts",
+                          wraps=configure.resolve_device_facts) as parts, \
+                patch.object(configure, "_resolve_source_dependencies",
+                             wraps=configure._resolve_source_dependencies) as sources:
+            _, first = next(fixtures)
+            with dependencies.observe_domains() as observed:
+                path, second = next(fixtures)
+            self.assertEqual(path, GPIO)
+            self.assertEqual(parts.call_count, 1)
+            self.assertEqual(sources.call_count, 2)
+            self.assertEqual(observed, expected_domains)
+            self.assertEqual(second.to_dict(), expected.to_dict())
+            self.assertEqual(first.part, second.part)
+            self.assertNotEqual(first.board, second.board)
+            self.assertNotEqual(first.configuration_sha256, second.configuration_sha256)
+            _, third = next(fixtures)
+            self.assertNotEqual(third.part, second.part)
+            self.assertEqual(parts.call_count, 2)
+            self.assertEqual(sources.call_count, 3)
+
+    def test_fixture_batch_rejects_changed_facts_and_new_failures(self):
+        fixtures = configure.resolve_fixtures([GPIO, GPIO], ROOT)
+        _, first = next(fixtures)
+        routes = first.provider_context.package.fact("routes")
+        read = Path.read_bytes
+
+        def changed(path):
+            return read(path) + (b" " if path == routes else b"")
+
+        with patch.object(Path, "read_bytes", changed), \
+                self.assertRaisesRegex(ValueError, "changed"):
+            next(fixtures)
+        with tempfile.TemporaryDirectory() as directory:
+            bad = Path(directory) / "bad.toml"
+            bad.write_text(GPIO.read_text().replace('binding = "led0"', 'binding = "missing"'))
+            fixtures = configure.resolve_fixtures([GPIO, bad], ROOT)
+            next(fixtures)
+            with self.assertRaisesRegex(ValueError, "Unknown Board binding: missing"):
+                next(fixtures)
+
+    def test_prepared_policy_rechecks_source_even_under_an_existing_observer(self):
+        from tools.configure.policies import adc_group
+        with dependencies.observe_domains() as observed:
+            dependencies.use_policy(adc_group)
+            versions = dependencies.policy_versions(observed)
+            source = ROOT / "tools/configure/policies/adc_group.py"
+            read = Path.read_bytes
+            with patch.object(Path, "read_bytes",
+                              lambda path: b"changed" if path == source else read(path)):
+                with self.assertRaisesRegex(ValueError, "differs from source"):
+                    dependencies.recheck_policies(versions)
+
     def test_resolution_decodes_selected_facts_once_per_call(self):
         facts = ROOT / "soc/stm32/stm32f4/facts"
         watched = {path.read_bytes(): path.name for path in
