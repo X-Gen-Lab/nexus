@@ -122,6 +122,25 @@ def dependencies(build):
 
 
 class RuntimeBoundaryTests(unittest.TestCase):
+    def test_freertos_extensions_select_the_kernel_before_task_types(self):
+        public = ROOT / "os/freertos/include"
+        kernel = ROOT / "ext/freertos"
+        includes = (ROOT / "tests/behavior/os/mpu_profile", public,
+                    kernel / "include", kernel / "portable/GCC/ARM_CM3_MPU",
+                    CORE / "include", ROOT / "os/include")
+        with tempfile.TemporaryDirectory(prefix="kernel headers ") as folder:
+            # A quoted lookup beside freertos.h can find the Nexus header
+            # itself on a case-insensitive filesystem. Trap that search on Linux.
+            shadow = Path(folder) / "FreeRTOS.h"
+            shadow.write_text('#error "local header hides the kernel"\n')
+            probe = Path(folder) / "consumer.c"
+            for name in ("freertos.h", "freertos_stack.h", "freertos_mpu.h"):
+                with self.subTest(header=name):
+                    probe.write_bytes((public / "nexus/os" / name).read_bytes())
+                    command("arm-none-eabi-gcc", "-std=c11", "-mcpu=cortex-m3",
+                            "-mthumb", "-fsyntax-only", *("-I" + str(p) for p in includes),
+                            probe)
+
     def test_runtime_target_and_compiler_dependencies(self):
         with tempfile.TemporaryDirectory(prefix="runtime edges ") as folder:
             source = Path(folder).resolve()

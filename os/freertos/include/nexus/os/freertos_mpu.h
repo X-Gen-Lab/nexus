@@ -6,10 +6,11 @@
 #ifndef NEXUS_OS_FREERTOS_MPU_H
 #define NEXUS_OS_FREERTOS_MPU_H
 
-#include "FreeRTOS.h"
+#include <FreeRTOS.h>
+#include <task.h>
+
 #include "nexus/core/status.h"
 #include "nexus/os/freertos_user.h"
-#include "task.h"
 
 #if configENABLE_MPU != 1 || portUSING_MPU_WRAPPERS != 1
 #error "MPU task lifecycle requires an explicit maintained MPU kernel profile"

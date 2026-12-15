@@ -6,9 +6,10 @@
 #ifndef NEXUS_OS_FREERTOS_STACK_H
 #define NEXUS_OS_FREERTOS_STACK_H
 
-#include "FreeRTOS.h"
+#include <FreeRTOS.h>
+#include <task.h>
+
 #include "nexus/core/stack_observation.h"
-#include "task.h"
 
 #ifdef __cplusplus
 extern "C" {
