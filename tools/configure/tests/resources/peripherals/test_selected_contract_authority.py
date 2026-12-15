@@ -223,9 +223,10 @@ class SelectedContractAuthorityTests(unittest.TestCase):
         board = root / "stm32f1_buses/board"
         with tempfile.TemporaryDirectory() as temporary:
             assembly = Path(temporary) / reference.name
-            assembly.write_text(reference.read_text().replace(
-                '"../stm32f1_buses/board"', json.dumps(str(board))).replace(
-                    "address = 82", "address = 677\naddress_bits = 10"))
+            source = reference.read_text(encoding="utf-8").replace(
+                '"../stm32f1_buses/board"', json.dumps(str(board), ensure_ascii=False))
+            assembly.write_text(source.replace(
+                "address = 82", "address = 677\naddress_bits = 10"), encoding="utf-8")
             with self.assertRaisesRegex(
                     ValueError, r"(?i)(ten.bit|10.bit|address_bits|7.bit)"):
                 configure.resolve_ir(assembly)
@@ -316,8 +317,8 @@ class SelectedContractAuthorityTests(unittest.TestCase):
         fixture = configure.ROOT / (
             "tests/integration/assemblies/io_evolution_assembly/f407-spi-transaction.toml")
         board = fixture.parent.parent / "stm32_assembly/zg_board"
-        original = fixture.read_text().replace(
-            '"../stm32_assembly/zg_board"', json.dumps(str(board)))
+        original = fixture.read_text(encoding="utf-8").replace(
+            '"../stm32_assembly/zg_board"', json.dumps(str(board), ensure_ascii=False))
         beginning, endpoint = original.split("[spi_device.sensor0]", 1)
         endpoint = endpoint.replace("max_hz = 1000000", "max_hz = 500000", 1)
         for driver, namespace in (("spi-transaction", "spi_transaction_device"),
@@ -327,7 +328,8 @@ class SelectedContractAuthorityTests(unittest.TestCase):
                 path = Path(temporary) / "assembly.toml"
                 contents = beginning + "[spi_device.sensor0]" + endpoint
                 path.write_text(contents.replace('driver = "spi-transaction"',
-                                                  'driver = "' + driver + '"'))
+                                                  'driver = "' + driver + '"'),
+                                encoding="utf-8")
                 result = configure.resolve_ir(path, test_support=native_fixture(path))
                 records = selected_contracts.for_configuration(result)
                 controller, = [row for row in records
