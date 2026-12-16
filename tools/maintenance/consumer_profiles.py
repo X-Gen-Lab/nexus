@@ -4,7 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 
-CONSUMER_POLICY = "nexus-sdk-consumers-v39"
+CONSUMER_POLICY = "nexus-sdk-consumers-v40"
 DEFAULT_CONSUMER_PACKAGES = ("stm32f4",)
 FULL_CONSUMER_PACKAGES = ("stm32f1", *DEFAULT_CONSUMER_PACKAGES,
                           "gd32f403", "gd32f4xx")
@@ -166,6 +166,14 @@ SERVICE_CONSUMERS = (
                     "arm-boot-swap", True, "mcuboot_swap"),
     ServiceConsumer("f407 freertos stop", "stop.toml",
                     "arm-freertos-stop", True, "f4_freertos_stop"),
+    ServiceConsumer("native foc composition", "native.toml",
+                    "native-foc-control", False, "foc_control"),
+    ServiceConsumer("f407 foc composition", "f407.toml",
+                    "arm-foc-control", True, "foc_control"),
+    ServiceConsumer("native motor duty", "native.toml",
+                    "native-motor-control", False, "motor_control"),
+    ServiceConsumer("f407 motor duty", "f407.toml",
+                    "arm-motor-control", True, "motor_control"),
     *(ServiceConsumer(f"f407 power stage {mode}", f"{mode}.toml",
                        f"arm-power-stage-{mode}", True, "f4_power_stage")
       for mode in ("pair", "tdm", "dc")),
@@ -203,8 +211,9 @@ def selected_domain(specification):
 
 
 def service_requires_retention(specification, controllers=()):
-    """The two component-only probes must stay free of hardware bindings."""
-    if specification.scenario in {"common_components", "smart_components"}:
+    """Component-only probes must stay free of hardware bindings."""
+    if specification.scenario in {"common_components", "smart_components",
+                                  "foc_control", "motor_control"}:
         if controllers not in ((), []):
             raise ValueError("Unexpected controllers in " + specification.name)
         return False

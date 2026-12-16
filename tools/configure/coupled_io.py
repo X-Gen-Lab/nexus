@@ -19,12 +19,14 @@ class CoupledIoPolicy:
     """Exact declared trigger, converter, DMA and pad ownership facts."""
 
     routes: Mapping
+    power_stage_trigger_latency: Mapping | None
 
     @classmethod
     def from_validated(cls, value, *, pinmux):
         if not isinstance(pinmux, (NumericPinMuxPolicy, FixedRoutePinMuxPolicy)):
             fail("Coupled I/O requires an explicit pinmux policy")
-        if not isinstance(value, Mapping) or set(value) != {"routes"}:
+        if (not isinstance(value, Mapping) or "routes" not in value or
+                set(value) - {"routes", "power_stage_trigger_latency"}):
             fail("Coupled I/O requires explicit route records")
         routes = {}
         required = {"id", "controller", "timer", "adc", "modes", "dma",
@@ -183,7 +185,17 @@ class CoupledIoPolicy:
             routes[row["id"]] = freeze(dict(row))
         if not routes:
             fail("Coupled I/O requires a maintained route")
-        return cls(freeze(routes))
+        latency = value.get("power_stage_trigger_latency")
+        if any("power_stage" in row for row in routes.values()):
+            if not isinstance(latency, Mapping) or set(latency) != {
+                    "adc_cycles", "bus_cycles", "bus_clock_domain"}:
+                fail("Power stage requires exact trigger latency facts")
+            Symbol(latency["bus_clock_domain"])
+            for field in ("adc_cycles", "bus_cycles"):
+                integer(latency[field], 1, context="Power stage trigger latency " + field)
+        elif "power_stage_trigger_latency" in value:
+            fail("Unused power stage trigger latency")
+        return cls(freeze(routes), freeze(latency))
 
     def validate_soc(self, soc):
         for row in self.routes.values():
@@ -319,6 +331,10 @@ class CoupledIoPolicy:
         if selected["tick_hz"] % multiple:
             fail("Power stage tick_hz must preserve its declared timing unit")
         divisor = selected["tick_hz"] // multiple
+        dc = facts.get("dc")
+        if dc is not None and selected["trigger_ticks"] <= (
+                selected["max_irq_delay_us"] + dc["rearm_guard_us"]) * divisor:
+            fail("Power stage DC-link trigger must allow update IRQ and rearm")
         if center:
             if period % 2:
                 fail("Power stage center carrier requires an even full period")
@@ -333,6 +349,16 @@ class CoupledIoPolicy:
         if any(selected[name] % divisor for name in (
                 "period_ticks", "trigger_ticks", "commit_before_ticks")):
             fail("Power stage period/trigger/commit must preserve timing units")
+
+    def _power_stage_span_us(self, cycles, adc, plan):
+        """Charge external trigger latency once, then round the full observation."""
+        latency = self.power_stage_trigger_latency
+        domain = plan["domains"].get(latency["bus_clock_domain"], {})
+        bus = integer(domain.get("nominal_hz"), 1, context="Power stage trigger clock")
+        if bus % adc:
+            fail("Power stage trigger clock must preserve the ADC divider")
+        total = (cycles + latency["adc_cycles"]) * (bus // adc) + latency["bus_cycles"]
+        return (total * 1000000 + bus - 1) // bus
 
     def validate_clock(self, selected, route, clock, plan):
         del clock
@@ -367,7 +393,7 @@ class CoupledIoPolicy:
             if (power.get("dc") is None and edge + deadtime_ticks +
                     selected["settling_ticks"] >= selected["trigger_ticks"]):
                 fail("Power stage deadtime/settling exceeds its sample window")
-            conversion_us = (cycles * 1000000 + adc - 1) // adc
+            conversion_us = self._power_stage_span_us(cycles, adc, plan)
             conversion = (conversion_us * tick + 999999) // 1000000
             if (selected.get("center_aligned", False) and
                     selected["trigger_ticks"] + conversion +
@@ -405,7 +431,7 @@ class CoupledIoPolicy:
         adc = (clock_plan["domains"][row["adc_clock_domain"]]["nominal_hz"]
                // row.get("adc_clock_divider", 1))
         cycles = _conversion_cycles(row, selected["sample_times"])
-        span = (cycles * 1000000 + adc - 1) // adc
+        span = self._power_stage_span_us(cycles, adc, clock_plan)
         to_ticks = lambda us: (us * selected["tick_hz"] + 999999) // 1000000
         dc = power.get("dc")
         timer_hz = clock_plan["domains"][row["timer_clock_domain"]]["nominal_hz"]

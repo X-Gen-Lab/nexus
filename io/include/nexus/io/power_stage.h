@@ -118,6 +118,10 @@ typedef struct {
  *       never measured analog or WCET qualification. Current count/mask and
  *       optional-source availability describe the cold-selected capabilities;
  *       each callback separately identifies its actual captured phases.
+ *       commit_before_ticks is the exclusive planning boundary after any
+ *       shared-domain reservations. The local scan, IRQ, computation and
+ *       provider's final write guard must still fit before this boundary.
+ *       It does not certify when hardware adopted a particular plan.
  */
 typedef struct {
     uint64_t clock_epoch;

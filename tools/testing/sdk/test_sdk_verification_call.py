@@ -1249,7 +1249,7 @@ class SDKConsumerParallelTests(unittest.TestCase):
         retained.update(item.name for item in self.consumer.SERVICE_CONSUMERS
                         if item.arm and item.scenario not in
                         {"image_window", "mcuboot_control", "common_components",
-                         "smart_components"})
+                         "smart_components", "foc_control", "motor_control"})
         commands = [command for command in self.commands
                     if any(arg.endswith("retention.py") for arg in command)]
         self.assertEqual({Path(command[command.index("--elf") + 1]).parents[1]
@@ -1392,8 +1392,9 @@ class SDKConsumerParallelTests(unittest.TestCase):
 
     def test_component_only_profile_refuses_unplanned_hardware(self):
         profiles = [item for item in self.consumer.SERVICE_CONSUMERS
-                    if item.scenario in {"common_components", "smart_components"}]
-        self.assertEqual(len(profiles), 4)
+                    if item.scenario in {"common_components", "smart_components",
+                                         "foc_control", "motor_control"}]
+        self.assertEqual(len(profiles), 8)
         for profile in profiles:
             with self.subTest(name=profile.name):
                 output = self.directory / profile.domain
@@ -1921,11 +1922,15 @@ try:
                 'Path(sys.argv[1]).write_text(str(os.getpid()));time.sleep(30)',
                 str(workspace / 'grandchild.pid')])
             (workspace / 'blocked.pid').write_text(str(os.getpid()))
-            wait_for(lambda: (workspace / 'grandchild.pid').exists())
+            pid = workspace / 'grandchild.pid'
+            wait_for(lambda: pid.exists() and pid.read_text().isdigit())
             print('blocked consumer parent and grandchild', flush=True)
+            # Cancellation may arrive immediately after the peer exits. Publish
+            # readiness only once both PIDs and the expected log are visible.
+            (workspace / 'blocked-ready').touch()
             time.sleep(30)
         elif label == 'stm32 source':
-            wait_for(lambda: (workspace / 'grandchild.pid').exists())
+            wait_for(lambda: (workspace / 'blocked-ready').exists())
             print('actual peer failure 42', flush=True)
             raise SystemExit(42)
     if (mode == 'two-failures' and configure and

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: e5b2ccec105173d7403958cc2852fb45213d7045a89bf3446f16dc17741b36a8\n"
+"X-Nexus-Source-SHA256: 562f533c409d51e773da194d0f5116fe8a805e0bfc8cd257cfc7e6625a2e3d8c\n"
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:9
 msgid "组合控制与智能器件"
@@ -127,15 +127,16 @@ msgstr ""
 " may be linked directly. Vendor structures and Handles do not enter business"
 " interfaces."
 
-#: ../../../../../docs/guides/control-and-smart-devices.md:33
+#: docs/guides/control-and-smart-devices.md:33
 msgid ""
-"为每个实例提供独立状态、缓冲、有限 deadline、同一 domain/epoch 的时间与 一个执行者。跨任务消息使用应用已有的有界 "
-"queue/guard，不把普通字段当原子快照。"
+"为每个实例提供独立状态、缓冲、同一 domain/epoch 的时间与一个执行者。 启动、命令和清理分别使用有限预算。PowerStage 长期会话的 "
+"`base.deadline` 为 `NX_DEADLINE_NEVER`。跨任务交接使用已有的有界队列或 guard， 不把普通字段当原子快照。"
 msgstr ""
-"Provide independent state, buffers, finite deadlines, time in one "
-"domain/epoch and one executor for each instance. Transfer cross-task "
-"messages through the existing bounded application queue/guard; ordinary "
-"fields are not an atomic snapshot."
+"Give each instance its own state, buffers, times in one domain/epoch and a "
+"single executor. Set separate finite budgets for startup, commands and "
+"cleanup. A long-lived PowerStage session uses `NX_DEADLINE_NEVER` for "
+"`base.deadline`. Use an existing bounded queue or guard for cross-task "
+"handoff. Ordinary fields cannot provide an atomic snapshot."
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:35
 msgid "先按下面的路径完成启停，再接入遥测、GUI、网络和持久化；慢消费者不得延长硬件 借用或在 IRQ 中调用慢路径。"
@@ -148,15 +149,115 @@ msgstr ""
 msgid "2. 选择控制计算与硬件执行路径"
 msgstr "2. Select control computation and hardware execution paths"
 
+#: docs/guides/control-and-smart-devices.md:40
+msgid "在主机上试算一次 Clarke 变换"
+msgstr "Try a Clarke transform on a host"
+
+#: docs/guides/control-and-smart-devices.md:42
 msgid ""
-"应用或独立控制库负责标定、命令准入、限幅和反馈。用公开端口读取编码器和 ADC，计算后向唯一的 PWM "
-"控制器提交。计划、硬件采用与机械到位需要各自的证据。"
+"准备固定提交的源码检出、C11 编译器、CMake 3.31 或更新版本和 Ninja。独立计算 无需 "
+"Python、子模块、装配文件或板卡。在空目录分别保存 `CMakeLists.txt` 和 `main.c`。"
 msgstr ""
-"The application or an independent control library owns calibration, command "
-"admission, limiting and feedback. Read the encoder and ADC through public "
-"ports, compute the output and submit it to the sole PWM controller. "
-"Planning, hardware adoption and mechanical arrival require separate "
-"evidence."
+"Use a source checkout pinned to a commit, a C11 compiler, CMake 3.31 or "
+"later and Ninja. This standalone calculation needs no Python, submodules, "
+"assembly file or board. Save `CMakeLists.txt` and `main.c` in an empty "
+"directory."
+
+#: docs/guides/control-and-smart-devices.md:65
+msgid "从应用目录运行以下命令，将 `NEXUS_SOURCE` 换成源码根目录的绝对路径。"
+msgstr ""
+"Run the following commands from the application directory, replacing "
+"`NEXUS_SOURCE` with the absolute path to the source root."
+
+#: docs/guides/control-and-smart-devices.md:73
+msgid ""
+"退出码 0 表示变换结果在预期的 (1, 0) A 附近。将第一相改为 `0.0F` 后重建， 程序应返回非零值。恢复输入后复验。使用[已校验的 "
+"Source SDK](use-source-sdk.md) 时，选含控制组件的包，改用 "
+"`<prefix>/share/nexus/src`，在新构建目录传入 "
+"`-DNEXUS_EXPECTED_SOURCE_REVISION=<commit>`，保留 Python 3.11 或更新版本供校验。 "
+"版本或文件校验失败时更换完整包。试算结束后可删除 `build/clarke`。"
+msgstr ""
+"Exit code 0 means the transform produced a result near the expected (1, 0) "
+"A. Change the first phase to `0.0F` and rebuild. The program should return a"
+" nonzero value. Restore the input and verify again. For a [verified Source "
+"SDK](use-source-sdk.md), choose a package containing the control components,"
+" use `<prefix>/share/nexus/src`, pass "
+"`-DNEXUS_EXPECTED_SOURCE_REVISION=<commit>` in a new build directory and "
+"keep Python 3.11 or later available for verification. Replace the entire "
+"package if revision or file verification fails. You can remove "
+"`build/clarke` after the trial."
+
+#: docs/guides/control-and-smart-devices.md:79
+msgid ""
+"需要显式接入 `components/algorithms` 时先引入它，Control 也可自动引入该目录。 "
+"仅链接所需的[组件目标](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/components/control/README.md)。调用 Axis 函数的 Drive 应用显式链接 "
+"`Nexus::AxisControl`。固定相分流选 `Nexus::ModulationPhase`， 单母线分流选 "
+"`Nexus::ModulationBus`，需要两条路径的分派才选 "
+"`Nexus::ModulationControl`。未使用的规划器无需为固定拓扑编译。"
+msgstr ""
+"If you add `components/algorithms` explicitly, add it first. Control can "
+"also add it automatically. Link only the [component "
+"targets](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/components/control/README.md) you need. Drive applications calling "
+"Axis functions must explicitly link `Nexus::AxisControl`. Choose "
+"`Nexus::ModulationPhase` for fixed phase-shunt sensing, "
+"`Nexus::ModulationBus` for a single DC-link shunt, and "
+"`Nexus::ModulationControl` only for dispatch across both paths. A fixed "
+"topology need not compile the unused planner."
+
+#: docs/guides/control-and-smart-devices.md:85
+msgid "从单轴计算接到双轴应用"
+msgstr "From a single-axis calculation to a dual-axis application"
+
+#: docs/guides/control-and-smart-devices.md:87
+msgid ""
+"先读 [FOC 消费者](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/cmake/package/verification/foc_control/main.c)。 在 Native 用合成输入走一轮 "
+"Axis、Drive、Current、Motor、Modulation 和最终 电压回算。调整 Axis 的 `current_limit_a` "
+"后检查目标和下游限幅，保留独立的 Motor 电流矢量上限及实测相电流上限。"
+msgstr ""
+"Start with the [FOC consumer](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
+"DOCUMENTATION-SOURCE/cmake/package/verification/foc_control/main.c). Use "
+"synthetic inputs on Native to run one cycle through Axis, Drive, Current, "
+"Motor, Modulation and final voltage tracking. Change Axis `current_limit_a` "
+"and check the target and downstream limits. Keep the Motor current-vector "
+"and measured phase-current limits independent."
+
+#: docs/guides/control-and-smart-devices.md:91
+msgid ""
+"接入一轴时，先固定电流标定、相序、机械侧、角度、母线和同域时间。按 [执行顺序](../explanation/motor-control.md)分开 "
+"Task、IRQ 和退出。改频率先改 装配的载波周期，从生成事实复核 `nominal_period_us`、反馈分频、PI、采样窗口、 "
+"控制预算和命令有效期。任一约束不满足就拒绝启动。"
+msgstr ""
+"For one axis, first establish current calibration, phase order, mechanical "
+"side, angle, bus voltage and times in one domain. Follow the [execution "
+"order](../explanation/motor-control.md) to separate Task, IRQ and withdrawal"
+" responsibilities. To change frequency, first change the assembly carrier "
+"period. Use the generated facts to recheck `nominal_period_us`, feedback "
+"decimation, PI, sampling windows, control budgets and command lifetime. "
+"Refuse startup if any constraint fails."
+
+#: docs/guides/control-and-smart-devices.md:95
+msgid ""
+"第二轴使用独立参数、状态、队列、会话和故障记录。共享 ADC 或 IRQ 只使用 "
+"一个域，核对两个最坏到达时刻、串行执行和共同退出。分别注入单轴无效样本、 任务停更及共享时钟失效，检查故障范围和源撤回，再考虑产品联调。"
+msgstr ""
+"Give the second axis independent parameters, state, queues, session and "
+"fault records. Use one domain for a shared ADC or IRQ. Check both worst-case"
+" arrivals, serial execution and shared withdrawal. Inject an invalid sample "
+"on one axis, missing Task updates and a shared clock failure separately. "
+"Verify fault scope and source withdrawal before product integration."
+
+#: docs/guides/control-and-smart-devices.md:99
+msgid ""
+"迁移已有代码见[升级应用](../development/roadmap.md)。字段、错误与调用限制见 [电机与轴 "
+"API](../reference/api/components/control.md)。"
+msgstr ""
+"See [upgrading applications](../development/roadmap.md) to migrate existing "
+"code. Refer to the [motor and axis "
+"API](../reference/api/components/control.md) for fields, errors and calling "
+"restrictions."
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:57
 msgid "任务位置组合"
@@ -245,11 +346,12 @@ msgstr ""
 msgid "`injected-power-stage`"
 msgstr "`injected-power-stage`"
 
-#: ../../../../../docs/guides/control-and-smart-devices.md:0
-msgid "完整输出／采样计划、两路或三路相电流及可选母线／编码器观察"
+#: docs/guides/control-and-smart-devices.md:0
+msgid "完整输出与采样计划。采集两路或三路相电流，或每载波采集两次母线分流电流。母线电压和编码器按路线选用"
 msgstr ""
-"Complete output/capture plans, two or three phase currents and optional "
-"bus/encoder observation"
+"Complete output and sampling plan. Capture two or three phase currents, or "
+"sample DC-link shunt current twice per carrier. Select bus voltage and "
+"encoder observations according to the route"
 
 #: ../../../../../docs/guides/control-and-smart-devices.md:0
 msgid "长期 session；有限启动预算；显式共享 domain；证明标定、偏斜、命令时效与最终退出"

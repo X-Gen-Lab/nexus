@@ -19,7 +19,7 @@ class PowerStageConfiguration(unittest.TestCase):
             path = Path(directory) / "assembly.toml"
             content = ASSEMBLY.read_text().replace(
                 'board_package = "board"',
-                'board_package = "' + str(ASSEMBLY.parent / "board") + '"')
+                'board_package = "' + (ASSEMBLY.parent / "board").as_posix() + '"')
             content = content.replace(before, after)
             for old, new in extra:
                 content = content.replace(old, new)
@@ -35,6 +35,9 @@ class PowerStageConfiguration(unittest.TestCase):
         self.assertEqual(item.options.channels, (0, 1, 2, 3))
         self.assertEqual(item.options.minimum_duty_ticks, 50)
         self.assertEqual(item.options.maximum_duty_ticks, 700)
+        # At 84 MHz the injected observation takes 4 * (4 * 15 + 3) + 1
+        # bus cycles, just over three complete microseconds.
+        self.assertEqual(item.options.scan_span_us, 4)
         with self.assertRaises(FrozenInstanceError):
             item.options.settling_ticks = 0
         claims = {claim.key for claim in selected.resource_plan.claims}
@@ -66,6 +69,19 @@ class PowerStageConfiguration(unittest.TestCase):
     def test_full_scan_irq_and_compute_must_fit_before_the_next_period(self):
         with self.assertRaisesRegex(ConfigurationError, "window|budget"):
             self.changed("compute_budget_us = 100", "compute_budget_us = 200")
+
+    def test_external_trigger_and_complete_scan_precede_strict_commit(self):
+        for scale in (1, 2):
+            # Quantize the complete observation to Core time before ticks.
+            end = 800 + scale * (4 + 20 + 100 + 4)
+            extra = (("tick_hz = 1000000", f"tick_hz = {scale * 1000000}"),
+                     ("period_ticks = 1000", "period_ticks = 2000"))
+            with self.subTest(scale=scale):
+                self.changed("commit_before_ticks = 990",
+                             f"commit_before_ticks = {end + scale}", extra=extra)
+                with self.assertRaisesRegex(ConfigurationError, "scan, IRQ"):
+                    self.changed("commit_before_ticks = 990",
+                                 f"commit_before_ticks = {end}", extra=extra)
 
     def test_duty_range_must_have_positive_width(self):
         with self.assertRaisesRegex(ConfigurationError, "duty"):

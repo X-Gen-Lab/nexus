@@ -185,7 +185,8 @@ class QualificationViewTests(unittest.TestCase):
                     if kind == "services"]
         for service in services:
             with self.subTest(name=service.name):
-                if service.scenario in {"common_components", "smart_components"}:
+                if service.scenario in {"common_components", "smart_components",
+                                        "foc_control", "motor_control"}:
                     self.assertIs(profiles.service_requires_retention(service), False)
                     self.assertIs(profiles.service_requires_retention(service, []), False)
                     with self.assertRaisesRegex(ValueError, "Unexpected controllers"):

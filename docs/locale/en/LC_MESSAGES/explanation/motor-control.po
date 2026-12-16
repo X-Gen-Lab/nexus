@@ -1,0 +1,984 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Nexus documentation\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Nexus-Reviewed: true\n"
+"X-Nexus-Source-SHA256: 38d0168f358627ca774a9ad4e2caa3456da3510ea16c0f000fdc374fc64a1537\n"
+
+#: docs/explanation/motor-control.md:9
+msgid "电机计算、轴目标与硬件执行"
+msgstr "Motor computation, axis targets and hardware execution"
+
+#: docs/explanation/motor-control.md:11
+msgid ""
+"Nexus 将电机计算、轴目标和硬件执行分别交给可选 C11 组件、外部应用桥和唯一 "
+"provider。本文说明当前软件合同及其成本，不把软件参考配置授予任何功率板、 电机或物理控制资格。"
+msgstr ""
+"Nexus assigns motor computation, axis targets and hardware execution to "
+"optional C11 components, an explicit application bridge and one provider. "
+"This page describes the current software contracts and their costs; a "
+"software reference does not qualify any power board, motor or physical "
+"controller."
+
+#: docs/explanation/motor-control.md:15
+msgid ""
+"[独立接入](../guides/control-and-smart-devices.md)从主机计算开始。 [公共 "
+"API](../reference/api/components/control.md)定义各步骤的输入、输出和错误。 本页的硬件参考限定为 "
+"STM32F407ZGT6。其他料号、路由和功率板须单独验证。"
+msgstr ""
+"Start with [standalone computation](../guides/control-and-smart-devices.md) "
+"on a host. The [public API](../reference/api/components/control.md) defines "
+"each step’s inputs, outputs and errors. The hardware reference on this page "
+"covers only STM32F407ZGT6. Other part numbers, routes and power boards need "
+"separate verification."
+
+#: docs/explanation/motor-control.md:19
+msgid "![FIG-35：电机与轴控制的调用和退出责任](../assets/diagrams/motor-control.svg)"
+msgstr ""
+"![FIG-35: Motor and axis control calls and withdrawal "
+"responsibilities](../assets/diagrams/motor-control.svg)"
+
+#: docs/explanation/motor-control.md:19
+msgid "FIG-35：电机与轴控制的调用和退出责任"
+msgstr "FIG-35: Motor and axis control calls and withdrawal responsibilities"
+
+#: docs/explanation/motor-control.md:21
+msgid ""
+"FIG-35 表达当前可选组合：实线是显式调用或数据交付，虚线是借用和退出责任。 图不要求应用启用全部节点；精确 F407ZG 参考、源路径和边界见 "
+"{ref}`图册 <fig-35-motor-control>`。"
+msgstr ""
+"FIG-35 shows the current optional composition: solid lines are explicit "
+"calls or data delivery; dashed lines are borrowing and withdrawal "
+"responsibilities. Applications need not enable every node. See the "
+"{ref}`diagram catalog <fig-35-motor-control>` for the exact F407ZG "
+"reference, source paths and limits."
+
+#: docs/explanation/motor-control.md:25
+msgid "由谁计算，由谁执行"
+msgstr "Who computes and who executes"
+
+#: docs/explanation/motor-control.md:0
+msgid "边界"
+msgstr "Boundary"
+
+#: docs/explanation/motor-control.md:0
+msgid "拥有的内容"
+msgstr "Owns"
+
+#: docs/explanation/motor-control.md:0
+msgid "外部应用仍负责"
+msgstr "The external application still owns"
+
+#: docs/explanation/motor-control.md:0
+msgid "`Nexus::MotorControl`"
+msgstr "`Nexus::MotorControl`"
+
+#: docs/explanation/motor-control.md:0
+msgid "有感电流计算、坐标变换、限制、调制计划及零偏候选"
+msgstr ""
+"Sensored current computation, coordinate transforms, limits, modulation "
+"plans and zero-offset candidates"
+
+#: docs/explanation/motor-control.md:0
+msgid "校准后的相电流、角度来源、电机参数和硬件提交"
+msgstr ""
+"Calibrated phase currents, angle sources, motor parameters and hardware "
+"submission"
+
+#: docs/explanation/motor-control.md:0
+msgid "`Nexus::AxisControl`"
+msgstr "`Nexus::AxisControl`"
+
+#: docs/explanation/motor-control.md:0
+msgid "目标准入、速度／位置参考、参数 revision 与软件采用事实"
+msgstr ""
+"Target admission, velocity/position references, parameter revisions and "
+"software adoption facts"
+
+#: docs/explanation/motor-control.md:0
+msgid "执行节拍、机械侧、命令授权和机构恢复"
+msgstr ""
+"Execution cadence, mechanical side, command authority and mechanism recovery"
+
+#: docs/explanation/motor-control.md:0
+msgid "`Nexus::CurrentControl`"
+msgstr "`Nexus::CurrentControl`"
+
+#: docs/explanation/motor-control.md:0
+msgid "标定身份、物理电流换算、实测／重构来源及观测检查"
+msgstr ""
+"Calibration identity, physical-current conversion, measured/reconstructed "
+"provenance and observation checks"
+
+#: docs/explanation/motor-control.md:0
+msgid "原始来源、零电流依据、周期关联和误差预算"
+msgstr ""
+"Raw sources, zero-current evidence, cycle association and error budgets"
+
+#: docs/explanation/motor-control.md:0
+msgid "`Nexus::ModulationControl`"
+msgstr "`Nexus::ModulationControl`"
+
+#: docs/explanation/motor-control.md:0
+msgid "整周期脉冲、有效采样窗口和最终量化电压"
+msgstr "Full-period pulses, valid capture windows and final quantized voltage"
+
+#: docs/explanation/motor-control.md:0
+msgid "硬件完整映射、实际模拟建立及 WCET"
+msgstr "Complete hardware mapping, actual analog settling and WCET"
+
+#: docs/explanation/motor-control.md:0
+msgid "`Nexus::DriveControl`"
+msgstr "`Nexus::DriveControl`"
+
+#: docs/explanation/motor-control.md:0
+msgid "有界参考交接、连续反馈分频、独立 inhibit 与可选功率预算计算"
+msgstr ""
+"Bounded reference exchange, continuous-feedback decimation, independent "
+"inhibit and optional power-budget calculation"
+
+#: docs/explanation/motor-control.md:0
+msgid "存储容量、执行者、完整控制组合和硬件保护"
+msgstr ""
+"Storage capacity, executors, complete control composition and hardware "
+"protection"
+
+#: docs/explanation/motor-control.md:0
+msgid "`Nexus::IOPowerStage`"
+msgstr "`Nexus::IOPowerStage`"
+
+#: docs/explanation/motor-control.md:0
+msgid "session、raw 观察、完整 tick 输出和退出合同"
+msgstr ""
+"Session, raw observations, complete tick output and withdrawal contract"
+
+#: docs/explanation/motor-control.md:0
+msgid "完整 callback context、校准桥和有限操作预算"
+msgstr ""
+"Complete callback context, calibration bridge and bounded operation budgets"
+
+#: docs/explanation/motor-control.md:0
+msgid "F4 provider"
+msgstr "F4 provider"
+
+#: docs/explanation/motor-control.md:0
+msgid "所选 TIM、ADC、可选角度观察、IRQ 与共享域的生命周期"
+msgstr ""
+"Lifecycle of selected TIMs, ADCs, optional angle observation, IRQs and "
+"shared domains"
+
+#: docs/explanation/motor-control.md:0
+msgid "经审核的板级授权、供电、模拟前端和功率能力"
+msgstr ""
+"Reviewed board authorization, supply, analog front end and power capability"
+
+#: docs/explanation/motor-control.md:37
+msgid ""
+"组件不创建堆、任务、全局时钟或电机注册表。控制数学不包含 HAL；provider 使用私有 厂商类型和经审核的硬件操作。组件 target "
+"仅在被明确链接时进入镜像，实例状态由 调用者提供，未选模式不承担其最大缓冲与运行状态。"
+msgstr ""
+"Components create no heap, tasks, global clock or motor registry. Control "
+"mathematics contains no HAL; the provider uses private vendor types and "
+"reviewed hardware operations. Component targets enter the image only when "
+"explicitly linked. Callers supply instance state; unselected modes pay no "
+"maximum-buffer or runtime-state cost."
+
+#: docs/explanation/motor-control.md:0
+msgid "执行入口"
+msgstr "Entry point"
+
+#: docs/explanation/motor-control.md:0
+msgid "合法上下文与推进"
+msgstr "Allowed context and progress"
+
+#: docs/explanation/motor-control.md:0
+msgid "Axis 命令、参数、step 与停止"
+msgstr "Axis commands, parameters, step and stopping"
+
+#: docs/explanation/motor-control.md:0
+msgid "同一个 Task 执行者；位置规划不进入 ADC IRQ"
+msgstr "One Task executor; position planning does not enter the ADC IRQ"
+
+#: docs/explanation/motor-control.md:0
+msgid "Motor step 与数学函数"
+msgstr "Motor step and mathematics"
+
+#: docs/explanation/motor-control.md:0
+msgid "单一执行者的 Task 或选定 IRQ，满足自身计算预算"
+msgstr ""
+"A single executor in Task or a selected IRQ, within its computation budget"
+
+#: docs/explanation/motor-control.md:0
+msgid "PowerStage prepare／start／service／stop"
+msgstr "PowerStage prepare/start/service/stop"
+
+#: docs/explanation/motor-control.md:0
+msgid "同一个 privileged、未屏蔽的 Task；显式推进"
+msgstr "One privileged, unmasked Task; progress is explicit"
+
+#: docs/explanation/motor-control.md:0
+msgid "PowerStage compute"
+msgstr "PowerStage compute"
+
+#: docs/explanation/motor-control.md:0
+msgid "仅选定 ADC IRQ；不等待 Task、不保存临时指针"
+msgstr ""
+"Only the selected ADC IRQ; no waiting for Tasks or retaining temporary "
+"pointers"
+
+#: docs/explanation/motor-control.md:48
+msgid "一份决定不等于一个物理结果"
+msgstr "A decision is not a physical result"
+
+#: docs/explanation/motor-control.md:50
+msgid ""
+"应用分别保留原始请求、受约束参考、软件采用、输出计划和测量。Axis 的 `adopted_at` 描述其执行者采用目标的时刻。Motor "
+"只在固定调制入口同时返回归一化 duty 和计划电压。 provider 接受完整 shadow 组，也不证明对应物理边沿已经发生。"
+msgstr ""
+"Keep the original request, constrained reference, software adoption, output "
+"plan and measurement separate. Axis `adopted_at` records when its executor "
+"adopts the target. Only fixed modulation in Motor returns both normalized "
+"duty and planned voltage. Even acceptance of a complete shadow group by the "
+"provider does not prove that the physical edge occurred."
+
+#: docs/explanation/motor-control.md:55
+msgid ""
+"`nx_motor_voltage_step` 单独产生电流环电压决策，不生成 duty，由选定调制器联合 "
+"决定开关和采样计划。`nx_motor_step` 保留固定 min/max 共模调制入口；调用者仍须 "
+"验证所选硬件窗口。两种入口共用数值与故障合同，不在同一周期先后推进同一实例。"
+msgstr ""
+"`nx_motor_voltage_step` separately produces a current-loop voltage decision "
+"without duty. A selected modulator jointly determines switching and capture "
+"plans. `nx_motor_step` retains fixed min/max common-mode modulation; callers"
+" still validate the selected hardware window. Both entries share numerical "
+"and fault contracts; do not advance the same instance through both in one "
+"cycle."
+
+#: docs/explanation/motor-control.md:59
+msgid ""
+"位置、速度、电流、机械角、电角和转矩不能混用。齿比、编码器计数倍率、方向和极对数 分别有明确来源。应用桥将 Axis 选定机械侧的角度和速度换算为 "
+"Motor 要求的转子 机械侧，再由电机计算应用极对数；电流参考的单位是 A，不按齿比折算。没有核验转矩 常数与电流约定时，安培目标不能改名为转矩反馈。"
+msgstr ""
+"Position, velocity, current, mechanical angle, electrical angle and torque "
+"are distinct. Gear ratio, encoder count multiplier, direction and pole pairs"
+" each need an explicit source. The application bridge converts the angle and"
+" velocity from the mechanical side selected for Axis to the rotor mechanical"
+" side required by Motor; motor computation then applies the pole pairs. The "
+"current reference is in A and is never scaled by the gear ratio. Without "
+"verified torque constants and current conventions, an ampere target cannot "
+"be renamed torque feedback."
+
+#: docs/explanation/motor-control.md:64
+msgid "一次有感 PMSM 电流计算"
+msgstr "One sensored PMSM current-control step"
+
+#: docs/explanation/motor-control.md:66
+msgid ""
+"按 [Motor 实现](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/components/control/motor/src/motor.c)的符号约定， "
+"以转子机械角和速度推算采样与输出两处的电角，分别用于 Park 和逆 Park。 下式中 `p` 是极对数，`t` "
+"相对角度观察的有符号差值用秒表示。Clarke 变换 保留幅值。首次积分使用标称周期，随后用相邻采样的真实间隔 `dt`。"
+msgstr ""
+"Use the sign convention in the [Motor "
+"implementation](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/components/control/motor/src/motor.c). Project the rotor’s mechanical"
+" angle and speed to electrical angles at sampling and output for the Park "
+"and inverse Park transforms, respectively. Here `p` is the pole-pair count "
+"and `t` is the signed difference in seconds from the angle observation. The "
+"Clarke transform preserves amplitude. Use the nominal period for the first "
+"integration and the actual interval `dt` between consecutive samples "
+"thereafter."
+
+#: docs/explanation/motor-control.md:79
+msgid ""
+"对 d、q 两轴分别计算误差 `e = reference - measured`， 用上周期积分 `I` 计算 `J = clamp(I + ki *"
+" e * dt)`，得到电压请求 `u = kp * e + J`。 对整个矢量按比例缩至 `Vbus * maximum_modulation / "
+"sqrt(3)` 以内。 固定调制入口再将该半径乘以 `1 - 2 * minimum_duty`。独立电压入口把 "
+"占空比留白交给后续规划器，避免重复扣除。"
+msgstr ""
+"For each of the d and q axes, compute the error `e = reference - measured`. "
+"Use the previous integral `I` to calculate `J = clamp(I + ki * e * dt)` and "
+"request `u = kp * e + J`. Scale the entire vector proportionally to limit "
+"its magnitude to `Vbus * maximum_modulation / sqrt(3)`. Fixed modulation "
+"multiplies that radius by `1 - 2 * minimum_duty`. The independent voltage "
+"path leaves duty margins to the downstream planner to avoid counting them "
+"twice."
+
+#: docs/explanation/motor-control.md:85
+msgid ""
+"最终积分为 `I_next = clamp(J + anti_windup_per_s * dt * (v - u))`。 两处 clamp 均使用 "
+"`integral_limit_v`。没有额外调制约束时，`v` 为内部限幅电压。 若联合规划改变电压，按输出角将量化电压转回 dq，作为 `v` "
+"对最新周期跟踪一次。 Motor 保留内部回算在限幅前的结果，跟踪时先加上电压差修正，再做最终限幅。 "
+"下一步成功后旧周期的跟踪机会失效。计划电压不包含实际开关压降，不能代替电压测量。"
+msgstr ""
+"The final integral is `I_next = clamp(J + anti_windup_per_s * dt * (v - "
+"u))`. Both clamps use `integral_limit_v`. Without additional modulation "
+"constraints, `v` is the internally limited voltage. If joint planning "
+"changes the voltage, transform the quantized voltage back to dq at the "
+"output angle and track it as `v` once for the latest cycle. Motor retains "
+"the internal back-calculation result before clamping. Tracking adds the "
+"correction for the voltage difference before applying the final clamp. The "
+"next successful step closes the previous cycle’s tracking opportunity. "
+"Planned voltage excludes actual switch drops and cannot substitute for a "
+"voltage measurement."
+
+#: docs/explanation/motor-control.md:91
+msgid "采样、观察与计划输出分别计时"
+msgstr "Time sampling, observation and planned output separately"
+
+#: docs/explanation/motor-control.md:93
+msgid ""
+"Motor 输入区分 `sample_time_us`、`angle_time_us`、`observed_at_us` 和 "
+"`apply_time_us`。角度可以在采样之后、观察之前取得，随后在明确误差预算内向采样 "
+"时刻回投影或向输出时刻预测。预测使用调用者提供的有效机械速度；软件读取时刻 不自动成为采样孔径。"
+msgstr ""
+"Motor input distinguishes `sample_time_us`, `angle_time_us`, "
+"`observed_at_us` and `apply_time_us`. The angle may be obtained after "
+"sampling and before observation, then projected back to sampling or forward "
+"to output within an explicit error budget. Prediction uses caller-supplied "
+"valid mechanical velocity; a software-read time does not automatically "
+"become a sampling aperture."
+
+#: docs/explanation/motor-control.md:98
+msgid ""
+"当前 F407ZG `injected-power-stage` 维护下列软件配置。文件名的 single／dual 表示轴数，不表示分流拓扑："
+msgstr ""
+"The current F407ZG `injected-power-stage` maintains the following software "
+"configurations. The names single/dual indicate axis count, not shunt "
+"topology:"
+
+#: docs/explanation/motor-control.md:0
+msgid "配置"
+msgstr "Configuration"
+
+#: docs/explanation/motor-control.md:0
+msgid "选定采集与资源"
+msgstr "Selected capture and resources"
+
+#: docs/explanation/motor-control.md:0
+msgid ""
+"[control.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/control.toml)"
+msgstr ""
+"[control.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/control.toml)"
+
+#: docs/explanation/motor-control.md:0
+msgid "TIM8、ADC1 三相加母线顺序 rank、TIM4"
+msgstr "TIM8, ADC1 sequential three-phase plus bus ranks, TIM4"
+
+#: docs/explanation/motor-control.md:0
+msgid "原始三相不是同时采样"
+msgstr "The raw phases are not simultaneous measurements"
+
+#: docs/explanation/motor-control.md:0
+msgid ""
+"[single.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/single.toml)"
+msgstr ""
+"[single.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/single.toml)"
+
+#: docs/explanation/motor-control.md:0
+msgid "单轴、ADC1 两路相电流，无必需母线／编码器"
+msgstr "One axis, two ADC1 phase currents, no mandatory bus/encoder"
+
+#: docs/explanation/motor-control.md:0
+msgid "角度和母线必须由有效的独立来源提供"
+msgstr "Angle and bus must come from valid independent sources"
+
+#: docs/explanation/motor-control.md:0
+msgid ""
+"[dual.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/dual.toml)"
+msgstr ""
+"[dual.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/dual.toml)"
+
+#: docs/explanation/motor-control.md:0
+msgid "TIM8／ADC1 与 TIM1／ADC2，各自顺序采集；共享 common／IRQ"
+msgstr "TIM8/ADC1 and TIM1/ADC2, each sequential; shared common/IRQ"
+
+#: docs/explanation/motor-control.md:0
+msgid "不是同 ADC 时分或单轴双 ADC 同时采样"
+msgstr "Neither one-ADC time sharing nor single-axis simultaneous dual ADC"
+
+#: docs/explanation/motor-control.md:0
+msgid ""
+"[pair.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/pair.toml)"
+msgstr ""
+"[pair.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/pair.toml)"
+
+#: docs/explanation/motor-control.md:0
+msgid "单轴 ADC1＋ADC2 injected simultaneous，各一 rank、相同采样配置"
+msgstr ""
+"Single axis, ADC1 + ADC2 injected simultaneous capture, one rank each with "
+"matching sample configuration"
+
+#: docs/explanation/motor-control.md:0
+msgid "独占共同域；无必需母线／编码器，不与独立 ADC2 轴混用"
+msgstr ""
+"Exclusive common domain; no mandatory bus/encoder; cannot coexist with an "
+"independent ADC2 axis"
+
+#: docs/explanation/motor-control.md:0
+msgid ""
+"[center.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/center.toml)"
+msgstr ""
+"[center.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/center.toml)"
+
+#: docs/explanation/motor-control.md:0
+msgid "TIM8 完整载波、下降段 CC4、更新 IRQ 门控"
+msgstr "TIM8 full carrier, descending CC4 and update-IRQ gating"
+
+#: docs/explanation/motor-control.md:0
+msgid "专用 center 路线；不推导双轴中心对齐或任意脉冲相移"
+msgstr ""
+"Dedicated center route; no inferred dual-axis center alignment or arbitrary "
+"pulse shifts"
+
+#: docs/explanation/motor-control.md:0
+msgid ""
+"[tdm.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/tdm.toml)"
+msgstr ""
+"[tdm.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/tdm.toml)"
+
+#: docs/explanation/motor-control.md:0
+msgid "TIM8／TIM1 两轴中心对齐、相差半载波，共用 ADC1"
+msgstr ""
+"TIM8/TIM1 center-aligned axes, nominally half a carrier apart, sharing ADC1"
+
+#: docs/explanation/motor-control.md:0
+msgid "固定双会话共同启动与显式容差；不与 simultaneous pair 组合，也不支持运行中加入"
+msgstr ""
+"Fixed joint startup of two sessions with explicit tolerance; no "
+"simultaneous-pair combination or hot join"
+
+#: docs/explanation/motor-control.md:0
+msgid ""
+"[dc.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/dc.toml)"
+msgstr ""
+"[dc.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/dc.toml)"
+
+#: docs/explanation/motor-control.md:0
+msgid "单轴 ADC1 单路母线分流、边沿对齐、每载波两次有效矢量采集"
+msgstr ""
+"Single-axis ADC1 DC-link shunt, edge alignment and two active-vector "
+"observations per carrier"
+
+#: docs/explanation/motor-control.md:0
+msgid "无脉冲相移；必须提供合法非零首计划，零电压退化不产生可观测窗口"
+msgstr ""
+"No pulse shift; requires a valid nonzero initial plan; a degenerate zero-"
+"voltage request provides no observable window"
+
+#: docs/explanation/motor-control.md:0
+msgid ""
+"[fast.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/fast.toml)"
+msgstr ""
+"[fast.toml](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/fast.toml)"
+
+#: docs/explanation/motor-control.md:0
+msgid "20 kHz 载波与声明预算"
+msgstr "20 kHz carrier and declared budgets"
+
+#: docs/explanation/motor-control.md:0
+msgid "配置与链接不证明实际 WCET 或物理运行"
+msgstr ""
+"Configuration and linking do not prove actual WCET or physical operation"
+
+#: docs/explanation/motor-control.md:112
+msgid ""
+"以 `fast.toml` 为例，50 µs 周期内在第 30 µs 计划触发，声明的 IRQ 延迟和 计算预算分别为 2 µs 和 5 "
+"µs。可用时间还要扣除完整转换和提交保护，按 [硬件执行合同](https://github.com/X-Gen-"
+"Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/soc/stm32/stm32f4/drivers/pwm_adc/README.md)核对严格截止边界。 不能将 50 µs "
+"全部分给控制计算，也不能直接套用 `control.toml` 的 1 kHz 参数。 "
+"测量时计入高优先级打断、临界区、总线争用、浮点上下文和数学库，分别核对最坏 响应、栈与长期占用。主机平均耗时和链接器栈预留均无法证明这些上界。"
+msgstr ""
+"In `fast.toml`, the scheduled trigger is at 30 µs in a 50 µs cycle. Declared"
+" IRQ latency and computation budgets are 2 µs and 5 µs respectively. "
+"Subtract the full conversion time and commit guard too, then check the "
+"strict deadline in the [hardware execution "
+"contract](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/soc/stm32/stm32f4/drivers/pwm_adc/README.md). The control calculation"
+" cannot use all 50 µs or directly reuse the 1 kHz parameters from "
+"`control.toml`. Account for higher-priority interrupts, critical sections, "
+"bus contention, floating-point context and the math library when measuring "
+"worst-case response, stack and long-term utilization separately. Host "
+"averages and linker stack reservations cannot establish these bounds."
+
+#: docs/explanation/motor-control.md:119
+msgid ""
+"`current_phase_mask` 标识真正测量的逻辑相位，未选槽填零不成为测量。只有 `bus_valid`／`encoder_valid` "
+"为真时，才能消费相应字段。`sample_at` 是计划触发 参考，`trigger_ticks` 保留细粒度载波坐标。状态中的 "
+"`scan_span_us` 是从一次计划 触发到完整结果就绪的上界，包含注入触发延迟。`control.toml` 的四个顺序 rank "
+"共用一次触发，在 21 MHz ADC 和 84 MHz APB2 下向上取整为 4 µs。 "
+"应用组合说明采样偏差与角度估计的适用范围，不靠重写时间戳伪造同步。"
+msgstr ""
+"`current_phase_mask` identifies the measured logical phases. Zero-filled "
+"unselected slots are not measurements. Use the corresponding fields only "
+"when `bus_valid` or `encoder_valid` is true. `sample_at` is a scheduled "
+"trigger reference and `trigger_ticks` retains the finer carrier coordinate. "
+"In the state, `scan_span_us` bounds the time from one scheduled trigger to "
+"the complete result, including injection trigger latency. The four "
+"sequential ranks in `control.toml` share one trigger. With a 21 MHz ADC and "
+"an 84 MHz APB2 clock, the bound rounds up to 4 µs. The application must "
+"qualify sampling skew and angle estimation. Rewriting timestamps cannot "
+"establish synchronization."
+
+#: docs/explanation/motor-control.md:126
+msgid ""
+"DC-link profile 的相电流 count／mask 为零，`dc` 提供同一已采用计划的两个原始 "
+"母线电流码、开关矢量和计划采集坐标。回调样本的 `scan_span_us` 在单次上界上 "
+"加两次触发的时间差。计划坐标仍不是实测模拟孔径，应用按有界组时序换算。 独立母线电压来源与母线分流电流是不同测量。"
+msgstr ""
+"A DC-link profile has a phase-current count and mask of zero. `dc` supplies "
+"two raw DC-link current codes, switching vectors and scheduled capture "
+"coordinates from the same adopted plan. The callback sample’s `scan_span_us`"
+" adds the interval between triggers to the single-trigger bound. Scheduled "
+"coordinates do not measure the analog aperture. The application converts "
+"using bounded group timing. An independent bus voltage source and DC-link "
+"shunt current represent different measurements."
+
+#: docs/explanation/motor-control.md:131
+msgid ""
+"有效窗口同时受 duty、deadtime、模拟稳定时间、转换、IRQ 延迟、compute 和提交 预算约束。调制器的数学余量不能代替 "
+"provider 的窗口检查，更不能证明真实模拟 稳定时间。所选 provider 必须明确其完整映射能力，不能从数学规划推导中心对齐、 多 ADC "
+"同时采样、单分流或无感换相的硬件支持。"
+msgstr ""
+"Duty, deadtime, analog settling, conversion, IRQ latency, compute and "
+"submission budgets jointly constrain the valid window. Mathematical "
+"modulation margin cannot replace provider window checks or prove actual "
+"analog settling. The selected provider must declare its complete mapping "
+"capability; mathematical planning cannot establish hardware support for "
+"center alignment, simultaneous multi-ADC sampling, single shunt or "
+"sensorless commutation."
+
+#: docs/explanation/motor-control.md:136
+msgid "电流观测和调制共同规划"
+msgstr "Current observation and modulation are planned together"
+
+#: docs/explanation/motor-control.md:138
+msgid ""
+"Current 接收明确身份与 revision 的标定，把逻辑相位原始码换算为 A。独立测量的 "
+"三相可以检查相电流和。从两相重构第三相只在实数运算下保证零和。比如测得 1 A 与 `2^-25` A 时，binary32 重构值舍入为 −1 "
+"A，三相仍有 `2^-25` A 残差。 Motor 的数值容差须覆盖舍入误差，重构后的三相和无法独立诊断传感器。 "
+"单分流还必须关联同一已采用计划中的两个有效开关矢量。饱和、无效 窗口、过大孔径偏差或标定身份不匹配都不能产生有效电流。"
+msgstr ""
+"Current converts raw logical phase codes to A using calibration with an "
+"explicit identity and revision. Three independent phase measurements allow a"
+" current-sum check. Reconstructing the third phase from two measurements "
+"guarantees a zero sum only in real arithmetic. For example, with measured "
+"currents of 1 A and `2^-25` A, the binary32 reconstruction rounds to −1 A, "
+"leaving a residual of `2^-25` A. The Motor tolerance must cover rounding "
+"error. The reconstructed sum cannot diagnose sensors independently. Single-"
+"shunt reconstruction also requires two active switching vectors from the "
+"same adopted plan. Saturation, invalid windows, excessive aperture skew or a"
+" calibration identity mismatch cannot yield valid current."
+
+#: docs/explanation/motor-control.md:145
+msgid ""
+"时序明确分为 `NX_CURRENT_APERTURES_EXPLICIT` 和 `NX_CURRENT_APERTURES_BOUNDED`。 "
+"前者使用真实孔径，后者保留合格的组参考与正偏差上界，不读取或填造逐相孔径。 仅知道计划触发和 scan span "
+"时使用后者，不能将软件时间代理升级为实测同时采样。"
+msgstr ""
+"Timing explicitly distinguishes `NX_CURRENT_APERTURES_EXPLICIT` from "
+"`NX_CURRENT_APERTURES_BOUNDED`. The former uses actual apertures; the latter"
+" retains a qualified group reference and a positive skew bound without "
+"reading or fabricating per-phase apertures. Use bounded timing when only the"
+" scheduled trigger and scan span are known; a software time proxy does not "
+"establish measured simultaneous capture."
+
+#: docs/explanation/motor-control.md:149
+msgid ""
+"Modulation 用整载波 tick 坐标共同确定脉宽、起点、采样窗口和最终理想平均电压。 模拟恢复、采样保持、ADC 占用和 CPU "
+"提交分别预算；没有有效窗口就拒绝，输出 保持不变。可选固定相移只是一种规划候选，实际 provider 必须完整映射脉冲起点 与采样安排，不得只取 "
+"duty 或重新静默裁剪。"
+msgstr ""
+"Modulation jointly determines pulse widths, starts, capture windows and "
+"final ideal average voltage in full-carrier tick coordinates. Analog "
+"recovery, sample-and-hold, ADC occupation and CPU submission have separate "
+"budgets. A missing valid window rejects without changing output. An optional"
+" fixed phase shift is only a planning candidate; the actual provider must "
+"map pulse starts and capture arrangements completely, never taking duty "
+"alone or silently clamping again."
+
+#: docs/explanation/motor-control.md:154
+msgid ""
+"选定 provider 给出可用采集槽，规划器还要求触发、完整结果及 rearm 都留在该槽。 "
+"例如中心参考只开放下降段，不能选中数学上可观测但硬件未开放的上升段。"
+msgstr ""
+"The selected provider supplies the available capture slot. The planner also "
+"requires the trigger, complete result and rearm to remain inside it. For "
+"example, the center reference opens only the descending half; it cannot "
+"select a mathematically observable but unopened ascending half."
+
+#: docs/explanation/motor-control.md:157
+msgid ""
+"纯 C 规划的中心对齐、双／单分流能力不自动授予对应 F4 硬件模式。具体器件、 路线、capture profile、提交方式及验证范围仍由所选 "
+"provider 决定。"
+msgstr ""
+"Pure-C center-alignment and two/single-shunt planning do not qualify the "
+"corresponding F4 hardware modes. The selected provider still determines "
+"exact parts, routes, capture profiles, submission and verification scope."
+
+#: docs/explanation/motor-control.md:160
+msgid ""
+"选定 F4 DC-link mapper 只接受边沿对齐、无相移的完整脉冲。首计划必须显式包含 两个独立有效矢量；中性等 duty "
+"不能建立采样。初始与后续 DC descriptor 均位于 声明的完整会话 context 内，不能指向 callback 栈；provider "
+"验证后复制，不保留 临时计划指针。规划器对没有可观测窗口的零电压等退化请求返回 "
+"`NX_ERROR_UNSUPPORTED`，不发布部分计划。provider 对非法首计划（包括中性等 duty）返回 "
+"`NX_ERROR_INVALID`，拒绝借用且不启动会话；两者不是同一种失败。 不能靠虚构电流或隐含激励维持运行。固定相移仍只是规划候选，没有对应 "
+"mapper 就不开放。"
+msgstr ""
+"The selected F4 DC-link mapper accepts only complete edge-aligned pulses "
+"without shifts. The initial plan must explicitly contain two independent "
+"active vectors; neutral equal duties cannot establish capture. Initial and "
+"subsequent DC descriptors reside in the complete declared session context, "
+"never callback stack storage. The provider validates and copies them without"
+" retaining temporary plan pointers. For a degenerate request such as zero "
+"voltage without an observable window, the planner returns "
+"`NX_ERROR_UNSUPPORTED` without publishing a partial plan. The provider "
+"returns `NX_ERROR_INVALID` for an invalid initial plan, including neutral "
+"equal duties, without borrowing or starting the session. These are different"
+" failures. Fabricated current or implicit excitation cannot keep it running."
+" Fixed shifts remain planning candidates and are not exposed without a "
+"corresponding mapper."
+
+#: docs/explanation/motor-control.md:169
+msgid "三种期限保持独立"
+msgstr "Keep three kinds of deadline independent"
+
+#: docs/explanation/motor-control.md:171
+msgid "外部命令有效期决定旧运动参考还能否使用，重复帧和心跳不自动续期。"
+msgstr ""
+"External command validity determines whether an old motion reference remains"
+" usable. Repeated frames and heartbeats do not automatically renew it."
+
+#: docs/explanation/motor-control.md:172
+msgid ""
+"PowerStage 用单独的 `startup_deadline` 约束启动；非阻塞长期 session 的 `base.deadline` 为 "
+"`NX_DEADLINE_NEVER`，运行直到显式停止或故障。"
+msgstr ""
+"PowerStage bounds startup with a separate `startup_deadline`. The "
+"nonblocking long-lived session uses `NX_DEADLINE_NEVER` for `base.deadline` "
+"and runs until explicit stop or fault."
+
+#: docs/explanation/motor-control.md:174
+msgid "service、清理尝试和维护使用各自有界执行；超时不能撤销借用或证明已经断能。"
+msgstr ""
+"Service, cleanup attempts and maintenance each have bounded execution. "
+"Timeout cannot revoke a borrow or prove deenergization."
+
+#: docs/explanation/motor-control.md:176
+msgid ""
+"Task 通过显式 service 推进启动及最终排空；选定 ADC IRQ 只执行有界 callback。 任务不得逐字段改动被 IRQ "
+"借用的算法状态。跨上下文目标与参数通过已有有界对象 交接，普通结构体复制不构成同步协议。软件只能在 callback 返回后检测其超预算， 不能用 "
+"deadline 抢占一个不返回的计算。"
+msgstr ""
+"The Task explicitly services startup and final drainage; the selected ADC "
+"IRQ executes only a bounded callback. Tasks must not change algorithm state "
+"borrowed by the IRQ field by field. Cross-context targets and parameters "
+"pass through an existing bounded object handoff; an ordinary structure copy "
+"is not a synchronization protocol. Software can detect a callback budget "
+"overrun only after it returns. A deadline cannot preempt computation that "
+"never returns."
+
+#: docs/explanation/motor-control.md:181
+msgid "参考、连续反馈和遥测各有通道"
+msgstr "References, continuous feedback and telemetry have separate channels"
+
+#: docs/explanation/motor-control.md:183
+msgid ""
+"Drive 使用调用者提供的固定容量 SPSC：一个 Task 发布完整有限参考，一个快环 执行者每步最多采用一条。队列满时拒绝，原始 receipt "
+"不随排队刷新。独立 inhibit 不等待参考队列空间；真正的硬件抑制和退出仍由 provider 完成。"
+msgstr ""
+"Drive uses caller-provided fixed-capacity SPSC storage: one Task publishes "
+"complete finite references, and one fast executor adopts at most one per "
+"step. A full queue rejects; queuing never refreshes the original receipt. "
+"Independent inhibit does not wait for reference space. The provider still "
+"performs actual hardware inhibition and withdrawal."
+
+#: docs/explanation/motor-control.md:187
+msgid ""
+"Drive 的参数 revision 标识停机初始化的 Motor profile，与 Axis 参数 revision "
+"分别管理。生产者只能交付完整记录，不能访问 IRQ 正在借用的 Motor 或 Drive。 参考接纳、快环采用、输出 staged "
+"和物理结果分别观察。"
+msgstr ""
+"The Drive parameter revision identifies a Motor profile initialized while "
+"stopped and is independent of the Axis parameter revision. Producers deliver"
+" complete records and cannot access Motor or Drive while the IRQ borrows "
+"them. Reference admission, fast-loop adoption, staged output and physical "
+"results are separate observations."
+
+#: docs/explanation/motor-control.md:191
+msgid ""
+"反馈分频保留实际区间和快环覆盖，丢周期、区间断裂或队列溢出锁存故障，不能靠 读取旧记录或重编 sequence 修复。`accepted_iq_a` "
+"是某个 generation 采用的参考， 不是实测电流；下游 tracking 必须匹配原 Axis 决策，不能回算到更新的决策。 "
+"可丢遥测使用独立对象，不参与连续控制反馈的资格判断。"
+msgstr ""
+"Feedback decimation retains actual intervals and fast coverage. Missing "
+"cycles, interval gaps or queue overflow latch faults; reading old records or"
+" renumbering sequences cannot repair them. `accepted_iq_a` is the reference "
+"adopted for a generation, not measured current. Downstream tracking must "
+"match the original Axis decision, never a newer one. Droppable telemetry "
+"uses a separate object and does not establish continuous-feedback "
+"qualification."
+
+#: docs/explanation/motor-control.md:196
+msgid ""
+"共母线预算计算分别限制消费与回生功率，不假定两轴相抵消。它只计算缩放；产品 提供带有效期的预算、实施限幅并反馈下游采用。供电吸收能力、制动硬件和机械 "
+"停车仍需实际证明，软件预算不充当快速过压／过流保护。"
+msgstr ""
+"Common-bus budgeting limits consumption and regeneration separately, without"
+" assuming cancellation between axes. It only computes scales. The product "
+"supplies budgets with explicit expiry times, applies limits and tracks "
+"downstream acceptance. Supply absorption, braking hardware and mechanical "
+"stopping still need actual evidence. Software budgets do not provide fast "
+"overvoltage or overcurrent protection."
+
+#: docs/explanation/motor-control.md:200
+msgid "标定资格与参数采用"
+msgstr "Calibration qualification and parameter adoption"
+
+#: docs/explanation/motor-control.md:202
+msgid ""
+"偏置、AFE 增益／方向、相序、编码器方向和电角偏移分别建立来源。稳定偏置、零 PWM 或输出关闭不能单独证明零电流。Current 的标定身份和 "
+"revision 只检查匹配， 不认证硬件，也不自行写存储或授予激励。外部组合默认未投入运行，必须先核对 实际传感链、电机与参数身份。"
+msgstr ""
+"Offsets, AFE gain/direction, phase order, encoder direction and electrical "
+"offset have separate sources. Stable offsets, zero PWM or inhibited output "
+"alone cannot prove zero current. Current checks calibration identity and "
+"revision only for a match; it neither authenticates hardware nor writes "
+"storage or authorizes excitation. External compositions default to "
+"uncommissioned and first verify the actual sensor chain, motor and parameter"
+" identity."
+
+#: docs/explanation/motor-control.md:207
+msgid ""
+"运动参考运行中交接；Motor profile 和标定在退出并会合后重新初始化。Axis 按其 公共合同独立采用参数 "
+"revision，不能将其版本号当作 Drive 的停机 profile 版本。 持久化由普通维护路径处理；F407 控制期间不因此获得未审核的内部 "
+"Flash 写擦资格。"
+msgstr ""
+"Motion references transfer during operation; Motor profiles and calibration "
+"are reinitialized after withdrawal and join. Axis independently adopts "
+"parameter revisions under its public contract; its version is not the "
+"stopped Drive profile version. Persistence belongs to ordinary maintenance. "
+"This does not authorize unreviewed internal Flash programming or erasure "
+"during F407 control."
+
+#: docs/explanation/motor-control.md:211
+msgid "每轴状态与共享硬件域"
+msgstr "Per-axis state and the shared hardware domain"
+
+#: docs/explanation/motor-control.md:213
+msgid ""
+"每轴分别拥有算法、会话、参数和故障。配置中的显式 `domain` 把共同 ADC 设置、 门钟和 IRQ 交给一个静态 owner。Factory "
+"只返回既有 face，不创建第二个 owner。 当前独立 ADC 共享域检查共同配置和串行计算预算；它没有合成动态调度器。"
+msgstr ""
+"Each axis owns its algorithm, session, parameters and faults. The explicit "
+"configuration `domain` assigns common ADC settings, gates and IRQ to one "
+"static owner. Factory lookup returns existing faces without creating another"
+" owner. The current independent-ADC domain checks common configuration and "
+"serial compute budgets; it synthesizes no dynamic scheduler."
+
+#: docs/explanation/motor-control.md:217
+msgid ""
+"同 ADC 时分参考由共同域明确持有当前 capture owner。两会话先完成接纳与准备， "
+"再按完整载波的固定半周期偏移启动；每个时隙覆盖转换、IRQ、计算和重新装载。 公共 ADC IRQ 只分发给已发布 "
+"owner，不能按当前寄存器猜测归属。单轴退出不 撤回另一轴已获得的时隙。来源不再可信时关闭共同域准入。启动容差与物理周期 仍需实板验证。"
+msgstr ""
+"For time division on one ADC, the shared domain explicitly holds the current"
+" capture owner. Admit and prepare both sessions before starting them half a "
+"carrier cycle apart. Each slot covers conversion, IRQ handling, calculation "
+"and rearming. The shared ADC IRQ dispatches only to the published owner. "
+"Never infer ownership from current register values. Withdrawing one axis "
+"leaves the other axis’s assigned slot intact. Close shared-domain admission "
+"if the source becomes unreliable. Startup tolerance and the physical cycle "
+"still require on-board verification."
+
+#: docs/explanation/motor-control.md:223
+msgid ""
+"共享域及其成员的生命周期操作使用同一个普通上下文执行者，或由应用显式共同 串行化；不能从每个 face 各自串行推导跨 Task "
+"并发启停。快环保持其单一执行者， 平台不为此添加隐藏 OS 锁。"
+msgstr ""
+"The shared domain and all its members use one ordinary-context executor for "
+"lifecycle operations, or explicit common serialization supplied by the "
+"application. Serializing each face separately does not authorize concurrent "
+"lifecycle calls from different Tasks. The fast loop retains its sole "
+"executor; the platform adds no hidden OS lock."
+
+#: docs/explanation/motor-control.md:227
+msgid ""
+"停止一轴先抑制其输出、撤回采集与回调，再移除其发布资格。其他成员仍运行时， 不能复位共同 ADC 或 detach 整个 "
+"IRQ。最后一轴退出后才归还共同效果；恢复失败 保留逐项 receipt。共同模式不再可信时，所有受影响成员关闭准入并抑制输出。"
+msgstr ""
+"Stopping one axis first inhibits its output, withdraws capture and "
+"callbacks, then removes its publication. While peers run, it cannot reset "
+"common ADC state or detach the whole IRQ. Common effects return only after "
+"the last axis exits; failed restoration retains individual receipts. If "
+"common mode is no longer trustworthy, every affected member closes admission"
+" and inhibits output."
+
+#: docs/explanation/motor-control.md:231
+msgid "故障与退出沿着原 owner 完成"
+msgstr "Faults and withdrawal follow the original owner"
+
+#: docs/explanation/motor-control.md:233
+msgid ""
+"计算错误、角度过期、非法采样或完整输出失败关闭相应准入。Motor 算法故障不能 替代硬件抑制；应用仍按 PowerStage 合同 "
+"stop／service。输出关闭后，session 和 全部 context 仍保留到 acquire 观察 `SETTLED`。退出失败保持 "
+"`QUARANTINED`， 不能清零状态后复用，也不能用恢复同一个 epoch 数值伪装新会话。"
+msgstr ""
+"Computation errors, stale angles, invalid samples or failed complete outputs"
+" close the corresponding admission. A Motor algorithm fault cannot replace "
+"hardware inhibition; the application must still stop/service under the "
+"PowerStage contract. After output inhibition, the session and all context "
+"remain borrowed until an acquire observation of `SETTLED`. Failed withdrawal"
+" retains `QUARANTINED`: storage cannot be zeroed and reused, and restoring "
+"the same epoch value cannot masquerade as a new session."
+
+#: docs/explanation/motor-control.md:238
+msgid ""
+"受控减速依赖仍有效的反馈、供电和能量处理。硬件 stop 是输出与源撤回，不是机械 "
+"减速或功率隔离。升降承重、抱闸、机械回零和整机重新启动条件属于外部应用；电角 偏置、编码器参考和机械零位分别建立有效性。"
+msgstr ""
+"Controlled deceleration requires feedback, supply and energy handling that "
+"remain valid. Hardware stop withdraws outputs and sources; it does not "
+"promise mechanical deceleration or power isolation. Load support, brakes, "
+"mechanical homing and whole-machine restart conditions belong to the "
+"external application. Electrical offset, encoder reference and mechanical "
+"zero establish their validity separately."
+
+#: docs/explanation/motor-control.md:0
+msgid "现象"
+msgstr "Symptom"
+
+#: docs/explanation/motor-control.md:0
+msgid "优先核对"
+msgstr "Check first"
+
+#: docs/explanation/motor-control.md:0
+msgid "处理边界"
+msgstr "Required response"
+
+#: docs/explanation/motor-control.md:0
+msgid "首计划被拒绝"
+msgstr "Initial plan rejected"
+
+#: docs/explanation/motor-control.md:0
+msgid "拓扑、完整 context、采样槽、脉冲起点及有效矢量"
+msgstr ""
+"Topology, complete context, capture slot, pulse starts and active vectors"
+
+#: docs/explanation/motor-control.md:0
+msgid "核实请求是否被接纳。未借用时修正输入，已借用时沿原会话退出"
+msgstr ""
+"Check request admission. Correct the inputs if nothing was borrowed. "
+"Otherwise withdraw through the original session"
+
+#: docs/explanation/motor-control.md:0
+msgid "计算无窗口或提交失败"
+msgstr "No window during computation, or commit failure"
+
+#: docs/explanation/motor-control.md:0
+msgid "当前采样所属计划、下一整组脉冲、预算与周期序号"
+msgstr ""
+"Plan associated with the current sample, next complete pulse group, budget "
+"and cycle sequence"
+
+#: docs/explanation/motor-control.md:0
+msgid "禁止重跑已推进的积分，锁存故障并撤回硬件"
+msgstr ""
+"Never repeat an integration step that has already advanced. Latch the fault "
+"and withdraw the hardware sources"
+
+#: docs/explanation/motor-control.md:0
+msgid "外环失联或命令超期"
+msgstr "Outer-loop communication lost or command expired"
+
+#: docs/explanation/motor-control.md:0
+msgid "原始接收时刻、有效期、连续反馈、供能"
+msgstr ""
+"Original receipt time, expiry, continuous feedback and available power"
+
+#: docs/explanation/motor-control.md:0
+msgid "只有反馈等条件仍满足时才执行受控停止，不用心跳续期"
+msgstr ""
+"Use a controlled stop only while feedback and other prerequisites remain "
+"valid. Heartbeats do not renew commands"
+
+#: docs/explanation/motor-control.md:0
+msgid "停止后仍忙"
+msgstr "Still busy after stop"
+
+#: docs/explanation/motor-control.md:0
+msgid "session 状态、IRQ 发布与共同域剩余成员"
+msgstr "Session state, IRQ publication and remaining shared-domain members"
+
+#: docs/explanation/motor-control.md:0
+msgid "关闭新命令，继续显式 service，保留存储直至结清并会合所有使用者"
+msgstr ""
+"Block new commands. Continue explicit service and retain storage until "
+"settlement and all user joins"
+
+#: docs/explanation/motor-control.md:249
+msgid "怎样判读软件证据"
+msgstr "Interpreting software evidence"
+
+#: docs/explanation/motor-control.md:251
+msgid ""
+"[FOC 消费者](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/cmake/package/verification/foc_control/README.md)在 Native 组合 计算，在 "
+"STM32F407VET6 链接相同调用。[F407ZG 装配入口](https://github.com/X-Gen-"
+"Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/main.c) "
+"检查硬件接口和绑定。两者均不启动真实电驱会话。"
+msgstr ""
+"The [FOC consumer](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
+"DOCUMENTATION-SOURCE/cmake/package/verification/foc_control/README.md) "
+"combines the calculations on Native and links the same calls on "
+"STM32F407VET6. The [F407ZG assembly entry point](https://github.com/X-Gen-"
+"Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/assemblies/f407_power_stage/main.c) checks hardware"
+" interfaces and bindings. Neither starts a physical drive session."
+
+#: docs/explanation/motor-control.md:255
+msgid ""
+"外部示例仓库 `X-Gen-Lab/nexus-examples` 在 `1fbbdc0a` 锁定平台 `7272b642`， 当时的 "
+"`recipes/control/motor_drive` 使用本地 `mc_*`。迁移后须按新锁定版本 复验单轴和 "
+"`dual_motor_drive` 双轴组合，以及 `differential_drive`、`servo_axis` 和 `lift_axis` "
+"的产品策略。双轮直流模型和双 PMSM 模型的误差、负载与适用范围 分别记录。"
+msgstr ""
+"At commit `1fbbdc0a`, the external `X-Gen-Lab/nexus-examples` repository "
+"pinned platform commit `7272b642` and `recipes/control/motor_drive` used "
+"local `mc_*` code. After migration, verify the single-axis and "
+"`dual_motor_drive` dual-axis compositions and the product policies in "
+"`differential_drive`, `servo_axis` and `lift_axis` against the newly pinned "
+"version. Record errors, loads and applicability separately for the two-wheel"
+" DC model and the dual PMSM model."
+
+#: docs/explanation/motor-control.md:261
+msgid ""
+"物理 HIL 为 `not_executed`。无感控制、单分流相移硬件映射、TDM 运行中加入及 "
+"未列出的拓扑组合均未开放。软件结果不授予功率板激励、硬实时或发行资格。"
+msgstr ""
+"Physical HIL is `not_executed`. Sensorless control, hardware mapping for "
+"shifted single-shunt pulses, joining a running TDM session and unlisted "
+"topology combinations remain unsupported. Software results do not authorize "
+"power-board excitation, hard real-time claims or release."

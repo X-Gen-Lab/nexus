@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -11,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class CorePortTests(unittest.TestCase):
-    def build_clients(self, clients):
+    def build_clients(self, clients, *, standalone_control=False):
         with tempfile.TemporaryDirectory(prefix="nexus core ports ") as directory:
             source = Path(directory)
             build = source / "build"
@@ -24,6 +25,13 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+enable_testing()
+''']
+            if standalone_control:
+                rules.append(f'add_subdirectory("{ROOT.as_posix()}/components/control" '
+                             'control EXCLUDE_FROM_ALL)')
+            else:
+                rules.append(f'''
 set(NEXUS_SOURCE_DIR "{ROOT.as_posix()}")
 set(NEXUS_CPU_ARCH native)
 set(NEXUS_ENUM_ABI native-int)
@@ -39,8 +47,7 @@ add_subdirectory("{ROOT.as_posix()}/arch" arch EXCLUDE_FROM_ALL)
 add_subdirectory("{ROOT.as_posix()}/io" io EXCLUDE_FROM_ALL)
 add_subdirectory("{ROOT.as_posix()}/components/algorithms" algorithms EXCLUDE_FROM_ALL)
 add_subdirectory("{ROOT.as_posix()}/components/protocols/xmodem" xmodem EXCLUDE_FROM_ALL)
-enable_testing()
-''']
+''')
             checks = {}
             for port, (header, body, units) in clients.items():
                 for suffix in ("c", "cpp"):
@@ -72,7 +79,10 @@ enable_testing()
                     self.assertIn((source / name).with_suffix("." + name.rsplit("_", 1)[1]),
                                   paths)
                     owned = {p.relative_to(ROOT) for p in paths if p.is_relative_to(ROOT)}
-                    if port.startswith("Algorithms") or port == "XModem":
+                    if standalone_control:
+                        self.assertEqual(owned, {Path("components") / (s + ".c")
+                                                 for s in units})
+                    elif port.startswith("Algorithms") or port == "XModem":
                         scalar = Path("components/algorithms/src")
                         expected = {scalar / f"{unit}.c" for unit in units}
                         if port == "Algorithms":
@@ -89,6 +99,79 @@ enable_testing()
                     else:
                         self.assertEqual(owned, {Path("core/src") / f"{unit}.c"
                                                  for unit in units})
+
+    def test_control_reuses_motion_only_from_the_same_source_tree(self):
+        with tempfile.TemporaryDirectory(prefix="control sources ") as tmp:
+            parent = Path(tmp)
+            other = parent / "other/components/algorithms"
+            algorithms = ROOT / "components/algorithms"
+            shutil.copytree(algorithms, other)
+            for name, path in (("same", algorithms), ("mixed", other)):
+                with self.subTest(source=name):
+                    (parent / "CMakeLists.txt").write_text(
+                        "cmake_minimum_required(VERSION 3.31)\nproject(pair LANGUAGES C)\n"
+                        f'add_subdirectory("{path.as_posix()}" algorithms EXCLUDE_FROM_ALL)\n'
+                        f'add_subdirectory("{ROOT.as_posix()}/components/control" control '
+                        'EXCLUDE_FROM_ALL)\n')
+                    result = subprocess.run(
+                        ["cmake", "-S", ".", "-B", name, "-G", "Ninja"], cwd=parent,
+                        text=True, capture_output=True, timeout=120)
+                    if name == "same":
+                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    else:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("same Nexus source", result.stderr)
+
+    def test_control_rejects_installed_sources_missing_the_manifest(self):
+        with tempfile.TemporaryDirectory(prefix="control SDK ") as tmp:
+            prefix = Path(tmp)
+            loader = prefix / "lib/cmake/Nexus/NexusConfig.cmake"
+            loader.parent.mkdir(parents=True)
+            loader.touch()
+            components = prefix / "share/nexus/src/components"
+            for name in ("algorithms", "control"):
+                shutil.copytree(ROOT / "components" / name, components / name)
+            (prefix / "CMakeLists.txt").write_text(
+                "cmake_minimum_required(VERSION 3.31)\nproject(leaf LANGUAGES C)\n"
+                "add_subdirectory(share/nexus/src/components/control EXCLUDE_FROM_ALL)\n")
+            result = subprocess.run(
+                ["cmake", "-S", ".", "-B", "build", "-G", "Ninja"], cwd=prefix,
+                text=True, capture_output=True, timeout=120)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Missing expected Nexus source SDK manifest", result.stderr)
+
+    def test_standalone_control_clients_need_only_the_selected_kernels(self):
+        motor = "control/motor/src/motor"
+        common = "control/modulation/src/modulation"
+        phase = "control/modulation/src/phase_shunt"
+        bus = "control/modulation/src/single_shunt"
+        voltage = "nx_motor_ab_t v = {0, 0}; nx_modulation_output_t out; "
+        self.build_clients({
+            "CurrentControl": ("control/current",
+                               "return nx_current_calibration_check(NULL) != NX_ERROR_INVALID;",
+                               {"control/current/src/current"}),
+            "MotorControl": ("control/motor",
+                             "const float abc[3] = {1, -0.5f, -0.5f}; nx_motor_ab_t ab; "
+                             "return nx_motor_clarke(abc, &ab) != NX_SUCCESS || "
+                             "ab.alpha != 1 || ab.beta != 0;", {motor}),
+            "AxisControl": ("control/axis",
+                            "return nx_axis_initialize(NULL, NULL, NULL) != NX_ERROR_INVALID;",
+                            {"control/axis/src/axis", "algorithms/src/motion"}),
+            "DriveControl": ("control/drive",
+                             "nx_drive_references_t q; nx_drive_reference_t slots[2]; "
+                             "return nx_drive_references_initialize(&q, slots, 2, 1, 1) "
+                             "!= NX_SUCCESS;", {motor, "control/drive/src/drive"}),
+            "ModulationControl": ("control/modulation",
+                                  voltage + "return nx_modulation_plan(NULL, v, 24, &out) "
+                                  "!= NX_ERROR_INVALID;",
+                                  {common, phase, bus, "control/modulation/src/dispatch"}),
+            "ModulationPhase": ("control/modulation",
+                                voltage + "return nx_modulation_phase_plan(NULL, v, 24, &out) "
+                                "!= NX_ERROR_INVALID;", {common, phase}),
+            "ModulationBus": ("control/modulation",
+                              voltage + "return nx_modulation_bus_plan(NULL, v, 24, &out) "
+                              "!= NX_ERROR_INVALID;", {common, bus}),
+        }, standalone_control=True)
 
     def test_scalar_and_gpio_do_not_pull_in_core_engines_or_arch(self):
         self.build_clients({

@@ -492,6 +492,21 @@ HOST_GRAPH = "tools/testing/execution/test_host_dependencies.py"
 
 
 class ChangedDomainTests(unittest.TestCase):
+    def test_control_changes_execute_independent_clients_and_keep_header_checks(self):
+        clients = "tools/testing/build/test_core_ports.py"
+        for leaf in ("current", "motor", "modulation", "axis", "drive"):
+            for path in (f"{leaf}/src/{leaf}.c", f"{leaf}/include/nexus/control/{leaf}.h",
+                         f"{leaf}/CMakeLists.txt"):
+                name = "components/control/" + path
+                with self.subTest(file=name):
+                    self.assertIn("testing", run_tool_tests.changed_suites([name]))
+                    plan = run_tool_tests.commit_tool_plan([name])
+                    self.assertIn(clients, plan.get("testing", ()))
+                    if path.endswith(".h"):
+                        self.assertIn("tools/testing/build/test_build_impact.py", plan["testing"])
+                        self.assertIn("tools/configure/tests/resources/peripherals/"
+                                      "test_resource_graph.py", plan["configure"])
+
     def test_integration_registry_and_shared_fixture_retain_complete_consumers(self):
         for path in ("tests/integration/__init__.py",
                      "tests/integration/resources/test_evidence_support.py"):

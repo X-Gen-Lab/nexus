@@ -30,14 +30,76 @@ FIG-34 是当前软件组合图。实线表示调用／执行，虚线表示借�
    复写 SDK 初始化或重新取得同一 controller owner。
 2. CMake 选择实际组件 target。依赖库只在明确选择时准备／编译；普通器件 C 库可以
    直接链接。厂商结构和 Handle 不进入业务接口。
-3. 为每个实例提供独立状态、缓冲、有限 deadline、同一 domain/epoch 的时间与
-   一个执行者。跨任务消息使用应用已有的有界 queue/guard，不把普通字段当原子快照。
+3. 为每个实例提供独立状态、缓冲、同一 domain/epoch 的时间与一个执行者。
+   启动、命令和清理分别使用有限预算。PowerStage 长期会话的 `base.deadline`
+   为 `NX_DEADLINE_NEVER`。跨任务交接使用已有的有界队列或 guard，
+   不把普通字段当原子快照。
 4. 先按下面的路径完成启停，再接入遥测、GUI、网络和持久化；慢消费者不得延长硬件
    借用或在 IRQ 中调用慢路径。
 
 ## 2. 选择控制计算与硬件执行路径
 
-应用或独立控制库负责标定、命令准入、限幅和反馈。用公开端口读取编码器和 ADC，计算后向唯一的 PWM 控制器提交。计划、硬件采用与机械到位需要各自的证据。
+### 在主机上试算一次 Clarke 变换
+
+准备固定提交的源码检出、C11 编译器、CMake 3.31 或更新版本和 Ninja。独立计算
+无需 Python、子模块、装配文件或板卡。在空目录分别保存 `CMakeLists.txt` 和 `main.c`。
+
+```cmake
+cmake_minimum_required(VERSION 3.31)
+project(clarke LANGUAGES C)
+add_subdirectory("${NEXUS_SOURCE}/components/control" control EXCLUDE_FROM_ALL)
+add_executable(clarke main.c)
+target_link_libraries(clarke PRIVATE Nexus::MotorControl)
+```
+
+```c
+#include "nexus/control/motor.h"
+
+int main(void) {
+    const float phase_a[3] = {1.0F, -0.5F, -0.5F};
+    nx_motor_ab_t ab;
+    return nx_motor_clarke(phase_a, &ab) != NX_SUCCESS ||
+           !(ab.alpha > 0.99999F && ab.alpha < 1.00001F &&
+             ab.beta > -0.00001F && ab.beta < 0.00001F);
+}
+```
+
+从应用目录运行以下命令，将 `NEXUS_SOURCE` 换成源码根目录的绝对路径。
+
+```sh
+cmake -S . -B build/clarke -G Ninja -DNEXUS_SOURCE=/absolute/path/to/nexus
+cmake --build build/clarke --parallel 2
+./build/clarke/clarke
+```
+
+退出码 0 表示变换结果在预期的 (1, 0) A 附近。将第一相改为 `0.0F` 后重建，
+程序应返回非零值。恢复输入后复验。使用[已校验的 Source SDK](use-source-sdk.md)
+时，选含控制组件的包，改用 `<prefix>/share/nexus/src`，在新构建目录传入
+`-DNEXUS_EXPECTED_SOURCE_REVISION=<commit>`，保留 Python 3.11 或更新版本供校验。
+版本或文件校验失败时更换完整包。试算结束后可删除 `build/clarke`。
+
+需要显式接入 `components/algorithms` 时先引入它，Control 也可自动引入该目录。
+仅链接所需的[组件目标](../../components/control/README.md)。调用 Axis 函数的
+Drive 应用显式链接 `Nexus::AxisControl`。固定相分流选 `Nexus::ModulationPhase`，
+单母线分流选 `Nexus::ModulationBus`，需要两条路径的分派才选
+`Nexus::ModulationControl`。未使用的规划器无需为固定拓扑编译。
+
+### 从单轴计算接到双轴应用
+
+1. 先读 [FOC 消费者](../../cmake/package/verification/foc_control/main.c)。
+   在 Native 用合成输入走一轮 Axis、Drive、Current、Motor、Modulation 和最终
+   电压回算。调整 Axis 的 `current_limit_a` 后检查目标和下游限幅，保留独立的
+   Motor 电流矢量上限及实测相电流上限。
+2. 接入一轴时，先固定电流标定、相序、机械侧、角度、母线和同域时间。按
+   [执行顺序](../explanation/motor-control.md)分开 Task、IRQ 和退出。改频率先改
+   装配的载波周期，从生成事实复核 `nominal_period_us`、反馈分频、PI、采样窗口、
+   控制预算和命令有效期。任一约束不满足就拒绝启动。
+3. 第二轴使用独立参数、状态、队列、会话和故障记录。共享 ADC 或 IRQ 只使用
+   一个域，核对两个最坏到达时刻、串行执行和共同退出。分别注入单轴无效样本、
+   任务停更及共享时钟失效，检查故障范围和源撤回，再考虑产品联调。
+
+迁移已有代码见[升级应用](../development/roadmap.md)。字段、错误与调用限制见
+[电机与轴 API](../reference/api/components/control.md)。
 
 ### 任务位置组合
 
@@ -59,7 +121,7 @@ FIG-34 是当前软件组合图。实线表示调用／执行，虚线表示借�
 | --- | --- | --- |
 | `finite-regular-dma` | 固定 duty 的有限采样窗口 | request、duty 和 DMA 可达 samples 保持至 acquire 观察 SETTLED；显式推进 service |
 | `injected-control` | 有有限生命周期的 IRQ compute session | 固定 raw scan／完整 duty 数量，独占借用 context，并证明 IRQ 与 compute 预算 |
-| `injected-power-stage` | 完整输出／采样计划、两路或三路相电流及可选母线／编码器观察 | 长期 session；有限启动预算；显式共享 domain；证明标定、偏斜、命令时效与最终退出 |
+| `injected-power-stage` | 完整输出与采样计划。采集两路或三路相电流，或每载波采集两次母线分流电流。母线电压和编码器按路线选用 | 长期 session；有限启动预算；显式共享 domain；证明标定、偏斜、命令时效与最终退出 |
 
 `injected-control` 参考固定 timer 为 1 MHz。配置校验 trigger、conversion、最大 IRQ 延迟、compute
 与 commit 窗口，并包含明确量化裕量。该校验不测量物理 WCET。ADC IRQ callback

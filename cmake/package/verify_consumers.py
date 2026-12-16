@@ -304,7 +304,8 @@ def service_profile(specification):
 def service_sources(sdk, specification):
     """Return only the exact reviewed scenario's authored consumer sources."""
     verification = service_directory(sdk, specification)
-    if specification == F103RB_CONSUMER:
+    if (specification == F103RB_CONSUMER or
+            specification.scenario in {"foc_control", "motor_control"}):
         return {"main.c": verification / "main.c"}
     if specification.scenario.startswith("f4_"):
         authored = tomllib.loads((verification / specification.assembly).read_text())
@@ -443,6 +444,9 @@ def prepare_service_consumer(prefix, directory, specification, run_checked, *,
         "f4_pwm_adc_loop": "",
         "f4_power_stage": "",
         "f4_freertos_stop": "",
+        "foc_control": ("Nexus::AxisControl Nexus::DriveControl "
+                        "Nexus::CurrentControl Nexus::ModulationPhase"),
+        "motor_control": "",
     }
     selected_setup = ""
     if specification.scenario == "common_components":
@@ -863,6 +867,17 @@ def service_symbols(specification):
             symbols.update({"nx_stm32_power_stage_dc_prepare",
                             "nx_stm32_single_shunt_prepare"})
         return frozenset(symbols)
+    if specification.scenario == "foc_control":
+        return frozenset({"nx_platform_start", "nx_platform_stop",
+                          "nx_axis_initialize", "nx_axis_step",
+                          "nx_drive_initialize", "nx_drive_step",
+                          "nx_drive_reference_publish", "nx_drive_inhibit",
+                          "nx_drive_track_voltage", "nx_current_convert",
+                          "nx_modulation_phase_plan", "nx_motor_voltage_step"})
+    if specification.scenario == "motor_control":
+        return frozenset({"nx_platform_start", "nx_platform_stop",
+                          "nx_motor_initialize", "nx_motor_step",
+                          "nx_axis_initialize", "nx_axis_accept", "nx_axis_step"})
     if specification.scenario == "smart_components":
         return frozenset({"nx_platform_start", "nx_platform_stop",
                           "nx_atecc608b_init", "nx_lsm6dsox_init",
@@ -1021,6 +1036,14 @@ def service_symbols(specification):
 
 def service_scope(specification):
     """Describe the executed software boundary without physical claims."""
+    if specification.scenario in {"foc_control", "motor_control"}:
+        cycle = ("Axis reference handoff to Drive, calibrated phase currents, "
+                 "phase-shunt planning and final voltage tracking"
+                 if specification.scenario == "foc_control" else
+                 "fixed-profile motor duty calculation and Axis command adoption")
+        return (f"Public C11 synthetic {cycle}. Native execution or F407 ARM "
+                "link and resources. No physical power stage, motor, sampling "
+                "aperture, measured timing or HIL qualification.")
     if specification.scenario == "f4_power_stage":
         return ("Selected F407 paired, fixed-slot shared-ADC or edge DC-link "
                 "provider source closure, strong factory and cold lifecycle "

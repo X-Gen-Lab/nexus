@@ -75,6 +75,56 @@ class SDKServicesPolicyTests(unittest.TestCase):
                               self.consumers.service_symbols(profile))
                 self.assertIn("No physical", self.consumers.service_scope(profile))
 
+    def test_control_consumers_use_public_targets_and_installed_assemblies(self):
+        prefix = self.prefix()
+        sdk = prefix / "share/nexus/src"
+        specification = importlib.util.spec_from_file_location(
+            "control_source_sdk_policy", ROOT / "cmake/package/package_source_sdk.py")
+        package = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(package)
+        inventory = package.default_source_files()
+        for scenario, symbols in (
+                ("foc_control", {"nx_drive_step", "nx_current_convert", "nx_axis_step",
+                                 "nx_modulation_phase_plan", "nx_drive_track_voltage"}),
+                ("motor_control", {"nx_motor_step", "nx_axis_step"})):
+            with self.subTest(scenario=scenario):
+                profiles = [entry for kind, entry in consumer_profiles.consumer_plan()
+                            if kind == "services" and entry.scenario == scenario]
+                self.assertEqual([(item.assembly, item.arm) for item in profiles],
+                                 [("native.toml", False), ("f407.toml", True)])
+                relative = Path("cmake/package/verification") / scenario
+                shutil.copytree(ROOT / relative, sdk / relative)
+                self.assertNotIn((relative / "native.toml").as_posix(), inventory)
+                for name in ("main.c", "CMakeLists.txt", "f407.toml"):
+                    self.assertIn((relative / name).as_posix(), inventory)
+                for profile in profiles:
+                    output = self.directory / profile.domain
+                    output.mkdir()
+                    source, _, _ = self.consumers.prepare_service_consumer(
+                        prefix, output, profile, self.command,
+                        expected_revision="a" * 40, fixture=True)
+                    self.assertEqual((source / "main.c").read_bytes(),
+                                     (ROOT / relative / "main.c").read_bytes())
+                    assembly = source / "assembly.toml"
+                    self.assertEqual(assembly.read_bytes(),
+                                     (ROOT / relative / profile.assembly).read_bytes())
+                    resolved = configure.resolve_ir(assembly, test_support=not profile.arm)
+                    self.assertFalse(resolved.controllers)
+                    self.assertEqual(resolved.memory_budget.libc_heap_bytes, 0)
+                    if scenario == "foc_control":
+                        for directory in (source, sdk / relative):
+                            with self.subTest(domain=profile.domain, project=directory):
+                                cmake = (directory / "CMakeLists.txt").read_text()
+                                self.assertNotIn("Nexus::ModulationControl", cmake)
+                                for target in ("DriveControl", "AxisControl",
+                                               "CurrentControl", "ModulationPhase"):
+                                    self.assertIn("Nexus::" + target, cmake)
+                    else:
+                        self.assertEqual(set(resolved.components),
+                                         {"motor-control", "axis-control"})
+                    self.assertLessEqual(symbols, self.consumers.service_symbols(profile))
+                    self.assertIn("No physical", self.consumers.service_scope(profile))
+
     def test_power_profiles_keep_public_owner_boundary_and_exact_payload(self):
         profiles = tuple(item for item in consumer_profiles.SERVICE_CONSUMERS
                          if item.scenario == "f4_power")

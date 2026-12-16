@@ -13,6 +13,7 @@
 | 目录 | 组件及入口 | 外部工程仍负责 |
 | --- | --- | --- |
 | `algorithms/` | [数值、CRC、统计、滤波、插值与 PI／PID](algorithms/README.md)、[条件 CMSIS-DSP f32 profile](algorithms/cmsis_dsp/README.md) | 采样节拍、物理单位、系数、独立历史／工作区和控制对象验证 |
+| `control/` | [电流观测、有感电机计算、调制、旋转轴与电驱交接](control/README.md) | 每轴状态、校准与时间来源、命令授权、执行与硬件退出 |
 | `runtime/` | [BusOwner／SPI／UART owner](runtime/bus_owner/README.md)、[OwnerObserver](runtime/owner_observer/README.md)、[User I/O broker](runtime/user_io_broker/README.md)、[AMP IPC](runtime/amp_ipc/README.md) | executor、guard、队列容量、内存权限和退出会合 |
 | `buses/` | [软件 SPI](buses/software_spi/README.md)、[I2C／SCCB](buses/software_i2c/README.md)、[OneWire](buses/onewire/README.md)、[SMBus packet PEC](buses/smbus/README.md)、[I3C controller](buses/i3c_controller/README.md) | 硬件 owner、GPIO 电气、上拉、时钟与实测时序 |
 | `devices/` | [AT24C02](devices/at24c02/README.md)、[BMP280](devices/bmp280/README.md)、[DP83848](devices/dp83848/README.md)、[DS18B20](devices/ds18b20/README.md)、[ILI9341](devices/ili9341/README.md)、[红外](devices/infrared/README.md)、[TMP117](devices/tmp117/README.md)、[W25](devices/w25/README.md)、[XPT2046](devices/xpt2046/README.md) | 精确器件、接线、供电、校准、区域与恢复策略 |

@@ -2,6 +2,11 @@
   "schema_version": 1,
   "domains": {
     "coupled_io": {
+      "power_stage_trigger_latency": {
+        "adc_cycles": 3,
+        "bus_cycles": 1,
+        "bus_clock_domain": "apb2"
+      },
       "routes": [
         {
           "id": "tim8-pwm-adc1",
@@ -1184,7 +1189,7 @@
           "prescaler_max": 65536,
           "period_max": 65535,
           "trigger_event": "cc4-down-slope",
-          "trigger_route": "TIM1:CC4:ADC2:injected",
+          "trigger_route": "TIM1:CC4:ADC1:injected",
           "resources": [
             "controller:TIM1",
             "controller:ADC1",
