@@ -7,7 +7,7 @@ if("device-fs" IN_LIST f1_usb)
     )
     target_link_libraries(
         nexus_soc_stm32f1
-        PRIVATE Nexus::IOUSBDevice Nexus::IODMA nexus_ip_dwc_otg_device
+        PRIVATE Nexus::IOUSBDevice nexus_ip_dwc_otg_device
     )
 endif()
 
@@ -16,7 +16,11 @@ if("device-pma" IN_LIST f1_usb OR f1_pma_ep1)
         nexus_soc_stm32f1
         PRIVATE pma.c ep0.c ep0_mmio.c lp.c link.c pma_device.c pma_board.c
     )
-    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOUSBDevice)
+    # PMA controls the external pull-up and senses VBUS via GPIO signals.
+    target_link_libraries(
+        nexus_soc_stm32f1
+        PRIVATE Nexus::IOUSBDevice Nexus::IOGPIO
+    )
 endif()
 
 if(f1_usb_host)
@@ -70,7 +74,7 @@ if(f1_usb_host)
 
     target_link_libraries(
         nexus_soc_stm32f1
-        PRIVATE Nexus::IOUSBHost Nexus::IODMA
+        PRIVATE Nexus::IOUSBHost Nexus::IODMA Nexus::IOWake
     )
 endif()
 

@@ -4,7 +4,7 @@ nexus_google_test(nexus_stm32_platform_cold_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_cold.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_lifecycle.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/system_lifecycle.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IOContract
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
         "${NEXUS_SOURCE_DIR}/tests/integration/assemblies/multi_controller"
@@ -34,7 +34,7 @@ add_library(
 )
 target_link_libraries(
     nexus_stm32_platform_cold_gpio
-    PRIVATE Nexus::IO nexus_build_options nexus_owned_warnings
+    PRIVATE Nexus::IOContract nexus_build_options nexus_owned_warnings
 )
 target_include_directories(
     nexus_stm32_platform_cold_gpio
@@ -84,7 +84,7 @@ file(
 nexus_google_test(nexus_stm32_f446_irq_banks_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/system/stm32_family_irq_banks_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_cold.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IOContract
     INCLUDES "${family_irq_config}"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
@@ -114,7 +114,7 @@ foreach(device STM32F411xE STM32F479xx)
         SOURCES "${nexus_google_root}/soc/stm32/stm32f4/gpio/stm32_gpio_banks_test.cpp"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_cold.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
-        LIBRARIES Nexus::IO
+        LIBRARIES Nexus::IOContract
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"

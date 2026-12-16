@@ -61,6 +61,37 @@ class DataProviderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.provider(value)
 
+    def test_identical_layouts_share_only_immutable_preparation(self):
+        authored = software()
+        first = self.provider(authored)
+        again = self.provider(software())
+        self.assertIs(again.bindings, first.bindings)
+        self.assertIsNot(again.soc, first.soc)
+        fields = authored["bindings"][0]["fields"]
+        fields.reverse()
+        changed = self.provider(authored)
+        self.assertEqual([field.name for field in changed.bindings[0].fields],
+                         ["mask", "registers"])
+        self.assertEqual(first.software["bindings"][0]["fields"][0]["name"],
+                         "registers")
+        with self.assertRaises(TypeError):
+            again.software["bindings"][0]["fields"][0]["name"] = "rewritten"
+        with self.assertRaises(FrozenInstanceError):
+            again.bindings[0].fields[0].name = "rewritten"
+
+    def test_cached_layout_cannot_coerce_invalid_field_types(self):
+        authored = software()
+        layout = authored["bindings"][0]
+        layout["limits"] = {"mask": [0, 1]}
+        self.provider(authored)
+        layout["limits"]["mask"][1] = True
+        with self.assertRaisesRegex(ValueError, "bounds"):
+            self.provider(authored)
+        layout["limits"]["mask"][1] = 1
+        layout["fields"] = tuple(layout["fields"])
+        with self.assertRaisesRegex(ValueError, "ordered lists"):
+            self.provider(authored)
+
     def test_all_admission_calls_are_fixed_effect_free_c_entries(self):
         value = software()
         value["bindings"][0]["admit"] = "gpio_admit"
@@ -184,6 +215,13 @@ class DataProviderTests(unittest.TestCase):
         selected = self.provider(value)._construct_layout(Item(), None, {}, {}, ())
         self.assertEqual(selected.static_declarations[0].name, "s_nx_config_enable")
         self.assertIn(".mask = 16u", selected.static_declarations[0].render()[0])
+        fragment = value["static_fragments"]["declarations"]["gpio-config"][0]
+        fragment["value"]["record"][0][1] = 32
+        changed = self.provider(value)._construct_layout(Item(), None, {}, {}, ())
+        self.assertIn(".mask = 32u", changed.static_declarations[0].render()[0])
+        fragment["const"] = 1
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            self.provider(value)
 
     def test_exact_soc_view_preserves_the_already_validated_binding_snapshot(self):
         provider = self.provider()

@@ -10,7 +10,7 @@ function(nexus_f1_i2c_target_contract target)
             "${f1_package}/drivers/gpio/gpio.c"
             "${CMAKE_CURRENT_LIST_DIR}/target_test.cpp"
         INCLUDES "${f1_package}" "${NEXUS_SOURCE_DIR}/io/private"
-        LIBRARIES Nexus::Arch Nexus::Core Nexus::IOI2C Nexus::IOI2CTarget
+        LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOI2C Nexus::IOI2CTarget
     )
     nexus_use_cmsis_core(${target})
     target_include_directories(

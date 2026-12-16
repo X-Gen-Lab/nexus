@@ -17,7 +17,7 @@ foreach(device IN ITEMS GD32F403 GD32F470)
         ${target}
         SOURCES "${CMAKE_CURRENT_LIST_DIR}/ctc_test.cpp" "${ctc}/ctc.c"
         INCLUDES "${private}" "${ctc}/include"
-        LIBRARIES Nexus::IO Nexus::Arch Nexus::Core
+        LIBRARIES Nexus::CoreTime Nexus::IOContract Nexus::Arch
     )
     nexus_use_cmsis_core(${target})
     nexus_gd32_scs(${target})

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.configure import configure as gate
+from tools.configure import configure as gate, experience
 from tools.configure.generation.emission import resolved_projection
 from tools.configure.tests.f4_fixture import copy_package, load_f4_fixture
 from tools.configure.tests.device_fixture import load_authored_soc
@@ -106,6 +106,44 @@ class DeviceCatalogConfigurationTests(unittest.TestCase):
         self.assertEqual(result.physical_part.device.startup_vector_tail, (0, 0xF108F85F))
         self.assertEqual(resolved_projection(result)["startup_vector_tail"], [0, 0xF108F85F])
         self.assertEqual(result.irq.external_count, baseline.irq.external_count)
+        paths = [item["path"] for item in
+                 experience.differences(baseline, result)["changes"]]
+        self.assertIn("startup_vector_tail", paths)
+
+    def test_irq_uart_ignores_unused_route_modes_and_dma_after_admission(self):
+        self.assembly.write_text(self.assembly.read_text() + """
+[uart.link]
+binding="uart1"
+mode="irq"
+baud=115200
+[uart.link.rx]
+format="events"
+capacity=32
+[uart.link.irq]
+priority=5
+""")
+        routes = "soc/stm32/stm32f4/facts/routes.json"
+
+        def mutate(change):
+            self.update(routes, lambda doc: change(next(
+                row for row in doc["routes"] if row["id"] == "usart1-pa9-pa10")))
+
+        before = self.resolve()
+        original = (self.root / routes).read_bytes()
+        for case, change in (
+                ("other mode", lambda route: route["modes"].remove("irq-words")),
+                ("unused DMA", lambda route: route.update(dma=["DMA2:stream6:channel4"])),
+                ("provenance", lambda route: route.update(source="Rechecked route"))):
+            with self.subTest(case=case):
+                (self.root / routes).write_bytes(original)
+                mutate(change)
+                after = self.resolve()
+                self.assertNotEqual(before.configuration_sha256, after.configuration_sha256)
+                self.assertEqual(experience.differences(before, after)["changes"], [])
+                self.assertEqual(before.image_sha256, after.image_sha256)
+        mutate(lambda route: route["modes"].append("unsupported"))
+        with self.assertRaisesRegex(gate.ConfigurationError, "mode.*unsupported"):
+            self.resolve()
 
     def test_mpu_override_applies_only_to_the_selected_catalog_device(self):
         before = self.resolve()

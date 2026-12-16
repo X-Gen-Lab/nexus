@@ -16,7 +16,7 @@ function(gd403_system_test target)
         INCLUDES
             "${gd403_soc}" "${NEXUS_SOURCE_DIR}/arch/include"
             "${NEXUS_SOURCE_DIR}/io/include"
-        LIBRARIES Nexus::Core
+        LIBRARIES nexus_platform_lifecycle_model Nexus::CoreFault
     )
     nexus_use_cmsis_core(${target})
     target_include_directories(

@@ -17,6 +17,33 @@ POLICY = ROOT / "cmake/platform/TargetPolicy.cmake"
 
 
 class TargetLanguagePolicyTests(unittest.TestCase):
+    def test_external_provider_cannot_opt_into_st_usb_at_either_entry(self):
+        from tools.configure import configure
+
+        with tempfile.TemporaryDirectory(prefix="external usb policy ") as value:
+            source = Path(value) / "consumer"
+            shutil.copytree(ROOT / "tests/integration/providers/external_provider", source)
+            assembly = source / "assembly.toml"
+            original = assembly.read_text()
+            project = source / "CMakeLists.txt"
+            platform = project.read_text()
+            for role in ("host", "device"):
+                with self.subTest(role=role, entry="assembly"):
+                    assembly.write_text(f'components = ["st-usb-{role}"]\n' + original)
+                    with self.assertRaisesRegex(ValueError, "SLA0044"):
+                        configure.resolve_ir(assembly, test_support=True)
+                with self.subTest(role=role, entry="direct"):
+                    assembly.write_text(original)
+                    project.write_text(platform + f"\nnexus_add_st_usb_{role}()\n")
+                    result = subprocess.run(
+                        ["cmake", "-S", str(source), "-B", str(source.parent / role),
+                         "-G", "Ninja", "-DNEXUS_TEST_SUPPORT=ON",
+                         "-DNEXUS_REFERENCE_PLATFORM_SOURCE=" + str(ROOT),
+                         "-DPython3_EXECUTABLE=" + sys.executable],
+                        capture_output=True, text=True, timeout=60, check=False)
+                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("SLA0044", result.stderr)
+
     def test_parent_usb_helpers_carry_exact_configured_target_policy(self):
         with tempfile.TemporaryDirectory(prefix="nexus usb target policy ") as value:
             directory = Path(value)

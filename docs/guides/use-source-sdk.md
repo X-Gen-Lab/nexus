@@ -37,7 +37,7 @@ nx --version
 nx schema assembly
 nx schema soc-package
 nx doctor --sdk-prefix "$NEXUS_SDK_PREFIX" --target tools
-nx sdk verify --sdk-prefix "$NEXUS_SDK_PREFIX" --expected-revision "$NEXUS_EXPECTED_REVISION"
+nx verify --sdk-prefix "$NEXUS_SDK_PREFIX" --expected-revision "$NEXUS_EXPECTED_REVISION"
 nx check --sdk-prefix "$NEXUS_SDK_PREFIX" --expected-revision "$NEXUS_EXPECTED_REVISION" --assembly assembly.toml
 nx explain config --sdk-prefix "$NEXUS_SDK_PREFIX" --assembly assembly.toml
 nx explain dependencies --sdk-prefix "$NEXUS_SDK_PREFIX" --assembly assembly.toml --json

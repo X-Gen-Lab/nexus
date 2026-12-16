@@ -1,12 +1,12 @@
 # Whole enhanced-frame contracts and actual selected production mechanisms.
 nexus_google_test(nexus_ethernet_frames_api_test
-    SOURCES "${nexus_google_root}/soc/stm32/stm32f4/ethernet/ethernet_frames_api_test.cpp" LIBRARIES Nexus::IO
+    SOURCES "${nexus_google_root}/soc/stm32/stm32f4/ethernet/ethernet_frames_api_test.cpp" LIBRARIES Nexus::IOEthernetFrames
 )
 foreach(eth_frames_family common stm32)
     set(eth_frames_target "nexus_${eth_frames_family}_ethernet_frames_test")
     nexus_google_test(${eth_frames_target}
         SOURCES "${nexus_google_root}/soc/stm32/stm32f4/ethernet/ethernet_frames_mac_test.cpp"
-        LIBRARIES nexus_ip_dwmac_frames Nexus::IO Nexus::Arch
+        LIBRARIES nexus_ip_dwmac_frames Nexus::CoreTime nexus_io_observation Nexus::IOEthernetFrames Nexus::Arch
     )
     target_compile_options(
         ${eth_frames_target}

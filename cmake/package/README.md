@@ -1,6 +1,6 @@
 # 可移位源码 SDK
 
-当前版本为 Nexus 0.6.0，版本值不建立发布、软件或硬件资格。消费者拥有装配、应用、
+当前版本为 Nexus 1.0.0，版本值不建立发布、软件或硬件资格。消费者拥有装配、应用、
 编译器／ABI、工作任务与资源预算；vendor 头和具体 provider 状态私有，不导出通用
 预编译 MCU ABI 或应用生成器。版本唯一权威是
 `dependencies/platform-compatibility.json`；CMake、生成头、安装包从它派生。
@@ -47,7 +47,7 @@ python cmake/package/package_source_sdk.py --source . --output /tmp/nexus-sdk
 ```cmake
 cmake_minimum_required(VERSION 3.31)
 project(my_device LANGUAGES C ASM)
-find_package(Nexus 0.6.0 EXACT CONFIG REQUIRED)
+find_package(Nexus 1.0.0 EXACT CONFIG REQUIRED)
 nexus_add_platform(ASSEMBLY "${CMAKE_CURRENT_SOURCE_DIR}/assembly.toml")
 nexus_add_firmware(my_device SOURCES main.c)
 ```
@@ -122,9 +122,11 @@ SDK manifest 的 `source_exports.members` 保存从选中包导出范围与精�
 嵌套获取的来源审查仍由独立的 transport 锁负责。器件头与启动文件来自所选家族的
 器件目录。扩展已审查的供应商范围时，同步审查锁、来源目录记录和实际消费者。
 
-每次验证重新读取清单和全部来源，并复核文件及目录身份。一次调用中的锁投影
-只用于本次选定的来源，不能作为可变前缀的后续校验证据。搬迁需在两次调用之间
-移动整个前缀，消费期间由调用者保持输入稳定。
+每次验证重新读取清单和全部来源，并复核文件及目录身份。一次验证内，导出声明、
+归属核对和载荷读取共用同一前缀内的成员路径。所选包共用同一路径的祖先集合，
+各包分别判断自己的导出根和排除项。每次读取前后仍检查各级路径和文件身份，
+结束时复查内容和完整目录。校验结果不写入缓存。搬迁需在两次调用之间移动整个
+前缀，消费期间由调用者保持输入稳定。
 
 ## 完整安装消费者验证
 
@@ -158,6 +160,20 @@ python cmake/package/verify_consumers.py \
 编译／运行／链接失败、私有 include 泄漏或资源／配置绑定失败均拒绝。SDK 和输出
 必须为无 symlink 的 canonical 路径，互不包含。准入失败不改 SDK 或旧报告，只向
 stderr 写诊断；只允许失效已准入的自有输出目录。
+
+基础 C、C++ 工程在各自的 `base_image` 内记录两个程序、编译数据库与有效配置
+的摘要，ARM 另记录 BIN、map 和资源报告。完整验收要求 `consumer_policy` 与
+当前消费计划一致，并核对每个目标的实际文件。旧报告只能随原版本解读。
+
+在同一来源、工具链和并发下用不同的输出目录分别执行冷建与重复构建。可用以下
+命令统计真实消费回执，或单独定位一次整包校验的开销。前者分列配置与构建的
+累计命令时间，后者仅测量准入步骤。两者都不能代替重新执行独立消费者。
+
+```sh
+python tools/dev/dev.py timings build/quality/sdk-consumers
+sdk=/relocated/nexus-sdk/share/nexus/src
+python -B -m cProfile -s cumtime "$sdk/cmake/package/package_source_sdk.py" --verify "$sdk"
+```
 
 包带格式和注释策略，但 `find_package` 不向消费者 Git 安装 hook。TOML reader、
 typed resolver／factory、维护 assembly 和来源 lock 属于 SDK；host googletest、

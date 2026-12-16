@@ -52,7 +52,7 @@ if(
     target_include_directories(
         nexus_gd32f470_sleep
         PUBLIC "${gd_engine}/include"
-        PRIVATE "${gd_private}"
+        PRIVATE "${gd_private}" "${NEXUS_SOURCE_DIR}/platform/include"
     )
     target_include_directories(
         nexus_gd32f470_sleep

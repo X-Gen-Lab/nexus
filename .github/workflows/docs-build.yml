@@ -61,6 +61,10 @@ jobs:
           path: |
             build/documentation/site/
             build/documentation/documentation-build.json
+            build/documentation/last-published.json
+            build/documentation/work/*.attempts/*/receipt.json
+            build/documentation/work/*.attempts/*/stdout.txt
+            build/documentation/work/*.attempts/*/stderr.txt
             build/dependencies/docs-build-*.json
             build/quality/docs-tests.json
           if-no-files-found: error

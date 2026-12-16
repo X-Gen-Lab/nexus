@@ -64,6 +64,21 @@ class Gd32ProductionPackage(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "reviewed chip.select"):
                 configure.resolve_ir(path)
 
+    def test_spi_component_cannot_add_a_provider_endpoint_driver(self):
+        source = (FIXTURE / "spi-only.toml").read_text().replace(
+            'board_package = "board"', f'board_package = "{(FIXTURE / "board").as_posix()}"')
+        with tempfile.TemporaryDirectory() as area:
+            path = Path(area) / "sensor.toml"
+            source = 'components = ["bmp280-spi"]\n' + source
+            path.write_text(source)
+            selection = configure.resolve_ir(path)
+            self.assertEqual(selection.devices[0].driver, "spi-endpoint")
+            path.write_text(source.replace('driver = "spi-endpoint"', 'driver = "bmp280"'))
+            with self.assertRaisesRegex(ValueError, "no selected static group: bmp280"):
+                configure.resolve_ir(path)
+            with self.assertRaisesRegex(ValueError, "no selected static group: bmp280"):
+                configure.configure(path, Path(area) / "generated")
+
     def test_poll_i2c_admits_only_the_reviewed_route_rate_and_address(self):
         selection = configure.resolve_ir(FIXTURE / "i2c-only.toml")
         bus, = selection.controllers

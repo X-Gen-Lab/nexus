@@ -75,8 +75,6 @@ Platform 再停止所选基础设施；它不替应用终止调度器或提前�
 
 在自主管理模式中，Nexus 可以提供启动、系统时钟和所选内核的入口。在 [ESP-IDF 托管模式](../guides/esp-idf.md)中，IDF 拥有启动链、时钟、电源、内核、无线栈和镜像。产品拥有分区、任务、凭据和恢复策略。Nexus 只在运行中的任务内取得装配授权的资源。`platform/hosted/` 复用 Core 的生命周期计划，逆序清理失败时保留收条和首个错误。停止装配不关闭 IDF。独立 CRC 探针仍只验证标量算法与时钟回调。
 
-## 当前实现位置
+## 查找实现
 
-生产系列入口为 `soc/stm32/stm32f1/`、`soc/stm32/stm32f4/`、`soc/gd32/gd32f403/` 和 `soc/gd32/gd32f4xx/`。各系列在 `facts/` 维护器件事实。STM32 将系统机制和厂商配置分别放在 `system/` 和 `sdk/`。GD32F403 从包根的 `system.c` 启动系统，GD32F4xx 使用 `system/`。两者通过各自的 CMake 目标私有引入 `vendors/gigadevice/` 下的固件库。同一厂商内经核验的共享实现分别位于 `soc/stm32/common/` 和 `soc/gd32/common/`。Native 模型位于 `tests/support/native/`，需要显式 test support。
-
-当前精确支持见[平台参考](../reference/platforms/support.md)，维护入口见[源码地图](../development/source-map.md)。文件或厂商库存在，不建立另一个型号、模式或实板验证结论。
+按[源码地图](../development/source-map.md)查找所属包。选型前核对[精确支持范围](../reference/platforms/support.md)，物理资格按[验证边界](../reference/platforms/qualification.md)单独判断。

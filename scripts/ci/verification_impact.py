@@ -62,11 +62,17 @@ def select(root, base, head, checkout, event):
             ancestor, = git(root, "merge-base", "--all", base, head).decode().split()
             changes.extend(row for row in differences(root, ancestor, head) if row not in changes)
         else:
+            if head != checkout:
+                raise ValueError("push head differs from checkout")
             git(root, "merge-base", "--is-ancestor", base, checkout)
         if not changes:
             raise ValueError("empty change set")
         history_verified = True
-        if codeql_scope(root, event, base, head, checkout)["skip_cpp"]:
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        reasons.append(str(error) if isinstance(error, ValueError) else "Git history unavailable")
+    scope = ci_scope(row["path"] for row in changes)
+    if history_verified:
+        if not scope["code"] and codeql_scope(root, event, base, head, checkout)["skip_cpp"]:
             mode = "prose"
         elif all(path_role(row["path"]) == "behavior-test" and
                  all(row[key] and row[key][0] == "100644" for key in ("before", "after")) and
@@ -75,21 +81,26 @@ def select(root, base, head, checkout, event):
             mode = "behavior-test"
         else:
             reasons.append("unobserved profiles or shared inputs require full matrix")
-    except (ValueError, OSError, subprocess.SubprocessError) as error:
-        reasons.append(str(error) if isinstance(error, ValueError) else "Git history unavailable")
-    scope = ci_scope(row["path"] for row in changes)
     if mode == "full":
         scope.update(code=True, tooling=True)
     return scope, dict(mode=mode, changes=changes, fallbacks=reasons, shadow=True,
                        history_verified=history_verified)
 
 
-def compare(full, affected):
+def compare(full, affected, *, expected_full=None, expected_affected=None):
     """A missed failure forces expansion. Retain both sets and unequal outcomes."""
-    missed = sorted(k for k in full.keys() - affected.keys() if full[k] != "passed")
+    missed = sorted(k for k in full.keys() - affected.keys() if full[k] == "failed")
     changed = sorted(k for k in full.keys() & affected.keys() if full[k] != affected[k])
     extra = sorted(affected.keys() - full.keys())
-    incomplete = any(v not in ("passed", "failed") for v in full.values())
+    incomplete = sorted({key for observed in (full, affected)
+                         for key, status in observed.items() if status not in ("passed", "failed")})
+    membership = {}
+    for name, expected, observed in (("full", expected_full, full),
+                                     ("affected", expected_affected, affected)):
+        if expected is not None:
+            membership["missing_" + name] = sorted(set(expected) - observed.keys())
+            membership["unexpected_" + name] = sorted(observed.keys() - set(expected))
     return dict(missed_failures=missed, disagreements=changed, unknown=extra,
-                full=sorted(full), affected=sorted(affected),
-                force_full=bool(missed or changed or extra or incomplete or not affected))
+                full=sorted(full), affected=sorted(affected), incomplete=incomplete,
+                force_full=bool(missed or changed or extra or incomplete or not affected
+                                or any(membership.values())), **membership)

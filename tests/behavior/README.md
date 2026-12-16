@@ -7,6 +7,11 @@
 `components/`；共享模型位于相邻的 `../support/`。根 CMake 统一注册 CTest，
 各领域 `.cmake` 就近列出源码与私有依赖，不建立第二套测试注册机制。
 
+行为测试只链接实际调用的 I/O 域。只用声明的模型链接 `Nexus::IOContract`，
+附加适配器由调用方显式链接。Cortex-M 基础 IRQ 模型按指令集宏、优先级掩码与
+DWT 能力区分编译上下文。M0 和 M0+、M4 和 M7、M55 和 M85 分别共用相同输入的
+主机断言。真实 ARM 编译、ABI 和扩展能力仍按各 CPU 单独验证。
+
 `.cmake`文件注册维护目标；`*_test.cpp`观察公共行为，`*_model.h`与配套port建立
 明确硬件边界。独立实例、拒绝无效果、取消、deadline、QUARANTINED、真实排空与
 最后SETTLED访问是主要合同。模型不能证明实物IRQ延迟／DMA吞吐／电气。

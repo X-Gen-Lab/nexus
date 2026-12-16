@@ -8,7 +8,7 @@ nexus_google_test(
         "${f1_uart_lin_dir}/drivers/gpio/gpio.c"
         "${f1_uart_lin_dir}/drivers/uart/uart.c"
     INCLUDES "${f1_uart_lin_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOGPIO Nexus::IOUART
+    LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOGPIO Nexus::IOUART
 )
 nexus_use_cmsis_core(stm32f103_uart_lin_contracts)
 target_include_directories(

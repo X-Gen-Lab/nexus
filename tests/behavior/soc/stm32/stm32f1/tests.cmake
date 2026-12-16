@@ -9,7 +9,7 @@ nexus_google_test(
         "${f1_dir}/drivers/gpio/gpio.c"
         "${f1_dir}/drivers/uart/uart.c"
     INCLUDES "${f1_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOGPIO Nexus::IOUART
+    LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOGPIO Nexus::IOUART
 )
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")
 nexus_use_cmsis_core(stm32f103_driver_contracts)

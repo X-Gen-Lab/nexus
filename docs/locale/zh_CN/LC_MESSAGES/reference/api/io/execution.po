@@ -951,9 +951,8 @@ msgstr "不透明身份；完整合同位于其公共头文件。"
 msgid "observation.h"
 msgstr "observation.h"
 
-#: ../../../../../../docs/reference/api/io/execution.md:65
-msgid "Explicit timestamp provenance and checked service dispatch."
-msgstr "显式时间戳来源与经过检查的服务派发。"
+msgid "Explicit timestamp provenance and timing budgets."
+msgstr "显式时间戳来源和时序预算。"
 
 #: ../../../../../../docs/reference/api/io/execution.md:65
 msgid "Observation location; software time never implies hardware SOF."
@@ -1034,54 +1033,6 @@ msgid ""
 "uncertainty sum or upper bound cannot fit."
 msgstr ""
 "与 elapsed 相同的 SUCCESS、INVALID／UNSUPPORTED／STATE；不确定度之和或上界不可表示时返回 EXHAUSTED。"
-
-#: ../../../../../../docs/reference/api/io/execution.md:65
-msgid "Dispatch the selected UART service or explain its absence."
-msgstr "派发选定的 UART 服务，或说明服务缺失。"
-
-#: ../../../../../../docs/reference/api/io/execution.md:65
-msgid ""
-"Same context, serialization and lifetime rules as ordinary service. SUCCESS "
-"proves dispatch only, not progress, health, settlement or permission to "
-"reclaim storage. This reads no request and adds no state, lock or hidden "
-"worker."
-msgstr ""
-"与普通 service 采用相同的上下文、串行化和生命周期规则。SUCCESS "
-"仅证明已派发，不证明进展、健康、结清或允许回收存储。不读取请求，不增加状态、锁或隐藏 worker。"
-
-#: ../../../../../../docs/reference/api/io/execution.md:65
-msgid "[in] Live immutable face and initialized provider state."
-msgstr "[in] 仍然有效的不可变接口及已初始化的 provider 状态。"
-
-#: ../../../../../../docs/reference/api/io/execution.md:65
-msgid ""
-"SUCCESS after one dispatch, INVALID for malformed face, UNSUPPORTED when no "
-"service method exists."
-msgstr "一次派发后返回 SUCCESS；接口格式无效返回 INVALID，没有 service 方法返回 UNSUPPORTED。"
-
-#: ../../../../../../docs/reference/api/io/execution.md:65
-msgid "Dispatch the selected SPI service or explain its absence."
-msgstr "派发选定的 SPI 服务，或说明服务缺失。"
-
-#: ../../../../../../docs/reference/api/io/execution.md:65
-msgid ""
-"Same context and owner rules as nx_spi_port_service; SUCCESS establishes "
-"dispatch only, never settlement."
-msgstr "与 nx_spi_port_service 采用相同的上下文和所有者规则；SUCCESS 仅证明已派发，绝不代表结清。"
-
-#: ../../../../../../docs/reference/api/io/execution.md:65
-msgid "SUCCESS after dispatch, INVALID or UNSUPPORTED."
-msgstr "派发后返回 SUCCESS，或返回 INVALID/UNSUPPORTED。"
-
-#: ../../../../../../docs/reference/api/io/execution.md:65
-msgid "Dispatch the selected I2C service or explain its absence."
-msgstr "派发选定的 I2C 服务，或说明服务缺失。"
-
-#: ../../../../../../docs/reference/api/io/execution.md:65
-msgid ""
-"Same context and owner rules as nx_i2c_port_service; SUCCESS establishes "
-"dispatch only, never settlement."
-msgstr "与 nx_i2c_port_service 采用相同的上下文和所有者规则；SUCCESS 仅证明已派发，绝不代表结清。"
 
 #: ../../../../../../docs/reference/api/io/execution.md:65
 msgid "Explicit, caller-supplied time fact without clock access."
@@ -1805,6 +1756,10 @@ msgid "Selected receive mechanism, without a throughput guarantee."
 msgstr "所选接收机制，不提供吞吐保证。"
 
 #: ../../../../../../docs/reference/api/io/execution.md:95
+msgid "Private circular DMA halves are copied into immutable consumer slots."
+msgstr "驱动将私有循环 DMA 缓冲区的半区数据复制到交付后保持不变的消费槽。"
+
+#: ../../../../../../docs/reference/api/io/execution.md:95
 msgid "Provider owns actual DMA admission and cache maintenance."
 msgstr "provider 负责实际 DMA 准入与 Cache 维护。"
 
@@ -1911,7 +1866,3 @@ msgstr "所选具体实现的只读 eth 事实。"
 #: ../../../../../../docs/reference/api/io/execution.md:95
 msgid "Readonly eth_frames facts for one selected implementation."
 msgstr "所选具体实现的只读 eth_frames 事实。"
-
-#: ../../../../../../docs/reference/api/io/execution.md:95
-msgid "Private circular DMA halves are copied into immutable consumer slots."
-msgstr "驱动将私有循环 DMA 缓冲区的半区数据复制到交付后保持不变的消费槽。"

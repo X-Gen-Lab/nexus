@@ -7,7 +7,7 @@ nexus_google_test(nexus_gd32f4xx_pwm_test
     SOURCES "${CMAKE_CURRENT_LIST_DIR}/pwm_test.cpp" "${gd_pwm_soc}/drivers/pwm/pwm.c"
         "${gd_pwm_soc}/drivers/gpio/gpio.c" "${gd_pwm_spl}/Source/gd32f4xx_gpio.c"
     INCLUDES "${gd_pwm_soc}" "${gd_pwm_soc}/private" "${NEXUS_SOURCE_DIR}/io/private" "${NEXUS_SOURCE_DIR}/arch/include"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOTimer Nexus::Arch
 )
 nexus_use_cmsis_core(nexus_gd32f4xx_pwm_test)
 target_include_directories(

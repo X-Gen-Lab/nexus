@@ -98,7 +98,8 @@ typedef struct {
  *
  * \param[in]       config: Caller-owned selected-profile storage description.
  *
- * \return          Success, INVALID or BUSY if an active request remains.
+ * \return          Success, INVALID or BUSY while a request, RX stream or
+ *                  wake target remains attached.
  */
 nx_result_t nx_native_uart_configure(const nx_native_uart_config_t* config);
 /**
@@ -337,7 +338,8 @@ uint32_t nx_native_gpio_model_output(const nx_gpio_port_t* binding);
  *                  operations, zero/false for observations, and have no effect
  *                  for injections. Referenced fixture storage remains owned
  *                  by the caller; reconfiguration requires writer and IRQ
- *                  quiescence and never revokes a live UART borrow.
+ *                  quiescence and never revokes a live UART borrow. Detach
+ *                  the wake target before reconfiguration or expect BUSY.
  */
 nx_result_t
 nx_native_uart_model_configure(const nx_uart_port_t* binding,

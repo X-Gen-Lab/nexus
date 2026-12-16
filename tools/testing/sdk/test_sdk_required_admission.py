@@ -66,16 +66,17 @@ class SDKRequiredAdmissionTests(unittest.TestCase):
         # payload reads. The manifest can carry those identities without
         # materializing vendor bytes in this early rejection fixture.
         self.files.update(selection.device_inputs)
+        metadata = {name for name, _ in selection.inputs}
         for package in selection.packages:
             for scope in package.export_roots:
                 (self.root / scope.relative_to(ROOT)).mkdir(parents=True, exist_ok=True)
-            for source in package.inputs:
-                name = source.relative_to(ROOT).as_posix()
-                target = self.root / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                data = source.read_bytes()
-                target.write_bytes(data)
-                self.files[name] = self.sdk.digest(data)
+            metadata.update(path.relative_to(ROOT).as_posix() for path in package.inputs)
+        for name in metadata:
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            data = (ROOT / name).read_bytes()
+            target.write_bytes(data)
+            self.files[name] = self.sdk.digest(data)
         self.identity["source_exports"] = self.sdk.source_export_declaration(
             ROOT, self.files, selection=selection)
 
@@ -105,6 +106,35 @@ class SDKRequiredAdmissionTests(unittest.TestCase):
                                     "file identity changed: core/ordinary.c"):
             self.sdk.verify(self.root)
 
+    def test_payload_path_is_prepared_once_per_admission_and_bytes_are_reread(self):
+        self.complete_required_map()
+        self.write_manifest()
+        name = self.payload.relative_to(self.root).as_posix()
+        original = self.sdk.safe_relative
+        read = Path.read_bytes
+        prepared = []
+        reads = []
+
+        def observe(path):
+            if path == name:
+                prepared.append(path)
+            return original(path)
+
+        def capture(path):
+            data = read(path)
+            if path == self.payload:
+                reads.append(data)
+            return data
+
+        with mock_patch.object(self.sdk, "safe_relative", new=observe), \
+                mock_patch.object(Path, "read_bytes", new=capture):
+            for attempt in (1, 2):
+                self.payload.write_bytes(f"changed bytes {attempt}\n".encode())
+                with self.assertRaisesRegex(self.sdk.SDKError,
+                                            "file identity changed: core/ordinary.c"):
+                    self.sdk.verify(self.root)
+                self.assertEqual(prepared, [name] * attempt)
+        self.assertEqual(reads, [b"changed bytes 1\n", b"changed bytes 2\n"])
 
     def test_complete_required_map_still_checks_vendor_catalog_identities(self):
         self.complete_required_map()
@@ -157,7 +187,7 @@ class SDKRequiredAdmissionTests(unittest.TestCase):
             "components/buses/onewire/src/onewire.c",
             "components/buses/onewire/src/crc8.c",
             "components/devices/ds18b20/src/ds18b20.c")
-        self.assertTrue(set(paths).issubset(self.sdk.REQUIRED_FILES),
+        self.assertTrue(set(paths).issubset(self.sdk.default_source_files()),
                         "Qiming source SDK must close device dependencies")
         self.complete_required_map()
         for name in paths:

@@ -1,15 +1,17 @@
 # Optional enhanced SPI contracts exercise the production providers directly.
 nexus_google_test(nexus_spi_transaction_test
     SOURCES "${nexus_google_root}/io/spi_transaction_test.cpp"
-    LIBRARIES Nexus::NativeModel Nexus::Arch
-    INCLUDES "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+    LIBRARIES nexus_native_spi Nexus::IOSPITransaction
+    INCLUDES
+        "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+        "${NEXUS_SOURCE_DIR}/tests/support/native/include"
 )
 
 nexus_google_test(nexus_stm32_spi_transaction_test STM32F4_LL
     SOURCES "${nexus_google_root}/io/spi_transaction_provider_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/spi/spi.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
-    LIBRARIES Nexus::NativeModel Nexus::Arch
+    LIBRARIES nexus_native_clock Nexus::IOSPITransaction Nexus::CoreTime Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 target_include_directories(
@@ -49,7 +51,11 @@ target_include_directories(
 nexus_use_cmsis_core(nexus_stm32_spi_dma_sequence_test)
 target_compile_definitions(
     nexus_stm32_spi_dma_sequence_test
-    PRIVATE NEXUS_STM32_MODEL STM32F407xx NX_SPI_TRANSACTION_STM32
+    PRIVATE
+        NEXUS_STM32_MODEL
+        STM32F407xx
+        NX_SPI_TRANSACTION_STM32
+        NX_STM32F4_SPI_DMA_SEQUENCE=1
 )
 target_compile_options(
     nexus_stm32_spi_dma_sequence_test

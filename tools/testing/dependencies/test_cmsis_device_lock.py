@@ -12,11 +12,35 @@ import tempfile
 import unittest
 from unittest.mock import patch as mock_patch
 from tools.configure import sdk as sdk_admission
+from tools.evidence.common import git_observation_environment
 from tools.maintenance import cmsis_device_lock, source_catalogue
 
 from tools.testing.support.inventory_fixtures import write_files
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+class GitInputTests(unittest.TestCase):
+    def test_each_observation_batches_fixed_paths_and_follows_live_refs(self):
+        with tempfile.TemporaryDirectory(prefix="Git path observation ") as temp:
+            source = Path(temp).resolve()
+            subprocess.run(["git", "init", "--quiet", str(source)],
+                           env=git_observation_environment(), check=True)
+            marker = source / ".git"
+            expected = {marker / name for name in (
+                "HEAD", "index", "config", "config.worktree", "packed-refs", "commondir")}
+            for head in ("f" * 40, "ref: refs/heads/a", "ref: refs/heads/b"):
+                (marker / "HEAD").write_text(head + "\n")
+                with self.subTest(head=head), mock_patch.object(
+                        subprocess, "run", wraps=subprocess.run) as calls:
+                    result = cmsis_device_lock.git_identity_inputs(source)
+                    branch = {marker / head[5:]} if head.startswith("ref: ") else set()
+                    self.assertEqual(set(result), expected | branch)
+                    self.assertLessEqual(calls.call_count, 1 + len(branch))
+
+    def test_partial_git_paths_do_not_establish_a_watch_set(self):
+        with tempfile.TemporaryDirectory() as temp, self.assertRaises(ValueError):
+            cmsis_device_lock.git_identity_inputs(temp, observe=lambda *_: ".git")
 
 
 class DeviceLockContracts:

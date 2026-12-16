@@ -132,8 +132,10 @@ msgid "[in] Caller-owned selected-profile storage description."
 msgstr "[in] 调用方持有的选中配置存储描述。"
 
 #: ../../../../../../docs/reference/api/testing/native-models.md:20
-msgid "Success, INVALID or BUSY if an active request remains."
-msgstr "成功、INVALID，或因仍有活跃请求而返回 BUSY。"
+msgid ""
+"Success, INVALID or BUSY while a request, RX stream or wake target remains "
+"attached."
+msgstr "返回成功、INVALID 或 BUSY。请求、RX 流或唤醒目标仍关联时返回 BUSY。"
 
 #: ../../../../../../docs/reference/api/testing/native-models.md:20
 msgid "Validate exact Native TX context for selected RS485 binding."
@@ -438,6 +440,18 @@ msgid ""
 msgstr ""
 "对于空接口或其他 provider 的接口，状态操作返回 "
 "INVALID，观察返回零/false，注入无效果。所引用的夹具存储仍由调用方持有；重新配置要求写入者和 IRQ 静默，绝不撤销活跃 UART 借用。"
+
+#: ../../../../../../docs/reference/api/testing/native-models.md:20
+msgid ""
+"Null or foreign-provider faces return INVALID for status operations, "
+"zero/false for observations, and have no effect for injections. Referenced "
+"fixture storage remains owned by the caller; reconfiguration requires writer"
+" and IRQ quiescence and never revokes a live UART borrow. Detach the wake "
+"target before reconfiguration or expect BUSY."
+msgstr ""
+"对于空接口或其他 provider 的接口，状态操作返回 INVALID，观察返回零/false，注入无效果。"
+"所引用的夹具存储仍由调用方持有。重新配置要求写入者和 IRQ 静默，绝不撤销活跃 UART 借用。"
+"重新配置前须解除唤醒目标的绑定，否则将返回 BUSY。"
 
 #: ../../../../../../docs/reference/api/testing/native-models.md:20
 msgid "Choose explicit or automatic modeled SPI IRQ stepping."

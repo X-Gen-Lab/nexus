@@ -22,6 +22,8 @@ class StagedExecutionTests(unittest.TestCase):
         self.binary = self.build / "bin" / "contract"
         self.binary.parent.mkdir(parents=True)
         self.binary.write_text("fixture executable\n")
+        self.ordinary = self.binary.with_name("ordinary")
+        self.ordinary.write_text("independent C fixture\n")
         (self.root / ".gitignore").write_text("build/\n")
         (self.root / "core").mkdir()
         (self.root / "core" / "state.c").write_text("int state;\n")
@@ -31,9 +33,11 @@ class StagedExecutionTests(unittest.TestCase):
                 "name": "native-debug",
                 "binaryDir": "${sourceDir}/build/native-debug",
             }],
+            "buildPresets": [{"name": "native-debug", "configurePreset": "native-debug"}],
+            "testPresets": [{"name": "native-debug", "configurePreset": "native-debug"}],
         }))
         (self.build / "google-contracts.json").write_text(json.dumps({
-            "schema": 1, "executables": [str(self.binary)],
+            "schema": 1, "executables": [str(self.binary)], "standalone": [str(self.ordinary)],
         }))
         self.git("init", "-q")
         self.git("add", ".")
@@ -57,13 +61,15 @@ class StagedExecutionTests(unittest.TestCase):
             elif "--gtest_list_tests" in command:
                 return "Example.\n  Runs\n"
             elif "--show-only=json-v1" in command:
-                return json.dumps({"tests": [{"name": "contract",
-                                               "command": [str(self.binary)]}]})
+                return json.dumps({"tests": [
+                    {"name": path.name, "command": [str(path)]} for path in (self.binary, self.ordinary)
+                ]})
             elif "--output-junit" in command:
                 report = Path(command[command.index("--output-junit") + 1])
                 report.write_text(
-                    '<testsuites tests="1" failures="0" errors="0" skipped="0">'
+                    '<testsuites tests="2" failures="0" errors="0" skipped="0">'
                     '<testsuite name="Native"><testcase name="contract"'
+                    ' classname="Native"/><testcase name="ordinary"'
                     ' classname="Native"/></testsuite></testsuites>')
                 google = Path(_environment["GTEST_OUTPUT"][4:])
                 (google / (self.binary.name + ".xml")).write_text(

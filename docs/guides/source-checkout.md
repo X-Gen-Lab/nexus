@@ -26,9 +26,7 @@ git rev-parse HEAD
 git status --short
 ```
 
-检查实际 HEAD 与所选提交一致。首次应用可另取公开的
-[nexus-examples](https://github.com/X-Gen-Lab/nexus-examples)固定提交；创建独立模板
-只需其模板文件与清单，不要求先构建整个例库。
+检查 HEAD 与所选提交一致。[首次应用](../tutorials/index.md)只使用本仓库。另用 [nexus-examples](https://github.com/X-Gen-Lab/nexus-examples) 时须核对固定提交、接口代际、装配格式和 CMake 要求的精确版本。旧模板需先由示例维护者[迁移并复验](../development/roadmap.md)。
 
 ## 准备所选依赖
 
@@ -51,8 +49,10 @@ git status --short
 
 ## 准备工具
 
-消费工程需要 Python 3.11+、CMake 3.31+、Ninja 和对应 C 编译器。ARM 使用平台锁定
-的工具链，见 `dependencies/toolchains.lock.json` 与现有安装器帮助。平台贡献者
+装配工程需要 Python 3.11+、CMake 3.31+、Ninja 和对应 C 编译器。固件清单需要
+`ninja -t list` 列出 `compdb-targets`。若缺少该工具，按 `dependencies/environment-tools.txt`
+准备锁定版本，在新构建目录配置，并核对 CMake 选中的 Ninja 与命令行一致。
+ARM 工具链见 `dependencies/toolchains.lock.json` 与现有安装器帮助。平台贡献者
 另按[开发流程](../development/workflow.md)安装格式与提交工具。
 
 使用安装 Source SDK 时保留整个 prefix，直接按[消费指南](use-source-sdk.md)验证

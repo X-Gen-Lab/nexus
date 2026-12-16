@@ -2,7 +2,7 @@
 nexus_google_test(nexus_freertos_failstop_test
     SOURCES "${nexus_google_root}/os/freertos_failstop_test.cpp"
         "${NEXUS_SOURCE_DIR}/os/freertos/hooks.c"
-    LIBRARIES Nexus::Core
+    LIBRARIES Nexus::CoreRequest
     INCLUDES "${NEXUS_SOURCE_DIR}/tests/integration/kernels/os_freertos_runtime"
         "${NEXUS_SOURCE_DIR}/os/freertos/include"
         "${NEXUS_SOURCE_DIR}/os/include"

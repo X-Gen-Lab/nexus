@@ -1,6 +1,33 @@
 # ESP-IDF owns project(), startup, linker scripts, scheduler and lwIP.
 get_filename_component(nx_root "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 
+# IDF expands dependencies before sdkconfig exists. Direct C consumers select
+# these extensions through a build property available in both expansion passes.
+idf_build_get_property(nx_extensions NEXUS_IDF_EXTENSIONS)
+set(nx_driver_adc esp_adc)
+set(nx_driver_counter esp_driver_pcnt)
+set(nx_driver_partition esp_partition)
+set(nx_driver_twai esp_driver_twai)
+set(nx_driver_wave esp_driver_mcpwm esp_driver_rmt)
+set(nx_driver_socket lwip)
+set(nx_extra_sources "")
+set(nx_extra_drivers "")
+foreach(nx_extension IN LISTS nx_extensions)
+    if(NOT nx_extension MATCHES "^(adc|counter|partition|twai|wave|socket)$")
+        message(FATAL_ERROR "Unknown Nexus IDF extension '${nx_extension}'")
+    endif()
+    if(nx_extension STREQUAL "socket")
+        set(nx_source "socket.c")
+    else()
+        set(nx_source "${nx_root}/soc/espressif/advanced/${nx_extension}.c")
+    endif()
+    if(nx_source IN_LIST nx_extra_sources)
+        message(FATAL_ERROR "Repeated Nexus IDF extension '${nx_extension}'")
+    endif()
+    list(APPEND nx_extra_sources "${nx_source}")
+    list(APPEND nx_extra_drivers ${nx_driver_${nx_extension}})
+endforeach()
+
 set(nx_gen "${CMAKE_CURRENT_BINARY_DIR}/bindings")
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     if(NOT IDF_TARGET MATCHES "^(esp32|esp32s3|esp32c3|esp32c6)$")
@@ -81,40 +108,41 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
         "${nx_gen}"
     )
     execute_process(COMMAND ${nx_generate} COMMAND_ERROR_IS_FATAL ANY)
+    # SPI2 and I2C0 use the polling ports only. GPTimer has no common facade.
+    set(nx_io_timer_sources "")
+    file(READ "${nx_gen}/resolved.json" nx_plan)
+    string(JSON nx_count LENGTH "${nx_plan}" bindings)
+    math(EXPR nx_last "${nx_count} - 1")
+    set(nx_providers "")
+    set(nx_io_sources "")
+    set(nx_provider_sources "")
+    foreach(nx_index RANGE ${nx_last})
+        string(JSON nx_kind GET "${nx_plan}" bindings ${nx_index} kind)
+        list(APPEND nx_providers "${nx_kind}")
+        list(APPEND nx_io_sources ${nx_io_${nx_kind}_sources})
+        list(APPEND nx_provider_sources "${nx_root}/soc/espressif/${nx_kind}.c")
+    endforeach()
     # Ninja follows links and only sees their target timestamps. Revalidate
     # inputs on every build. The bundle retains timestamps for identical bytes.
     add_custom_target(
         nexus_idf_bindings
-        COMMAND ${nx_generate}
+        COMMAND ${nx_generate} --expect-providers ${nx_providers}
         BYPRODUCTS "${nx_gen}/nx_idf_bindings.c" "${nx_gen}/nx_idf_bindings.h"
         VERBATIM
     )
 endif()
 
 idf_component_register(
-    SRCS "time.c" "socket.c"
+    SRCS "time.c"
         ${NX_IDF_ARCH_SOURCES}
         "${nx_gen}/nx_idf_bindings.c"
         ${nx_core_time_sources} ${nx_core_request_sources} ${nx_core_memory_region_sources}
         ${nx_core_lifecycle_sources} ${nx_os_wait_sources} ${nx_freertos_sources}
-        ${nx_io_gpio_sources} ${nx_io_uart_sources} ${nx_io_wake_sources}
-        ${nx_io_i2c_sources} ${nx_io_spi_sources} ${nx_io_pwm_sources}
-        ${nx_io_exti_sources} ${nx_io_watchdog_sources} ${nx_io_dma_sources}
+        ${nx_io_sources}
         "${nx_root}/soc/espressif/memory/nx_esp_memory.c"
-        "${nx_root}/soc/espressif/gpio.c"
-        "${nx_root}/soc/espressif/uart.c"
-        "${nx_root}/soc/espressif/i2c.c"
-        "${nx_root}/soc/espressif/spi.c"
-        "${nx_root}/soc/espressif/pwm.c"
-        "${nx_root}/soc/espressif/exti.c"
-        "${nx_root}/soc/espressif/timer.c"
-        "${nx_root}/soc/espressif/watchdog.c"
+        ${nx_provider_sources}
         "${nx_root}/platform/hosted/src/hosted.c"
-        "${nx_root}/soc/espressif/advanced/adc.c"
-        "${nx_root}/soc/espressif/advanced/counter.c"
-        "${nx_root}/soc/espressif/advanced/partition.c"
-        "${nx_root}/soc/espressif/advanced/twai.c"
-        "${nx_root}/soc/espressif/advanced/wave.c"
+        ${nx_extra_sources}
     PRIV_INCLUDE_DIRS "${nx_root}/io/private"
     INCLUDE_DIRS "include" "${nx_root}/platform/hosted/include" "${nx_gen}"
         "${nx_root}/core/include" "${nx_root}/arch/include"
@@ -124,9 +152,9 @@ idf_component_register(
         "${nx_root}/soc/espressif/advanced/include"
         "${nx_root}/components/protocols/network/include"
     REQUIRES freertos esp_hw_support
-    PRIV_REQUIRES esp_timer esp_driver_gpio esp_driver_uart esp_hal_uart hal soc lwip
+    PRIV_REQUIRES esp_timer esp_driver_gpio esp_driver_uart esp_hal_uart hal soc
         esp_driver_i2c esp_driver_spi esp_driver_ledc esp_driver_gptimer esp_system
-        esp_adc esp_driver_pcnt esp_driver_mcpwm esp_driver_twai esp_driver_rmt esp_partition
+        ${nx_extra_drivers}
 )
 target_compile_definitions(
     ${COMPONENT_LIB}
@@ -138,7 +166,6 @@ target_compile_definitions(
         NEXUS_ARCH_MPU_VERSION=0
         NEXUS_ARCH_SECURITY_STATE=0
         NEXUS_ARCH_HAS_SAU=0
-        NEXUS_ARCH_CACHE_CONTROL_M7=0
 )
 
 # IDF maps the component directory. Shared source units also live above it.

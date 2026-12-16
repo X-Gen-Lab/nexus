@@ -1,6 +1,9 @@
 """Selected official sources stay closed, paired and private without a tick."""
 from __future__ import annotations
+from contextlib import redirect_stdout
 import copy
+from hashlib import sha256
+import io
 import json
 import importlib.util
 from pathlib import Path
@@ -69,8 +72,10 @@ class STM32F4OfficialSourceTests(unittest.TestCase):
             return state["status"]
         if len(arguments) == 3 and arguments[:2] == ("rev-parse", "--git-path"):
             return str(source / ".git" / arguments[2])
-        if arguments == ("rev-parse", "--absolute-git-dir"):
-            return str(source / ".git")
+        if arguments[:2] == ("rev-parse", "--absolute-git-dir"):
+            self.assertEqual(arguments[2::2], ("--git-path",) * 5)
+            return "\n".join(str(source / ".git" / name)
+                             for name in ("", *arguments[3::2]))
         self.fail("Unexpected Git identity query: " + repr(arguments))
 
     def verify(self, **options):
@@ -270,6 +275,35 @@ class STM32F4OfficialSourceTests(unittest.TestCase):
         self.assertIn(shared, result["configure_inputs"])
         self.assertNotIn(leaf, result["configure_inputs"])
         self.end_session(pending, result["configure_snapshot_sha256"])
+
+    def test_cmake_input_batches_preserve_the_flat_projection_and_final_lease(self):
+        paths = [f"path with space [x]/入口 {n}" for n in range(130)]
+        args = ["--source", str(self.source), "--lock", str(self.lock_path),
+                "--cmsis-source", str(self.cmsis)]
+        def run(*mode):
+            pending = self.root / "pending.json"
+            output = io.StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(official.main([*args, "--begin-configure", str(pending), *mode],
+                                 verify_sdk=sdk_admission.verify_sdk_package), 0)
+            record = json.loads(output.getvalue())
+            self.end_session(pending, record["configure_snapshot_sha256"])
+            return record
+
+        flat = run()
+        record = run("--cmake-batches")
+        groups = record.pop("configure_input_batches")
+        self.assertTrue(all(0 < len(group) <= 64 for group in groups))
+        values = [path for group in groups for path in group]
+        self.assertEqual(record.pop("configure_input_count"), len(values))
+        self.assertEqual(values, flat.pop("configure_inputs"))
+        tokens = [value.encode() for value in values]
+        expected = sha256(b"".join(b"%d:" % len(token) + token for token in tokens))
+        self.assertEqual(record.pop("configure_inputs_sha256"), expected.hexdigest())
+        self.assertEqual(record, flat)
+        self.assertEqual(official.cmake_batches(paths), [paths[:64], paths[64:128], paths[128:]])
+        self.assertNotEqual(official.input_digest(["a", "bc"]), official.input_digest(["ab", "c"]))
+        self.assertNotEqual(official.input_digest(paths), official.input_digest(reversed(paths)))
 
     def test_configure_snapshot_is_pending_inputs_consumed_by_final_proof(self):
         pending, digest = self.begin_session()

@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 import re
 
-from tools.configure.providers.common import fail, sequence
+from tools.configure.providers.common import fail, mode_traits, route_dma, sequence
 from tools.configure.providers.common import normalize_resource as normalize_resource
 from tools.configure.validation import obj, text
 
@@ -156,6 +156,12 @@ def validate_register_settings(values):
         number(value, 0, (1 << 32) - 1, "register setting value")
 
 
+def related(left, right):
+    """Match an exact key or an overlapping parent and child."""
+    return (left == right or left.startswith(right + "/") or
+            right.startswith(left + "/"))
+
+
 def resolve(records, *, aliases=None, shared=None):
     """Resolve validated fact aliases and explicit compatible subresources.
 
@@ -214,10 +220,7 @@ with compatible attributes. Existing controller reservations stay exclusive.
             personalities[physical_ip] = item
         duplicate = False
         for previous in result:
-            related = (key == previous.key or
-                       key.startswith(previous.key + "/") or
-                       previous.key.startswith(key + "/"))
-            if not related:
+            if not related(key, previous.key):
                 continue
             if (personality is not None and previous.personality is not None and
                     personality != previous.personality):
@@ -236,6 +239,35 @@ with compatible attributes. Existing controller reservations stay exclusive.
         if not duplicate:
             result.append(item)
     return ResourcePlanIR(tuple(result))
+
+
+def route_keys(route, *, shared_pwm=False):
+    """Yield physical controller and pad claims in admission order."""
+    if route["kind"] == "external_bus":
+        yield "ip:" + route["controller"] + "/control"
+    elif route["kind"] != "gpio" and not shared_pwm:
+        yield "controller:" + route["controller"]
+    for pin in route["pins"]:
+        yield "pin:" + pin["pin"]
+
+
+def mode_resources(route, hardware, mode):
+    """Shared facts before any owner, IRQ sharing or option-specific claims."""
+    traits = mode_traits(route["kind"], mode)
+    irqs = (tuple(normalize_resource("irq:" + irq) for irq in hardware["irq"])
+            if traits.irq else ())
+    resources = (*hardware.get("resources", ()), *route.get("resources", ()),
+                 *route.get("mode_resources", {}).get(mode, ()))
+    dma = route_dma(route, mode) if traits.dma else ()
+    return traits, irqs, resources, dma
+
+
+def dma_keys(provider, traits, lanes):
+    """A DMA lane can have completion polled or signalled by the peripheral."""
+    for lane in lanes:
+        yield "dma:" + lane
+        if traits.dma_irq:
+            yield provider.dma_irq(lane)
 
 
 def resource_claims(provider):

@@ -3,11 +3,47 @@
 FreeRTOS profiles and the strict ThreadX static-port policy remain independent.
 They create no tasks, queues, Tick hardware, buffers or product recovery policy.
 """
-from dataclasses import replace
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from types import MappingProxyType
+from typing import TYPE_CHECKING
 
-from tools.configure.ir import KernelProfileIR
-from tools.configure.providers.common import fail, integer
+from tools.configure.records import Record
+from tools.configure.validation import fail, integer
+
+
+@dataclass(frozen=True)
+class KernelProfileIR(Record):
+    profile: str
+    tick_source: str
+    tick_hz: int
+    tick_reload: int | None
+    max_priorities: int
+    syscall_priority: int
+    kernel_policy: str
+    kernel_port: str
+    memory_protection: bool
+    system_call_stack_words: int
+    security_model: str
+    secure_idle_stack_bytes: int
+    idle_stack_words: int
+    max_task_name_len: int
+    mutexes: bool
+    counting_semaphores: bool
+    task_notifications: bool
+    notification_slots: int
+    trace: bool
+    runtime_stats: bool
+    tickless: bool
+    lowpower_port: str
+    min_stack_words: int
+    stack_alignment_bytes: int
+    definitions: Mapping
+
+
+if TYPE_CHECKING:
+    from tools.configure.threadx import ThreadXKernelProfileIR
+    ResolvedKernel = KernelProfileIR | ThreadXKernelProfileIR | None
 
 
 _STANDARD = {"tick_source": "systick", "tick_hz": 1000,
@@ -50,7 +86,7 @@ def default_syscall(has_basepri, priority_bits):
     return (10 if priority_bits == 8 else 5) if has_basepri else 0
 
 
-def resolve(choices, cpu, clock_hz):
+def resolve(choices, cpu, clock_hz) -> "ResolvedKernel":
     """Select a typed backend policy against exact CPU Port and clock facts."""
     if cpu.backend == "threadx":
         from tools.configure import threadx
@@ -62,7 +98,7 @@ def resolve(choices, cpu, clock_hz):
     from tools.configure import lowpower
     if choices is None:
         choices = {}
-    if not isinstance(choices, dict):
+    if not isinstance(choices, Mapping):
         fail("OS policy: expected object")
     unknown = choices.keys() - FIELDS
     if unknown:
@@ -162,12 +198,11 @@ def resolve(choices, cpu, clock_hz):
         "NEXUS_OS_STACK_ALIGNMENT_BYTES": 8,
         "NEXUS_IRQ_KERNEL_POLICY": 2 if cpu.has_basepri else 1,
     }
-    record = {**options, "profile": profile, "tick_reload": reload,
-              "syscall_priority": ceiling, "kernel_policy": policy,
-              "kernel_port": port,
-              "min_stack_words": minimum, "stack_alignment_bytes": 8,
-              "definitions": definitions}
-    return KernelProfileIR.from_validated(record)
+    options.update(profile=profile, syscall_priority=ceiling)
+    return KernelProfileIR(
+        **options, tick_reload=reload, kernel_policy=policy, kernel_port=port,
+        min_stack_words=minimum, stack_alignment_bytes=8,
+        definitions=MappingProxyType(definitions))
 
 
 def bind(cpu, kernel):

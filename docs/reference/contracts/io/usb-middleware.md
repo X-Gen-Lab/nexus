@@ -12,6 +12,8 @@ source_language: zh_CN
 
 ## 按需官方 Core middleware
 
+通过 TOML 或直接调用 CMake 选择 ST USB Device 或 Host Core 时，生产平台的包中必须声明 `"vendor": "stm32"`。配置器依据所选包的厂商字段判断，不按系列名称前缀推断。内建 Native 模型仅供测试。CPU Runtime、未知厂商和其他厂商均不能选入。
+
 `st-usb-device` 与 `st-usb-host` 只准备精确锁定的相应 middleware Core。
 `components/protocols/st_usb_device` 和 `components/protocols/st_usb` 使用调用者静态 state、slots、
 staging、有限 deadline 和显式 Thread step。官方 Handle／class／descriptor 回调表

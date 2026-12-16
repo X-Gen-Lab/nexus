@@ -27,7 +27,7 @@ nexus_google_test(nexus_stm32_flash_program_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_lifecycle.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_coordinator.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/system_lifecycle.c"
-    LIBRARIES Nexus::NativeModel Nexus::Arch
+    LIBRARIES Nexus::NativeModel Nexus::IOFlashMaintenance Nexus::Arch
     INCLUDES "${flash_bundle}"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
@@ -56,7 +56,7 @@ target_compile_options(
 nexus_google_test(nexus_stm32_flash_bank_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/memory/stm32_flash_bank_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/flash/flash.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOFlashMaintenance Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/arch/include"
 )

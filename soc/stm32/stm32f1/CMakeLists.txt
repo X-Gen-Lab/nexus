@@ -195,6 +195,7 @@ endif()
 nexus_controller_modes(f1_fsmc external_bus)
 nexus_controller_modes(f1_sdio block)
 nexus_controller_modes(f1_cec cec)
+# Pad ownership is private. Selected GPIO ports already come through nexus_io.
 if(
     f1_gpio
     OR f1_uart
@@ -226,7 +227,6 @@ if(
     OR f1_pma_ep1
 )
     target_sources(nexus_soc_stm32f1 PRIVATE drivers/gpio/gpio.c)
-    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOGPIO)
 endif()
 if("irq-frames" IN_LIST f1_cec)
     target_sources(nexus_soc_stm32f1 PRIVATE drivers/cec/cec.c)
@@ -315,7 +315,10 @@ if(
     OR "rx-dma-circular" IN_LIST f1_uart
 )
     target_sources(nexus_soc_stm32f1 PRIVATE drivers/uart/uart_rx_dma.c)
-    target_link_libraries(nexus_soc_stm32f1 PRIVATE Nexus::IOStream)
+    target_link_libraries(
+        nexus_soc_stm32f1
+        PRIVATE Nexus::IOStream Nexus::IODMA
+    )
 endif()
 if("rx-dma-circular" IN_LIST f1_uart)
     target_compile_definitions(

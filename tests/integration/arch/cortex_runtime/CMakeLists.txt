@@ -22,7 +22,13 @@ add_executable(nexus_cortex_runtime main.c)
 nexus_apply_firmware_policy(nexus_cortex_runtime)
 target_link_libraries(
     nexus_cortex_runtime
-    PRIVATE Nexus::Runtime Nexus::CoreRequest Nexus::CoreTime
+    PRIVATE
+        Nexus::Runtime
+        Nexus::CoreRequest
+        Nexus::CoreTime
+        Nexus::ArchCycle
+        Nexus::ArchCache
+        Nexus::ArchProtection
 )
 target_link_options(
     nexus_cortex_runtime

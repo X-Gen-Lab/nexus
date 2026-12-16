@@ -24,41 +24,41 @@ nexus_google_test(nexus_spi_async_owner_mock_test SOURCES "${nexus_google_root}/
 
 nexus_google_test(nexus_hardware_contract_test
     SOURCES "${nexus_google_root}/io/dma_test.cpp" "${nexus_google_root}/io/stream_test.cpp" "${nexus_google_root}/os/wake_test.cpp"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOADCObserver Nexus::IOStream Nexus::IODMA Nexus::IOWake Nexus::Arch
 )
 
 nexus_google_test(nexus_i2c_bus_clear_test
     SOURCES "${nexus_google_root}/io/i2c_bus_clear_test.cpp"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IOI2CBusClear
 )
 
 nexus_google_test(nexus_uart_rs485_test SOURCES "${nexus_google_root}/io/uart_rs485_test.cpp"
-    LIBRARIES Nexus::NativeModel Nexus::Arch
+    LIBRARIES Nexus::NativeModel Nexus::IOUARTRS485 Nexus::Arch
 )
 
 nexus_google_test(nexus_io_observer_test SOURCES "${nexus_google_root}/io/io_observer_test.cpp"
-    LIBRARIES Nexus::RequestObserver Nexus::OwnerObserver Nexus::IO
+    LIBRARIES Nexus::RequestObserver Nexus::OwnerObserver Nexus::IOStream
 )
 
 nexus_google_test(nexus_io_observation_contract_test
     SOURCES "${nexus_google_root}/io/io_observation_contract_test.cpp"
-    LIBRARIES Nexus::IO
+    LIBRARIES nexus_io_observation Nexus::IOUART Nexus::IOSPIAsync Nexus::IOI2CAsync
 )
 
 nexus_google_test(nexus_io_diagnostic_test
     SOURCES "${nexus_google_root}/io/io_diagnostic_test.cpp"
-    LIBRARIES Nexus::RequestObserver Nexus::IO
+    LIBRARIES Nexus::RequestObserver nexus_io_observation
 )
 
 nexus_google_test(nexus_io_owner_diagnostic_pipeline_test
     SOURCES "${nexus_google_root}/io/io_owner_diagnostic_pipeline_test.cpp"
-    LIBRARIES Nexus::RequestObserver Nexus::OwnerObserver Nexus::IO Nexus::UARTOwner
+    LIBRARIES Nexus::RequestObserver Nexus::OwnerObserver nexus_io_observation Nexus::UARTOwner
         Nexus::SPIAsyncOwner Nexus::NativeModel Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
 )
 
 nexus_google_test(nexus_static_lifecycle_test SOURCES "${nexus_google_root}/io/static_lifecycle_test.cpp"
-    LIBRARIES Nexus::Core
+    LIBRARIES Nexus::Lifecycle
 )
 
 nexus_google_test(nexus_spi_dma_transaction_test
@@ -68,17 +68,17 @@ nexus_google_test(nexus_spi_dma_transaction_test
 )
 
 nexus_google_test(nexus_io_state_machine_test SOURCES "${nexus_google_root}/io/io_state_machine_test.cpp"
-    LIBRARIES Nexus::RequestObserver Nexus::OwnerObserver Nexus::IO Nexus::UARTOwner
+    LIBRARIES Nexus::RequestObserver Nexus::OwnerObserver Nexus::IOADC Nexus::IOI2CAsync Nexus::IOSPIAsync Nexus::IOStream Nexus::IOUART Nexus::UARTOwner
         Nexus::SPIAsyncOwner Nexus::NativeModel
     INCLUDES "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
 )
 
 nexus_google_test(nexus_stream_storage_test SOURCES "${nexus_google_root}/io/stream_storage_test.cpp"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOStream Nexus::Arch
 )
 
 nexus_google_test(nexus_stream_profile_test SOURCES "${nexus_google_root}/io/stream_profile_test.cpp"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOADCStream Nexus::IOUARTStream Nexus::Arch
 )
 
 nexus_google_test(nexus_spi_dma_owner_test SOURCES "${nexus_google_root}/io/spi_dma_owner_test.cpp"

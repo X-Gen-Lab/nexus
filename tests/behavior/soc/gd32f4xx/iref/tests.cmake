@@ -10,7 +10,7 @@ nexus_google_test(gd32f4xx_iref_test
         "${gd_iref_spl}/Source/gd32f4xx_gpio.c"
         "${gd_iref_spl}/Source/gd32f4xx_rcu.c"
         "${gd_iref_spl}/Source/gd32f4xx_iref.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOCurrentRef Nexus::Arch
     INCLUDES "${gd_iref_soc}/include" "${gd_iref_soc}/drivers/iref" "${gd_iref_soc}/private"
         "${NEXUS_SOURCE_DIR}/io/private"
 )

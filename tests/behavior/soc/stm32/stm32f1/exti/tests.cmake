@@ -8,7 +8,7 @@ nexus_google_test(
         "${f1_exti_dir}/drivers/gpio/gpio.c"
         "${f1_exti_dir}/drivers/exti/exti.c"
     INCLUDES "${f1_exti_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOEXTI
+    LIBRARIES Nexus::Arch Nexus::IOEXTI
 )
 nexus_use_cmsis_core(stm32f103_exti_contracts)
 target_include_directories(

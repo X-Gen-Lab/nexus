@@ -1,0 +1,25 @@
+{
+  "suite": "integration",
+  "module_durations_seconds": {
+    "tests/integration/assemblies/gd32_advanced_pwm/test_package.py": 17.12,
+    "tests/integration/assemblies/gd32_bonded_gpio/test_package.py": 22.24,
+    "tests/integration/assemblies/gd32_exti/test_package.py": 19.68,
+    "tests/integration/assemblies/gd32_family_matrix/test_family_matrix.py": 22.23,
+    "tests/integration/assemblies/gd32_iref/test_package.py": 17.37,
+    "tests/integration/assemblies/gd32_pwm_group/test_package.py": 16.02,
+    "tests/integration/assemblies/gd32_spi5_quad/test_package.py": 13.66,
+    "tests/integration/assemblies/gd32_timer_inputs/test_package.py": 16.73,
+    "tests/integration/assemblies/gd32f470_exmc/test_package.py": 15.09,
+    "tests/integration/assemblies/gd32f4xx_dac/test_package.py": 18.92,
+    "tests/integration/assemblies/gd32f4xx_entropy/test_package.py": 16.77,
+    "tests/integration/assemblies/gd32f4xx_pwm/test_package.py": 16.56,
+    "tests/integration/assemblies/gd32f4xx_startup/test_can.py": 17.67,
+    "tests/integration/resources/test_build_artifacts.py": 78.44,
+    "tests/integration/resources/test_evidence_float_abi_consumers.py": 16.02,
+    "tests/integration/resources/test_hil_images.py": 48.42,
+    "tests/integration/resources/test_image_manifest.py": 160.43,
+    "tests/integration/sdk/test_build_system.py": 42.23,
+    "tests/integration/sdk/test_runtime_sdk.py": 79.03,
+    "tests/integration/sdk/test_source_sdk.py": 221.29
+  }
+}

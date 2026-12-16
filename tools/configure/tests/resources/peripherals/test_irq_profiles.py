@@ -109,16 +109,19 @@ class InterruptProfileTests(unittest.TestCase):
                 else:
                     self.assertNotIn('NEXUS_IRQ_SYSCALL_PRIORITY', header)
 
-    def test_abi_assertion_remains_separate_from_cpu_capability_facts(self):
+    def test_even_matching_abi_cannot_be_redeclared_in_the_assembly(self):
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / "assembly.toml"
+            bundle = Path(temp) / "generated"
             source.write_text('schema=2\nboard="native_reference"\n'
                               'backend="native"\nclock="model"\n'
-                              '[abi]\narch="native"\nfpu="none"\n'
-                              'float_abi="native"\n'
                               '[memory]\nmain_stack_bytes=2048\n')
-            ir = gate.resolve_ir(source, test_support=native_fixture(source))
-            self.assertFalse(ir.cpu["dwt_cyccnt"])
+            gate.configure(source, bundle, test_support=True)
+            source.write_text(source.read_text() + '[abi]\narch="native"\n'
+                              'fpu="none"\nfloat_abi="native"\n')
+            with self.assertRaisesRegex(gate.ConfigurationError, "unknown.*abi"):
+                gate.configure(source, bundle, test_support=True)
+            self.assertFalse(bundle.exists())
 
     def test_selected_irq_checks_fact_range_and_os_policy_before_generation(self):
         original = gate.ROOT / "tools/configure/assemblies/qiming-freertos-uart.toml"

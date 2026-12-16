@@ -1,6 +1,6 @@
 # UART nine-bit support is independently linked; default byte state is intact.
 nexus_google_test(nexus_uart_formats_test SOURCES "${nexus_google_root}/io/uart_formats_test.cpp"
-    LIBRARIES Nexus::NativeModel Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::NativeModel Nexus::CoreTime Nexus::IOUARTWord Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
 )
 

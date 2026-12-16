@@ -20,7 +20,8 @@
 #define CHECK(expression)                                                      \
     do {                                                                       \
         if (!(expression)) {                                                   \
-            fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #expression);   \
+            (void)fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__,           \
+                          #expression);                                        \
             return false;                                                      \
         }                                                                      \
     } while (0)
@@ -185,7 +186,7 @@ int main(void) {
                  {"architecture contract", architecture_contract}};
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         if (!cases[i].run()) {
-            fprintf(stderr, "FAIL %s\n", cases[i].name);
+            (void)fprintf(stderr, "FAIL %s\n", cases[i].name);
             return 1;
         }
         printf("PASS %s\n", cases[i].name);

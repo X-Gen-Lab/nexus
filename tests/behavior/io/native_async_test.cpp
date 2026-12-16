@@ -230,6 +230,27 @@ TEST_F(NativeAsync, UARTIDLEBlocksStayImmutableAndLossPrecedesLaterData) {
     EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
 }
 
+TEST_F(NativeAsync, UARTReconfigureRequiresExplicitWakeDetach) {
+    nx_native_uart_state_t state = {};
+    const nx_uart_port_t uart = {&nx_native_uart_ops, &state};
+    uint8_t ring[1] = {};
+    const nx_native_uart_config_t config = {NX_UART_RX_BYTES, ring, 1,
+                                            nullptr,          0,    false};
+    ASSERT_EQ(nx_native_uart_configure_instance(&state, &config), NX_SUCCESS);
+    WakeFacts facts;
+    const nx_irq_wake_t wake = {&facts, record_wake, false};
+    ASSERT_EQ(nx_uart_port_attach_wake(&uart, &wake, 5), NX_SUCCESS);
+    EXPECT_EQ(nx_native_uart_model_configure(&uart, &config), NX_ERROR_BUSY);
+    EXPECT_EQ(nx_native_uart_model_receive(&uart, 17, 0), NX_SUCCESS);
+    EXPECT_EQ(facts.calls, 1u);
+    EXPECT_FALSE(facts.masked);
+    ASSERT_EQ(nx_uart_port_attach_wake(&uart, nullptr, 5), NX_SUCCESS);
+    ASSERT_EQ(nx_native_uart_model_configure(&uart, &config), NX_SUCCESS);
+    EXPECT_EQ(nx_native_uart_model_receive(&uart, 29, 0), NX_SUCCESS);
+    EXPECT_EQ(facts.calls, 1u);
+    EXPECT_EQ(nx_uart_port_stop(&uart), NX_SUCCESS);
+}
+
 TEST_F(NativeAsync, UARTStopPublishesFinalPrefixAndKeepsConsumerStorage) {
     nx_native_uart_state_t state = {};
     const nx_uart_port_t uart = {&nx_native_uart_ops, &state};

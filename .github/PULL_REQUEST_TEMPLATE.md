@@ -1,7 +1,7 @@
 ## Problem and resulting behavior
 
-Describe the concrete trigger, failure and resulting behavior. Identify the
-affected platform layer and any independent review needed for high-risk changes.
+Name the consumer, trigger, resulting behavior and non-goals. Give the risk
+level (R0–R4), affected layers, required approvals and independent review status.
 
 ## Contract and scope
 
@@ -9,10 +9,12 @@ Identify changed Core/Arch/I/O/OS/provider/component contracts and exact maintai
 modes. Explain retained storage, deadlines, cancellation/drain and failure state
 when applicable. Product policy and private PCB inputs belong in external consumers.
 
-For substantial changes, compare the base and candidate using the
-[engineering handbook](https://github.com/X-Gen-Lab/nexus/blob/main/docs/reference/contracts/engineering.md). Identify
-the consumer, what was removed or retained, the cost of change and retirement,
-and the evidence for any growth beyond the baseline.
+For substantial changes, record both SHAs and follow the
+[engineering handbook](https://github.com/X-Gen-Lab/nexus/blob/main/docs/reference/contracts/engineering.md).
+Compare owned code, API, configuration, state, dependencies, validation effort
+and resource costs in the same units. Explain what was removed, why remaining
+complexity is necessary and who owns its maintenance and retirement. Link one
+reproducible maintenance task with elapsed time, files touched and assistance.
 
 ## Executed validation
 

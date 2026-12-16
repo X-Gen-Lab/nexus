@@ -34,7 +34,7 @@ class ClosedF4SDKModesTests(unittest.TestCase):
                 for path in (*sources.values(), directory / profile.assembly):
                     self.assertTrue(path.is_file())
                     self.assertIn(path.relative_to(ROOT).as_posix(),
-                                  package.REQUIRED_FILES)
+                                  package.default_source_files())
                 self.assertIn(symbol, consumers.service_symbols(profile))
 
     def test_exact_profiles_are_unique_in_the_existing_plan(self):
@@ -47,7 +47,7 @@ class ClosedF4SDKModesTests(unittest.TestCase):
 
     def test_selected_profiles_own_payload_and_real_retained_methods(self):
         package, consumers = load("package_source_sdk"), load("verify_consumers")
-        required = set(package.REQUIRED_FILES)
+        required = set(package.default_source_files())
         for path in ("tests/integration/assemblies/stm32f4_qspi/mapped_consumer.c",
                      "tests/integration/assemblies/stm32f4_qspi/f479ni-qspi-map.toml",
                      "tests/integration/assemblies/stm32f4_sdio_hs/sd37-dma.toml",

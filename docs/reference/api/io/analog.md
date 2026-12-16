@@ -60,7 +60,7 @@ establish simultaneous multi-ADC sampling or a real power-board connection.
 measured aperture. `angle_at` and `observed_at` are software observations, and
 `planned_apply_at` is the intended next update. The caller's explicit bridge
 owns calibration, skew/angle interpretation, quantization and final limitation
-feedback to the [motor kernel](../components/control.md). See the
+feedback to the application’s control algorithm. See the
 [selected provider contract](../../../../soc/stm32/stm32f4/drivers/pwm_adc/README.md#电驱完整软件参考injected-power-stage)
 for the complete sampling-window inequalities and exact pins.
 

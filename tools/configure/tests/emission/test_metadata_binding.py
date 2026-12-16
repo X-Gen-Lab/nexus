@@ -1,14 +1,14 @@
 """Generated identities bind the canonical source-interface metadata bytes."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.configure import configure as gate, cpu, metadata, runtime
-from tools.configure.generation import factory
+from tools.configure import configure as gate, metadata, runtime
 
 
 class MetadataBindingTests(unittest.TestCase):
@@ -45,6 +45,29 @@ class MetadataBindingTests(unittest.TestCase):
         value.update(changes)
         self.policy_path.write_text(json.dumps(value))
 
+    def test_regular_file_admission_observes_the_leaf_once_without_following(self):
+        path = self.policy_path
+        with patch("os.stat", wraps=os.stat) as follow, \
+                patch("os.lstat", wraps=os.lstat) as direct:
+            self.assertEqual(metadata.regular(path), path)
+        calls = [call for call in follow.call_args_list if Path(call.args[0]) == path]
+        self.assertFalse(any(call.kwargs.get("follow_symlinks", True) for call in calls))
+        observations = len(calls) + sum(
+            Path(call.args[0]) == path for call in direct.call_args_list)
+        self.assertEqual(observations, 1)
+
+    def test_regular_file_rechecks_every_parent_before_normalization(self):
+        parent = self.policy_path.parent
+        alias = self.root / "alias"
+        alias.symlink_to(parent, target_is_directory=True)
+        cycle = self.root / "cycle"
+        cycle.symlink_to(cycle, target_is_directory=True)
+        metadata.regular(self.policy_path)
+        for path in (alias / ".." / metadata.POLICY, alias / self.policy_path.name,
+                     parent, parent / "missing.json", cycle / "file"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                metadata.regular(path)
+
     def test_owner_observer_is_an_explicit_optional_component(self):
         self.assembly.write_text(self.assembly.read_text().replace(
             '[memory]', 'components=["owner-observer"]\n[memory]'))
@@ -61,7 +84,7 @@ class MetadataBindingTests(unittest.TestCase):
         header = (output / "nexus_config.h").read_text()
         self.assertIn(f'#define NEXUS_PLATFORM_VERSION "{self.version}"', header)
         self.assertIn(f'#define NEXUS_FACTORY_ABI_EPOCH {self.epoch}U', header)
-        self.assertEqual(factory.FACTORY_ABI_EPOCH, self.epoch)
+        self.assertEqual(metadata.FACTORY_ABI_EPOCH, self.epoch)
 
     def test_assembly_policy_change_invalidates_configuration_identity(self):
         before = gate.resolve_ir(self.assembly, self.root, test_support=True).configuration_sha256
@@ -133,7 +156,7 @@ class MetadataBindingTests(unittest.TestCase):
 
     def test_runtime_policy_change_during_emission_is_rejected(self):
         output = self.root / "runtime-output"
-        original = cpu.emit_profile
+        original = runtime._emit
 
         def changing(*args, **kwargs):
             result = original(*args, **kwargs)
@@ -141,22 +164,22 @@ class MetadataBindingTests(unittest.TestCase):
             return result
 
         with patch.object(runtime, "ROOT", self.root, create=True):
-            with patch.object(cpu, "emit_profile", changing):
+            with patch.object(runtime, "_emit", changing):
                 with self.assertRaisesRegex(ValueError, "changed"):
                     runtime.configure(self.runtime, output)
         self.assertFalse(output.exists())
 
-    def test_direct_cpu_cli_emits_and_binds_policy(self):
+    def test_runtime_cli_emits_and_binds_policy(self):
         output = self.root / "cpu-output"
-        args = ['--facts', str(self.cpu_facts), '--backend', 'baremetal',
+        args = ['--assembly', str(self.runtime),
                 '--output', str(output)]
-        with patch.object(cpu, "ROOT", self.root, create=True):
-            self.assertEqual(cpu.main(args), 0)
+        with patch.object(runtime, "ROOT", self.root):
+            self.assertEqual(runtime.main(args), 0)
             before = json.loads((output / "resolved-cpu.json").read_text())
             self.assertIn(f'#define NEXUS_FACTORY_ABI_EPOCH {self.epoch}U',
                           (output / "nexus_config.h").read_text())
             self.change_policy(semantic_version=self.other_version)
-            self.assertEqual(cpu.main(args), 0)
+            self.assertEqual(runtime.main(args), 0)
             after = json.loads((output / "resolved-cpu.json").read_text())
             self.assertNotEqual(before['input_sha256'], after['input_sha256'])
 

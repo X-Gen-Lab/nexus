@@ -183,9 +183,7 @@ def resolve_catalogue(root=configure.ROOT):
         raise ValueError("Assembly catalogue differs from maintained TOML references: " +
                          str(sorted(set(entries) ^ actual)))
     references = []
-    for name in entries:
-        path = root / name
-        result = configure.resolve_ir(path, root)
+    for path, result in configure.resolve_fixtures((root / name for name in entries), root):
         references.append({
             "assembly": path.relative_to(root).as_posix(),
             "board": result.board, "family": result.soc_family,

@@ -297,6 +297,9 @@
     {
       "kind": "i2c",
       "mode": "irq-messages",
+      "io_domains": [
+        "i2c_async"
+      ],
       "controllers": [
         "I2C1",
         "I2C2",
@@ -504,6 +507,9 @@
     {
       "kind": "i2c",
       "mode": "dma-messages",
+      "io_domains": [
+        "i2c_async"
+      ],
       "controllers": [
         "I2C1",
         "I2C2",

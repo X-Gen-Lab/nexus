@@ -1,15 +1,15 @@
 /**
  * \file            power_rtc_integration_test.cpp
- * \brief           Real RTC, System, power and static Core suspension together
+ * \brief           Real RTC, System, power and platform suspension together
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-11-10
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/core/fault.h"
-#include "nexus/core/platform_lifecycle.h"
 #include "nexus/platform/clock_domain_owner.h"
 #include "nexus/soc/stm32f4_power.h"
+#include "platform_model.h"
 #include "power_rtc_integration_model.h"
 #include <cstring>
 #include <gtest/gtest.h>
@@ -120,15 +120,14 @@ class PowerRtcIntegration : public testing::Test {
         ASSERT_EQ(NX_SUCCESS, nx_clock_domain_construct(&domain, 1U));
     }
     void Prepare() {
-        ASSERT_EQ(
-            NX_SUCCESS,
-            nx_platform_lifecycle_start(&plan, &platform, nullptr).primary);
+        ASSERT_EQ(NX_SUCCESS,
+                  nx_model_platform_start(&plan, &platform, nullptr).primary);
         nx_rtc_wakeup_t wake{true, NX_RTC_WAKE_DIV16, 1U};
         ASSERT_EQ(NX_SUCCESS, nx_rtc_port_wakeup(&rtc_port, &wake));
         ASSERT_EQ(NX_SUCCESS,
                   nx_rtc_port_wake_route(&rtc_port, NX_RTC_EVENT_WAKEUP));
         ASSERT_EQ(NX_SUCCESS,
-                  nx_platform_lifecycle_suspend(&plan, &platform, nullptr));
+                  nx_model_platform_suspend(&plan, &platform, nullptr));
         ASSERT_EQ(NX_SUCCESS,
                   nx_rtc_port_standby_prepare(&rtc_port, 0U, 32U, &standby));
         ASSERT_EQ(NX_SUCCESS, nx_clock_domain_close(&domain, &barrier));
@@ -143,9 +142,9 @@ class PowerRtcIntegration : public testing::Test {
                       nx_rtc_port_standby_restore(&rtc_port, &standby));
         }
         if (platform.stage == NX_PLATFORM_SUSPENDED) {
-            EXPECT_EQ(NX_SUCCESS,
-                      nx_platform_lifecycle_resume(&plan, &platform, nullptr)
-                          .primary);
+            EXPECT_EQ(
+                NX_SUCCESS,
+                nx_model_platform_resume(&plan, &platform, nullptr).primary);
         }
         EXPECT_EQ(NX_SUCCESS, nx_rtc_port_stop(&rtc_port));
         if (rtc_state.effects != 0U) {
@@ -154,14 +153,14 @@ class PowerRtcIntegration : public testing::Test {
                       nx_rtc_port_backup_handoff(&rtc_port, &handoff));
         }
         EXPECT_EQ(NX_SUCCESS,
-                  nx_platform_lifecycle_stop(&plan, &platform, nullptr));
+                  nx_model_platform_stop(&plan, &platform, nullptr));
     }
 };
 } /* namespace */
 
 TEST_F(PowerRtcIntegration, UnselectedDurationWakeupAddsNoHardwareBehavior) {
     ASSERT_EQ(NX_SUCCESS,
-              nx_platform_lifecycle_start(&plan, &platform, nullptr).primary);
+              nx_model_platform_start(&plan, &platform, nullptr).primary);
     nx_rtc_period_t actual{123U, 456U};
     const auto writes = g_f407_rtc_model.writes;
     EXPECT_EQ(NX_ERROR_UNSUPPORTED,
@@ -188,7 +187,7 @@ TEST_F(PowerRtcIntegration, StandbyReceiptCrossesRealSystemStopAndColdResume) {
     EXPECT_NE(0U, g_f407_rtc_model.rtc.ISR & RTC_ISR_WUTF);
     EXPECT_NE(0U, g_f407_rtc_model.exti.PR & NX_STM32_WAKE_RTC_TIMER);
     ASSERT_EQ(NX_SUCCESS,
-              nx_platform_lifecycle_resume(&plan, &platform, nullptr).primary);
+              nx_model_platform_resume(&plan, &platform, nullptr).primary);
     nx_rtc_snapshot_t snapshot{};
     EXPECT_EQ(NX_SUCCESS, nx_rtc_port_read(&rtc_port, &snapshot));
 }

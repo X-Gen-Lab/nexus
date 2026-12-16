@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 5bb8cd7cd9d717ceb4dc67e3e5ef195c5a07af85e7e0ed7a9d7ba0ae0ee561ae\n"
+"X-Nexus-Source-SHA256: 9d9d87c10be48b1ecc70ba19358924df16cb899a93e0366bb81f74a461325f97\n"
 
 #: ../../../../../../docs/reference/contracts/engineering.md:9
 msgid "平台工程手册"
@@ -64,26 +64,144 @@ msgstr ""
 
 msgid ""
 "重要变更在同一 PR "
-"比较基线和候选。记录自有代码、公共接口、直接依赖、配置选择、运行状态和验证义务的增减。通过一次局部修改说明需要理解哪些模块、谁承担升级与退役成本、何处节省后续工作。未选组件不得增加产品依赖。"
+"标明基线和候选的提交、工具、配置与计量单位。对照自有实现与测试规模、公共接口、直接依赖、配置选择、运行状态和验证义务。说明谁承担升级与退役成本。未选组件不得增加产品依赖。"
 msgstr ""
-"For substantial changes, compare the baseline and candidate in the same PR. "
-"Record additions and removals in first-party code, public interfaces, direct"
-" dependencies, configuration choices, runtime state and verification "
-"obligations. Use a local change to show which modules need to be understood,"
-" who bears upgrade and retirement costs and where future work is saved. "
-"Unselected components must add no product dependencies."
+"For substantial changes, identify the base and candidate commits, tools, "
+"configuration and units in the same PR. Compare the size of owned "
+"implementation and tests, public interfaces, direct dependencies, "
+"configuration choices, runtime state and verification obligations. Identify "
+"who owns upgrades and retirement. Unselected components must add no product "
+"dependencies."
+
+#: docs/reference/contracts/engineering.md:25
+msgid ""
+"申请加入 Core 的机制须有多个独立消费者，或为基本语义所必需。维护者要证明 合同稳定、可独立验证、不依赖具体设备、OS "
+"或产品策略，并说明共享实现节省了 哪些工作。组件按消费目标审查公开 API、最小依赖、每实例资源、执行上下文和 行为证据。由现有头文件、CMake "
+"目标、测试与独立 SDK 消费交叉核对。"
+msgstr ""
+"A mechanism proposed for Core must serve multiple independent consumers or "
+"be essential to basic semantics. Maintainers must demonstrate a stable, "
+"independently verifiable contract free of device, OS and product policy "
+"dependencies and explain the work saved by sharing the implementation. "
+"Review each component target for public API, minimum dependencies, per-"
+"instance resources, execution context and evidence of behavior. Cross-check "
+"headers, CMake targets, tests and independent SDK consumption."
+
+#: docs/reference/contracts/engineering.md:30
+msgid ""
+"稳定公共接口按版本管理兼容性。实验接口写明退出条件，平台专用接口标明适用 范围，内部接口留在实现内。退役前明确替代路径和移除条件，核对示例与消费者。"
+msgstr ""
+"Manage compatibility of stable public interfaces by version. Document exit "
+"criteria for experimental interfaces and the scope of platform-specific "
+"interfaces. Keep internal interfaces private. Before retirement, specify the"
+" migration path and removal criteria and check examples and consumers."
+
+#: docs/reference/contracts/engineering.md:33
+msgid ""
+"平台提议须列出需求、硬件能力与维护成本。实验通过声明范围的验证并落实维护者 后才承诺支持。冻结期间维护已有合同，暂停扩展。退役须完成消费者迁移，撤销 "
+"对应实现、配置、构建、测试、SDK 导出、示例与支持声明。每个大版本评估未来 六个月仅一名兼职维护者能否完成必要验证、修复和升级，标出需要缩减的承诺。"
+msgstr ""
+"Platform proposals must state the need, hardware capabilities and "
+"maintenance cost. Commit to support only after the experiment passes "
+"verification for its declared scope and has a maintainer. During a freeze, "
+"maintain existing contracts and pause expansion. Retirement requires "
+"migrating consumers and withdrawing the corresponding implementation, "
+"configuration, build rules, tests, SDK exports, examples and support claims."
+" For each major version, assess whether one part-time maintainer could "
+"handle required verification, fixes and upgrades over the next six months. "
+"Identify commitments to scale back."
 
 msgid ""
-"禁止循环或逆向的层级依赖、重复硬件所有者、相互冲突的权威事实、无合同的稳定能力、无证据的支持声明和缺失的必要验证。超出同类变更基线的规模、分支复杂度、依赖数或文件数触发范围审查。记录保留或精简的依据，不按行数拒绝变更。持续观察同类装配的构建时间、等待时间和变更传播范围。"
+"禁止循环或逆向的层级依赖、重复硬件所有者、相互冲突的权威事实、无合同的稳定能力、无证据的支持声明和缺失的必要验证。与同类变更基线比较有效代码行、分支、嵌套、依赖和触达文件。异常增长触发范围审查，不能只按行数拒绝变更或拆散状态机。"
 msgstr ""
-"Reject dependency cycles, reversed layer dependencies, duplicate hardware "
-"owners, conflicting authoritative facts, stable capabilities without "
-"contracts, unsupported claims and missing required verification. Review "
-"scope when size, branching complexity, dependency count or file count "
-"exceeds the baseline for comparable changes. Record the rationale for "
-"retention or simplification. Line counts alone do not justify rejection. "
-"Track build time, waiting time and change propagation for comparable "
-"assemblies."
+"Reject cyclic or reversed layer dependencies, duplicate hardware owners, "
+"conflicting sources of truth, stable capabilities without contracts, "
+"unsupported claims and missing required verification. Compare logical lines "
+"of code, branching, nesting, dependencies and files touched with similar "
+"changes. Unusual growth triggers scope review. Never reject changes or split"
+" state machines solely on line count."
+
+msgid "变更风险与验收"
+msgstr "Change risk and acceptance"
+
+msgid "按最高适用风险选择审查范围。风险等级与能力的维护层级相互独立。"
+msgstr ""
+"Use the highest applicable risk level to choose the review scope. Risk "
+"levels are independent of capability maintenance tiers."
+
+msgid "风险"
+msgstr "Risk"
+
+msgid "触发条件"
+msgstr "Trigger"
+
+msgid "验收要求"
+msgstr "Acceptance criteria"
+
+msgid "R0"
+msgstr "R0"
+
+msgid "说明或格式，合同不变"
+msgstr "Explanatory or formatting changes with no contract change"
+
+msgid "检查内容、链接、翻译和格式。"
+msgstr "Check content, links, translations and formatting."
+
+msgid "R1"
+msgstr "R1"
+
+msgid "既有合同内的私有修复或重构"
+msgstr "Private fixes or refactoring under an existing contract"
+
+msgid "修复保留真实失败和通过记录，纯重构证明行为等价。"
+msgstr ""
+"Keep actual failing and passing results for fixes. Demonstrate equivalent "
+"behavior for pure refactoring."
+
+msgid "R2"
+msgstr "R2"
+
+msgid "公共接口、配置或可选能力变更"
+msgstr "Changes to public interfaces, configuration or optional capabilities"
+
+msgid "先确认合同和消费者，独立核对失败路径、资源和适用的 SDK 消费。"
+msgstr ""
+"Confirm the contract and consumers first. Independently review failure "
+"paths, resources and applicable SDK consumption."
+
+msgid "R3"
+msgstr "R3"
+
+msgid "核心语义、资源归属、并发、时钟、IRQ／DMA、生命周期、持久化、恢复或跨层构建"
+msgstr ""
+"Core semantics, resource ownership, concurrency, clocks, IRQ/DMA, lifecycle,"
+" persistence, recovery or cross-layer builds"
+
+msgid "实施前约定不变量和验收用例，独立复核故障、迟事件及受影响矩阵。"
+msgstr ""
+"Agree on invariants and acceptance cases before implementation. "
+"Independently verify failures, late events and the affected matrix."
+
+msgid "R4"
+msgstr "R4"
+
+msgid "新子系统、第三方依赖、治理机制、门禁或支持承诺变更"
+msgstr ""
+"New subsystems or changes to third-party dependencies, governance "
+"mechanisms, gates or support commitments"
+
+msgid "单独取得维护者批准，独立审查来源、迁移、退出和门禁反例。"
+msgstr ""
+"Obtain separate maintainer approval. Independently review provenance, "
+"migration, retirement and gate counterexamples."
+
+msgid ""
+"预算例外在原 PR 写明范围、理由、独立合同、验证、批准者与复审条件。实现者不能自行批准放宽门禁、改变支持承诺或发行。例外不能豁免正确性和必要验证。"
+msgstr ""
+"Record the scope, rationale, independent contract, verification, approver "
+"and review conditions of any budget exception in the original PR. "
+"Implementers cannot approve their own gate relaxations, support changes or "
+"releases. Exceptions cannot waive correctness or required verification."
 
 msgid ""
 "独立审查时先查可删除的入口、重复状态和无效转发，再核对故障路径、借用与资源约束。风险决定复验范围。需求满足、适用门禁通过且剩余复杂度有依据时停止。未通过项保留原始证据，不能用评分抵消。"
@@ -110,6 +228,14 @@ msgstr ""
 " Board and firmware algorithms use C directly. CMake targets alone own "
 "software dependencies. Initialization does not start a scheduler, and "
 "factory lookup does not initialize hardware."
+
+#: docs/reference/contracts/engineering.md:48
+msgid "固件运行时独立于开发工具。生产构建以当前输入为准，无需历史验收结果。 验证工具读取实际装配决策和构建图，不能另行决定生产能力或源码选择。"
+msgstr ""
+"Firmware runs independently of development tools. Production builds use "
+"current inputs without relying on past acceptance results. Verification "
+"tools read the actual assembly decisions and build graph. They must not "
+"independently select production capabilities or sources."
 
 #: ../../../../workspace/nexus/docs/reference/contracts/engineering.md:20
 msgid "保留厂商仓库、精确 gitlink、来源锁和许可证。按装配准备、编译和导出依赖。 未选择的库存留在仓库。生产范围以精确器件、板卡和模式为准。"
@@ -252,6 +378,36 @@ msgstr ""
 msgid "对照执行计划与回执"
 msgstr "Match verification results to the plan"
 
+#: docs/reference/contracts/engineering.md:108
+msgid ""
+"`scripts/ci/verification.py` 的 `inventory` 枚举验证入口，`--detailed` 展开可用的用例与编译上下文。 "
+"集成域同时核对包内模块和显式登记的独立入口。共享夹具不计作用例。每个 Native 模式分别核对 "
+"GoogleTest 和独立 C 合同。缺失、重复或跳过的用例不能通过验收。"
+msgstr ""
+"In `scripts/ci/verification.py`, `inventory` lists verification entry points. "
+"Add `--detailed` to expand available cases and compilation contexts. "
+"The integration suite checks both package modules and explicitly registered "
+"standalone entry points. Shared fixtures do not count as test cases. "
+"Each Native mode checks GoogleTest cases and standalone C contracts separately. "
+"Missing, duplicate or skipped cases prevent acceptance."
+
+#: docs/reference/contracts/engineering.md:112
+msgid ""
+"`plan` 列出本次义务，`execute` 执行计划，`qualify` 复核原始回执。 "
+"`developer` 仅提供 Native Debug 反馈，`pr` 沿用变更门禁，`integration` 和 `release` "
+"执行完整软件矩阵。`graph` 和 `shadow` 只评估选择策略，保留既有必跑项。 "
+"本地软件矩阵通过后，发行资格仍为 `BLOCKED`。发行负责人须另行核验独立冷构建的复现结果和审查结论。 "
+"实板资格单独核验。"
+msgstr ""
+"`plan` lists the obligations for this run, `execute` runs the plan and "
+"`qualify` checks the original receipts. The `developer` profile provides "
+"Native Debug feedback only. The `pr` profile uses the existing change gates. "
+"Both `integration` and `release` run the complete software matrix. "
+"`graph` and `shadow` evaluate selection only. All mandatory checks remain in force. "
+"Release qualification remains `BLOCKED` after the local software matrix passes. "
+"The release owner must separately verify the independent cold build reproduction "
+"and review findings. Hardware qualification requires separate verification."
+
 #: ../../../../../../../docs/reference/contracts/engineering.md:77
 msgid "在干净检出根目录运行 `python -B scripts/ci/verification.py plan --base \"$(git rev-parse HEAD^)\" --run-id 1`。把每次本地运行的编号换成独立值。在 `build/verification/plan.json` 查看改动两侧的归属、选择理由、预计成本和报告路径。PR 同时考虑贡献分支及实际合并树的变更。只有已审的纯正文和私有行为用例改动可以缩小既有作业范围。基线不明、生成器、公共接口、工具链或未知输入走完整矩阵。"
 msgstr "Run `python -B scripts/ci/verification.py plan --base \"$(git rev-parse HEAD^)\" --run-id 1` at the root of a clean checkout. Give each local run a distinct number. Inspect `build/verification/plan.json` for ownership on both sides, selection reasons, cost estimates and report paths. For a PR, consider changes to both the contributing branch and the tested merge tree. Only reviewed prose and private behavior test edits may narrow the existing job set. An unknown baseline, generators, public interfaces, toolchains and unknown inputs require the full matrix."
@@ -260,13 +416,36 @@ msgstr "Run `python -B scripts/ci/verification.py plan --base \"$(git rev-parse 
 msgid "`CI Status` 始终检查作业状态，再从同一源码重算计划。每个执行者校验本次报告，将计划摘要、检出身份、运行编号、尝试次数和制品摘要写入独立回执。源码 SDK 和提交风格检查使用贡献提交，其余作业使用实际检出。缺失、重复、取消、失败或跨次复用不能放行。重跑时执行整轮。独立的 Security 工作流另行核验。"
 msgstr "`CI Status` always checks job outcomes and then recomputes the plan from the same source. Each worker validates its current reports and records the plan digest, checkout, run number, attempt and artifact digest in its own receipt. Source SDK and commit style checks use the contributing commit. Other jobs use the tested checkout. Missing, duplicate, cancelled, failed or reused results cannot pass. Rerun the entire workflow when retrying. Verify the separate Security workflow independently."
 
-#: ../../../../../../../docs/reference/contracts/engineering.md:81
-msgid "每种 Native 模式在自己的构建树内按实际目标分组，共享已编译的依赖并检查默认目标。两种静态分析分别按编译上下文分组。装配分块在归档前比对文件内容，保留每个夹具的目录、预算和失败输出。历史耗时只用于排序和估算。"
-msgstr "Each Native mode groups actual targets in its own build tree, shares compiled dependencies and checks the default target. The two static analyzers group compilation contexts independently. Assembly workers compare file contents when archiving and retain each fixture’s directory, budget and failure output. Historical timings only inform ordering and cost estimates."
+msgid ""
+"每种 Native 模式在自己的构建树内按实际目标分组，共享已编译的依赖并检查默认目标。两种静态分析分别按编译上下文分组。ARM "
+"执行者按本批装配所需依赖的并集准备输入。装配分块在归档前比对文件内容，保留每个夹具的目录、预算和失败输出。历史耗时只用于排序和估算。"
+msgstr ""
+"Each Native mode groups actual targets in its own build tree, shares "
+"compiled dependencies and checks the default target. Both static analyses "
+"group by compilation context. Each ARM worker prepares the union of "
+"dependencies needed for its assembly batch. Before archiving, compare file "
+"contents across assembly shards and retain each fixture's directory, budgets"
+" and failure output. Historical timings serve only for ordering and "
+"estimation."
 
 #: ../../../../../../../docs/reference/contracts/engineering.md:83
 msgid "解开前后两轮的计划、汇总和装配制品，各自保留 `plan.json`、`summary.json` 与 `assemblies-*` 子目录。在检出根运行 `python -B scripts/ci/assembly_evidence.py --shadow BEFORE AFTER`。两侧的目标来自 CMake File API，实际头文件依赖来自 Ninja。只有可配对的观测图才建议局部镜像和上下文。缺失的图和条件分支不能证明无影响。影子结果不替换完整门禁。"
 msgstr "Unpack each run’s plan, summary and assembly artifacts into its own directory, keeping `plan.json`, `summary.json` and the `assemblies-*` subdirectories. Run `python -B scripts/ci/assembly_evidence.py --shadow BEFORE AFTER` at the checkout root. Both sets of targets come from the CMake File API. Ninja supplies observed header dependencies. A narrower set of images and contexts is suggested only for paired observations. Missing graphs and unobserved conditional branches cannot establish that a change has no effect. The full gate remains in force during shadow evaluation."
+
+#: docs/reference/contracts/engineering.md:116
+msgid ""
+"影子报告的 `comparison` 为 `unavailable` 时，证据缺失或两轮不可比。`full` 表示 保守选择全量。其余两种结果才统计 "
+"`changed_contexts`，按镜像与编译上下文身份 计数，替换一个身份计一次移除和一次新增。`missed` 在 "
+"`missed_contexts` 列出漏选项， 必须回退全量。`covered` 表示已覆盖观测到的变化，漏选列表为空。"
+msgstr ""
+"In the shadow report, a `comparison` of `unavailable` means that evidence is"
+" missing or the runs cannot be compared. A value of `full` selects the full "
+"scope as a precaution. Only the other two outcomes report "
+"`changed_contexts`. Counts use both the image and compiler context identity."
+" Replacing one identity counts as one removal and one addition. A result of "
+"`missed` lists omissions in `missed_contexts` and requires a return to the "
+"full scope. A result of `covered` means that the prediction covered the "
+"observed changes and the list of omissions is empty."
 
 #: ../../../../../../docs/reference/contracts/engineering.md:72
 msgid "并行构建的目录所有权"
@@ -330,6 +509,59 @@ msgstr ""
 #: ../../../../../../docs/reference/contracts/engineering.md:94
 msgid "交付边界"
 msgstr "Delivery boundaries"
+
+#: docs/reference/contracts/engineering.md:140
+msgid "在[同条件对照](../../development/roadmap.md)开始前分别约定下列判据，逐项报告。"
+msgstr ""
+"Agree on each criterion before the [controlled "
+"comparisons](../../development/roadmap.md) and report the results "
+"separately."
+
+#: docs/reference/contracts/engineering.md:0
+msgid "判据"
+msgstr "Criterion"
+
+#: docs/reference/contracts/engineering.md:0
+msgid "处理方式"
+msgstr "How to apply it"
+
+#: docs/reference/contracts/engineering.md:0
+msgid "硬门禁"
+msgstr "Hard gate"
+
+#: docs/reference/contracts/engineering.md:0
+msgid ""
+"正确性、所有权、构建完整性或必要验证不通过，或交付级 P0／P1 缺陷未关闭，阻止交付。配置差异与 CI 义务的零漏报结论仅限已核对的用例和反例。"
+msgstr ""
+"Block delivery if any check of correctness, ownership, build integrity or "
+"required verification fails, or if a P0 or P1 delivery defect remains open. "
+"Claims of zero missed configuration changes or CI obligations apply only to "
+"the cases and counterexamples checked."
+
+#: docs/reference/contracts/engineering.md:0
+msgid "工程预算"
+msgstr "Engineering budget"
+
+#: docs/reference/contracts/engineering.md:0
+msgid ""
+"同配置比较 Flash、每实例 RAM、栈、运行时间和端到端等待。记录主机、系统、工具链、缓存状态、工作负载与重复次数。回退须说明代价并在 PR "
+"中取得批准，硬件上限仍须满足。"
+msgstr ""
+"Compare Flash, per-instance RAM, stack use, execution time and end-to-end "
+"wait under the same configuration. Record host hardware, OS, toolchain, "
+"cache state, workload and repeat count. Explain the cost of any regression "
+"and obtain approval in the PR. Hardware limits still apply."
+
+#: docs/reference/contracts/engineering.md:0
+msgid "产品指标"
+msgstr "Product metrics"
+
+#: docs/reference/contracts/engineering.md:0
+msgid "持续观察独立接入、排错、恢复、迁移和维护投入。按实际消费者报告收益，保留不利结果和缺失样本。"
+msgstr ""
+"Track the effort of independent integration, diagnosis, recovery, migration "
+"and maintenance over time. Report benefits by actual consumer, retaining "
+"unfavorable results and gaps in the sample."
 
 #: ../../../../../../docs/reference/contracts/engineering.md:96
 msgid ""

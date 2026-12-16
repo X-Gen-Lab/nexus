@@ -1,10 +1,12 @@
 """Static faces and common lifecycle order; SoC modules emit hardware wiring."""
 from tools.configure.providers import controller_constructions
 from tools.configure.ir import ConfigurationIR
-from tools.configure.generation.factory import (interface_type, public_include,
-                                     controller_class, controller_ordinals)
+from tools.configure.contracts import EXTERNAL_ENDPOINT_KINDS
+from tools.configure.generation.factory import (
+    controller_ordinals, interface_type, public_include, symbol,
+)
+from tools.configure.selected_contracts import controller_class, endpoint_class
 from tools.configure import gpio_phase
-from tools.configure import enhanced_endpoints
 from tools.configure import coupled_assembly
 from tools.configure import stream_profiles, uart_formats
 from tools.configure.generation.calls import DirectCall, InitializeSequence, Symbol
@@ -50,10 +52,6 @@ def _power_connections(nodes):
                    str(node.retain_on_failed_resume).lower() + ' };']
     source += ['    default: return nx_platform_acquire(index);', '    }', '}']
     return source, "nx_platform_suspend_controller", "nx_platform_resume_controller"
-
-
-def symbol(name):
-    return name.replace("-", "_")
 
 
 def _static_connections(construction):
@@ -158,23 +156,30 @@ def emit(result, *, constructions=None):
               ' * \\brief           Fixed typed aliases selected by one assembly.',
               ' * \\author          Nexus Team', ' */',
               '#ifndef NEXUS_BINDINGS_H', '#define NEXUS_BINDINGS_H',
-              '#include "nexus/core/platform_lifecycle.h"']
+              '#include "nexus/platform/lifecycle.h"']
     if uart_formats.probed(result):
         header.insert(-1, '#include "nexus_config.h"')
     for kind in sorted({controller_class(item) for item in selections}):
         header.append(f'#include "{public_include(kind)}"')
-    for kind in sorted({enhanced_endpoints.class_name(item)
-                        for item in result.devices} &
-                       {"spi_transaction_device",
-                        "spi_dma_transaction_device", "memory_window",
-                        "parallel16", "flash_async", "nand", "mapped_storage"}):
+    extra_headers = {"spi_transaction_device", "spi_dma_transaction_device",
+                     *EXTERNAL_ENDPOINT_KINDS}
+    for kind in sorted({endpoint_class(item) for item in result.devices} & extra_headers):
         header.append(f'#include "{public_include(kind)}"')
     if any(item.kind in {"eth", "eth_frames"} for item in selections):
         header.append('#include "nexus/io/mdio.h"')
+    # Instance tuning stays in the generated constructor. Publish only the
+    # selected faces and GPIO masks needed by applications.
+    for item in selections:
+        prefix = "NEXUS_" + symbol(item.id).upper()
+        header.append(f"#define {prefix}_SELECTED 1")
+        if item.kind == "gpio":
+            header.append(f"#define {prefix}_MASK {item.options.mask}u")
     header += ['#ifdef __cplusplus', 'extern "C" {', '#endif',
                '/** \\brief Startup-only; no scheduler or product worker is created.',
-               ' * \\return Primary/cleanup errors and retained effects. On error',
-               ' * all ports remain unusable; preserve contexts until cleanup.',
+               ' * \\return Primary/cleanup errors and retained effects. A failed',
+               ' * cold start admits no work. Keep contexts and retry stop for',
+               ' * incomplete withdrawal. A refused restart transfers no rights',
+               ' * to use ports or stop the existing owner.',
                ' * Unprovable cold rollback may mask IRQs and enter the platform',
                ' * fault observer, then park; it never returns an ownerless error.',
                ' */', 'nx_platform_start_result_t nx_platform_start(void);',
@@ -209,6 +214,8 @@ def emit(result, *, constructions=None):
                '/** \\brief Start with optional call-scoped failure metadata.',
                ' * \\param diagnostic Writable output or NULL; never retained.',
                ' * \\return The normal primary/cleanup/remaining-effects result.',
+               ' * A context refusal or refused restart reports CONTEXT before',
+               ' * acquisition. BUSY reentry leaves the diagnostic unchanged.',
                ' * Context, deadline and ownership rules match nx_platform_start.',
                ' */',
                'nx_platform_start_result_t nx_platform_start_diagnosed(nx_platform_diagnostic_t* diagnostic);',
@@ -345,7 +352,7 @@ def emit(result, *, constructions=None):
         source.append(f"void {connection.name}(void);")
         source.extend(connection.render())
     for device in result.devices:
-        class_name = enhanced_endpoints.class_name(device)
+        class_name = endpoint_class(device)
         header.append(f'extern const {interface_type(class_name, "endpoint")}* const nx_device_{symbol(device.id)};')
     for item in provider.shared_irqs(result):
         if isinstance(item, IrqConnection):
@@ -393,27 +400,12 @@ def emit(result, *, constructions=None):
                '    .resources_resume = nx_platform_resources_resume', '};',
                r'/** \brief Observe the same serialized coordinator as startup. */',
                'bool nx_platform_ready(void) {',
-               '    return nx_platform_lifecycle_ready(&s_nx_platform_lifecycle);', '}',
-               r'/** \brief Start the static platform through its C coordinator. */',
-               'nx_platform_start_result_t nx_platform_start(void) {',
-               '    return nx_platform_lifecycle_start_local(',
-               '        &s_nx_platform_plan, &s_nx_platform_lifecycle, NULL, &s_nx_platform_identity);', '}',
-               r'/** \brief Add call-scoped metadata to the same C startup path. */',
-               'nx_platform_start_result_t nx_platform_start_diagnosed(nx_platform_diagnostic_t* diagnostic) {',
-               '    return nx_platform_lifecycle_start_local(',
-               '        &s_nx_platform_plan, &s_nx_platform_lifecycle, diagnostic, &s_nx_platform_identity);',
-               '}',
-               r'/** \brief Stop and retry only the remaining C owner receipts. */',
-               'nx_result_t nx_platform_stop(void) {',
-               '    return nx_platform_lifecycle_stop_local(',
-               '        &s_nx_platform_plan, &s_nx_platform_lifecycle, NULL, &s_nx_platform_identity);', '}',
-               r'/** \brief Add call-scoped metadata to the same C stop path. */',
-               'nx_result_t nx_platform_stop_diagnosed(nx_platform_diagnostic_t* diagnostic) {',
-               '    return nx_platform_lifecycle_stop_local(',
-               '        &s_nx_platform_plan, &s_nx_platform_lifecycle, diagnostic, &s_nx_platform_identity);',
-               '}']
-    for name, result_type in (("suspend", "nx_result_t"),
-                              ("resume", "nx_platform_start_result_t")):
+               '    return nx_platform_lifecycle_ready(&s_nx_platform_lifecycle);', '}']
+    for name, result_type, operation, mode in (
+            ("start", "nx_platform_start_result_t", "enter", "false"),
+            ("stop", "nx_result_t", "leave", "NX_PLATFORM_STOPPING"),
+            ("suspend", "nx_result_t", "leave", "NX_PLATFORM_SUSPENDING"),
+            ("resume", "nx_platform_start_result_t", "enter", "true")):
         for diagnosed in (False, True):
             suffix = "_diagnosed" if diagnosed else ""
             arguments = ("nx_platform_diagnostic_t* diagnostic"
@@ -421,8 +413,8 @@ def emit(result, *, constructions=None):
             diagnostic = "diagnostic" if diagnosed else "NULL"
             source += [r'/** \brief Fixed connection to the phased C owner. */',
                        f'{result_type} nx_platform_{name}{suffix}({arguments}) {{',
-                       f'    return nx_platform_lifecycle_{name}_local(',
+                       f'    return nx_platform_{operation}_local(',
                        '        &s_nx_platform_plan, &s_nx_platform_lifecycle, ' +
-                       diagnostic + ', &s_nx_platform_identity);', '}']
+                       f'{diagnostic}, &s_nx_platform_identity, {mode});', '}']
     header += ['#ifdef __cplusplus', '}', '#endif', '#endif', '']
     return '\n'.join(header), '\n'.join(source) + '\n'

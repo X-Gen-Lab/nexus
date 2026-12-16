@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import venv
 import zipfile
@@ -108,9 +109,67 @@ assert all(importlib.util.find_spec(n) is None for n in ('tools', 'scripts'))
             expected = (ROOT / "tools/configure" / (kind + ".schema.json")).read_text()
             self.assertEqual(json.loads(self.invoke("schema", kind).stdout), json.loads(expected))
 
+    def test_checkout_invocations_share_the_development_driver_and_preserve_failures(self):
+        self.assertIn("Python:", self.invoke("doctor", "--checkout", ROOT).stdout)
+        checkout = self.directory / "trusted checkout"
+        (checkout / ".git").mkdir(parents=True)
+        driver = checkout / "tools/dev/dev.py"
+        driver.parent.mkdir(parents=True)
+        driver.write_text("import json, sys\nprint(json.dumps(sys.argv[1:]))\nsys.exit(19)\n")
+        for action in ("configure", "build", "test", "check", "verify"):
+            with self.subTest(action=action):
+                options = (["--jobs", "2", "--parallel-modes", "1", "--presets", "native-debug"]
+                           if action == "verify" else ["--preset", "native-debug"])
+                if action == "build":
+                    options += ["--target", "consumer"]
+                result = self.invoke(action, "--checkout", checkout, *options, status=19)
+                wanted = "matrix" if action == "verify" else action
+                self.assertEqual(json.loads(result.stdout), [wanted, *options])
+        self.invoke("test", "--checkout", self.sdk, "--preset", "native-debug", status=1)
+        self.invoke("verify", "--checkout", checkout, *self.fixture, status=2)
+        self.invoke("build", "--checkout", checkout, "--build-dir", self.empty, status=2)
+        self.invoke("check", "--checkout", checkout, "--assembly", self.assembly, status=2)
+        self.invoke("configure", "--checkout", checkout, "--preset", "native-debug",
+                    "--expected-revision", "f" * 40, status=2)
+        self.invoke("build", *self.fixture, "--preset", "native-debug", status=2)
+        self.invoke("prepare", "--checkout", checkout, "--preset", "native-debug",
+                    "--assembly", self.assembly, status=2)
+        self.invoke("sdk", "verify", *self.fixture, status=2)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX process replacement")
+    def test_terminating_only_nx_drains_cmake_before_releasing_the_lock(self):
+        from tools.dev.build_lock import build_lock
+
+        checkout = self.directory / "cancel checkout"
+        (checkout / ".git").mkdir(parents=True)
+        for name in ("tools/dev", "tools/evidence"):
+            shutil.copytree(ROOT / name, checkout / name)
+        build = checkout / "build/probe"
+        (checkout / "CMakePresets.json").write_text(json.dumps({
+            "version": 6, "configurePresets": [
+                {"name": "probe", "generator": "Ninja", "binaryDir": str(build)}]}))
+        (checkout / "CMakeLists.txt").write_text(
+            'cmake_minimum_required(VERSION 3.31)\nproject(probe NONE)\n'
+            'file(WRITE "${CMAKE_BINARY_DIR}/ready" "started")\n'
+            'execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 4)\n'
+            'file(WRITE "${CMAKE_BINARY_DIR}/done" "completed")\n')
+        with subprocess.Popen([self.nx, "configure", "--checkout", checkout,
+                               "--preset", "probe"], cwd=self.empty) as child:
+            deadline = time.monotonic() + 15
+            while not (build / "ready").exists() and child.poll() is None:
+                if time.monotonic() >= deadline:
+                    self.fail("CMake did not start")
+                time.sleep(0.01)
+            child.terminate()
+            self.assertEqual(child.wait(timeout=12), 130)
+        with build_lock(build):
+            self.assertFalse((build / "done").exists())
+            receipt = checkout / "build/quality/developer-command.command.json"
+            self.assertTrue(json.loads(receipt.read_bytes())["withdrawal_complete"])
+
     def test_relocated_verified_sdk_checks_and_generates_a_real_bundle(self):
         self.assertFalse((self.sdk / "scripts/ci").exists())
-        summary = json.loads(self.invoke("sdk", "verify", *self.fixture).stdout)
+        summary = json.loads(self.invoke("verify", *self.fixture).stdout)
         self.assertFalse(summary["publishable"])
         self.assertEqual(summary["snapshot_sha256"], self.identity["snapshot_sha256"])
         args = [*self.fixture, "--assembly", self.assembly]
@@ -122,7 +181,7 @@ assert all(importlib.util.find_spec(n) is None for n in ('tools', 'scripts'))
         self.assertEqual(resolved["part"], "STM32F407ZGT6")
         self.assertIn(resolved["configuration_sha256"], checked.stdout)
         self.assertFalse(any(self.sdk.rglob("*.pyc")))
-        self.assertEqual(json.loads(self.invoke("sdk", "verify", *self.fixture).stdout), summary)
+        self.assertEqual(json.loads(self.invoke("verify", *self.fixture).stdout), summary)
 
     def test_prepare_and_export_select_an_explicit_checkout_only(self):
         report = self.directory / "prepare.json"
@@ -141,10 +200,12 @@ assert all(importlib.util.find_spec(n) is None for n in ('tools', 'scripts'))
             self.assertEqual(selected["family"], "stm32f4")
             self.assertFalse(selected["network_authorized"])
         export = self.directory / "selected SDK"
-        result = self.invoke("sdk", "export", "--checkout", ROOT, "--output", export,
+        result = self.invoke("package", "--checkout", ROOT, "--output", export,
                              "--development-fixture")
         self.assertFalse(json.loads(result.stdout)["publishable"])
-        self.invoke("sdk", "verify", "--sdk-prefix", export, "--allow-development-fixture")
+        self.invoke("verify", "--sdk-prefix", export, "--allow-development-fixture")
+        self.invoke("prepare", "--checkout", ROOT, "--preset", "stm32-qiming-baremetal",
+                    status=1 if dirty else 0)
         self.invoke("prepare", "--checkout", self.sdk, "--assembly", self.assembly, status=1)
         self.invoke("prepare", "--checkout", ROOT, "--assembly", self.assembly,
                     "--allow-net", status=2)
@@ -277,7 +338,7 @@ assert all(importlib.util.find_spec(n) is None for n in ('tools', 'scripts'))
 
     def test_only_the_full_development_flag_admits_a_fixture(self):
         output = self.directory / "abbreviated"
-        for command in (("sdk", "verify"), ("check", "--assembly", self.assembly),
+        for command in (("verify",), ("check", "--assembly", self.assembly),
                         ("explain", "config", "--assembly", self.assembly),
                         ("configure", "--assembly", self.assembly, "--output", output)):
             for option in ("--a", "--allow", "--allow-development"):
@@ -288,14 +349,14 @@ assert all(importlib.util.find_spec(n) is None for n in ('tools', 'scripts'))
 
     def test_admission_requires_an_explicit_matching_sdk(self):
         self.invoke("check", "--assembly", self.assembly, status=2)
-        result = self.invoke("sdk", "verify", *self.options, status=1)
+        result = self.invoke("verify", *self.options, status=1)
         self.assertIn("not publishable", result.stderr)
         mismatch = [*self.options[:3], "0" * 40, "--allow-development-fixture"]
         result = self.invoke("check", *mismatch, "--assembly", self.assembly, status=1)
         self.assertIn("revision", result.stderr)
         invalid = {**self.identity, "schema": self.identity["schema"] + 1}
         with replaced(self.manifest, json.dumps(invalid).encode()):
-            result = self.invoke("sdk", "verify", *self.fixture, status=1)
+            result = self.invoke("verify", *self.fixture, status=1)
             self.assertIn("schema", result.stderr)
 
     def test_a_rehashed_foreign_verifier_is_not_the_installed_tool(self):

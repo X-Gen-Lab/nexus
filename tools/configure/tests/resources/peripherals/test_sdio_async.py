@@ -31,6 +31,7 @@ class SdioAsyncConfigurationTests(unittest.TestCase):
         result = self.resolve("sdio-irq", extra='[block.sd0.irq]\npriority=6\n')
         item, = result.controllers
         self.assertEqual(6, item.options.irq.priority)
+        self.assertEqual(result.required_io_domains, ("block", "block_async"))
         self.assertFalse(item.dma)
         self.assertIn("irq:SDIO", {value.key for value in result.claims})
         emitted = bindings.emit(result)[1]
@@ -72,6 +73,7 @@ class SdioAsyncConfigurationTests(unittest.TestCase):
                     result = configure.resolve_ir(assemblies / fixture / (mode + ".toml"))
                     item, = result.controllers
                     self.assertEqual(family, result.soc_family)
+                    self.assertEqual(asynchronous, "block_async" in result.required_io_domains)
                     face = "s_nx_block_async_" + item.id.replace("-", "_")
                     _, construction = bindings.emit(result)
                     _, lookup = factory.emit(result)
@@ -182,6 +184,7 @@ class SdioAsyncConfigurationTests(unittest.TestCase):
         # route. The old test changed only item.dma and left integration stale;
         # nexus_stm32_sdio_stream6_test owns the actual alternate-lane behavior.
         polling = self.resolve("sdio-poll")
+        self.assertEqual(polling.required_io_domains, ("block",))
         self.assertIn(".dma = NULL", bindings.emit(polling)[1])
         self.assertIn("#define NEXUS_STM32_SDIO_DMA_LANE 0u",
                       for_selection(polling).configuration_header(polling))
@@ -203,6 +206,7 @@ class SdioAsyncConfigurationTests(unittest.TestCase):
                               extra='[block.sd0.irq]\npriority=6\n')
         item, = result.controllers
         self.assertEqual("sdio", item.options.protocol)
+        self.assertEqual(result.required_io_domains, ("block", "sdio_io"))
         emitted = bindings.emit(result)[1]
         self.assertIn("NX_STM32_SDIO_IO", emitted)
         self.assertIn(".io = &s_nx_sdio_functions_sd0", emitted)

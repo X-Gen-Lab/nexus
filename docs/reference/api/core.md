@@ -11,19 +11,15 @@ These declarations come from public header files. Selection, lifecycle,
 supported execution modes and physical authorization remain bounded by the
 corresponding design and support records.
 
-## Cold lifecycle entry points
+## Lifecycle ownership
 
-| Scope | Public entry and contract |
-| --- | --- |
-| Reversible resource transactions | [`lifecycle.h`](../../../core/include/nexus/core/lifecycle.h): `nx_lifecycle_start/stop` admits a static resource plan and retries retained reverse cleanup. |
-| Complete platform coordination | [`platform_lifecycle.h`](../../../core/include/nexus/core/platform_lifecycle.h): `nx_platform_lifecycle_start/stop` coordinates System, shared resources and physical controllers, with independent primary/cleanup results and optional call-scoped diagnostics. |
+Use [Core resource transactions](../../../core/include/nexus/core/lifecycle.h) for reversible resources. Supply zero-initialized state, keep the plan and owner receipts alive, and retry retained reverse cleanup with `nx_lifecycle_stop`.
 
-The [Core contract](../../../core/README.md) explains both mechanisms and their
-failure boundaries. Callers provide zero-initialized state, keep plans and owner
-receipts alive, serialize lifecycle calls and join users before stop. Factory
-lookup and ordinary I/O do not pass through either lifecycle engine. Complete
-types, callback requirements and C/C++ declarations remain in the linked public
-headers; neither mechanism starts a scheduler or establishes physical support.
+For an assembled platform use `nx_platform_start()` and `nx_platform_stop()` from `nexus_bindings.h`. Platform owns the plan for System, shared resources and physical controllers. Check the [result and diagnostic types](../../../platform/include/nexus/platform/lifecycle.h) for primary errors, cleanup errors and retained effects. Serialize lifecycle calls and join users before stop. Factory lookup and ordinary I/O stay independent of this sequence.
+
+Keep `primary` and `cleanup` separately. After a failed cold start, keep admission closed. If rollback fails or effects remain, the lifecycle owner keeps the contexts alive and retries `nx_platform_stop()` after addressing the fault. A failed stop may already have withdrawn some ports. Continue required drain service and retry stop without repeating application I/O. A failed resume with incomplete rollback requires a suspend retry because System remains live.
+
+`remaining_effects` can include permanent resources or a previously running platform. A refused restart gives the caller no right to stop that platform. With a fresh zeroed diagnostic, `nx_platform_start_diagnosed()` reports `NX_PLATFORM_PHASE_CONTEXT` for a context refusal or a restart rejected before acquisition. Synchronous reentry preserves the diagnostic. The [robot consumer](../../../tests/integration/robot/node.c) separates admission, final indicator access and withdrawal so a retry never writes a released GPIO.
 
 (fault_8h)=
 
@@ -94,8 +90,8 @@ headers; neither mechanism starts a scheduler or establishes physical support.
 :project: nexus
 ```
 
-## platform_lifecycle.h
+## Platform results and diagnostics
 
-```{doxygenfile} core/include/nexus/core/platform_lifecycle.h
+```{doxygenfile} platform/include/nexus/platform/lifecycle.h
 :project: nexus
 ```

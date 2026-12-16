@@ -3,10 +3,7 @@
 nexus_controller_modes(pwm_adc_modes pwm_adc)
 if(pwm_adc_modes)
     nexus_stm32f4_gpio(nexus_soc_stm32f4)
-    target_link_libraries(
-        nexus_soc_stm32f4
-        PRIVATE Nexus::IOPWMGroup Nexus::IODMA
-    )
+    target_link_libraries(nexus_soc_stm32f4 PRIVATE Nexus::IODMA)
     target_sources(
         nexus_soc_stm32f4
         PRIVATE

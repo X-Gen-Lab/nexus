@@ -78,7 +78,7 @@ uncertainty 为 unknown；近期读回不能证明 aperture 或没丢样。TAGGE
 显式调用 `nexus_add_lsm6dsox()` 或选择 `lsm6dsox` component profile 后才验证和编译
 上游依赖；普通设备目录加载只定义选择函数。应用链接 `Nexus::LSM6DSOX` 和所需的
 `Nexus::LSM6DSOXI2C`／`Nexus::LSM6DSOXSPI`，提供静态实例、端口和 config。算法
-继续通过 `Nexus::Algorithms` 消费，业务源码无需包含厂商头文件。
+通过 `Nexus::AlgorithmsAttitude` 消费，业务源码无需包含厂商头文件。
 
 `tests/behavior/components/devices/lsm6dsox_test.cpp` 直接执行真实官方 C 与 Nexus adapter，覆盖
 身份、复位、实际配置读回、SI 转换、溢出、失败停止、时钟和同步端口。姿态合同位于

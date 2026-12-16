@@ -1,3 +1,61 @@
+# Compile the production coordinator as C11 for injected owner plans.
+add_library(
+    nexus_platform_lifecycle_model
+    STATIC
+    "${nexus_google_root}/platform/platform_model.c"
+)
+target_include_directories(
+    nexus_platform_lifecycle_model
+    PUBLIC
+        "${NEXUS_SOURCE_DIR}/platform/include"
+        "${NEXUS_SOURCE_DIR}/platform/private"
+        "${nexus_google_root}/platform"
+)
+target_link_libraries(
+    nexus_platform_lifecycle_model
+    PUBLIC Nexus::CoreTypes
+    PRIVATE nexus_build_options nexus_owned_warnings
+)
+nexus_google_test(nexus_platform_lifecycle_test
+    SOURCES "${nexus_google_root}/platform/platform_lifecycle_test.cpp"
+    LIBRARIES nexus_platform_lifecycle_model
+)
+
+# Inject faults at the two hardware owners in the actual robot assembly.
+set(robot_source "${NEXUS_SOURCE_DIR}/tests/integration/robot")
+set(robot_bundle "${CMAKE_CURRENT_BINARY_DIR}/robot-lifecycle")
+execute_process(
+    COMMAND
+        "${Python3_EXECUTABLE}" -B
+        "${NEXUS_SOURCE_DIR}/tools/configure/configure.py" --test-support
+        --source-root "${NEXUS_SOURCE_DIR}" --assembly
+        "${robot_source}/native.toml" --output "${robot_bundle}"
+    COMMAND_ERROR_IS_FATAL ANY
+    OUTPUT_QUIET
+)
+nexus_google_configuration_inputs("${robot_bundle}")
+set_property(
+    SOURCE "${robot_bundle}/bindings.c"
+    APPEND
+    PROPERTY
+        COMPILE_DEFINITIONS
+            nx_native_gpio_stop_instance=nx_robot_gpio_stop
+            nx_native_uart_configure_instance=nx_robot_uart_configure
+)
+foreach(entry run uart_only)
+    set_source_files_properties(
+        "${robot_source}/${entry}.c"
+        PROPERTIES COMPILE_DEFINITIONS "main=nx_robot_${entry}"
+    )
+endforeach()
+nexus_google_test(nexus_robot_lifecycle_test
+    SOURCES "${nexus_google_root}/platform/robot_lifecycle_test.cpp"
+        "${robot_source}/node.c" "${robot_source}/chassis.c"
+        "${robot_source}/run.c" "${robot_source}/uart_only.c" "${robot_bundle}/bindings.c"
+    LIBRARIES Nexus::NativeModel Nexus::Arch
+    INCLUDES "${robot_bundle}" "${robot_source}" "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
+)
+
 # Register the production source once for models that must compile it with
 # their own CPU macros. Cold declarations belong only to this unit and its test.
 set(clock_source "${NEXUS_SOURCE_DIR}/platform/clock_domain/src/clock_domain.c")

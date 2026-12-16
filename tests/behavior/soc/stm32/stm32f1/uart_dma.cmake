@@ -13,7 +13,7 @@ function(f1_uart_dma_test target part)
             "${f1_uart_dir}"
             "${f1_uart_dir}/drivers/uart"
             "${NEXUS_SOURCE_DIR}/io/private"
-        LIBRARIES Nexus::Arch Nexus::Core Nexus::IOUART Nexus::IODMA
+        LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOUART Nexus::IODMA
     )
     nexus_use_cmsis_core(${target})
     target_include_directories(

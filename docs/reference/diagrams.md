@@ -166,8 +166,7 @@ schema3 按所选 `profile.packages` 与包导出归属收集源码，不从单�
 当前任务后端的构建结构。箭头表示构建期依赖，包含编译依赖和链接时的实现选择；
 每幅镜像选择一个任务后端，虚线表示可选扩展或按后端需要的依赖。
 业务依赖公共接口，装配侧持有选定后端的静态布局；图中不增加运行时转发层、对象池或 worker。
-设计与退出条件分别见[架构方案](../explanation/os-portability.md)和
-[实施清单](../development/os-portability-plan.md)。
+接口设计见[OS 架构](../explanation/os-portability.md)，退出要求见[执行合同](contracts/os/execution.md)。
 
 ![FIG-27：统一 OS 源码接口的当前构建依赖](../assets/diagrams/os-portability.svg)
 
@@ -213,20 +212,6 @@ owner、等待和调度为显式选择，不形成额外的必经转发层。
 ![FIG-34：控制与智能器件的执行和退出](../assets/diagrams/control-smart-devices.svg)
 
 [可编辑 DOT](../assets/diagrams/control-smart-devices.dot)。
-
-(fig-35-motor-control)=
-## FIG-35 电机与轴控制的调用和退出责任
-
-实线是显式调用或数据交付，虚线是借用与退出责任。Axis 消费完整目标，Drive
-交接有限参考和连续反馈；应用组合按标号连接 Current、独立电压计算与 Modulation，
-完成最终电压 tracking，再返回完整计划。PowerStage 与所选共享域管理硬件，
-组件不创建任务或另一个 owner。图表示当前可选软件组合；精确 F407ZG 配置、
-独立 ADC 共同域和未实施的硬件模式分别列明，不授予物理电机资格。
-详细责任见[电机与轴控制](../explanation/motor-control.md)。
-
-![FIG-35：电机与轴控制的调用和退出责任](../assets/diagrams/motor-control.svg)
-
-[可编辑 DOT](../assets/diagrams/motor-control.dot)。
 
 ## 图资源维护
 

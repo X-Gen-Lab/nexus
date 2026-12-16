@@ -74,6 +74,7 @@ target_link_libraries(
         contract_freertos_posix
         nexus_os_wait
         nexus_arch
+        nexus_sanitizer_options
         nexus_owned_warnings
 )
 target_sources(
@@ -86,7 +87,10 @@ add_executable(
 )
 target_link_libraries(
     contract_os_freertos
-    PRIVATE contract_os_freertos_posix nexus_owned_warnings
+    PRIVATE
+        contract_os_freertos_posix
+        nexus_sanitizer_options
+        nexus_owned_warnings
 )
 add_test(NAME contract_os_freertos COMMAND contract_os_freertos)
 set_tests_properties(

@@ -14,7 +14,7 @@ nexus_google_test(gd32f470_usbfs_test
         "${gd_usb_spl}/Source/gd32f4xx_rcu.c"
     INCLUDES "${gd_usb_cdc}" "${gd_usb_msc}" "${NEXUS_SOURCE_DIR}/tests/support/native/include" "${gd_usb_soc}" "${gd_usb_soc}/private" "${gd_usb_soc}/drivers/usb"
         "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"
-    LIBRARIES nexus_ip_dwc_otg_device Nexus::USBControl Nexus::USBACM Nexus::USBMSC Nexus::USBDescriptors Nexus::IO Nexus::Arch Nexus::IODMA Nexus::IOUSBDevice
+    LIBRARIES nexus_ip_dwc_otg_device Nexus::USBControl Nexus::USBACM Nexus::USBMSC Nexus::USBDescriptors Nexus::CoreTime Nexus::Arch Nexus::IODMA Nexus::IOUSBDevice
 )
 nexus_use_cmsis_core(gd32f470_usbfs_test)
 target_include_directories(

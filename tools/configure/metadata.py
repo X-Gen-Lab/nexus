@@ -6,11 +6,14 @@ never resolves hardware, executes tools, migrates input or promises binary ABI.
 from __future__ import annotations
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY = "dependencies/platform-compatibility.json"
+FACTORY_ABI_EPOCH = 7
 SCHEMA_NAMES = {"assembly_authoring", "assembly_projection", "typed_ir", "board",
                 "soc", "routes", "runtime_assembly", "cpu_facts",
                 "runtime_resolved", "source_sdk_manifest"}
@@ -19,9 +22,19 @@ VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 def regular(path):
     path = Path(path).absolute()
-    if any(part.is_symlink() for part in (path, *path.parents)) or not path.is_file():
-        raise ValueError(f"Input must be a regular file without symlinks: {path}")
-    return path
+    # One non-following observation per component. Keep .. until all its
+    # ancestors have been checked, including on repeated snapshot reads.
+    name = str(path)
+    expected = stat.S_ISREG
+    try:
+        while expected(os.lstat(name).st_mode):
+            parent = os.path.dirname(name)
+            if parent == name:
+                return path
+            name, expected = parent, stat.S_ISDIR
+    except OSError as error:
+        raise ValueError(f"Cannot inspect regular input {path}: {error}") from error
+    raise ValueError(f"Input must be a regular file without symlinks: {path}")
 
 
 def identity(path):

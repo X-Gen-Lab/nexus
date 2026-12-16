@@ -130,7 +130,7 @@ class ResolverTests(unittest.TestCase):
 
     def test_abi_contradiction_rejected(self):
         self.data["abi"] = {"arch": "cortex-m4", "fpu": "none", "float_abi": "soft"}
-        self.rejected("ABI contradicts")
+        self.rejected("unknown.*abi")
 
     def test_unknown_exact_variant_rejected(self):
         self.mutate(self.board_path, lambda item: item.update(soc="OTHER_MODEL"))

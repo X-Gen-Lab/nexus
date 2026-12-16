@@ -46,7 +46,8 @@ function(nexus_add_flashdb)
         PUBLIC Nexus::FAL
         PRIVATE
             nexus_flashdb_upstream
-            Nexus::Algorithms
+            Nexus::AlgorithmsCRC
+            Nexus::AlgorithmsEndian
             nexus_build_options
             nexus_owned_warnings
     )

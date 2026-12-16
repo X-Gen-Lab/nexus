@@ -13,7 +13,7 @@ foreach(i2c_suite IN ITEMS gd32f403_i2c_test gd32f403_smbus_test)
             "${gd403_i2c_spl}/Source/gd32f403_i2c.c"
             "${gd403_i2c_spl}/Source/gd32f403_gpio.c"
             "${gd403_i2c_spl}/Source/gd32f403_rcu.c"
-        LIBRARIES Nexus::IO Nexus::Arch
+        LIBRARIES Nexus::CoreTime Nexus::IOI2C Nexus::Arch
         INCLUDES "${gd403_i2c_soc}" "${gd403_i2c_soc}/../common/i2c" "${NEXUS_SOURCE_DIR}/io/private"
     )
     nexus_use_cmsis_core(${i2c_suite})
@@ -43,7 +43,7 @@ foreach(i2c_suite IN ITEMS gd32f403_i2c_test gd32f403_smbus_test)
     )
 endforeach()
 target_link_libraries(gd32f403_i2c_test PRIVATE Nexus::AT24C02)
-target_link_libraries(gd32f403_smbus_test PRIVATE Nexus::SMBus)
+target_link_libraries(gd32f403_smbus_test PRIVATE Nexus::SMBusTransaction)
 target_compile_definitions(gd32f403_smbus_test PRIVATE NX_GD32_SMBUS_HOST=1)
 target_include_directories(
     gd32f403_smbus_test

@@ -43,6 +43,16 @@ class HardwareImpactTests(unittest.TestCase):
         self.write("tools/configure/assemblies/" + name + ".toml",
                    f'schema=2\nbackend="baremetal"\nboard="{board}"\n')
 
+    def test_frozen_assemblies_ignore_uncommitted_changes_and_missing_files(self):
+        commit = self.git("rev-parse", "HEAD")
+        self.assembly("candidate", "alpha")
+        (self.root / "tools/configure/assemblies/beta.toml").unlink()
+        tree, rows = build_impact.frozen_assemblies(self.root, commit)
+        self.assertEqual(tree, self.git("rev-parse", "HEAD^{tree}"))
+        self.assertEqual({name: row["part"] for name, row in rows.items()},
+                         {"tools/configure/assemblies/alpha.toml": "f4-part",
+                          "tools/configure/assemblies/beta.toml": "g0-part"})
+
     def test_hosted_assembly_never_becomes_an_arm_firmware(self):
         path = "boards/espressif/esp32c3/example.toml"
         board = "boards/espressif/esp32c3/board.json"

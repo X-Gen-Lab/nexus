@@ -246,7 +246,7 @@ class BundleTransactionTests(unittest.TestCase):
 
 
 class RuntimeIncrementalTests(unittest.TestCase):
-    def test_runtime_sidecar_includes_factory_and_preserves_timestamps(self):
+    def test_runtime_sidecar_tracks_epoch_owner_and_preserves_timestamps(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             soc = json.loads((gate.ROOT / "tests/support/native/soc.json").read_text())
@@ -261,7 +261,8 @@ class RuntimeIncrementalTests(unittest.TestCase):
             before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns)
                       for p in output.iterdir()}
             paths = json.loads((output / "configuration_code_paths.json").read_text())
-            self.assertIn("tools/configure/generation/factory.py", paths)
+            self.assertIn("tools/configure/metadata.py", paths)
+            self.assertNotIn("tools/configure/generation/factory.py", paths)
             runtime.configure(assembly, output)
             after = {p.name: (p.read_bytes(), p.stat().st_mtime_ns)
                      for p in output.iterdir()}
@@ -308,7 +309,7 @@ class RuntimeIncrementalTests(unittest.TestCase):
             original = runtime.resolve
             def changing(*args, **kwargs):
                 result = original(*args, **kwargs)
-                path = code_root / "tools/configure/generation/factory.py"
+                path = code_root / "tools/configure/metadata.py"
                 path.write_bytes(path.read_bytes() + b"\n# concurrent edit\n")
                 return result
             with patch.object(runtime.dependencies, "ROOT", code_root):

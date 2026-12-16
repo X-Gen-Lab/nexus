@@ -151,7 +151,8 @@ void nx_arch_isb(void);
  *                  unprivileged caller. Does not enable/reset it. Only a
  *                  reviewed CPU profile may read the optional DWT registers.
  *
- * \note            Counter frequency follows CPU clock. Use unsigned snapshot
+ * \note            Link Nexus::ArchCycle on Cortex-M. Counter frequency
+ *                  follows CPU clock. Use unsigned snapshot
  *                  subtraction only for intervals shorter than 2^32 cycles;
  *                  this counter is neither shared monotonic time nor a
  *                  deadline.

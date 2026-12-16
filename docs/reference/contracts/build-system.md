@@ -27,9 +27,9 @@ CMake 拥有源文件列表和 target 依赖。包、事实、binding、公共�
 | `nexus_apply_firmware_policy(target)` | Runtime 自建 executable 显式采用最终镜像策略 |
 | `Nexus::ABI`、`Nexus::OS` | 分别表示二进制使用要求和所选 OS 后端 |
 
-`Nexus::CoreTypes` 提供头文件和 ABI 要求。时间运算、请求、可选观察者、栈观察、故障观察和硅片准入分别选择 `Nexus::CoreTime`、`Nexus::CoreRequest`、`Nexus::RequestObserver`、`Nexus::StackObservation`、`Nexus::CoreFault` 和 `Nexus::Silicon`。资源计划与整平台协调分别使用 `Nexus::Lifecycle` 和 `Nexus::PlatformLifecycle`。
+`Nexus::CoreTypes` 提供头文件和 ABI 要求。时间运算、请求、可选观察者、栈观察、故障观察和硅片准入分别选择 `Nexus::CoreTime`、`Nexus::CoreRequest`、`Nexus::RequestObserver`、`Nexus::StackObservation`、`Nexus::CoreFault` 和 `Nexus::Silicon`。可撤销资源计划使用 `Nexus::Lifecycle`。整平台协调由 `Nexus::Platform` 私有实现，应用只调用生成的启停入口。
 
-`Nexus::IOContract` 只提供公共声明及其类型依赖。调用设备操作时链接具体领域，例如 `Nexus::IOGPIO`。CPU Runtime 下的 `Nexus::IO` 选择完整 I/O 领域，生产 Platform 下的聚合范围由装配决定。用目标的实际构建输入和链接命令核对选择。编译数据库还可能列出尚未构建的可选目标。
+`Nexus::IOContract` 只提供公共声明及其类型依赖。调用设备操作时链接具体领域，例如 `Nexus::IOGPIO`。CPU Runtime 下的 `Nexus::IO` 聚合公共 I/O 领域，独立扩展按需另链。生产 Platform 的聚合范围由装配决定。用目标的实际构建输入和链接命令核对选择。编译数据库还可能列出尚未构建的可选目标。
 
 源码和安装 SDK 通过同一私有生产图接入。一个构建目录只允许一个工具链和装配。工具链先于 `project()`；创建平台不能切换编译器。应用不设置平台开发测试或 workload 开关。
 
@@ -53,14 +53,29 @@ ARM 镜像在调用目录的 `bin/` 下分别生成 `.elf`、`.bin`、`.map`、`
 
 通用 I/O 只消费 `NEXUS_REQUIRED_IO_DOMAINS`。具体模式映射由包 binding 和 typed IR 负责，不能给通用图增加 MCU 名称或厂商模式字符串。
 
-`Nexus::IOUART` 提供基础字节 UART、格式检查和必要 wake；word、stream、RS485 为显式扩展。应用在 TOML 外装配 RS485 adapter 时也链接其目标。SPI helper 和已选 DMA 路径分别连接真实依赖；ADC stream/group 只选相应机制。按真实函数引用与消费者选编，不按文件名猜测。
+装配按已选模式连接实现需要的目标。使用自供端口或在装配外组合组件时，按实际调用链接相应目标。公共头声明可见不代表已链接全部操作。
+
+| 操作 | CMake 目标 |
+| --- | --- |
+| UART 字节、格式检查和唤醒 | `Nexus::IOUART`。特殊字宽、连续流和 RS485 分别选 `Nexus::IOUARTWord`、`Nexus::IOUARTStream`、`Nexus::IOUARTRS485` |
+| 同步 SPI、I²C | `Nexus::IOSPI`、`Nexus::IOI2C`。`Nexus::BMP280SPI` 和 `Nexus::TMP117I2C` 分别声明所需端口 |
+| 异步 SPI、I²C 请求与推进 | `Nexus::IOSPIAsync`、`Nexus::IOI2CAsync` |
+| SPI 分段轮询、帧、DMA 事务 | 分别选 `Nexus::IOSPITransaction`、`Nexus::IOSPIFrames`、`Nexus::IOSPIDMATransaction` |
+| I²C 软件总线恢复、目标模式 | 分别选 `Nexus::IOI2CBusClear`、`Nexus::IOI2CTarget` |
+| ADC 单次采样、观察、连续流、分组采样 | 分别选 `Nexus::IOADC`、`Nexus::IOADCObserver`、`Nexus::IOADCStream`、`Nexus::IOADCGroup` |
+| 基础块流、帧布局与二维 DMA 借用 | 基础块流选 `Nexus::IOStream`，帧操作选 `Nexus::IOFrameStream` |
+| 同步 Flash 与区域、异步操作、维护 | 分别选 `Nexus::IOFlash`、`Nexus::IOFlashAsync`、`Nexus::IOFlashMaintenance` |
+| 同步块设备、异步块传输、SDIO 控制 | 分别选 `Nexus::IOBlock`、`Nexus::IOBlockAsync`、`Nexus::IOSDIO` |
+| USB 描述校验 | `Nexus::IOUSBProfile`，无需引入 Device 控制器实现 |
+
+若具体控制器需要 DMA 或独占引脚才能完成传输或恢复，实现必须保留这些依赖。ESP-IDF 托管工程按[托管接入](../../guides/esp-idf.md)选择组件和模式。
 
 ## 增量与产物失效
 
 | 变化/事件 | 要求 |
 | --- | --- |
 | 应用或平台 C 修改 | 只重编真实编译依赖 |
-| TOML/选中事实/生成器修改 | 重新配置并拒绝陈旧 bundle |
+| TOML、包声明的事实或生成器修改 | 重新核验输入并拒绝陈旧 bundle。即使修改的是未选路线，也必须检查约束 |
 | 生成内容相同 | 保留文件时间戳，避免无关编译 |
 | 仅修改预算阈值 | 按新预算复审已有 ELF，更新报告和清单。复审通过时保留镜像，配置阶段仍检查 ABI |
 | 检查器修改 | 按当前检查器重新测量，拒绝陈旧的配置绑定 |

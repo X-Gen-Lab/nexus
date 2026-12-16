@@ -12,11 +12,14 @@ typedef struct {
 typedef struct {
     const nx_gd_quad_config_t* config;
     uint32_t mode, output;
-    union {
+    struct {
+#if defined(GD32F403)
+        uint32_t installed;
+#else
         struct {
             uint32_t type, speed, pull, af;
         } saved;
-        uint32_t installed;
+#endif
     } gpio;
     bool gate, pads, ready, active, fault, resetting;
 } nx_gd_quad_t;

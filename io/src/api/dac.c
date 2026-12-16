@@ -7,28 +7,21 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/io/dac.h"
+#include "dispatch_checks.h"
 
-/** \brief Check complete, aligned storage without wrapping its end. */
-static bool span(const void* data, size_t size, size_t alignment) {
-    return data != NULL && (uintptr_t)data % alignment == 0U &&
-           size <= UINTPTR_MAX - (uintptr_t)data;
-}
-/** \brief Both extents have already passed their nonwrapping checks. */
-static bool overlap(const void* a, size_t an, const void* b, size_t bn) {
-    return (uintptr_t)a < (uintptr_t)b + bn && (uintptr_t)b < (uintptr_t)a + an;
-}
 /** \brief Querying identity neither initializes nor acquires hardware. */
 static bool valid(const nx_dac_port_t* port) {
-    return span(port, sizeof(*port), _Alignof(nx_dac_port_t)) &&
-           span(port->ops, sizeof(*port->ops), _Alignof(nx_dac_ops_t)) &&
+    return nx_io_dispatch_span(port, sizeof(*port), _Alignof(nx_dac_port_t)) &&
+           nx_io_dispatch_span(port->ops, sizeof(*port->ops),
+                               _Alignof(nx_dac_ops_t)) &&
            port->context != NULL;
 }
 /** \brief An observation cannot overwrite its own face or shared methods. */
 static bool output(const nx_dac_port_t* port, const void* data, size_t size,
                    size_t alignment) {
-    return span(data, size, alignment) &&
-           !overlap(data, size, port, sizeof(*port)) &&
-           !overlap(data, size, port->ops, sizeof(*port->ops));
+    return nx_io_dispatch_span(data, size, alignment) &&
+           !nx_io_dispatch_overlap(data, size, port, sizeof(*port)) &&
+           !nx_io_dispatch_overlap(data, size, port->ops, sizeof(*port->ops));
 }
 /** \brief Obtain selected facts without starting conversion. */
 nx_result_t nx_dac_port_info(const nx_dac_port_t* port, nx_dac_info_t* info) {

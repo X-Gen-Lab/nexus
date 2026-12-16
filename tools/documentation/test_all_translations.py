@@ -94,6 +94,45 @@ class WholeSiteTranslationTests(unittest.TestCase):
         self.assertTrue(any("guides/stop/zh_CN: stale" in error
                             for error in result["errors"]))
 
+    def test_platform_diagnostic_sentinels_survive_reviewed_translation(self):
+        page = "reference/api/core"
+        self.page(page + ".md", "# Lifecycle\n")
+        source = ("On success both phases are NX_PLATFORM_PHASE_NONE and both "
+                  "controller indices are SIZE_MAX (no controller). "
+                  "Cleanup never replaces primary facts.")
+        translated = ("成功时两个阶段均为 NX_PLATFORM_PHASE_NONE，"
+                      "两个控制器索引均为 SIZE_MAX（无控制器）。"
+                      "清理结果绝不覆盖主诊断。")
+        self.catalog(page, "zh_CN", {source: translated})
+        self.assertEqual(check.validate_translations(self.root)["errors"], [])
+        # The earlier wording retained SIZE_MAX but contradicted it on success.
+        historical = ("控制器索引表示解析后的控制器位置，不是强类型 factory ID。"
+                      "SIZE_MAX 表示没有控制器。成功时清零全部字段。"
+                      "清理结果绝不覆盖主结果事实。")
+        for bad in (historical, translated.replace("SIZE_MAX", "0"),
+                    translated.replace("NX_PLATFORM_PHASE_NONE", "NX_PLATFORM_PHASE_CONTEXT"),
+                    translated.replace("成功时", "成功时清零全部字段，"),
+                    translated.replace("成功时", "失败时"),
+                    translated.replace("均为 SIZE_MAX", "不是 SIZE_MAX"),
+                    translated.replace("成功时", "成功时先将所有字段置为0，"),
+                    translated.replace("均为 NX_PLATFORM_PHASE_NONE", "不为 NX_PLATFORM_PHASE_NONE"),
+                    translated.replace("无控制器", "第一个控制器"),
+                    translated.replace("绝不覆盖", "覆盖")):
+            with self.subTest(translation=bad):
+                self.catalog(page, "zh_CN", {source: bad})
+                result = check.validate_translations(self.root)
+                self.assertEqual(result["status"], "failed")
+                self.assertIn("reference/api/core/zh_CN", " ".join(result["errors"]))
+        for bad in (source.replace("On success", "On error"),
+                    source.replace("no controller", "the first controller"),
+                    source.replace("are SIZE_MAX", "are not SIZE_MAX"),
+                    source.replace("are NX_PLATFORM_PHASE_NONE", "are not NX_PLATFORM_PHASE_NONE"),
+                    source.replace("never replaces", "replaces"),
+                    source.replace("SIZE_MAX", "0")):
+            with self.subTest(source=bad):
+                self.catalog(page, "zh_CN", {bad: translated})
+                self.assertEqual(check.validate_translations(self.root)["status"], "failed")
+
     def test_full_extraction_rejects_missing_and_extra_messages(self):
         pot = self.root / "gettext/index.pot"
         pot.parent.mkdir()

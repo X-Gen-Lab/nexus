@@ -83,6 +83,23 @@ TEST_F(SPITransaction, ReceiveCannotOverwriteFutureTransmitOrDescriptor) {
     EXPECT_EQ(Transfer(&descriptor, 1U), NX_ERROR_INVALID);
     EXPECT_FALSE(state.active);
 }
+TEST_F(SPITransaction, RejectsCrossPhaseWritesInBothDirectionsBeforeDispatch) {
+    uint16_t data[3]{1U, 2U, 3U};
+    nx_spi_segment_t segments[]{{data, nullptr, 2U, 0U},
+                                {nullptr, data + 1U, 2U, 0U}};
+    EXPECT_EQ(Transfer(segments, 2U, 16U), NX_ERROR_INVALID);
+    segments[0] = {nullptr, data, 2U, 0U};
+    EXPECT_EQ(Transfer(segments, 2U, 16U), NX_ERROR_INVALID);
+    segments[0] = {nullptr, nullptr, 1U, 0U};
+    segments[1] = {&transferred, nullptr, 1U, 0U};
+    EXPECT_EQ(Transfer(segments, 2U), NX_ERROR_INVALID);
+    segments[1] = {nullptr, &transferred, 1U, 0U};
+    EXPECT_EQ(Transfer(segments, 2U), NX_ERROR_INVALID);
+    EXPECT_EQ(transferred, 99U);
+    EXPECT_THAT(data, testing::ElementsAre(1U, 2U, 3U));
+    EXPECT_FALSE(device.cs);
+    EXPECT_FALSE(state.active);
+}
 TEST_F(SPITransaction, OverflowAndMisalignedHalfwordRejectBeforeCs) {
     uint8_t storage[4]{};
     const nx_spi_segment_t overflow{storage, nullptr,

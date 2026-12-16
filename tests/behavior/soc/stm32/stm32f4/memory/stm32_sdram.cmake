@@ -3,7 +3,7 @@ nexus_google_test(nexus_stm32_sdram_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/memory/stm32_sdram_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/memory/fmc_sdram.c"
         "${NEXUS_SOURCE_DIR}/vendors/st/stm32f4_hal/Src/stm32f4xx_ll_fmc.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::CoreTime Nexus::IOExternalBus Nexus::IOMemoryWindow
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/sdk/hal_config/sdram"
         "${NEXUS_SOURCE_DIR}/arch/include"

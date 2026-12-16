@@ -19,14 +19,77 @@ def workflow(name):
 
 
 class AssemblyScheduling(TestCase):
+    def test_provider_estimates_cannot_select_or_retire_cases(self):
+        from scripts.ci import assembly_chunks as chunks
+
+        def inventory():
+            return sorted((case for group in chunks.plan(ROOT).values() for case in group),
+                          key=lambda case: case.name)
+
+        expected = inventory()
+        for estimates in ({}, {"can_assembly": 1, "retired": 10},
+                          {name: 0 for name in chunks.PROVIDER_SECONDS},
+                          {name: 400 - cost for name, cost in chunks.PROVIDER_SECONDS.items()}):
+            with self.subTest(weights=len(estimates)), \
+                    mock.patch.object(chunks, "PROVIDER_SECONDS", estimates):
+                self.assertEqual(inventory(), expected)
+
+    def test_provider_shards_preserve_every_command_and_output(self):
+        from scripts.ci import assembly_chunks as chunks
+
+        selection = chunks.select(ROOT)
+        expected = [case for cases in chunks.plan(ROOT).values() for case in cases]
+        for count in (1, 3, 7, 100):
+            with self.subTest(count=count):
+                groups = chunks.schedule(selection, provider_shards=count)
+                providers = [group for name, group in groups.items() if name.startswith("provider-")]
+                self.assertEqual(len(providers), min(count, 57))
+                self.assertTrue(all(groups.values()))
+                self.assertCountEqual([case for group in groups.values() for case in group],
+                                      expected)
+        with self.assertRaises(ValueError):
+            chunks.schedule(selection, provider_shards=0)
+
+    def test_incomplete_or_duplicate_schedule_is_rejected_before_dispatch(self):
+        from scripts.ci import assembly_chunks as chunks
+
+        selection = chunks.select(ROOT)
+        with self.assertRaises(ValueError):
+            chunks.schedule(selection + selection[:1])
+        names = [case.name for group in chunks.plan(ROOT).values() for case in group
+                 if not case.preset]
+        for members in (names[:-1], names + names[:1], names[:-1] + names[:1]):
+            with self.subTest(length=len(members)), mock.patch.object(
+                    chunks.scheduling, "distribute", return_value=[dict(members=members)]):
+                with self.assertRaises(ValueError):
+                    chunks.schedule(selection)
+
     def test_plan_keeps_all_three_scopes_and_fresh_artifacts(self):
         jobs = workflow("build-matrix")["jobs"]
         self.assertIn("assemblies", jobs)
         job = jobs["assemblies"]
         self.assertEqual(job["strategy"]["fail-fast"], "false")
-        self.assertIn("fromJSON(needs.reference-plan.outputs.matrix)",
-                      job["strategy"]["matrix"])
-        self.assertIn("assembly_chunks.py", str(jobs["reference-plan"]))
+        self.assertNotIn("reference-plan", jobs)
+        self.assertIn("fromJSON(inputs.assemblies)", job["strategy"]["matrix"])
+        caller = workflow("ci")["jobs"]
+        self.assertIn("steps.filter.outputs.assemblies",
+                      caller["changes"]["outputs"]["assemblies"])
+        self.assertIn("needs.changes.outputs.assemblies",
+                      caller["build-test"]["with"]["assemblies"])
+        setup, = [s for s in job["steps"] if s.get("uses") == "./.github/actions/setup-build"]
+        self.assertIn("matrix.chunk", setup["with"]["chunk"])
+        self.assertIn("matrix.digest", setup["with"]["digest"])
+        action = yaml.load((ROOT / ".github/actions/setup-build/action.yml").read_bytes(),
+                           Loader=yaml.BaseLoader)
+        preset, batch = [s for s in action["runs"]["steps"]
+                         if "--allow-network" in s.get("run", "")]
+        self.assertEqual(preset["if"], "inputs.preset != ''")
+        self.assertEqual(batch["if"], "inputs.preset == ''")
+        self.assertEqual(batch["env"], {"CHUNK": "${{ inputs.chunk }}",
+                                        "DIGEST": "${{ inputs.digest }}"})
+        self.assertEqual(shlex.split(batch["run"].replace("\\\n", " ")), [
+            ".venv/bin/python", "scripts/ci/assembly_chunks.py", "prepare",
+            "--chunk", "$CHUNK", "--digest", "$DIGEST", "--allow-network"])
         worker, = [s for s in job["steps"] if "assembly_chunks.py" in s.get("run", "")]
         self.assertEqual(shlex.split(worker["run"]), [
             ".venv/bin/python", "scripts/ci/assembly_chunks.py", "run",
@@ -56,16 +119,72 @@ class AssemblyScheduling(TestCase):
             "native-time-pair", "native-time-empty")}
         self.assertEqual({c.name for c in items if c.name.startswith("fixture-")},
                          expected)
-        matrix = chunks.matrix(plan)["include"]
+        matrix = chunks.matrix(chunks.contracts(plan))["include"]
         self.assertLess(len(matrix), 20)
         self.assertCountEqual([row["chunk"] for row in matrix], plan.keys())
+
+        def modules(name):
+            row = chunks.dependencies.preset_selection(ROOT, name)
+            return chunks.dependencies.required_submodules(
+                row["scope"], row["family"], row["backend"], components=row["components"])
+
         for row in matrix:
             group = plan[row["chunk"]]
             self.assertEqual(row["digest"], chunks.digest(group))
             for case in group:
                 self.assertIn(case.directory + "/", row["paths"].splitlines())
-                self.assertEqual(chunks.sources(ROOT, row["preset"]),
-                                 chunks.sources(ROOT, case.preset))
+                if row["chunk"].startswith("provider-"):
+                    self.assertEqual(row["preset"], "")
+                else:
+                    self.assertEqual(modules(row["preset"]), modules(case.preset))
+
+    def test_plan_resolves_each_preset_selection_once(self):
+        from scripts.ci import assembly_chunks as chunks
+        select = chunks.dependencies.preset_selection
+        with mock.patch.object(chunks.dependencies, "preset_selection", wraps=select) as calls:
+            plan = chunks.plan(ROOT)
+        expected = [c.preset for name, group in plan.items()
+                    if not name.startswith("provider-") for c in group]
+        self.assertCountEqual([c.args[1] for c in calls.call_args_list], expected)
+
+    def test_provider_chunk_prepares_only_the_union_of_its_actual_assemblies(self):
+        from scripts.ci import assembly_chunks as chunks
+        from tools.dev import dependencies
+
+        group = [chunks.provider(ROOT, name) for name in
+                 ("multi_controller_assembly", "stm32f1_lwip_ipv4")]
+        expected = set(dependencies.required_submodules("arm", "stm32f4", "freertos"))
+        expected.update(dependencies.required_submodules(
+            "arm", "stm32f1", "baremetal", components=["network"]))
+        with mock.patch.object(dependencies, "_inspect_sources", return_value=[]) as inspect, \
+                mock.patch("tools.maintenance.freertos_transport.verify") as verify:
+            report = chunks.prepare_providers(ROOT, group, chunks.digest(group))
+            self.assertEqual(inspect.call_count, 1)
+            self.assertCountEqual(inspect.call_args.args[1], expected)
+            verify.assert_called_once()
+            self.assertEqual(report["status"], "verified")
+            self.assertFalse(report["network_authorized"])
+            self.assertEqual(len(report["assemblies"]),
+                             sum(c.commands[0].count("--fixture") for c in group))
+        with mock.patch.object(dependencies, "_inspect_sources") as inspect:
+            with self.assertRaisesRegex(ValueError, "plan"):
+                chunks.prepare_providers(ROOT, group, "0" * 64, allow_network=True)
+            with self.assertRaises(ValueError):
+                chunks.prepare_providers(ROOT, [], chunks.digest([]))
+            inspect.assert_not_called()
+
+    def test_invalid_profile_cannot_authorize_source_preparation(self):
+        from tools.dev import dependencies
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(dependencies, "_inspect_sources", return_value=[]) as inspect:
+            assembly = Path(tmp) / "bad.toml"
+            for components in ('{network = true}', '[["network"]]', '["unknown"]'):
+                assembly.write_text('board = "stm32f103rb_nucleo"\nbackend = "baremetal"\n'
+                                    f'components = {components}\n')
+                with self.subTest(components=components), self.assertRaises(ValueError):
+                    dependencies.prepare_assemblies(ROOT, [assembly])
+            inspect.assert_not_called()
 
     def test_features_require_the_actual_native_time_targets(self):
         from scripts.ci.assembly_chunks import plan
@@ -85,17 +204,15 @@ class AssemblyScheduling(TestCase):
         self.assertIn("native_cache.py report", str(job))
         self.assertNotIn("native-cache", str(workflow("security")))
 
-    def test_static_analyzers_run_independently_without_fail_fast(self):
+    def test_ci_only_runs_and_reports_tidy(self):
         job = workflow("quality-checks")["jobs"]["static-analysis"]
-        self.assertEqual(job["strategy"]["fail-fast"], "false")
-        self.assertCountEqual(job["strategy"]["matrix"]["analyzer"],
-                              ["tidy", "cppcheck"])
+        self.assertNotIn("strategy", job)
+        self.assertNotIn("cppcheck", str(job))
         upload, = [s for s in job["steps"] if "upload-artifact" in s.get("uses", "")]
-        self.assertIn("matrix.analyzer", upload["with"]["name"])
-        for tool in ("tidy", "cppcheck"):
-            step, = [s for s in job["steps"]
-                     if "quality_tools.py " + tool in s.get("run", "")]
-            self.assertEqual(step["if"], f"matrix.analyzer == '{tool}'")
+        self.assertEqual(upload["with"]["name"], "required-static-analysis-tidy")
+        step, = [s for s in job["steps"] if "quality_tools.py tidy" in s.get("run", "")]
+        self.assertNotIn("if", step)
+        self.assertEqual(job["steps"][-1]["with"]["worker"], "tidy")
 
     def test_only_superseded_pull_requests_share_cancellation_group(self):
         for name in ("ci", "security"):
@@ -132,6 +249,29 @@ class ChunkExecution(TestCase):
 
     def report(self):
         return json.loads((self.root / "build/assembly-results/report.json").read_text())
+
+    def test_isolated_output_keeps_case_locations_and_rejects_stale_evidence(self):
+        case = self.case("firmware", 0)
+        expected = self.runner.digest([case])
+        output = self.root / "reports" / "arm-1"
+        args = ["assembly_chunks.py", "run", "--chunk", "arm-1",
+                "--digest", expected, "--output", str(output)]
+        with mock.patch.object(self.runner, "ROOT", self.root), \
+                mock.patch.object(self.runner, "plan", return_value={"arm-1": [case]}), \
+                mock.patch("sys.argv", args):
+            self.assertEqual(self.runner.main(), 0)
+            self.assertTrue((output / "assembly-results/report.json").is_file())
+            self.assertTrue((self.root / case.directory / "output").is_file())
+            self.assertFalse((self.root / "build/assembly-results").exists())
+            with self.assertRaises((FileExistsError, ValueError)):
+                self.runner.main()
+        for path in (Path("relative"), self.root / case.directory / "inside",
+                     self.root / "archive"):
+            if path.name == "archive":
+                path.mkdir()
+                (path / "assembly-evidence.tgz").write_bytes(b"old")
+            with self.subTest(output=path), self.assertRaises(ValueError):
+                self.runner.execute(self.root, [case], expected, output=path)
 
     def test_source_and_attempt_are_bound_to_each_report(self):
         identity = {"GITHUB_SHA": "a" * 40, "GITHUB_RUN_ID": "100",

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: c76b804c9254cc213a28708b187c7b94ad7e67d272935f3042099d4199889b9f\n"
+"X-Nexus-Source-SHA256: db182bc0450279173eeac36e5868c259df630ce48f929579f18cfafdb1d8e141\n"
 
 #: ../../../../../../docs/reference/configuration/generated-output.md:9
 msgid "生成 bundle 与读取方式"
@@ -43,19 +43,27 @@ msgstr "Purpose"
 msgid "`nexus_config.h`"
 msgstr "`nexus_config.h`"
 
-#: ../../../../../../docs/reference/configuration/generated-output.md:0
-msgid "当前生成格式、接口代际与选中配置的编译期声明"
-msgstr ""
-"Compile-time declarations of the current generated format, interface "
-"generation and selected configuration"
+#: docs/reference/configuration/generated-output.md:0
+msgid "共享的芯片、时钟、内存和执行后端配置"
+msgstr "Shared chip, clock, memory and execution backend settings"
 
 #: ../../../../../../docs/reference/configuration/generated-output.md:0
 msgid "`nexus_bindings.h`、`bindings.c`"
 msgstr "`nexus_bindings.h`, `bindings.c`"
 
-#: ../../../../../../docs/reference/configuration/generated-output.md:0
-msgid "固定静态对象和生命周期连接"
-msgstr "Fixed static objects and lifecycle connections"
+#: docs/reference/configuration/generated-output.md:0
+msgid "静态对象和启停入口。用头文件读取实例的 `*_SELECTED` 和 GPIO 的 `*_MASK`"
+msgstr ""
+"Static objects and lifecycle entry points. Read `*_SELECTED` for instances "
+"and `*_MASK` for GPIO from the header"
+
+#: docs/reference/configuration/generated-output.md:0
+msgid "`nexus_image.h`"
+msgstr "`nexus_image.h`"
+
+#: docs/reference/configuration/generated-output.md:0
+msgid "需要镜像摘要 `NEXUS_IMAGE_SHA256` 时显式包含"
+msgstr "Include explicitly to read the `NEXUS_IMAGE_SHA256` image digest"
 
 #: ../../../../../../docs/reference/configuration/generated-output.md:0
 msgid "`nexus_factory.h`"
@@ -85,11 +93,11 @@ msgstr "Explicit public interfaces of selected components/optional domains"
 msgid "`resolved.json`"
 msgstr "`resolved.json`"
 
-#: ../../../../../../docs/reference/configuration/generated-output.md:0
-msgid "有效控制器、端点、已选route、资源、预算与输入身份"
+#: docs/reference/configuration/generated-output.md:0
+msgid "控制器、端点、选中路线、资源、预算与输入身份。按实例核对波特率、容量和中断优先级"
 msgstr ""
-"Effective controllers, endpoints, selected routes, resources, budgets and "
-"input identities"
+"Controllers, endpoints, selected routes, resources, budgets and input "
+"identities. Check baud rate, capacity and interrupt priority per instance"
 
 #: ../../../../../../docs/reference/configuration/generated-output.md:0
 msgid "`resource-budget.json` 与布局输出"
@@ -114,17 +122,29 @@ msgstr ""
 msgid "输出身份"
 msgstr "Output identity"
 
-#: ../../../../../../docs/reference/configuration/generated-output.md:29
+#: docs/reference/configuration/generated-output.md:30
 msgid ""
-"`resolved.json` "
-"是当前格式的单向输出，省略未选候选路线。`fact_references`用路径和SHA-256引用原始事实，完整IR仍用于校验与候选查询。配置摘要基于完整有效决策；JSON不是可信输入，原始事实摘要不能替代编译器或代码身份。"
+"`resolved.json` 的 `board_bindings` 连接实例与路线。`routes` 只列已选接线，控制器路线的 `modes` 和 "
+"`dma` 只描述所用模式和通路。端点独占的片选引脚无需虚构 GPIO 实例。读取 `controllers` "
+"核对实际掩码、初始值和已选引脚状态。查看候选能力用 `list-bindings`。升级后重新生成整组文件。"
 msgstr ""
-"`resolved.json` is a one-way output in the current format and omits "
-"unselected candidate routes. `fact_references` identifies original facts by "
-"path and SHA-256; complete IR still serves validation and candidate queries."
-" The configuration digest covers all effective decisions. JSON is not "
-"trusted input, and original fact digests do not replace compiler or code "
-"identities."
+"In `resolved.json`, `board_bindings` connects instances to routes. The "
+"`routes` section lists only the selected wiring. On controller routes, "
+"`modes` and `dma` describe only the modes and paths in use. A dedicated "
+"endpoint chip select does not require a separate GPIO instance. Read "
+"`controllers` for the actual masks, initial levels and selected pin states. "
+"Use `list-bindings` to inspect alternatives. Regenerate the entire bundle "
+"after upgrading."
+
+#: docs/reference/configuration/generated-output.md:32
+msgid ""
+"`fact_references` 通过路径和 SHA-256 "
+"引用原始事实。按[装配合同](../contracts/integration.md)区分完整配置与有效装配的摘要，另用镜像清单核对实际编译和链接输入。"
+msgstr ""
+"The `fact_references` entry identifies the original facts by path and "
+"SHA-256. The [assembly contract](../contracts/integration.md) distinguishes "
+"the full configuration digest from the effective assembly digest. Check the "
+"image manifest separately for actual compile and link inputs."
 
 #: ../../../../../../docs/reference/configuration/generated-output.md:31
 msgid ""
@@ -150,14 +170,13 @@ msgstr ""
 " own. See [tool reference](tools.md) for arguments. Successful generation "
 "does not imply successful compilation or hardware execution."
 
-#: ../../../../../../docs/reference/configuration/generated-output.md:37
+#: docs/reference/configuration/generated-output.md:38
 msgid ""
-"拒绝或中断使该次输出失效，不能继续消费旧头或bindings。相同生成内容保留时间戳；TOML、所选事实或生成器改变由构建图重新配置。ELF、BIN、map和资源报告分别由固件target维护，见[构建合同](../contracts/build-"
-"system.md)。"
+"拒绝或中断使该次输出失效，不能继续使用旧头或绑定。构建图跟踪 TOML、包事实和生成器，相同生成内容保留时间戳。ELF、BIN、map "
+"和资源报告由固件目标维护，见[构建合同](../contracts/build-system.md)。"
 msgstr ""
-"Rejection or interruption invalidates that execution's output; old headers "
-"or bindings must not be consumed. Identical generated content retains "
-"timestamps. TOML, selected fact or generator changes trigger reconfiguration"
-" through the build graph. The firmware target separately maintains ELF, BIN,"
-" map and resource reports; see the [build contract](../contracts/build-"
-"system.md)."
+"Rejection or interruption invalidates the current output. Do not reuse old "
+"headers or bindings. The build graph tracks TOML, package facts and the "
+"generator. Unchanged generated files retain their timestamps. The firmware "
+"target maintains the ELF, BIN, map and resource report. See the [build "
+"contract](../contracts/build-system.md)."

@@ -12,10 +12,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from scripts.ci import native_contracts
-from scripts.ci.native_contracts import environment
+from scripts.ci.native_contracts import environment, execute
 from tools.dev.change_paths import behavioral
-from tools.dev.presets import configure_if_needed, selected_configure
-from tools.dev import process
+from tools.dev.presets import Presets, configure_if_needed, native_commands
 from tools.dev.build_lock import build_lock
 from tools.testing.arm_links import affected_arm_links
 from tools.testing.run_tool_tests import (
@@ -63,23 +62,6 @@ def staged_paths(root):
     return [os.fsdecode(name) for name in result.stdout.split(b"\0") if name]
 
 
-
-
-def execute(command, env, log, *, cancel_event=None):
-    """Record the real subprocess result without accepting console success text."""
-    print("+ " + " ".join(map(str, command)), flush=True)
-    default_timeout = 60 if log.stem.startswith("discovery-") else 1800
-    if log.stem.startswith("execution-"):
-        default_timeout = 300
-    result = process.run(command, cwd=ROOT, env=env, log=log,
-                         stage=log.stem, cancel_event=cancel_event,
-                         reject_background=cancel_event is not None,
-                         timeout=process.command_timeout(env, default_timeout))
-    if result.returncode:
-        raise ValueError(f"Command failed ({result.returncode}); see {log}")
-    return result.stdout
-
-
 def execute_gate(args, env, build, initial_tree=None, *, preset):
     """Keep configuration, tools and reports inside the same build lease."""
     output = build / "tdd"
@@ -99,15 +81,14 @@ def execute_gate(args, env, build, initial_tree=None, *, preset):
             env, output / "preflight-tools.txt")
     configure_log = output / "configure.txt"
     configure_log.unlink(missing_ok=True)
+    configure_command, build_command = native_commands(args.preset, build, env)
 
     def configure(options):
-        execute([python, "tools/dev/dev.py", "configure", "--preset",
-                 args.preset, *options], env, configure_log)
+        execute(configure_command + options, env, configure_log)
         return 0
 
     configure_if_needed(ROOT, preset, env, configure)
-    execute([python, "tools/dev/dev.py", "build", "--preset", args.preset], env,
-            output / "build.txt")
+    execute(build_command, env, output / "build.txt")
     tool_env = env.copy()
     tool_env.pop("NEXUS_TOOL_NATIVE_DATABASE", None)
     if args.preset == "native-debug":
@@ -173,10 +154,8 @@ def main(arguments=None):
         if args.preset not in ("native-debug", "native-release", "native-asan",
                                "native-tsan", "native-step-debug"):
             raise ValueError("TDD contracts require a maintained Native preset")
-        preset = selected_configure(ROOT, args.preset, environment=env)
+        preset = Presets(ROOT, env).native(args.preset)
         build = Path(preset["binaryDir"])
-        if not build.is_relative_to(ROOT.resolve()):
-            raise ValueError("Native build directory is outside the checkout")
         with build_lock(build):
             return execute_gate(args, env, build, initial_tree, preset=preset)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:

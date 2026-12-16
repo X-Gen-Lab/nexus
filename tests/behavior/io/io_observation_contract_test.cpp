@@ -281,12 +281,24 @@ TEST(IOCheckedService, RejectsInvalidFacesBeforeProviderAccess) {
     nx_uart_port_t uart{};
     nx_spi_port_t spi{};
     nx_i2c_port_t i2c{};
-    EXPECT_EQ(nx_uart_port_service_checked(nullptr), NX_ERROR_INVALID);
-    EXPECT_EQ(nx_spi_port_service_checked(nullptr), NX_ERROR_INVALID);
-    EXPECT_EQ(nx_i2c_port_service_checked(nullptr), NX_ERROR_INVALID);
-    EXPECT_EQ(nx_uart_port_service_checked(&uart), NX_ERROR_INVALID);
-    EXPECT_EQ(nx_spi_port_service_checked(&spi), NX_ERROR_INVALID);
-    EXPECT_EQ(nx_i2c_port_service_checked(&i2c), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_uart_port_service(nullptr), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_spi_port_service(nullptr), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_i2c_port_service(nullptr), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_uart_port_service(&uart), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_spi_port_service(&spi), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_i2c_port_service(&i2c), NX_ERROR_INVALID);
+    nx_uart_ops_t uart_ops{};
+    nx_spi_ops_t spi_ops{};
+    nx_i2c_ops_t i2c_ops{};
+    uart_ops.service = ServicePort::service;
+    spi_ops.service = ServicePort::service;
+    i2c_ops.service = ServicePort::service;
+    uart.ops = &uart_ops;
+    spi.ops = &spi_ops;
+    i2c.ops = &i2c_ops;
+    EXPECT_EQ(nx_uart_port_service(&uart), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_spi_port_service(&spi), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_i2c_port_service(&i2c), NX_ERROR_INVALID);
 }
 
 TEST(IOCheckedService, DistinguishesUnsupportedFromDispatched) {
@@ -297,16 +309,16 @@ TEST(IOCheckedService, DistinguishesUnsupportedFromDispatched) {
     nx_uart_port_t uart{&uart_ops, &owner};
     nx_spi_port_t spi{&spi_ops, &owner};
     nx_i2c_port_t i2c{&i2c_ops, &owner};
-    EXPECT_EQ(nx_uart_port_service_checked(&uart), NX_ERROR_UNSUPPORTED);
-    EXPECT_EQ(nx_spi_port_service_checked(&spi), NX_ERROR_UNSUPPORTED);
-    EXPECT_EQ(nx_i2c_port_service_checked(&i2c), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(nx_uart_port_service(&uart), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(nx_spi_port_service(&spi), NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(nx_i2c_port_service(&i2c), NX_ERROR_UNSUPPORTED);
     uart_ops.service = ServicePort::service;
     spi_ops.service = ServicePort::service;
     i2c_ops.service = ServicePort::service;
     EXPECT_CALL(owner, Service()).Times(3);
-    EXPECT_EQ(nx_uart_port_service_checked(&uart), NX_SUCCESS);
-    EXPECT_EQ(nx_spi_port_service_checked(&spi), NX_SUCCESS);
-    EXPECT_EQ(nx_i2c_port_service_checked(&i2c), NX_SUCCESS);
+    EXPECT_EQ(nx_uart_port_service(&uart), NX_SUCCESS);
+    EXPECT_EQ(nx_spi_port_service(&spi), NX_SUCCESS);
+    EXPECT_EQ(nx_i2c_port_service(&i2c), NX_SUCCESS);
 }
 
 TEST(IOCheckedService, DispatchesExactIndependentContextOnce) {
@@ -318,7 +330,7 @@ TEST(IOCheckedService, DispatchesExactIndependentContextOnce) {
     nx_uart_port_t two{&operations, &second};
     EXPECT_CALL(first, Service()).Times(1);
     EXPECT_CALL(second, Service()).Times(1);
-    EXPECT_EQ(nx_uart_port_service_checked(&one), NX_SUCCESS);
-    EXPECT_EQ(nx_uart_port_service_checked(&two), NX_SUCCESS);
+    EXPECT_EQ(nx_uart_port_service(&one), NX_SUCCESS);
+    EXPECT_EQ(nx_uart_port_service(&two), NX_SUCCESS);
 }
 } /* namespace */

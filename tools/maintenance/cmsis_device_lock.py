@@ -168,25 +168,28 @@ def git_identity_inputs(source, *, observe=None):
     source = Path(source).absolute()
     observe = git if observe is None else observe
 
-    def resolved(name):
-        value = Path(observe(source, "rev-parse", "--git-path", name))
-        return Path(os.path.abspath(value if value.is_absolute() else source / value))
+    def resolved(value):
+        return Path(os.path.abspath(source / value))
 
     marker = source / ".git"
     if marker.is_symlink():
         raise ValueError("Git identity marker must not be a symlink")
-    directory = Path(observe(source, "rev-parse", "--absolute-git-dir"))
-    if not directory.is_absolute():
-        directory = source / directory
-    paths = {resolved(name) for name in
-             ("HEAD", "index", "config", "config.worktree", "packed-refs")}
-    paths.add(Path(os.path.abspath(directory / "commondir")))
+    # Resolve fixed paths together. Git owns worktree/common-dir routing;
+    # symbolic references below are discovered from this observation's HEAD.
+    names = ("HEAD", "index", "config", "config.worktree", "packed-refs")
+    args = [arg for name in names for arg in ("--git-path", name)]
+    values = observe(source, "rev-parse", "--absolute-git-dir", *args).splitlines()
+    if len(values) != 1 + len(names) or not all(values):
+        raise ValueError("Incomplete Git identity paths")
+    directory, head, *others = map(resolved, values)
+    paths = {directory / "commondir", *others}
     if marker.is_file():
         paths.add(marker)
     name, visited = "HEAD", set()
     while name not in visited and len(visited) < 32:
         visited.add(name)
-        path = resolved(name)
+        path = head if name == "HEAD" else resolved(
+            observe(source, "rev-parse", "--git-path", name))
         paths.add(path)
         if not path.is_file():
             return tuple(sorted(paths))

@@ -7,24 +7,71 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 23c379d48feaeb6ad8df338598add0136b95e817672557694cb2e7724ff5a015\n"
+"X-Nexus-Source-SHA256: e5781596855d4f10215464ccb7479d61c14c501f83159b791b9b58cca72b7dd8\n"
 
-#: ../../../../../../docs/guides/cmake-consumption.md:8
-msgid "用 CMake 接入平台"
-msgstr "Integrate the platform with CMake"
+#: docs/guides/cmake-consumption.md:8
+msgid "用 CMake 接入独立算法或平台"
+msgstr "Integrate standalone algorithms or a platform with CMake"
 
-#: ../../../../../../docs/guides/cmake-consumption.md:10
+#: docs/guides/cmake-consumption.md:10
+msgid "独立计算 CRC"
+msgstr "Compute a CRC independently"
+
+#: docs/guides/cmake-consumption.md:12
 msgid ""
-"一个应用维护自己的 CMake 工程和 `assembly.toml`。源码检出和安装 Source SDK "
-"使用相同接口；先选择工具链，再创建平台，最后创建镜像。"
+"从固定版本源码检出使用软件 CRC，只需 C11 编译器、CMake 3.31 或更新版本和 Ninja。此路径不需要 "
+"Python、子模块、板卡或装配文件。应用负责工具链和 ABI。 在空应用目录中创建 `CMakeLists.txt` 和 `main.c`。"
 msgstr ""
-"An application maintains its own CMake project and `assembly.toml`. A source"
-" checkout and an installed Source SDK use the same interface: select the "
-"toolchain, create the platform, then create the image."
+"To use the software CRC from a pinned source checkout, you need a C11 "
+"compiler, CMake 3.31 or later and Ninja. This path requires no Python, "
+"submodules, board or assembly file. The application controls the toolchain "
+"and ABI. Create `CMakeLists.txt` and `main.c` in an empty application "
+"directory."
 
-#: ../../../../../../docs/guides/cmake-consumption.md:13
-msgid "三个公开入口"
-msgstr "Three public entry points"
+#: docs/guides/cmake-consumption.md:37
+msgid "从应用目录执行以下命令，把 `NEXUS_SOURCE` 设为源码根目录的绝对路径。"
+msgstr ""
+"Run the following commands from the application directory. Set "
+"`NEXUS_SOURCE` to the absolute path of the source root."
+
+#: docs/guides/cmake-consumption.md:45
+msgid ""
+"退出码 0 表示 CRC-32/ISO-HDLC 校验值匹配。Nexus 只编译 `crc.c`。 首次修改可把输入改为 `\"123456788\"`"
+" 并重新构建，程序应返回非零值。 恢复原输入后重新构建并运行。可删除 `build/crc` 清理产物。"
+msgstr ""
+"Exit code 0 means the CRC-32/ISO-HDLC check value matches. Nexus compiles "
+"only `crc.c`. For a first change, set the input to `\"123456788\"` and "
+"rebuild. The program should return a nonzero exit code. Restore the original"
+" input, rebuild and run again. Remove `build/crc` to clean up."
+
+#: docs/guides/cmake-consumption.md:49
+msgid ""
+"使用[已校验的 Source SDK](use-source-sdk.md)时，选择含此算法目录的自主管理平台包， 把 `NEXUS_SOURCE` "
+"改为 `<prefix>/share/nexus/src` 并传入 "
+"`-DNEXUS_EXPECTED_SOURCE_REVISION=<commit>`。使用新构建目录，保留 Python 3.11 或更新版本供 "
+"SDK 校验。版本或文件校验失败时更换完整包。"
+msgstr ""
+"For a [verified Source SDK](use-source-sdk.md), choose a self-managed "
+"platform package that includes this algorithm directory. Set `NEXUS_SOURCE` "
+"to `<prefix>/share/nexus/src` and pass "
+"`-DNEXUS_EXPECTED_SOURCE_REVISION=<commit>`. Use a fresh build directory and"
+" keep Python 3.11 or later available for SDK verification. Replace the "
+"entire package if the revision or file checks fail."
+
+#: docs/guides/cmake-consumption.md:54
+msgid "创建平台与镜像"
+msgstr "Build a platform and firmware image"
+
+#: docs/guides/cmake-consumption.md:56
+msgid ""
+"需要硬件装配时，应用维护自己的 CMake 工程和 `assembly.toml`。源码检出和安装的 Source SDK "
+"使用相同接口。先选择工具链，再创建平台，最后创建镜像。 平台已提供算法目标，直接链接所需目标即可，无需再次添加算法目录。"
+msgstr ""
+"For hardware assembly, the application maintains its own CMake project and "
+"`assembly.toml`. A source checkout and an installed Source SDK use the same "
+"interface. Select the toolchain, create the platform and then create the "
+"image. The platform already provides the algorithm targets. Link the "
+"required targets directly without adding the algorithm directory again."
 
 #: ../../../../../../docs/guides/cmake-consumption.md:0
 msgid "调用"

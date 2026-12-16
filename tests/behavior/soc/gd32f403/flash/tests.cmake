@@ -3,7 +3,7 @@ set(gd403_fmc "${NEXUS_SOURCE_DIR}/soc/gd32/gd32f403")
 set(gd403_fmc_sdk "${NEXUS_SOURCE_DIR}/vendors/gigadevice/gd32f403/Firmware")
 nexus_google_test(nexus_gd403_flash_test
     SOURCES "${CMAKE_CURRENT_LIST_DIR}/flash_test.cpp" "${gd403_fmc}/drivers/flash/flash.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOFlash Nexus::Arch
     INCLUDES "${gd403_fmc}"
 )
 nexus_use_cmsis_core(nexus_gd403_flash_test)

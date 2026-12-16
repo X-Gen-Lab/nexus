@@ -49,6 +49,7 @@ foreach(index RANGE ${warning_last})
         target_include_directories(
             nexus_stm32f103rb_watchdog_warning
             PUBLIC "${CMAKE_CURRENT_LIST_DIR}/../../include"
+            PRIVATE "${NEXUS_SOURCE_DIR}/platform/include"
         )
         target_link_libraries(
             nexus_stm32f103rb_watchdog_warning

@@ -24,8 +24,6 @@
  *                  placement never grants bus-master access. ADDSRAM DMA
  * requires provider address, alignment and ownership validation. Ordinary
  * storage, the main MSP and unselected images keep their existing layout.
- * U575 SRAM4 selection also prepares reset-owned PWR/SRAM4/LPDMA run gates;
- * autonomous operation and DMA borrow admission require their own provider.
  */
 #if !defined(__GNUC__) && !defined(__clang__)
 #error                                                                         \

@@ -2,10 +2,6 @@
 # Author: Nexus Team
 include("${nexus_google_root}/components/devices/lsm6dsox.cmake")
 
-include("${nexus_google_root}/components/devices/wm8978.cmake")
-
-include("${nexus_google_root}/components/devices/ov2640.cmake")
-
 include("${nexus_google_root}/components/devices/esp_at.cmake")
 
 include("${nexus_google_root}/components/devices/common_atecc608b.cmake")
@@ -30,5 +26,5 @@ nexus_google_test(nexus_bmp280_timing_test SOURCES "${nexus_google_root}/compone
 )
 
 nexus_google_test(nexus_tmp117_test SOURCES "${nexus_google_root}/components/devices/tmp117_test.cpp"
-    LIBRARIES Nexus::TMP117I2C Nexus::BusOwner Nexus::Arch Nexus::IO
+    LIBRARIES Nexus::TMP117I2C Nexus::BusOwner Nexus::Arch nexus_io_observation
 )

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 2dd7f59cfd0a1a599d01e8fffada025054890b850d669583f16655e1a2ee8968\n"
+"X-Nexus-Source-SHA256: c0f33b91ae39270c7407d9cdee882a8397f884a22b76afef8573f654f2d8b249\n"
 
 #: ../../../../../../../docs/explanation/index.md:9
 msgid "理解平台"

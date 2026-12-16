@@ -35,10 +35,12 @@ function(nexus_write_google_plan)
         list(APPEND google_executables "$<TARGET_FILE:${google_target}>")
     endforeach()
     list(JOIN google_executables "\",\n    \"" google_executables)
+    get_property(standalone GLOBAL PROPERTY NEXUS_C_CONTRACTS)
+    list(JOIN standalone ",\n    " standalone)
     file(
         GENERATE OUTPUT "${CMAKE_BINARY_DIR}/google-contracts.json"
         CONTENT
-            "{\n  \"schema\": 1,\n  \"executables\": [\n    \"${google_executables}\"\n  ]\n}\n"
+            "{\n  \"schema\": 1,\n  \"executables\": [\n    \"${google_executables}\"\n  ],\n  \"standalone\": [\n    ${standalone}\n  ]\n}\n"
     )
 endfunction()
 cmake_language(DEFER CALL nexus_write_google_plan)

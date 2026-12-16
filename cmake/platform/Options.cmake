@@ -27,6 +27,12 @@ set_target_properties(
         NEXUS_SOC_PACKAGE_ID "${NEXUS_SOC_PACKAGE_ID}"
         NEXUS_TEST_SUPPORT "${_nexus_test_support}"
 )
+if(NOT _nexus_runtime_scope)
+    set_property(
+        TARGET nexus_build_options
+        PROPERTY NEXUS_ST_USB_ALLOWED "${NEXUS_ST_USB_ALLOWED}"
+    )
+endif()
 add_library(nexus_abi_options INTERFACE)
 add_library(Nexus::ABI ALIAS nexus_abi_options)
 add_library(nexus_firmware_options INTERFACE)

@@ -424,7 +424,7 @@ class SDKVerificationCallTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
         (self.source / ".nexus-source-sdk.json").write_text(json.dumps(
-            {"source_revision": "fixture", "publishable": True}) + "\n")
+            {"source_revision": "fixture", "publishable": True, "backend": "baremetal"}) + "\n")
         (self.source / "payload").write_text("approved")
         (self.source / "cmake/package/package_source_sdk.py").write_text(
             "import json,sys\nfrom pathlib import Path\n"
@@ -452,8 +452,8 @@ class SDKVerificationCallTests(unittest.TestCase):
         (self.root / "CMakeLists.txt").write_text(
             'cmake_minimum_required(VERSION 3.31)\n'
             'project(verify_call NONE)\n'
-            f'set(Python3_EXECUTABLE "{sys.executable}")\n'
-            f'set(Nexus_DIR "{self.package}")\n' + before +
+            f'set(Python3_EXECUTABLE "{Path(sys.executable).as_posix()}")\n'
+            f'set(Nexus_DIR "{self.package.as_posix()}")\n' + before +
             f'find_package(Nexus CONFIG REQUIRED {components})\n' + extra)
         return subprocess.run([shutil.which("cmake"), "-S", str(self.root),
                                "-B", str(self.root / "build"), "-G", "Ninja"],
@@ -547,6 +547,25 @@ class SDKVerificationCallTests(unittest.TestCase):
             f'include("{self.source}/cmake/platform/SDK.cmake")\n')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual((self.source.parent / "count").read_text(), "3")
+
+    def test_hosted_sdk_does_not_advertise_a_standalone_runtime(self):
+        (self.source / ".nexus-source-sdk.json").write_text(json.dumps(
+            {"source_revision": "fixture", "publishable": True, "backend": "idf_freertos"}))
+        shutil.copyfile(ROOT / "cmake/NexusConfig.cmake", self.source / "cmake/NexusConfig.cmake")
+        metadata = self.source / "tools/configure/metadata.py"
+        metadata.parent.mkdir(parents=True)
+        metadata.write_text("print('1.0.0')\n")
+        for package in (self.package, self.source / "cmake"):
+            before = f'set(Nexus_DIR "{package.as_posix()}")\n'
+            with self.subTest(package=package, required=False):
+                result = self.configure(
+                    'if(Nexus_Runtime_FOUND)\nmessage(FATAL_ERROR "Unexpected Runtime")\nendif()\n',
+                    before=before, components="OPTIONAL_COMPONENTS Runtime")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            with self.subTest(package=package, required=True):
+                result = self.configure(before=before, components="COMPONENTS Runtime")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("standalone Runtime", result.stdout + result.stderr)
 
     def test_modified_payload_rejected_by_next_find_even_same_manifest(self):
         result = self.configure(
@@ -929,7 +948,8 @@ class SDKConsumerParallelTests(unittest.TestCase):
             (build / "compile_commands.json").write_text(json.dumps(rows))
             service = next((profile for profile in self.consumer.SERVICE_CONSUMERS
                             if source.name == profile.name + " source"), None)
-            config = build / ("nexus/generated" if service is not None else
+            base = source.name in {"native source", "stm32 source"}
+            config = build / ("nexus/generated" if base or service is not None else
                               "configuration")
             config.mkdir(parents=True)
             (config / "bindings.c").write_text("/* external CMake fixture */")
@@ -941,6 +961,26 @@ class SDKConsumerParallelTests(unittest.TestCase):
                 (binary / (name + ".resources.json")).write_text(
                     '{"status":"passed"}')
                 (binary / (name + ".elf")).write_bytes(b"test double")
+            if base:
+                for target in ("installed_c", "installed_cpp"):
+                    if source.name == "native source":
+                        (binary / target).write_text("native " + target)
+                        continue
+                    elf = binary / (target + ".elf")
+                    elf.write_text("firmware " + target)
+                    for suffix in (".bin", ".map"):
+                        (binary / (target + suffix)).write_text(target + suffix)
+                    budget = {"status": "passed", "violations": [],
+                              "elf": file_identity(elf),
+                              "resolved": file_identity(config / "resolved.json")}
+                    if self.selected_fault == "wrong_base_budget":
+                        budget["elf"]["sha256"] = "0" * 64
+                    (binary / (target + ".resources.json")).write_text(
+                        json.dumps(budget))
+                if self.selected_fault == "missing_base":
+                    (binary / "installed_cpp").unlink()
+                if self.selected_fault == "missing_base_compile":
+                    (build / "compile_commands.json").write_text("[]")
             assembly_arg = next((arg.split("=", 1)[1] for arg in command
                                  if arg.startswith("-DNEXUS_ASSEMBLY_FILE=")), None)
             native = (source.name.startswith("selected ") and assembly_arg is not None
@@ -1209,7 +1249,7 @@ class SDKConsumerParallelTests(unittest.TestCase):
         retained.update(item.name for item in self.consumer.SERVICE_CONSUMERS
                         if item.arm and item.scenario not in
                         {"image_window", "mcuboot_control", "common_components",
-                         "smart_components", "foc_control"})
+                         "smart_components"})
         commands = [command for command in self.commands
                     if any(arg.endswith("retention.py") for arg in command)]
         self.assertEqual({Path(command[command.index("--elf") + 1]).parents[1]
@@ -1241,14 +1281,102 @@ class SDKConsumerParallelTests(unittest.TestCase):
         self.assertIn("--verify", self.commands[0])
         self.assertIn("--verify", self.commands[-1])
 
-    def test_pure_foc_keeps_arm_image_and_symbols_without_provider_retention(self):
-        status, report = self.execute(("--consumer", "native foc composition",
-                                       "--consumer", "f407 foc composition",
+    def test_base_consumers_capture_both_languages_and_their_own_inputs(self):
+        status, report = self.execute(("--consumer", "native", "--consumer", "stm32"))
+        self.assertEqual(status, 0, report)
+        for row in report["consumers"]:
+            build = self.output / (row["name"] + " build")
+            self.assertIn("base_image", row)
+            image = row["base_image"]
+            for key, path in (("resolved", "nexus/generated/resolved.json"),
+                              ("compile_commands", "compile_commands.json")):
+                self.assertEqual(image["inputs"][key], file_identity(build / path))
+            self.assertEqual(set(image["images"]), {"c", "cpp"})
+            for lang, product in image["images"].items():
+                target = "installed_" + lang
+                suffix = "" if row["name"] == "native" else ".elf"
+                self.assertEqual(product["elf"],
+                                 file_identity(build / "bin" / (target + suffix)))
+
+    def test_base_success_exit_does_not_cover_missing_or_wrong_products(self):
+        for fault, name in (("wrong_base_budget", "stm32"),
+                            ("missing_base", "native"),
+                            ("missing_base_compile", "native")):
+            with self.subTest(fault=fault):
+                self.selected_fault = fault
+                status, report = self.execute(("--consumer", name))
+                self.assertNotEqual(status, 0)
+                self.assertEqual(report["consumers"][0]["status"], "failed")
+
+    def test_archive_cleanup_preserves_original_failure_and_blocks_success(self):
+        manifest = self.sdk / ".nexus-source-sdk.json"
+        identity = json.loads(manifest.read_bytes())
+        manifest.write_text(json.dumps({**identity, "package_files_sha256": {}}))
+        cleanup = tempfile.TemporaryDirectory.cleanup
+
+        def fail_removal(directory):
+            cleanup(directory)
+            raise OSError("archive scratch removal failed")
+
+        options = ("--archive", "--consumer", "native")
+        for failed_build in (True, False):
+            self.failed_build = failed_build
+            with self.subTest(failed_build=failed_build), mock_patch.object(
+                    tempfile.TemporaryDirectory, "cleanup", new=fail_removal):
+                status, report = self.execute(options)
+                self.assertNotEqual(status, 0)
+                self.assertEqual(report["status"], "failed")
+                self.assertEqual(report["first_failure"], report["failures"][0])
+                self.assertEqual(report["error"], report["first_failure"]["error"])
+                self.assertEqual(report["first_failure"]["exit_code"],
+                                 42 if failed_build else None)
+                self.assertIn("scratch removal failed", report["failures"][-1]["error"])
+        status, report = self.execute(options)
+        self.assertEqual(status, 0, report)
+        self.assertNotIn("first_failure", report)
+
+    def test_base_relocated_report_matches_the_exact_build_and_policy(self):
+        from itertools import count
+        from tools.maintenance import consumer_profiles as profiles
+
+        manifest = self.sdk / ".nexus-source-sdk.json"
+        sdk = json.loads(manifest.read_bytes())
+        sdk["profile"]["packages"] = list(profiles.FULL_CONSUMER_PACKAGES)
+        sdk["package_files_sha256"] = {}
+        for arm in (True, False):
+            assembly = profiles.base_assembly(arm)
+            path = self.sdk / assembly
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / assembly, path)
+            sdk["files_sha256"][assembly] = file_identity(path)["sha256"]
+        manifest.write_text(json.dumps(sdk))
+        plan = profiles.consumer_plan()[:2]
+        with mock_patch.object(time, "time_ns", side_effect=count(1)), \
+                mock_patch.object(self.consumer, "consumer_plan", return_value=plan), \
+                mock_patch.object(profiles, "consumer_plan", return_value=plan):
+            status, report = self.execute(("--archive", "--parallel", "1"))
+            self.assertEqual(status, 0, report)
+            self.assertEqual([row["scope"] for row in profiles.consumer_rows(report, sdk)],
+                             ["native_executed", "arm_linked"])
+            for index, row in enumerate(report["consumers"]):
+                image = row["base_image"]
+                wrong = image["images"]["cpp"]["elf"]
+                with self.subTest(consumer=index), mock_patch.dict(
+                        image["images"]["c"], elf=wrong), self.assertRaises(ValueError):
+                    profiles.consumer_rows(report, sdk)
+            self.assertEqual(report.get("consumer_policy"), profiles.CONSUMER_POLICY)
+            report.pop("consumer_policy")
+            with self.assertRaises(ValueError):
+                profiles.consumer_rows(report, sdk)
+
+    def test_component_only_images_keep_symbols_without_provider_retention(self):
+        status, report = self.execute(("--consumer", "native smart components",
+                                       "--consumer", "f407 smart components",
                                        "--parallel", "1"))
         self.assertEqual(status, 0, report)
         images = {item["name"]: item for item in report["service_images"]}
         for profile in self.consumer.SERVICE_CONSUMERS:
-            if profile.scenario != "foc_control":
+            if profile.scenario != "smart_components":
                 continue
             image = images[profile.name]
             self.assertEqual(set(image["symbols"]),
@@ -1262,29 +1390,31 @@ class SDKConsumerParallelTests(unittest.TestCase):
         self.assertFalse(any(argument.endswith("retention.py")
                              for command in self.commands for argument in command))
 
-    def test_foc_with_selected_io_still_requires_provider_retention(self):
-        profile = next(item for item in self.consumer.SERVICE_CONSUMERS
-                       if item.name == "f407 foc composition")
-        output = self.directory / profile.domain
-        output.mkdir()
-        source, build, command = self.consumer.prepare_service_consumer(
-            self.prefix, output, profile, self.external_process,
-            expected_revision="a" * 40, fixture=True)
-        self.external_process(command)
-        config = Path((build / "resolved-config.txt").read_text())
-        resolved_path = config / "resolved.json"
-        resolved = json.loads(resolved_path.read_text())
-        resolved["controllers"] = [{"kind": "gpio", "id": "status"}]
-        resolved_path.write_text(json.dumps(resolved))
-        resources_path = build / "bin/installed_services.resources.json"
-        resources = json.loads(resources_path.read_text())
-        resources["resolved"] = file_identity(resolved_path)
-        resources_path.write_text(json.dumps(resources))
-        image = self.consumer.check_service_image(
-            self.sdk, source, build, profile, self.external_process)
-        self.assertIsNotNone(image["retention"])
-        self.assertTrue(any(argument.endswith("retention.py")
-                            for command in self.commands for argument in command))
+    def test_component_only_profile_refuses_unplanned_hardware(self):
+        profiles = [item for item in self.consumer.SERVICE_CONSUMERS
+                    if item.scenario in {"common_components", "smart_components"}]
+        self.assertEqual(len(profiles), 4)
+        for profile in profiles:
+            with self.subTest(name=profile.name):
+                output = self.directory / profile.domain
+                output.mkdir()
+                source, build, command = self.consumer.prepare_service_consumer(
+                    self.prefix, output, profile, self.external_process,
+                    expected_revision="a" * 40, fixture=True)
+                self.external_process(command)
+                config = Path((build / "resolved-config.txt").read_text())
+                resolved_path = config / "resolved.json"
+                resolved = json.loads(resolved_path.read_text())
+                resolved["controllers"] = [{"kind": "gpio", "id": "status"}]
+                resolved_path.write_text(json.dumps(resolved))
+                if profile.arm:
+                    resources_path = build / "bin/installed_services.resources.json"
+                    resources = json.loads(resources_path.read_text())
+                    resources["resolved"] = file_identity(resolved_path)
+                    resources_path.write_text(json.dumps(resources))
+                with self.assertRaisesRegex(ValueError, "Unexpected controllers"):
+                    self.consumer.check_service_image(
+                        self.sdk, source, build, profile, self.external_process)
 
     def test_unknown_consumer_never_starts_external_commands(self):
         with self.assertRaisesRegex(ValueError, "Unknown SDK consumer"):
@@ -1311,7 +1441,7 @@ class SDKConsumerParallelTests(unittest.TestCase):
 
     def test_verifier_uses_one_consumer_plan_without_a_copy(self):
         from tools.maintenance import consumer_profiles
-        for name in ("BASE_CONSUMERS", "MODERN_CONSUMERS", "SELECTED_CONSUMERS",
+        for name in ("BASE_CONSUMERS", "SELECTED_CONSUMERS",
                      "SERVICE_CONSUMERS", "consumer_name", "base_assembly",
                      "service_requires_retention"):
             self.assertIs(getattr(self.consumer, name), getattr(consumer_profiles, name))

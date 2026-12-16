@@ -10,6 +10,7 @@
 /* The adapter is a privileged kernel caller, never an MPU user gateway. */
 #define MPU_WRAPPERS_INCLUDED_FROM_API_FILE
 #include "nexus/os/freertos.h"
+#include "../private/admission.h"
 #include "nexus/arch/arch.h"
 #include "nexus/arch/atomic.h"
 #include "nexus/os/storage.h"
@@ -263,37 +264,10 @@ static void task_entry(void* argument) {
     }
 }
 
-/** \brief Reject wrapping or overlapping known caller storage intervals. */
-static bool storage_disjoint(const void* control, size_t control_bytes,
-                             const void* storage, size_t storage_bytes) {
-    uintptr_t control_begin = (uintptr_t)control;
-    uintptr_t storage_begin = (uintptr_t)storage;
-    if (control_bytes > UINTPTR_MAX - control_begin ||
-        storage_bytes > UINTPTR_MAX - storage_begin) {
-        return false;
-    }
-    return control_begin + control_bytes <= storage_begin ||
-           storage_begin + storage_bytes <= control_begin;
-}
-
-/** \brief Retained input starts cannot alias either known writable span. */
-static bool task_inputs_disjoint(const void* control, size_t control_bytes,
-                                 const char* name, const void* stack,
-                                 size_t stack_bytes, const void* context) {
-    return name != NULL &&
-           storage_disjoint(control, control_bytes, stack, stack_bytes) &&
-           storage_disjoint(name, 1, control, control_bytes) &&
-           storage_disjoint(name, 1, stack, stack_bytes) &&
-           (context == NULL ||
-            (storage_disjoint(context, 1, control, control_bytes) &&
-             storage_disjoint(context, 1, stack, stack_bytes)));
-}
-
 /** \brief Validate capacity before the kernel writes its initial frame. */
-static bool task_storage_valid(const char* name, const StackType_t* stack,
-                               size_t stack_words, UBaseType_t priority,
-                               void (*entry)(void*)) {
-    if (name == NULL || name[0] == '\0' || stack == NULL || entry == NULL ||
+static bool task_storage_valid(const StackType_t* stack, size_t stack_words,
+                               UBaseType_t priority, void (*entry)(void*)) {
+    if (stack == NULL || entry == NULL ||
 #ifdef ESP_PLATFORM
         !idf_storage(stack, stack_words) ||
 #endif
@@ -338,9 +312,9 @@ static nx_result_t task_start(nx_task_t* task, const char* name,
     size_t stack_words = stack_bytes / sizeof(*stack);
     if (!NX_CONTROL_VALID(task, nx_task_t) ||
         stack_bytes % sizeof(*stack) != 0 ||
-        !task_inputs_disjoint(task, sizeof *task, name, stack, stack_bytes,
-                              context) ||
-        !task_storage_valid(name, stack, stack_words, priority, entry) ||
+        !task_inputs_valid(task, sizeof *task, name, stack, stack_bytes,
+                           context) ||
+        !task_storage_valid(stack, stack_words, priority, entry) ||
         task->handle != NULL || task->finished != NULL) {
         return NX_ERROR_INVALID;
     }
@@ -685,9 +659,9 @@ static nx_result_t permanent_task_start(nx_permanent_task_t* task,
     size_t stack_words = stack_bytes / sizeof(*stack);
     if (!NX_CONTROL_VALID(task, nx_permanent_task_t) ||
         stack_bytes % sizeof(*stack) != 0 ||
-        !task_inputs_disjoint(task, sizeof *task, name, stack, stack_bytes,
-                              context) ||
-        !task_storage_valid(name, stack, stack_words, priority, entry) ||
+        !task_inputs_valid(task, sizeof *task, name, stack, stack_bytes,
+                           context) ||
+        !task_storage_valid(stack, stack_words, priority, entry) ||
         task->handle != NULL) {
         return NX_ERROR_INVALID;
     }

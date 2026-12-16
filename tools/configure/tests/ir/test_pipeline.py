@@ -18,6 +18,64 @@ LEAF = "tools/configure/policies/sdram.py"
 
 
 class PipelineTests(unittest.TestCase):
+    def test_fixture_batch_reuses_only_exact_part_facts(self):
+        same_part = ROOT / "boards/stm32f407zg_qiming_core/assemblies/minimal.toml"
+        other = GPIO.with_name("sky-baremetal-empty.toml")
+        with dependencies.observe_domains() as expected_domains:
+            expected = configure.resolve_ir(GPIO)
+        fixtures = configure.resolve_fixtures([same_part, GPIO, other], ROOT)
+        with patch.object(configure, "resolve_device_facts",
+                          wraps=configure.resolve_device_facts) as parts, \
+                patch.object(configure, "_resolve_source_dependencies",
+                             wraps=configure._resolve_source_dependencies) as sources:
+            _, first = next(fixtures)
+            with dependencies.observe_domains() as observed:
+                path, second = next(fixtures)
+            self.assertEqual(path, GPIO)
+            self.assertEqual(parts.call_count, 1)
+            self.assertEqual(sources.call_count, 2)
+            self.assertEqual(observed, expected_domains)
+            self.assertEqual(second.to_dict(), expected.to_dict())
+            self.assertEqual(first.part, second.part)
+            self.assertNotEqual(first.board, second.board)
+            self.assertNotEqual(first.configuration_sha256, second.configuration_sha256)
+            _, third = next(fixtures)
+            self.assertNotEqual(third.part, second.part)
+            self.assertEqual(parts.call_count, 2)
+            self.assertEqual(sources.call_count, 3)
+
+    def test_fixture_batch_rejects_changed_facts_and_new_failures(self):
+        fixtures = configure.resolve_fixtures([GPIO, GPIO], ROOT)
+        _, first = next(fixtures)
+        routes = first.provider_context.package.fact("routes")
+        read = Path.read_bytes
+
+        def changed(path):
+            return read(path) + (b" " if path == routes else b"")
+
+        with patch.object(Path, "read_bytes", changed), \
+                self.assertRaisesRegex(ValueError, "changed"):
+            next(fixtures)
+        with tempfile.TemporaryDirectory() as directory:
+            bad = Path(directory) / "bad.toml"
+            bad.write_text(GPIO.read_text().replace('binding = "led0"', 'binding = "missing"'))
+            fixtures = configure.resolve_fixtures([GPIO, bad], ROOT)
+            next(fixtures)
+            with self.assertRaisesRegex(ValueError, "Unknown Board binding: missing"):
+                next(fixtures)
+
+    def test_prepared_policy_rechecks_source_even_under_an_existing_observer(self):
+        from tools.configure.policies import adc_group
+        with dependencies.observe_domains() as observed:
+            dependencies.use_policy(adc_group)
+            versions = dependencies.policy_versions(observed)
+            source = ROOT / "tools/configure/policies/adc_group.py"
+            read = Path.read_bytes
+            with patch.object(Path, "read_bytes",
+                              lambda path: b"changed" if path == source else read(path)):
+                with self.assertRaisesRegex(ValueError, "differs from source"):
+                    dependencies.recheck_policies(versions)
+
     def test_resolution_decodes_selected_facts_once_per_call(self):
         facts = ROOT / "soc/stm32/stm32f4/facts"
         watched = {path.read_bytes(): path.name for path in
@@ -67,28 +125,30 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(configure._SnapshotReader({})(path), {"values": [3]})
 
     def test_frozen_decisions_reach_the_ir_without_reselecting(self):
-        with patch.object(configure, "_freeze_assembly",
-                          wraps=configure._freeze_assembly) as freeze:
+        admit = configure.pipeline.admit_target
+        components = configure.pipeline.admit_components
+        with patch.object(configure.pipeline, "admit_target", wraps=admit) as target, \
+                patch.object(configure.pipeline, "admit_components", wraps=components) as selected:
             result = configure.resolve_ir(GPIO)
-        freeze.assert_called_once()
-        plan, = freeze.call_args.args
-        # Integration attaches provider bindings to new controller records,
-        # retaining the selected IDs and options from the frozen graph.
-        self.assertEqual(len(result.controllers), len(plan.graph.controllers))
-        for actual, declared in zip(result.controllers, plan.graph.controllers):
+        target.assert_called_once()
+        selected.assert_called_once()
+        _, intent, _, execution, memory, graph = target.call_args.args
+        self.assertIs(selected.call_args.args[-1], graph)
+        # Integration attaches bindings while retaining the validated graph.
+        for actual, declared in zip(result.controllers, graph.controllers, strict=True):
             self.assertEqual(actual.id, declared.id)
             self.assertIs(actual.options, declared.options)
             self.assertIsNotNone(actual.integration)
-        self.assertIs(result.resource_plan, plan.graph.resources)
-        self.assertIs(result.cpu_profile, plan.execution.cpu)
-        self.assertIs(result.memory_budget, plan.memory.budget)
-        self.assertEqual(result.components, plan.components)
+        self.assertIs(result.resource_plan, graph.resources)
+        self.assertIs(result.cpu_profile, execution.cpu)
+        self.assertIs(result.memory_budget, memory.budget)
+        self.assertEqual(result.components, tuple(selected.call_args.args[0]))
         with self.assertRaises(FrozenInstanceError):
-            plan.graph = None
+            graph.controllers = ()
         with self.assertRaises(TypeError):
-            plan.inputs[0]["sha256"] = "invalid"
+            result.inputs[0]["sha256"] = "invalid"
         with self.assertRaises(TypeError):
-            plan.intent.assembly.memory_budgets["main_stack_bytes"] = 0
+            intent.assembly.memory_budgets["main_stack_bytes"] = 0
 
     def test_unselected_sdram_code_is_not_imported_by_gpio(self):
         script = (

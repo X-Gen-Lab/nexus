@@ -60,8 +60,14 @@ def _base_files(root, base, suppliers):
             name = os.fsdecode(raw)
             if _metadata(name, suppliers) and entry.startswith(b"100"):
                 blobs[name] = entry.split()[-1]
+    return tree, frozen_blobs(root, blobs)
+
+
+def frozen_blobs(root, blobs):
+    """Read the exact blobs named by a tree, sharing duplicate payloads."""
     ids = list(dict.fromkeys(blobs.values()))
-    result = _git(root, "cat-file", "--batch", data=b"\n".join(ids) + b"\n") if ids else b""
+    result = _git(root, "--no-replace-objects", "cat-file", "--batch",
+                  data=b"\n".join(ids) + b"\n") if ids else b""
     contents, offset = {}, 0
     for digest in ids:
         end = result.index(b"\n", offset)
@@ -71,7 +77,7 @@ def _base_files(root, base, suppliers):
         offset = end + 1 + int(size)
         contents[digest] = result[end + 1:offset]
         offset += 1
-    return tree, {name: contents[digest] for name, digest in blobs.items()}
+    return {name: contents[digest] for name, digest in blobs.items()}
 
 
 def _working_files(root, names, suppliers):
@@ -79,6 +85,12 @@ def _working_files(root, names, suppliers):
                _git(root, "ls-files", "-z").split(b"\0") if item}
     return {name: (root / name).read_bytes() for name in tracked.union(names)
             if _metadata(name, suppliers) and (root / name).is_file()}
+
+
+def frozen_assemblies(root, base):
+    """Resolve maintained ARM configurations solely from the named Git tree."""
+    tree, files = _base_files(root, base, False)
+    return tree, _inventory(files)
 
 
 def _relative(parent, value):

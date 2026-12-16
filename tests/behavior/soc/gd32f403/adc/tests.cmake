@@ -10,7 +10,7 @@ nexus_google_test(gd32f403_adc_test
         "${gd_adc_spl}/Source/gd32f403_gpio.c"
         "${gd_adc_spl}/Source/gd32f403_rcu.c"
         "${gd_adc_spl}/Source/gd32f403_adc.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOADC Nexus::Arch
     INCLUDES "${gd_adc_soc}/../common/adc" "${gd_adc_soc}/drivers/adc" "${gd_adc_soc}"
         "${NEXUS_SOURCE_DIR}/io/private"
 )

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 5d2f2ff68ad12648c6da3fee3d7828cb70f906c0548bfd8fdf51771946bc9e5b\n"
+"X-Nexus-Source-SHA256: b05af8c741728a8e8b7154b62442f9b8949ce201f1a8538c8873e98efbb992cc\n"
 
 #: ../../../../../../docs/reference/api/components/runtime/owners.md:10
 msgid "Serialized owners and final-access observers"
@@ -20,6 +20,15 @@ msgid ""
 "executor joins are separate shutdown conditions."
 msgstr ""
 "所有者通过调用者拥有的有界存储串行化所选 I/O 操作。请求最终访问、所有者空闲、观察者撤回以及外部执行器 join，是相互独立的停机条件。"
+
+#: docs/reference/api/components/runtime/owners.md:16
+msgid ""
+"`Nexus::BusOwner` exposes the wait port declarations. To call "
+"`nx_wait_until` or `nx_wait_select`, link `Nexus::OSWait` directly or "
+"through an OS backend that provides it."
+msgstr ""
+"`Nexus::BusOwner` 提供等待端口的声明。若调用 `nx_wait_until` 或 `nx_wait_select`，请直接链接 "
+"`Nexus::OSWait` 或通过提供它的 OS 后端引入。"
 
 #: ../../../../../../docs/reference/api/components/runtime/owners.md:16
 msgid "Public declarations"
@@ -313,15 +322,18 @@ msgstr "SUCCESS 或 INVALID/STATE；拒绝时不执行服务，也不建立借�
 msgid "Execute exactly one real service step and copy diagnostics."
 msgstr "准确执行一次真实 service 步骤并复制诊断。"
 
-#: ../../../../../../docs/reference/api/components/runtime/owners.md:26
+#: docs/reference/api/components/runtime/owners.md:30
 msgid ""
-"Clock reversal never blocks drain or rewrites its result. Snapshot uses the "
-"existing guard outside hardware service. No callback, slot scan or worker "
-"occurs under that guard. Quarantine and elapsed deadlines never release a "
-"loan. Output also excludes accepted descriptors and payloads. Only the "
-"owner/slot control spans are checked here."
+"NX_DEADLINE_NEVER or clock reversal reports NX_ERROR_IO in diagnostic_result"
+" and preserves the last valid time. Clock errors never block drain or change"
+" service results. Snapshot uses the existing guard outside hardware service."
+" No callback, slot scan or worker occurs under that guard. Quarantine and "
+"elapsed deadlines never release a loan. Output also excludes accepted "
+"descriptors and payloads. Only the owner/slot control spans are checked "
+"here."
 msgstr ""
-"时钟倒退不会阻止排空或重写结果。快照在硬件服务之外使用现有保护。该保护内不执行回调、槽扫描或工作线程。隔离状态和已到期截止时间都不会释放借用。输出还必须避开已接受的描述符及载荷。这里只检查所有者和槽控制对象的存储区间。"
+"收到 NX_DEADLINE_NEVER 或时钟回退时，diagnostic_result 报告 "
+"NX_ERROR_IO，并保留最近一次有效时间。时钟错误不阻止排空，也不改变服务结果。快照在硬件服务之外使用现有保护。该保护内不执行回调、槽扫描或工作线程。隔离状态和已到期截止时间都不会释放借用。输出还必须避开已接受的描述符及载荷。这里只检查所有者和槽控制对象的存储区间。"
 
 #: ../../../../../../docs/reference/api/components/runtime/owners.md:26
 msgid "[inout] Bound sidecar on the unique executor."

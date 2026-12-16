@@ -9,7 +9,7 @@ include("${nexus_google_root}/soc/stm32/stm32f4/adc/adc_control.cmake")
 nexus_google_test(nexus_stm32_adc_stream_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/adc/stm32_adc_stream_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/adc/adc.c"
-    LIBRARIES Nexus::NativeModel Nexus::Arch
+    LIBRARIES Nexus::NativeModel Nexus::IOADCObserver Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 

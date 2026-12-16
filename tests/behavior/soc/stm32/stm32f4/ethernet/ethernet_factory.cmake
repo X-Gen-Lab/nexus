@@ -26,7 +26,7 @@ foreach(eth_family stm32)
     nexus_google_test(${eth_target} SOURCES "${nexus_google_root}/soc/stm32/stm32f4/ethernet/ethernet_factory_test.cpp"
         "${eth_bundle}/bindings.c"
         "${NEXUS_SOC_SOURCE_${eth_soc}}/drivers/ethernet/ethernet.c"
-        LIBRARIES nexus_ip_dwmac Nexus::IO Nexus::Arch
+        LIBRARIES nexus_ip_dwmac Nexus::CoreTime Nexus::IOEthernet Nexus::Arch
         INCLUDES
             "${eth_bundle}"
             "${NEXUS_SOURCE_DIR}/tests/support/native/drivers"

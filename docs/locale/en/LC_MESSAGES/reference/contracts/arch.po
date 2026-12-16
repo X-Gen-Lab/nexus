@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 9b712df730e37334da1178f778f4315ba9d6d9b4b6e6113efb9eff0325bb53c2\n"
+"X-Nexus-Source-SHA256: b00d0e7fb3c6788a9e43797de0c39090cc99122daa4abbea074567deefdc050d\n"
 
 #: ../../../../../../docs/reference/contracts/arch.md:9
 msgid "CPU、原子操作与运行时装配契约"
@@ -90,6 +90,39 @@ msgstr ""
 "protection policy and recovery responsibility. CPU-runtime `clock_hz` is a "
 "configuration fact; it neither sets clocks nor generates a monotonic source "
 "for request deadlines."
+
+msgid ""
+"在 Cortex-M 和 Native 中，`Nexus::Arch` 提供基础原语、浅睡眠和 "
+"`nx_arch_features().security_state`。缓存维护和冷态缓存控制需另链接 "
+"`Nexus::ArchCache`，MPU、SAU 和 CMSE 需另链接 `Nexus::ArchProtection`。仍须核实所选 CPU "
+"的能力与调用上下文。"
+msgstr ""
+"On Cortex-M and Native, `Nexus::Arch` provides basic primitives, shallow "
+"sleep and `nx_arch_features().security_state`. Also link `Nexus::ArchCache` "
+"for cache maintenance and cold cache control, and `Nexus::ArchProtection` "
+"for MPU, SAU and CMSE. Check capabilities and calling context for the "
+"selected CPU."
+
+#: docs/reference/contracts/arch.md:38
+msgid ""
+"直接调用 `nx_arch_cycle_snapshot` 时链接 `Nexus::ArchCycle`。`Nexus::IOCycleProbe` "
+"已声明该依赖。Native 的快照调用始终返回 `false`。"
+msgstr ""
+"Link `Nexus::ArchCycle` when calling `nx_arch_cycle_snapshot` directly. "
+"`Nexus::IOCycleProbe` already declares this dependency. On Native, the "
+"snapshot call always returns `false`."
+
+#: docs/reference/contracts/arch.md:40
+msgid ""
+"生成的 IRQ 周期探针自动链接 `Nexus::IOCycleProbeRaw`，提供观测的开始、结束和快照操作。任务代码调用 "
+"`nx_uart_word_port_service_observed` 或 "
+"`nx_spi_dma_transaction_service_observed` 时，显式链接 `Nexus::IOCycleProbe`。"
+msgstr ""
+"Generated IRQ cycle probes automatically link `Nexus::IOCycleProbeRaw` for "
+"the observation begin, end and snapshot operations. Link "
+"`Nexus::IOCycleProbe` explicitly when task code calls "
+"`nx_uart_word_port_service_observed` or "
+"`nx_spi_dma_transaction_service_observed`."
 
 #: ../../../../../../docs/reference/contracts/arch.md:34
 msgid "CPU 局部互斥与上下文"

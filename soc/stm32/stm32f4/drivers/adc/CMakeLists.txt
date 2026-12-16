@@ -13,6 +13,10 @@ if(adc_modes)
         "trigger-dma" IN_LIST adc_modes
         OR "trigger-dma-continuous" IN_LIST adc_modes
     )
+        target_link_libraries(
+            nexus_soc_stm32f4
+            PRIVATE Nexus::IODMA Nexus::IOWake
+        )
         target_sources(
             nexus_soc_stm32f4
             PRIVATE
@@ -21,6 +25,7 @@ if(adc_modes)
         )
     endif()
     if("trigger-dma-continuous" IN_LIST adc_modes)
+        target_link_libraries(nexus_soc_stm32f4 PRIVATE Nexus::IOADCObserver)
         target_sources(
             nexus_soc_stm32f4
             PRIVATE "${CMAKE_CURRENT_LIST_DIR}/adc_continuous.c"
@@ -43,7 +48,10 @@ if(adc_group_modes)
         OR "regular-timer-injected-blocks" IN_LIST adc_group_modes
         OR "regular-auto-injected" IN_LIST adc_group_modes
     )
-        target_link_libraries(nexus_soc_stm32f4 PRIVATE Nexus::IOStream)
+        target_link_libraries(
+            nexus_soc_stm32f4
+            PRIVATE Nexus::IOStream Nexus::IOADCObserver
+        )
         target_sources(
             nexus_soc_stm32f4
             PRIVATE "${CMAKE_CURRENT_LIST_DIR}/adc_group_blocks.c"

@@ -48,6 +48,7 @@ if(NEXUS_CORE_ARCH_COSTS)
             "${probe}"
             PRIVATE
                 Nexus::Runtime
+                Nexus::ArchCache
                 Nexus::OSWait
                 Nexus::OSDiagnostic
                 Nexus::CoreTime

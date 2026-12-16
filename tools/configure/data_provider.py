@@ -5,6 +5,8 @@ references only; hardware admission, lifecycle and algorithms stay in C.
 """
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields as dataclass_fields
+from functools import lru_cache
+import json
 import re
 from types import MappingProxyType
 
@@ -290,12 +292,47 @@ class Binding:
             tuple(controllers), _headers(value.get("headers", [])), shared, profile_headers,
             tuple(io_domains), receive_only)
 
+    def recipe_for(self, item):
+        """Return the static layout selected by this controller's execution profile."""
+        return (self.recipe.selected(item) if isinstance(self.recipe, RecipeProfiles)
+                else self.recipe)
+
     def headers_for(self, item):
         headers = self.headers
         if isinstance(self.recipe, RecipeProfiles):
             self.recipe.selected(item)
             headers += self.profile_headers.get(item.integration.execution_profile, ())
         return headers
+
+
+def _json_layout(value):
+    """Keep non-JSON inputs on the original validation path without coercion."""
+    if type(value) is dict:
+        return all(type(key) is str and _json_layout(item)
+                   for key, item in value.items())
+    if type(value) is list:
+        return all(map(_json_layout, value))
+    return value is None or type(value) in (str, int, bool)
+
+
+def _prepare_layout(software):
+    from tools.configure.generation.static_fragments import StaticFragments
+    fragments = StaticFragments.from_validated(software.get("static_fragments", {}))
+    bindings = tuple(Binding.create(item, fragments=fragments)
+                     for item in software["bindings"])
+    for index, item in enumerate(bindings):
+        for other in bindings[:index]:
+            if (item.kind == other.kind and set(item.modes).intersection(other.modes) and
+                    (not item.controllers or not other.controllers or
+                     set(item.controllers).intersection(other.controllers))):
+                common.fail("Duplicate data provider controller/mode binding")
+    return bindings, freeze(software)
+
+
+@lru_cache(maxsize=2)
+def _prepared_json_layout(source):
+    """Reuse only frozen software declarations within this Python process."""
+    return _prepare_layout(json.loads(source))
 
 
 @dataclass(frozen=True)
@@ -378,18 +415,16 @@ class DataProvider(DomainBridge):
         raw = self.software["bindings"]
         if not isinstance(raw, list) or not raw:
             common.fail("Data provider requires at least one binding")
-        from tools.configure.generation.static_fragments import StaticFragments
-        fragments = StaticFragments.from_validated(self.software.get("static_fragments", {}))
-        bindings = tuple(Binding.create(item, fragments=fragments) for item in raw)
-        for index, item in enumerate(bindings):
-            for other in bindings[:index]:
-                if (item.kind == other.kind and set(item.modes).intersection(other.modes) and
-                        (not item.controllers or not other.controllers or
-                         set(item.controllers).intersection(other.controllers))):
-                    common.fail("Duplicate data provider controller/mode binding")
+        # All files have been read and merged for this resolution. Preserve
+        # declaration order and distinguish boolean flags from integer bounds.
+        if _json_layout(self.software):
+            source = json.dumps(self.software, ensure_ascii=False, separators=(",", ":"))
+            bindings, software = _prepared_json_layout(source)
+        else:
+            bindings, software = _prepare_layout(self.software)
         object.__setattr__(self, "bindings", bindings)
         object.__setattr__(self, "soc", freeze(self.soc))
-        object.__setattr__(self, "software", freeze(self.software))
+        object.__setattr__(self, "software", software)
 
     def for_soc(self, soc):
         """Bind the exact normalized fact view without reparsing static layouts."""
@@ -491,6 +526,12 @@ class DataProvider(DomainBridge):
             common.fail("Controller is required for unique package binding selection")
         return candidates[0]
 
+    def validate_children(self, item, children):
+        """Check the selected profile before publishing a resolved assembly."""
+        recipe = self.binding(item.kind, item.mode, item.controller).recipe_for(item)
+        if recipe is not None and recipe.child_groups is not None:
+            recipe.child_groups.validate(children)
+
     def pin_option_fields(self, kind, mode, controller, selection=None):
         """Only explicit construction fields can opt a binding into pad options."""
         if kind not in {"gpio", "exti"}:
@@ -506,7 +547,22 @@ class DataProvider(DomainBridge):
 
     def io_domains(self, item):
         """Expose selected public API needs; CMake still owns source dependencies."""
-        return self.binding(item.kind, item.mode, item.controller).io_domains
+        binding = self.binding(item.kind, item.mode, item.controller)
+        # A DMA sequence replaces the byte endpoint on this controller.
+        if item.kind == "spi" and item.interface_kind == "spi_dma_transaction":
+            return tuple(name for name in binding.io_domains if name != "spi_async")
+        # A storage getter may return NULL. Only the active companion object
+        # needs dispatch, even when several protocols share one binding.
+        companions = {"block": ("block_async", "sdio_io"),
+                      "flash": ("flash_maintenance",)}.get(item.kind)
+        if not companions or binding.recipe is None:
+            return binding.io_domains
+        recipe = binding.recipe_for(item)
+        context = {"item": item, "selected": item.integration}
+        return binding.io_domains + tuple(
+            entry.role for entry in recipe.declarations
+            if entry.role in companions and entry.role not in binding.io_domains
+            and entry.active(context, {}))
 
     def mode_implementation(self, kind, mode, controller=None):
         if any(value.kind == kind and mode in value.modes for value in self.bindings):

@@ -47,6 +47,7 @@ if(usb_device_modes)
 endif()
 if(usb_host_modes)
     nexus_stm32f4_gpio(nexus_soc_stm32f4)
+    target_link_libraries(nexus_soc_stm32f4 PRIVATE Nexus::IODMA Nexus::IOWake)
     set(stm32_usb_host_hal ON)
     target_sources(
         nexus_soc_stm32f4

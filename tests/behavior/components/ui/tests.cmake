@@ -1,3 +1,0 @@
-# Explicit ui behavior and private model dependencies.
-# Author: Nexus Team
-include("${nexus_google_root}/components/ui/lvgl.cmake")

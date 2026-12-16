@@ -4,6 +4,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import unittest
@@ -33,10 +34,9 @@ class TDDToolPreflightTests(unittest.TestCase):
 
         status, output = self.fixture.run_gate(execute=execute)
         self.assertEqual(status, 0, output)
-        configure = [sys.executable, "tools/dev/dev.py", "configure",
-                     "--preset", "native-debug"]
-        build = [sys.executable, "tools/dev/dev.py", "build", "--preset",
-                 "native-debug"]
+        directory = str(self.fixture.build)
+        configure = [shutil.which("cmake"), "--preset", "native-debug", "-B", directory]
+        build = [shutil.which("cmake"), "--build", directory]
         self.assertEqual(commands.count(configure), 1)
         self.assertEqual(commands.count(build), 1)
         self.assertEqual(commands[:3], [self.command("contracts"), configure, build])
@@ -58,7 +58,7 @@ class TDDToolPreflightTests(unittest.TestCase):
 
                 def execute(command, environment, log):
                     commands.append(command)
-                    if command[2] == action:
+                    if log.stem == ("preflight-tools" if action == "doctor" else action):
                         raise ValueError("current preflight failed")
                     return self.fixture.execute(command, environment, log)
 
@@ -67,6 +67,30 @@ class TDDToolPreflightTests(unittest.TestCase):
                 self.assertIn("current preflight failed", output)
                 self.assertFalse(any("--suite" in c for c in commands))
                 self.assertFalse(summary.exists())
+
+    def test_mismatched_build_or_test_preset_is_rejected_before_any_command(self):
+        path = self.fixture.root / "CMakePresets.json"
+        original = path.read_text()
+        for kind in ("buildPresets", "testPresets"):
+            with self.subTest(kind=kind):
+                presets = json.loads(original)
+                presets["configurePresets"].append({
+                    "name": "wrong", "binaryDir": "${sourceDir}/build/foreign"})
+                presets[kind][0]["configurePreset"] = "wrong"
+                path.write_text(json.dumps(presets))
+                status, output = self.fixture.run_gate(
+                    execute=lambda *args: self.fail(str(args[0])))
+                self.assertEqual(status, 1, output)
+                self.assertIn("matching presets", output)
+
+    def test_native_gate_refuses_a_build_preset_with_a_partial_target_list(self):
+        path = self.fixture.root / "CMakePresets.json"
+        presets = json.loads(path.read_text())
+        presets["buildPresets"][0]["targets"] = ["partial"]
+        path.write_text(json.dumps(presets))
+        status, output = self.fixture.run_gate(execute=lambda *args: self.fail(str(args[0])))
+        self.assertEqual(status, 1, output)
+        self.assertIn("complete default build", output)
 
     def test_documentation_only_staged_change_does_not_probe_compilers(self):
         with patch.object(tdd_gate, "environment", return_value={}), \

@@ -12,8 +12,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #else
-#include "FreeRTOS.h"
-#include "task.h"
+/* A quoted search can reopen this header on case-insensitive hosts. */
+#include <FreeRTOS.h>
+#include <task.h>
 #endif
 #include "nexus/core/time.h"
 #include "nexus/os/wait.h"

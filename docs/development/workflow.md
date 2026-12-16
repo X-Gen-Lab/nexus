@@ -135,6 +135,13 @@ accepts only the scope supported by that tree's evidence.
 
 ## Keep feedback fast and evidence complete
 
+For substantial changes, apply the [risk and acceptance rules](../reference/contracts/engineering.md).
+Before editing, agree on a representative task and its success criteria.
+Have someone outside the implementation start at the README and repeat an
+equivalent task on each revision. Record the outcome, hints, files touched,
+active time and tool wait separately. Label AI-assisted trials and leave human
+acceptance pending until an independent person has performed the task.
+
 Use a focused development run for the behavior being changed, then execute the
 normal complete acceptance gates for the final source. Discover the maintained
 case names instead of adding duplicate test programs. Retain the original RED

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 57805f8dbae10803b29ab76e77bf9316c30973e9113aafc12f183536caa310d6\n"
+"X-Nexus-Source-SHA256: 130c73f7ab7c829aaa5bee41f70182a147055f4505700cde3ed0b4159084b3a6\n"
 
 #: ../../../../../../docs/reference/configuration/assembly.md:9
 msgid "Assembly input and rejected selections"
@@ -149,15 +149,6 @@ msgstr "SPI/I2C 器件表"
 #: ../../../../../../docs/reference/configuration/assembly.md:27
 msgid "Separate endpoint identity tied to an existing controller"
 msgstr "关联已有控制器的独立端点身份"
-
-#: ../../../../../../docs/reference/configuration/assembly.md:27
-msgid "`[abi]`"
-msgstr "`[abi]`"
-
-#: ../../../../../../docs/reference/configuration/assembly.md:27
-msgid ""
-"Assert reviewed CPU architecture/FPU/float ABI; cannot invent chip features"
-msgstr "断言复核 CPU architecture/FPU/float ABI；不能虚构芯片特性"
 
 #: ../../../../../../docs/reference/configuration/assembly.md:47
 msgid ""

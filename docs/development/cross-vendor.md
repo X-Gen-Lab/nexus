@@ -6,19 +6,15 @@ source_language: zh_CN
 ---
 
 (development.cross-vendor)=
-# 0.4.0 跨厂商候选与迁移
+# 跨厂商装配与验证
 
-本页记录跨厂商装配和应用迁移边界。版本号供 CMake 精确匹配，正式发行仍须通过[路线图](roadmap.md)中的全部门禁。五个 HIL 镜像覆盖 NUCLEO-F103RB、启明 V3.1、GD32403Z-EVAL 和梁山派，物理资格为 `not_executed`。GD32F403 修订相关勘误保持 `errata_not_assessed`。
-
-## 重新装配应用
-
-从 0.3.0 升级时，固定 SDK 的提交和归档摘要。在新目录使用 `find_package(Nexus 0.4.0 EXACT CONFIG REQUIRED)`，按原有 schema 2 TOML 重新生成并编译全部应用对象。每个工具链和装配使用独立目录。不得混用旧的启动对象、生成头或静态库。参见[消费指南](../guides/use-source-sdk.md)。
+按[源码包指南](../guides/use-source-sdk.md)为每个工具链和装配创建独立构建目录，重新生成绑定并编译应用。不要混用不同版本的启动对象、生成头或静态库。板卡和勘误限制见[支持范围](../reference/platforms/support.md)。
 
 ## 判断平台是否可运行
 
 生命周期所有者串行执行启动、暂停、恢复和停止。将 `nx_platform_ready()` 检查与接收工作放在同一串行边界内。返回假时仍须推进排空和恢复。它只报告协调器已知的运行阶段，不探测硬件，也不代替应用关闭并发入口。启动或停止失败后，保留原计划和存储，按返回结果推进清理。禁止以暂停和恢复跳过撤回失败。
 
-直接使用 Core 的调用方继续零初始化 `nx_platform_lifecycle_state_t`。将原有 `started` 和 `suspend_phase` 访问改为用 `nx_platform_lifecycle_ready()` 判断准入，用 `stage` 诊断阶段。保留的资源只表明清理责任。停止前仍须按[借用合同](../explanation/ownership.md)等待结清和观察者退出。
+整平台计划和阶段属于 Platform 私有状态。调用方通过生成的 `nexus_bindings.h` 获取入口，用诊断结果定位失败阶段。停止前按[借用合同](../explanation/ownership.md)等待结清和观察者退出。
 
 ## 验证不同板卡上的同一节点
 

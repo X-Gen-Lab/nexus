@@ -11,7 +11,6 @@ extern "C" {
 #include "gd32f4xx_provider.h"
 #include "gd32f4xx_timer.h"
 #include "nexus/arch/arch.h"
-#include "nexus/control/modulation.h"
 }
 #include <array>
 #include <cstring>
@@ -181,37 +180,9 @@ TEST_F(Group, InvalidFrameOrTriggerDoesNotTouchAnyShadowRegister) {
     EXPECT_EQ(TIMER_CH1CV(TIMER0), one[1]);
     EXPECT_EQ(TIMER_CH3CV(TIMER0), one[3]);
 }
-TEST_F(Group, ThreeShuntPlannerPublishesEveryPhaseAndItsActualSampleTrigger) {
+TEST_F(Group, PublishesAllThreeDutyValuesAndTheSampleTriggerInOneUpdate) {
     open();
-    const nx_modulation_config_t c = {NX_MODULATION_THREE_SHUNT,
-                                      NX_MODULATION_EDGE_ALIGNED,
-                                      1000,
-                                      50,
-                                      700,
-                                      1,
-                                      20,
-                                      4,
-                                      10,
-                                      5,
-                                      20,
-                                      0,
-                                      990,
-                                      0,
-                                      0,
-                                      0,
-                                      7,
-                                      3};
-    nx_modulation_output_t out{};
-    ASSERT_EQ(
-        nx_modulation_phase_plan(&c, nx_motor_ab_t{1.0F, 2.0F}, 24.0F, &out),
-        NX_SUCCESS);
-    ASSERT_EQ(out.sample_count, 1);
-    ASSERT_EQ(out.samples[0].phase_mask, 7);
-    ASSERT_FALSE(out.phase_shifted);
-    for (unsigned i = 0; i < 3; ++i)
-        ASSERT_EQ(out.start_ticks[i], 0U);
-    Batch planned{out.duty_ticks[0], out.duty_ticks[1], out.duty_ticks[2],
-                  out.samples[0].tick};
+    const Batch planned{480U, 550U, 450U, 800U};
     ASSERT_EQ(commit(planned), NX_SUCCESS);
     ASSERT_EQ(nx_gd_group_ops.start(&g), NX_SUCCESS);
     next = planned;

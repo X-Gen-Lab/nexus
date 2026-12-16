@@ -5,6 +5,7 @@ CMake remains the authority for source targets. This tool never discovers source
 code, creates workers, selects application policy, or invents a hardware route.
 """
 from collections.abc import Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 import hashlib
 import json
@@ -28,10 +29,8 @@ from tools.configure import cpu as cpu_profiles
 from tools.configure import bundle, dependencies, sdk, enhanced_endpoints, packages
 from tools.configure import integration_package, adc, dac, device_view
 from tools.configure.ir import (
-    CanDomainIR, CanFilterIR, ConfigurationIR, ControllerIR,
-    CpuProfileIR, KernelProfileIR, ThreadXKernelProfileIR,
-    EndpointIR, FactoryOptions, FlashRegionIR, MemoryBudgetIR, PhysicalPartIR, PwmSharedOwnerIR,
-    RuntimePowerIR, VendorDeviceIR, freeze, thaw)
+    ConfigurationIR, FactoryOptions, FlashRegionIR, MemoryBudgetIR, PhysicalPartIR,
+    RuntimePowerIR, VendorDeviceIR, effective_projection, freeze, thaw)
 from tools.configure import resource_graph, trigger_graph, dma_topology, board_hardware, gpio_electrical
 from tools.configure import device_graph, component_catalog, pipeline, validation
 from tools.configure.contracts import (
@@ -51,7 +50,6 @@ from tools.configure import (
     clocks,
     physical_facts
 )
-from tools.configure.generation import factory
 from tools.configure.providers import descriptor, maintained
 from tools.configure.selection import (
     validate_clock_profiles, validate_interrupt_profile,
@@ -1016,6 +1014,27 @@ def resolve_device_facts(soc, part, provider, *, catalog=None):
 
 
 @dataclass(frozen=True)
+class _PartFacts:
+    """Board-independent decisions for one exact part in one selected package."""
+    selected: DeviceFacts
+    context: integration_package.ProviderContext
+    routes: Mapping
+    references: Mapping | None
+    inputs: tuple[Path, ...]
+
+    def recheck(self, root, read):
+        # Rediscover the unique owner and its contained paths on every use.
+        # Each fixture still seals these bytes together with its own inputs.
+        package = packages.find(root, self.selected.device.family, read=read)
+        if (package != self.context.package or
+                set(self.inputs) != {path for path, _ in self.context.input_digests}):
+            fail("Selected SoC package changed during fixture resolution")
+        for path, digest in self.context.input_digests:
+            if hashlib.sha256(read.snapshot_bytes(path)).hexdigest() != digest:
+                fail("SoC package input changed during fixture resolution: " + str(path))
+
+
+@dataclass(frozen=True)
 class _FactResolution:
     """One selected fact owner, with exact identity derived from Board data."""
     board: Mapping
@@ -1043,28 +1062,16 @@ class _FactResolution:
         return self.device.physical
 
 
-def _resolve_facts(assembly, *, root, assembly_directory, read,
-                    test_support=False, snapshots=None,
-                    allow_legacy_provider=True) -> _FactResolution:
-    """Select and admit one Board/SoC package before execution choices.
-
-    JSON facts remain read-only leaves. Their input paths stay with the single
-    selection so byte-identity sealing cannot omit a newly consumed fact file.
-    """
-    board_name = text(assembly.board_package, "Board package")
-    board_dir = board_directory(assembly_directory / board_name)
-    board_path = board_dir / "board.json"
-    board = validate_board_declaration(read(board_path))
-    family = identity(board["soc_family"], "SoC family")
+def _resolve_part(soc_package, family, part, *, root, assembly_directory, read,
+                  test_support, snapshots, allow_legacy_provider):
     context = integration_package.select(
-        assembly.soc_package, family=family, root=root,
+        soc_package, family=family, root=root,
         assembly_directory=assembly_directory, test_support=test_support, read=read,
         allow_legacy_provider=allow_legacy_provider)
     if context.package is not None:
         context = replace(context, binding_policy=context.provider.binding_policy,
                           domain_policies=context.provider.domain_policies)
     provider = context.provider
-    part = identity(board["soc"], "exact part")
     soc_dir = context.source_directory
     source_owner = root / ("tests/support/native" if family == "native" and
                            test_support else "soc")
@@ -1123,23 +1130,53 @@ def _resolve_facts(assembly, *, root, assembly_directory, read,
     if context.binding_policy is not None:
         for route in routes.values():
             context.binding_policy.validate_route(route)
-    hardware = board_hardware.select(validate_board_context(board),
-                                     assembly.hardware)
-    bindings = resolve_bindings(board, routes, part, hardware,
-                                pad_facts=getattr(provider, "PAD_FACTS", None))
-    inputs = [board_path, soc_path, routes_path, *context.inputs]
+    inputs = [soc_path, routes_path, *context.inputs]
     if catalog_path is not None:
         inputs.append(catalog_path)
     if reference_path is not None:
         inputs.append(reference_path)
+    return _PartFacts(selected, context, freeze(routes), freeze(references), tuple(inputs))
+
+
+def _resolve_facts(assembly, *, root, assembly_directory, read,
+                   test_support=False, snapshots=None, allow_legacy_provider=True,
+                   prepared=None) -> _FactResolution:
+    """Admit each Board and its actual hardware choices independently."""
+    board_name = text(assembly.board_package, "Board package")
+    board_dir = board_directory(assembly_directory / board_name)
+    board_path = board_dir / "board.json"
+    board = validate_board_declaration(read(board_path))
+    family = identity(board["soc_family"], "SoC family")
+    part = identity(board["soc"], "exact part")
+    key = (root, family, part)
+    reuse = prepared is not None and assembly.soc_package is None and not test_support
+    if reuse and key in prepared:
+        facts, policies = prepared[key]
+        facts.recheck(root, read)
+        dependencies.recheck_policies(policies)
+    else:
+        with (dependencies.observe_domains() if reuse else nullcontext()) as domains:
+            facts = _resolve_part(
+                assembly.soc_package, family, part, root=root, read=read,
+                assembly_directory=assembly_directory, test_support=test_support,
+                snapshots=snapshots, allow_legacy_provider=allow_legacy_provider)
+        if (reuse and facts.context.package is not None
+                and facts.context.package.scope == "production"):
+            prepared[key] = facts, dependencies.policy_versions(domains)
+    selected = facts.selected
+    hardware = board_hardware.select(validate_board_context(board),
+                                     assembly.hardware)
+    bindings = resolve_bindings(board, facts.routes, part, hardware,
+                                pad_facts=getattr(selected.provider, "PAD_FACTS", None))
+    inputs = [board_path, *facts.inputs]
     for name in sequence(board.get("inputs", []), "declared Board inputs"):
         inputs.append(contained_file(board_dir, name))
     return _FactResolution(
-        board=freeze(board), soc=freeze(soc), routes=freeze(routes),
+        board=freeze(board), soc=selected.soc, routes=facts.routes,
         controller_profiles=selected.controller_profiles,
-        bindings=freeze(bindings), provider=provider,
-        references=freeze(references), inputs=tuple(dict.fromkeys(inputs)),
-        provider_context=context, hardware=hardware, device=device)
+        bindings=freeze(bindings), provider=selected.provider,
+        references=facts.references, inputs=tuple(dict.fromkeys(inputs)),
+        provider_context=facts.context, hardware=hardware, device=selected.device)
 
 
 
@@ -1147,8 +1184,8 @@ def _resolve_facts(assembly, *, root, assembly_directory, read,
 class _ExecutionResolution:
     """One admitted CPU, kernel and clock selection before device planning."""
 
-    cpu: CpuProfileIR
-    kernel: KernelProfileIR | ThreadXKernelProfileIR | None
+    cpu: cpu_profiles.CpuProfileIR
+    kernel: "kernel.ResolvedKernel"
     clock: Mapping
     clock_plan: Mapping | None
     optimization: str
@@ -1186,10 +1223,7 @@ def _resolve_execution(assembly, facts):
         clock_policy(facts.device.clock_policy, clock_plan)
     clock = provider.normalize_clock(clock)
     clocks.match_board(clock, board["clocks"])
-    if assembly.os is not None and not isinstance(assembly.os, Mapping):
-        fail("OS policy: expected object")
-    kernel_profile = kernel.resolve(thaw(assembly.os), cpu_profile,
-                                    clock["core_hz"])
+    kernel_profile = kernel.resolve(assembly.os, cpu_profile, clock["core_hz"])
     if backend == "freertos" and kernel_profile.lowpower_port == "timebase":
         if not provider.TIMEBASE_ALARM:
             fail("Timebase lowpower requires the selected SoC's maintained alarm")
@@ -1198,8 +1232,6 @@ def _resolve_execution(assembly, facts):
         if kernel_profile.tick_hz > provider.TIMEBASE_MAX_TICK_HZ:
             fail(f"Timebase lowpower requires tick_hz <= {provider.TIMEBASE_MAX_TICK_HZ}")
     cpu_profile = kernel.bind(cpu_profile, kernel_profile)
-    if assembly.abi is not None and assembly.abi != cpu_abi(facts.device.cpu):
-        fail("Assembly ABI contradicts the selected SoC")
     optimization = assembly.optimization
     if optimization not in {"O0", "Og", "O2", "Os", "O3", "O2-lto", "Os-lto", "O3-lto"}:
         fail(f"Unsupported optimization profile: {optimization}")
@@ -1207,31 +1239,15 @@ def _resolve_execution(assembly, facts):
                                 freeze(clock_plan), optimization)
 
 
-@dataclass(frozen=True)
-class _AssemblyPlan:
-    """Join of the admitted branches. No reader or mutable builder escapes."""
-    intent: pipeline.IntentPlan
-    facts: _FactResolution
-    execution: _ExecutionResolution
-    memory: _MemoryResolution
-    graph: device_graph.DeviceGraphResolution
-    target: pipeline.TargetPlan
-    layout: _FlashLayoutResolution
-    sources: _SourceResolution
-    inputs: tuple[Mapping, ...]
-    author_label: str
-    components: tuple[str, ...]
-
-
 def _resolve_intent(assembly_path, root, read, test_support) -> pipeline.IntentPlan:
     policy_path = contained_file(root, metadata.POLICY)
     catalogue_path = contained_file(root, component_catalog.CATALOG)
     component_entries = component_catalog.parse(read(catalogue_path))
     platform_metadata = metadata.policy_contract(
-        read(policy_path), expected_factory_epoch=factory.FACTORY_ABI_EPOCH)
+        read(policy_path), expected_factory_epoch=metadata.FACTORY_ABI_EPOCH)
     assembly = load_assembly(assembly_path, root, read.snapshots,
                              test_support=test_support)
-    factory_options = obj(thaw(assembly.factory) if assembly.factory is not None else {}, (),
+    factory_options = obj(assembly.factory if assembly.factory is not None else {}, (),
                           {"capabilities"}, "factory policy")
     if ("capabilities" in factory_options and
             type(factory_options["capabilities"]) is not bool):
@@ -1285,18 +1301,17 @@ def _seal_configuration(resolved, author_label):
     projection = resolved.to_dict()
     del projection["configuration_sha256"]
     full = digest(projection)
-    # The author file mixes placement, device selection and audit thresholds.
-    # Its resolved semantics and path stay in the image, its exact bytes in full.
-    author = next(row for row in projection["inputs"] if row["path"] == author_label)
-    del author["sha256"]
+    projection = effective_projection(resolved)
+    # Limits affect admission and diagnostics, not the allocated layout.
     for limit in ("static_ram_bytes", "flash_load_bytes", "regions"):
         projection["memory_budgets"].pop(limit, None)
-    image = digest({"image_contract": 1, "configuration": projection})
+    image = digest({"image_contract": 3, "author": author_label,
+                    "configuration": projection})
     return replace(resolved, configuration_sha256=full, image_sha256=image)
 
 
 def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
-             allow_legacy_provider=True):
+             allow_legacy_provider=True, prepared=None):
     """Validate all input facts before producing the sole resolved decision."""
     root = root.resolve()
     snapshots = {}
@@ -1314,6 +1329,7 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
     assembly = intent.assembly
     facts = _resolve_facts(assembly, root=root, assembly_directory=intent.path.parent,
                            read=read, test_support=test_support, snapshots=snapshots,
+                           prepared=prepared if verified_sdk is None else None,
                            allow_legacy_provider=allow_legacy_provider)
     execution = _resolve_execution(assembly, facts)
     memory = _resolve_memory(assembly, facts.variant, facts.provider, facts.part)
@@ -1328,42 +1344,37 @@ def _resolve(assembly_path, root=ROOT, *, input_paths=None, test_support=False,
     author = next(row["path"] for row in inputs if navigation[row["path"]] == str(intent.path))
     components = pipeline.admit_components(
         resolve_components(assembly, choices=intent.component_entries), facts, graph)
-    return _freeze_assembly(_AssemblyPlan(
-        intent, facts, execution, memory, graph, target, layout, sources, inputs, author, components))
-
-
-def _freeze_assembly(plan: _AssemblyPlan) -> ConfigurationIR:
-    """Create the single IR after the final admission step, before emission."""
-    assembly, facts, graph = plan.intent.assembly, plan.facts, plan.graph
+    # The resolved IR owns these validated values directly. No second assembly
+    # record or conversion through a mutable mapping is needed.
     board, variant = facts.board, facts.variant
     resolved = ConfigurationIR(
         board=board["id"], soc_family=facts.family,
-        cpu_profile=plan.execution.cpu, kernel=plan.execution.kernel,
+        cpu_profile=execution.cpu, kernel=execution.kernel,
         controllers=graph.controllers, devices=graph.devices,
-        memory_budget=plan.memory.budget,
-        factory=plan.intent.factory,
+        memory_budget=memory.budget,
+        factory=intent.factory,
         can_domain=graph.can_domain,
         resource_plan=graph.resources, trigger_plan=graph.triggers,
         dma_topology=graph.dma,
-        clock_plan=plan.target.clock_plan,
+        clock_plan=target.clock_plan,
         physical_part=PhysicalPartIR(facts.part, variant["package"],
-            freeze(variant["flash"]), plan.memory.regions,
+            freeze(variant["flash"]), memory.regions,
             facts.device.vendor_device, freeze(variant.get("capabilities", {}))),
-        clock=plan.execution.clock, clock_profile=assembly.clock_profile,
-        layout=plan.layout.layout, board_bindings=facts.bindings,
-        routes=facts.routes, platform_metadata=plan.intent.platform_metadata,
-        inputs=plan.inputs, source_dependencies=plan.sources.dependencies,
-        components=plan.components,
+        clock=execution.clock, clock_profile=assembly.clock_profile,
+        layout=layout.layout, board_bindings=facts.bindings,
+        routes=facts.routes, platform_metadata=intent.platform_metadata,
+        inputs=inputs, source_dependencies=sources.dependencies,
+        components=components,
         can_controllers=(can.domain_topology(facts.soc)[0]
                          if graph.can_domain is not None else ()),
-        optimization=plan.execution.optimization,
+        optimization=execution.optimization,
         physical_pcb_revision=board["physical_pcb_revision"],
         limitations=tuple(board["unknowns"]) + ("Physical qualification not executed",),
         physical_qualified=False,
         fact_references=facts.references,
         pwm_shared_owners=graph.pwm_shared_owners,
         provider_context=facts.provider_context,
-        hardware=facts.hardware, external_memory=plan.target.external_memory,
+        hardware=facts.hardware, external_memory=target.external_memory,
         power_stage_domains=graph.power_stage_domains)
     resolved = resolved.with_integrations()
     if assembly.power is not None:
@@ -1371,22 +1382,32 @@ def _freeze_assembly(plan: _AssemblyPlan) -> ConfigurationIR:
         runtime = runtime_power.resolve(thaw(assembly.power), resolved)
         resolved = replace(resolved, runtime_power=RuntimePowerIR(
             runtime.mode, tuple(runtime.controllers)))
-    return _seal_configuration(resolved, plan.author_label)
+    return _seal_configuration(resolved, author)
 
 
 normalize_resource = resource_graph.normalize_resource
 
 
-def resolve_ir(assembly_path, root=ROOT, *, input_paths=None,
-               test_support=False, allow_legacy_provider=True):
-    """Resolve immutable IR; artifact verification disables legacy host code."""
+def _checked_ir(assembly_path, root, **options):
     try:
-        return _resolve(assembly_path, root, input_paths=input_paths,
-                        test_support=test_support,
-                        allow_legacy_provider=allow_legacy_provider)
+        return _resolve(assembly_path, root, **options)
     except ValueError as error:
         details = error.details if isinstance(error, ConfigurationError) else {}
         raise ConfigurationError(f"{assembly_path}: {error}", **details) from error
+
+
+def resolve_ir(assembly_path, root=ROOT, *, input_paths=None,
+               test_support=False, allow_legacy_provider=True):
+    """Resolve immutable IR; artifact verification disables legacy host code."""
+    return _checked_ir(assembly_path, root, input_paths=input_paths,
+                       test_support=test_support, allow_legacy_provider=allow_legacy_provider)
+
+
+def resolve_fixtures(assembly_paths, root=ROOT):
+    """Share only verified built-in part facts for this production scan."""
+    prepared = {}
+    for path in assembly_paths:
+        yield path, _checked_ir(path, root, prepared=prepared)
 
 
 def generate(result, output):

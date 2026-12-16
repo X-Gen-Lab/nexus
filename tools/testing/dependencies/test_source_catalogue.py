@@ -126,8 +126,7 @@ class SourceCatalogueTests(unittest.TestCase):
             "threadx", "lwip", "mbedtls", "coremqtt", "mcuboot",
             "stm32_usb_host", "stm32_usb_device", "flashdb", "littlefs",
             "fatfs", "sfud", "segger_rtt", "letter_shell", "cm_backtrace",
-            "cmsis_dsp", "cmsis_nn", "lsm6dsox", "lvgl", "canopen",
-            "ov2640", "stm32_bsp_common", "cryptoauthlib"})
+            "cmsis_dsp", "lsm6dsox", "canopen", "cryptoauthlib"})
         self.assertEqual({item.identifier for item in catalogue.HOST_TEST_DEPENDENCIES},
                          {"googletest"})
         self.assertEqual(catalogue.dependency("googletest").scope, "host-test")

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 8e862866f6d1b68c4e6f272af3dcdf95a67715c97ba7efc61e5241fe91741a0d\n"
+"X-Nexus-Source-SHA256: 3181e5e5e6001585555fd066f41c4166a34ce8dde9ed9a21a988a91d7c5f2744\n"
 
 #: ../../../../docs/development/index.md:8
 msgid "维护平台与文档"

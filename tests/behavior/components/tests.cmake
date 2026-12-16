@@ -3,10 +3,8 @@
 foreach(
     nexus_behavior_group
     algorithms
-    control
     protocols
     devices
-    ui
     runtime
     services
     buses

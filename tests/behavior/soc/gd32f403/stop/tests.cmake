@@ -5,7 +5,7 @@ set(gd403_sdk "${NEXUS_SOURCE_DIR}/vendors/gigadevice/gd32f403/Firmware")
 nexus_google_test(
     gd32f403_stop_test
     SOURCES "${CMAKE_CURRENT_LIST_DIR}/stop_test.cpp" "${gd403_soc}/stop.c"
-    LIBRARIES Nexus::ClockDomain Nexus::Platform Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::ClockDomain Nexus::Platform Nexus::IOContract Nexus::Arch
     INCLUDES "${gd403_soc}" "${gd403_soc}/include"
 )
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")

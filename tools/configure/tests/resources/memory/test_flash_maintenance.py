@@ -25,6 +25,7 @@ class FlashMaintenanceConfigurationTests(unittest.TestCase):
         result = self.resolve(None)
         item, = result.controllers
         self.assertFalse(item.options.maintenance)
+        self.assertNotIn("flash_maintenance", result.required_io_domains)
         header, source = factory.emit(result)
         self.assertIn("nx_factory_flash_maintenance", header)
         self.assertNotIn("return &s_nx_flash_maintenance_", source)
@@ -35,6 +36,7 @@ class FlashMaintenanceConfigurationTests(unittest.TestCase):
         result = self.resolve("true")
         item, = result.controllers
         self.assertTrue(item.options.maintenance)
+        self.assertIn("flash_maintenance", result.required_io_domains)
         with self.assertRaises(FrozenInstanceError):
             item.options.maintenance = False
         header, source = factory.emit(result)

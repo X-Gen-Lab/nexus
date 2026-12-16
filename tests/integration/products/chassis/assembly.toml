@@ -1,0 +1,42 @@
+schema = 2
+board_package = "board"
+backend = "freertos"
+clock = "hse8-pll168"
+optimization = "Os"
+
+[memory]
+main_stack_bytes = 2048
+libc_heap_bytes = 0
+static_ram_limit_bytes = 16384
+flash_load_limit_bytes = 65536
+
+[uart.console]
+binding = "console"
+mode = "irq-byte-event"
+baud = 115200
+rx = { format = "events", capacity = 32 }
+irq = { priority = 5, calls_os = false }
+
+[encoder.position]
+binding = "wheel"
+mode = "quadrature"
+counting = "x4"
+filter_a = 3
+filter_b = 7
+invert_a = false
+invert_b = true
+exclusive = true
+
+[pwm.drive]
+binding = "drive"
+mode = "fixed-pwm"
+tick_hz = 1000000
+period_ticks = 1000
+duty_ticks = 0
+
+[adc.sense]
+binding = "sense"
+mode = "single-shot"
+channels = [0]
+sample_times = [7]
+reference_mv = 3300

@@ -243,6 +243,7 @@ class STM32F4PrivateHeaderCompileTests(unittest.TestCase):
                     ROOT / "soc/stm32/stm32f4/drivers/ip/advanced_timer",
                     ROOT / "tests/integration/assemblies/multi_controller",
                     ROOT / "core/include", ROOT / "arch/include",
+                    ROOT / "platform/include",
                     ROOT / "io/include", ROOT / "io/private",
                     ROOT / "components/protocols/usb_control/include",
                     ROOT / "vendors/st/cmsis_device_f4/Include",

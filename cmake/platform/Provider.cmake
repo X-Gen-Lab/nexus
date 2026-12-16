@@ -105,6 +105,10 @@ function(nexus_validate_selected_provider target)
         endforeach()
     endforeach()
     if(NOT kind STREQUAL "INTERFACE_LIBRARY")
+        target_include_directories(
+            "${target}"
+            PRIVATE "${NEXUS_SOURCE_DIR}/platform/include"
+        )
         nexus_apply_target_policy("${target}")
     endif()
 endfunction()

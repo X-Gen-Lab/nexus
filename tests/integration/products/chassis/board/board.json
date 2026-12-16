@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "f407zg-chassis-software-fixture",
+  "soc": "STM32F407ZGT6",
+  "soc_family": "stm32f4",
+  "source_revision": "software-fixture-v1",
+  "physical_pcb_revision": null,
+  "clocks": {
+    "hse_hz": 8000000
+  },
+  "bindings": [
+    {
+      "id": "console",
+      "controller": "USART1",
+      "route": "usart1-pa9-pa10"
+    },
+    {
+      "id": "wheel",
+      "controller": "TIM8",
+      "route": "tim8-encoder-pc6-pc7"
+    },
+    {
+      "id": "drive",
+      "controller": "TIM3",
+      "route": "tim3-ch1-pa6",
+      "mask": 64,
+      "initial": 0
+    },
+    {
+      "id": "sense",
+      "controller": "ADC1",
+      "route": "adc1-ch0-pa0"
+    }
+  ],
+  "reserved_resources": ["PA13", "PA14"],
+  "unknowns": [
+    "Software-only fixture. No PCB, actuator, signal level or clock qualification."
+  ],
+  "provenance": [
+    {
+      "url": "https://www.st.com/resource/en/datasheet/stm32f407vg.pdf",
+      "scope": "Existing STM32F407ZG silicon routes from the controller and timer input fixtures."
+    }
+  ]
+}

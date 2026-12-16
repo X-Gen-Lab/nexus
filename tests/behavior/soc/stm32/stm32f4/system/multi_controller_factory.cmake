@@ -41,7 +41,7 @@ foreach(multi_family stm32)
         "${NEXUS_SOC_SOURCE_${multi_soc}}/drivers/spi/spi_dma.c"
         "${NEXUS_SOC_SOURCE_${multi_soc}}/drivers/i2c/i2c_async.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async/i2c_v1_async.c"
-        LIBRARIES Nexus::IO Nexus::Arch
+        LIBRARIES Nexus::CoreTime Nexus::IOI2CAsync Nexus::IODMA Nexus::IOSPIAsync Nexus::IOUART Nexus::Arch
         INCLUDES "${multi_bundle}" "${NEXUS_SOURCE_DIR}/io/private"
             "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async"
             "${NEXUS_SOC_SOURCE_${multi_soc}}"
@@ -73,7 +73,7 @@ foreach(multi_family stm32)
         OBJECT
         "${NEXUS_SOC_SOURCE_${multi_soc}}/drivers/gpio/gpio.c"
     )
-    target_link_libraries(${multi_gpio} PRIVATE Nexus::IO Nexus::Arch)
+    target_link_libraries(${multi_gpio} PRIVATE Nexus::IOContract Nexus::Arch)
     target_include_directories(
         ${multi_gpio}
         PRIVATE
@@ -107,7 +107,8 @@ foreach(multi_family stm32)
     )
     include("${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/sdk/STM32Official.cmake")
     nexus_stm32f4_official(${multi_gpio})
-    nexus_stm32f407_uart_hal(${multi_target})
+    nexus_stm32f407_uart_transport(${multi_target})
+    target_link_libraries(${multi_target} PRIVATE nexus_f407_uart_support)
     target_link_options(${multi_target} PRIVATE "-Wl,--gc-sections")
     set(multi_hal "${multi_target}_stm32f407_hal")
     target_compile_definitions(${multi_hal} PRIVATE NX_MULTI_FACTORY_STM32)
@@ -168,7 +169,7 @@ foreach(multi_family stm32)
         "${NEXUS_SOC_SOURCE_${multi_soc}}/system/platform_lifecycle.c"
         "${NEXUS_SOC_SOURCE_${multi_soc}}/system/platform_coordinator.c"
         "${NEXUS_SOC_SOURCE_${multi_soc}}/system/system_lifecycle.c"
-        LIBRARIES Nexus::IO Nexus::Arch
+        LIBRARIES Nexus::CoreTime Nexus::IOContract Nexus::Arch
         INCLUDES "${single_bundle}" "${NEXUS_SOC_SOURCE_${multi_soc}}"
             "${NEXUS_SOC_SOURCE_${multi_soc}}"
             "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"

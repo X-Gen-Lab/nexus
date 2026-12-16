@@ -8,4 +8,6 @@ if(NEXUS_REPRODUCIBLE)
     set(PROJECT_VER "hosted-check")
 endif()
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+# Compile the direct extension ABI on every qualified CPU.
+idf_build_set_property(NEXUS_IDF_EXTENSIONS "socket;adc;counter;twai;wave;partition")
 project(hosted_check)

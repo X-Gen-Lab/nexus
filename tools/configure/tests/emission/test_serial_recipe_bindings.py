@@ -54,7 +54,8 @@ nx_result_t nx_smoke_close(nx_smoke_state_t*);
 ''')
             command = [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic",
                 "-fsyntax-only", "-I", str(path),
-                *[part for name in ("core/include", "io/include", "arch/include", "core/private")
+                *[part for name in ("core/include", "io/include", "arch/include",
+                                   "platform/include", "platform/private")
                   for part in ("-I", str(configure.ROOT / name))], str(path / "bindings.c")]
             completed = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(completed.returncode, 0, completed.stderr)

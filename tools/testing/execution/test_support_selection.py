@@ -73,6 +73,36 @@ class GD32SupportTests(unittest.TestCase):
 
 
 class ExactSupportSelectionTests(unittest.TestCase):
+    def test_builtin_package_and_components_follow_the_selected_assembly(self):
+        fixture = ROOT / "tests/integration/assemblies/st_usb_host_assembly/stm32-ve-fs.toml"
+        selected = capabilities.selection(fixture)
+        package = json.loads((ROOT / "soc/stm32/stm32f4/package.json").read_bytes())
+        actual = selected["provider_package"]
+        self.assertEqual(actual["scope"], package.get("scope", "production"))
+        for name in ("family", "id", "vendor"):
+            self.assertEqual(actual[name], package[name])
+        self.assertEqual(selected["selection"]["components"], ["st-usb-host"])
+        for language in ("zh_CN", "en"):
+            summary = capabilities.selection_summary(selected, language)
+            self.assertIn("st-usb-host", summary)
+            self.assertNotIn("st-usb-device", summary)
+            self.assertIn("production", summary)
+            self.assertIn("not_assessed", summary)
+
+    def test_reference_scope_is_visible_in_both_summaries(self):
+        source = ROOT / "tests/integration/providers/declarative_gd32f470/gpio-only.toml"
+        selected = capabilities.selection(source, test_support=True)
+        for language, label in (("zh_CN", "包适用范围"), ("en", "Package scope")):
+            self.assertIn(f"{label}  reference", capabilities.selection_summary(selected, language))
+
+    def test_external_model_keeps_its_own_package_identity(self):
+        fixture = ROOT / "tests/integration/providers/external_provider"
+        selected = capabilities.selection(fixture / "assembly.toml", test_support=True)
+        package = json.loads((fixture / "provider/nexus-soc.json").read_bytes())
+        for name in ("family", "id", "vendor", "version"):
+            self.assertEqual(selected["provider_package"][name], package[name])
+        self.assertFalse(selected["physical_qualified"])
+
     def test_sdk_arm_inventory_includes_both_eeprom_images_but_no_host_run(self):
         images = {lang: {"elf": lang + ".elf", "resources.json": lang + ".json"}
                   for lang in ("c", "cpp")}
@@ -201,6 +231,8 @@ class ExactSupportSelectionTests(unittest.TestCase):
 
     def test_native_empty_selection_cannot_invent_devices_or_hardware(self):
         result = capabilities.selection(ROOT / "tests/support/native/assemblies/native-empty.toml", ROOT, test_support=native_fixture(ROOT / "tests/support/native/assemblies/native-empty.toml"))
+        self.assertEqual(result["provider_package"], {"family": "native", "scope": "native_model"})
+        self.assertEqual(result["selection"]["components"], [])
         self.assertEqual(result["controllers"], [])
         self.assertEqual(result["endpoints"], [])
         self.assertEqual(result["validation"]["physical_hil"],

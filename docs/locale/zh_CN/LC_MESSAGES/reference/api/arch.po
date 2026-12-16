@@ -232,13 +232,14 @@ msgstr "Cortex-M ISB、RV32 FENCE.I 或 Xtensa ISYNC 仅作用于本核。Native
 msgid "Snapshot an already enabled free-running cycle counter."
 msgstr "读取已启用自由运行周期计数器的快照。"
 
-#: ../../../../../../docs/reference/api/arch.md:16
+#: docs/reference/api/arch.md:16
 msgid ""
-"Counter frequency follows CPU clock. Use unsigned snapshot subtraction only "
-"for intervals shorter than 2^32 cycles; this counter is neither shared "
-"monotonic time nor a deadline."
+"Link Nexus::ArchCycle on Cortex-M. Counter frequency follows CPU clock. Use "
+"unsigned snapshot subtraction only for intervals shorter than 2^32 cycles; "
+"this counter is neither shared monotonic time nor a deadline."
 msgstr ""
-"计数器频率随 CPU 时钟变化。仅可对短于 2^32 个周期的区间使用无符号快照相减；该计数器既不是共享单调时间，也不是 deadline。"
+"在 Cortex-M 上链接 Nexus::ArchCycle。计数器频率随 CPU 时钟变化。仅可对短于 2^32 "
+"个周期的区间使用无符号快照相减。该计数器不能用作共享单调时间或截止时间。"
 
 #: ../../../../../../docs/reference/api/arch.md:16
 msgid "[out] DWT CYCCNT snapshot, unchanged when unavailable."
@@ -322,6 +323,10 @@ msgstr ""
 "ARMv6-M 和 IDF RV32IMC 通过本地 IRQ 互斥执行读改写。仅单个 CPU 的特权线程或可配置 IRQ 上下文可以访问此域。禁止 "
 "NMI/HardFault、无特权调用者、其他核、DMA 或其他安全域同时访问其存储。该机制不提供 SMP "
 "或总线原子性。屏蔽期间无回调、分配、阻塞调用或载荷复制。"
+
+#: ../../../../../../docs/reference/api/arch.md:40
+msgid "Defines"
+msgstr "宏定义"
 
 #: ../../../../../../docs/reference/api/arch.md:24
 msgid "Read one word without publishing or acquiring other data."
@@ -489,10 +494,6 @@ msgstr "cache_control.h"
 #: ../../../../../../docs/reference/api/arch.md:40
 msgid "Explicit owned Cortex-M7 cold cache transitions."
 msgstr "显式、自有的 Cortex-M7 冷缓存状态转换。"
-
-#: ../../../../../../docs/reference/api/arch.md:40
-msgid "Defines"
-msgstr "宏定义"
 
 #: ../../../../../../docs/reference/api/arch.md:40
 msgid "Data-cache ownership bit, independent of the hardware CCR layout."
@@ -891,20 +892,6 @@ msgstr "security.h"
 #: ../../../../../../docs/reference/api/arch.md:72
 msgid "Local security-state and explicit SAU region mechanisms."
 msgstr "本地安全状态与显式 SAU 区域机制。"
-
-#: ../../../../../../docs/reference/api/arch.md:72
-msgid "Query this image's compiled security state."
-msgstr "查询此镜像的编译期安全状态。"
-
-#: ../../../../../../docs/reference/api/arch.md:72
-msgid ""
-"Bounded read-only Task/IRQ query, no hardware access. This does not grant "
-"access to another world's memory or devices."
-msgstr "有界、只读的 Task/IRQ 查询，不访问硬件。不授予访问其他安全域内存或设备的权限。"
-
-#: ../../../../../../docs/reference/api/arch.md:72
-msgid "Single-domain, Secure or NonSecure reviewed image state."
-msgstr "经过审查的镜像状态：单域、Secure 或 NonSecure。"
 
 #: ../../../../../../docs/reference/api/arch.md:72
 msgid "Encode an explicit SAU region without hardware access."

@@ -10,6 +10,7 @@ import os
 import signal
 import sys
 import tempfile
+import threading
 import unittest.mock
 
 from scripts.ci import provider_assemblies as gate
@@ -478,6 +479,102 @@ class ExplicitProjectAdmission(unittest.TestCase):
                        "resolved": {"source_dependencies": []}}
             with self.assertRaisesRegex(EvidenceError, "symlink"):
                 gate.source_inputs(root, [fixture])
+
+class FixturePipeline(unittest.TestCase):
+    def setUp(self):
+        self.output = Path(self.enterContext(tempfile.TemporaryDirectory())) / "build"
+        self.paths = [USB, USB.with_name("stm32-ve.toml"), USB.with_name("stm32-ve-remote.toml")]
+        fixtures = [dict(project=str(p.parent), assembly=str(p)) for p in self.paths]
+        patch = unittest.mock.patch
+        self.enterContext(patch.dict(os.environ, {"PATH": os.environ["PATH"]}, clear=True))
+        for owner, name, value in [
+                (gate, "validate_fixtures", fixtures),
+                (gate, "source_inputs", []),
+                (gate, "dependency_paths", []),
+                (gate.source_identity, "observe_git_source", {}),
+                (gate.arch_compile, "tools", {"gcc": sys.executable}),
+                (gate.shutil, "which", sys.executable)]:
+            self.enterContext(patch.object(owner, name, return_value=value))
+        self.second_build = threading.Event()
+        self.auditing = threading.Event()
+        self.budgets = []
+        self.builds = []
+        self.overlap = False
+        self.failure = ""
+        self.enterContext(patch.object(gate.Recorder, "execute", self.execute))
+        self.enterContext(patch.object(gate, "inspect", self.inspect))
+
+    def execute(self, argv, label):
+        if "--build" in argv:
+            self.budgets.append(int(argv[-1]))
+            self.builds.append(argv[2])
+            if len(self.builds) == 2:
+                self.second_build.set()
+                self.auditing.wait(5)
+                if self.failure == "build":
+                    raise EvidenceError("compiler failed")
+        return ""
+
+    def inspect(self, build, fixture, compiler, *, root):
+        if fixture["assembly"] == str(USB):
+            self.auditing.set()
+            if self.wait_for_overlap:
+                self.second_build.wait(5)
+            self.overlap = self.second_build.is_set()
+            if self.failure == "audit":
+                raise EvidenceError("budget failed")
+        return dict(status="passed", artifacts={})
+
+    def matrix(self, parallel=2, **options):
+        self.wait_for_overlap = parallel > 1 and not options.get("serial_audit")
+        status = gate.run(ROOT, self.paths, "test", self.output, parallel=parallel, **options)
+        report = json.loads((self.output / "report.json").read_bytes())
+        self.assertEqual(status, int(report["status"] != "passed"))
+        return report
+
+    def test_audit_overlaps_only_an_independent_build_within_budget(self):
+        report = self.matrix()
+        self.assertTrue(self.overlap)
+        self.assertEqual(self.budgets, [1, 1, 1])
+        self.assertEqual(len(set(self.builds)), 3)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual([row["assembly"]["path"] for row in report["fixtures"]],
+                         [str(path) for path in self.paths])
+
+    def test_one_slot_runs_serially(self):
+        report = self.matrix(1)
+        self.assertFalse(self.overlap)
+        self.assertEqual(self.budgets, [1, 1, 1])
+        self.assertEqual(report["status"], "passed")
+
+    def test_serial_control_with_same_total_budget(self):
+        report = self.matrix(serial_audit=True)
+        self.assertFalse(self.overlap)
+        self.assertEqual(self.budgets, [2, 2, 2])
+        self.assertFalse(report["overlap_audit"])
+        self.assertEqual(report["status"], "passed")
+        for row in report["fixtures"]:
+            for key in ("build_ms", "audit_ms", "audit_wait_ms"):
+                self.assertGreaterEqual(row[key], 0)
+
+    def test_failed_audit_does_not_dispatch_a_third_build(self):
+        self.failure = "audit"
+        report = self.matrix()
+        self.assertTrue(self.overlap)
+        self.assertEqual(len(self.builds), 2)
+        self.assertEqual(report["status"], "failed")
+        self.assertIn("budget failed", report["error"])
+
+    def test_failed_second_build_keeps_first_audit(self):
+        self.failure = "build"
+        report = self.matrix()
+        self.assertTrue(self.overlap)
+        self.assertEqual(len(self.builds), 2)
+        self.assertEqual(report["status"], "failed")
+        self.assertIn("compiler failed", report["error"])
+        self.assertEqual([row["assembly"]["path"] for row in report["fixtures"]],
+                         [str(self.paths[0])])
+
 
 class ActualCommandRecording(unittest.TestCase):
     def test_nonzero_real_tool_is_not_a_pass(self):

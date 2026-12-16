@@ -1,7 +1,7 @@
 # Real optional timer protocol, with only external register/clock/kernel mocks.
 nexus_google_test(nexus_timebase_lowpower_test
     SOURCES "${nexus_google_root}/os/timebase_lowpower_test.cpp" ../../os/freertos/timebase_lowpower.c
-    LIBRARIES Nexus::Core
+    LIBRARIES Nexus::CoreTypes
     INCLUDES "${nexus_google_root}/os/lowpower_profile" ../../os/freertos/private/ports
         ../../os/freertos/include ../../arch/include
 )
@@ -22,7 +22,7 @@ foreach(timebase_family stm32f4)
     nexus_google_test(${timebase_target} SOURCES "${nexus_google_root}/os/timebase_soc_test.cpp"
         "${NEXUS_SOC_SOURCE_${timebase_family}}/system/timebase_lowpower.c"
         "${NEXUS_SOURCE_DIR}/os/freertos/timebase_lowpower.c"
-        LIBRARIES Nexus::Core
+        LIBRARIES Nexus::CoreTypes
         INCLUDES "${nexus_google_root}/os/timebase_soc_profile"
             "${NEXUS_SOC_SOURCE_${timebase_family}}"
             "${NEXUS_SOURCE_DIR}/os/freertos/private/ports"
@@ -60,7 +60,7 @@ foreach(timebase_family stm32f4)
         "${NEXUS_SOC_SOURCE_${timebase_family}}/system/startup.c"
         "${NEXUS_SOC_SOURCE_${timebase_family}}/system/timebase_lowpower.c"
         "${NEXUS_SOURCE_DIR}/os/freertos/timebase_lowpower.c"
-        LIBRARIES Nexus::Core
+        LIBRARIES Nexus::CoreFault
         INCLUDES "${nexus_google_root}/os/timebase_soc_profile"
             "${NEXUS_SOC_SOURCE_${timebase_family}}"
             "${NEXUS_SOC_SOURCE_${timebase_family}}"

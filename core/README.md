@@ -1,8 +1,7 @@
 # Core：请求、时间与生命周期合同
 
 Core 提供调用者持有存储的 C11 请求准入、完成状态、稳定控制身份、单调绝对
-截止时间、可选观察和整平台冷态协调。公共头在 `include/nexus/core/`，公共入口在
-`src/`；固定装配可见的同源 C 实现在 `private/`。
+截止时间、可选观察和可撤销的资源事务。公共头在 `include/nexus/core/`，实现在 `src/`。
 公共头不依赖设备、Arch、OS 或厂商 SDK。请求存储的特定编译条件见
 [平台架构](../docs/explanation/platform-architecture.md)。Core 没有堆、全局注册表或隐藏执行线程。
 I/O 具体实现、责任者和等待适配在这些基础合同上组合具体行为。
@@ -21,14 +20,13 @@ I/O 具体实现、责任者和等待适配在这些基础合同上组合具体�
 | `src/stack_observation.c` | 已静止栈的有界只读观察 |
 | `src/silicon.c` | 获取 I/O 资源前的精确硅版本准入 |
 | `src/lifecycle.c`、`include/nexus/core/lifecycle.h` | 静态资源取得与逆序释放，保留失败后的清理责任 |
-| `src/platform_lifecycle.c`、`include/nexus/core/platform_lifecycle.h` | System、共享资源与物理 controller 的整平台启动、停止及调用期诊断 |
 
 ## 静态冷态资源事务
 
 `nx_lifecycle_plan_t` 显式连接只读表、上下文检查和每项的 `ops/state/config`。
 `nx_lifecycle_state_t` 由调用者提供并首次清零。它只负责启动／停止，正常
-I/O 调用直接使用设备接口。它是可选资源事务工具，默认整平台启动使用下节的
-独立协调器，不要求所有驱动改接这组资源 ops。
+I/O 调用直接使用设备接口。[托管平台](../platform/hosted/README.md)用这份计划
+取得和撤回授权给 Nexus 的资源。自主管理平台的启动顺序另由 Platform 负责。
 
 启动先检查完整表和执行上下文，再完成所有 `admit`，之后才依次 `acquire`。
 `admit` 不写硬件、不保留引用。成功项必须按相反顺序 `release`；取得失败项
@@ -40,6 +38,10 @@ I/O 调用直接使用设备接口。它是可选资源事务工具，默认整�
 结果；清理成功不能覆盖原始故障。活动实例不能重新启动或换表，完整停止后
 才可复用。上下文由显式、无副作用的 C 回调准入；引擎不改变 IRQ／调度状态，
 调用者必须串行执行并确保各实例不重复拥有同一硬件。
+
+事务初始为 `IDLE`，回调内用 `BUSY` 拒绝重入。取得成功后 `ACTIVE` 必须持有完整前缀，
+清理失败后 `DRAINING` 仍须持有至少一项。若阶段与游标矛盾，停止返回 `NX_ERROR_STATE`，
+不执行回调，也不重置责任记录。空计划可以处于 `ACTIVE`。
 
 该机制不依赖 Arch、OS 或寄存器，也不动态分配、注册设备或解析依赖图。
 pre-C 永久 SRAM、不可逆 watchdog 和 RTC／备份域责任不能直接放进可撤销
@@ -56,79 +58,22 @@ pre-C 永久 SRAM、不可逆 watchdog 和 RTC／备份域责任不能直接放�
 
 ## 整平台冷态协调
 
-`nx_platform_lifecycle_plan_t` 连接只读回调和物理 controller 顺序，
-`nx_platform_lifecycle_state_t` 由调用者首次清零并独占。默认生成代码只保留静态
-连接、按索引选择的固定 typed call，以及公共生命周期与诊断入口。
-`private/platform_lifecycle_impl.h` 在手写 C 中维护执行顺序与失败状态。
-固定装配在同一编译单元使用该实现，让编译器消除恒定校验和未选择的分支。
-公共 start、stop、suspend、resume 以运行期参数调用同一实现，保留完整检查。
-产品仍只包含公共头；私有实现不成为产品 include 依赖。
+自主管理平台通过生成的 `nexus_bindings.h` 提供生命周期入口。产品只调用
+`nx_platform_start()`、`nx_platform_stop()`、`nx_platform_suspend()`、
+`nx_platform_resume()` 和 `nx_platform_ready()`。需要诊断时，前四项可选用
+`_diagnosed` 入口，结果和诊断值见[公开类型](../platform/include/nexus/platform/lifecycle.h)。
+调用者串行化准入和撤回。停止前先排空访问者。同步重入返回 BUSY，保留外层诊断。
 
-启动先检查上下文，再完成全部 controller 准入，之后依次取得 System、共享资源和
-各物理 controller。System 启动单独返回 primary、cleanup 和 remaining effects；
-controller 取得失败通过 retained 标志报告是否仍有责任。整平台引擎不复制具体驱动的
-收条，也不猜测硬件是否已恢复。共享 PWM 按一个物理 controller 参与，而非每个 face
-重复取得。remaining effects 表示仍保留的效果，不是本次调用新增效果的计数。System
-的原有责任位始终保留；pre-C 永久责任另按既有 ABI 合并 bit 0，因此掩码数值可能变化。
+[平台协调器](../platform/private/platform_lifecycle_impl.h)在取得 System 前完成全部控制器准入，
+回滚前再次检查执行上下文，即使检查失败也保留撤回责任。暂停会保留 System，空平台停止仍要
+核对永久资源。通用可撤销事务的启动准入覆盖立即回滚，空闲停止不会触发任何回调。
+这两项差异决定了各自的撤回顺序。二者共享每步是否保有责任的
+`nx_lifecycle_acquisition_t` 合同，具体硬件收条只由驱动保存。
 
-撤回按逆序释放 controller，在首个拒绝处停止，保留剩余前缀、System 与同一 plan。
-再次 stop 不重复已经释放的后续项；controller 清理完成后才撤共享资源与 System。
-即使尚未启动 controller，也检查永久资源 guard。pre-C SRAM、已启 IWDG 和保留 RTC
-由各自 C owner 处理，不能套用可撤销资源循环。
-
-`nx_platform_diagnostic_t` 是可选调用期输出，指针不被保留。位置使用 resolved
-controller 顺序中的 ordinal；共享物理 owner 使用首个成员的 ordinal，可能跳号，
-不是引擎物理步骤序号或 typed factory ID；无 controller 时为 `SIZE_MAX`。
-primary 和 cleanup 的 phase／位置独立，成功清空诊断。同步回调重入返回 BUSY，不改
-调用者诊断；该保护不是任务锁。调用者仍须串行执行，并先等待退出借用者与直接使用者。
-
-### 业务准入和失败重试
-
-首次清零后阶段为 OFF。只有全部取得成功才进入 RUNNING。调用者把业务准入和
-生命周期变更串行化，固定装配调用 `nx_platform_ready()`，自建平台调用
-`nx_platform_lifecycle_ready(&state)`。两者在同步回调内均返回 false。
-调用者仅在结果为 true 且具体端口也准入时提交新业务。查询只读协调状态，
-不轮询硬件。正在撤回时继续服务未结清请求、诊断和恢复操作。
-
-| 阶段 | 责任与允许的下一步 |
-| --- | --- |
-| OFF | 无协调器绑定。可以 start，重复 stop 仍执行上下文和永久资源检查。 |
-| STARTING | 正在取得 System、共享资源或 controller。外部重入返回 BUSY。 |
-| RUNNING | 已有完整平台。可 stop 或 suspend。重复 start 或 resume 返回 STATE。 |
-| STOPPING | 启动回滚或撤回尚未完成。保留同一 plan，仅允许重试 stop。 |
-| SUSPENDING | 暂停或恢复后的回滚尚未排空。仅允许重试 suspend。 |
-| SUSPENDED | System 仍绑定。重复 suspend 只检查上下文。恢复时先由 SoC 建立有效时钟域，再调用 resume。 |
-| RESUMING | 共享资源和 controller 依次恢复。失败后退回 SUSPENDED，若排空失败则保留 SUSPENDING。 |
-
-主动 stop 或 suspend 的上下文拒绝发生在撤回前，原阶段保持不变。启动和恢复
-失败时，即使清理上下文拒绝，也要保留对应的待清理阶段。System 启动报告
-清理失败即绑定责任，缺失效果掩码时补通用责任位。若同时报告启动成功和清理
-失败，主结果为 STATE，保留清理错误且不进入后续取得。恢复不重放旧请求。
-`resources_resume` 或其后备 `resources_acquire` 必须先确认 System 已恢复，
-包括没有物理 controller 的装配。
-
-### 状态迁移和布局
-
-`nx_platform_lifecycle_state_t` 继续首次清零。原 `started` 与 `suspend_phase`
-已移除。阶段零值改为 OFF。观察清理责任用 `bound != NULL`，观察阶段用 `stage`，类型为
-`nx_platform_lifecycle_stage_t`。新业务只用上述准入查询。前缀 `initialized`
-即使等于 controller 总数，也可能包含取得失败后仍有责任的末项。
-最多 65535 个物理 controller，超出上限在调用 owner 前拒绝。每个平台只需一份
-状态，具体收条仍由原驱动持有。固定装配使用独有静态 token，通用入口绑定
-原 plan 地址。两种入口不能混用同一状态。消费者须重新生成装配并与 Core 一起
-编译，旧预编译库或不同 enum／指针 ABI 不能混用。
-
-沿用下列装配的 Core 编译参数生成对象，由符号大小测得 C ABI 布局。
-
-| 编译上下文 | 状态大小 | 状态对齐 | stage 偏移 |
-| --- | --- | --- | --- |
-| ARM GCC 14.3.1，F407ZG UART，Cortex-M4 hard-float，`-fshort-enums` | 8 字节 | 4 字节 | 7 字节 |
-| Native 64 位 GCC 14.2.0，Debug，默认 enum ABI | 16 字节 | 8 字节 | 12 字节 |
-
-实际链接成本按所选 ABI 和装配测量，不能据此声明零 RAM 或更快的 I/O。
-该机制不分配内存、不查找设备、不启动 scheduler，也不转发正常 I/O。
-`tests/behavior/core/platform_lifecycle_test.cpp` 验证真实 C 的顺序、失败、重试和诊断；
-模型、ARM 产物与物理 HIL 各自提供对应范围的证据。
+全平台只在完整启动或恢复后准入。停止或暂停失败后按原操作重试，禁止跳过尚未排空的控制器。
+启动失败后若保留责任，应重试停止。恢复失败时保留 System，若清理失败则重试暂停。
+恢复前由 SoC 所有者建立有效时钟域。具体故障与准入见
+[平台合同测试](../tests/behavior/platform/platform_lifecycle_test.cpp)。
 
 ## 请求、唯一执行者与回收
 

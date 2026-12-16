@@ -37,22 +37,7 @@ FIG-34 是当前软件组合图。实线表示调用／执行，虚线表示借�
 
 ## 2. 选择控制计算与硬件执行路径
 
-`Nexus::AxisControl` 提供独立的命令准入、速度／位置参考和参数边界，
-`Nexus::MotorControl` 提供纯 C11 有感电流计算。它们不读硬件、不创建任务，也不依赖
-MCSDK。应用桥明确完成 raw 到 SI 的标定、角度与时间解释、duty 量化和最终限制
-反馈，再通过唯一硬件 owner 提交。先阅读[控制架构](../explanation/motor-control.md)
-和[公共声明](../reference/api/components/control.md)，不要把算法成功当成硬件采用。
-
-需要可复用快慢环组合时，链接 `Nexus::CurrentControl`、`Nexus::ModulationControl`
-和 `Nexus::DriveControl`。先准备固定容量参考／反馈存储、合格角度和标定身份，
-再让应用组合执行 Current→Drive 电压计算→Modulation→最终电压 tracking，并把
-完整脉冲和采样计划交回 provider。provider 不支持的起点、窗口或拓扑应拒绝，
-不能退化成仅提交三个 duty。实际源代码消费者见本页末尾与控制 API。
-
-Axis 的参考采用、Motor 的计划、provider 的输出暂存及机械到位分别观察。任务不得
-逐字段修改 IRQ 正在使用的参数；在已有有界交接对象中传递完整目标和 revision。
-Axis 的停止 policy 必须显式选择。零速 PI 保持仍需有效反馈和供电，不证明承重或
-固定位置；机械交接完成后，应用才停止实际硬件并结束借用。
+应用或独立控制库负责标定、命令准入、限幅和反馈。用公开端口读取编码器和 ADC，计算后向唯一的 PWM 控制器提交。计划、硬件采用与机械到位需要各自的证据。
 
 ### 任务位置组合
 
@@ -85,7 +70,7 @@ Axis 的停止 policy 必须显式选择。零速 PI 保持仍需有效反馈和
 
 PowerStage 的 `control.toml` 保留边沿对齐 TIM8、ADC1 四个顺序 rank 和 TIM4
 参考。其他维护配置可省去必需的母线／编码器，或让两轴的独立 ADC 共享 common
-和 IRQ；精确配置见[控制架构](../explanation/motor-control.md)。`sample_at` 是计划
+和 IRQ。`sample_at` 是计划
 触发参考，`angle_at`／`observed_at` 是软件观察，`planned_apply_at` 是预期更新边界。
 顺序采样有明确偏斜；独立 ADC 共享域不等于单轴同时采样或同 ADC 时分。
 `center.toml` 使用专用中心对齐路线与更新 IRQ，仅开放下降段采集；边沿路线不会
@@ -104,8 +89,7 @@ PowerStage 的 `control.toml` 保留边沿对齐 TIM8、ADC1 四个顺序 rank �
 运动命令有效期与硬件会话寿命分别管理，不能通过改写借用存储续期。尚未核验功率板、
 电流比例、机械参考或电角偏置的外部工程必须拒绝激励；软件参考数值不作为实物默认值。
 
-自有控制核不等待 MCSDK 源码包；MCSDK 后端尚未接入，也不是默认依赖。当前数值、
-模型和链接结果不建立实际电机稳定性、功率保护、调参或物理性能资格。
+当前数值、模型和链接结果不建立实际电机稳定性、功率保护、调参或物理性能资格。
 
 ## 3. 为每个器件保留事实边界
 
@@ -114,9 +98,7 @@ PowerStage 的 `control.toml` 保留边沿对齐 TIM8、ADC1 四个顺序 rank �
 | 绝对角度 | `Nexus::AS5047P` | mode 1／MSB／速率与 CS setup、hold、inactive 时序；原始角度校准 |
 | 电源监测 | `Nexus::INA226` | 分流电阻、量程、校准、触发与 ready；不是快速相电流 ADC |
 | 六轴采样 | `Nexus::LSM6DSOX` 及 I2C/SPI adapter | 实际地址／电气、样本配对、FIFO overrun、timestamp 映射、标定与安装坐标 |
-| 相对姿态 | `Nexus::Algorithms` 的 `attitude.h` | SI 单位、连续 dt、初始姿态与质量窗口；无外部参考时 yaw 会漂移 |
-| 固定量化图 | `Nexus::AlgorithmsCMSISNN` | tensor、缩放、形状与执行预算；手工权重没有产品分类准确率 |
-| 像素与播放控制 | `Nexus::OV2640`、`Nexus::WM8978` | capture/PCM owner、真实数据线、时钟、缓冲与带宽；启明参考只有控制连接授权 |
+| 相对姿态 | `Nexus::AlgorithmsAttitude` 的 `attitude.h` | SI 单位、连续 dt、初始姿态与质量窗口；无外部参考时 yaw 会漂移 |
 | 非导出签名 | `Nexus::ATECC608B`、`Nexus::IOP256Signer` | 已 provision/锁定的精确 B 器件与 slot、wake/delay 和有限操作 scope |
 
 器件方法成功只建立各自数字合同。AS5047P 的两帧流水线不能取旧响应冒充当前角度；
@@ -135,9 +117,6 @@ provisioning，也没有因此完成 TLS opaque-key 集成。精确模式、单�
 - ESP-AT 复用已有 UARTByteStream。显式推进 UART service 与模块 service；复制
   写入成功不等于线上完成，`SEND OK` 不等于 peer 收到。CLOSED 后先真实恢复模块／
   UART 边界，再重新 configure；TLS 信任、时间和熵保持外部策略。
-- LVGL 只保留一个 live GUI owner。调用者提供私有 arena、32 KiB pool 与 RGB565
-  tile，同一任务推进 UI。display/input 回调必须同步结清；任意异步 DMA flush 不能
-  直接替换这个合同。上游 arena 子分配和耗尽 fail-stop 也纳入完整页面预算。
 - LittleFS／FatFs 用固定块 `read_at`／`append` 处理文件，无 VFS 或全局句柄池。
   失败时的 prefix 不证明耐久，也不授权重放；close/unmount 失败保持原 volume 和
   workspace。远端 ACK、重复消除、retention 与断网队列归外部产品。
@@ -156,33 +135,12 @@ provisioning，也没有因此完成 TLS opaque-key 集成。精确模式、单�
    request 退出。失败保持原 instance、buffer、callback 和恢复责任；不直接清零状态。
 3. acquire 观察 SETTLED 后才结束对应借用；另外会合 observer、widget、协议与外部
    调用者。输出抑制和引用退出分别判断。
-4. 停 capture/PCM 后再停 sensor/codec；GUI stop 后再退出显示／触摸；上层网络退出
-   后再停 UART stream；最后关闭 bus 与 Platform 的 cold 资源。
+4. 先退出产品界面和网络，再关闭显示、触摸和 UART stream，最后释放总线及平台资源。
 5. 持久化或 Flash 操作失败可能已有效果。按原 owner 合同恢复并核对实际状态，不能
    通过重新初始化软件或延长 deadline 抹去责任。
 
-## 维护的完整参考
+## 验证硬件接口组合
 
-完整应用源码与消费测试属于独立 `X-Gen-Lab/nexus-examples`，本页不复制另一套实现：
+在完成[依赖准备](source-checkout.md)的仓库根目录执行 `python -m unittest tests.integration.products.test_chassis`。它检查 STM32F407ZGT6 软件装配与独立应用的构建。该应用使用 FreeRTOS 静态任务、TIM8 编码器、TIM3 零占空比 PWM、ADC1 单次采样和 USART1 诊断。配置失败时先核对装配授权和资源冲突。
 
-| 入口 | 可审查的组合 |
-| --- | --- |
-| `apps/axis_control` | 实际 encoder／trajectory／PID／PWM、整组参数、Settings 与 copied telemetry |
-| `recipes/control/differential_drive` | 真实 Axis 控制、独立 DC／机械模型、成组目标、超时与分层验收 |
-| `recipes/control/servo_axis` | Axis、真实电流 PI 与独立带载 DC 模型；软件位置／速度／电流闭环和实测驻留判据 |
-| `recipes/control/dual_motor_drive` | 双独立平均 PMSM 模型、量化 ADC／编码器、实际 FOC 组合、有限目标与故障退出 |
-| `recipes/control/lift_axis` | 重力／闸模型中的承重交接与有限机械回零；不授予实际承重或制动资格 |
-| `recipes/control/motor_drive` | Axis／Drive／Current／Motor／Modulation 到 PowerStage 的组合；未 commissioning 时拒绝激励；可选 Task 角度／母线源 |
-| `recipes/control` | 触摸／数值控制和 IMU 校准、安装旋转、姿态消费 |
-| `recipes/inference` | 实际 CMSIS-NN 的固定三输入、四隐藏节点、二输出量化图 |
-| `recipes/ui` | 小缓冲局部绘制与校准触摸片段；不是 LVGL recipe |
-| `apps/connected_terminal` | 实际显示／触摸、route／UDP 与 Settings 组合；默认不启用 LVGL 或 TLS |
-| `recipes/network/drive_host` | Python 标准库的有限 CiA 402 PV／SocketCAN 主机参考；默认仅 codec 演示，实物总线未执行 |
-| `recipes/network/cia402_motor` | 真实 CANopen／CiA402 PV／绝对 PP 到 PMSM 控制组合；原始接收期限、快环确认和双 owner 退出 |
-| `recipes/network`、`apps/network_gateway` | 路由与交付事实、独立传输会话、boot audit 和网关消费 |
-
-阅读示例时使用该仓库交付记录绑定的精确提交与 Nexus 依赖，不从 `main` 的后续变化
-继承资格。本仓库 `tests/integration/assemblies/f407_pwm_adc` 和 `f407_pwm_adc_loop` 提供真实
-TOML、typed factory 与 ARM 链接入口；`tests/integration/assemblies/f407_power_stage` 增加电驱
-软件路线。这些 cold consumer 不执行实板快环。
-Native 行为、ARM 链接与实板测量分别记录；物理 HIL 仍为 `not_executed`。
+仓内 `tests/integration/assemblies/` 下的 `f407_pwm_adc`、`f407_pwm_adc_loop` 和 `f407_power_stage` 分别验证选定模式的静态绑定与 ARM 链接。实板执行和运动控制资格须另行验证。

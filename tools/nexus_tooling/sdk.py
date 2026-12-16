@@ -38,22 +38,36 @@ def select(prefix, *, expected_revision=None, allow_fixture=False):
     return source
 
 
-def run(source, script, *arguments):
-    return subprocess.run([sys.executable, "-I", "-B", source / script, *arguments]).returncode
+def command(source, script, *arguments):
+    """Return an isolated invocation of the selected engine."""
+    return [sys.executable, "-I", "-B", str(source / script), *map(str, arguments)]
 
 
 def from_checkout(args):
     """Keep network admission on the explicit source preparation operation."""
     root = args.checkout.resolve(strict=True)
-    if not (root / ".git").exists() or (root / ".nexus-source-sdk.json").exists():
-        raise ValueError("Preparation and export require an explicit Nexus checkout")
-    if args.action == "prepare":
-        options = ["prepare", "--scope", "assembly", "--assembly", args.assembly]
+    manifest = root / ".nexus-source-sdk.json"
+    if not (root / ".git").exists() or manifest.exists() or manifest.is_symlink():
+        raise ValueError("Expected an explicit Nexus development checkout")
+    if args.command == "prepare":
+        scope = "assembly" if args.assembly else "preset"
+        options = ["prepare", "--scope", scope, "--" + scope, getattr(args, scope)]
         if args.report:
             options.extend(("--report", args.report))
         if args.allow_network:
             options.append("--allow-network")
-        return run(root, "tools/dev/dependencies.py", *options)
+        return command(root, "tools/dev/dependencies.py", *options)
+    if args.command == "verify":
+        options = ["matrix"]
+        if args.jobs is not None:
+            options.extend(("--jobs", args.jobs))
+        if args.parallel_modes is not None:
+            options.extend(("--parallel-modes", args.parallel_modes))
+        if args.presets:
+            options.extend(("--presets", *args.presets))
+        return command(root, "tools/dev/dev.py", *options)
+    if args.command != "package":
+        return developer(root, args)
     options = ["--source", root, "--output", args.output]
     if args.development_fixture:
         options.append("--development-fixture")
@@ -64,14 +78,13 @@ def from_checkout(args):
     for name in ("component", "package"):
         for value in getattr(args, name):
             options.extend(("--" + name, value))
-    return run(root, "cmake/package/package_source_sdk.py", *options)
+    return command(root, "cmake/package/package_source_sdk.py", *options)
 
 
 def consume(source, args):
     """Verify before running any other SDK entry, including a no-op build."""
-    verifier = source / "cmake/package/package_source_sdk.py"
-    result = subprocess.run([sys.executable, "-I", "-B", verifier, "--verify", source],
-                            stdout=subprocess.PIPE, text=True)
+    verifier = command(source, "cmake/package/package_source_sdk.py", "--verify", source)
+    result = subprocess.run(verifier, stdout=subprocess.PIPE, text=True)
     if result.returncode:
         return result.returncode
     summary = json.loads(result.stdout)
@@ -84,25 +97,29 @@ def consume(source, args):
         return 0
     if args.action == "artifact":
         if args.manifest:
-            return run(source, "tools/measurement/artifacts.py", "--verify", args.manifest,
-                       "--source-root", source)
-        return run(source, "tools/measurement/resources.py", "--require-cpu", "--source", source,
-                   "--elf", args.elf, "--resolved", args.resolved,
-                   "--budget", args.budget, "--report", args.report)
-    options = [args.action]
-    if args.action == "doctor":
-        options.extend(("--target", args.target))
-    else:
+            return command(source, "tools/measurement/artifacts.py", "--verify", args.manifest,
+                           "--source-root", source)
+        return command(source, "tools/measurement/resources.py", "--require-cpu", "--source", source,
+                       "--elf", args.elf, "--resolved", args.resolved,
+                       "--budget", args.budget, "--report", args.report)
+    return developer(source, args)
+
+
+def developer(source, args):
+    """Delegate to the selected tree's lock, toolchain and result handling."""
+    options = [args.command]
+    if getattr(args, "preset", None):
+        options.extend(("--preset", args.preset))
+    if getattr(args, "build_dir", None):
         options.extend(("--external-build", args.build_dir.absolute()))
-        if args.action == "build" and args.target:
-            options.extend(("--target", args.target))
-    return run(source, "tools/dev/dev.py", *options)
+    if getattr(args, "target", None):
+        options.extend(("--target", args.target))
+    return command(source, "tools/dev/dev.py", *options)
 
 
 def configure(source, args):
     """Each read or write enters the SDK resolver with full input verification."""
-    arguments = [sys.executable, "-I", "-B", source / "tools/configure/configure.py",
-                 args.action, "--source-root", source, "--assembly", args.assembly]
+    arguments = [args.action, "--source-root", source, "--assembly", args.assembly]
     if args.action == "generate":
         arguments.extend(("--output", args.output))
     if args.action == "diff":
@@ -111,4 +128,4 @@ def configure(source, args):
         arguments.append("--json")
     if args.diagnostics_json:
         arguments.append("--diagnostics-json")
-    return subprocess.run(arguments).returncode
+    return command(source, "tools/configure/configure.py", *arguments)

@@ -227,6 +227,7 @@ model_bytes=128
         self.assertFalse(gpio["additionalProperties"])
         self.assertEqual(set(uart["properties"]), authored.INSTANCE_FIELDS["uart"])
         self.assertEqual(schema["properties"]["schema"]["const"], 2)
+        self.assertNotIn("abi", schema["properties"])
         maintained = gate.ROOT / "tools/configure/assembly.schema.json"
         self.assertEqual(json.loads(maintained.read_text()), schema)
 

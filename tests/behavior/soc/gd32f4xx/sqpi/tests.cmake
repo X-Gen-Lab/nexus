@@ -10,7 +10,7 @@ nexus_google_test(gd32f4xx_sqpi_test
         "${gd_exmc_spl}/Source/gd32f4xx_gpio.c"
         "${gd_exmc_spl}/Source/gd32f4xx_rcu.c"
         "${gd_exmc_spl}/Source/gd32f4xx_exmc.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOExternalBus Nexus::IOMemoryWindow Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/tests/integration/assemblies/gd32f470_sqpi" "${gd_exmc_soc}/drivers/exmc" "${gd_exmc_soc}/private"
         "${NEXUS_SOURCE_DIR}/io/private"
 )

@@ -61,7 +61,7 @@ never become timestamp dependencies.
 
 Default host generation remains centralized Python; Board and SoC trees contain
 no Python plugins. The generator emits static configuration and fixed typed
-connections. Core's C platform lifecycle engine owns startup, stop, rollback and
+connections. The private Platform coordinator owns startup, stop, rollback and
 diagnostics; F4's `platform_coordinator.c` owns System and shared-resource
 sequencing with the concrete owners' original receipts. The centralized host
 configuration implementation is not linked into firmware.

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: ce800c2e0b6fefaf5f5cf23f1d64611ed7a34a5a05651e95fd2ce456d23ace03\n"
+"X-Nexus-Source-SHA256: 7f85aa9c53f8a9a873f5abaa4f914ede2708fb33295bdfca1c2fb00dcbebcb7a\n"
 
 #: ../../../../../../docs/reference/contracts/sdk-format.md:9
 msgid "源码 SDK、版本与生成格式"
@@ -157,6 +157,16 @@ msgstr ""
 "`source_sdk.default_package_manifests`; adding a family does not place it in"
 " the SDK automatically. Verification uses package selection frozen at export"
 " time and does not add unselected inventory to an installed package."
+
+msgid ""
+"`idf_freertos` 导出 ESP-IDF "
+"所需共享源码、公共头、来源锁和校验器，不带自主管理板卡和独立内核。自主管理包只包含所选内核实现，Native 模型需要显式选择 "
+"`host_support`。"
+msgstr ""
+"`idf_freertos` exports shared sources, public headers, source locks and "
+"verifiers needed by ESP-IDF. It excludes self-managed boards and standalone "
+"kernels. Self-managed packages include only the selected kernels. Native "
+"models require explicit `host_support` selection."
 
 #: ../../../../../../docs/reference/contracts/sdk-format.md:42
 msgid ""

@@ -382,6 +382,21 @@ def end_configure(source, lock_path, cmsis, pending, expected_digest, *, verify_
             pending.unlink(missing_ok=True)
 
 
+def cmake_batches(paths):
+    """Bound the JSON document CMake reparses for each individual path."""
+    size = 64
+    return [paths[start:start + size] for start in range(0, len(paths), size)]
+
+
+def input_digest(paths):
+    """Bind path boundaries and order independently of the batch partition."""
+    digest = hashlib.sha256()
+    for path in paths:
+        raw = path.encode("utf8")
+        digest.update(str(len(raw)).encode("ascii") + b":" + raw)
+    return digest.hexdigest()
+
+
 def main(argv=None, *, verify_sdk):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
@@ -391,7 +406,11 @@ def main(argv=None, *, verify_sdk):
     session.add_argument("--begin-configure", type=Path)
     session.add_argument("--end-configure", type=Path)
     parser.add_argument("--snapshot-sha256")
+    parser.add_argument("--cmake-batches", action="store_true",
+                        help="group configure inputs for the CMake consumer")
     args = parser.parse_args(argv)
+    if args.cmake_batches and not args.begin_configure:
+        parser.error("--cmake-batches requires --begin-configure")
     if bool(args.end_configure) != bool(args.snapshot_sha256):
         parser.error("Final configure verification requires its snapshot digest")
     try:
@@ -400,6 +419,11 @@ def main(argv=None, *, verify_sdk):
         if args.begin_configure:
             result = begin_configure(source, lock_path, cmsis, args.begin_configure,
                                      verify_sdk=verify_sdk)
+            if args.cmake_batches:
+                paths = result.pop("configure_inputs")
+                result.update(configure_input_count=len(paths),
+                              configure_inputs_sha256=input_digest(paths),
+                              configure_input_batches=cmake_batches(paths))
         elif args.end_configure:
             result = end_configure(source, lock_path, cmsis, args.end_configure,
                                    args.snapshot_sha256, verify_sdk=verify_sdk)

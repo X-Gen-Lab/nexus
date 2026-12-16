@@ -9,19 +9,15 @@ from dataclasses import dataclass
 import re
 from typing import get_args
 
+from tools.configure.validation import C11_KEYWORDS
+
 
 _IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
-C_KEYWORDS = frozenset("""
-auto break case char const continue default do double else enum extern float
-for goto if inline int long register restrict return short signed sizeof static
-struct switch typedef union unsigned void volatile while _Alignas _Alignof
-_Atomic _Bool _Complex _Generic _Imaginary _Noreturn _Static_assert _Thread_local
-""".split())
 
 
 def _name(value, pattern, purpose):
     if (not isinstance(value, str) or re.fullmatch(pattern, value) is None or
-            any(part in C_KEYWORDS for part in value.split("."))):
+            any(part in C11_KEYWORDS for part in value.split("."))):
         raise ValueError(f"{purpose} requires an explicit C identifier")
 
 

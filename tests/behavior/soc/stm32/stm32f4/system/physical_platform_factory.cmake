@@ -33,13 +33,17 @@ foreach(physical_family stm32)
         target_include_directories(
             ${physical_object}
             PRIVATE
-                "${NEXUS_SOURCE_DIR}/core/private"
+                "${NEXUS_SOURCE_DIR}/platform/private"
+                "${NEXUS_SOURCE_DIR}/platform/include"
                 "${physical_bundle}"
                 "${NEXUS_SOC_SOURCE_${physical_soc}}"
                 "${NEXUS_SOC_SOURCE_${physical_soc}}"
                 "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
         )
-        target_link_libraries(${physical_object} PRIVATE Nexus::IO Nexus::Arch)
+        target_link_libraries(
+            ${physical_object}
+            PRIVATE Nexus::IOContract Nexus::Arch
+        )
         target_compile_definitions(
             ${physical_object}
             PRIVATE
@@ -97,7 +101,7 @@ foreach(physical_family stm32)
         "${NEXUS_SOC_SOURCE_${physical_soc}}/system/platform_lifecycle.c"
         "${NEXUS_SOC_SOURCE_${physical_soc}}/system/platform_coordinator.c"
         "${NEXUS_SOC_SOURCE_${physical_soc}}/system/system_lifecycle.c"
-        LIBRARIES Nexus::IO Nexus::Arch
+        LIBRARIES Nexus::IOGPIO Nexus::Arch
         INCLUDES "${physical_gpio_bundle}" "${NEXUS_SOC_SOURCE_${physical_soc}}"
             "${NEXUS_SOC_SOURCE_${physical_soc}}"
             "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"

@@ -7,7 +7,7 @@ nexus_google_test(
         "${f1_dir}/drivers/watchdog/early_warning.c"
         "${f1_dir}/drivers/watchdog/window_watchdog.c"
     INCLUDES "${f1_dir}"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOWatchdog
+    LIBRARIES Nexus::Arch Nexus::IOWatchdog
 )
 nexus_use_cmsis_core(f103_wwdg_ewi_model)
 target_include_directories(

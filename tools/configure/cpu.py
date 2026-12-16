@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Strict CPU software profiles shared by SoC and external runtime assemblies.
 
 A CPU profile validates instruction, optional-feature and kernel contracts. It
@@ -6,30 +5,55 @@ does not create a SoC, board, startup, pin route or hardware qualification.
 """
 from __future__ import annotations
 
-import argparse
+if __name__ == "__main__":
+    raise SystemExit("CPU profiles are input data. Use tools/configure/runtime.py --assembly FILE --output DIR")
+
 from collections.abc import Mapping
 from dataclasses import dataclass
-import hashlib
-import json
-import os
-from pathlib import Path
-import re
-import shutil
-import sys
-import tempfile
 from types import MappingProxyType
 
-# Direct CLI execution binds only this checkout or relocated SDK.
-if __package__ in (None, ""):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-
-from tools.configure import kernel, metadata, sdk
-from tools.configure.generation import factory
-from tools.configure.ir import CpuProfileIR, thaw
-from tools.configure.providers.common import fail, integer
+from tools.configure import kernel
+from tools.configure.records import Record, freeze
+from tools.configure.validation import fail, integer, obj
 
 
-ROOT = Path(__file__).resolve().parents[2]
+@dataclass(frozen=True)
+class InterruptProfileIR:
+    priority_bits: int
+    maximum_priority: int
+    syscall_priority: int | None
+    kernel_port: str | None
+    external_count: int
+    mask_kind: str
+
+
+@dataclass(frozen=True)
+class CpuProfileIR(Record):
+    enum_abi: str
+    backend: str
+    arch_macro: str
+    has_basepri: bool
+    atomic_backend: str
+    irq: InterruptProfileIR
+    compile_options: tuple[str, ...]
+    definitions: Mapping
+    cpu: Mapping
+
+    @property
+    def arch(self) -> str:
+        return self.cpu["arch"]
+
+    @property
+    def fpu(self) -> str:
+        return self.cpu["fpu"]
+
+    @property
+    def float_abi(self) -> str:
+        return self.cpu["float_abi"]
+
+    def projection(self):
+        return {**super().projection(), "arch": self.arch, "fpu": self.fpu,
+                "float_abi": self.float_abi}
 
 
 @dataclass(frozen=True)
@@ -80,17 +104,6 @@ CPU_FIELDS = frozenset({"arch", "fpu", "float_abi", "dwt_cyccnt",
                         "mpu_version", "icache_line_bytes", "dcache_line_bytes",
                         "security", "sau", "mve", "dsp"})
 CPU_OPTIONAL_FIELDS = frozenset({"mpu_regions"})
-_BUNDLE = ".nexus-cpu-bundle"
-
-
-def fields(value, required, context, optional=()):
-    """Admit raw JSON objects and validated immutable fact mappings."""
-    if not isinstance(value, Mapping):
-        fail(f"{context}: expected object")
-    missing = required - value.keys()
-    unknown = value.keys() - required - set(optional)
-    if missing or unknown:
-        fail(f"{context}: missing {sorted(missing)}, unknown {sorted(unknown)}")
 
 
 def boolean(value, context):
@@ -101,7 +114,7 @@ def boolean(value, context):
 
 def resolve(cpu, irq, backend, *, enum_abi=None):
     """Resolve explicit capabilities without inferring optional hardware."""
-    fields(cpu, CPU_FIELDS, "CPU facts", CPU_OPTIONAL_FIELDS)
+    obj(cpu, CPU_FIELDS, CPU_OPTIONAL_FIELDS, "CPU facts")
     arch = cpu["arch"]
     if not isinstance(arch, str) or arch not in PROFILES:
         fail(f"Unsupported CPU architecture: {arch}")
@@ -164,7 +177,7 @@ def resolve(cpu, irq, backend, *, enum_abi=None):
     sau = boolean(cpu["sau"], "SAU capability")
     if sau and (not profile.security or security != "secure"):
         fail("SAU access needs an explicit Secure execution state")
-    fields(irq, {"priority_bits", "external_count"}, "IRQ facts")
+    obj(irq, {"priority_bits", "external_count"}, context="IRQ facts")
     low, high = profile.priority_bits
     bits = integer(irq["priority_bits"], low, high, "IRQ priority bits")
     count = integer(irq["external_count"], 0 if native else 1,
@@ -190,10 +203,10 @@ def resolve(cpu, irq, backend, *, enum_abi=None):
     if backend == "threadx":
         ceiling = 0 if native else kernel.default_syscall(profile.basepri, bits)
         port = threadx_port
-    irq_result = {"priority_bits": bits, "maximum_priority": maximum,
-                  "syscall_priority": ceiling, "kernel_port": port,
-                  "external_count": count,
-                  "mask_kind": "basepri" if profile.basepri else "primask"}
+    irq_result = InterruptProfileIR(
+        priority_bits=bits, maximum_priority=maximum, syscall_priority=ceiling,
+        kernel_port=port, external_count=count,
+        mask_kind="basepri" if profile.basepri else "primask")
     flags = []
     if not native:
         target = arch
@@ -234,13 +247,11 @@ def resolve(cpu, irq, backend, *, enum_abi=None):
         "NEXUS_CPU_EXTERNAL_IRQ_COUNT": count,
         "NEXUS_CPU_ATOMIC_BACKEND_IRQ": int(profile.atomic == "irq"),
     }
-    record = {"arch": arch, "fpu": fpu, "float_abi": abi,
-              "enum_abi": enum_abi, "backend": backend,
-              "arch_macro": profile.macro, "has_basepri": profile.basepri,
-              "atomic_backend": profile.atomic, "cpu": dict(cpu),
-              "irq": irq_result, "compile_options": flags,
-              "definitions": definitions}
-    return CpuProfileIR.from_validated(record)
+    return CpuProfileIR(
+        enum_abi=enum_abi, backend=backend, arch_macro=profile.macro,
+        has_basepri=profile.basepri, atomic_backend=profile.atomic,
+        cpu=freeze(dict(cpu)), irq=irq_result, compile_options=tuple(flags),
+        definitions=MappingProxyType(definitions))
 
 
 def selection_lines(profile):
@@ -271,143 +282,3 @@ def header_lines(profile):
         lines.append("#define NEXUS_IRQ_SYSCALL_PRIORITY "
                      f"{profile.irq.syscall_priority}u")
     return lines
-
-
-def emit_profile(profile, output, *, clock_hz, optimization="Os", inputhash,
-                 kernel_profile=None, platform_metadata=None):
-    """Write a complete bundle into the caller's fresh temporary directory."""
-    if platform_metadata is None:
-        platform_metadata = metadata.load_policy(
-            ROOT, expected_factory_epoch=factory.FACTORY_ABI_EPOCH)
-    platform_metadata = metadata.policy_contract(
-        thaw(platform_metadata), expected_factory_epoch=factory.FACTORY_ABI_EPOCH)
-    integer(clock_hz, 1, context="CPU clock Hz")
-    if (not isinstance(optimization, str) or
-            optimization not in {"O0", "Og", "O2", "Os", "O3"}):
-        fail("Unsupported CPU runtime optimization")
-    if (not isinstance(inputhash, str) or
-            not re.fullmatch(r"[0-9a-f]{64}", inputhash)):
-        fail("CPU bundle requires an exact input SHA-256")
-    output = Path(output)
-    if not output.is_dir() or any(output.iterdir()):
-        fail("CPU emission requires an empty temporary directory")
-    if kernel_profile is None:
-        kernel_profile = kernel.resolve(None, profile, clock_hz)
-    if kernel_profile is not None and getattr(kernel_profile, "lowpower_port", None) == "timebase":
-        fail("CPU-only lowpower runtime requires reviewed SoC timer facts")
-    profile = kernel.bind(profile, kernel_profile)
-    resolved = {"schema_version": 1, "platform_metadata": platform_metadata,
-                "cpu_profile": profile.to_dict(),
-                "kernel_profile": (kernel_profile.to_dict()
-                                   if kernel_profile is not None else None),
-                "clock_hz": clock_hz, "optimization": optimization,
-                "input_sha256": inputhash}
-    content = json.dumps(resolved, sort_keys=True, separators=(",", ":"))
-    digest = hashlib.sha256(content.encode()).hexdigest()
-    resolved["configuration_sha256"] = digest
-    (output / "resolved-cpu.json").write_text(
-        json.dumps(resolved, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    cmake = selection_lines(profile) + kernel.selection_lines(kernel_profile) + [
-        f'set(NEXUS_OPTIMIZATION "{optimization}")',
-        f'set(NEXUS_CONFIG_SHA256 "{digest}")']
-    (output / "selection.cmake").write_text("\n".join(cmake) + "\n",
-                                           encoding="utf-8")
-    header = ["/* Generated from one validated CPU runtime assembly. */",
-              "#ifndef NEXUS_CONFIG_H", "#define NEXUS_CONFIG_H",
-              f'#define NEXUS_CONFIG_SHA256 "{digest}"',
-              f"#define NEXUS_CORE_HZ {clock_hz}u",
-              f"#define NEXUS_BACKEND_{profile.backend.upper()} 1",
-              *header_lines(profile), *kernel.header_lines(kernel_profile),
-              *metadata.header_lines(platform_metadata),
-              "#endif", ""]
-    (output / "nexus_config.h").write_text("\n".join(header), encoding="utf-8")
-    (output / _BUNDLE).write_text("Nexus CPU runtime bundle\n",
-                                 encoding="utf-8")
-    return resolved
-
-
-def checked_path(path):
-    result = Path(os.path.abspath(path))
-    if any(part.is_symlink() for part in (result, *result.parents)):
-        fail("CPU input and output paths must not contain a symlink")
-    return result
-
-
-def invalidate(output):
-    output = checked_path(output)
-    if output.exists():
-        marker = output / _BUNDLE
-        if not output.is_dir() or not marker.is_file() or marker.is_symlink():
-            fail("Existing CPU output is not an owned bundle")
-        shutil.rmtree(output)
-
-
-def unique_keys(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            fail(f"Duplicate CPU fact key: {key}")
-        result[key] = value
-    return result
-
-
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--facts", type=Path, required=True)
-    parser.add_argument("--backend", choices=("baremetal", "freertos", "threadx"),
-                        required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--optimization", choices=("O0", "Og", "O2", "Os", "O3"),
-                        default="Os")
-    args = parser.parse_args(argv)
-    temporary = None
-    try:
-        source, output = checked_path(args.facts), checked_path(args.output)
-        if output == source or output in source.parents:
-            fail("CPU output must not replace facts or their source parent")
-        policy_path = checked_path(ROOT / metadata.POLICY)
-        if output == policy_path or output in policy_path.parents:
-            fail("CPU output must not replace platform metadata")
-        invalidate(output)
-        sdk.verify(ROOT)
-        policy_bytes, _ = metadata.snapshot(policy_path)
-        platform_metadata = metadata.policy_contract(
-            metadata.parse_json(policy_bytes),
-            expected_factory_epoch=factory.FACTORY_ABI_EPOCH)
-        content = source.read_bytes()
-        facts = json.loads(content, object_pairs_hook=unique_keys)
-        fields(facts, {"schema_version", "cpu", "irq", "clock_hz"},
-               "CPU package")
-        integer(facts["schema_version"], 1, 1, "CPU facts schema")
-        profile = resolve(facts["cpu"], facts["irq"], args.backend)
-        output.parent.mkdir(parents=True, exist_ok=True)
-        temporary = Path(tempfile.mkdtemp(prefix=".nexus-cpu-",
-                                          dir=output.parent))
-        digest = hashlib.sha256()
-        for label, data in ((b"cpu-facts", content),
-                            (b"platform-metadata", policy_bytes)):
-            digest.update(label + b"\0" + len(data).to_bytes(8, "big") + data)
-        emit_profile(profile, temporary, clock_hz=facts["clock_hz"],
-                     optimization=args.optimization,
-                     inputhash=digest.hexdigest(),
-                     platform_metadata=platform_metadata)
-        (temporary / "input_paths.json").write_text(
-            json.dumps({"cpu_facts": str(source),
-                        "platform_metadata": str(policy_path)},
-                       indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        if checked_path(source).read_bytes() != content:
-            fail("CPU facts changed during generation")
-        if metadata.snapshot(policy_path)[0] != policy_bytes:
-            fail("CPU platform metadata changed during generation")
-        os.replace(temporary, output)
-        return 0
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        print(f"CPU configuration rejected: {error}", file=sys.stderr)
-        return 1
-    finally:
-        if temporary is not None and temporary.exists():
-            shutil.rmtree(temporary)
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

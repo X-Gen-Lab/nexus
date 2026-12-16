@@ -28,7 +28,7 @@ def prepare_report(report):
         return Path(anchor.name).stat().st_mtime_ns
 
 
-def validate_junit(report, *, not_before_ns=None):
+def validate_junit(report, *, not_before_ns=None, google=False):
     """Return actual case identities/counts, or raise ValueError on bad evidence.
 
     Callers delete the old report before launching CTest, require its subprocess
@@ -49,6 +49,8 @@ def validate_junit(report, *, not_before_ns=None):
         raise ValueError(f"Cannot read JUnit report: {error}") from error
     if root.tag not in ("testsuite", "testsuites"):
         raise ValueError("JUnit root must be testsuite or testsuites")
+    if google and (root.tag != "testsuites" or root.get("name") != "AllTests"):
+        raise ValueError("Report is not the complete GoogleTest execution")
 
     def cases_for(element):
         return list(element.iter("testcase"))
@@ -70,7 +72,7 @@ def validate_junit(report, *, not_before_ns=None):
     for suite in root.iter():
         if suite.tag not in ("testsuite", "testsuites"):
             continue
-        actual = counts_for(cases_for(suite))
+        actual = counts if suite is root else counts_for(cases_for(suite))
         for field, expected in actual.items():
             if field not in suite.attrib:
                 continue
@@ -83,6 +85,8 @@ def validate_junit(report, *, not_before_ns=None):
     identities = set()
     records = []
     for case in cases:
+        if google and (case.get("status") != "run" or case.get("result") != "completed"):
+            raise ValueError("GoogleTest case did not complete execution")
         name = case.get("name", "").strip()
         classname = case.get("classname", "")
         if not name or (classname, name) in identities:
@@ -98,6 +102,8 @@ def validate_junit(report, *, not_before_ns=None):
     if counts["failures"] or counts["errors"]:
         raise ValueError("JUnit contains failed or errored test cases")
     passed = counts["tests"] - counts["skipped"]
+    if google and counts["skipped"]:
+        raise ValueError("GoogleTest contracts may not be skipped")
     if passed == 0:
         raise ValueError("JUnit contains only skipped tests; no test executed")
     return {**counts, "passed": passed, "cases": records,

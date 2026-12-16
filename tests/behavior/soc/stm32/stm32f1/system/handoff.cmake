@@ -10,7 +10,7 @@ nexus_google_test(
         "${CMAKE_CURRENT_LIST_DIR}"
         "${f1_handoff_package}"
         "${f1_handoff_package}/include"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::ClockDomain
+    LIBRARIES Nexus::Arch Nexus::CoreTypes Nexus::ClockDomain
 )
 nexus_use_cmsis_core(stm32f103rb_handoff_contracts)
 target_include_directories(

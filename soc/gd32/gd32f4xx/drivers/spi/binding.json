@@ -167,6 +167,9 @@
     {
       "kind": "spi",
       "mode": "dma",
+      "io_domains": [
+        "spi_async"
+      ],
       "implementation": "spi_dma",
       "controllers": [
         "SPI0"

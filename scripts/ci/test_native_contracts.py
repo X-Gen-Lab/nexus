@@ -1,6 +1,7 @@
 """Exercise single-pass CI execution and complete case-level admission."""
 
 from contextlib import redirect_stderr, redirect_stdout
+from hashlib import sha256
 import io
 import json
 import os
@@ -92,6 +93,7 @@ class NativeExecutionTests(unittest.TestCase):
         }))
         (self.build / "google-contracts.json").write_text(json.dumps({
             "schema": 1, "executables": list(map(str, self.binaries)),
+            "standalone": [str(self.ordinary)],
         }))
 
     def configure(self):
@@ -103,11 +105,11 @@ class NativeExecutionTests(unittest.TestCase):
                                 text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def execute(self, preset="native-debug"):
+    def execute(self, preset="native-debug", *options):
         output = io.StringIO()
         with patch.object(native_contracts, "ROOT", self.root), \
                 redirect_stdout(output), redirect_stderr(output):
-            result = native_contracts.main(["--preset", preset])
+            result = native_contracts.main(["--preset", preset, *options])
         return result, output.getvalue()
 
     def assert_rejected(self):
@@ -136,22 +138,153 @@ class NativeExecutionTests(unittest.TestCase):
         record = json.loads(self.summary.read_text())
         self.assertEqual(record["passed"], 4)
         self.assertEqual(record["ctest"]["passed"], 3)
+        self.assertEqual(record.get("executable_sha256"), {
+            binary.name: sha256(binary.read_bytes()).hexdigest()
+            for binary in [*self.binaries, self.ordinary]})
+        self.assertEqual(record.get("standalone"), [
+            dict(name="ordinary", binary="ordinary", arguments=[], status="passed")])
         for binary in self.binaries:
             self.assertEqual(binary.with_suffix(".count").read_text(), "1")
 
-    def test_thread_sanitizer_profile_uses_the_complete_unfiltered_plan(self):
+    def test_matrix_binds_build_and_writes_only_fresh_runtime_reports(self):
+        output = self.root / "artifacts"
+        previous = self.summary.read_bytes()
+        result, _ = self.execute("native-debug", "--matrix-run",
+                                 str(self.root / "other"), str(output))
+        self.assertEqual(result, 1)
+        self.assertFalse(output.exists())
+        options = ("--matrix-run", str(self.build), str(output))
+        result, text = self.execute("native-debug", *options)
+        self.assertEqual(result, 0, text)
+        self.assertEqual(json.loads((output / "execution.json").read_bytes())["passed"], 4)
+        self.assertTrue((output / "ctest-results.xml").is_file())
+        self.assertEqual(len(list((output / "google").glob("*.xml"))), 2)
+        self.assertEqual(self.summary.read_bytes(), previous)
+        self.assertFalse((self.build / "ctest-results.xml").exists())
+        self.assertEqual(self.execute("native-debug", *options)[0], 1)
+        for binary in self.binaries:
+            self.assertEqual(binary.with_suffix(".count").read_text(), "1")
+
+    def use_tsan(self):
         path = self.root / "CMakePresets.json"
         presets = json.loads(path.read_text())
         for kind in ("configurePresets", "testPresets"):
             presets[kind][0]["name"] = "native-tsan"
         presets["testPresets"][0]["configurePreset"] = "native-tsan"
         path.write_text(json.dumps(presets))
-        result, output = self.execute("native-tsan")
+
+    def test_thread_sanitizer_profile_uses_the_complete_unfiltered_plan(self):
+        self.use_tsan()
+        (self.build / "compile_commands.json").write_text(json.dumps([
+            dict(command="cc -fsanitize=thread -c probe.c", file=str(self.root / "probe.c"),
+                 directory=str(self.root), output="probe.o"),
+        ]))
+        self.ordinary.write_text(
+            f"#!{sys.executable}\nimport os\n"
+            "assert os.environ['TSAN_OPTIONS'] == 'halt_on_error=1'\n"
+            "assert 'LSAN_OPTIONS' not in os.environ\n")
+        self.cmake.append('set_tests_properties(ordinary PROPERTIES ENVIRONMENT "DEVICE=host")')
+        self.configure()
+        with patch.dict(os.environ, {"TSAN_OPTIONS": "halt_on_error=0",
+                                     "LSAN_OPTIONS": "suppressions=bad.txt"}):
+            result, output = self.execute("native-tsan")
         self.assertEqual(result, 0, output)
         record = json.loads(self.summary.read_text())
         self.assertEqual(record["preset"], "native-tsan")
         self.assertEqual(record["ctest"]["passed"], 3)
         self.assertEqual(record["passed"], 4)
+        self.assertEqual(record["instrumentation"]["sanitizers"], ["thread"])
+
+    def test_sanitizer_settings_are_not_suppressed_by_ctest(self):
+        self.use_tsan()
+        (self.build / "compile_commands.json").write_text(json.dumps([
+            dict(command="cc -fsanitize=thread -c probe.c", file=str(self.root / "probe.c"),
+                 directory=str(self.root), output="probe.o"),
+        ]))
+        self.cmake.append('set_tests_properties(ordinary PROPERTIES ENVIRONMENT '
+                          '"TSAN_OPTIONS=halt_on_error=0")')
+        self.configure()
+        result, diagnostic = self.execute("native-tsan")
+        self.assertEqual(result, 1, diagnostic)
+        self.assertFalse(self.summary.exists())
+        self.assertFalse(self.binaries[0].with_suffix(".count").exists())
+
+    def test_sanitizer_mode_requires_actual_instrumentation_before_discovery(self):
+        self.use_tsan()
+        for flag in ("", "-fsanitize=address,undefined", "-fsanitize=thread -fno-sanitize=all",
+                     "-fsanitize=thread -fsanitize-ignorelist=ignore.txt"):
+            with self.subTest(flag=flag):
+                rows = [dict(command=f"cc {flags} -c {name}.c", file=str(self.root / (name + ".c")),
+                             directory=str(self.root), output=name + ".o")
+                        for name, flags in (("good", "-fsanitize=thread"), ("bad", flag))]
+                (self.build / "compile_commands.json").write_text(json.dumps(rows))
+                result, output = self.execute("native-tsan")
+                self.assertEqual(result, 1, output)
+                self.assertIn("bad.c", output)
+                self.assertFalse(self.summary.exists())
+
+    def test_unregistered_standalone_target_rejects_before_execution(self):
+        self.cmake.pop()
+        self.configure()
+        self.assert_rejected()
+        self.assertFalse(self.binaries[0].with_suffix(".count").exists())
+
+    def test_unexpected_standalone_entry_cannot_replace_declared_target(self):
+        extra = self.build / "extra"
+        shutil.copy(self.ordinary, extra)
+        self.cmake[-1] = f'add_test(NAME ordinary COMMAND "{extra}")'
+        self.configure()
+        self.assert_rejected()
+
+    def test_missing_empty_or_ambiguous_standalone_inventory_fails_closed(self):
+        manifest = self.build / "google-contracts.json"
+        original = json.loads(manifest.read_text())
+        for paths in (None, [], [str(self.ordinary)] * 2, [str(self.binaries[0])]):
+            with self.subTest(paths=paths):
+                content = dict(original, standalone=paths)
+                if paths is None:
+                    del content["standalone"]
+                manifest.write_text(json.dumps(content))
+                self.assert_rejected()
+
+    def test_asan_ubsan_requires_both_and_records_uninstrumented_dependencies(self):
+        def check(*flags):
+            rows = [
+                dict(command=f"cc {flag} -c {name}", file=str(self.root / name),
+                     directory=str(self.root), output=name + ".o")
+                for name, flag in zip(("core/case.c", "ext/kernel/kernel.c"), flags, strict=True)
+            ]
+            (self.build / "compile_commands.json").write_text(json.dumps(rows))
+            with patch.object(native_contracts, "ROOT", self.root):
+                return native_contracts.instrumentation("native-asan", self.build)
+
+        with self.assertRaisesRegex(ValueError, "case.c"):
+            check("-fsanitize=address", "")
+        record = check("-fsanitize=address,undefined", "")
+        self.assertEqual(record["sanitizers"], ["address", "undefined"])
+        self.assertEqual(record["instrumented"], 1)
+        self.assertEqual(record["uninstrumented_external"], ["ext/kernel/kernel.c.o"])
+
+    def test_standalone_inventory_comes_from_targets_even_without_ctest(self):
+        cmake = (native_contracts.ROOT / "tests/cmake").as_posix()
+        child = self.root / "integration/kernel"
+        child.mkdir(parents=True)
+        (child / "contract.c").write_text("int main(void) { return 0; }\n")
+        (child / "CMakeLists.txt").write_text(
+            "add_library(runtime STATIC contract.c)\nadd_executable(kernel contract.c)\n")
+        (child.parent / "CMakeLists.txt").write_text(
+            f'include("{cmake}/IntegrationTest.cmake")\nadd_subdirectory(kernel)\n')
+        self.cmake = [
+            "cmake_minimum_required(VERSION 3.31)", "project(inventory C)",
+            "add_subdirectory(integration)", "add_custom_target(nexus_google_contracts)",
+            "add_executable(google integration/kernel/contract.c)",
+            "set_property(TARGET google PROPERTY NEXUS_GOOGLE_CONTRACT TRUE)",
+            "add_dependencies(nexus_google_contracts google)",
+            f'include("{cmake}/GooglePlan.cmake")',
+        ]
+        self.configure()
+        plan = json.loads((self.build / "google-contracts.json").read_text())
+        self.assertEqual([Path(p).stem for p in plan.get("standalone", [])], ["kernel"])
 
     def test_partial_google_run_rejects_even_if_ctest_succeeds(self):
         (self.build / "mode").write_text("partial")
@@ -189,6 +322,62 @@ class NativeExecutionTests(unittest.TestCase):
     def test_failed_ordinary_ctest_rejects_google_success(self):
         self.ordinary.write_text(
             self.ordinary.read_text().replace("SystemExit(0)", "SystemExit(1)"))
+        self.assert_rejected()
+
+    def test_executable_changed_during_native_execution_cannot_pass(self):
+        self.ordinary.write_text(
+            f"#!{sys.executable}\nfrom pathlib import Path\n"
+            "Path(__file__).write_text('changed after launch')\n")
+        self.assert_rejected()
+
+    def test_native_review_requires_current_raw_attempts_and_transcripts(self):
+        from scripts.ci.verification_reports import check_native
+
+        def verify():
+            report = json.loads(self.summary.read_text())
+            check_native(self.output, "native-debug", report, require_schedule=False)
+
+        for _ in range(2):
+            result, diagnostic = self.execute()
+            self.assertEqual(result, 0, diagnostic)
+            verify()
+        claimed = json.loads(self.summary.read_text())
+        claimed["build_schedule_sha256"] = "a" * 64
+        with self.assertRaisesRegex(ValueError, "build schedule"):
+            check_native(self.output, "native-debug", claimed)
+        start, _ = claimed["runtime_ns"]
+        extra = self.output / "google/additional.xml"
+        extra.write_text("<failed/>")
+        with self.subTest(path=extra), self.assertRaises(ValueError):
+            verify()
+        extra.unlink()
+        extra = self.output / f"discovery-2.attempts/{start}-extra/receipt.json"
+        extra.parent.mkdir(parents=True)
+        extra.write_text('{"outcome":"timed_out","exit_code":124}')
+        with self.subTest(path=extra), self.assertRaises(ValueError):
+            verify()
+        extra.unlink()
+        verify()
+        for stage in ("ctest-plan", "discovery-0", "discovery-1", "ctest-execution"):
+            view = self.output / (stage + ".command.json")
+            raw = Path(json.loads(view.read_text())["attempt_receipt"])
+            for member in (view, raw, raw.with_name("stdout.txt"), raw.with_name("stderr.txt")):
+                before = member.read_bytes()
+                member.write_text('{"outcome":"timed_out","exit_code":124}')
+                with self.subTest(path=member), self.assertRaises(ValueError):
+                    verify()
+                member.write_bytes(before)
+        extra = self.output / "ctest-execution.attempts/01/receipt.json"
+        extra.parent.mkdir()
+        extra.write_text('{"outcome":"timed_out","exit_code":124}')
+        with self.assertRaises(ValueError):
+            verify()
+
+    def test_ctest_cannot_turn_failed_independent_exits_into_success(self):
+        self.ordinary.write_text(
+            self.ordinary.read_text().replace("SystemExit(0)", "SystemExit(1)"))
+        self.cmake.append("set_tests_properties(ordinary PROPERTIES WILL_FAIL TRUE)")
+        self.configure()
         self.assert_rejected()
 
     def test_mixed_skipped_ctest_cannot_establish_complete_execution(self):
@@ -232,6 +421,24 @@ class NativeExecutionTests(unittest.TestCase):
         path.write_text(json.dumps(presets))
         self.assert_rejected()
 
+    def test_ctest_preset_cannot_redirect_execution_outside_the_locked_build(self):
+        other = self.root / "build/other"
+        other.mkdir()
+        marker = other / "loaded"
+        (other / "CTestTestfile.cmake").write_text(
+            f'file(WRITE "{marker.as_posix()}" "wrong build")\n' +
+            (self.build / "CTestTestfile.cmake").read_text())
+        path = self.root / "CMakePresets.json"
+        presets = json.loads(path.read_text())
+        presets["configurePresets"].append({
+            "name": "other", "generator": "Unix Makefiles", "binaryDir": str(other),
+        })
+        presets["testPresets"][0]["configurePreset"] = "other"
+        path.write_text(json.dumps(presets))
+        result, output = self.execute()
+        self.assertFalse(marker.exists(), output)
+        self.assertEqual(result, 0, output)
+
     def test_mode_independent_python_tool_cannot_enter_native_runtime_plan(self):
         self.cmake[-1] = (
             f'add_test(NAME ordinary COMMAND "{sys.executable}" '
@@ -259,6 +466,7 @@ class NativeExecutionTests(unittest.TestCase):
         record = json.loads(self.summary.read_text())
         self.assertEqual(record["ctest"]["passed"], 3)
         self.assertEqual(record["passed"], 4)
+        self.assertEqual(record["standalone"][0]["arguments"], ["scenario"])
 
 
 

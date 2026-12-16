@@ -149,15 +149,22 @@ def selection(assembly, root=ROOT, *, test_support=False, evidence=()):
     validation["configuration"] = "validated"
     if typed.cpu_profile.arch == "native":
         validation["physical_hil"] = "not_applicable"
+    context = typed.provider_context
+    if context.external:
+        provider = dict(context.identity)
+    elif context.package is not None:
+        package = context.package
+        provider = {"id": package.id, "family": package.family, "vendor": package.vendor,
+                    "scope": package.scope, "manifest_sha256": package.manifest_sha256}
+    else:
+        provider = {"family": typed.soc_family, "scope": "native_model"}
     result = {"schema_version": 1, "kind": "selected_support",
             "selection": {key: data[key] for key in
                           ("board", "soc_family", "part", "package",
                            "backend", "clock_profile", "cpu", "irq",
-                           "optimization", "physical_pcb_revision")},
+                           "optimization", "physical_pcb_revision", "components")},
             "configuration_sha256": data["configuration_sha256"],
-            "provider_package": (dict(typed.provider_context.identity)
-                if typed.provider_context.identity is not None else
-                {"family": typed.soc_family, "scope": "native_model"}),
+            "provider_package": provider,
             "os": os_selection(typed, data),
             "silicon_admission": silicon[None],
             "controllers": controllers, "endpoints": endpoints,
@@ -485,6 +492,29 @@ def _child_operations(typed, provider, item):
         yield contract.controller, contract.kind, contract.mode, ops.name
 
 
+def _production_fixtures(root):
+    """Select the same authored inputs for one production capability scan."""
+    integration = root / "tests/integration"
+    paths = set((root / "tools/configure/assemblies").glob("*.toml"))
+    paths.update((root / "boards").glob("*/assemblies/*.toml"))
+    paths.update(integration.rglob("*.toml"))
+    paths.update((root / "cmake/package/verification").rglob("*.toml"))
+    for fixture in sorted(paths):
+        authored = tomllib.loads(fixture.read_text(encoding="utf-8"))
+        # Assembly directories require a schema even when the field is absent.
+        if (fixture.is_relative_to(integration) and
+                not fixture.parent.name.endswith("_assembly") and "schema" not in authored):
+            continue
+        if authored.get("backend") == "native":
+            continue
+        package_path = authored.get("soc_package")
+        if isinstance(package_path, str):
+            manifest = fixture.parent / package_path / "package.json"
+            if manifest.is_file() and packages.load(manifest).scope != "production":
+                continue
+        yield fixture
+
+
 def collect(root=ROOT):
     """Reject failed resolution or missing selected production definitions."""
     root = Path(root).resolve()
@@ -535,28 +565,7 @@ def collect(root=ROOT):
             for mode in route["modes"]:
                 declared[(family, binding["controller"], route["kind"], mode)].add(board["id"])
     selected = defaultdict(lambda: {"fixtures": set(), "exports": set()})
-    assembly_paths = [*(root / "tools/configure/assemblies").glob("*.toml"),
-                      *(root / "boards").glob("*/assemblies/*.toml")]
-    contract_paths = []
-    for path in (root / "tests/integration").rglob("*.toml"):
-        # Authored inputs carry schema even outside the assembly directories.
-        # Existing assembly directories retain strict validation if it is absent.
-        if (path.parent.name.endswith("_assembly") or
-                "schema" in tomllib.loads(path.read_text(encoding="utf-8"))):
-            contract_paths.append(path)
-    sdk_paths = (root / "cmake/package/verification").rglob("*.toml")
-    fixture_paths = sorted(set(assembly_paths) | set(contract_paths)
-                           | set(sdk_paths))
-    for fixture in fixture_paths:
-        authored = tomllib.loads(fixture.read_text(encoding="utf-8"))
-        if authored.get("backend") == "native":
-            continue
-        package_path = authored.get("soc_package")
-        if isinstance(package_path, str):
-            manifest = fixture.parent / package_path / "package.json"
-            if manifest.is_file() and packages.load(manifest).scope != "production":
-                continue
-        typed = configure.resolve_ir(fixture, root)
+    for fixture, typed in configure.resolve_fixtures(_production_fixtures(root), root):
         if (typed.provider_context.package is not None and
                 typed.provider_context.package.scope != "production"):
             raise ValueError("Production capability collection requires a production package")
@@ -639,9 +648,12 @@ def selection_summary(result, language):
         (label("实板修订", "PCB revision"), selected["physical_pcb_revision"]),
         (label("器件", "Part"), selected["part"]),
         (label("封装", "Package"), selected["package"]),
+        (label("包适用范围", "Package scope"), result["provider_package"].get("scope")),
         (label("运行后端", "Backend"), selected["backend"]),
         (label("时钟", "Clock"), selected["clock_profile"]),
         (label("配置摘要", "Configuration SHA-256"), result["configuration_sha256"])]
+    if selected["components"]:
+        rows.append((label("已选组件", "Selected components"), ", ".join(selected["components"])))
     for item in result["controllers"]:
         values = [item["id"], item["controller"], item["kind"], item["mode"]]
         rows.append((label("控制器", "Controller"), " / ".join(values)))

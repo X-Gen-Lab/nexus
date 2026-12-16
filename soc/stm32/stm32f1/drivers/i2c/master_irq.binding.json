@@ -3,6 +3,9 @@
   "bindings": [
     {
       "kind": "i2c",
+      "io_domains": [
+        "i2c_async"
+      ],
       "modes": [
         "irq-messages",
         "irq-write-messages",

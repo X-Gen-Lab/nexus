@@ -218,6 +218,13 @@ def prepare(root: Path, scope: str, *, family: str | None = None,
     selected = required_submodules(scope, family, backend, components=components,
                                   host_support=host_support,
                                   test_support=test_support, root=root)
+    return {**_prepare_sources(root, selected, allow_network),
+            "scope": scope, "family": family, "backend": backend,
+            "components": sorted(components), "host_support": host_support}
+
+
+def _prepare_sources(root, selected, allow_network):
+    """Verify each selected top-level source and its pinned descendants once."""
     closure = _inspect_sources(root, selected, migrating=allow_network)
     if allow_network and selected:
         _available_sources(root, closure)
@@ -247,8 +254,6 @@ def prepare(root: Path, scope: str, *, family: str | None = None,
                                   require_children=False)
     records = [record for record in closure if record["path"] in selected]
     return {"schema_version": 1, "kind": "dependency_preparation",
-            "scope": scope, "family": family, "backend": backend,
-            "components": sorted(components), "host_support": host_support,
             "network_authorized": allow_network, "submodules": records,
             "recursive_submodules": closure,
             "status": "verified"}
@@ -282,8 +287,8 @@ def assembly_selection(root: Path, assembly: Path, *,
         else:
             board_path = root / "boards" / board / "board.json"
     facts = load_json(board_path)
-    family = facts.get("soc_family")
-    backend = authored.get("backend")
+    family = identifier(facts.get("soc_family"), "assembly family")
+    backend = identifier(authored.get("backend"), "assembly backend")
     if family == "native":
         if not test_support:
             raise EvidenceError("Native Board requires test support "
@@ -291,17 +296,21 @@ def assembly_selection(root: Path, assembly: Path, *,
         scope = "native"
     else:
         scope = "arm"
-    components = list(authored.get("components", ()))
+    components = authored.get("components", [])
+    if not isinstance(components, list) or any(not isinstance(c, str) for c in components):
+        raise EvidenceError("assembly components must be an array of names")
     return {"components": components, "test_support": test_support,
             "scope": scope, "family": family, "backend": backend,
             "assembly": file_identity(path),
             "board": file_identity(board_path)}
 
 
-def preset_selection(root: Path, preset: str) -> dict:
-    """Keep Native maintenance presets on their complete host-test graph."""
-    from tools.dev.presets import selected_configure
-    values = selected_configure(root, preset).get("cacheVariables", {})
+def preset_selection(root: Path, preset: str, *, presets=None) -> dict:
+    """Read assembly inputs. The consumer resolves the selected modules."""
+    from tools.dev.presets import Presets
+    if presets is None:
+        presets = Presets(root)
+    values = presets.selected("configure", preset).get("cacheVariables", {})
     assembly = values.get("NEXUS_ASSEMBLY_FILE")
     if isinstance(assembly, dict):
         assembly = assembly.get("value")
@@ -316,10 +325,21 @@ def preset_selection(root: Path, preset: str) -> dict:
     support = support is True or (isinstance(support, str) and
                                  support.upper() in {"ON", "TRUE", "1"})
     selection = assembly_selection(root, path, test_support=support)
-    required_submodules(selection["scope"], selection["family"],
-                        selection["backend"], components=selection["components"],
-                        root=root)
     return {**selection, "preset": preset}
+
+
+def prepare_assemblies(root: Path, assemblies, *, allow_network=False) -> dict:
+    """Prepare the union of explicit hardware assembly profiles in one checkout."""
+    root = Path(root).absolute()
+    selections = [assembly_selection(root, path) for path in assemblies]
+    if not selections:
+        raise EvidenceError("expected hardware assemblies")
+    profiles = {(s["family"], s["backend"], tuple(s["components"])) for s in selections}
+    modules = {path for family, backend, components in profiles
+               for path in required_submodules("assembly", family, backend,
+                                               components=components, root=root)}
+    return {**_prepare_sources(root, sorted(modules), allow_network),
+            "scope": "assemblies", "assemblies": selections}
 
 
 def prepare_assembly(root: Path, assembly: Path, *, test_support: bool = False,
@@ -778,7 +798,7 @@ def verify_upgrade(gates: dict) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="operation", required=True)
-    child = actions.add_parser("prepare")
+    child = actions.add_parser("prepare", allow_abbrev=False)
     child.add_argument("--root", type=Path, default=ROOT)
     child.add_argument("--scope", choices=("native", "arm", "sdk", "preset", "assembly"), required=True)
     child.add_argument("--preset")

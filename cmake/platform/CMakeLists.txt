@@ -80,17 +80,15 @@ nexus_validate_selected_provider("${nexus_provider}")
 add_library(nexus_platform STATIC "${NEXUS_CONFIG_DIR}/bindings.c")
 target_include_directories(
     nexus_platform
-    PUBLIC "${NEXUS_CONFIG_DIR}"
-    PRIVATE "${NEXUS_SOURCE_DIR}/io/private" "${NEXUS_SOURCE_DIR}/core/private"
+    PUBLIC "${NEXUS_CONFIG_DIR}" "${NEXUS_SOURCE_DIR}/platform/include"
+    PRIVATE
+        "${NEXUS_SOURCE_DIR}/io/private"
+        "${NEXUS_SOURCE_DIR}/platform/private"
 )
 target_link_libraries(
     nexus_platform
     PUBLIC ${nexus_provider}
-    PRIVATE
-        Nexus::PlatformLifecycle
-        nexus_build_options
-        nexus_owned_warnings
-        Nexus::Arch
+    PRIVATE nexus_build_options nexus_owned_warnings Nexus::Arch
 )
 include("${NEXUS_SOURCE_DIR}/integrations/Power.cmake")
 _nexus_bind_power(nexus_platform "${nexus_provider}")
@@ -104,7 +102,7 @@ if(NEXUS_RUNTIME_POWER)
     )
 endif()
 if(NEXUS_IO_CYCLE_PROBES)
-    target_link_libraries(nexus_platform PRIVATE Nexus::IOCycleProbe)
+    target_link_libraries(nexus_platform PRIVATE Nexus::IOCycleProbeRaw)
     target_compile_definitions(nexus_platform PUBLIC NX_IO_CYCLE_PROBES=1)
 endif()
 get_target_property(

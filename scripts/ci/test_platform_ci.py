@@ -107,7 +107,7 @@ class WorkflowContracts(unittest.TestCase):
         self.assertNotIn('test_quality_tools.py', commands)
         self.assertIn('pre_commit run nexus-style', commands)
         self.assertIn('scripts/ci/quality_tools.py tidy', commands)
-        self.assertIn('scripts/ci/quality_tools.py cppcheck', commands)
+        self.assertNotIn('cppcheck', commands)
 
     def test_native_contract_jobs_prepare_the_locked_cross_compiler(self):
         for filename, name in (
@@ -229,37 +229,37 @@ class WorkflowContracts(unittest.TestCase):
                 self.assertEqual([item['argv'] for item in records], [
                     ['tools/dev/dev.py', 'configure', '--preset', 'native-debug'],
                     ['tools/dev/dev.py', 'build', '--preset', 'native-debug',
-                     '--parallel', '2']])
+                     '--parallel', '4']])
                 if mode == 'complete':
                     self.assertEqual(records[0]['timeout'], 1800)
                     self.assertEqual(records[1]['timeout'], 3600,
                                      'Traced builds need their own finite budget')
 
-    def test_codeql_scope_only_bypasses_cpp_analysis_on_proven_prose(self):
+    def test_codeql_cpp_is_manual_opt_in_and_python_always_runs(self):
         document = workflow('security.yml')
         jobs = document['jobs']
         codeql = jobs['codeql']
         self.assertEqual(codeql['name'], 'CodeQL analysis (${{ matrix.language }})')
         self.assertNotIn('if', codeql)
-        self.assertEqual(codeql['strategy']['matrix']['language'], ['cpp', 'python'])
-        for event in ('push', 'pull_request', 'schedule', 'workflow_dispatch'):
+        switch = document['on']['workflow_dispatch']['inputs']['include_cpp']
+        self.assertEqual(switch['type'], 'boolean')
+        self.assertEqual(switch['default'], 'false')
+        self.assertEqual(codeql['strategy']['matrix']['language'],
+                         "${{ fromJSON(github.event_name == 'workflow_dispatch' && "
+                         "inputs.include_cpp && '[\"cpp\",\"python\"]' || '[\"python\"]') }}")
+        for event in ('push', 'pull_request', 'merge_group', 'schedule', 'workflow_dispatch'):
             self.assertIn(event, document['on'])
         for name in ('python-dependency-audit', 'secret-scan'):
             self.assertNotIn('if', jobs[name])
-        scope = next(step for step in codeql['steps'] if step.get('id') == 'cpp-scope')
-        self.assertIn('matrix.language', scope['if'])
-        self.assertIn('pull_request', scope['if'])
-        self.assertIn('push', scope['if'])
-        self.assertIn('git cat-file blob', scope['run'])
-        self.assertIn('--codeql', scope['run'])
-        self.assertIn('steps.cpp-scope.outputs.skip_cpp', codeql['steps'][-1]['if'])
+        self.assertNotIn('cpp-scope', str(codeql))
         commands = '\n'.join(step.get('run', '') for step in codeql['steps'])
         self.assertNotIn('git submodule update', commands)
         for step in codeql['steps']:
-            if ('codeql-action/' in step.get('uses', '') or
-                    'setup-build' in step.get('uses', '') or
+            if 'codeql-action/' in step.get('uses', ''):
+                self.assertNotIn('if', step)
+            if ('setup-build' in step.get('uses', '') or
                     step.get('name') == 'Trace the actual native build'):
-                self.assertIn("steps.cpp-scope.outputs.skip_cpp != 'true'", step['if'])
+                self.assertEqual(step['if'], "matrix.language == 'cpp'")
 
     def test_build_setup_installs_one_hash_locked_tool_closure(self):
         setup = yaml.load((ROOT / '.github/actions/setup-build/action.yml').read_text(),
@@ -359,6 +359,9 @@ class WorkflowContracts(unittest.TestCase):
             'uses', '').startswith('actions/upload-artifact@')).splitlines()
         self.assertIn('build/documentation/site/', upload)
         self.assertIn('build/documentation/documentation-build.json', upload)
+        self.assertIn('build/documentation/last-published.json', upload)
+        for name in ('receipt.json', 'stdout.txt', 'stderr.txt'):
+            self.assertIn('build/documentation/work/*.attempts/*/' + name, upload)
         self.assertNotIn('build/documentation/', upload)
 
     def test_source_jobs_prepare_only_the_reviewed_selected_closure(self):
@@ -762,16 +765,14 @@ class WorkflowContracts(unittest.TestCase):
                 self.assertIn(report, upload['with']['path'].splitlines())
 
     def test_static_analysis_uses_the_explicit_worker_budget(self):
-        steps = workflow('quality-checks.yml')['jobs']['static-analysis']['steps']
-        selected = [step['run'] for step in steps
-                    if 'scripts/ci/quality_tools.py' in step.get('run', '')]
-        self.assertEqual(len(selected), 2)
-        for command in selected:
-            arguments = shlex.split(command)
-            with self.subTest(command=command):
-                self.assertIn('--parallel', arguments)
-                self.assertEqual(arguments[arguments.index('--parallel') + 1],
-                                 '2')
+        job = workflow('quality-checks.yml')['jobs']['static-analysis']
+        step, = [step for step in job['steps']
+                 if 'scripts/ci/quality_tools.py' in step.get('run', '')]
+        arguments = shlex.split(step['run'])
+        self.assertEqual(arguments[arguments.index('scripts/ci/quality_tools.py') + 1], 'tidy')
+        self.assertEqual(arguments[arguments.index('--tool') + 1], 'clang-tidy-14')
+        self.assertEqual(arguments.count('--parallel'), 1)
+        self.assertEqual(arguments[arguments.index('--parallel') + 1], '4')
 
     def analyzer_installation(self, directory, *, update_status=0, install_status=0):
         root = Path(directory)
@@ -855,9 +856,8 @@ class WorkflowContracts(unittest.TestCase):
             arguments = calls[1]['argv']
             command = arguments[arguments.index('install'):]
             self.assertEqual(command[:2], ['install', '-y'])
-            self.assertEqual(len(command), 4)
+            self.assertEqual(len(command), 3)
             self.assertRegex(command[2], r'^clang-tidy-14=1:14\.0\.6-\S+$')
-            self.assertRegex(command[3], r'^cppcheck=2\.13\.0-\S+$')
 
     def test_analyzer_installation_propagates_update_and_install_failures(self):
         for update, install, expected, operations in (

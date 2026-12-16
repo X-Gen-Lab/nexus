@@ -51,6 +51,14 @@ def execution_environment(environment, *, jobs=None):
     return result
 
 
+def development_environment(root, *, jobs=None):
+    """Resolve developer tools and preset environment from the same checkout."""
+    environment = execution_environment(os.environ, jobs=jobs)
+    local_bin = root / ".venv" / ("Scripts" if os.name == "nt" else "bin")
+    environment["PATH"] = str(local_bin) + os.pathsep + environment.get("PATH", "")
+    return environment
+
+
 def command_timeout(environment, default=1800):
     """The caller can select a finite deadline, never disable it."""
     value = float(environment.get("NEXUS_COMMAND_TIMEOUT", default))

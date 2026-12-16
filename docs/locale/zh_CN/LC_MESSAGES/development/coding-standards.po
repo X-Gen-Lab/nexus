@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 5edfc4d51fd101b528a3b2572b2b664b74a0fbb406683b89c548f8594e0f83b2\n"
+"X-Nexus-Source-SHA256: 78780fec0a27e45047fdb379c2756a722e82b567b1d879ce4ba255e9b5398062\n"
 
 #: ../../../../../../docs/development/coding-standards.md:9
 msgid "Coding Standards"
@@ -20,10 +20,6 @@ msgstr "Nexus 遵循严格的代码规范，以保障质量与安全。"
 #: ../../../../../../docs/development/coding-standards.md:13
 msgid "C Standard"
 msgstr "C 语言标准"
-
-#: ../../../../../../docs/development/coding-standards.md:15
-msgid "C11 for source code"
-msgstr "源码采用 C11"
 
 #: ../../../../../../docs/development/coding-standards.md:16
 msgid "C11 for production code and maintained C contract fixtures"
@@ -314,6 +310,16 @@ msgstr "在源文件重复 `\\param` 和 `\\return`（仅在头文件提供）"
 #: ../../../../../../docs/development/coding-standards.md:243
 msgid "Ownership and evidence"
 msgstr "所有权与证据"
+
+msgid ""
+"Keep a wrapper when it enforces a distinct contract such as validation, "
+"hardware isolation or ABI compatibility. Give mutually exclusive phases one "
+"state and keep independent obligations separate. Preserve the first failure "
+"through cleanup and retry. For cached derived data, identify the source, "
+"writer, invalidation rule and measured benefit."
+msgstr ""
+"保留承担独立合同的封装，例如校验、硬件隔离或 ABI "
+"兼容。互斥阶段用一个状态表示，彼此独立的责任分别记录。清理和重试时保留首次失败。缓存派生数据时，说明来源、写入者、失效规则和实测收益。"
 
 #: ../../../../../../docs/development/coding-standards.md:245
 msgid ""

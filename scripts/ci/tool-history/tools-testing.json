@@ -1,0 +1,28 @@
+{
+  "suite": "testing",
+  "module_durations_seconds": {
+    "tools/testing/build/test_component_ports.py": 18.95,
+    "tools/testing/build/test_entropy_target.py": 16.43,
+    "tools/testing/build/test_io_source_selection.py": 77.54,
+    "tools/testing/build/test_provider_sources.py": 39.87,
+    "tools/testing/build/test_stm32_official_cmake.py": 55.55,
+    "tools/testing/dependencies/test_dependency_preparation.py": 11.62,
+    "tools/testing/dependencies/test_googletest_submodule.py": 19.06,
+    "tools/testing/dependencies/test_stm32f4_hal_lock.py": 14.04,
+    "tools/testing/execution/test_installed_tooling.py": 73.09,
+    "tools/testing/execution/test_maintenance.py": 225.28,
+    "tools/testing/execution/test_mcuboot_consumer.py": 32.62,
+    "tools/testing/execution/test_platform_entry.py": 11.93,
+    "tools/testing/execution/test_provider_pinless.py": 18.94,
+    "tools/testing/execution/test_resolved_identity.py": 17.24,
+    "tools/testing/execution/test_selected_provider_contract.py": 22.13,
+    "tools/testing/execution/test_soc_sleep_selection.py": 18.71,
+    "tools/testing/execution/test_support_selection.py": 22.36,
+    "tools/testing/execution/test_timebase_bridge.py": 14.39,
+    "tools/testing/measurement/test_provider_retention.py": 73.69,
+    "tools/testing/sdk/test_dev_projects.py": 10.08,
+    "tools/testing/sdk/test_sdk_secure_retention.py": 10.8,
+    "tools/testing/sdk/test_sdk_services_policy.py": 17.38,
+    "tools/testing/sdk/test_sdk_verification_call.py": 23.47
+  }
+}

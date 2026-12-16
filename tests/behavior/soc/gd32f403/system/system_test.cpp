@@ -15,6 +15,7 @@ extern "C" {
 #include "nexus/core/fault.h"
 #include "nexus/core/time.h"
 #include "nexus/io/watchdog.h"
+#include "platform_model.h"
 #include "system.h"
 }
 #include <array>
@@ -168,9 +169,8 @@ const nx_platform_lifecycle_plan_t clock_plan{
 
 TEST_F(F403Timer, ResumeRejectsChangesToTheCounterDomainAndOverflowVector) {
     nx_platform_lifecycle_state_t state{};
-    ASSERT_EQ(
-        NX_SUCCESS,
-        nx_platform_lifecycle_start(&clock_plan, &state, nullptr).primary);
+    ASSERT_EQ(NX_SUCCESS,
+              nx_model_platform_start(&clock_plan, &state, nullptr).primary);
     const struct {
         volatile uint32_t* reg;
         uint32_t bit;
@@ -181,13 +181,13 @@ TEST_F(F403Timer, ResumeRejectsChangesToTheCounterDomainAndOverflowVector) {
     for (const auto& change : changes) {
         SCOPED_TRACE(change.bit);
         ASSERT_EQ(NX_SUCCESS,
-                  nx_platform_lifecycle_suspend(&clock_plan, &state, nullptr));
+                  nx_model_platform_suspend(&clock_plan, &state, nullptr));
         const uint32_t saved = *change.reg;
         *change.reg = saved | change.bit;
         EXPECT_FALSE(nx_gd403_system_ready());
         EXPECT_EQ(NX_DEADLINE_NEVER, nx_time_now_us());
         const auto result =
-            nx_platform_lifecycle_resume(&clock_plan, &state, nullptr);
+            nx_model_platform_resume(&clock_plan, &state, nullptr);
         EXPECT_EQ(NX_ERROR_STATE, result.primary);
         EXPECT_EQ(NX_SUCCESS, result.cleanup);
         EXPECT_NE(0U, result.remaining_effects);
@@ -196,11 +196,10 @@ TEST_F(F403Timer, ResumeRejectsChangesToTheCounterDomainAndOverflowVector) {
         *change.reg = saved;
         EXPECT_EQ(
             NX_SUCCESS,
-            nx_platform_lifecycle_resume(&clock_plan, &state, nullptr).primary);
+            nx_model_platform_resume(&clock_plan, &state, nullptr).primary);
         EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
     }
-    EXPECT_EQ(NX_SUCCESS,
-              nx_platform_lifecycle_stop(&clock_plan, &state, nullptr));
+    EXPECT_EQ(NX_SUCCESS, nx_model_platform_stop(&clock_plan, &state, nullptr));
     EXPECT_EQ(7U, gd403_priority);
 }
 
@@ -281,46 +280,41 @@ TEST_F(F403Timer, FailedReadinessUnwindsBeforeTimebaseAdmission) {
 TEST_F(F403Timer, FailedClockWithdrawalCannotResumeAnUnavailableSystem) {
     nx_platform_lifecycle_state_t state{};
     nx_platform_diagnostic_t diagnostic{};
-    ASSERT_EQ(
-        NX_SUCCESS,
-        nx_platform_lifecycle_start(&clock_plan, &state, nullptr).primary);
+    ASSERT_EQ(NX_SUCCESS,
+              nx_model_platform_start(&clock_plan, &state, nullptr).primary);
     ASSERT_TRUE(nx_gd403_system_ready());
     clock_failure = ClockFailure::IrcReadback;
     ASSERT_EQ(NX_ERROR_IO,
-              nx_platform_lifecycle_stop(&clock_plan, &state, &diagnostic));
+              nx_model_platform_stop(&clock_plan, &state, &diagnostic));
     EXPECT_EQ(NX_PLATFORM_PHASE_SYSTEM, diagnostic.phase);
     ASSERT_FALSE(nx_gd403_system_ready());
     EXPECT_EQ(NX_PLATFORM_STOPPING, state.stage);
     EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
     EXPECT_EQ(NX_ERROR_STATE,
-              nx_platform_lifecycle_suspend(&clock_plan, &state, nullptr));
-    EXPECT_EQ(
-        NX_ERROR_STATE,
-        nx_platform_lifecycle_resume(&clock_plan, &state, nullptr).primary);
+              nx_model_platform_suspend(&clock_plan, &state, nullptr));
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_model_platform_resume(&clock_plan, &state, nullptr).primary);
     EXPECT_EQ(&clock_plan, state.bound);
     EXPECT_EQ(NX_DEADLINE_NEVER, nx_time_now_us());
     clock_failure = ClockFailure::None;
-    EXPECT_EQ(NX_SUCCESS,
-              nx_platform_lifecycle_stop(&clock_plan, &state, nullptr));
+    EXPECT_EQ(NX_SUCCESS, nx_model_platform_stop(&clock_plan, &state, nullptr));
     EXPECT_EQ(nullptr, state.bound);
     EXPECT_EQ(IRC8M_VALUE, SystemCoreClock);
 }
 
 TEST_F(F403Timer, ResumeRequiresTheRetainedTimerEvenWithoutSelectedPins) {
     nx_platform_lifecycle_state_t state{};
-    ASSERT_EQ(
-        NX_SUCCESS,
-        nx_platform_lifecycle_start(&clock_plan, &state, nullptr).primary);
     ASSERT_EQ(NX_SUCCESS,
-              nx_platform_lifecycle_suspend(&clock_plan, &state, nullptr));
+              nx_model_platform_start(&clock_plan, &state, nullptr).primary);
+    ASSERT_EQ(NX_SUCCESS,
+              nx_model_platform_suspend(&clock_plan, &state, nullptr));
     EXPECT_EQ(NX_SUCCESS,
-              nx_platform_lifecycle_suspend(&clock_plan, &state, nullptr));
+              nx_model_platform_suspend(&clock_plan, &state, nullptr));
     EXPECT_EQ(NX_ERROR_STATE,
-              nx_platform_lifecycle_stop(&clock_plan, &state, nullptr));
+              nx_model_platform_stop(&clock_plan, &state, nullptr));
     TIMER_CTL0(TIMER1) &= ~static_cast<uint32_t>(TIMER_CTL0_CEN);
     ASSERT_FALSE(nx_gd403_system_ready());
-    const auto failed =
-        nx_platform_lifecycle_resume(&clock_plan, &state, nullptr);
+    const auto failed = nx_model_platform_resume(&clock_plan, &state, nullptr);
     EXPECT_EQ(NX_ERROR_STATE, failed.primary);
     EXPECT_EQ(NX_SUCCESS, failed.cleanup);
     EXPECT_NE(0U, failed.remaining_effects);
@@ -328,15 +322,12 @@ TEST_F(F403Timer, ResumeRequiresTheRetainedTimerEvenWithoutSelectedPins) {
     EXPECT_FALSE(nx_platform_lifecycle_ready(&state));
     TIMER_CTL0(TIMER1) |= TIMER_CTL0_CEN;
     ASSERT_TRUE(nx_gd403_system_ready());
-    EXPECT_EQ(
-        NX_SUCCESS,
-        nx_platform_lifecycle_resume(&clock_plan, &state, nullptr).primary);
-    EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
-    EXPECT_EQ(
-        NX_ERROR_STATE,
-        nx_platform_lifecycle_resume(&clock_plan, &state, nullptr).primary);
     EXPECT_EQ(NX_SUCCESS,
-              nx_platform_lifecycle_stop(&clock_plan, &state, nullptr));
+              nx_model_platform_resume(&clock_plan, &state, nullptr).primary);
+    EXPECT_TRUE(nx_platform_lifecycle_ready(&state));
+    EXPECT_EQ(NX_ERROR_STATE,
+              nx_model_platform_resume(&clock_plan, &state, nullptr).primary);
+    EXPECT_EQ(NX_SUCCESS, nx_model_platform_stop(&clock_plan, &state, nullptr));
 }
 
 TEST_F(F403Timer, FailedIrcReadbackKeepsPllAndVoltageUntilRetry) {

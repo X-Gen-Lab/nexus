@@ -17,7 +17,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/clock.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/identity.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/startup.c"
-        LIBRARIES Nexus::CoreFault Nexus::IO
+        LIBRARIES Nexus::CoreFault Nexus::CoreTime Nexus::IODMA Nexus::IOUART
         INCLUDES "${f407_private}" "${NEXUS_SOURCE_DIR}/arch/include"
             "${nexus_google_root}/soc/stm32/stm32f4/uart"
     )
@@ -30,7 +30,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     include("${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/sdk/STM32Official.cmake")
     foreach(target nexus_stm32_uart_hal_test nexus_stm32_hal_atomic_test)
         target_compile_definitions(${target} PRIVATE STM32F407xx)
-        nexus_stm32f407_uart_hal(${target})
+        nexus_stm32f407_uart_transport(${target})
+        target_link_libraries(${target} PRIVATE nexus_f407_uart_support)
         target_link_options(${target} PRIVATE -Wl,--gc-sections)
         nexus_use_cmsis_core(${target})
         if(target STREQUAL "nexus_stm32_uart_hal_test")

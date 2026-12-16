@@ -9,7 +9,7 @@ nexus_google_test(gd32f4xx_rtc_test
         "${gd_rtc_spl}/Source/gd32f4xx_pmu.c"
         "${gd_rtc_spl}/Source/gd32f4xx_rcu.c"
         "${gd_rtc_spl}/Source/gd32f4xx_rtc.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IORTC Nexus::Arch
     INCLUDES "${gd_rtc_soc}/drivers/rtc" "${gd_rtc_soc}/private"
         "${NEXUS_SOURCE_DIR}/io/private"
 )

@@ -3,7 +3,7 @@ set(f4_i2c_engine "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async")
 nexus_google_test(nexus_f4_i2c_official_leaf_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/i2c/i2c_official_leaf_test.cpp" "${nexus_google_root}/soc/stm32/stm32f4/i2c/i2c_official_leaf_probe.c"
         "${f4_i2c_engine}/i2c_v1_async.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IOI2CAsync Nexus::IODMA Nexus::Arch
     INCLUDES
         "${NEXUS_SOURCE_DIR}/soc/stm32/common/i2c_v1_async" "${nexus_google_root}/soc/stm32/stm32f4/i2c" "${f4_i2c_engine}"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"

@@ -6,6 +6,7 @@ ABI. This package is an unsigned source snapshot, not a promoted release.
 """
 import argparse
 from dataclasses import dataclass
+from functools import cache, cached_property
 import hashlib
 import json
 import os
@@ -14,9 +15,11 @@ from collections.abc import Mapping
 from types import MappingProxyType
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 class SDKError(ValueError):
     pass
@@ -40,6 +43,7 @@ try:
     from tools.configure.metadata import parse_json, snapshot
     from tools.configure import dependencies as configuration_dependencies
     from tools.configure import packages as source_packages
+    from tools.configure.validation import board_reference
 except ImportError as error:
     # Missing verifier modules are an incomplete SDK, including after an
     # attacker rehashes the payload map. Never accept a reduced checker graph.
@@ -54,10 +58,9 @@ ROOT_FILES = {"CMakeLists.txt", "LICENSE", "README.md", "AGENTS.md", ".gitmodule
 ROOT_DIRS = {"arch", "boards", "cmake", "dependencies", "core", "io", "os",
              "components", "drivers", "integrations", "platform", "tools", "scripts", "soc"}
 MANIFEST = ".nexus-source-sdk.json"
+# The shared configuration engine already owns its verifier and supplier tools.
 SDK_TOOL_FILES = (
-    *configuration_dependencies.VENDOR_TOOLS,
     'scripts/validation/junit.py',
-    'tools/__init__.py',
     'tools/dev/build_lock.py',
     'tools/dev/cache.py',
     'tools/dev/change_paths.py',
@@ -71,20 +74,8 @@ SDK_TOOL_FILES = (
     'tools/dev/provenance.py',
     'tools/dev/serial.py',
     'tools/dev/timings.py',
-    'tools/evidence/common.py',
-    'tools/evidence/identity.py',
     'tools/maintenance/capabilities.py',
-    'tools/maintenance/cmsis_device_lock.py',
     'tools/maintenance/consumer_profiles.py',
-    'tools/maintenance/coremqtt_lock.py',
-    'tools/maintenance/component_lock.py',
-    'tools/maintenance/freertos_transport.py',
-    'tools/maintenance/lwip_lock.py',
-    'tools/maintenance/mbedtls_lock.py',
-    'tools/maintenance/mcuboot_lock.py',
-    'tools/maintenance/source_catalogue.py',
-    'tools/maintenance/st_usb_lock.py',
-    'tools/maintenance/threadx_lock.py',
     'tools/measurement/artifacts.py',
     'tools/measurement/build_profile.py',
     'tools/measurement/build_resources.py',
@@ -92,6 +83,27 @@ SDK_TOOL_FILES = (
     'tools/measurement/resources.py',
     'tools/measurement/retention.py',
     'tools/measurement/workload.c',
+)
+
+# Shared ports outside the IDF-owned directories. An IDF application supplies
+# its own FreeRTOSConfig, kernel, network stack and startup.
+HOSTED_PORT_FILES = (
+    # The scalar budget consumer builds this independently of the IDF adapter.
+    "components/algorithms/src/crc.c",
+    "components/algorithms/include/nexus/algorithms/crc.h",
+    "components/protocols/network/include/nexus/network/byte_stream.h",
+    "dependencies/environment.lock.json",
+    "dependencies/esp-idf.lock.json",
+    "dependencies/esp-idf-linux-cp312.txt",
+    "dependencies/platform-compatibility.json",
+    "dependencies/toolchains.lock.json",
+    "os/wait.c",
+    "os/freertos/freertos.c",
+    "os/freertos/task_runtime.c",
+    "os/freertos/include/nexus/os/freertos.h",
+    "os/freertos/include/nexus/os/detail/backend_storage.h",
+    "os/freertos/private/context.h",
+    "os/freertos/private/deadline.h",
 )
 
 SDK_VERIFICATION_FILES = (
@@ -105,10 +117,6 @@ SDK_VERIFICATION_FILES = (
     'cmake/package/verification/at24c02/f470zg.toml',
     'cmake/package/verification/at24c02/native.toml',
     'cmake/package/verification/at24c02/native/board.json',
-    'cmake/package/verification/foc_control/CMakeLists.txt',
-    'cmake/package/verification/foc_control/main.c',
-    'cmake/package/verification/foc_control/native.toml',
-    'cmake/package/verification/foc_control/f407.toml',
     'cmake/package/verification/common_components/application.c',
     'cmake/package/verification/common_components/application.h',
     'cmake/package/verification/common_components/composition.c',
@@ -264,6 +272,18 @@ class SourceSelection:
                 "host_support": self.host_support,
                 "packages": [item.id for item in self.packages]}
 
+    @cached_property
+    def import_directories(self):
+        """Project reviewed roots once from this selection's immutable facts."""
+        return tuple(sorted({str(safe_relative(package.import_lock).parent)
+                             for package in self.packages
+                             if package.import_lock is not None}))
+
+    @cached_property
+    def verification_files(self):
+        return frozenset(name for package in self.packages
+                         for name in package.verification_files)
+
 
 def _requested_ids(value):
     if (not isinstance(value, (tuple, list)) or not value or
@@ -320,6 +340,43 @@ def _packages_for_root(root, identifiers, package_records=None):
     return tuple(by_id[name] for name in requested), tuple(policy_inputs), semantic_version
 
 
+def _reference_inputs(root, parts, backend):
+    """Bind reference boards and assemblies to the same part and kernel selection."""
+    references = {}
+    for pattern in ("boards/*/board.json", "tools/configure/assemblies/**/board.json"):
+        for path in root.glob(pattern):
+            name = path.relative_to(root).as_posix()
+            raw, receipt = stable_file(root, name)
+            facts = parse_json(raw)
+            if (facts["soc_family"], facts["soc"]) in parts:
+                references[name] = receipt
+    for pattern in ("boards/*/assemblies/*.toml", "tools/configure/assemblies/*.toml"):
+        for path in root.glob(pattern):
+            relative = path.relative_to(root)
+            owner = (relative.parents[1] / "board.json").as_posix()
+            local = relative.parts[0] == "boards"
+            if local and owner not in references:
+                continue
+            name = relative.as_posix()
+            raw, receipt = stable_file(root, name)
+            spec = tomllib.loads(raw.decode("utf-8"))
+            if spec["backend"] not in {"baremetal", backend}:
+                continue
+            try:
+                board_id, package = board_reference(spec)
+                if board_id is not None:
+                    board = f"boards/{board_id}/board.json"
+                elif local and package == "..":
+                    board = owner
+                else:
+                    board = (relative.parent / safe_relative(package) / "board.json").as_posix()
+            except ValueError as error:
+                raise SDKError(f"Invalid SDK Board reference in {name}: {error}") from error
+            if board in references and (not local or board == owner):
+                references[name] = receipt
+    return references
+
+
 def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
                       host_support=False, packages=None, entries=None,
                       development_fixture=False, package_records=None):
@@ -358,6 +415,7 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
                                           components=components, package=package, catalog=catalog))
     except ValueError as error:
         raise SDKError("Invalid source SDK selection: " + str(error)) from error
+    parts = set()
     device_inputs = {}
     catalog_core_commits = {}
     for package in chosen:
@@ -369,6 +427,9 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
         for path in paths:
             name = path.relative_to(root).as_posix()
             raw, receipt = stable_file(root, name)
+            if path == package.fact("soc"):
+                parts.update((package.family, part)
+                             for part in parse_json(raw).get("variants", ()))
             if path == catalog_path:
                 from tools.configure.providers.common import (
                     validate_archive_members, vendor_device_catalog)
@@ -412,6 +473,8 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
             if name in inputs and inputs[name] != receipt:
                 raise SDKError("Shared package metadata changed during selection")
             inputs[name] = receipt
+    references = _reference_inputs(root, parts, backend) if parts else {}
+    inputs.update(references)
     if entries is not None and not development_fixture:
         selected_entries = {}
         for name in inputs:
@@ -422,7 +485,7 @@ def resolve_selection(root, profile=None, *, backend="baremetal", components=(),
         blobs = committed_blobs(root, selected_entries)
         if any(digest(blobs[name]) != receipt[0] for name, receipt in inputs.items()):
             raise SDKError("Package metadata differs from the committed source tree")
-    configuration_files = set(CONFIGURATION_FILES)
+    configuration_files = set(CONFIGURATION_FILES).union(references)
     if backend == "idf_freertos":
         configuration_files.update(("tools/esp_idf/generate.py",
                                     "tools/esp_idf/identity.py",
@@ -492,9 +555,11 @@ def dependency_required_files(root, profile, *, selection=None):
 def _required_files(selection, exports, members=()):
     """Project names from the captured locks, never rediscover suppliers."""
     metadata = {name for name, _ in selection.inputs}
+    if selection.backend == "idf_freertos":
+        metadata.update(HOSTED_PORT_FILES)
+    metadata.update(selection.verification_files)
     for package in selection.packages:
         metadata.update(path.relative_to(selection.root).as_posix() for path in package.inputs)
-        metadata.update(package.verification_files)
     return tuple(sorted(set(members) | metadata | selection.configuration_files |
                         set(SDK_TOOL_FILES) | ROOT_FILES | _supplier_names(exports, selection) |
                         set(HOST_SUPPORT_FILES if selection.host_support else ())))
@@ -537,35 +602,69 @@ def safe_relative(name):
     return path
 
 
-def regular(root, name):
-    """Check each component on every read, including the selected root."""
-    path = os.fspath(root)
-    if os.path.islink(path):
-        raise SDKError(f"Source SDK cannot follow symlinks: {name}")
-    for part in safe_relative(name).parts:
-        path = os.path.join(path, part)
-        if os.path.islink(path):
-            raise SDKError(f"Source SDK cannot follow symlinks: {name}")
-    if not os.path.isfile(path):
-        raise SDKError(f"Missing source SDK file: {name}")
-    return Path(path)
-
-
-def filesystem_identity(path):
-    value = path.stat()
+def _identity(value):
     return (value.st_dev, value.st_ino, value.st_mode, value.st_size,
             value.st_mtime_ns, value.st_ctime_ns)
 
 
+def filesystem_identity(path):
+    return _identity(path.stat())
+
+
+@dataclass(frozen=True, slots=True)
+class _Member:
+    """Reuse only lexical paths. Repeat every filesystem check on each pass."""
+
+    name: str
+    path: Path
+    parents: tuple
+
+    @classmethod
+    def prepare(cls, root, name, directories=None):
+        parts = safe_relative(name).parts
+        key = (os.fspath(root), *parts[:-1])
+        parents = directories.get(key) if directories is not None else None
+        if parents is None:
+            chain = [key[0]]
+            for part in key[1:]:
+                chain.append(os.path.join(chain[-1], part))
+            parents = tuple(chain)
+            if directories is not None:
+                directories[key] = parents
+        return cls(name, Path(parents[-1], parts[-1]), parents)
+
+    def identity(self):
+        for parent in self.parents:
+            if os.path.islink(parent):
+                raise SDKError(f"Source SDK cannot follow symlinks: {self.name}")
+        try:
+            current = self.path.lstat()
+        except FileNotFoundError as error:
+            raise SDKError(f"Missing source SDK file: {self.name}") from error
+        if stat.S_ISLNK(current.st_mode):
+            raise SDKError(f"Source SDK cannot follow symlinks: {self.name}")
+        if not stat.S_ISREG(current.st_mode):
+            raise SDKError(f"Missing source SDK file: {self.name}")
+        return _identity(current)
+
+    def read(self):
+        before = self.identity()
+        data = self.path.read_bytes()
+        after = self.identity()
+        if before != after or len(data) != after[3]:
+            raise SDKError("Source SDK input changed during read: " + self.name)
+        return data, (digest(data), after)
+
+
+def regular(root, name):
+    member = _Member.prepare(root, name)
+    member.identity()
+    return member.path
+
+
 def stable_file(root, name):
     """Bind content to one unchanged regular file throughout verification."""
-    path = regular(root, name)
-    before = filesystem_identity(path)
-    data = path.read_bytes()
-    after = filesystem_identity(regular(root, name))
-    if before != after or len(data) != after[3]:
-        raise SDKError("Source SDK input changed during read: " + name)
-    return data, (digest(data), after)
+    return _Member.prepare(root, name).read()
 
 
 def git_environment(*, parent_index=False):
@@ -661,22 +760,42 @@ def _selected_entries(root, path, export):
     return chosen
 
 
-def _selected(name, root, profile, packages, configuration_files):
-    if {".git", "__pycache__"}.intersection(PurePosixPath(name).parts):
+def _selected(name, selection):
+    parts = name.split("/")
+    if ".git" in parts or "__pycache__" in parts:
         return False
+    backend = selection.backend
+    configuration_files = selection.configuration_files
+    hosted = backend == "idf_freertos"
     if name.startswith(("soc/espressif/", "boards/espressif/", "integrations/esp_idf/",
-                        "arch/esp_idf/", "os/esp_idf/")):
-        return profile["backend"] == "idf_freertos"
-    if any(package.import_lock is not None and
-           PurePosixPath(name).is_relative_to(PurePosixPath(package.import_lock).parent)
-           for package in packages):
+                        "arch/esp_idf/", "os/esp_idf/", "platform/hosted/")):
+        return hosted
+    # Runtime.cmake loads the public Secure companion command at discovery.
+    if name == "os/freertos/secure/Integration.cmake":
         return True
-    if any(name in package.verification_files for package in packages):
+    if hosted:
+        if name.startswith(("arch/arm/", "arch/native/", "boards/", "drivers/",
+                            "platform/", "tools/configure/assemblies/",
+                            "cmake/package/verification/")) or name == "cmake/package/verify_consumers.py":
+            return False
+        if name.startswith(("components/", "dependencies/", "os/")):
+            return (name in HOSTED_PORT_FILES or name in configuration_files or
+                    name.startswith(("os/include/", "os/private/")))
+    if name.startswith("os/native/"):
+        return selection.host_support
+    if name.startswith(("os/freertos/", "os/threadx/")):
+        return name.startswith(f"os/{backend}/") and not parts[-1].startswith("test_")
+    if name == "os/reviewed_patch.py":
+        return backend in {"freertos", "threadx"}
+    if any(parent == "." or name == parent or name.startswith(parent + "/")
+           for parent in selection.import_directories):
+        return True
+    if name in selection.verification_files:
         return True
     if name in HOST_SUPPORT_FILES or name.startswith("tests/"):
-        return profile["host_support"] and name in HOST_SUPPORT_FILES
-    if name.startswith("tools/configure/assemblies/"):
-        return name.endswith((".toml", ".json"))
+        return selection.host_support and name in HOST_SUPPORT_FILES
+    if name.startswith(("boards/", "tools/configure/assemblies/")):
+        return name in configuration_files
     if name.startswith("tools/configure/"):
         return (name in configuration_files or name in SDK_TOOL_FILES or
                 name.endswith(".schema.json")
@@ -684,40 +803,39 @@ def _selected(name, root, profile, packages, configuration_files):
     if name.startswith(("tools/", "scripts/")):
         return name in SDK_TOOL_FILES or name in configuration_files
     if name.startswith("soc/"):
-        return name == "soc/README.md" or any(
-            package.exports(root / name) for package in packages)
+        path = selection.root / name
+        return name == "soc/README.md" or source_packages.exports_any(
+            selection.packages, path)
     if name.startswith("cmake/package/verification/external_provider/") or name.startswith(
             "cmake/package/verification/common_services/external/"):
         return False
     if name.startswith("cmake/package/verification/io_evolution/"):
-        if "native-time-" in name and not profile["host_support"]:
+        if "native-time-" in name and not selection.host_support:
             return False
         return name in IO_EVOLUTION_VERIFICATION_FILES
     if name.startswith(("dependencies/source/", "cmake/presets/")):
         return False
-    return name in ROOT_FILES or name.split("/", 1)[0] in ROOT_DIRS
+    return name in ROOT_FILES or parts[0] in ROOT_DIRS
 
 
 def selected(name, *, root=SOURCE_ROOT, profile=None):
     """Apply the selected export ownership, independently of compiled units."""
     root = Path(root).absolute()
     selection = resolve_selection(root, profile)
-    return _selected(name, root, selection.profile, selection.packages,
-                     selection.configuration_files)
+    return _selected(name, selection)
 
 
 def owned_source_files(root, entries, *, profile=None, selection=None):
     """Expand an exact source-tree view using declared production ownership."""
     root = Path(root).absolute()
     selection = resolve_selection(root, profile) if selection is None else selection
-    profile, packages = selection.profile, selection.packages
+    if selection.root != root or (profile is not None and selection.profile != profile):
+        raise SDKError("Source SDK selection does not match this root and profile")
     return tuple(sorted(name for name, (_, kind, _) in entries.items()
-                        if kind == "blob" and
-                        _selected(name, root, profile, packages,
-                                  selection.configuration_files)))
+                        if kind == "blob" and _selected(name, selection)))
 
 
-def check_source_exports(value, files):
+def check_source_exports(value, files, *, _prepare=safe_relative):
     """Require the frozen source member set before opening payload bytes.
 
     This is unsigned snapshot consistency. It does not authenticate a source
@@ -731,7 +849,7 @@ def check_source_exports(value, files):
             members != sorted(set(members)) or not isinstance(packages, list)):
         raise SDKError("Invalid source SDK export members")
     for name in members:
-        safe_relative(name)
+        _prepare(name)
     if any(name not in files for name in members):
         raise SDKError("Installed source SDK is missing required sources/licenses")
     ids, manifests = set(), set()
@@ -749,13 +867,12 @@ def check_source_exports(value, files):
     return tuple(members)
 
 
-def check_selected_source_scope(selection, members, files):
+def check_selected_source_scope(selection, members, files, *, _prepare=safe_relative):
     """Keep unselected SoC sources and undeclared platform files out of SDKs."""
     members = set(members)
-    profile = selection.profile
-    contracts = {name for package in selection.packages for name in package.verification_files}
+    contracts = selection.verification_files
     for name in files:
-        safe_relative(name)
+        _prepare(name)
         if name.startswith("tests/integration/") and name not in contracts:
             raise SDKError("Unselected package contract in SDK: " + name)
         if name.startswith(("vendors/", "ext/")):
@@ -764,8 +881,7 @@ def check_selected_source_scope(selection, members, files):
             continue
         if name not in members:
             raise SDKError("Unlisted platform source payload in SDK: " + name)
-        if not _selected(name, selection.root, profile, selection.packages,
-                         selection.configuration_files):
+        if not _selected(name, selection):
             raise SDKError("Unselected source payload in SDK: " + name)
 
 
@@ -940,9 +1056,7 @@ def copy_file(source, output, name, data=None, executable=None):
 def reviewed_import_directories(*, root=SOURCE_ROOT, profile=None, selection=None):
     """Use only frozen source-lock facts from the selected package set."""
     selection = resolve_selection(root, profile) if selection is None else selection
-    return tuple(sorted({str(safe_relative(package.import_lock).parent)
-                         for package in selection.packages
-                         if package.import_lock is not None}))
+    return selection.import_directories
 
 
 def validate_import_records(identity, *, root=SOURCE_ROOT, selection=None):
@@ -1098,8 +1212,9 @@ def verify(root):
     package_identity = {path: filesystem_identity(path)
                         for path in package_dirs if path.is_dir()}
     actual, directory_identity = _inventory(root)
-    raw_identity, first_identity = stable_file(root, MANIFEST)
-    checked = {(root, MANIFEST): first_identity}
+    manifest = _Member.prepare(root, MANIFEST)
+    raw_identity, first_identity = manifest.read()
+    checked = [(manifest, first_identity)]
     identity = json.loads(raw_identity, object_pairs_hook=object_pairs)
     fields = {"schema", "profile", "kind", "source_revision", "source_tree", "publishable", "source_dirty",
               "files_sha256", "dependencies", "reviewed_imports", "toolchains_lock_sha256", "snapshot_sha256",
@@ -1116,7 +1231,15 @@ def verify(root):
     files = identity["files_sha256"]
     if not isinstance(files, dict) or not files:
         raise SDKError("Source SDK requires a complete file identity")
-    check_source_exports(identity["source_exports"], files)
+    # Share only lexical paths between the declaration, ownership and payload
+    # passes. Each read still checks current filesystem identities and bytes.
+    directories = {}
+
+    @cache
+    def prepare_member(name):
+        return _Member.prepare(root, name, directories)
+
+    check_source_exports(identity["source_exports"], files, _prepare=prepare_member)
     # Missing mandatory names already disqualify the manifest. Reject before
     # reading payload bytes; accepted manifests still undergo every check below.
     raw_profile = identity["profile"]
@@ -1131,7 +1254,8 @@ def verify(root):
     selection = resolve_selection(root, raw_profile,
         package_records=identity["source_exports"]["packages"])
     profile = selection.profile
-    check_selected_source_scope(selection, identity["source_exports"]["members"], files)
+    check_selected_source_scope(selection, identity["source_exports"]["members"], files,
+                                _prepare=prepare_member)
     closure = runtime_dependency_closure(profile, root=root, selection=selection)
     lock_receipts = {}
     exports = _exports(root, closure, selection, receipts=lock_receipts)
@@ -1144,10 +1268,11 @@ def verify(root):
     for name, expected in files.items():
         if not isinstance(expected, str) or not HEX64.fullmatch(expected):
             raise SDKError("Invalid source SDK file digest")
-        _, actual_file = stable_file(root, name)
+        member = prepare_member(name)
+        _, actual_file = member.read()
         if name in lock_receipts and actual_file != lock_receipts[name]:
             raise SDKError("Source SDK supplier lock changed during verification: " + name)
-        checked[root, name] = actual_file
+        checked.append((member, actual_file))
         if actual_file[0] != expected:
             raise SDKError(f"Source SDK file identity changed: {name}")
     if actual != set(files) | {MANIFEST}:
@@ -1167,8 +1292,9 @@ def verify(root):
     for name, expected in package_files.items():
         if not isinstance(expected, str) or not HEX64.fullmatch(expected):
             raise SDKError("Exported CMake package identity changed")
-        _, exported = stable_file(prefix, name)
-        checked[prefix, name] = exported
+        member = _Member.prepare(prefix, name)
+        _, exported = member.read()
+        checked.append((member, exported))
         if exported[0] != expected:
             raise SDKError("Exported CMake package identity changed")
     records = identity["dependencies"]
@@ -1227,22 +1353,22 @@ def verify(root):
     # An external verifier can take time. Reject late rewrites, same-content
     # replacements, chmod and file-set changes rather than returning an old
     # proof for the current SDK. Every hash and filesystem identity is retained.
-    for (directory, name), first in checked.items():
+    for member, first in checked:
         try:
-            _, final = stable_file(directory, name)
+            _, final = member.read()
         except (SDKError, OSError) as error:
-            raise SDKError("Source SDK changed during verification: " + name) from error
+            raise SDKError("Source SDK changed during verification: " + member.name) from error
         if final != first:
-            raise SDKError("Source SDK changed during verification: " + name)
+            raise SDKError("Source SDK changed during verification: " + member.name)
     final_files, final_directories = _inventory(root)
     if final_files != actual:
         raise SDKError("Source SDK file set changed during verification")
     # Close the final content sweep as well: a file checked early in that sweep
     # may have changed while a later file was being read. This is an observed
     # stability window; callers still need an immutable SDK during actual use.
-    for (directory, name), (_, first_filesystem) in checked.items():
-        if filesystem_identity(regular(directory, name)) != first_filesystem:
-            raise SDKError("Source SDK input changed during closing proof: " + name)
+    for member, (_, first_filesystem) in checked:
+        if member.identity() != first_filesystem:
+            raise SDKError("Source SDK input changed during closing proof: " + member.name)
     # An early directory can be replaced while later siblings are scanned.
     if (final_directories != directory_identity or len(package_identity) != len(package_dirs)
             or any(filesystem_identity(path) != first
@@ -1280,6 +1406,7 @@ def main(argv=None):
         print(f"Source SDK rejected: {exc}", file=sys.stderr)
         return 1
     print(json.dumps({"kind": "nexus_source_sdk_summary", "sdk_kind": result["kind"],
+                      "backend": result["profile"]["backend"],
                       "source_revision": result["source_revision"],
                       "publishable": result["publishable"], "files": len(result["files_sha256"]),
                       "snapshot_sha256": result["snapshot_sha256"]}, sort_keys=True))
@@ -1311,8 +1438,7 @@ def _required_source_members(root, *, selection=None):
     if (root / "soc/README.md").is_file():
         entries["soc/README.md"] = ("100644", "blob", "")
     # Verification sources intentionally live outside production roots.
-    for name in (*SDK_VERIFICATION_FILES, *(file for package in selection.packages
-                                           for file in package.verification_files)):
+    for name in (*SDK_VERIFICATION_FILES, *selection.verification_files):
         if (root / name).is_file():
             entries[name] = ("100644", "blob", "")
     return owned_source_files(root, entries, selection=selection)
@@ -1320,8 +1446,13 @@ def _required_source_members(root, *, selection=None):
 
 CONFIGURATION_FILES = frozenset(name for mode in ("platform", "runtime")
     for name in configuration_dependencies.source_names(mode, None, sdk=True))
-REQUIRED_FILES = tuple(sorted(set(_required_source_members(SOURCE_ROOT)) |
-                              CONFIGURATION_FILES | set(SDK_TOOL_FILES)))
+
+
+@cache
+def default_source_files():
+    """Inventory for checkout contract tests. Actual SDKs resolve their own profile."""
+    return frozenset(_required_source_members(SOURCE_ROOT)).union(
+        CONFIGURATION_FILES, SDK_TOOL_FILES)
 
 
 if __name__ == "__main__":

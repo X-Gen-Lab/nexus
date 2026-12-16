@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: c438ba5e1ed0eca5c46583c3965b61b3b211d7251802465504a0d5e4b5c5e78c\n"
+"X-Nexus-Source-SHA256: e5d3c3d620e8079164d7838d29e546676ec57e510b5dabf1e838a92bd79b7954\n"
 
 #: ../../../../../../docs/explanation/time-and-epochs.md:9
 msgid "RTC and LPTIM: separate time domains and retained requests"
@@ -485,29 +485,6 @@ msgstr ""
 "公共接口面包含两个指针；每实例状态保存复制的时钟接口面、域以及设备类别专用的日历／计数状态。每次只保留一个请求。RTC "
 "模型不按秒循环，工作量有界；LPTIM 使用有界饱和算术。此结构避免动态分配和队列容量成本，但不建立字节预算、栈上界、WCET、振荡器精度或 MCU "
 "功耗结果。这些指标必须针对实际选择的构建与硬件测量。"
-
-#: ../../../../../../docs/explanation/time-and-epochs.md:99
-msgid ""
-"The Native behavior and explicit private reopen described here build on "
-"separately recorded manual evidence. The phase3 manifest does not record a "
-"rerun of those manual programs."
-msgstr ""
-"本文描述的 Native 行为与显式私有重新开放以另行记录的手工验证证据为基础。phase3 manifest 不记录这些手工程序的重新执行。"
-
-#: ../../../../../../docs/explanation/time-and-epochs.md:101
-msgid ""
-"Phase3 development evidence binds the frozen dirty-source tuple identified "
-"by source-and-execution manifest SHA-256 "
-"`85e01921e1bc53b81f30bff232bf3477aec3ac6d228a04ebebc3891dd21d729f`. It "
-"records configuration tests, generated pair/empty programs and focused "
-"installed development SDK consumers. It does not inherit main-branch "
-"qualification or establish a clean publishable SDK, complete SDK matrix, "
-"repeatability, whole-repository CI or physical results."
-msgstr ""
-"phase3 开发证据绑定已冻结的含未提交修改源码元组，其 source-and-execution manifest SHA-256 为 "
-"`85e01921e1bc53b81f30bff232bf3477aec3ac6d228a04ebebc3891dd21d729f`。它记录配置测试、生成的"
-" pair／empty 程序和聚焦的已安装开发 SDK consumer。它不继承 main 分支验证资格，也不建立干净的可发布 SDK、完整 SDK "
-"矩阵、重复复现、全仓库 CI 或物理结果。"
 
 #: ../../../../../../docs/explanation/time-and-epochs.md:103
 msgid ""

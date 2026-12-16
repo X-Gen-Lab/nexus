@@ -8,8 +8,8 @@
  */
 #ifndef NX_GD32_CTC_H
 #define NX_GD32_CTC_H
-#include "nexus/core/platform_lifecycle.h"
 #include "nexus/core/time.h"
+#include "nexus/platform/lifecycle.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

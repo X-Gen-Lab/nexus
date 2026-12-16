@@ -32,9 +32,13 @@ set(NEXUS_OPTIMIZATION O0)
 set(NEXUS_SOC_FAMILY native)
 include("{ROOT.as_posix()}/cmake/platform/Options.cmake")
 add_subdirectory("{ROOT.as_posix()}/core" core EXCLUDE_FROM_ALL)
+if(TARGET Nexus::PlatformLifecycle)
+    message(FATAL_ERROR "Core must not construct the platform coordinator")
+endif()
 add_subdirectory("{ROOT.as_posix()}/arch" arch EXCLUDE_FROM_ALL)
 add_subdirectory("{ROOT.as_posix()}/io" io EXCLUDE_FROM_ALL)
 add_subdirectory("{ROOT.as_posix()}/components/algorithms" algorithms EXCLUDE_FROM_ALL)
+add_subdirectory("{ROOT.as_posix()}/components/protocols/xmodem" xmodem EXCLUDE_FROM_ALL)
 enable_testing()
 ''']
             checks = {}
@@ -68,10 +72,17 @@ enable_testing()
                     self.assertIn((source / name).with_suffix("." + name.rsplit("_", 1)[1]),
                                   paths)
                     owned = {p.relative_to(ROOT) for p in paths if p.is_relative_to(ROOT)}
-                    if port == "Algorithms":
-                        self.assertIn(Path("components/algorithms/src/numeric.c"), owned)
-                        self.assertTrue(all(p.is_relative_to("components/algorithms")
-                                            for p in owned), owned)
+                    if port.startswith("Algorithms") or port == "XModem":
+                        scalar = Path("components/algorithms/src")
+                        expected = {scalar / f"{unit}.c" for unit in units}
+                        if port == "Algorithms":
+                            expected = {p.relative_to(ROOT) for p in (ROOT / scalar).glob("*.c")}
+                        if port == "XModem":
+                            expected.add(Path("components/protocols/xmodem/src/xmodem.c"))
+                        self.assertEqual(owned, expected)
+                        if port in ("AlgorithmsCRC", "AlgorithmsEndian", "XModem"):
+                            commands = run("ninja", "-C", "build", "-t", "commands", name)
+                            self.assertNotIn("-lm", commands.split())
                     elif port == "IOGPIO":
                         self.assertEqual(owned, {Path("io/src/api/gpio.c"),
                                                  Path("io/src/api/pin_state.c")})
@@ -85,6 +96,25 @@ enable_testing()
                            "return nx_saturate_i16(32768) != 32767;", set()),
             "IOGPIO": ("io/gpio",
                        "return nx_gpio_signal_write(NULL, false) != NX_ERROR_INVALID;", set()),
+        })
+
+    def test_xmodem_needs_only_crc(self):
+        self.build_clients({
+            "XModem": ("components/xmodem",
+                       "return nx_xmodem_poll(NULL, 0) != NX_ERROR_INVALID;", {"crc"}),
+        })
+
+    def test_independent_algorithms_link_only_their_implementations(self):
+        self.build_clients({
+            "AlgorithmsCRC": ("algorithms/crc",
+                              "uint32_t state = 0; return nx_crc_update(&nx_crc8_smbus, "
+                              "\"123456789\", 9, &state) != NX_SUCCESS || state != 244;", {"crc"}),
+            "AlgorithmsEndian": ("algorithms/endian",
+                                 "uint64_t x; return nx_endian_read(\"AB\", 2, false, &x) "
+                                 "!= NX_SUCCESS || x != 0x4142;", {"endian"}),
+            "AlgorithmsPID": ("algorithms/pid",
+                              "return nx_pid_initialize(NULL, NULL) != NX_ERROR_INVALID;",
+                              {"pid", "control"}),
         })
 
     def test_core_ports_select_only_owned_implementations(self):
@@ -107,7 +137,4 @@ enable_testing()
             "Lifecycle": ("core/lifecycle",
                           "return nx_lifecycle_stop(NULL, NULL) != NX_ERROR_INVALID;",
                           {"lifecycle"}),
-            "PlatformLifecycle": ("core/platform_lifecycle",
-                                  "return nx_platform_lifecycle_stop(NULL, NULL, NULL) "
-                                  "!= NX_ERROR_INVALID;", {"platform_lifecycle"}),
         })

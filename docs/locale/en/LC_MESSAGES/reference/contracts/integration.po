@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 3e2b47ee5cddba13259cd87fbeb53bb76290ef390282354a19daa49bd0164153\n"
+"X-Nexus-Source-SHA256: 434cc61683ff7598980fb51ed3a3b4618b3219f30ed07f5a7a0ccee30d9ef32f\n"
 
 #: ../../../../../../docs/reference/contracts/integration.md:9
 msgid "接入与静态装配合同"
@@ -244,9 +244,40 @@ msgstr ""
 "replace part, package, Flash, SRAM-domain or IRQ facts. Vendor compile "
 "inventory does not expand runtime mode support."
 
-#: ../../../../docs/reference/contracts/integration.md:63
-msgid "生产 SoC 包和可用模式由[支持参考](../platforms/support.md)维护。 领域 binding、实例布局与实现相邻。系列内部共享实现留在所属包内。跨厂商层复用经 核验的 IP 机制，例如 `drivers/ip/dwc_otg_device/` 和 `drivers/ip/dwmac/`。 各系列负责精确路由、时钟、IRQ 绑定和生命周期装配。 Board／SoC 不放 Python 插件；声明式 package 由 `tools/configure/` 的通用 DataProvider、领域政策、typed IR 与有限静态节点解析，不再加载家族 Python 构造模块。顶层 `pads` 统一显式坐标；字段与同一快照合同见 [接入指南](../../guides/provider-porting.md)。Native 仅在 `tests/support/native/`，必须显式启用测试 scope；不会进入生产支持枚举。 CPU 实现按 ISA 位于 `arch/arm/cortex_m/` 或 `arch/native/`，公共头路径保持稳定。 默认生成入口连接 Core 的手写 C 整平台生命周期和所选包的 System／共享资源 C 协调器。 主机保留事实校验与有限静态连接，不维护寄存器级硬件算法或驱动状态机；固定生命周期 调用与通用错误传播仍由 typed 节点连接，只维护一套配置实现。实际生成 factory、 C 模型与 ARM 镜像分别验收，不能用目录调整或源码存在 宣布整条链路通过。"
-msgstr "The [support reference](../platforms/support.md) lists production SoC packages and available modes. Domain bindings, instance layouts, and implementation live together. Shared implementations within one family stay in that SoC package. Reviewed IP mechanisms shared across vendors include `drivers/ip/dwc_otg_device/` and `drivers/ip/dwmac/`. Each family owns exact routes, clocks, IRQ bindings and lifecycle composition. Boards and SoCs carry no Python plugins. The generic DataProvider, domain policies, typed IR, and bounded static nodes in `tools/configure/` resolve declarative packages without loading family-specific Python construction modules. Top-level `pads` uses explicit coordinates. See the [integration guide](../../guides/provider-porting.md) for fields and the shared snapshot contract. Native is confined to `tests/support/native/`, requires explicit test scope, and stays out of production support enumeration. CPU implementations live in `arch/arm/cortex_m/` or `arch/native/` by ISA, with stable public header paths. The default generated entry points connect the handwritten C platform lifecycle in Core to the selected package's C coordinators for System and shared resources. The host owns fact validation and bounded static connections. Register algorithms and driver state machines remain in C. Typed nodes connect fixed lifecycle calls and common error propagation, with one configuration implementation. Verify the generated factory, C models and ARM images separately. The directory layout and presence of source establish no execution evidence."
+msgid ""
+"生产 SoC 包和可用模式由[支持参考](../platforms/support.md)维护。 领域 "
+"binding、实例布局与实现相邻。系列内部共享实现留在所属包内。跨厂商层复用经 核验的 IP 机制，例如 "
+"`drivers/ip/dwc_otg_device/` 和 `drivers/ip/dwmac/`。 各系列负责精确路由、时钟、IRQ "
+"绑定和生命周期装配。 Board／SoC 不放 Python 插件；声明式 package 由 `tools/configure/` 的通用 "
+"DataProvider、领域政策、typed IR 与有限静态节点解析，不再加载家族 Python 构造模块。顶层 `pads` "
+"统一显式坐标；字段与同一快照合同见 [接入指南](../../guides/provider-porting.md)。Native 仅在 "
+"`tests/support/native/`，必须显式启用测试 scope；不会进入生产支持枚举。 CPU 实现按 ISA 位于 "
+"`arch/arm/cortex_m/` 或 `arch/native/`，公共头路径保持稳定。 生成入口连接 Platform "
+"私有的生命周期实现和所选包的 System／共享资源 C 协调器。 主机保留事实校验与有限静态连接，不维护寄存器级硬件算法或驱动状态机；固定生命周期 "
+"调用与通用错误传播仍由 typed 节点连接，只维护一套配置实现。实际生成 factory、 C 模型与 ARM 镜像分别验收，不能用目录调整或源码存在"
+" 宣布整条链路通过。"
+msgstr ""
+"The [support reference](../platforms/support.md) lists production SoC "
+"packages and available modes. Domain bindings, instance layouts and "
+"implementations reside together. Family-specific shared code stays in the "
+"owning package. Cross-vendor code reuses verified IP mechanisms such as "
+"`drivers/ip/dwc_otg_device/` and `drivers/ip/dwmac/`. Each family owns exact"
+" routes, clocks, IRQ bindings and lifecycle assembly. Board and SoC trees "
+"contain no Python plugins. The common DataProvider, domain policies, typed "
+"IR and finite static nodes in `tools/configure/` resolve declarative "
+"packages without loading family-specific Python constructors. Top-level "
+"`pads` use explicit coordinates. See the [integration "
+"guide](../../guides/provider-porting.md) for fields and the single-snapshot "
+"contract. Native resides only in `tests/support/native/`, requires explicit "
+"test scope and never enters production support listings. CPU implementations"
+" follow ISA under `arch/arm/cortex_m/` or `arch/native/` with stable public "
+"header paths. Generated entry points connect the private Platform lifecycle "
+"implementation to the selected package's C coordinator for System and shared"
+" resources. The host validates facts and connects fixed calls and common "
+"error propagation through typed nodes. C owns register-level algorithms and "
+"driver state machines. Verify generated factories, C models and ARM images "
+"separately. Directory layout and source presence cannot qualify the entire "
+"path."
 
 #: ../../../../../../docs/reference/contracts/integration.md:77
 msgid "4. 解析、生成与 CMake 装配"
@@ -275,17 +306,20 @@ msgstr ""
 "Build resource claims; check mode capabilities, conflicts, clocks, IRQs, "
 "memory, ABI and layout."
 
-#: ../../../../../../docs/reference/contracts/integration.md:84
-msgid "原子写入单份 `resolved.json`，记录所有决定、拒绝项和输入摘要。"
+#: docs/reference/contracts/integration.md:86
+msgid "从配置 IR 生成 `resolved.json`，记录已选配置和输入摘要。若拒绝配置，从诊断中读取原因。"
 msgstr ""
-"Atomically write one `resolved.json` recording decisions, rejections and "
-"input digests."
+"Generate `resolved.json` from the configuration IR to record the selected "
+"configuration and input digests. If the configuration is rejected, read the "
+"diagnostics for the cause."
 
-#: ../../../../../../docs/reference/contracts/integration.md:85
-msgid "从该 IR 导出硬件配置头、只读资源表及 linker 输入；CMake 读取必要选项并按自己声明的目标依赖编译。"
+#: docs/reference/contracts/integration.md:87
+msgid "从同一份 IR 导出硬件配置头、只读资源表及链接输入。重新核验输入后原子发布整组产物。CMake 读取必要选项并按声明的目标依赖编译。"
 msgstr ""
-"Derive hardware headers, read-only resource tables and linker inputs from "
-"IR; CMake reads necessary selections and builds its declared dependencies."
+"Generate hardware configuration headers, read-only resource tables and "
+"linker inputs from the same IR. Recheck inputs before publishing the "
+"complete bundle atomically. CMake reads the required options and builds "
+"according to the declared target dependencies."
 
 #: ../../../../../../docs/reference/contracts/integration.md:86
 msgid "对实际 ELF/map/BIN 验证 vector、startup、handler、区域容量和产物身份；结果成为证据，不能反向冒充硬件资格。"
@@ -342,9 +376,126 @@ msgstr ""
 msgid "解析器从同一次读取的装配和目录快照建立 `IntentPlan`。执行和内存决策共同约束设备图。目标准入再核对时钟、控制器、内核和外部存储，布局与组件检查沿用该图。冲突诊断保留双方的来源。配置依赖包含公共规则与实际使用的领域策略，选择不明时保留完整候选集。已加载的条件策略与当前字节不符时，重启 Python 进程并重新配置。"
 msgstr "The resolver builds `IntentPlan` from a single snapshot of the assembly and catalogs. Execution and memory decisions jointly constrain the device graph. Target admission then checks clocks, controllers, kernel and external storage. Layout and component checks use the same graph. Conflict diagnostics retain both origins. Configuration dependencies include common rules and the domain policies used. An unknown selection keeps all candidates. If a loaded conditional policy differs from the current bytes, restart Python and reconfigure."
 
-#: ../../../../../../../docs/reference/contracts/integration.md:100
-msgid "平台 schema 2 从同一份 IR 产生两个摘要。`configuration_sha256` 绑定完整配置及作者输入，供配置重放和资源审计使用。`image_sha256` 保留作者路径和解析后的布局等决策，排除作者文件原始摘要以及 `static_ram_bytes`、`flash_load_bytes`、`regions` 三项预算限制。平台生成头用 `NEXUS_IMAGE_SHA256` 标识链接约束，CMake 的 `NEXUS_CONFIG_SHA256` 仍指完整配置。旧的 schema 1 镜像沿用完整摘要。产物核验见[构建合同](build-system.md)。"
-msgstr "Platform schema 2 derives two digests from the same IR. `configuration_sha256` binds the entire configuration and authored inputs for replay and resource audits. `image_sha256` retains the author's path and decisions such as resolved layout. It excludes the digest of the original assembly file and the budget limits `static_ram_bytes`, `flash_load_bytes` and `regions`. Generated platform headers use `NEXUS_IMAGE_SHA256` for link constraints. CMake's `NEXUS_CONFIG_SHA256` still identifies the complete configuration. Earlier schema 1 images retain the full digest. See the [build contract](build-system.md) for artifact verification."
+#: docs/reference/contracts/integration.md:100
+msgid ""
+"从作者输入到固件分四步核对。TOML "
+"和硬件事实保留输入身份。准入时检查完整目录，包括未选项。有效装配只取已选实例、端点连接、共享域、资源、顺序、容量和实现。最后核对实际生成的文件与构建产物。查询与生成沿用同一份解析结果，不能从审计"
+" JSON 重新选择资源。"
+msgstr ""
+"Check four stages from authored input to firmware. Preserve the identity of "
+"the TOML and hardware facts. Validate the complete catalogue at admission, "
+"including unused entries. The effective assembly covers selected instances, "
+"endpoint connections, shared domains, resources, order, capacities and "
+"implementations. Finally, inspect the generated files and build artifacts. "
+"Queries and generation use the same resolved decisions. Neither may reselect"
+" resources from audit JSON."
+
+#: docs/reference/contracts/integration.md:102
+msgid ""
+"平台 schema 2 的 `configuration_sha256` 对应 CMake 的 "
+"`NEXUS_CONFIG_SHA256`，覆盖完整配置和输入身份。`diff` 和 `image_sha256` "
+"共用有效装配。链接摘要另保留作者逻辑路径，排除 `static_ram_bytes`、`flash_load_bytes`、`regions` "
+"三项预算上限。旧的 schema 1 镜像沿用完整摘要。"
+msgstr ""
+"For platform schema 2, `configuration_sha256` corresponds to CMake's "
+"`NEXUS_CONFIG_SHA256` and covers the entire configuration and input "
+"identities. Both `diff` and `image_sha256` use the effective assembly. The "
+"link digest also retains the logical path of the authored file and excludes "
+"the three budget limits `static_ram_bytes`, `flash_load_bytes` and "
+"`regions`. Legacy schema 1 images use the full digest."
+
+#: docs/reference/contracts/integration.md:0
+msgid "同一路径上的单项改动"
+msgstr "Single change at the same path"
+
+#: docs/reference/contracts/integration.md:0
+msgid "重新准入"
+msgstr "Revalidate"
+
+#: docs/reference/contracts/integration.md:0
+msgid "有效差异"
+msgstr "Effective difference"
+
+#: docs/reference/contracts/integration.md:0
+msgid "固件输入及检查"
+msgstr "Firmware inputs and checks"
+
+#: docs/reference/contracts/integration.md:0
+msgid "链接摘要"
+msgstr "Link digest"
+
+#: docs/reference/contracts/integration.md:0
+msgid "修改已选 CAN 过滤器的匹配 ID"
+msgstr "Change a selected CAN filter match ID"
+
+#: docs/reference/contracts/integration.md:0
+msgid "是"
+msgstr "Yes"
+
+#: docs/reference/contracts/integration.md:0
+msgid "有"
+msgstr "Present"
+
+#: docs/reference/contracts/integration.md:0
+msgid "更新静态过滤表，复核过滤器组归属"
+msgstr "Update the static filter table and verify filter bank ownership"
+
+#: docs/reference/contracts/integration.md:0
+msgid "改变"
+msgstr "Changes"
+
+#: docs/reference/contracts/integration.md:0
+msgid "更换已选 GPIO 引脚"
+msgstr "Move a selected GPIO to another pin"
+
+#: docs/reference/contracts/integration.md:0
+msgid "更新引脚连接，重新核对资源冲突"
+msgstr "Update the pin connection and check for resource conflicts"
+
+#: docs/reference/contracts/integration.md:0
+msgid "修改同一路线未选的 UART 模式或 DMA 候选"
+msgstr "Edit an unused UART mode or DMA candidate on the same route"
+
+#: docs/reference/contracts/integration.md:0
+msgid "无"
+msgstr "None"
+
+#: docs/reference/contracts/integration.md:0
+msgid "合法且已选决定不变时，保留编译和链接输入"
+msgstr ""
+"Keep compile and link inputs unchanged if validation succeeds and selected "
+"decisions are unchanged"
+
+#: docs/reference/contracts/integration.md:0
+msgid "不变"
+msgstr "Unchanged"
+
+#: docs/reference/contracts/integration.md:0
+msgid "只调整静态 RAM 上限"
+msgstr "Adjust only the static RAM limit"
+
+#: docs/reference/contracts/integration.md:0
+msgid "重查预算，实际布局不变"
+msgstr "Recheck the budget without changing the actual layout"
+
+#: docs/reference/contracts/integration.md:0
+msgid "修改实际接收容量或主栈大小"
+msgstr "Change the allocated receive capacity or main stack size"
+
+#: docs/reference/contracts/integration.md:0
+msgid "更新存储或布局，重查预算"
+msgstr "Update storage or layout and recheck the budget"
+
+#: docs/reference/contracts/integration.md:112
+msgid ""
+"按[构建合同](build-system.md)核验镜像清单及链接收据中的源码、头文件、工具与选项。对 ELF、BIN 和交付文件分别计算实际字节的 "
+"SHA-256。应用按需包含[生成头](../configuration/generated-output.md)，避免把镜像身份传播到所有编译单元。"
+msgstr ""
+"Follow the [build contract](build-system.md) to verify sources, headers, "
+"tools and options in the image manifest and link receipt. Compute SHA-256 "
+"over the actual bytes of each ELF, BIN and delivery file separately. Include"
+" the [generated header](../configuration/generated-output.md) only where "
+"needed to avoid propagating image identity to every translation unit."
 
 #: ../../../../../../docs/reference/contracts/integration.md:96
 msgid "5. 资源占用与编译前检查"

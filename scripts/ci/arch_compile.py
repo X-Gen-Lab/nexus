@@ -177,7 +177,7 @@ def check_arch_symbols(text: str) -> None:
         raise ValueError(f'Arch external dependency: {sorted(symbols)}')
 
 
-def check_exports(text: str) -> None:
+def check_exports(text: str, expected: frozenset[str] = PUBLIC_SYMBOLS) -> None:
     exported = set()
     for line in text.splitlines():
         match = re.fullmatch(r'[0-9a-fA-F]+\s+T\s+(\S+)', line.strip())
@@ -185,7 +185,7 @@ def check_exports(text: str) -> None:
             exported.add(match.group(1))
         else:
             raise ValueError(f'Arch unexpected public symbol scope: {line!r}')
-    if exported != PUBLIC_SYMBOLS:
+    if exported != expected:
         raise ValueError(f'Arch incomplete public symbol scope: {sorted(exported)}')
 
 
@@ -502,10 +502,12 @@ def run(root: Path, compiler: str, output: Path) -> int:
             recorder.execute([path, '--version'], name + '-version',
                              nonempty=True)
         source = root / 'arch/arm/cortex_m/nx_arch_cortex_m.c'
+        cycle = source.with_name('nx_arch_cycle.c')
         header = root / 'arch/include/nexus/arch/arch.h'
         if not source.is_file() or not header.is_file():
             raise ValueError('maintained Cortex-M Arch source/header missing')
         report['source'] = digest(source)
+        report['cycle_source'] = digest(cycle)
         report['header'] = digest(header)
         report['private_boundary'] = digest(source.parent / 'private/compiler.h')
         report['register_facts'] = digest(source.parent / 'private/registers.h')
@@ -559,35 +561,45 @@ def run(root: Path, compiler: str, output: Path) -> int:
                     result['dwt_profiles'].append(
                         {'dwt': dwt, 'status': 'rejected_as_required'})
                     continue
-                asm = filename.with_suffix('.s')
-                recorder.execute([*current, '-c', str(source), '-o', str(obj)],
-                                 name + f'-dwt{dwt}-compile')
-                recorder.execute([*current, '-S', str(source), '-o', str(asm)],
-                                 name + f'-dwt{dwt}-assembly')
-                check_arch_symbols(recorder.execute(
-                    [selected_tools['nm'], '-u', str(obj)],
-                    name + f'-dwt{dwt}-undefined'))
-                check_exports(recorder.execute(
-                    [selected_tools['nm'], '--defined-only', '--extern-only',
-                     str(obj)], name + f'-dwt{dwt}-exports', nonempty=True))
-                disassembly = recorder.execute(
-                    [selected_tools['objdump'], '-d', str(obj)],
-                    name + f'-dwt{dwt}-disassembly', nonempty=True)
+                exports = frozenset({'nx_arch_cycle_snapshot'})
+                evidence = {'dwt': dwt, 'status': 'compiled'}
+                machine, assembly = [], []
+                for unit, expected, suffix in (
+                        (source, PUBLIC_SYMBOLS - exports, ''),
+                        (cycle, exports, '-cycle')):
+                    stem = filename.name + suffix
+                    obj = recorder.output / (stem + '.o')
+                    asm = recorder.output / (stem + '.s')
+                    recorder.execute([*current, '-c', str(unit), '-o', str(obj)],
+                                     stem + '-compile')
+                    recorder.execute([*current, '-S', str(unit), '-o', str(asm)],
+                                     stem + '-assembly')
+                    check_arch_symbols(recorder.execute(
+                        [selected_tools['nm'], '-u', str(obj)], stem + '-undefined'))
+                    check_exports(recorder.execute(
+                        [selected_tools['nm'], '--defined-only', '--extern-only',
+                         str(obj)], stem + '-exports', nonempty=True), expected)
+                    machine.append(recorder.execute(
+                        [selected_tools['objdump'], '-d', str(obj)],
+                        stem + '-disassembly', nonempty=True))
+                    assembly.append(asm.read_text())
+                    attributes = recorder.execute(
+                        [selected_tools['readelf'], '-A', str(obj)],
+                        stem + '-attributes', nonempty=True)
+                    hard = bool(re.search(
+                        r'Tag_ABI_VFP_args:\s*VFP registers', attributes))
+                    if hard != (cpu_facts['float_abi'] == 'hard'):
+                        raise ValueError(f'{stem}: object has unexpected float ABI')
+                    prefix = 'cycle_' if suffix else ''
+                    evidence[prefix + 'object'] = digest(obj)
+                    evidence[prefix + 'assembly'] = digest(asm)
+                disassembly = '\n'.join(machine)
                 check_instructions(cpu, disassembly)
-                check_instructions(cpu, asm.read_text())
+                check_instructions(cpu, '\n'.join(assembly))
                 if not dwt:
                     check_disabled_counter(disassembly)
-                attributes = recorder.execute(
-                    [selected_tools['readelf'], '-A', str(obj)],
-                    name + f'-dwt{dwt}-attributes', nonempty=True)
-                hard = bool(re.search(
-                    r'Tag_ABI_VFP_args:\s*VFP registers', attributes))
-                if hard != (cpu_facts['float_abi'] == 'hard'):
-                    raise ValueError(f'{cpu}: object has unexpected float ABI')
-                result['dwt_profiles'].append(
-                    {'dwt': dwt, 'status': 'compiled',
-                     'object': digest(obj), 'assembly': digest(asm),
-                     'functions': function_costs(disassembly)})
+                evidence['functions'] = function_costs(disassembly)
+                result['dwt_profiles'].append(evidence)
             for suffix, arguments in (
                     ('missing', []),
                     ('invalid', ['-DNEXUS_ARCH_HAS_DWT_CYCCNT=2']),

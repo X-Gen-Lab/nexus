@@ -1,9 +1,20 @@
 # 显式状态的可选算法
 
-`Nexus::Algorithms` 提供 C11 scalar profile：饱和 Q15/Q31 乘法与转换、
-CRC／字节序、流式统计、EMA／滑动均值／中值、FIR／SOS、分段线性插值、
-积分／滤波微分／斜率限制、PI／PID、标定、角度、编码器估计及梯形轨迹。公共声明位于
-`include/nexus/algorithms/`；它们是行为合同的唯一入口。
+应用直接链接所需的 CMake 目标。公共声明位于 `include/nexus/algorithms/`。
+
+| CMake 目标 | 编译范围 |
+| --- | --- |
+| `Nexus::AlgorithmsCRC` | 软件 CRC。XMODEM 只使用此目标 |
+| `Nexus::AlgorithmsEndian` | 字节序转换。FlashDB 的持久记录同时使用此目标和 CRC |
+| `Nexus::AlgorithmsNumeric` | Q15/Q31 转换、饱和乘法与限幅 |
+| `Nexus::AlgorithmsFilter` | EMA、滑动均值和中值 |
+| `Nexus::AlgorithmsPID` | PI／PID 和斜率限制、积分、滤波微分 |
+| `Nexus::AlgorithmsCalibration` | 单值仿射标定 |
+| `Nexus::AlgorithmsMotion` | 角度、编码器估计与梯形轨迹 |
+| `Nexus::AlgorithmsAttitude` | 姿态与所需的仿射标定 |
+| `Nexus::Algorithms` | 显式选择完整 C11 scalar profile，包括上述能力、流式统计、分段线性插值及 FIR／SOS |
+
+源码工程和安装后的 Source SDK 使用相同的目标。CRC 和字节序转换都无需数学库。
 
 ## 存储、单位与执行
 
@@ -62,8 +73,8 @@ PID 的条件积分阻止继续向饱和方向累加；外部限流／限速后�
 时间拒绝，结束后精确返回目标和零速度／加速度。`complete` 只描述命令，不证明轴已
 到位或已安全停止。加速度在阶段边界不连续，不承诺 jerk 限制、带速度重规划或急停。
 
-上述组件复用 `Nexus::Algorithms`，不新增 factory 类别、TOML 项、worker 或存储池。
-未引用的函数按既有 section／链接垃圾回收规则裁剪。Task／IRQ 使用者仍须提供自身
+上述组件无需 factory 类别、TOML 项、worker 或存储池。
+已选库中未引用的函数按既有 section／链接垃圾回收规则裁剪。Task／IRQ 使用者仍须提供自身
 的串行访问、FPU 上下文和周期预算；纯计算合同不建立真实 WCET 或机械控制资格。
 
 ## 选定六轴姿态
@@ -90,7 +101,8 @@ force。初始姿态、实际 dt、标定、坐标和样本配对来自应用；
 `Nexus::CMSISDSP` 中锁定的 upstream f32 dot、FIR、DF1 biquad 和固定 RFFT1024。
 详见 [selected profile](cmsis_dsp/README.md)。
 
-`tests/behavior/components/algorithms/common_algorithms_test.cpp` 是真实 C 算法合同；
+`tests/behavior/components/algorithms/common_crc_test.cpp` 单独测试 CRC 目录向量和分段更新。
+`common_algorithms_test.cpp` 检验完整算法目标；
 `common_motion_test.cpp` 覆盖标定、角度、模数跨界、位置／速度溢出及轨迹边界。
 `common_attitude_test.cpp` 覆盖旋转约定、缩放归一化、已知 gyro 轨迹、倾角校正和失败
 原子性。

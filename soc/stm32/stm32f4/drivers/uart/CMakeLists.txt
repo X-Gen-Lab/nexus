@@ -51,6 +51,7 @@ if(uart_modes)
         OR "dma-duplex" IN_LIST uart_modes
         OR "dma-duplex-continuous" IN_LIST uart_modes
     )
+        target_link_libraries(nexus_soc_stm32f4 PRIVATE Nexus::IODMA)
         target_sources(
             nexus_soc_stm32f4
             PRIVATE "${CMAKE_CURRENT_LIST_DIR}/uart_receive.c"

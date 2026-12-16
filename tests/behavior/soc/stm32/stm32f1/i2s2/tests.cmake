@@ -8,7 +8,7 @@ nexus_google_test(
         "${f1_i2s_dir}/drivers/gpio/gpio.c"
         "${f1_i2s_dir}/drivers/audio/i2s_tx.c"
     INCLUDES "${f1_i2s_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOAudio Nexus::IOGPIO Nexus::IODMA
+    LIBRARIES Nexus::Arch Nexus::CoreRequest Nexus::CoreTime Nexus::IOAudio Nexus::IOGPIO Nexus::IODMA
 )
 nexus_use_cmsis_core(stm32f103_i2s2_contracts)
 target_include_directories(

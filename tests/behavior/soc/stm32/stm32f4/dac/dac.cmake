@@ -92,7 +92,7 @@ foreach(dac_density ve zg)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_lifecycle.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_coordinator.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/system_lifecycle.c"
-        LIBRARIES Nexus::IO
+        LIBRARIES Nexus::CoreTime Nexus::IODAC
         INCLUDES "${dac_bundle}"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"

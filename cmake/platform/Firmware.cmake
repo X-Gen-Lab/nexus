@@ -176,6 +176,10 @@ function(nexus_add_firmware target)
         set(startup_target "${target}_nexus_startup")
         add_library(${startup_target} OBJECT ${startup_sources})
         nexus_apply_target_policy(${startup_target})
+        target_include_directories(
+            ${startup_target}
+            PRIVATE "${NEXUS_SOURCE_DIR}/platform/include"
+        )
         target_link_libraries(
             ${startup_target}
             PRIVATE
@@ -282,7 +286,8 @@ function(nexus_add_firmware target)
             OUTPUT "${stamp}"
             COMMAND
                 "${CMAKE_COMMAND}" "-Dstamp=${stamp}" "-Dimage=${image}"
-                "-Dmanifest=${manifest}"
+                "-Dmanifest=${manifest}" "-Dlink_receipt=${link_receipt}"
+                "-Dbinary=${binary}" "-Dmap=${map}"
                 "-Dmanifest_command=${manifest_command}"
                 "-Dcommand=${Python3_EXECUTABLE};${check_arguments}" -P
                 "${recheck}"

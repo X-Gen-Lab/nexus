@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: dd83c64977d3d8a8d96b1e7b80678c62a07ddac67a85b9ce693bc5aaf6712853\n"
+"X-Nexus-Source-SHA256: 41fdfcf8e445699483eae50f65de106519c418c321a1e3fb7b209a68afe53874\n"
 
 #: ../../../../../../docs/reference/contracts/stm32-provider.md:9
 msgid "Official STM32F4 drivers and Nexus contracts"
@@ -155,20 +155,19 @@ msgstr ""
 " 都会移除自己的待处理路径。每次新的配置都会重新开始准入。确切的现有输入文件和缺失的 Git 元数据候选文件驱动重新配置；Git "
 "锁目录绝不会成为时间戳依赖。"
 
-#: ../../../../../../docs/reference/contracts/stm32-provider.md:62
 msgid ""
 "Default host generation remains centralized Python; Board and SoC trees "
 "contain no Python plugins. The generator emits static configuration and "
-"fixed typed connections. Core's C platform lifecycle engine owns startup, "
+"fixed typed connections. The private Platform coordinator owns startup, "
 "stop, rollback and diagnostics; F4's `platform_coordinator.c` owns System "
 "and shared-resource sequencing with the concrete owners' original receipts. "
 "The centralized host configuration implementation is not linked into "
 "firmware. Generated factories, C models, linked ARM images and physical "
 "behavior retain their separate validation boundaries."
 msgstr ""
-"默认主机生成器集中使用 Python；Board 和 SoC 树不包含 Python 插件。生成器输出静态配置和固定的类型化连接。Core 的 C "
-"平台生命周期引擎负责启动、停止、回滚和诊断；F4 的 `platform_coordinator.c` 使用具体 owner 的原始记录协调 "
-"System 和共享资源。集中式主机配置实现不链接到固件。生成 factory、C 模型、ARM 镜像和物理行为保留独立的验证边界。"
+"默认主机生成集中在 Python 中，Board 和 SoC 目录不含 Python 插件。生成器输出静态配置和固定的类型化连接。Platform "
+"私有协调器负责启动、停止、回滚和诊断，F4 的 `platform_coordinator.c` 按实际所有者的原始收条协调 System "
+"和共享资源。主机配置实现不链接进固件。生成的 factory、C 模型、ARM 镜像和物理行为分别验证。"
 
 #: ../../../../../../docs/reference/contracts/stm32-provider.md:71
 msgid "Selected F407 HAL UART transport"

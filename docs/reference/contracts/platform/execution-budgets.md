@@ -95,12 +95,7 @@ caller storage and callbacks.
   observation with a separately justified service limit. For block streams, include
   the worst delay until the FIFO release frontier advances and check target switching
   time separately using the [stream budget](../io/observation-recovery.md).
-- Axis and CANopen check step intervals against `maximum_step_us`. CANopen also
-  limits receive attempts per step with `receive_budget`. The motor and drive sampler
-  check sample intervals against `maximum_gap_us`. Keep sampling, task scheduling and
-  IRQ latency separate. See `components/control/axis/src/axis.c`,
-  `components/protocols/canopen/src/canopen.c`,
-  `components/control/motor/src/motor.c` and `components/control/drive/src/drive.c`.
+- CANopen checks each step interval against `maximum_step_us` and limits receive attempts per step with `receive_budget`. See `components/protocols/canopen/src/canopen.c`.
 - The I3C controller accepts one request at a time. Each service call offers at most
   `batch_bytes` bytes to the port. During drain it checks quiescence once per call.
   If quiescence is unconfirmed, the request remains `QUARANTINED` and the
@@ -119,10 +114,6 @@ caller storage and callbacks.
   fails. See `components/services/shell/README.md`,
   `components/services/shell/src/shell.c` and
   `components/services/health/src/diagnostic_log.c`.
-- LVGL accepts 0 to 1000 milliseconds of elapsed time per service call. Its absolute
-  deadline cannot preempt rendering or callbacks. Account for the caller's workspace
-  and draw buffer separately. The synchronous flush must end the tile loan before
-  returning. See `components/ui/lvgl/src/lvgl.c` and `components/ui/lvgl/README.md`.
 
 ## Cost review and evidence
 

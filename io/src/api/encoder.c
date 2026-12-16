@@ -7,28 +7,22 @@
  * \copyright       Copyright (c) 2026 Nexus Team
  */
 #include "nexus/io/encoder.h"
+#include "dispatch_checks.h"
 
-/** \brief Check aligned exclusive-end arithmetic before descriptor access. */
-static bool span(const void* pointer, size_t bytes, size_t alignment) {
-    return pointer != NULL && (uintptr_t)pointer % alignment == 0U &&
-           bytes <= UINTPTR_MAX - (uintptr_t)pointer;
-}
-/** \brief Both extents have already passed their wrapping checks. */
-static bool overlap(const void* a, size_t an, const void* b, size_t bn) {
-    return (uintptr_t)a < (uintptr_t)b + bn && (uintptr_t)b < (uintptr_t)a + an;
-}
 /** \brief Lookup yields identity; ownership remains the caller's contract. */
 static bool valid(const nx_encoder_t* port) {
-    return span(port, sizeof(*port), _Alignof(nx_encoder_t)) &&
-           span(port->ops, sizeof(*port->ops), _Alignof(nx_encoder_ops_t)) &&
+    return nx_io_dispatch_span(port, sizeof(*port), _Alignof(nx_encoder_t)) &&
+           nx_io_dispatch_span(port->ops, sizeof(*port->ops),
+                               _Alignof(nx_encoder_ops_t)) &&
            port->context != NULL;
 }
 /** \brief A snapshot cannot overwrite its face or immutable shared methods. */
 static bool output(const nx_encoder_t* port, const void* pointer, size_t bytes,
                    size_t alignment) {
-    return span(pointer, bytes, alignment) &&
-           !overlap(pointer, bytes, port, sizeof(*port)) &&
-           !overlap(pointer, bytes, port->ops, sizeof(*port->ops));
+    return nx_io_dispatch_span(pointer, bytes, alignment) &&
+           !nx_io_dispatch_overlap(pointer, bytes, port, sizeof(*port)) &&
+           !nx_io_dispatch_overlap(pointer, bytes, port->ops,
+                                   sizeof(*port->ops));
 }
 /** \brief Dispatch the exact selected context without acquiring resources. */
 nx_result_t nx_encoder_start(const nx_encoder_t* port) {

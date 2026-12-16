@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import tempfile
 
 KINDS = ("configure", "build", "test")
@@ -199,6 +200,22 @@ class Presets:
             result = _merge(result, inherited)
         return _merge(result, row)
 
+    def native(self, name):
+        """A managed Native run owns one checkout-local build for all three phases."""
+        configure = self.selected("configure", name)
+        for kind in ("build", "test"):
+            selected = self.selected(kind, name)
+            if selected["configurePreset"] != name:
+                raise ValueError("Native contracts require matching presets")
+            if kind == "build" and (selected.get("environment") or set(selected) - {
+                    "name", "displayName", "description", "configurePreset",
+                    "inherits", "environment"}):
+                raise ValueError("Native contracts require the complete default build")
+        build = Path(configure["binaryDir"])
+        if self.root not in build.parents:
+            raise ValueError("Native build must be inside the checkout")
+        return configure
+
     def selected(self, kind, name):
         if kind not in KINDS:
             raise ValueError("Unsupported preset kind: " + kind)
@@ -244,8 +261,19 @@ class Presets:
             directory = row.get("binaryDir")
             if not isinstance(directory, str) or not directory:
                 raise ValueError("Selected configure preset requires binaryDir")
-            row["binaryDir"] = str((self.root / directory).resolve())
+            build = self.root / directory
+            if any(part.is_symlink() for part in (build, *build.parents)):
+                raise ValueError("Preset build directory cannot contain a symlink")
+            row["binaryDir"] = str(build.resolve())
         return row
+
+
+def native_commands(name, build, environment):
+    """Bind each write to the leased directory even if preset files change."""
+    cmake = shutil.which("cmake", path=environment["PATH"])
+    if not cmake:
+        raise ValueError("Missing maintained CMake executable")
+    return [cmake, "--preset", name, "-B", str(build)], [cmake, "--build", str(build)]
 
 
 def selected_configure(root, name, *, kind="configure", environment=None):

@@ -82,11 +82,19 @@ def admit_target(root, intent: IntentPlan, facts, execution, memory,
                       tuple(external_memory))
 
 
+def st_usb_allowed(context) -> bool:
+    """Use the selected package vendor, with the built-in Native test model only."""
+    if context.package is not None:
+        return context.package.vendor == "stm32"
+    return (not context.external and context.descriptor.family == "native"
+            and context.provider.MODEL)
+
+
 def admit_components(components, facts, graph: DeviceGraphResolution) -> tuple[str, ...]:
     """Check target licensing and mode requirements against selected owners."""
     if ({"st-usb-device", "st-usb-host"}.intersection(components) and
-            facts.provider_context.descriptor.vendor == "gigadevice"):
-        fail("ST USB middleware SLA0044 section 4 excludes execution on a GD32 target")
+            not st_usb_allowed(facts.provider_context)):
+        fail("ST USB middleware requires an ST target (SLA0044 section 4)")
     if ("st-usb-device" not in components and any(
             item.mode == usb_pma.NOTIFY for item in graph.controllers)):
         fail("USB PMA notification requires the ST USB Device component")

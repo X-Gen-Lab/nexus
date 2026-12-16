@@ -96,10 +96,6 @@ If `nx_platform_stop()` returns `BUSY`, retain every borrowed request and its ow
 
 The public face contains two pointers; per-instance state contains the copied clock face, domain and class-specific calendar/counter state. One request is retained at a time. RTC model work is bounded without a per-second loop; LPTIM uses bounded saturating arithmetic. This structure avoids dynamic allocation and queue capacity costs, but it does not establish a byte budget, stack bound, WCET, oscillator accuracy or MCU power result. Measure those against the actual selected build and hardware.
 
-The Native behavior and explicit private reopen described here build on separately recorded manual evidence. The phase3 manifest does not record a rerun of those manual programs.
-
-Phase3 development evidence binds the frozen dirty-source tuple identified by source-and-execution manifest SHA-256 `85e01921e1bc53b81f30bff232bf3477aec3ac6d228a04ebebc3891dd21d729f`. It records configuration tests, generated pair/empty programs and focused installed development SDK consumers. It does not inherit main-branch qualification or establish a clean publishable SDK, complete SDK matrix, repeatability, whole-repository CI or physical results.
-
 This Native model establishes no physical RTC/LPTIM provider, ARM execution, backup-domain ownership, oscillator accuracy, STOP-mode wake, VBAT persistence or hardware retention. A physical integration requires its exact SoC, Board, clock, IRQ, security and retained-storage contracts plus executed evidence; a datasheet capability or public API does not establish that proof.
 
 Related mechanisms: [request ownership](ownership.md), [typed factory](factory.md), [Native provider source](../../tests/support/native/drivers/rtc_lptim.c) and the [I/O evolution contract](io-model.md). Product schedules, protocol state, persistence policy and private board wiring stay in external repositories.

@@ -8,7 +8,8 @@ from dataclasses import dataclass, fields, replace
 from types import MappingProxyType
 from typing import ClassVar, TYPE_CHECKING
 
-from tools.configure import usb_pma
+from tools.configure import selected_contracts, usb_pma
+from tools.configure.cpu import CpuProfileIR, InterruptProfileIR
 from tools.configure.usb_pma import PmaEp1Layout, PmaEp2Layout, PmaLayout
 from tools.configure.resource_graph import ResourceClaimIR, ResourcePlanIR
 from tools.configure.trigger_graph import TriggerPlanIR
@@ -17,6 +18,7 @@ from tools.configure.providers.common import CAN_FIXED_POLL_MODES, context_provi
 from tools.configure.records import Record, freeze, thaw
 
 if TYPE_CHECKING:
+    from tools.configure.kernel import ResolvedKernel
     from tools.configure.board_hardware import BoardHardwareIR
     from tools.configure.hardware_bindings import ControllerBinding
     from tools.configure.providers.descriptor import ProviderContext
@@ -27,133 +29,6 @@ class IrqOptions:
     priority: int
     calls_os: bool
     probe: bool = False
-
-
-@dataclass(frozen=True)
-class InterruptProfileIR:
-    priority_bits: int
-    maximum_priority: int
-    syscall_priority: int | None
-    kernel_port: str | None
-    external_count: int
-    mask_kind: str
-
-
-@dataclass(frozen=True)
-class CpuProfileIR(Record):
-    enum_abi: str
-    backend: str
-    arch_macro: str
-    has_basepri: bool
-    atomic_backend: str
-    irq: InterruptProfileIR
-    compile_options: tuple[str, ...]
-    definitions: Mapping
-    cpu: Mapping
-
-    @property
-    def arch(self) -> str:
-        return self.cpu["arch"]
-
-    @property
-    def fpu(self) -> str:
-        return self.cpu["fpu"]
-
-    @property
-    def float_abi(self) -> str:
-        return self.cpu["float_abi"]
-
-    def projection(self):
-        return {**super().projection(), "arch": self.arch, "fpu": self.fpu,
-                "float_abi": self.float_abi}
-
-    @classmethod
-    def from_validated(cls, record):
-        return cls(*(record[name] for name in (
-            "enum_abi", "backend", "arch_macro",
-            "has_basepri", "atomic_backend")),
-                   InterruptProfileIR(**record["irq"]),
-                   tuple(record["compile_options"]),
-                   freeze(record["definitions"]), freeze(record["cpu"]))
-
-    def to_dict(self):
-        return thaw(self)
-
-
-@dataclass(frozen=True)
-class KernelProfileIR(Record):
-    profile: str
-    tick_source: str
-    tick_hz: int
-    tick_reload: int | None
-    max_priorities: int
-    syscall_priority: int
-    kernel_policy: str
-    kernel_port: str
-    memory_protection: bool
-    system_call_stack_words: int
-    security_model: str
-    secure_idle_stack_bytes: int
-    idle_stack_words: int
-    max_task_name_len: int
-    mutexes: bool
-    counting_semaphores: bool
-    task_notifications: bool
-    notification_slots: int
-    trace: bool
-    runtime_stats: bool
-    tickless: bool
-    lowpower_port: str
-    min_stack_words: int
-    stack_alignment_bytes: int
-    definitions: Mapping
-
-    @classmethod
-    def from_validated(cls, record):
-        return cls(*(record[name] for name in (
-            "profile", "tick_source", "tick_hz", "tick_reload", "max_priorities",
-            "syscall_priority", "kernel_policy", "kernel_port",
-            "memory_protection", "system_call_stack_words", "security_model",
-            "secure_idle_stack_bytes",
-            "idle_stack_words",
-            "max_task_name_len", "mutexes", "counting_semaphores",
-            "task_notifications", "notification_slots", "trace", "runtime_stats",
-            "tickless", "lowpower_port", "min_stack_words", "stack_alignment_bytes")),
-                   freeze(record["definitions"]))
-
-    def to_dict(self):
-        return thaw(self)
-
-
-@dataclass(frozen=True)
-class ThreadXKernelProfileIR(Record):
-    """Immutable ThreadX decisions, independent of FreeRTOS policy fields."""
-    backend: str
-    profile: str
-    tick_source: str
-    tick_hz: int
-    tick_reload: int | None
-    max_priorities: int
-    syscall_priority: int
-    interrupt_mask: str
-    kernel_policy: str
-    kernel_port: str
-    timer_process_in_isr: bool
-    min_stack_bytes: int
-    stack_alignment_bytes: int
-    definitions: Mapping
-
-    @classmethod
-    def from_validated(cls, record):
-        return cls(*(record[name] for name in (
-            "backend", "profile", "tick_source", "tick_hz", "tick_reload",
-            "max_priorities", "syscall_priority", "interrupt_mask",
-            "kernel_policy", "kernel_port", "timer_process_in_isr",
-            "min_stack_bytes", "stack_alignment_bytes")),
-                   freeze(record["definitions"]))
-
-    def to_dict(self):
-        return thaw(self)
 
 
 @dataclass(frozen=True)
@@ -1949,6 +1824,23 @@ class ControllerIntegrationIR:
     named_pads: Mapping | None = None
     power_stage_domain: PowerStageDomainIR | None = None
 
+    def connections(self, can_domain):
+        """Keep private wiring without duplicating the canonical shared plans."""
+        shared = {"controller", "resources", "dma", "irq", "irq_profile",
+                  "clock_plan", "clock_inputs", "pins", "physical_flash",
+                  "power_stage_domain", "named_pads", "hardware"}
+        result = {field.name: getattr(self, field.name) for field in fields(self)
+                  if field.name not in shared}
+        # The register bank has a fixed bus, but its IRQ and DMA catalogues
+        # also describe other modes. The bindings above select the actual lanes.
+        if self.hardware is not None:
+            result["apb"] = self.hardware.apb
+        if (can_domain is not None and self.constants and
+                self.constants.get("can_filters") is can_domain.filters):
+            result["constants"] = {key: value for key, value in self.constants.items()
+                                   if key != "can_filters"}
+        return result
+
 
 @dataclass(frozen=True)
 class RuntimePowerIR:
@@ -1983,7 +1875,7 @@ class ConfigurationIR(Record):
     board: str
     soc_family: str
     cpu_profile: CpuProfileIR
-    kernel: KernelProfileIR | ThreadXKernelProfileIR | None
+    kernel: "ResolvedKernel"
     controllers: tuple[ControllerIR, ...]
     devices: tuple[EndpointIR, ...]
     memory_budget: MemoryBudgetIR
@@ -2069,10 +1961,15 @@ class ConfigurationIR(Record):
     @property
     def required_io_domains(self):
         """Project selected public APIs without exposing provider mode names."""
-        domains = {item.kind for item in self.controllers}
-        domains.update(item.driver.removesuffix("-endpoint") for item in self.devices
-            if item.kind == "external_bus" and
-            item.driver != "mapped_storage-endpoint")
+        # Injected PWM/ADC sessions replace the finite request port.
+        domains = {selected_contracts.controller_class(item)
+                   if item.kind == "pwm_adc" else item.kind
+                   for item in self.controllers}
+        for item in self.devices:
+            if item.kind == "external_bus" and item.driver != "mapped_storage-endpoint":
+                domains.add(selected_contracts.endpoint_class(item))
+            elif item.driver in selected_contracts.ENDPOINT_DRIVERS:
+                domains.add(selected_contracts.endpoint_class(item).removesuffix("_device"))
         requirements = getattr(self.selected_provider, "io_domains", None)
         if requirements is not None:
             for item in self.controllers:
@@ -2113,6 +2010,48 @@ class ConfigurationIR(Record):
             result["soc_package"] = self.provider_context.identity
         return result
 
+    def selected_projection(self):
+        """Keep the wiring in use, including endpoints without a GPIO owner."""
+        bindings = {item.binding for item in self.controllers}
+        for child in self.devices:
+            for field in ("binding", "cs_binding"):
+                name = getattr(child.options, field, None)
+                if name is not None:
+                    bindings.add(name)
+        # Named states belong to the controller that actually selects them.
+        # Keep endpoint wiring such as the initial level of a chip select.
+        selected = {name: {key: value for key, value in self.board_bindings[name].items()
+                           if key not in {"pin_states", "pin_state_resolution"}}
+                    for name in sorted(bindings)}
+        owners_by_route = {}
+        for item in self.controllers:
+            owners_by_route.setdefault(item.route, []).append(item)
+        routes = {}
+        for name in sorted({binding["route"] for binding in selected.values()}):
+            route = self.routes[name]
+            # An ADC/DAC instance can use a subset of the candidate pads.
+            # Endpoints such as SPI chip selects have no controller instance.
+            owners = owners_by_route.get(name, ())
+            row = {key: route[key] for key in ("id", "kind", "controller")}
+            row["pins"] = (tuple(pin for item in owners for pin in item.pins)
+                           if owners else route["pins"])
+            if owners:
+                row["modes"] = tuple(dict.fromkeys(item.mode for item in owners))
+                lanes = tuple(lane for item in owners for lane in item.dma)
+                if lanes:
+                    row["dma"] = lanes
+            routes[name] = row
+        result = self.projection()
+        result.update(board_bindings=selected, routes=routes)
+        policy = self.provider_context.binding_policy if self.provider_context else None
+        if self.cpu_profile.arch.startswith("cortex-m") and policy and policy.irq_facts:
+            claimed = {claim.key[4:] for claim in self.claims
+                       if claim.key.startswith("irq:")}
+            result["cortex_m_irq_vectors"] = {
+                binding.handler: binding.number
+                for name, binding in policy.irq_facts.items() if name in claimed}
+        return result
+
     def with_integrations(self):
         """Reference canonical selected plans without copying or re-resolving."""
         from tools.configure.providers.common import kernel_policy_constant, owned_claims
@@ -2124,8 +2063,10 @@ class ConfigurationIR(Record):
             return self
         memory_regions = dma_region_bindings(self)
         readable_regions = dma_region_bindings(self, include_flash=True)
+        validate_children = getattr(provider, "validate_children", None)
         integrated = []
         for item in self.controllers:
+            children = tuple(child for child in self.devices if child.controller == item.id)
             hardware = next((binding for binding in
                 getattr(provider, "CONTROLLER_BINDINGS", ())
                 if binding.controller == item.controller and
@@ -2161,17 +2102,42 @@ class ConfigurationIR(Record):
                 self.provider_context.domain_policies.binding_values(item, configuration=self)
                 if self.provider_context is not None and
                 self.provider_context.domain_policies is not None else MappingProxyType({}),
-                self.provider_context.domain_policies.execution_profile(item,
-                    tuple(child for child in self.devices if child.controller == item.id))
+                self.provider_context.domain_policies.execution_profile(item, children)
                 if self.provider_context is not None and
                 self.provider_context.domain_policies is not None else
                 execution_profile(item) if item.kind == "uart" else "default",
                 self.physical_part.flash, named_pads,
                 next((domain for domain in self.power_stage_domains
                       if item.id in domain.members), None))
-            integrated.append(replace(item, integration=integration,
-                                      provider_context=self.provider_context))
+            owner = replace(item, integration=integration, provider_context=self.provider_context)
+            if children and validate_children is not None:
+                validate_children(owner, children)
+            integrated.append(owner)
         return replace(self, controllers=tuple(integrated))
+
+
+def effective_projection(result):
+    """Share admitted decisions between change explanations and image identity."""
+    if not isinstance(result, ConfigurationIR):
+        raise TypeError("Effective decisions require ConfigurationIR")
+    data = result.selected_projection()
+    for name in ("inputs", "fact_references", "configuration_sha256",
+                 "image_sha256", "limitations", "physical_qualified", "schema_version"):
+        data.pop(name, None)
+    data = thaw(data)
+    data["hardware"] = data.get("hardware", {}).get("selected", {})
+    if "soc_package" in data:
+        data["soc_package"].pop("manifest_sha256", None)
+    data["device"] = thaw(result.physical_part.device)
+    data["io_domains"] = list(result.required_io_domains)
+    provider = result.selected_provider
+    data["integrations"] = {}
+    for item in result.controllers:
+        integration = thaw(item.integration.connections(result.can_domain))
+        integration["implementation"] = provider.mode_implementation(
+            item.kind, item.mode, item.controller)
+        data["integrations"][item.id] = integration
+    return data
 
 
 def controller_ir(item, family):

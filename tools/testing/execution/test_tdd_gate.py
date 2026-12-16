@@ -90,7 +90,7 @@ class TDDBinaryPlanBoundaryTests(unittest.TestCase):
                              for command in commands), 1)
         self.assertFalse(any("--gtest_output=" in str(argument)
                              for command in commands for argument in command))
-        build = next(command for command in commands if "build" in command)
+        build = next(command for command in commands if "--build" in command)
         self.assertNotIn("nexus_google_contracts", build)
 
     def test_equal_google_count_with_changed_case_identity_is_rejected(self):
@@ -104,7 +104,7 @@ class TDDBinaryPlanBoundaryTests(unittest.TestCase):
 
         def execute(command, environment, log):
             commands.append(command)
-            if "configure" in command:
+            if log.name == "configure.txt":
                 entry = "CMAKE_HOME_DIRECTORY:INTERNAL=" + str(self.fixture.root) + "\n"
                 tool = self.fixture.root / "compiler-wrapper"
                 if tool.exists():
@@ -120,7 +120,8 @@ class TDDBinaryPlanBoundaryTests(unittest.TestCase):
                 execute=execute, arguments=["core/src/time.c"])
             self.assertEqual(status, 0, output)
             self.assertTrue(any("--gtest_list_tests" in cmd for cmd in commands))
-            return sum("configure" in cmd for cmd in commands)
+            return sum(cmd[1:3] == ["--preset", "native-debug"] and
+                       "--output-junit" not in cmd for cmd in commands)
 
         self.assertEqual(run(), 1)
         self.assertEqual(run(), 0)
@@ -148,7 +149,7 @@ class TDDBinaryPlanBoundaryTests(unittest.TestCase):
 
         status, detail = self.fixture.run_gate(execute=execute)
         self.assertEqual(status, 1, detail)
-        self.assertFalse(any("configure" in cmd for cmd in commands))
+        self.assertFalse(any(cmd[1:3] == ["--preset", "native-debug"] for cmd in commands))
         self.assertEqual(cache.read_text(), original)
 
     def test_explicit_all_keeps_every_tool_domain(self):

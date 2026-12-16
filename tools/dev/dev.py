@@ -98,15 +98,11 @@ def require_checkout(action):
                      "repository tests and governance materials")
 
 
-def capture_provenance(action, preset, environment, native, receipt, command,
-                       *, build=None):
+def capture_provenance(action, preset, build, receipt, command):
     """Bind successful native commands to observed bytes, never qualification."""
     try:
         if receipt is None:
             raise ValueError("Actual invocation receipt is missing")
-        if build is None:
-            selection = argparse.Namespace(action=action, preset=preset)
-            build = command_build(selection, native, Presets(ROOT, environment))
         provenance.capture(ROOT, build, receipt, action=action,
                            expected_command=command, expected_cwd=ROOT)
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -258,9 +254,7 @@ def managed_action(args, native, environment, build, selected_test=None):
         command += ["--preset", args.preset]
     if args.action == "test":
         command += ["--output-on-failure", "--no-tests=error"]
-    if args.action == "test":
         report = build / "ctest-results.xml"
-        sys.path.insert(0, str(ROOT))
         from scripts.validation.junit import prepare_report, validate_junit
         started = prepare_report(report)
         result = execute(command + ["--output-junit", str(report)] + native,
@@ -299,9 +293,8 @@ def managed_action(args, native, environment, build, selected_test=None):
         return 0
     result = execute(command + native, environment, **destination)
     if result == 0 and args.record_provenance:
-        capture_provenance(args.action, args.preset, environment, native,
-                           getattr(result, "receipt_path", None),
-                           command + native, build=build)
+        capture_provenance(args.action, args.preset, build,
+                           getattr(result, "receipt_path", None), command + native)
     return result
 
 
@@ -336,7 +329,7 @@ def external_action(args, native, environment):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("action", choices=("configure", "build", "test",
                                           "check", "doctor", "prepare",
                                           "cache", "docs",
@@ -364,13 +357,9 @@ def main(argv=None):
                 raise ValueError("support requires an exact --assembly; --preset is not evidence")
             from tools.maintenance import capabilities
             return capabilities.main(native, support_command=True)
-        environment = process.execution_environment(os.environ)
         if args.external_build:
-            return external_action(args, native, environment)
-        # Prefer the pinned local tools without requiring shell activation.
-        local_bin = ROOT / ".venv" / ("Scripts" if os.name == "nt" else "bin")
-        environment["PATH"] = (str(local_bin) + os.pathsep
-                               + environment.get("PATH", ""))
+            return external_action(args, native, process.execution_environment(os.environ))
+        environment = process.development_environment(ROOT)
         if args.action == "create":
             from tools.dev import projects
             return projects.main(native)
@@ -401,9 +390,8 @@ def main(argv=None):
                 elif args.preset is not None:
                     raise ValueError("--preset requires --scope preset")
             return execute(command + native, environment)
-        if args.action == "check":
-            if native:
-                raise ValueError("check accepts no native CMake arguments")
+        if args.action == "check" and native:
+            raise ValueError("check accepts no native CMake arguments")
         args.preset = args.preset or "native-debug"
         presets = Presets(ROOT, environment)
         build = command_build(args, native, presets)

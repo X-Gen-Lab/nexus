@@ -539,10 +539,7 @@ if(
 endif()
 if("usb_device" IN_LIST NEXUS_SELECTED_KINDS)
     target_compile_definitions(${gd_target} PRIVATE ${gd_usb_define})
-    target_link_libraries(
-        ${gd_target}
-        PRIVATE Nexus::IODMA nexus_ip_dwc_otg_device
-    )
+    target_link_libraries(${gd_target} PRIVATE nexus_ip_dwc_otg_device)
 elseif("usb_host" IN_LIST NEXUS_SELECTED_KINDS)
     target_link_libraries(${gd_target} PRIVATE nexus_ip_dwc_otg_device_headers)
 endif()

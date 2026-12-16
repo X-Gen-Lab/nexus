@@ -1,212 +1,113 @@
 """Build a verification plan and join worker receipts for one checkout and attempt."""
 
 import argparse
-from dataclasses import asdict
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
-import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
 from scripts.ci import assembly_chunks, verification_reports as validate
+from scripts.ci.qualification import evidence as qualification
+from scripts.ci.qualification.evidence import read_reports
+from scripts.ci.qualification.receipts import TOOL_DOMAINS, aggregate, hosted_reports, require, result
 from scripts.ci.check_required_jobs import required_jobs
 from tools.evidence.common import atomic_json, digest as file_digest, load_json, sha256_value
 from tools.evidence.identity import canonical_digest as digest
 
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
-
-
-def hosted_reports(root, event="schedule", impact=None):
-    """Resolve the input closure for each hosted board. Unknowns expand it."""
-    from scripts.ci.esp_hosted import CHIPS
-    reports, owners, targets = [], {}, set()
-    for assembly in sorted((root / "boards/espressif").glob("*/*.toml")):
-        spec = tomllib.loads(assembly.read_text(encoding="utf8"))
-        target = spec["target"]
-        require(re.fullmatch(r"esp32[a-z0-9]*", target) and assembly.parent.name == target
-                and re.fullmatch(r"[a-z][a-z0-9_-]*", assembly.stem),
-                "invalid hosted hardware identity")
-        report = f"esp-hosted/{target}/{assembly.stem}/report.json"
-        reports.append(report)
-        targets.add(target)
-        for member in (assembly, assembly.parent / "board.json",
-                       root / "soc/espressif/facts" / (target + ".json")):
-            require(member.is_file(), "incomplete hosted assembly")
-            owners.setdefault(member.relative_to(root).as_posix(), set()).add(report)
-    require(targets == CHIPS.keys(), "incomplete hosted matrix")
-    if (event not in ("push", "pull_request") or not impact or not impact["changes"]
-            or impact.get("history_verified") is not True):
-        return reports
-    if impact["mode"] in ("behavior-test", "prose"):
-        return []
-    affected = set()
-    for row in impact["changes"]:
-        if row["path"] not in owners:
-            return reports
-        affected.update(owners[row["path"]])
-    return [name for name in reports if name in affected]
+# CI 49039255013 plus local 3ed85a177 wall times for ARM and ESP. Estimates only order work.
+WORKER_SECONDS = {
+    "style": 145, "docs": 225, "sdk": 1479, "tidy": 1205, "cppcheck": 1587,
+    "tools": 643, "integration": 387,  # Suite steps in CI 49578234461
+    "native-debug": 353, "native-release": 295, "native-asan": 363, "native-tsan": 364,
+    "arch": 338, "threadx": 184, "os-security": 272,
+    "arm-empty": 319, "esp-hosted": 297,
+}
 
 
-def obligations(root):
+def obligations(root, *, profile="pr"):
     """Derive assembly cases from the same declarations as the workers."""
-    # Scheduling hints in runner seconds from CI 49039255013. Never select by cost.
     rows = []
 
-    def add(name, job, estimates, reports, **extra):
-        rows.append(dict(id=name, job=job, reports=reports, estimated_seconds=estimates,
+    def add(name, job, reports, **extra):
+        rows.append(dict(id=name, job=job, reports=reports,
                          revision="head" if name in ("sdk", "style") else "checkout",
                          prerequisites=["changes"], **extra))
 
-    add("style", "code-quality", 145, ["quality/style-gate.json"])
-    add("docs", "docs", 225, ["documentation/documentation-build.json", "quality/docs-tests.json"])
-    add("tools", "tool-contracts", 1139, [
-        f"quality/tools-{suite}.json"
-        for suite in ("ci", "configure", "testing", "integration", "freertos")])
-    add("sdk", "tool-contracts", 1479, ["quality/sdk-consumers/verification.json",
-                                      "quality/robot/evidence/verification.json"])
-    for name, seconds in (("tidy", 1205), ("cppcheck", 1587)):
-        tool = "clang-tidy" if name == "tidy" else name
-        add(name, "code-quality", seconds, [f"quality/{tool}.schedule.json"])
-    for name, cost in (("native-debug", 353), ("native-release", 295),
-                       ("native-asan", 363), ("native-tsan", 364)):
-        add(name, "build-test", cost, [f"{name}/tdd/execution.json",
-                                      f"{name}/tdd/build-schedule.json"])
-    add("arch", "build-test", 338, [name + "/report.json" for name in (
+    add("style", "code-quality", ["quality/style-gate.json"])
+    add("docs", "docs", ["documentation/documentation-build.json", "quality/docs-tests.json"])
+    for worker, suites in TOOL_DOMAINS.items():
+        add(worker, "tool-contracts", [f"quality/tools-{suite}.json" for suite in suites])
+    add("sdk", "tool-contracts", ["quality/sdk-consumers/verification.json",
+                                  "quality/robot/evidence/verification.json"])
+    add("tidy", "code-quality", ["quality/clang-tidy.schedule.json"])
+    if profile == "release":
+        add("cppcheck", "code-quality", ["quality/cppcheck.schedule.json"])
+    for name in ("native-debug", "native-release", "native-asan", "native-tsan"):
+        add(name, "build-test", [f"{name}/tdd/execution.json", f"{name}/tdd/build-schedule.json"])
+    add("arch", "build-test", [name + "/report.json" for name in (
         "arch-compiler", "cache-control", "cortex-runtime", "os-profiles",
         "os-wait-cost", "os-resources", "stm32-memory")] + ["stm32f4-devices/results.json"])
-    add("esp-hosted", "build-test", None, hosted_reports(root))
-    add("threadx", "build-test", 184, ["os-threadx/report.json"])
-    add("os-security", "build-test", 272, ["os-mpu/mpu-matrix.json",
-                                          "os-secure-runtime/secure-matrix.json"])
-    for name, group in assembly_chunks.plan(root).items():
-        seconds = sum(assembly_chunks.PROVIDER_SECONDS.get(case.name, 0) for case in group) or None
-        cases = json.loads(json.dumps([asdict(case) for case in group]))
-        add(name, "build-test", seconds, ["assembly-results/report.json",
-                                         "assembly-results/observed.json"],
-            cases=cases, assembly=assembly_chunks.digest(group))
+    add("esp-hosted", "build-test", hosted_reports(root))
+    add("threadx", "build-test", ["os-threadx/report.json"])
+    add("os-security", "build-test", ["os-mpu/mpu-matrix.json",
+                                      "os-secure-runtime/secure-matrix.json"])
+    for chunk in assembly_chunks.contracts(assembly_chunks.plan(root)):
+        add(chunk["id"], "build-test", ["assembly-results/report.json",
+                                       "assembly-results/observed.json"],
+            cases=chunk["cases"], assembly=chunk["assembly"])
+    for row in rows:
+        row.update(qualification.contract(row))
+        row["estimated_seconds"] = (sum(assembly_chunks.provider_seconds(case["name"])
+                                        for case in row.get("cases", ()) if not case["preset"])
+                                    or WORKER_SECONDS.get(row["id"]))
     return rows
 
 
-def plan(source, scope, impact, root=ROOT):
+def plan(source, scope, impact, root=ROOT, *, profile="pr"):
+    """Use the existing change policy for PRs. Local full profiles never filter work."""
+    require(profile in qualification.PROFILES, "unknown verification profile")
     flags = {name: str(value).lower() for name, value in scope.items()}
     required = required_jobs(flags, source["event"])
     selected, excluded = [], {}
-    for row in obligations(root):
+    rows = obligations(root, profile=profile)
+    if profile != "pr":
+        rows.append(dict(id="arm-empty", job="build-test", reports=["links.json"],
+                         revision="checkout", prerequisites=["changes"],
+                         estimated_seconds=WORKER_SECONDS.get("arm-empty"),
+                         **qualification.contract({"id": "arm-empty"})))
+    for row in rows:
+        require(row.get("runner") and row.get("claims"), "unmapped verification runner")
         job = row["job"]
-        active = required["build-test"] if row["id"] in ("tidy", "cppcheck") else required[job]
-        if row["id"] == "esp-hosted" and active:
+        active = required["build-test"] if row["id"] == "tidy" else required[job]
+        if profile != "pr":
+            active = profile in ("fast", "integration", "release") or (
+                profile == "developer" and row["id"] == "native-debug")
+            if active and profile == "developer":
+                row.update(profile=profile, reports=row["reports"][:1])
+        elif row["id"] == "esp-hosted" and active:
             row["reports"] = hosted_reports(root, source["event"], impact)
             active = bool(row["reports"])
         if active:
-            row["reason"] = ("required for every change" if row["id"] == "style" else
+            row["reason"] = (f"mandatory {profile} contract" if profile != "pr" else
+                             "required for every change" if row["id"] == "style" else
                              f"{job} required by {impact['mode']}")
             selected.append(row)
         else:
-            excluded[row["id"]] = f"{impact['mode']} has no applicable {row['id']} inputs"
+            excluded[row["id"]] = (f"outside {profile} feedback" if profile != "pr" else
+                                  f"{impact['mode']} has no applicable {row['id']} inputs")
+    if profile in ("fast", "integration", "release"):
+        for row in selected:
+            if row["id"] in ("tidy", "cppcheck", "tools"):
+                row["prerequisites"].append("native-debug")
     return dict(schema=1, kind="verification-plan", source=source, scope=scope,
+                policy=qualification.POLICY, profile=profile,
                 impact=impact, obligations=selected, not_applicable=excluded)
-
-
-def result(row, source, plan_sha, artifact_id, artifact_sha, reports):
-    require(isinstance(artifact_id, str) and re.fullmatch("[1-9][0-9]*", artifact_id),
-            "invalid artifact ID")
-    require(isinstance(reports, dict) and reports and set(reports) == set(row["reports"]),
-            "incomplete report set for " + row["id"])
-    # The plan digest binds the selection reason. Workers only see the static obligation.
-    contract = {key: value for key, value in row.items() if key != "reason"}
-    return dict(schema=1, kind="verification-result", id=row["id"], contract=digest(contract),
-                plan=sha256_value(plan_sha), checkout=source[row["revision"]],
-                run_id=source["run_id"], attempt=source["attempt"], status="passed",
-                artifact_id=artifact_id, artifact_sha256=sha256_value(artifact_sha),
-                reports={key: sha256_value(value) for key, value in reports.items()})
-
-
-def aggregate(expected, receipts):
-    required = {row["id"]: row for row in expected["obligations"]}
-    require(required and len(required) == len(expected["obligations"]), "invalid obligation set")
-    plan_sha = digest(expected)
-    seen, artifacts = set(), set()
-    for receipt in receipts:
-        name = receipt.get("id") if isinstance(receipt, dict) else None
-        require(isinstance(name, str) and name in required and name not in seen,
-                f"unexpected or duplicate verification result {name!r}")
-        seen.add(name)
-        number = receipt.get("artifact_id")
-        wanted = result(required[name], expected["source"], plan_sha, number,
-                        receipt.get("artifact_sha256"), receipt.get("reports"))
-        require(digest(receipt) == digest(wanted), "incorrect result for " + name)
-        require(number not in artifacts, "artifact reused across obligations")
-        artifacts.add(number)
-    require(seen == required.keys(), "missing results " + str(sorted(required.keys() - seen)))
-    return dict(schema=1, kind="verification-summary", plan=plan_sha, source=expected["source"],
-                status="passed", results=sorted(receipts, key=lambda r: r["id"]),
-                not_applicable=expected["not_applicable"])
-
-
-def check_chunk(row, report, source):
-    expected = [dict(name=case["name"], status="PASS", exits=[0] * len(case["commands"]))
-                for case in row["cases"]]
-    actual = dict(chunk=row["id"], digest=row["assembly"], source=source["checkout"],
-                  run_id=source["run_id"], attempt=source["attempt"],
-                  plan=row["cases"], results=expected)
-    require(digest(report) == digest(actual), "assembly receipt drift in " + row["id"])
-
-
-def read_reports(build, row, source):
-    reports = {}
-    name = row["id"]
-    native_schedule = package = None
-    for relative in row["reports"]:
-        path = build / relative
-        report = load_json(path, max_bytes=64 << 20)
-        if relative == "assembly-results/observed.json":
-            archive = build / "assembly-evidence.tgz"
-            bundle = report.get("archive", {})
-            require(report.get("schema") == 1 and report.get("source") == source["checkout"]
-                    and report.get("chunk") == name and report.get("assembly") == row["assembly"]
-                    and isinstance(report.get("images"), dict) and bundle.get("count", 0) > 0
-                    and archive.is_file() and bundle.get("bytes") == archive.stat().st_size
-                    and bundle.get("sha256") == file_digest(archive), "wrong archive for " + name)
-        elif "cases" in row:
-            check_chunk(row, report, source)
-        elif relative.endswith("/execution.json"):
-            native_schedule = validate.check_native(path.parent, name, report)
-        else:
-            require(report.get("status") == "passed", "unsuccessful report " + relative)
-            if relative.endswith(("schedule.json", "build-schedule.json")):
-                from scripts.ci.scheduling import validate_schedule
-                validate_schedule(report)
-                if name.startswith("native-"):
-                    require(report["plan_sha256"] == native_schedule, "build/test schedule mismatch")
-                require(report.get("preset" if name.startswith("native-") else "kind") == name,
-                        "wrong schedule identity")
-            elif name == "esp-hosted":
-                validate.check_hosted(ROOT, source, path, report)
-            elif name == "style":
-                require(report.get("full_source_check") is True and report.get("source_files_checked"),
-                        "incomplete style coverage")
-            elif name == "tools" or relative.endswith("docs-tests.json"):
-                validate.check_suite(relative, report)
-            elif name == "sdk" and "robot/" in relative:
-                wheel, = (build / "wheels").glob("*.whl")
-                validate.check_robot(path.parent, source, report, package, wheel)
-            elif name == "sdk":
-                package = validate.check_sdk(path.parent, source, report)
-            elif name == "docs":
-                validate.check_documentation(source, report)
-            else:
-                validate.check_arm(relative, report)
-        reports[relative] = file_digest(path)
-    return reports
 
 
 def execution(args):
@@ -240,18 +141,169 @@ def publish_worker(args, actual, source):
     atomic_json(args.output / "result.json", receipt)
 
 
-def run(args) -> None:
+def local_plan(profile, base, run_id, attempt, *, graph=None, graph_sha256=None):
+    """Bind dirty developer work to its actual bytes, never to just the last commit."""
+    from scripts.ci.verification_impact import select
+    from tools.evidence.identity import observe_git_source
+
+    snapshot = observe_git_source(ROOT)
+    head = snapshot["commit"]
+    source = dict(checkout=head, head=head, event="push", base=base,
+                  run_id=run_id, attempt=attempt, **snapshot)
+    scope, impact = select(ROOT, base, head, head, source["event"])
+    if source["dirty"]:
+        scope.update(code=True, tooling=True)
+        impact.update(mode="full", history_verified=False)
+        impact["fallbacks"].append("uncommitted inputs")
+    expected = plan(source, scope, impact, profile=profile)
+    if profile == "fast":
+        from scripts.ci import verification_fast
+        verification_fast.select(ROOT, expected, graph, graph_sha256)
+    selected = {row["id"] for row in expected["obligations"]}
+    for row in expected["obligations"]:
+        if row["id"] == "integration":
+            # Local workers share a checkout and the tool preparation. CI uses separate runners.
+            row["prerequisites"].append("tools")
+        if row["id"] == "style":
+            row["base_ref"] = base if impact["history_verified"] else "HEAD^"
+        if profile == "pr" and row["id"] in ("tidy", "tools") and "native-debug" in selected:
+            row["prerequisites"].append("native-debug")
+    return expected
+
+
+def decide(output, trusted, *, graph=None, graph_sha256=None):
+    path = output / "decision.json"
+    path.unlink(missing_ok=True)
+    prior = load_json(output / "plan.json", max_bytes=64 << 20)
+    require(digest(prior) == sha256_value(trusted), "wrong plan digest")
+    source = prior["source"]
+    expected = local_plan(prior["profile"], source["base"], source["run_id"], source["attempt"],
+                          graph=graph, graph_sha256=graph_sha256)
+    decision = qualification.evaluate(ROOT, output, expected)
+    if digest(expected) != trusted:
+        decision["failures"].append("candidate or policy differs from frozen plan")
+        decision["verdict"] = "FAIL"
+    atomic_json(path, decision)
+    print(decision["verdict"], decision["profile"], path, flush=True)
+    return {"PASS": 0, "FAIL": 1, "BLOCKED": 2}[decision["verdict"]]
+
+
+def local(args):
+    from scripts.ci import verification_run
+    from tools.dev import process
+    from tools.dev.build_lock import build_lock
+
+    output = args.output.absolute()
+    inputs = dict(graph=args.graph, graph_sha256=args.graph_sha256)
+    if args.command == "qualify":
+        prior = load_json(output / "plan.json", max_bytes=64 << 20)
+        require(prior["profile"] != "fast" or args.event == "push", "fast is local feedback only")
+        for key in ("profile", "run_id", "attempt", "base", "head"):
+            requested = getattr(args, key)
+            actual = prior["profile"] if key == "profile" else prior["source"][key]
+            require(requested is None or requested == actual, key + " does not match the plan")
+        if prior["profile"] == "hardware":
+            return decide(output, args.plan, **inputs)
+        with build_lock(ROOT / "build/verification-runtime"):
+            return decide(output, args.plan, **inputs)
+    jobs = process.parallel_jobs(os.environ, requested=args.jobs, default=4)
+    if args.command == "arm":
+        verification_run.arm(ROOT, output, jobs=jobs, fast=args.profile == "fast")
+        return 0
+    profile = args.profile or ("integration" if args.command == "inventory" else "developer")
+    require(args.run_id.isdecimal() and args.attempt.isdecimal(), "invalid execution identity")
+    expected = local_plan(profile, args.base, args.run_id, args.attempt, **inputs)
+    require(not args.head or args.head == expected["source"]["checkout"],
+            "head does not match the local checkout")
+    sha = digest(expected)
+    if args.command == "inventory":
+        from scripts.ci.verification_inventory import inventory
+        rows = expected["obligations"]
+        workers = inventory(ROOT, rows, detailed=args.detailed)
+        atomic_json(output / "inventory.json", dict(schema=1, kind="verification-inventory",
+                    source=expected["source"], policy=expected["policy"], workers=workers,
+                    obligations=rows, qualification=False))
+        print(len(rows), "workers,", sum(len(r["instances"]) for r in workers.values()),
+              "identities,", sum(len(r["deferred"]) for r in workers.values()), "deferred")
+        return 0
+    print(sha, profile, len(expected["obligations"]), "required", flush=True)
+    if profile == "fast":
+        impact = expected["impact"]
+        print("feedback only", impact["mode"], *impact["fallbacks"], flush=True)
+    if args.command == "plan":
+        require(not args.github_output, "local profiles cannot replace the CI plan")
+        require(not (output / "execution.json").exists(), "output belongs to an earlier run")
+        atomic_json(output / "plan.json", expected)
+        return 0
+    require(not args.plan or args.plan == sha, "execution does not match the requested plan")
+    if profile == "hardware":
+        path = output / "plan.json"
+        if path.exists():
+            require(digest(load_json(path)) == sha, "different hardware plan")
+        else:
+            atomic_json(path, expected)
+        return decide(output, sha, **inputs)
+    require(profile == "developer" or not expected["source"]["dirty"],
+            "qualification requires a clean checkout")
+    with build_lock(ROOT / "build/verification-runtime"):
+        verification_run.execute(ROOT, output, expected, jobs=jobs, workers=args.workers)
+        return decide(output, sha, **inputs)
+
+
+def projection(args):
+    from scripts.ci import impact_graph
+    from scripts.ci.verification_impact import git
+
+    if args.command == "graph":
+        require(args.arm and args.ci, "provide both --arm and --ci evidence")
+        graph = impact_graph.build(ROOT, args.base, args.arm, args.ci)
+        atomic_json(args.output / "graph.json", graph)
+        print(digest(graph), len(graph["images"]), "observed images")
+        return 0
+    require(args.graph and args.graph_sha256, "provide --graph and its trusted --graph-sha256")
+    require(bool(args.full) == bool(args.affected), "both outcome maps are required for comparison")
+    head = args.head or git(ROOT, "rev-parse", "HEAD").decode().strip()
+    try:
+        graph = load_json(args.graph, max_bytes=64 << 20)
+    except (ValueError, OSError):
+        graph = {}
+    result = impact_graph.shadow(
+        ROOT, graph, args.base, head, args.graph_sha256,
+        full=load_json(args.full) if args.full else None,
+        affected=load_json(args.affected) if args.affected else None)
+    atomic_json(args.output / "shadow.json", result)
+    print(len(result["selected"]), "shadow candidates, force_full =", result["force_full"])
+    return 1 if args.full and result["force_full"] else 0
+
+
+def run(args):
     from scripts.ci.verification_impact import git, select
+    # Even an invalid invocation must retire the previous completion marker.
+    marker = {"qualify": "decision.json", "result": "result.json", "gate": "summary.json"}
+    if args.command in marker:
+        (args.output / marker[args.command]).unlink(missing_ok=True)
+    require(args.command == "shadow" or not (args.full or args.affected),
+            "--full and --affected are only valid for shadow comparison")
+    require(args.profile != "fast" or args.event == "push", "fast is local feedback only")
+    if args.command != "qualify":
+        defaults = dict(base=os.getenv("NEXUS_CHANGE_BASE", ""), head=os.getenv("NEXUS_CHANGE_HEAD"),
+                        run_id=os.getenv("GITHUB_RUN_ID", str(os.getpid())),
+                        attempt=os.getenv("GITHUB_RUN_ATTEMPT", "1"))
+        for key, value in defaults.items():
+            if getattr(args, key) is None:
+                setattr(args, key, value)
+    if args.command in ("graph", "shadow"):
+        return projection(args)
+    if (args.command in ("inventory", "execute", "qualify", "arm") or
+            args.command == "plan" and args.profile):
+        return local(args)
+    require(not args.profile, "hosted CI always recomputes its own profile")
     summary = args.output / "summary.json"
-    if args.command == "gate":
-        summary.unlink(missing_ok=True)
-    if args.command == "result":
-        (args.output / "result.json").unlink(missing_ok=True)
     actual, source = execution(args)
     source["tree"] = git(ROOT, "rev-parse", "HEAD^{tree}").decode().strip()
     if args.command == "result":
         publish_worker(args, actual, source)
-        return
+        return 0
     require(source["checkout"] == actual, "gate checkout differs from event")
     scope, impact = select(ROOT, source["base"], source["head"], actual, source["event"])
     expected = plan(source, scope, impact)
@@ -266,9 +318,11 @@ def run(args) -> None:
                             for row in expected["obligations"] if row["id"] == "esp-hosted"
                             for path in row["reports"]]
                 print("hosted=" + " ".join(profiles), file=stream)
+                matrix = assembly_chunks.matrix(expected["obligations"])
+                print("assemblies=" + json.dumps(matrix, separators=(",", ":")), file=stream)
                 print("plan=" + sha, file=stream)
         print(sha, impact["mode"], len(expected["obligations"]), "required")
-        return
+        return 0
     require(args.plan == sha, "recomputed plan differs from change detection")
     receipts = []
     for directory in sorted((args.output / "receipts").iterdir()):
@@ -282,16 +336,29 @@ def run(args) -> None:
     checked = aggregate(expected, receipts)
     atomic_json(summary, checked)
     print(sha, len(receipts), "completed")
+    return 0
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("plan", "result", "gate"))
-    parser.add_argument("--base", default=os.getenv("NEXUS_CHANGE_BASE", ""))
-    parser.add_argument("--head", default=os.getenv("NEXUS_CHANGE_HEAD"))
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("command", choices=("inventory", "plan", "execute", "qualify",
+                                             "graph", "shadow", "arm", "result", "gate"))
+    parser.add_argument("--profile", choices=qualification.PROFILES,
+                        help="local scope, fast is CRC feedback only, execution defaults to developer")
+    parser.add_argument("--detailed", action="store_true", help="expand available native test lists")
+    parser.add_argument("--jobs", type=int, help="total build jobs, inherits NEXUS_BUILD_JOBS or 4")
+    parser.add_argument("--workers", type=int, default=1, help="concurrent, disjoint local workers")
+    parser.add_argument("--arm", type=Path, help="empty workload tree or receipt archive")
+    parser.add_argument("--ci", type=Path, help="CI plan and assembly evidence directory")
+    parser.add_argument("--graph", type=Path)
+    parser.add_argument("--graph-sha256", help="trusted canonical graph digest")
+    parser.add_argument("--full", type=Path, help="complete outcome map for shadow comparison")
+    parser.add_argument("--affected", type=Path, help="independently run selected outcome map")
+    parser.add_argument("--base")
+    parser.add_argument("--head")
     parser.add_argument("--event", default=os.getenv("GITHUB_EVENT_NAME", "push"))
-    parser.add_argument("--run-id", default=os.getenv("GITHUB_RUN_ID", str(os.getpid())))
-    parser.add_argument("--attempt", default=os.getenv("GITHUB_RUN_ATTEMPT", "1"))
+    parser.add_argument("--run-id")
+    parser.add_argument("--attempt")
     parser.add_argument("--plan", default=os.getenv("VERIFICATION_PLAN", ""))
     parser.add_argument("--worker", default=os.getenv("VERIFICATION_WORKER"))
     parser.add_argument("--artifact", default=os.getenv("VERIFICATION_ARTIFACT"))
@@ -299,10 +366,10 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "build/verification")
     parser.add_argument("--github-output", type=Path)
     try:
-        run(parser.parse_args())
+        return run(parser.parse_args())
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as error:
         parser.error(str(error))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

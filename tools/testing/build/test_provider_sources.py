@@ -49,6 +49,7 @@ set(NEXUS_SELECTED_CONTROLLERS "{selected}")
 add_library(nexus_io INTERFACE)
 add_library(Nexus::IOGPIO ALIAS nexus_io)
 add_library(Nexus::IODMA ALIAS nexus_io)
+add_library(Nexus::IOWake ALIAS nexus_io)
 add_library(Nexus::IOStream ALIAS nexus_io)
 add_library(nexus_arch INTERFACE)
 add_library(Nexus::Arch ALIAS nexus_arch)
@@ -79,6 +80,12 @@ file(WRITE "${{CMAKE_CURRENT_BINARY_DIR}}/provider-dependencies.txt"
                 self.assertNotIn("Nexus::CoreRequest", dependencies)
             if ("uart", "dma-tx") in controllers:
                 self.assertIn("Nexus::IODMA", dependencies)
+            if ("adc", "trigger-dma") in controllers:
+                self.assertIn("Nexus::IODMA", dependencies)
+                self.assertIn("Nexus::IOWake", dependencies)
+            if controllers == [("adc", "low-rate-scan")]:
+                self.assertNotIn("Nexus::IODMA", dependencies)
+                self.assertNotIn("Nexus::IOWake", dependencies)
             database = source / "build" / "compile_commands.json"
             if not database.exists():
                 return set(), set()

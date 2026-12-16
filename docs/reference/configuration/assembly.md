@@ -42,7 +42,6 @@ Before running the resolver, prepare the
 | `[factory]` | Optional capability metadata; only `capabilities` is accepted |
 | Kind instance table | Stable authored name, reviewed binding, mode and bounded options |
 | SPI/I2C device table | Separate endpoint identity tied to an existing controller |
-| `[abi]` | Assert reviewed CPU architecture/FPU/float ABI; cannot invent chip features |
 
 Resource checks cover actual pin/AF, controller, IRQ ceiling, shared timer/timebase,
 physical DMA controller/stream, clock, exact memory domain, mode and endpoint identity.

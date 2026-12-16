@@ -6,6 +6,7 @@ from contextlib import chdir
 import os
 from pathlib import Path
 import signal
+import sys
 import tempfile
 import threading
 import time
@@ -34,12 +35,14 @@ class NativeMatrixTests(unittest.TestCase):
                             for name in self.presets],
         }))
         (self.root / "tools/dev/dev.py").write_text(
+            "import sys\n"
+            "if sys.argv[1:] != ['doctor', '--target', 'native']: raise SystemExit(73)\n")
+        (self.root / "cmake.py").write_text(
             "import json, os, pathlib, sys, time\n"
             "root=pathlib.Path.cwd()\n"
-            "action=sys.argv[1]\n"
-            "if action=='doctor': raise SystemExit(0)\n"
-            "preset=sys.argv[sys.argv.index('--preset')+1]\n"
-            "build=root/'build'/preset\n"
+            "action='build' if sys.argv[1]=='--build' else 'configure'\n"
+            "build=pathlib.Path(sys.argv[-1])\n"
+            "preset=build.name\n"
             "build.mkdir(parents=True,exist_ok=True)\n"
             "(build/(action+'.json')).write_text(json.dumps({"
             "'jobs':os.environ['CMAKE_BUILD_PARALLEL_LEVEL']}))\n"
@@ -53,8 +56,10 @@ class NativeMatrixTests(unittest.TestCase):
             'import hashlib, json, pathlib, sys\n'
             "preset=sys.argv[sys.argv.index('--preset')+1]\n"
             "build=pathlib.Path.cwd()/'build'/preset\n"
-            "root=build/'tdd'\n"
-            'root.mkdir(parents=True,exist_ok=True)\n'
+            "i=sys.argv.index('--matrix-run')\n"
+            "assert pathlib.Path(sys.argv[i+1])==build\n"
+            "root=pathlib.Path(sys.argv[i+2])\n"
+            'root.mkdir(parents=True)\n'
             "(root/'google').mkdir(exist_ok=True)\n"
             'google=(\'<testsuites name="AllTests">\' + \'\'.join(\n'
             '    \'<testcase classname="Probe" name="case%d" status="run" result="completed"/>\' % i\n'
@@ -62,7 +67,7 @@ class NativeMatrixTests(unittest.TestCase):
             'ctest=(\'<testsuite>\' + \'\'.join(\'<testcase name="contract%d"/>\' % i\n'
             "    for i in range(3)) + '</testsuite>').encode()\n"
             "(root/'google/probe.xml').write_bytes(google)\n"
-            "(build/'ctest-results.xml').write_bytes(ctest)\n"
+            "(root/'ctest-results.xml').write_bytes(ctest)\n"
             "(root/'execution.json').write_text(json.dumps({\n"
             "    'kind':'development-contract-execution','preset':preset,'origin':'matrix-child',\n"
             "    'passed':4,'suites':[{'binary':'probe','passed':4,\n"
@@ -70,13 +75,43 @@ class NativeMatrixTests(unittest.TestCase):
             "    'ctest':{'passed':3,'report_sha256':hashlib.sha256(ctest).hexdigest()}}))\n"
         )
 
-    def execute(self, *extra):
+    def execute(self, *extra, jobs=("--jobs", "4")):
+        run = native_matrix.process.run
+
+        def launch(command, **options):
+            if Path(command[0]).stem == "cmake":
+                name = options["log"].parent.name
+                self.assertIn(name, self.presets)
+                prefix = ["--build"] if options["stage"] == "build" else ["--preset", name, "-B"]
+                self.assertEqual(command[1:], [*prefix, str(self.root / "build" / name)])
+                command = [sys.executable, "cmake.py", *command[1:]]
+            return run(command, **options)
+
         with patch.object(native_matrix, "ROOT", self.root), patch.object(
-                native_matrix, "capacity", return_value=(4, 8192)):
+                native_matrix, "capacity", return_value=(4, 8192)), patch.object(
+                native_matrix.process, "run", side_effect=launch):
             return native_matrix.main([
-                "--presets", *self.presets, "--jobs", "4",
+                "--presets", *self.presets, *jobs,
                 "--parallel-modes", "2", "--output", str(self.output),
                 *extra])
+
+    def test_default_jobs_respect_the_inherited_build_allocation(self):
+        with patch.dict(os.environ, {"NEXUS_BUILD_JOBS": "2"}):
+            self.assertEqual(self.execute(jobs=()), 0)
+        summary = json.loads((self.output / "execution.json").read_text())
+        self.assertEqual(summary["total_jobs"], 2)
+        self.assertEqual(summary["jobs_per_mode"], 1)
+
+    def test_missing_cmake_after_preflight_records_the_failed_stage(self):
+        with patch.object(native_matrix, "native_commands",
+                          side_effect=ValueError("missing CMake")):
+            self.assertEqual(self.execute(), 1)
+        summary = json.loads((self.output / "execution.json").read_text())
+        self.assertEqual(summary["status"], "failed")
+        self.assertTrue(any(mode.get("failed_stage") == "configure" and
+                            mode.get("error") == "missing CMake"
+                            for mode in summary["modes"]))
+        self.assertTrue(all(not mode["commands"] for mode in summary["modes"]))
 
     def test_two_modes_get_disjoint_builds_and_split_cpu_budget(self):
         self.assertEqual(self.execute(), 0)
@@ -100,20 +135,19 @@ class NativeMatrixTests(unittest.TestCase):
 
     def test_managed_children_reenter_the_matrices_real_kernel_locks(self):
         root = Path(__file__).resolve().parents[3]
-        for relative in ("tools/dev/dev.py", "scripts/ci/native_contracts.py"):
+        for relative in ("cmake.py", "scripts/ci/native_contracts.py"):
             path = self.root / relative
             source = path.read_text()
             prefix = ("import pathlib,sys\n"
                       f"sys.path.insert(0,{str(root)!r})\n"
                       "from tools.dev.build_lock import build_lock\n"
-                      "if '--preset' in sys.argv:\n"
-                      "    preset=sys.argv[sys.argv.index('--preset')+1]\n"
-                      "    lease=build_lock(pathlib.Path.cwd()/'build'/preset)\n"
-                      "    lease.__enter__()\n")
+                      "target=pathlib.Path.cwd()/'build'/sys.argv[-1]\n"
+                      "lease=build_lock(target)\n"
+                      "lease.__enter__()\n")
             path.write_text(prefix + source)
         self.assertEqual(self.execute(), 0 if os.name == "posix" else 1)
 
-    def test_finished_mode_is_snapshotted_before_another_cli_rewrites_its_reports(self):
+    def test_finished_mode_is_independent_of_another_cli_writing_shared_reports(self):
         driver = self.root / "scripts/ci/native_contracts.py"
         driver.write_text(driver.read_text() +
             "import time\n"
@@ -140,11 +174,14 @@ class NativeMatrixTests(unittest.TestCase):
                 if not finished.wait(6):
                     raise AssertionError("First mode did not finish")
                 build = self.root / "build/native-debug"
+                runtime = self.output / "native-debug/runtime"
                 report = build / "tdd/execution.json"
-                document = json.loads(report.read_text())
+                (build / "tdd/google").mkdir(parents=True)
+                document = json.loads((runtime / "execution.json").read_bytes())
                 for name, path in (("google", build / "tdd/google/probe.xml"),
                                    ("ctest", build / "ctest-results.xml")):
-                    originals[name] = path.read_bytes()
+                    source = runtime / ("google/probe.xml" if name == "google" else path.name)
+                    originals[name] = source.read_bytes()
                     payload = originals[name] + b"\n<!-- ordinary CLI report -->\n"
                     path.write_bytes(payload)
                     entry = (document["suites"][0] if name == "google"
@@ -181,12 +218,12 @@ class NativeMatrixTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(Path(artifact["path"]).read_bytes()).hexdigest(),
                              artifact["sha256"])
 
-    def test_missing_or_changed_junit_never_publishes_a_passing_snapshot(self):
+    def test_missing_or_changed_junit_never_publishes_a_passing_result(self):
         driver = self.root / "scripts/ci/native_contracts.py"
         source = driver.read_text()
         for name, mutation in (
                 ("missing", "(root/'google/probe.xml').unlink()"),
-                ("changed", "(build/'ctest-results.xml').write_text('<other/>')")):
+                ("changed", "(root/'ctest-results.xml').write_text('<other/>')")):
             with self.subTest(name=name):
                 self.output = self.root / ("build/matrix-" + name)
                 driver.write_text(source + "if preset=='native-debug': " + mutation + "\n")
@@ -195,7 +232,7 @@ class NativeMatrixTests(unittest.TestCase):
                 debug = next(item for item in summary["modes"]
                              if item["preset"] == "native-debug")
                 self.assertEqual(debug["status"], "failed")
-                self.assertEqual(debug["failed_stage"], "snapshot")
+                self.assertEqual(debug["failed_stage"], "reports")
 
     def test_invalid_cpu_or_memory_budgets_launch_no_children(self):
         for arguments in (("--jobs", "0"), ("--jobs", "5"),
@@ -218,6 +255,18 @@ class NativeMatrixTests(unittest.TestCase):
         path.write_text(json.dumps(data))
         self.assertNotEqual(self.execute(), 0)
         self.assertFalse(self.output.exists())
+
+    def test_checkout_local_directory_alias_rejected_before_execution(self):
+        (self.root / "build").mkdir()
+        (self.root / "other").mkdir()
+        alias = self.root / "build/native-debug"
+        try:
+            alias.symlink_to(self.root / "other", target_is_directory=True)
+        except OSError as error:
+            self.skipTest(str(error))
+        with patch.object(native_matrix, "ROOT", self.root):
+            with self.assertRaisesRegex(ValueError, "symlink|unaliased"):
+                native_matrix.selected_builds(self.presets, os.environ)
 
     def test_busy_build_lock_rejects_before_any_child_is_launched(self):
         entered, release = threading.Event(), threading.Event()
@@ -247,8 +296,19 @@ class NativeMatrixTests(unittest.TestCase):
         self.assertFalse((self.root / "build/native-debug/"
                           "configure.json").exists())
 
+    def test_missing_new_reports_cannot_reuse_an_earlier_success(self):
+        self.assertEqual(self.execute(), 0)
+        previous = (self.output / "execution.json").read_bytes()
+        (self.root / "scripts/ci/native_contracts.py").write_text("raise SystemExit(0)\n")
+        self.output = self.root / "build/retry"
+        self.assertEqual(self.execute(), 1)
+        current = json.loads((self.output / "execution.json").read_bytes())
+        self.assertEqual(current["status"], "failed")
+        self.assertFalse(any(mode["status"] == "passed" for mode in current["modes"]))
+        self.assertEqual((self.root / "build/matrix/execution.json").read_bytes(), previous)
+
     def test_failed_mode_cancels_other_owned_child_and_preserves_failure(self):
-        driver = self.root / "tools/dev/dev.py"
+        driver = self.root / "cmake.py"
         driver.write_text(driver.read_text() +
             "if action=='build' and preset=='native-debug': "
             "raise SystemExit(7)\n"
@@ -267,7 +327,7 @@ class NativeMatrixTests(unittest.TestCase):
                             for record in cancelled))
 
     def test_interrupt_cancels_only_owned_children_and_returns_130(self):
-        driver = self.root / "tools/dev/dev.py"
+        driver = self.root / "cmake.py"
         driver.write_text(driver.read_text() +
                           "if action=='build': time.sleep(30)\n")
         observed = []
@@ -302,10 +362,9 @@ class NativeMatrixTests(unittest.TestCase):
 
     def test_interrupted_preflight_keeps_real_130_and_withdrawal_receipt(self):
         driver = self.root / "tools/dev/dev.py"
-        driver.write_text(driver.read_text().replace(
-            "if action=='doctor': raise SystemExit(0)",
-            "if action=='doctor': "
-            "(root/'doctor-ready').write_text('started'); time.sleep(30)"))
+        driver.write_text(driver.read_text() +
+                          "import pathlib, time\n"
+                          "pathlib.Path('doctor-ready').write_text('started'); time.sleep(30)\n")
 
         def interrupt():
             deadline = time.monotonic() + 5

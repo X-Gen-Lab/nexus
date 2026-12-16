@@ -1,0 +1,16 @@
+{
+  "esp32s3-psram": {
+    "profile": "full",
+    "target": "esp32s3",
+    "cores": 2,
+    "idf": "v6.0",
+    "tool": "f556eb8b42ff8c0bb748243afa391a216b3482b7d3724e5c2aa6870952b76b74",
+    "config": "d1ff7b1ff667cb8b3318f9d5de6ba7f9da0dbb60be56d74bdd9740102b9830af",
+    "ceilings": {
+      "flash_image": 352256,
+      "iram": 69632,
+      "internal_static": 23296,
+      "external_static": 0
+    }
+  }
+}

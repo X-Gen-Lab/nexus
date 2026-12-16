@@ -48,13 +48,16 @@ provider 上限不是已测镜像、stack、吞吐或 latency。
 `list-bindings` 仅选择 `--assembly`／`--board`／`--board-package` 之一。Board-first
 查询不虚构 backend／clock，它们显示为 `null`；`--kind uart` 可按类别过滤。
 `--json` 显示真实 implementation、执行形态、DMA path、按模式归一化的
-`resource_keys`／`occupied_resources`。Board 查询包含 SoC／Board reservation，
-assembly 查询还包含已选 owner。polling 不占另一 DMA 路线。assembly 查询核对事实
+`resource_keys`／`occupied_resources`。Board 查询包含 SoC／Board reservation。
+在装配查询中，`resource_scope` 为 `selected controller claims` 的条目直接列出该模式
+已取得的资源键和 DMA 通路。其他条目只展示候选条件。DMA 完成由外设通知或轮询
+时，DMA 通路本身不要求 DMA 中断。装配查询核对事实
 字节与 resolved input hash 后才追加只读视图；候选仍为
 `admission = "configuration-required"`，clock、backend、options 和完整资源集还需
 正常解析，缺失接线仍然缺失。
 
-`diff` 比较实际 platform、route、mode、storage、endpoint、clock、budget 决策；
+`diff` 和链接摘要共用[有效装配决策](../../docs/reference/contracts/integration.md)。
+例如 `can_domain.filters[0].id` 定位第一个过滤器的匹配值。预算上限也进入差异；
 instance path 定位字段，`$order` 保留有意义的声明顺序。`before_present`／
 `after_present` 区分缺字段与显式 `null`。只改文件名／配置 hash 不算有效配置变化，
 两份输入必须都可解析才打印比较。
@@ -126,10 +129,11 @@ python -m tools.configure.packages --schema
 外部 Python 插件，包内 CMake 仍是受信构建代码，哈希保证身份，不是执行沙箱。
 
 `configuration_code_paths.json` 与 `generator-identity.json` 记录实际配置代码的
-失效范围。CPU runtime 不依赖平台装配专用引擎；已验证的非 ThreadX 后端不包含
-ThreadX 策略模块，非 FreeRTOS 后端不包含其 lowpower 策略叶子模块。
-仍无条件导入的 factory／I/O 公共模块与 SDK 校验器的导入闭包
-继续记录。使用归档导入的装配会把 `tools/nexus_tooling/vendor_source.py` 计入代码身份，
+失效范围。独立 CPU Runtime 通过 `runtime.py --assembly` 读取装配，
+复用 `cpu.py` 与 `kernel.py` 的不可变执行配置。源码消费时无需平台 IR、
+factory、I/O 或组件目录。安装 SDK 仍核验完整清单和校验器导入闭包。
+非 ThreadX 后端不包含 ThreadX 策略模块，非 FreeRTOS 后端不包含 lowpower 策略模块。
+使用归档导入的装配会把 `tools/nexus_tooling/vendor_source.py` 计入代码身份，
 把锁文件和逐项核验过的供应商文件计入 `input_paths.json`。CMake 监听这两份路径表，
 并根据 `NEXUS_INPUT_TREES` 检测已选导入目录下文件的增加与删除。
 已安装 Source SDK 的平台与 CPU runtime 同时跟踪清单和校验器。

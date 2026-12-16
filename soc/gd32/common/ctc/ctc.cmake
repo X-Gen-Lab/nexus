@@ -25,7 +25,9 @@ function(nexus_gd_ctc startup_usage part clock)
     )
     target_include_directories(
         nexus_gd32_ctc
-        PUBLIC "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/include"
+        PUBLIC
+            "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/include"
+            "${NEXUS_SOURCE_DIR}/platform/include"
     )
     target_link_libraries(
         nexus_gd32_ctc

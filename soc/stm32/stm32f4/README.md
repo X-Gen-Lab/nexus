@@ -732,7 +732,7 @@ controller，外部连接器不据此获得 Board 资格。模型、ARM ELF 和�
 
 ## 默认平台协调与可选资源切片
 
-默认装配通过 Core 私有 `platform_lifecycle_impl.h` 协调整个平台，F4 私有
+默认装配通过 Platform 私有 `platform_lifecycle_impl.h` 协调整个平台，F4 私有
 `stm32f4_platform_lifecycle_impl.h` 提供 system start、resources acquire、resources
 release 和 system release 的手写 C 实现。生成器只写只读配置与固定调用，使编译器
 在同一编译单元看到已选配置，裁剪恒定校验、未选 owner 和无诊断路径的元数据操作。

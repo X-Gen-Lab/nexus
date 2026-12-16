@@ -74,6 +74,8 @@ cmake --build "$work/external" --parallel 2
 
 开发快照需要打包参数 `--development-fixture` 和显式消费参数 `-DNEXUS_ALLOW_SOURCE_SDK_FIXTURE=ON`。该组合不授予发行资格。产品可参考[工程入口](../../tests/integration/esp_idf/CMakeLists.txt)，在 IDF 发现组件前把 `integrations/esp_idf/nexus` 加入 `EXTRA_COMPONENT_DIRS`，由应用组件声明 `REQUIRES nexus`。
 
+解析结果中的 `bindings[].kind` 决定常规外设的编译范围。GPIO 和 UART 必选，C3 的 I²C 与 SPI 互斥，经典 ESP32 不提供该 I²C 端口。直接使用扩展时，在应用顶层 CMake 引入 `project.cmake` 后、调用 `project()` 前声明所需列表。例如，`idf_build_set_property(NEXUS_IDF_EXTENSIONS "adc;socket")` 只选用 ADC 和套接字扩展。其余选项为 `counter`、`partition`、`twai` 和 `wave`，实际可用性仍受芯片和 SDK 限制。
+
 ## 运行与退出
 
 1. IDF 启动 FreeRTOS 后，在同一固定核任务中调用 `nx_idf_attach()`。成功后才使用生成的只读端口。应用负责推进 I/O 和监督任务。参考[静态任务和退出](../../os/esp_idf/README.md)。

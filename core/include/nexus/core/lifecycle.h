@@ -70,19 +70,19 @@ typedef struct {
     const void* context;
 } nx_lifecycle_plan_t;
 
-/** \brief Public observation of a serialized transaction, never a lock. */
+/** \brief BUSY guards callback reentry, never concurrent execution. */
 typedef enum {
     NX_LIFECYCLE_IDLE = 0,
-    NX_LIFECYCLE_STARTING,
+    NX_LIFECYCLE_BUSY,
     NX_LIFECYCLE_ACTIVE,
-    NX_LIFECYCLE_STOPPING,
     NX_LIFECYCLE_DRAINING
 } nx_lifecycle_phase_t;
 
 /**
  * \brief           Zero-initialized caller-owned engine state.
  * \note            Fields are readonly to callers after first use. cursor is
- *                  the unreleased prefix, not a hardware receipt. primary keeps
+ *                  the unreleased prefix. ACTIVE requires the entire plan,
+ *                  DRAINING a nonempty prefix. primary keeps
  *                  the most recent start failure; cleanup keeps the latest
  *                  cleanup result independently. No config pointer is copied
  *                  into RAM beyond bound plan identity. Separate live engines

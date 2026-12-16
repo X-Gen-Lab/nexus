@@ -225,9 +225,17 @@ class ChildGroups:
         return cls(limit, MappingProxyType(cases),
                    _path(value["bindings"]) if "bindings" in value else None, before)
 
-    def project(self, children, parent_roles, parent_integration, *, parent_counts=None):
+    def validate(self, children):
+        """Require a bounded group the selected layout can actually emit."""
         if not isinstance(children, tuple) or len(children) > self.limit:
             raise ValueError("Child groups require a bounded immutable child tuple")
+        for child in children:
+            _immutable(child)
+            if child.driver not in self.cases:
+                raise ValueError("Child driver has no selected static group: " + child.driver)
+
+    def project(self, children, parent_roles, parent_integration, *, parent_counts=None):
+        self.validate(children)
         if not isinstance(parent_roles, Mapping):
             raise ValueError("Child parents require the selected role mapping")
         if parent_integration is not None:
@@ -242,13 +250,10 @@ class ChildGroups:
                 raise ValueError("Child metadata requires an immutable endpoint index")
         declarations, prepare, close, used = [], [], [], set()
         for index, child in enumerate(children):
-            _immutable(child)
             identity = _identifier(child.id, "Endpoint identity")
             if identity in used:
                 raise ValueError("Child identities collide after C normalization")
             used.add(identity)
-            if child.driver not in self.cases:
-                raise ValueError("Child driver has no selected static group: " + child.driver)
             binding = None
             if bindings is not None:
                 if child.id not in bindings:

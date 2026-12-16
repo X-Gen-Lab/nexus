@@ -8,7 +8,7 @@ nexus_google_test(gd32f470_spi_dma_test
         "${shared}/spi.c" "${shared}/gd_spi_core_ops.c"
         "${spl}/Source/gd32f4xx_spi.c" "${spl}/Source/gd32f4xx_rcu.c"
         "${spl}/Source/gd32f4xx_dma.c"
-    LIBRARIES Nexus::IO Nexus::IODMA Nexus::Arch
+    LIBRARIES Nexus::IOSPIAsync Nexus::CoreTime Nexus::IODMA Nexus::Arch
     INCLUDES "${soc}" "${soc}/private" "${soc}/drivers/spi" "${shared}" "${NEXUS_SOURCE_DIR}/io/private"
 )
 target_include_directories(

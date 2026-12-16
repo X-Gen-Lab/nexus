@@ -50,7 +50,7 @@ class DeviceSDKPayloadTests(unittest.TestCase):
             "controller.h", "timer_capture_impl.h"))
         required.update("drivers/ip/bxcan/" + name for name in (
             "can_controller.c", "can_controller.h", "cortex_m_port.h"))
-        self.assertLessEqual(required, set(sdk.REQUIRED_FILES))
+        self.assertLessEqual(required, set(sdk.default_source_files()))
         self.assertTrue(all(sdk.selected(name) for name in required))
 
 
@@ -212,7 +212,7 @@ class DeviceSDKPayloadTests(unittest.TestCase):
                  "soc/stm32/stm32f4/system/stm32f407_system.h",
                  "tests/support/native/descriptor.py",
                  "tests/support/native/drivers/rtc_lptim.c"}
-        required = (*sdk.REQUIRED_FILES, *sdk.HOST_SUPPORT_FILES)
+        required = (*sdk.default_source_files(), *sdk.HOST_SUPPORT_FILES)
         self.assertFalse(names - set(required),
                          "Missing immutable omission guard: " +
                          repr(sorted(names - set(required))))

@@ -30,16 +30,20 @@ I/O 为应用和组件提供公共 C11 类型，为 SoC 的具体实现规定操
 保留公共合同以接纳调用者自定义实现，不新增生产 SoC。所有配置组合可见公共头，未选操作
 不成为第二个隐式具体实现；编译选择与最终 ELF GC 分别测量。
 
-组件目标自己声明 I/O 域依赖。如 `Nexus::TMP117I2C` 链接
-`Nexus::IOI2C`，外部资源责任者可提供端点，无需在装配中虚构物理控制器。
+组件目标自己声明 I/O 域依赖。`Nexus::BMP280SPI` 和 `Nexus::TMP117I2C` 分别链接
+`Nexus::IOSPI` 和 `Nexus::IOI2C` 同步端口，外部资源责任者也可提供端点。
+按[操作选择目标](../docs/reference/contracts/build-system.md)，分别引入异步提交与推进、
+帧、分段事务、DMA 事务或软件总线恢复。控制器仍由唯一的具体实现管理。
 `Nexus::IOUART` 提供普通 UART、共享格式校验及必要 wake；word、连续流和 RS485
 分别由 `Nexus::IOUARTWord`、`Nexus::IOUARTStream`、`Nexus::IOUARTRS485` 显式提供。
 生产装配按实际模式连接扩展；App 自行装配 RS485 时显式链接适配目标。Native／Runtime
 仍允许调用者提供实现，不因缺少 TOML 物理实例而丢失公共接口。
-SPI 公共辅助只依赖必要 wake，所选 SoC DMA 模式显式连接 DMA；ADC 的流 profile 与
+所选 SoC DMA 模式显式连接 DMA。ADC 的流 profile 与
 依赖由 `Nexus::IOADCStream` 提供，所选 ADC 流模式连接该目标；ADC-group 的 block
-模式按需连接共享 stream／DMA 目标。Block／USB 实际路径共用的 DMA 校验依赖继续
-保留；拆分以真实调用和消费者构建为依据。
+模式按需连接共享 stream／DMA 目标。同步块设备和 USB 描述校验可独立使用。
+异步块传输和 USB 控制器仍按实际路径保留 DMA 校验。
+在 `nexus_io_domain` 中声明公共域即加入 Native 与 Runtime 的 `Nexus::IO`。
+仅由依赖或独立目标引入的辅助域和扩展使用 `EXPLICIT`。物理装配始终按解析结果选域。
 域静态库在选择或链接前排除构建，共享机制只编译一次；可选目标
 仍可能出现在 `compile_commands.json`，实际选中的 Ninja 命令闭包和一次新构建
 才能证明编译了什么。
@@ -138,7 +142,9 @@ F479 SDRAM 另有显式 `graphics-owned` 模式，所选 LTDC／DMA2D 通过
 
 ## 借用、进度与排空
 
-直接路径在允许上下文中由一个串行执行者推进。请求和有效数据
+直接路径在允许上下文中由一个串行执行者推进。UART、SPI 和 I²C 的
+`nx_*_port_service()` 直接报告分派结果。成功仅表示调用了一次对应实现，
+进度和结清需按请求合同观察。请求和有效数据
 始终调用者持有，但借用持续到 acquire 观察 SETTLED。取消／截止时间／失败
 排空不撤销借用；具体实现先撤硬件／IRQ／延后引用，最后以 release
 发布。QUARANTINED 保留存储和清理责任。

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 2c06f724ae796cacb2efc33ad62d242c954dc63046692998ad08cc437efb78e4\n"
+"X-Nexus-Source-SHA256: cad97ec0c11d930b3ed704bf15d2e9640c08df2170a03669648d72f5010364f6\n"
 
 #: ../../../../../../docs/reference/platforms/support.md:9
 msgid "精确平台支持"
@@ -487,17 +487,18 @@ msgstr ""
 msgid "SMBus packet PEC"
 msgstr "SMBus packet PEC"
 
-#: ../../../../../../docs/reference/platforms/support.md:0
+#: docs/reference/platforms/support.md:0
 msgid ""
-"可选 `Nexus::SMBus` 复用 7-bit 异步 I2C endpoint 和原强类型 ID；独立 companion 返回原静态 faces"
-" 的只读绑定。有限 write／read／write-read；32 B 包含 command／count，外层贷款直到内部 I2C drain 和 "
-"PEC 结清"
+"生成绑定复用双向七位 I2C 端点 ID。GD32F403ZET6、GD32F470ZGT6 的 `smbus-host-poll` "
+"在同步调用返回时归还缓冲区。异步 IRQ 或 DMA 端点借用至外层请求结清。每方向最多 32 B，含命令和计数字节。读取成功且 PEC "
+"有效后才能使用数据"
 msgstr ""
-"Optional `Nexus::SMBus` reuses a 7-bit asynchronous I2C endpoint and its "
-"existing strong ID; a separate companion returns readonly bindings to the "
-"existing static faces. Finite write/read/write-read; the 32 B limit includes"
-" command/count, and the outer borrow remains until the inner I2C drain and "
-"PEC settle"
+"Generated bindings reuse bidirectional seven-bit I2C endpoint IDs. On "
+"GD32F403ZET6 and GD32F470ZGT6, `smbus-host-poll` releases buffers on "
+"synchronous return. Asynchronous IRQ or DMA endpoints retain the borrow "
+"until the outer request settles. Each direction allows up to 32 B including "
+"command and count bytes. Use received data only after a successful read with"
+" valid PEC"
 
 #: ../../../../../../docs/reference/platforms/support.md:0
 msgid ""

@@ -1,6 +1,6 @@
 # One exact SDIO owner; the clock variant retains only its crossing contract.
 nexus_google_test(nexus_block_port_test SOURCES "${nexus_google_root}/io/block_port_test.cpp"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IOBlock
 )
 include("${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/sdk/STM32SDIO.cmake")
 
@@ -10,7 +10,7 @@ function(nexus_sdio_contract target)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/sdio/sdio.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/system/platform_cold.c"
-        LIBRARIES Nexus::IO
+        LIBRARIES Nexus::CoreTime Nexus::IOBlockAsync Nexus::IOSDIO Nexus::IODMA
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"
             "${nexus_google_root}/soc/stm32/stm32f4/sdio"

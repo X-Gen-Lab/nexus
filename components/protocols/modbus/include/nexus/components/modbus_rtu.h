@@ -7,9 +7,7 @@
 #define NX_MODBUS_RTU_H
 
 #include "nexus/components/modbus_registers.h"
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
+#include "nexus/core/status.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -17,14 +15,16 @@ extern "C" {
 
 #define NX_MODBUS_ADU_MAX 256u
 
-/* All deadlines are absolute monotonic microseconds. write may use DMA, but
- * drain must observe the final stop bit before success. After any write/drain
- * error, abort_and_settle MUST stop DMA and settle all callbacks before
- * success. If abort fails the link is latched FAULTED, its TX storage is
- * retained, and DE remains asserted until recover settles the port. This is a
- * port failure, not a normal timeout. A port must never retain bytes after
- * successful drain or abort. direction(false) must leave the transceiver in
- * receive mode.
+/* The owner keeps one live monotonic microsecond domain through stop. Report
+ * an unavailable clock as UINT64_MAX. Zero can be a valid first reading.
+ * All deadlines are finite and absolute. Enforce expiry including equality
+ * inside each port call. Clock and direction callbacks must be bounded.
+ *
+ * Even a failed write may retain TX. Successful drain observes the final
+ * stop bit. Successful abort_and_settle proves the transmitter is quiet.
+ * Both must withdraw IRQ, DMA and callback references before success.
+ * Until settlement, keep DE asserted and TX intact. direction(false) must
+ * leave the transceiver in receive mode.
  */
 typedef struct {
     void* context;
@@ -39,7 +39,8 @@ typedef enum {
     NX_MODBUS_RX_IDLE = 0,
     NX_MODBUS_RX_FRAME,
     NX_MODBUS_RX_DISCARD,
-    NX_MODBUS_LINK_FAULTED
+    NX_MODBUS_LINK_FAULTED,
+    NX_MODBUS_LINK_BUSY
 } nx_modbus_link_state_t;
 
 typedef struct {
@@ -64,11 +65,16 @@ typedef struct {
     nx_modbus_rs485_port_t port;
 } nx_modbus_config_t;
 
-/* Public storage permits static allocation. Treat fields as private. */
+/* Zero-initialize before first use. Only read diagnostics between calls.
+ * primary records the last TX attempt. cleanup tracks the latest settlement
+ * or receive-mode restoration result, including explicit retries.
+ */
 typedef struct {
     nx_modbus_config_t config;
     nx_modbus_counters_t counters;
     nx_modbus_link_state_t state;
+    nx_result_t primary;
+    nx_result_t cleanup;
     uint32_t t1_5_us;
     uint32_t t3_5_us;
     uint64_t last_byte_us;
@@ -79,7 +85,7 @@ typedef struct {
     uint8_t tx[NX_MODBUS_ADU_MAX];
     uint16_t values[NX_MODBUS_REGISTER_MAX];
     bool initialized;
-    bool clock_started;
+    uint8_t cleanup_step;
 } nx_modbus_rtu_t;
 
 /**
@@ -91,13 +97,12 @@ typedef struct {
 uint16_t nx_modbus_crc16(const uint8_t* bytes, size_t length);
 /**
  * \brief           Initialize an unused or fully quiesced protocol instance
- * \param[out]      server: Caller-owned storage, no existing transport borrow
+ * \param[in,out]   server: Initially zeroed storage, no live transport borrow
  * \param[in]       config: Explicit register/RS485 ports and finite budgets
  * \return          True when initialized into RX silence acquisition
- * \note            Task-only; configuration is copied, contexts stay live.
- *                  First direction(false) failure is reported; no worker or
- *                  UART is created. Reinitializing a faulted TX borrow is
- *                  prohibited; stop/recover it first.
+ * \note            Serialize all calls in one task. Keep port contexts and
+ *                  one ready clock domain live through stop. A faulted live
+ *                  instance rejects initialization until recover or stop.
  */
 bool nx_modbus_rtu_init(nx_modbus_rtu_t* server,
                         const nx_modbus_config_t* config);
@@ -119,10 +124,11 @@ bool nx_modbus_rtu_feed(nx_modbus_rtu_t* server, uint8_t byte,
  * \param[in]       now_us: Snapshot in the same monotonic domain
  * \return          True for successful progress, false for clock/transport
  *                  error
- * \note            Task-only, explicit external scheduling. RS485 drain must
- *                  observe the final stop bit. Failed abort retains TX bytes
- *                  and asserted DE in LINK_FAULTED; keep instance/port alive
- *                  until successful recover or stop.
+ * \note            Task-only. Write and drain share a finite deadline.
+ *                  Failed settlement retains TX bytes and asserted DE in
+ *                  LINK_FAULTED. Keep the instance and ports live until
+ *                  recover or stop succeeds. Inspect primary and cleanup
+ *                  separately before the next reply.
  */
 bool nx_modbus_rtu_poll(nx_modbus_rtu_t* server, uint64_t now_us);
 /**
@@ -135,9 +141,9 @@ void nx_modbus_rtu_rx_error(nx_modbus_rtu_t* server, uint64_t now_us);
 /**
  * \brief           Settle retained TX then restore receive silence acquisition
  * \param[in,out]   server: Initialized serialized instance with live ports
- * \return          True only after actual port abort/drain and receive
- *                  direction
- * \note            Explicit task maintenance action, no fabricated recovery.
+ * \return          True only after settlement and return to receive mode
+ * \note            Task-only. Retry unfinished cleanup with a fresh finite
+ *                  abort budget. A retry preserves the original TX result.
  */
 bool nx_modbus_rtu_recover(nx_modbus_rtu_t* server);
 /**
@@ -146,8 +152,8 @@ bool nx_modbus_rtu_recover(nx_modbus_rtu_t* server);
  * \return          True when no transport borrow remains and instance is
  *                  stopped; false preserves fault state, TX bytes and all port
  *                  lifetime obligations
- * \note            Stop future feed/poll users first. No future use except
- *                  explicit initialization is allowed after successful stop.
+ * \note            Stop future feed/poll users first. Repeated stop returns
+ *                  false without touching the port after successful stop.
  */
 bool nx_modbus_rtu_stop(nx_modbus_rtu_t* server);
 

@@ -6,7 +6,7 @@
 #ifndef NEXUS_STM32F4_PLATFORM_LIFECYCLE_H
 #define NEXUS_STM32F4_PLATFORM_LIFECYCLE_H
 
-#include "nexus/core/platform_lifecycle.h"
+#include "nexus/platform/lifecycle.h"
 #include "system/stm32f407_packet_cold.h"
 
 /** \brief Optional Ethernet receipt; its concrete owner supplies the type. */

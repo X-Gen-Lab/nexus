@@ -66,10 +66,6 @@ TEST_F(ArchSecurity, FeatureFactsDoNotDiscoverOrTouchHardware) {
     EXPECT_EQ(features.dwt_cycle_counter, NEXUS_ARCH_HAS_DWT_CYCCNT != 0);
 }
 
-TEST_F(ArchSecurity, CurrentSecurityStateIsCompiledAndReadOnly) {
-    EXPECT_EQ(nx_arch_security_state(), NEXUS_ARCH_SECURITY_STATE);
-}
-
 TEST_F(ArchSecurity, EncodesOnlyRequestedNonsecureCallableRegion) {
     nx_arch_sau_words_t words = {};
     ASSERT_EQ(nx_arch_sau_encode(&region, &words), NX_ARCH_OK);

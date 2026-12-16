@@ -16,14 +16,17 @@ extern "C" {
 typedef struct {
     uint32_t pclk_hz;
     uint32_t mode;
-    union {
-        struct {
-            uint32_t type, speed, pull, af;
-        } f470;
+    struct {
+#if defined(GD32F403)
         struct {
             uint32_t apb2_clocks;
             bool controller;
         } f403;
+#else
+        struct {
+            uint32_t type, speed, pull, af;
+        } f470;
+#endif
     } route;
     bool pins_owned, ready, active, fault;
 } nx_gd32_i2c_t;

@@ -25,7 +25,7 @@ class SDKProfilePolicyTests(unittest.TestCase):
             "components/buses/i3c_controller/include/nexus/components/i3c_controller.h",
             "components/buses/i3c_controller/include/nexus/components/i3c_controller_storage.h",
         }
-        self.assertLessEqual(required, set(self.packager.REQUIRED_FILES))
+        self.assertLessEqual(required, set(self.packager.default_source_files()))
         self.assertTrue(all(self.packager.selected(name) for name in required))
 
     @classmethod
@@ -38,20 +38,15 @@ class SDKProfilePolicyTests(unittest.TestCase):
             spec.loader.exec_module(module)
             setattr(cls, name, module)
 
-    def test_optional_ui_and_drive_sources_are_exported_only_when_selected(self):
+    def test_drive_sources_are_exported_only_when_selected(self):
         plain = self.packager.source_profile()
-        default_dependencies = self.packager.runtime_dependency_closure(plain)
-        for component, path, source, notice in (
-                ('cia402', 'ext/canopennode', '301/CO_NMT_Heartbeat.c', 'LICENSE'),
-                ('lvgl', 'ext/lvgl', 'src/core/lv_obj.c', 'LICENCE.txt')):
-            with self.subTest(component=component):
-                self.assertNotIn(path, default_dependencies)
-                profile = self.packager.source_profile(components=(component,))
-                self.assertIn(path,
-                              self.packager.runtime_dependency_closure(profile))
-                required = set(self.packager.required_files(ROOT, profile))
-                self.assertIn(path + '/' + source, required)
-                self.assertIn(path + '/' + notice, required)
+        path = 'ext/canopennode'
+        self.assertNotIn(path, self.packager.runtime_dependency_closure(plain))
+        profile = self.packager.source_profile(components=('cia402',))
+        self.assertIn(path, self.packager.runtime_dependency_closure(profile))
+        required = set(self.packager.required_files(ROOT, profile))
+        self.assertIn(path + '/301/CO_NMT_Heartbeat.c', required)
+        self.assertIn(path + '/LICENSE', required)
 
     def test_each_gd32_package_exports_its_timer_without_a_sibling(self):
         header = 'soc/gd32/common/timebase/timer1.h'
@@ -348,10 +343,12 @@ class SDKProfilePolicyTests(unittest.TestCase):
                 _, source, _, _, _ = self.prepared(Path(tmp), name)
                 cmake = (source / 'CMakeLists.txt').read_text()
                 if profile.scenario == 'smart_components':
-                    for target in ('AlgorithmsCMSISNN', 'ATECC608B',
-                                   'LSM6DSOX', 'CANopen', 'LVGL'):
-                        self.assertIn('Nexus::' + target, cmake)
-                    self.assertNotIn('Nexus::LVGLProfile', cmake)
+                    resolved = configure.resolve_ir(
+                        source / 'assembly.toml', root=ROOT, test_support=True)
+                    self.assertCountEqual(resolved.components,
+                                          ('atecc608b', 'lsm6dsox', 'canopen'))
+                    self.assertIn('target_link_libraries(installed_public PRIVATE '
+                                  'Nexus::ATECC608B Nexus::LSM6DSOX Nexus::CANopen)', cmake)
                     self.assertNotIn('#include "cryptoauthlib.h"',
                                      (source / 'application.c').read_text())
                 else:

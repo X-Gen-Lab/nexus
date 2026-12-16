@@ -18,7 +18,7 @@ OS 层提供公共任务、通知、等待、queue 和 channel 合同，由编�
 不强制经过 OS；原生通知槽、Tick、MPU／Secure 等仍为明确扩展。
 
 统一源码接口的[架构设计](../docs/explanation/os-portability.md)与
-[实施记录](../docs/development/os-portability-plan.md)维护设计和退出条件。当前分支
+[执行合同](../docs/reference/contracts/os/execution.md)说明行为与退出条件。当前分支
 实现不自动取得最终软件候选、SDK 消费或实板资格，各项按实际执行结果验收。
 
 | 入口 | 内容 |

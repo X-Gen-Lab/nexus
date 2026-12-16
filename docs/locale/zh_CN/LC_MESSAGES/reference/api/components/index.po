@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: b87ec6ff15ccd59d975b466b77b5d96ea112e0a8b396c1b78eedf09b4b64a0fb\n"
+"X-Nexus-Source-SHA256: a2233883434d1fd18a27ea20940a1b1aec3eff4a7f29e2cecf46bb8534c83942\n"
 
 #: ../../../../../../../docs/reference/api/components/index.md:10
 msgid "Optional component reference"
@@ -40,9 +40,8 @@ msgstr "产品输入"
 msgid "Numeric processing and control"
 msgstr "数值处理与控制"
 
-#: ../../../../../../../docs/reference/api/components/index.md:0
-msgid "[Algorithms](algorithms.md), [motor and axis control](control.md)"
-msgstr "[算法](algorithms.md)、[电机与轴控制](control.md)"
+msgid "[Algorithms](algorithms.md)"
+msgstr "[算法](algorithms.md)"
 
 #: ../../../../../../../docs/reference/api/components/index.md:0
 msgid "Units, coefficients, sample interval and independent history"

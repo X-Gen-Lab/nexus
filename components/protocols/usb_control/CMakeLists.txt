@@ -6,7 +6,7 @@ target_include_directories(
 )
 target_link_libraries(
     nexus_usb_descriptors
-    PUBLIC Nexus::IOUSBDevice
+    PUBLIC Nexus::IOUSBProfile
     PRIVATE nexus_build_options nexus_owned_warnings
 )
 add_library(Nexus::USBDescriptors ALIAS nexus_usb_descriptors)

@@ -3,6 +3,9 @@ name: Platform Contracts
 on:
   workflow_call:
     inputs:
+      assemblies:
+        type: string
+        required: true
       hosted:
         type: string
         default: ''
@@ -51,7 +54,8 @@ jobs:
           source "$sdk/export.sh"
           python -m pip install -r dependencies/esp-idf-linux-cp312.txt
           python -m pip check
-          python -B -m unittest tools.esp_idf.test_generate tools.esp_idf.test_identity
+          python -B tools/testing/run_tool_tests.py --suite esp-idf \
+            --report build/esp-hosted/tools-esp-idf.json
           python -B tools/esp_idf/identity.py --sdk "$sdk" --archives \
             --compiler "$(command -v riscv32-esp-elf-gcc)"
       - name: Configure, link and inspect selected images offline
@@ -78,12 +82,9 @@ jobs:
               -DIDF_TARGET="$target" -DSDKCONFIG="$out/sdkconfig" "${defaults[@]}" \
               -DNEXUS_ROOT="$PWD" -DNEXUS_ASSEMBLY="$assembly"
             cmake --build "$out" --parallel 4
-            python -B scripts/ci/esp_hosted.py --build "$out" --target "$target" \
+            python -B scripts/ci/esp_hosted.py --budget --build "$out" --target "$target" \
+              --tool-report build/esp-hosted/tools-esp-idf.json \
               --root "$PWD" --assembly "$assembly" --output "$out/report.json"
-            if [[ "${profile#*/}" == example ]]; then
-              python -B scripts/ci/esp_budget.py --image "$target" full "$out/hosted_check.elf" \
-                --limits "tests/integration/esp_budget/$target.json" --output "$out/memory.json"
-            fi
           done
       - name: Preserve hosted artifacts and evidence
         if: always()
@@ -92,6 +93,7 @@ jobs:
         with:
           name: esp-hosted
           path: |
+            build/esp-hosted/tools-esp-idf.json
             build/esp-hosted/**/report.json
             build/esp-hosted/**/memory.json
             build/esp-hosted/**/*.elf
@@ -347,24 +349,13 @@ jobs:
           artifact: ${{ steps.evidence.outputs.artifact-id }}
           sha256: ${{ steps.evidence.outputs.artifact-digest }}
 
-  reference-plan:
-    name: Plan independent assembly checks
-    runs-on: ubuntu-24.04
-    outputs:
-      matrix: ${{ steps.references.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: references
-        run: python3 scripts/ci/assembly_chunks.py plan >> "$GITHUB_OUTPUT"
-
   assemblies:
     name: Assembly checks (${{ matrix.chunk }})
-    needs: reference-plan
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.reference-plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(inputs.assemblies) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -373,6 +364,8 @@ jobs:
       - uses: ./.github/actions/setup-build
         with:
           preset: ${{ matrix.preset }}
+          chunk: ${{ matrix.chunk }}
+          digest: ${{ matrix.digest }}
           arm: 'true'
       - name: Run each assembly with its own output and command receipts
         env:

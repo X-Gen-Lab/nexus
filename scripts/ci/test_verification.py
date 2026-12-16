@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts.ci import verification as gate
 
@@ -30,6 +31,19 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(sum(len(r.get("cases", ())) for r in self.plan["obligations"]), 75)
         self.assertEqual({row["id"] for row in self.results if row["checkout"] == "2" * 40},
                          {"style", "sdk"})
+
+    def test_tool_and_integration_receipts_are_individually_mandatory(self):
+        workers = {r["id"]: r for r in self.results}
+        for name, suites in (("tools", ("ci", "configure", "testing")),
+                             ("integration", ("integration", "freertos"))):
+            self.assertCountEqual(workers[name]["reports"],
+                                  [f"quality/tools-{suite}.json" for suite in suites])
+            with self.assertRaisesRegex(ValueError, "missing results"):
+                gate.aggregate(self.plan, [r for r in self.results if r["id"] != name])
+        bad = deepcopy(workers)
+        bad["integration"]["reports"] = bad["tools"]["reports"]
+        with self.assertRaisesRegex(ValueError, "incomplete report set"):
+            gate.aggregate(self.plan, bad.values())
 
     def test_hosted_impact_uses_assembly_ownership_and_expands_shared_changes(self):
         def selected(*paths, mode="full", event="pull_request"):
@@ -69,7 +83,7 @@ class VerificationTests(unittest.TestCase):
             assembly = gate.ROOT / "boards/espressif/esp32c3/example.toml"
             config = (path.parent / "config/sdkconfig.json")
             config.parent.mkdir(parents=True)
-            config.write_text('{"IDF_TARGET":"esp32c3"}')
+            config.write_text('{"IDF_TARGET":"esp32c3","FREERTOS_NUMBER_OF_CORES":1}')
             resolved = path.parent / "esp-idf/nexus/bindings/resolved.json"
             resolved.parent.mkdir(parents=True)
             identity = dict(target="esp32c3", assembly_sha256=gate.file_digest(assembly),
@@ -92,7 +106,8 @@ class VerificationTests(unittest.TestCase):
                           source_tree=self.origin["tree"], dirty=False,
                           provenance=dict(commit=self.origin["checkout"], tree=self.origin["tree"],
                                           dirty=False, root=str(gate.ROOT), submodules=[]),
-                          physical_qualification="not_executed", memory={".iram0.text": 3},
+                          physical_qualification="not_executed",
+                          memory={".iram0.text": 3, ".dram0.bss": 4},
                           sdk_commit=lock["commit"], artifacts=files,
                           app=dict(units=10, compiler="a"*64, owners={
                               "call_start_cpu0": "esp_system", "vTaskStartScheduler": "freertos",
@@ -101,10 +116,64 @@ class VerificationTests(unittest.TestCase):
                               "esp_timer_get_time": "esp_timer", "nx_arch_critical_enter": "nexus"}),
                           boot=dict(units=7, compiler="a"*64, owners={"call_start_cpu0": "main"}))
             path.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "budget"):
+                gate.read_reports(build, row, self.origin)
+            from scripts.ci import esp_budget
+            label, policy = esp_budget.hosted_policy(gate.ROOT, assembly)
+            policy.update(config=identity["sdkconfig_sha256"], tool=report["app"]["compiler"])
+            policy_lookup = mock.patch.object(esp_budget, "hosted_policy", return_value=(label, policy))
+            policy_lookup.start()
+            self.addCleanup(policy_lookup.stop)
+            sample = dict(policy, sections=report["memory"], physical_qualification="not_executed",
+                          files={name: entry["sha256"] for name, entry in files.items()
+                                 if name.startswith("hosted_check.")},
+                          sizes=dict(flash_image=files["hosted_check.bin"]["bytes"], data=0, bss=4,
+                                     noinit=0, internal_static=4, external_static=0, iram=3,
+                                     rodata=0, flash_text=0))
+            budget = dict(records={label: sample}, units="bytes", budgets_checked=[label],
+                          ceilings=policy["ceilings"], assembly_sha256=identity["assembly_sha256"])
+            memory = path.parent / "memory.json"
+
+            def publish(record):
+                memory.write_text(json.dumps(record))
+                report["budget_sha256"] = gate.file_digest(memory)
+                path.write_text(json.dumps(report))
+
+            for key, value in (("units", "KB"), ("budgets_checked", []), ("records", {}),
+                               ("assembly_sha256", "b" * 64), ("ceilings", {"iram": 3})):
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    publish({**budget, key: value})
+                    gate.read_reports(build, row, self.origin)
+            for key, value in (("sizes", {**sample["sizes"], "iram": 2}), ("files", {}),
+                               ("sections", {".iram0.text": 1}), ("tool", "b" * 64),
+                               ("config", "d" * 64), ("physical_qualification", "passed")):
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    publish({**budget, "records": {label: {**sample, key: value}}})
+                    gate.read_reports(build, row, self.origin)
+            publish(budget)
+            with self.assertRaisesRegex(ValueError, "hosted tool"):
+                gate.read_reports(build, row, self.origin)
+            tools = build / "esp-hosted/tools-esp-idf.json"
+            record = dict(suite="esp-idf", scope="full-tool-domain", status="passed",
+                          discovered=1, executed=1, skipped=0, failures=0, errors=0,
+                          expected_failures=0, unexpected_successes=0, case_ids=["test.ID"])
+            inventory = mock.patch("tools.testing.run_tool_tests.discover_cases",
+                                   return_value={"test.py": record["case_ids"]})
+            inventory.start()
+            self.addCleanup(inventory.stop)
+            for change in ({"skipped": 1}, {"case_ids": ["other.ID"]}, {"suite": "ci"}, {}):
+                tools.write_text(json.dumps({**record, **change}))
+                report["tool_report_sha256"] = gate.file_digest(tools)
+                path.write_text(json.dumps(report))
+                if change:
+                    with self.subTest(change=change), self.assertRaises(ValueError):
+                        gate.read_reports(build, row, self.origin)
             self.assertTrue(gate.read_reports(build, row, self.origin))
             for key, value in (("memory", {}), ("memory", {"foo": True}), ("source", "f"*40),
                                ("target", "esp32"), ("sdk_commit", "a"*40), ("artifacts", {}),
                                ("provenance", {}), ("dirty", True), ("source_tree", "c"*40),
+                               ("budget_sha256", "0" * 64),
+                               ("tool_report_sha256", "0" * 64),
                                ("app", {}), ("boot", {**report["boot"], "compiler": "b"*64}),
                                ("app", {**report["app"], "owners": {"app_main": "main"}}),
                                ("physical_qualification", "passed")):
@@ -128,6 +197,28 @@ class VerificationTests(unittest.TestCase):
                      self.results[:-1] + self.results[:1], self.results + [{}]):
             with self.assertRaises(ValueError):
                 gate.aggregate(self.plan, rows)
+
+    def test_worker_completion_order_cannot_change_qualification(self):
+        self.assertEqual(gate.aggregate(self.plan, self.results[::-1]),
+                         gate.aggregate(self.plan, self.results))
+
+    def test_timing_history_never_defines_required_work(self):
+        def selected(plan):
+            tasks = {}
+            for row in plan["obligations"]:
+                if "cases" in row:
+                    tasks.update((case["name"], case) for case in row["cases"])
+                else:
+                    tasks[row["id"]] = {k: v for k, v in row.items() if k != "estimated_seconds"}
+            return tasks
+
+        with mock.patch.object(gate, "WORKER_SECONDS", {}), \
+                mock.patch.object(gate.assembly_chunks, "PROVIDER_SECONDS", {}):
+            missing = gate.plan(self.origin, self.plan["scope"], self.plan["impact"])
+        self.assertEqual(selected(missing), selected(self.plan))
+        self.assertNotEqual(gate.digest(missing), gate.digest(self.plan))
+        with self.assertRaises(ValueError):
+            gate.aggregate(missing, self.results)
 
     def test_selection_reason_and_worker_contract_are_bound_separately(self):
         planned = deepcopy(self.plan)
@@ -184,18 +275,28 @@ class VerificationTests(unittest.TestCase):
                     gate.read_reports(root, row, self.origin)
 
     def test_tool_receipts_require_complete_integer_counts(self):
+        import hashlib
+        cases = {"scripts/ci/test_worker.py": ["test_worker.Example.test_check"]}
+        modules = {name: hashlib.sha256(json.dumps(ids).encode()).hexdigest()
+                   for name, ids in cases.items()}
         report = dict(suite="ci", status="passed", scope="full-tool-domain",
                       discovered=1, executed=1, skipped=0, errors=0, failures=0,
+                      modules=modules, case_ids=cases,
                       unexpected_successes=0, expected_failures=0)
         member = "quality/tools-ci.json"
         row = dict(id="tools", reports=[member])
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch("tools.testing.run_tool_tests.discover_cases",
+                           return_value=cases, create=True):
             root = Path(tmp)
             path = root / member
             path.parent.mkdir()
             path.write_text(json.dumps(report))
             self.assertTrue(gate.read_reports(root, row, self.origin))
             for key, value in (("discovered", True), ("errors", False),
+                               ("case_ids", None), ("modules", {}),
+                               ("case_ids", {"scripts/ci/test_worker.py": ["swapped"]}),
+                               ("modules", {"scripts/ci/test_worker.py": "a" * 64}),
                                ("expected_failures", 1), ("expected_failures", None)):
                 record = dict(report)
                 if value is None:
@@ -206,37 +307,91 @@ class VerificationTests(unittest.TestCase):
                 with self.subTest(record=record), self.assertRaisesRegex(ValueError, "incomplete"):
                     gate.read_reports(root, row, self.origin)
 
+    def test_documentation_receipt_binds_discovery_and_finished_identities(self):
+        member = "quality/docs-tests.json"
+        cases = ["test_examples.Sample.test_a", "test_examples.Sample.test_b"]
+        report = dict(suite="documentation", status="passed", scope="full-tool-domain",
+                      discovered=2, executed=2, skipped=0, errors=0, failures=0,
+                      unexpected_successes=0, expected_failures=0, case_ids=cases)
+        with mock.patch("tools.testing.run_tool_tests.discover_cases", create=True,
+                        return_value={"tools/documentation/test_examples.py": cases}):
+            gate.validate.check_suite(member, report)
+            for ids in ([], cases[:1] * 2, [*cases[:1], "extra"], [*cases, "extra"]):
+                with self.subTest(ids=ids), self.assertRaisesRegex(ValueError, "incomplete"):
+                    gate.validate.check_suite(member, dict(report, case_ids=ids))
+
     def test_native_case_counts_are_counts_not_flags(self):
+        from hashlib import sha256
+
+        from scripts.ci.test_native_contracts import NativeExecutionTests
+
         origin = self.origin
         row = dict(id="native-debug", reports=["tdd/execution.json"])
-        suite = dict(tests=2, passed=2, failures=0, errors=0, skipped=0,
-                     cases=[dict(name=k, status="passed", classname="Contracts") for k in ("one", "two")])
-        report = dict(preset="native-debug", passed=2, ctest=suite,
-                      suites=[dict(binary="contract", **suite)], build_schedule_sha256="a" * 64)
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / row["reports"][0]
-            path.parent.mkdir()
-            (Path(tmp) / "google-contracts.json").write_text(json.dumps(
-                {"schema": 1, "executables": ["bin/contract"]}))
-            (path.parent / "ctest-plan.txt").write_text(json.dumps(
-                {"tests": [dict(name=x) for x in ("one", "two")]}))
-            (path.parent / "discovery-0.txt").write_text("Contracts.\n  one\n  two\n")
-            path.write_text(json.dumps(report))
-            self.assertTrue(gate.read_reports(Path(tmp), row, origin))
-            partial = dict(suite, passed=1, tests=1, binary="contract", cases=suite["cases"][:1])
-            path.write_text(json.dumps(dict(report, suites=[partial], passed=1)))
+        fixture = NativeExecutionTests("test_all_ctest_and_google_cases_execute_once_with_clean_settings")
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        result, diagnostic = fixture.execute()
+        self.assertEqual(result, 0, diagnostic)
+        path = fixture.summary
+        ctest = fixture.build / "ctest-results.xml"
+        google = fixture.output / "google/first.xml"
+        report = json.loads(path.read_text())
+        suite = report["suites"][0]
+        ordinary, = report["standalone"]
+        binaries = {file.name: file for file in [*fixture.binaries, fixture.ordinary]}
+        hashes = {name: sha256(binary.read_bytes()).hexdigest() for name, binary in binaries.items()}
+        report["build_schedule_sha256"] = "a" * 64
+        path.write_text(json.dumps(report))
+        schedule = self.enterContext(mock.patch("scripts.ci.native_build.verify_schedule",
+                                               return_value="a" * 64))
+        self.assertTrue(gate.read_reports(fixture.build, row, origin))
+        schedule.assert_called_once_with(row["id"], fixture.build)
+        expect = gate.validate.check_native
+        for name, binary in binaries.items():
+            other = binary.with_suffix(".real")
+            binary.rename(other)
+            with self.subTest(missing=name), self.assertRaises(ValueError):
+                expect(path.parent, row["id"], report)
+            binary.symlink_to(other)
+            with self.subTest(alias=name), self.assertRaises(ValueError):
+                expect(path.parent, row["id"], report)
+            binary.unlink()
+            binary.write_bytes(b"changed")
+            with self.subTest(changed=name), self.assertRaises(ValueError):
+                expect(path.parent, row["id"], report)
+            other.replace(binary)
+        unscheduled = report.copy()
+        del unscheduled["build_schedule_sha256"]
+        with self.assertRaises(ValueError):
+            expect(path.parent, row["id"], unscheduled)
+        self.assertIsNone(expect(path.parent, row["id"], unscheduled, require_schedule=False))
+        partial = dict(suite, passed=1, tests=1, cases=suite["cases"][:1])
+        second = report["suites"][1]
+        path.write_text(json.dumps(dict(report, suites=[partial, second], passed=3)))
+        with self.assertRaises(ValueError):
+            gate.read_reports(fixture.build, row, origin)
+        for delta in (dict(passed=True), dict(passed=3), dict(passed=0),
+                      dict(executable_sha256={}), dict(executable_sha256=hashes | {"extra": "a" * 64}),
+                      dict(suites=[dict(suite, binary="other"), second]),
+                      dict(suites=[dict(suite, cases=[suite["cases"][0]] * 2), second]),
+                      dict(standalone=[]), dict(standalone=[ordinary, ordinary]),
+                      dict(standalone=[dict(ordinary, status="skipped")]),
+                      dict(standalone=[dict(ordinary, binary="other")]),
+                      dict(standalone=[dict(ordinary, arguments=["missing"])]),
+                      dict(ctest={**report["ctest"], "skipped": 1}),
+                      dict(ctest={**report["ctest"], "errors": False}),
+                      dict(ctest={**report["ctest"], "tests": 3.0}),
+                      dict(suites=[{**suite, "failed": 1, "passed": 1}, second])):
+            path.write_text(json.dumps({**report, **delta}))
             with self.assertRaises(ValueError):
-                gate.read_reports(Path(tmp), row, origin)
-            for delta in (dict(passed=True), dict(passed=3), dict(passed=0),
-                          dict(suites=[dict(suite, binary="other")]),
-                          dict(suites=[dict(suite, binary="contract", cases=[suite["cases"][0]] * 2)]),
-                          dict(ctest={**suite, "skipped": 1}),
-                          dict(ctest={**suite, "errors": False}),
-                          dict(ctest={**suite, "tests": 2.0}),
-                          dict(suites=[{**suite, "failed": 1, "passed": 1}])):
-                path.write_text(json.dumps({**report, **delta}))
-                with self.assertRaises(ValueError):
-                    gate.read_reports(Path(tmp), row, origin)
+                gate.read_reports(fixture.build, row, origin)
+        path.write_text(json.dumps(report))
+        for member in (ctest, google):
+            xml = member.read_text()
+            member.write_text(xml + " ")
+            with self.assertRaises(ValueError):
+                gate.read_reports(fixture.build, row, origin)
+            member.write_text(xml)
 
     def test_receipts_bind_actual_transcript_and_command(self):
         from hashlib import sha256
@@ -250,10 +405,15 @@ class VerificationTests(unittest.TestCase):
                 (folder / name).write_bytes(b"")
             receipt.write_text(json.dumps(dict(
                 command=command, stage="source-sdk-consumer", exit_code=0, child_returncode=0,
+                started_ns=11, finished_ns=15,
                 outcome="completed", withdrawal_complete=True, withdrawal_stable=True,
                 withdrawn_processes=[], stdout=empty, stderr=empty)))
             verify = gate.validate.command_receipt
             self.assertEqual(verify(receipt, "source-sdk-consumer"), command)
+            for window in ((12, 16), (10, 14), (16, 24)):
+                with self.subTest(window=window), self.assertRaises(ValueError):
+                    verify(receipt, "source-sdk-consumer", window=window)
+            self.assertEqual(verify(receipt, "source-sdk-consumer", window=(10, 16)), command)
             (folder / "stdout.txt").write_text("unexpected")
             with self.assertRaises(ValueError):
                 verify(receipt, "source-sdk-consumer")
@@ -292,11 +452,11 @@ class VerificationTests(unittest.TestCase):
     def test_service_retention_obligation_uses_the_resolved_controllers(self):
         from tools.maintenance.consumer_profiles import SERVICE_CONSUMERS
 
-        spec = next(s for s in SERVICE_CONSUMERS if s.arm and s.scenario == "foc_control")
+        spec = next(s for s in SERVICE_CONSUMERS if s.arm and s.scenario == "common_components")
         check = gate.validate.check_service_retention
         check(spec, {"controllers": []}, None)
-        check(spec, {"controllers": [{}]}, {"path": "receipt"})
         for config, record in (({}, None), ({"controllers": [{}]}, None),
+                               ({"controllers": [{}]}, {"path": "receipt"}),
                                ({"controllers": []}, {"path": "receipt"})):
             with self.assertRaises(ValueError):
                 check(spec, config, record)
@@ -323,7 +483,7 @@ class VerificationTests(unittest.TestCase):
                     gate.read_reports(Path(tmp), dict(id=name, reports=[member]), self.origin)
 
     def test_exact_fixture_and_exit_set(self):
-        row = next(r for r in self.plan["obligations"] if r.get("cases"))
+        row = next(r for r in self.plan["obligations"] if r["id"].startswith("provider-"))
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             path = root / row["reports"][0]
@@ -340,6 +500,23 @@ class VerificationTests(unittest.TestCase):
             observed = dict(schema=1, source=self.origin["checkout"], chunk=row["id"],
                             assembly=row["assembly"], images={}, archive=dict(
                                 count=1, bytes=archive.stat().st_size, sha256=gate.file_digest(archive)))
+            (path.parent / "observed.json").write_text(json.dumps(observed))
+            with self.assertRaises(ValueError):
+                gate.read_reports(root, row, self.origin)
+            for case in row["cases"]:
+                command, = case["commands"]
+                fixtures = [Path(command[i + 1]) for i, flag in enumerate(command)
+                            if flag == "--fixture"]
+                for index, fixture in enumerate(fixtures):
+                    build = f"{index:03d}-{fixture.parent.name}-{fixture.stem}"
+                    prefix = Path(case["directory"]).relative_to("build") / build / "bin"
+                    name = (prefix / "example.manifest.json").as_posix()
+                    observed["images"][name] = dict(
+                        assembly=gate.file_digest(gate.ROOT / fixture),
+                        manifest=gate.digest(name), profile="a" * 64,
+                        dependencies={"example": ["example_nexus_startup"], "example_nexus_startup": []},
+                        contexts={"1" * 64: dict(target="example", inputs=["main.c"]),
+                                  "2" * 64: dict(target="example_nexus_startup", inputs=["startup.S"])})
             (path.parent / "observed.json").write_text(json.dumps(observed))
             self.assertTrue(gate.read_reports(root, row, self.origin))
             archive.write_bytes(b"changed")

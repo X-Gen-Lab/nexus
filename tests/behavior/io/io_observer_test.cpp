@@ -10,6 +10,7 @@
 #include "nexus/core/request_observer.h"
 #include "nexus/io/stream_budget.h"
 #include <array>
+#include <cstddef>
 #include <cstring>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -259,6 +260,65 @@ TEST_F(OwnerObservation, BindingDoesNotServiceAndRejectsIncompleteOwner) {
     ASSERT_EQ(nx_owner_observer_bind(&observer, &owner), NX_SUCCESS);
     EXPECT_EQ(observer.owner, &owner);
     EXPECT_EQ(nx_owner_observer_bind(&observer, &owner), NX_ERROR_STATE);
+}
+TEST_F(OwnerObservation, SnapshotAndClockAreTheOnlyPerOwnerHistory) {
+    EXPECT_EQ(sizeof(observer), offsetof(nx_owner_observer_t, observation) +
+                                    sizeof(observer.observation));
+    ASSERT_EQ(nx_owner_observer_bind(&observer, &owner), NX_SUCCESS);
+    ASSERT_EQ(nx_owner_observer_service(&observer, 70U, &output), NX_SUCCESS);
+    EXPECT_EQ(output.max_gap, 0U);
+    observer.observation.calls = UINT32_MAX;
+    ASSERT_EQ(nx_owner_observer_service(&observer, 60U, &output), NX_SUCCESS);
+    EXPECT_EQ(output.diagnostic_result, NX_ERROR_IO);
+    EXPECT_EQ(output.observed_at, 60U);
+    ASSERT_EQ(nx_owner_observer_service(&observer, 73U, &output), NX_SUCCESS);
+    EXPECT_EQ(output.diagnostic_result, NX_SUCCESS);
+    EXPECT_EQ(output.max_gap, 3U);
+    EXPECT_EQ(output.calls, UINT32_MAX);
+    nx_owner_observer_detach(&observer);
+    ASSERT_EQ(nx_owner_observer_bind(&observer, &owner), NX_SUCCESS);
+    ASSERT_EQ(nx_owner_observer_service(&observer, 90U, &output), NX_SUCCESS);
+    EXPECT_EQ(output.calls, 1U);
+    EXPECT_EQ(output.max_gap, 0U);
+    EXPECT_EQ(output.clock_errors, 0U);
+}
+TEST_F(OwnerObservation, UnavailableClockDoesNotBlockOrDistortService) {
+    ASSERT_EQ(nx_owner_observer_bind(&observer, &owner), NX_SUCCESS);
+    ASSERT_EQ(nx_owner_observer_service(&observer, 10U, &output), NX_SUCCESS);
+    ASSERT_EQ(
+        nx_bus_owner_submit(&owner, &request, &operation, nullptr, &ticket),
+        NX_SUCCESS);
+    EXPECT_CALL(hardware, Start(&operation, 1000U))
+        .WillOnce(testing::Return(NX_ERROR_BUSY));
+    EXPECT_EQ(nx_owner_observer_service(&observer, NX_DEADLINE_NEVER, &output),
+              NX_ERROR_BUSY);
+    EXPECT_EQ(output.service_result, NX_ERROR_BUSY);
+    EXPECT_EQ(output.diagnostic_result, NX_ERROR_IO);
+    EXPECT_EQ(output.observed_at, NX_DEADLINE_NEVER);
+    EXPECT_EQ(output.calls, 2U);
+    EXPECT_EQ(output.clock_errors, 1U);
+    EXPECT_EQ(output.max_gap, 0U);
+    EXPECT_EQ(observer.last_observed, 10U);
+    EXPECT_CALL(hardware, Start(&operation, 1000U))
+        .WillOnce(testing::Return(NX_SUCCESS));
+    ASSERT_EQ(nx_owner_observer_service(&observer, 25U, &output), NX_SUCCESS);
+    EXPECT_EQ(output.diagnostic_result, NX_SUCCESS);
+    EXPECT_EQ(output.max_gap, 15U);
+}
+TEST_F(OwnerObservation, FirstValidClockStartsHistoryEvenAfterSaturation) {
+    ASSERT_EQ(nx_owner_observer_bind(&observer, &owner), NX_SUCCESS);
+    observer.observation.calls = UINT32_MAX;
+    observer.observation.clock_errors = UINT32_MAX;
+    EXPECT_EQ(nx_owner_observer_service(&observer, NX_DEADLINE_NEVER, &output),
+              NX_SUCCESS);
+    EXPECT_EQ(output.diagnostic_result, NX_ERROR_IO);
+    EXPECT_EQ(output.calls, UINT32_MAX);
+    EXPECT_EQ(output.clock_errors, UINT32_MAX);
+    ASSERT_EQ(nx_owner_observer_service(&observer, 20U, &output), NX_SUCCESS);
+    EXPECT_EQ(output.diagnostic_result, NX_SUCCESS);
+    EXPECT_EQ(output.max_gap, 0U);
+    ASSERT_EQ(nx_owner_observer_service(&observer, 30U, &output), NX_SUCCESS);
+    EXPECT_EQ(output.max_gap, 10U);
 }
 TEST_F(OwnerObservation,
        RealErrorAndClockDiagnosticRemainIndependentDuringDrain) {

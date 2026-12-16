@@ -7,5 +7,8 @@ set(NEXUS_ASSEMBLY_FILE
 )
 find_package(Nexus CONFIG REQUIRED)
 nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")
-nexus_add_firmware(gd32_sdhc_memory_public SOURCES main.c)
+nexus_add_firmware(gd32_sdhc_memory_public
+    SOURCES main.c
+    LIBRARIES Nexus::IOBlockAsync
+)
 nexus_target_warnings(gd32_sdhc_memory_public STRICT)

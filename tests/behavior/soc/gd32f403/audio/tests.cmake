@@ -6,7 +6,7 @@ nexus_google_test(gd32f403_audio_test
         "${gd403_audio_soc}/drivers/audio/tx.c" "${gd403_audio_soc}/drivers/audio/hardware.c"
         "${gd403_audio_spl}/Source/gd32f403_dma.c" "${gd403_audio_spl}/Source/gd32f403_spi.c" "${gd403_audio_spl}/Source/gd32f403_gpio.c"
         "${gd403_audio_spl}/Source/gd32f403_rcu.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreRequest Nexus::CoreTime Nexus::IOAudio Nexus::Arch
     INCLUDES "${gd403_audio_soc}" "${NEXUS_SOURCE_DIR}/io/private"
 )
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")

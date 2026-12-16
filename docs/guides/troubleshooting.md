@@ -37,6 +37,25 @@ Native 输入同时加 `--test-support`。结构化拒绝写到标准错误，�
 语法错误使用 argparse 诊断和退出码 2。记录中的文件、键、资源、owner、mode 和
 source 用来定位作者输入；`explain` 只在有效配置上提供结果，不自动修复拒绝项。
 
+## 确认编译了什么、为什么重编
+
+在 Linux 上从[已准备依赖](source-checkout.md)的完整检出根目录运行。以下命令在独立目录构建启明板的 GPIO 装配。直接调用 Ninja 时由你独占构建目录。
+
+```sh
+b="$(mktemp -d)"
+cmake --preset stm32-qiming-baremetal -B "$b" -DNEXUS_WORKLOAD=gpio \
+  -DNEXUS_ASSEMBLY_FILE="$PWD/tools/configure/assemblies/qiming-baremetal-gpio.toml"
+ninja -C "$b" -j 2 -v nexus_firmware
+ninja -C "$b" -j 2 -d explain -v nexus_firmware
+ninja -C "$b" -t deps
+```
+
+1. 第一次构建用 `-v` 记录实际执行的编译与链接命令。在 `$b/bin/nexus_firmware.manifest.json` 中用 `graph.compilations` 核对镜像的编译输入。仅出现在 `compile_commands.json` 或 `ninja -t commands` 中的命令不能证明这次执行过。
+2. 未修改输入时，第二次构建应报告 `no work to do`，无需重编生产对象。修改一个输入后重跑带 `-d explain` 的命令，查看是哪条命令改变、哪个依赖更新或哪个输出缺失。
+3. 将受影响对象与 `-t deps` 列出的头文件对应。对照修改前后的 `$b/generated/resolved.json`、生成头和 `bindings.c` 的内容与时间戳。仅更新来源记录可能重新配置，编译取决于实际输入。链接与资源复核另见[构建合同](../reference/contracts/build-system.md)。
+
+若配置被拒绝，先修复作者输入，不使用旧镜像。保留复核所需日志与产物后，可移除此例创建的临时目录。
+
 ## 区分问题的责任
 
 平台维护者处理公共机制、SoC／provider、配置合同和 SDK 导出。产品处理板级事实、

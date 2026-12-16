@@ -3,8 +3,14 @@ description: Install pinned CLI tools and the explicitly selected compiler
 
 inputs:
   preset:
-    description: CMake preset used by this job
+    description: CMake preset, empty only for a batch of standalone provider fixtures
     required: true
+  chunk:
+    description: Planned assembly chunk for provider preparation
+    default: ''
+  digest:
+    description: Expected assembly chunk digest
+    default: ''
   arm:
     description: Install the hash-verified ARM GNU distribution
     default: 'false'
@@ -46,11 +52,23 @@ runs:
         python scripts/setup/install_dev_tools.py --skip-hooks --locked-linux --skip-actionlint
         echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
     - name: Initialize selected vendor and scheduler sources
+      if: inputs.preset != ''
       shell: bash
+      env:
+        PRESET: ${{ inputs.preset }}
       run: |
         .venv/bin/python tools/dev/dependencies.py prepare \
-          --scope preset --preset "${{ inputs.preset }}" --allow-network \
+          --scope preset --preset "$PRESET" --allow-network \
           --report build/setup-dependencies.json
+    - name: Prepare only the locked sources for this provider batch
+      if: inputs.preset == ''
+      shell: bash
+      env:
+        CHUNK: ${{ inputs.chunk }}
+        DIGEST: ${{ inputs.digest }}
+      run: |
+        .venv/bin/python scripts/ci/assembly_chunks.py prepare \
+          --chunk "$CHUNK" --digest "$DIGEST" --allow-network
     - name: Identify the locked ARM archive
       id: arm-archive
       if: inputs.arm == 'true'

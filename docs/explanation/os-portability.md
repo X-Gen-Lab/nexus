@@ -10,8 +10,7 @@ source_language: zh_CN
 
 本页说明公共 OS 接口、静态内存与后端扩展如何连接。任务、通知、队列、关闭通道
 和执行预算已在 FreeRTOS、ThreadX、Native 后端使用同一组公共符号；装配侧持有
-选定后端的真实存储，业务只接收公共引用。实施与验收清单见
-[交付清单](../development/os-portability-plan.md)，调用要求见
+选定后端的真实存储，业务只接收公共引用。调用要求见
 [OS 执行合同](../reference/contracts/os/execution.md)和
 [后端接入合同](../reference/contracts/os/backend-integration.md)。
 
@@ -131,10 +130,7 @@ FreeRTOS 的 `task_runtime.c` 实现内核启动、读时钟、延时与 yield�
 | 基础队列 | 固定 item size/depth、复制、有限等待 | 控制对象和 `depth * item_size` 数据区 |
 | 可关闭通道 | 关闭发送准入、广播退出、保留已有数据排空 | 额外 waiter 存储与广播成本 |
 
-本批没有公共 mutex／semaphore 接口。OSU-21 盘点确认：现有生产组件通过窄端口
-注入同步，未直接依赖跨 OS mutex 或计数 semaphore；当前消费链由通知、队列与
-channel 满足。OSU-22／23 因此明确不纳入，不创建空头或宣称已支持。原生内核
-已有这些功能，不等于 Nexus 已提供相应公共合同。
+现有生产组件通过窄端口注入同步，跨内核协作使用通知、队列与 channel。产品需要 mutex 或计数 semaphore 时直接使用原生内核，由产品负责相应的移植与退出。
 
 FreeRTOS 直接通知槽、ThreadX 抢占阈值、MPU 受限任务和 Secure 上下文属于显式
 扩展。应用选择这些能力就接受对应装配的移植成本；不能让普通组件私自依赖它们。
@@ -249,8 +245,3 @@ Flash 和总保留 RAM，不用单个 `sizeof` 代表整幅镜像。
 说明共同线程/同步接口与调用者存储属性可以并存，值得借鉴术语与上下文规则。
 但 CMSIS 接口存在不证明某个内核有合格实现，也不能替代 Nexus 的绝对 deadline、
 外部 join、借用和关闭合同。当前没有引入 CMSIS-RTOS2 中间层，内核 pin 保持原样。
-
-普通后端公开入口已经迁入公共接口，不保留旧 alias、兼容 wrapper 或 fallback；
-明确扩展继续保留后端名称。阶段验证执行真实生产 C 路径及同一 C11 消费者，
-但不代替最终完整集成、ARM、资源或独立 SDK 验收。当前工作包及退出条件由
-[交付清单](../development/os-portability-plan.md)维护，未执行 HIL 仍是 `not_executed`。

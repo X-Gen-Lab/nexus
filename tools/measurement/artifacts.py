@@ -14,13 +14,17 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.evidence.common import (
-    EvidenceError, atomic_json, digest, file_identity, load_json, run_adapter,
+    EvidenceError, atomic_json, digest, fields, file_identity, load_json, run_adapter,
     sha256_value, verify_file_identity,
 )
 from tools.evidence.identity import canonical_digest, resolved_input_files, verify_input_root
 from tools.measurement import resources
 from tools.measurement.build_profile import attributes, verify_abi_options
 from tools.measurement.build_resources import check_generator
+
+
+class UnchangedOverrun(EvidenceError):
+    """The checked image still matches the link and exceeds its new budget."""
 
 
 def target_graph(build, name):
@@ -44,7 +48,9 @@ def target_graph(build, name):
         dependencies = [item["id"] for item in data.get("dependencies", [])]
         targets[target] = {
             "type": data["type"],
-            "dependencies": [records[dep]["name"] for dep in dependencies],
+            # CMake enumerates dependency edges in no guaranteed order.
+            # Preserve multiplicity. Ninja records the actual link order.
+            "dependencies": sorted(records[dep]["name"] for dep in dependencies),
             "artifacts": [item["path"] for item in data.get("artifacts", [])],
         }
         pending.extend(dependencies)
@@ -91,7 +97,7 @@ def ninja_records(build, ninja, target):
         rules.write_text("builddir = " + scratch.relative_to(build).as_posix() + "\n")
         for group in batches(objects):
             text = read("-f", str(rules), "-t", "deps", *group)
-            for block in text.strip().split("\n\n"):
+            for block in text.replace("\r\n", "\n").strip().split("\n\n"):
                 header, *paths = block.splitlines()
                 match = re.fullmatch(r"(.+): #deps (\d+), deps mtime \d+ \(VALID\)", header)
                 if match and int(match[2]) == len(paths):
@@ -108,7 +114,10 @@ def inspect_abi(objects, readelf):
 
 
 def compilation(entry, language, profile, tags, deps):
-    argv = shlex.split(entry["command"])
+    # Ninja prints native Windows separators in the compiler path. CMake
+    # records forward slashes. Keep the original command in the receipt.
+    command = entry["command"]
+    argv = shlex.split(command.replace("\\", "/") if sys.platform == "win32" else command)
     expected = profile["languages"][language]
     if expected["argv"][0] not in argv:
         raise EvidenceError("Object driver differs from the probed language")
@@ -130,16 +139,23 @@ def compilation(entry, language, profile, tags, deps):
 def reference_allowed(command, image, resolved):
     """Only the selected ELF's CMake finalizer can enable a test provider."""
     for stage in command.split(" && "):
+        # Windows cmd wrappers quote multiple stages, including directory changes.
+        if "FinalizeFirmware.cmake" not in stage:
+            continue
         argv = shlex.split(stage)
         if len(argv) < 3 or argv[-2] != "-P" or Path(argv[-1]).name != "FinalizeFirmware.cmake":
             continue
         checker, = [arg.removeprefix("-Dcommand=").split(";")
                     for arg in argv if arg.startswith("-Dcommand=")]
-        policy = ["--elf", str(image), "--resolved", str(resolved), "--require-cpu",
-                  "--budget", str(resolved.parent / "resource-budget.json"),
-                  "--report", str(image.with_suffix(".resources.json")), "--allow-reference"]
+        policy = ["--elf", image.as_posix(), "--resolved", resolved.as_posix(), "--require-cpu",
+                  "--budget", (resolved.parent / "resource-budget.json").as_posix(),
+                  "--report", image.with_suffix(".resources.json").as_posix(), "--allow-reference"]
         return checker[-len(policy):] == policy
     return False
+
+
+def budget_stamp(args):
+    return args.image.parent.parent / "CMakeFiles" / (args.target + ".budget-inputs")
 
 
 def image_graph(args, profile):
@@ -147,7 +163,8 @@ def image_graph(args, profile):
     targets, languages = target_graph(build, args.target)
     plan, records, dependencies = ninja_records(build, args.ninja, args.target)
     entries = {item["output"]: item for item in plan if item["output"].endswith((".o", ".obj"))}
-    database = {item["output"]: item for item in json.loads((build / "compile_commands.json").read_text())}
+    database = {Path(item["directory"]) / item["output"]: item
+                for item in json.loads((build / "compile_commands.json").read_text())}
     outputs = [str(build / item) for item in entries]
     arm = profile["cpu"]["arch"] != "native"
     tags = inspect_abi(outputs, args.readelf) if arm else {}
@@ -160,8 +177,8 @@ def image_graph(args, profile):
         target = match[1]
         source = (build / entry["file"]).resolve()
         language = languages[target, source]
-        if obj in database:
-            declared = database[obj]
+        if build / obj in database:
+            declared = database[build / obj]
             if (Path(declared["directory"]) / declared["file"]).resolve() != source:
                 raise EvidenceError(f"Compilation database differs for {obj}")
         elif target in (args.target, args.target + "_nexus_startup"):
@@ -193,6 +210,12 @@ def image_graph(args, profile):
         verify_abi_options(shlex.split(link), profile["cpu"]["compile_options"])
         if arm:
             graph["allow_reference"] = reference_allowed(edge["command"], output, args.resolved)
+            # Include archive and application PRE_LINK stages, not just the
+            # driver fragment. Keep the independent budget rule out of the key.
+            stamp = budget_stamp(args)
+            rules = sorted((row["output"], row["command"]) for row in plan
+                           if build / row["output"] != stamp)
+            graph["rule_commands_sha256"] = canonical_digest({"rules": rules})
         graph["link_command"] = link
     return graph
 
@@ -228,6 +251,13 @@ def read_manifest(path):
             path.name != record["target"] + ".manifest.json" or
             canonical_digest(record) != expected):
         raise EvidenceError("Invalid firmware manifest or target identity")
+    # Legacy graphs remain readable for comparison. Live verification always
+    # rebuilds the entire graph including the command digest.
+    graph = record["graph"]
+    fields(graph, {"targets", "compilations", "files", "allow_reference",
+                   "link_command", "link_inputs"}, {"rule_commands_sha256"})
+    if "rule_commands_sha256" in graph:
+        sha256_value(graph["rule_commands_sha256"])
     record["manifest_sha256"] = expected
     return record
 
@@ -243,7 +273,15 @@ def link_identity(record):
         "target", "platform", "linked_configuration_sha256", "image_sha256", "layout",
         "profile_file", "generator", "generator_paths")}
     facts["resolved_path"] = record["resolved"]["path"]
-    facts["graph_sha256"] = canonical_digest(record["graph"])
+    # Duration belongs in the full manifest, never in the link key. Keep
+    # each observed Ninja command hash and all ordered compile/link inputs.
+    graph = record["graph"]
+    units = []
+    for unit in graph["compilations"]:
+        ninja = dict(unit["ninja"])
+        ninja.pop("elapsed_ms")
+        units.append({**unit, "ninja": ninja})
+    facts["graph_sha256"] = canonical_digest({**graph, "compilations": units})
     facts["artifacts"] = {key: record["artifacts"][key] for key in ("elf", "binary", "map")}
     return facts
 
@@ -253,6 +291,40 @@ def previous_link(path, record):
     if receipt != link_identity(record):
         raise EvidenceError("Image graph or identity differs from the completed link")
     return receipt
+
+
+def require_closed_link(args, graph):
+    """A pre-compile overrun cannot rule out a pending application generator."""
+    def read(*command):
+        return run_adapter([args.ninja, "-t", *command], 30,
+                           cwd=args.build, output_limit=64 << 20).decode()
+
+    def inputs(target):
+        paths = read("inputs", "-0", "-E", target).split("\0")
+        return {args.build / path for path in paths if path}
+
+    # Only the selected objects, static libraries, link and this budget
+    # rule are covered. A generator's previous output can still be current
+    # on disk while Ninja has queued its replacement.
+    stamp = budget_stamp(args)
+    known = {args.image, stamp}
+    known.update(Path(unit["object"]["path"]) for unit in graph["compilations"])
+    known.update(args.build / path for target in graph["targets"].values()
+                 if target["type"] == "STATIC_LIBRARY" for path in target["artifacts"])
+    plan = json.loads(read("compdb-targets", args.target))
+    # The compilation database may omit custom commands without inputs.
+    if (any(args.build / row["output"] not in known for row in plan) or
+            sorted(read("commands", args.target).splitlines()) !=
+            sorted(row["command"] for row in plan)):
+        raise EvidenceError("Additional build rules require a fresh link")
+    # Also cover prerequisites with no producer, such as prebuilt objects
+    # and application LINK_DEPENDS. Only subtract this checker's own inputs.
+    known.update(Path(path) for path in graph["files"])
+    known.update((args.build, args.resolved.parent / "memory.ld",
+                  Path(__file__).resolve().parents[2] / "cmake/platform/FinalizeFirmware.cmake"))
+    selected = inputs(args.target) - inputs(stamp.relative_to(args.build).as_posix())
+    if not selected or not selected.issubset(known):
+        raise EvidenceError("Additional build inputs require a fresh link")
 
 
 def local_tool(name):
@@ -273,7 +345,7 @@ def verify_manifest(path: Path) -> dict:
         build = next(root for root in path.parents
                      if (root / "CMakeFiles/nexus-images.txt").is_file())
         registry = (build / "CMakeFiles/nexus-images.txt").read_text().splitlines()
-        if str(prefix) not in registry:
+        if prefix.as_posix() not in registry:
             raise EvidenceError("Image is not registered by this CMake project")
         args = argparse.Namespace(build=build, target=target, image=path.with_name(target + ".elf"),
                                   platform=receipt["platform"], profile=Path(receipt["profile_file"]["path"]),
@@ -294,7 +366,7 @@ def verify_manifest(path: Path) -> dict:
         raise EvidenceError(f"Firmware verification failed: {error}") from error
 
 
-def measure(args, linked=None):
+def measure(args, linked=None, *, budget_status="passed"):
     image = args.image
     report = image.with_suffix(".resources.json")
     mapping = image.with_suffix(".map")
@@ -302,7 +374,11 @@ def measure(args, linked=None):
                  "map": file_identity(mapping), "resources": file_identity(report)}
     audit = load_json(report, max_bytes=64 << 20)
     resolved = load_json(args.resolved, max_bytes=64 << 20)
-    if (audit["status"] != "passed" or audit["elf"] != artifacts["elf"] or
+    if "failure" in audit:
+        raise EvidenceError(f"Firmware measurement failed: {audit['failure']}")
+    if (audit["status"] != budget_status or
+            bool(audit["violations"]) != (budget_status == "failed") or
+            audit["elf"] != artifacts["elf"] or
             audit["resolved"] != file_identity(args.resolved) or
             audit["budget"] != file_identity(args.resolved.parent / "resource-budget.json") or
             audit["configuration_inputs"] != resolved_input_files(args.resolved, resolved)):
@@ -339,10 +415,21 @@ def measure(args, linked=None):
 def publish(args):
     output = args.image.with_suffix(".manifest.json")
     if args.recheck:
-        receipt = previous_link(output, read_manifest(output))
-        manifest = measure(args, receipt["linked_configuration_sha256"])
-        if link_identity(manifest) != receipt:
-            raise EvidenceError("Changed image inputs require a fresh link")
+        previous = read_manifest(output)
+        receipt = previous_link(output, previous)
+        manifest = measure(args, receipt["linked_configuration_sha256"],
+                           budget_status=args.recheck)
+        current = link_identity(manifest)
+        if current != receipt:
+            changed = [key for key in current if current[key] != receipt[key]]
+            if "graph_sha256" in changed:
+                changed.extend("graph." + key for key, value in manifest["graph"].items()
+                               if previous["graph"].get(key) != value)
+            raise EvidenceError("Changed image inputs require a fresh link: " +
+                                ", ".join(changed))
+        if args.recheck == "failed":
+            require_closed_link(args, manifest["graph"])
+            raise UnchangedOverrun("Unchanged firmware exceeds its resource budget")
     else:
         manifest = measure(args)
         atomic_json(link_receipt(output), link_identity(manifest))
@@ -358,7 +445,8 @@ def main(argv=None):
         parser.add_argument("--" + name, type=Path)
     for name in ("target", "platform", "ninja", "readelf"):
         parser.add_argument("--" + name)
-    parser.add_argument("--recheck", action="store_true")
+    parser.add_argument("--recheck", nargs="?", choices=("passed", "failed"),
+                        const="passed")
     args = parser.parse_args(argv)
     common = [args.build, args.profile, args.target, args.ninja]
     firmware = [args.resolved, args.image, args.platform, args.readelf]
@@ -381,6 +469,9 @@ def main(argv=None):
             publish(args)
         else:
             parser.error("Firmware requires --resolved, --image, --platform and --readelf")
+    except UnchangedOverrun as error:
+        # RecheckFirmware withdraws the rejected image without a second link.
+        parser.exit(3, f"Image manifest rejected: {error}\n")
     except (OSError, KeyError, ValueError, TypeError) as error:
         parser.exit(1, f"Image manifest rejected: {error}\n")
 

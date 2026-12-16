@@ -27,6 +27,7 @@ nexus_google_test(
         "${NEXUS_SOURCE_DIR}/soc/espressif/include"
         "${NEXUS_SOURCE_DIR}/arch/include"
         "${NEXUS_SOURCE_DIR}/io/include"
+        "${NEXUS_SOURCE_DIR}/io/private"
         "${NEXUS_SOURCE_DIR}/core/include"
 )
 

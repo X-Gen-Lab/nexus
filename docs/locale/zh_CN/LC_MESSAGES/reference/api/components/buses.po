@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 0597f38d3a905703985798360ef21915f8fde8a16d2aec367b030703cb1485b4\n"
+"X-Nexus-Source-SHA256: 921cb1397157cdb92a5e8454b134de81c2df0ef1a0d7aa111499a9d39ca583ff\n"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:10
 msgid "Software buses and bounded bus protocols"
@@ -52,9 +52,9 @@ msgstr ""
 "[相互独立的 GPIO I2C 与 SCCB 协议](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
 "DOCUMENTATION-SOURCE/components/buses/software_i2c/README.md)"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:0
-msgid "`Nexus::SMBus`"
-msgstr "`Nexus::SMBus`"
+#: docs/reference/api/components/buses.md:0
+msgid "`Nexus::SMBusTransaction`, `Nexus::SMBus`"
+msgstr "`Nexus::SMBusTransaction`、`Nexus::SMBus`"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:0
 msgid "`smbus.h`"
@@ -111,6 +111,32 @@ msgstr ""
 "Lab/nexus/blob/NEXUS-DOCUMENTATION-"
 "SOURCE/components/buses/i3c_controller/README.md)"
 
+#: docs/reference/api/components/buses.md:26
+msgid ""
+"Link `Nexus::SMBusTransaction` for blocking calls alone or `Nexus::SMBus` "
+"for the full API. An assembly with `components = [\"smbus\"]` selects the "
+"target from the resolved I2C capabilities. The generated binding reuses the "
+"endpoint ID. See the [component contract](https://github.com/X-Gen-"
+"Lab/nexus/blob/NEXUS-DOCUMENTATION-SOURCE/components/buses/smbus/README.md) "
+"for eligible modes, addresses and buffer layouts."
+msgstr ""
+"只用阻塞调用时链接 `Nexus::SMBusTransaction`，需要完整 API 时链接 `Nexus::SMBus`。选择了 "
+"`components = [\"smbus\"]` 的装配根据解析出的 I2C 能力选取目标。生成绑定复用端点 "
+"ID。适用模式、地址和缓冲区布局见[组件合同](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
+"DOCUMENTATION-SOURCE/components/buses/smbus/README.md)。"
+
+#: docs/reference/api/components/buses.md:32
+msgid ""
+"For `smbus-host-poll`, call `nx_smbus_transaction` with a finite absolute "
+"deadline. The call releases packet buffers on return even if the controller "
+"needs recovery. Consume received data only when the return value is "
+"`NX_SUCCESS` and the integrity output is `NX_SMBUS_PEC_VALID`. A successful "
+"write alone leaves integrity unchecked."
+msgstr ""
+"在 `smbus-host-poll` 模式下，使用有限绝对期限调用 "
+"`nx_smbus_transaction`。调用返回时归还包缓冲区，即使控制器仍需恢复。只有返回值为 `NX_SUCCESS` 且完整性输出为 "
+"`NX_SMBUS_PEC_VALID` 时，才能使用接收的数据。仅写操作成功时，完整性仍为未校验。"
+
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:32
 msgid "Select the electrical and execution profile"
 msgstr "选择电气与执行 profile"
@@ -159,18 +185,26 @@ msgstr ""
 "pulse；仲裁丢失本身仅释放线路，不强制 STOP。OneWire stop 失败时可能仍需等待迟到 presence 结束并保留 "
 "binding。归还外层 GPIO／配置存储前，遵循各组件自己的 cleanup 合同，并提供独立有限预算。"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:63
+#: docs/reference/api/components/buses.md:71
 msgid ""
-"SMBus and I3C accept asynchronous requests whose spans remain borrowed "
-"through acquire-observed SETTLED, including cancellation or QUARANTINED "
-"drain. I3C also retains assigned/tentative dynamic addresses and copied "
-"events; controller reset alone is not whole-bus reset proof. These are "
-"software protocol scopes. Their physical electrical and timing HIL remains "
-"`not_executed`."
+"The asynchronous SMBus adapter requires endpoint submission and controller "
+"service and cancellation. Keep servicing it until an acquire load observes "
+"SETTLED on the outer packet request. Cancellation, timeout and QUARANTINED "
+"drain all retain the borrow. Stop the adapter before releasing its binding."
 msgstr ""
-"SMBus 和 I3C 接受异步请求，其 span 保持借用直到 acquire 观察 SETTLED，包括取消和 QUARANTINED "
-"排空期间。I3C 还保留已分配／tentative dynamic address 和复制事件；仅 controller reset 不构成整 bus "
-"reset proof。这些是软件协议范围，其物理电气与时序 HIL 保持 `not_executed`。"
+"异步 SMBus 适配器要求端点支持提交，控制器支持推进和取消。持续推进，直到以 acquire 语义观察到外层包请求进入 SETTLED。取消、超时及"
+" QUARANTINED 排空期间均保留借用。释放绑定前先停止适配器。"
+
+#: docs/reference/api/components/buses.md:76
+msgid ""
+"Asynchronous I3C requests retain buffers through acquire-observed SETTLED, "
+"including cancellation or QUARANTINED drain. I3C also retains assigned and "
+"tentative dynamic addresses and copied events. Resetting the controller "
+"alone cannot prove that the whole bus has reset. Physical electrical and "
+"timing HIL for these protocols remains `not_executed`."
+msgstr ""
+"异步 I3C 请求借用缓冲区，直至以 acquire 语义观察到 SETTLED。取消或处于 QUARANTINED 排空阶段时也保留借用。I3C "
+"还保留已分配及暂定的动态地址和复制的事件。单独复位控制器不能证明整条总线已复位。这些协议的实板电气及时序 HIL 仍为 `not_executed`。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:69
 msgid "Public declarations"
@@ -830,9 +864,9 @@ msgstr ""
 msgid "smbus.h"
 msgstr "smbus.h"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
-msgid "Bounded packet PEC over one reviewed asynchronous I2C binding."
-msgstr "一个已审查异步 I2C 绑定上的有界包 PEC。"
+#: docs/reference/api/components/buses.md:110
+msgid "Packet PEC over blocking or asynchronous I2C."
+msgstr "阻塞或异步 I2C 上的包 PEC。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
 msgid "Defines"
@@ -848,9 +882,9 @@ msgstr "类型定义"
 msgid "Enums"
 msgstr "枚举"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
-msgid "Received-packet integrity, readable only after acquire-SETTLED."
-msgstr "接收包的完整性，仅在以 acquire 语义观察到 SETTLED 后可读。"
+#: docs/reference/api/components/buses.md:110
+msgid "Read integrity on blocking return or after acquire-SETTLED."
+msgstr "在阻塞调用返回时或以 acquire 语义观察到 SETTLED 后读取完整性结果。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
 msgid ""
@@ -863,9 +897,24 @@ msgstr "写操作保持 NOT_CHECKED：ACK 不能证明对端的 PEC 策略。CRC
 msgid "Values:"
 msgstr "取值："
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
-msgid "Bind a preconfigured endpoint without opening or changing hardware."
-msgstr "绑定已预先配置的端点，不开启或更改硬件。"
+#: docs/reference/api/components/buses.md:110
+msgid "Execute one PEC packet through the binding's blocking transaction."
+msgstr "通过绑定提供的阻塞事务传输一个带 PEC 的包。"
+
+#: docs/reference/api/components/buses.md:110
+msgid ""
+"One unmasked task owns the binding until return. Keep binding, provider "
+"metadata, integrity and wire buffers disjoint. Return releases the buffers "
+"even if the controller still needs recovery."
+msgstr "由一个中断未屏蔽的任务独占绑定直至返回。绑定、提供方元数据、完整性输出及总线缓冲区必须互不重叠。即使控制器仍需恢复，返回时也会归还缓冲区。"
+
+#: docs/reference/api/components/buses.md:110
+msgid "[in] Endpoint with a blocking operation and matching port."
+msgstr "[in] 支持阻塞操作的端点及其对应端口。"
+
+#: docs/reference/api/components/buses.md:110
+msgid "[in] Immutable payload and optional writable PEC tail."
+msgstr "[in] 不可变载荷和可选的可写 PEC 尾字节。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
 msgid ""
@@ -910,6 +959,27 @@ msgstr "[in] 不可变载荷及可选的显式可写 PEC 尾部。"
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
 msgid "[in] Writable payload and reserved PEC capacity."
 msgstr "[in] 可写载荷及为 PEC 预留的容量。"
+
+#: docs/reference/api/components/buses.md:110
+msgid "[in] Finite absolute Core deadline in the port clock domain."
+msgstr "[in] 与端口处于同一时钟域的 Core 有限绝对期限。"
+
+#: docs/reference/api/components/buses.md:110
+msgid "[out] Unchanged on preflight rejection."
+msgstr "[out] 准入检查拒绝时保持不变。"
+
+#: docs/reference/api/components/buses.md:110
+msgid ""
+"A verified read returns SUCCESS and PEC_VALID. A bad PEC returns IO and "
+"PEC_ERROR. Writes, transport failures and short transfers leave integrity "
+"NOT_CHECKED. Never consume failed RX."
+msgstr ""
+"读取通过校验时返回 SUCCESS，完整性为 PEC_VALID。PEC 不符时返回 IO，完整性为 "
+"PEC_ERROR。仅写操作、传输失败或传输长度不足时，完整性为 NOT_CHECKED。禁止使用失败的 RX 数据。"
+
+#: docs/reference/api/components/buses.md:110
+msgid "Bind an asynchronous endpoint without opening or changing hardware."
+msgstr "绑定异步端点，不开启或更改硬件。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
 msgid "[in] Finite absolute Core deadline, unchanged clock domain."
@@ -993,48 +1063,50 @@ msgstr "结清后返回 SUCCESS，撤回期间仍被借用时返回 BUSY，否�
 msgid "One immutable transport and its exact seven-bit PEC address."
 msgstr "一个不可变传输及其精确的七位 PEC 地址。"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
+#: docs/reference/api/components/buses.md:110
 msgid ""
 "Generated bindings derive all three fields from one I2C endpoint. Manual "
 "integration must supply the same wire address as the endpoint; an opaque "
 "endpoint does not provide runtime address authentication. "
-"Endpoint/controller identity is checked without opening hardware. Binding, "
-"faces, operations and opaque contexts outlive adapter stop. This is packet "
-"framing, not a hardware SMBTYPE/timeout/ALERT owner."
+"Endpoint/controller identity is checked without opening hardware. Keep the "
+"binding, faces, operations and contexts live through the blocking call or "
+"until the asynchronous adapter stops successfully. This is packet framing, "
+"not a hardware SMBTYPE/timeout/ALERT owner."
 msgstr ""
-"生成的绑定从同一个 I2C "
-"端点派生全部三个字段。手工集成必须提供与端点相同的总线地址；不透明端点不提供运行时地址认证。检查端点/控制器身份时不打开硬件。绑定、接口面、操作表和不透明上下文的寿命须超过适配器停止。这是包封装，不是硬件"
-" SMBTYPE/超时/ALERT 所有者。"
+"生成绑定的三个字段均来自同一 I2C "
+"端点。手工集成必须提供与端点相同的总线地址。无法通过不透明端点在运行时验证地址。核对端点与控制器的归属时不开启硬件。保持绑定、接口、操作和上下文有效，直至阻塞调用返回或异步适配器成功停止。此处仅负责组包，不管理硬件"
+" SMBTYPE、超时或 ALERT。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
 msgid "Immutable payload and an explicitly writable terminal PEC byte."
 msgstr "不可变载荷和一个显式可写的末尾 PEC 字节。"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
+#: docs/reference/api/components/buses.md:110
 msgid ""
-"Empty is {NULL,0,NULL}. Payload is1..32 bytes. A write-only packet requires "
-"pec == data + payload_bytes in the same actual contiguous wire allocation, "
+"Empty is {NULL,0,NULL}. Payload is 1..32 bytes. A write-only packet requires"
+" pec == data + payload_bytes in the same actual contiguous wire allocation, "
 "with that tail writable. No const cast or payload copy is made. Write/read "
 "uses pec=NULL; its only PEC ends the RX."
 msgstr ""
 "空值为 {NULL,0,NULL}。载荷为 1..32 字节。仅写包要求 pec == data + "
-"payload_bytes，且位于同一实际连续总线存储分配内，该尾部必须可写。不进行 const 强制转换或载荷复制。写/读使用 "
-"pec=NULL；其唯一 PEC 位于 RX 末尾。"
+"payload_bytes，且尾字节必须可写并与载荷位于同一连续分配的缓冲区内。适配器不去除 const，也不复制载荷。先写后读使用 "
+"pec=NULL，唯一的 PEC 位于 RX 末尾。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
 msgid "Caller-owned payload plus one byte reserved for received PEC."
 msgstr "调用方所有的载荷，加上为接收 PEC 预留的一个字节。"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
+#: docs/reference/api/components/buses.md:110
 msgid ""
-"Empty is {NULL,0,0}. Payload is1..32 bytes and capacity covers at least "
+"Empty is {NULL,0,0}. Payload is 1..32 bytes and capacity covers at least "
 "payload_bytes+1. The whole capacity is disjoint from TX and all adapter, "
-"binding and transport metadata. RX bytes are untrusted until acquire-"
-"observed SETTLED reports SUCCESS and PEC_VALID."
+"binding and transport metadata. Both modes require SUCCESS and PEC_VALID "
+"before using RX. Check on blocking return or after acquire-observed SETTLED "
+"on the outer asynchronous request."
 msgstr ""
-"空值为 {NULL,0,0}。载荷为 1..32 字节，capacity 至少覆盖 payload_bytes+1。整个 capacity 范围与 TX"
-" 以及全部适配器、绑定和传输元数据互不重叠。以 acquire 语义观察到的 SETTLED 报告 SUCCESS 和 PEC_VALID 之前，RX "
-"字节均不可信。"
+"空值为 {NULL,0,0}。载荷为 1..32 字节，capacity 至少覆盖 payload_bytes+1。整个容量范围与 TX "
+"及适配器、绑定和传输元数据互不重叠。两种模式下都只有结果为 SUCCESS 且完整性为 PEC_VALID 才能使用 RX "
+"数据。阻塞调用返回时检查，异步调用则在以 acquire 语义观察到外层请求进入 SETTLED 后检查。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
 msgid "One finite packet, borrowed through acquire-observed SETTLED."
@@ -1053,9 +1125,9 @@ msgstr ""
 " TX+RX 载荷字节，不含 PEC 和地址。错误报告零，但可能已产生远端效果和部分 RX 写入。绝不自动重放，也不将失败的 RX "
 "当作有效数据使用。prepare 后字段为私有；READY 绑定一个所有者 epoch。"
 
-#: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
-msgid "Optional single-executor adapter; zero before its first initialize."
-msgstr "可选的单执行者适配器；首次 initialize 前置零。"
+#: docs/reference/api/components/buses.md:110
+msgid "Zero the asynchronous adapter before its first initialization."
+msgstr "首次初始化异步适配器前将其清零。"
 
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:97
 msgid ""
@@ -1358,12 +1430,6 @@ msgstr ""
 #: ../../../../../../../../workspace/nexus/docs/reference/api/components/buses.md:109
 msgid "Exact caller capacities; separate static controller and target data."
 msgstr "调用方的精确容量；静态控制器与目标数据分离。"
-
-msgid "Execute one PEC packet through the binding's blocking transaction. Supply the same caller-owned payload/tail storage as nx_smbus_prepare. The single unmasked task owns the binding until return. Transport failures leave received bytes untrusted and integrity NOT_CHECKED. A complete bad PEC returns IO and PEC_ERROR. A verified read returns SUCCESS and PEC_VALID. A write returns its transport outcome with NOT_CHECKED. Binding, opaque provider metadata, output and all wire buffers must remain disjoint."
-msgstr "通过绑定的阻塞事务执行一个带 PEC 的数据包。载荷和尾部缓冲区由调用方提供，要求与 nx_smbus_prepare 相同。调用期间，一个保持中断使能的任务独占绑定。传输失败时，接收数据不可信，完整性为 NOT_CHECKED。完整包的 PEC 错误返回 IO 和 PEC_ERROR。读取验证通过返回 SUCCESS 和 PEC_VALID。写入返回传输结果，完整性为 NOT_CHECKED。绑定、提供方私有元数据、结果存储与所有总线缓冲区必须互不重叠。"
-
-msgid "SMBus frames packets over the selected I2C endpoint. A caller can submit an asynchronous request or call `nx_smbus_transaction` with a blocking binding and a finite deadline. A verified read returns `NX_SMBUS_PEC_VALID`. A transport failure leaves received bytes untrusted. The generated companion reuses the endpoint ID. The [component contract](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-SOURCE/components/buses/smbus/README.md) describes static binding and buffer lifetimes."
-msgstr "SMBus 通过选定的 I2C 端点组包。调用方可以提交异步请求，也可以向 `nx_smbus_transaction` 提供阻塞绑定和有限截止时间。成功验证的读取返回 `NX_SMBUS_PEC_VALID`；传输失败后，接收字节不可信。生成的辅助接口复用端点 ID。[组件合同](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-SOURCE/components/buses/smbus/README.md) 说明了静态绑定和缓冲区的生命周期。"
 
 msgid "Strict I2C checks ACK, arbitration and clock stretching. SCCB is a separate register8/data8 API with documented Don't-Care bits and STOP-separated reads; it is not an ignore-NACK setting on an I2C endpoint. OneWire selects standard speed without ROM search, overdrive or parasite-power support. The SMBus component calculates packet PEC. The GD32F403ZET6 and GD32F470ZGT6 100 kHz host profiles add hardware timeout and an open-drain alert input on PB5 alongside SCL on PB6 and SDA on PB7. The application owns alert-response transactions and any physical timing measurements."
 msgstr "严格 I2C 检查 ACK、仲裁和时钟延展。SCCB 具有独立的 register8/data8 接口，记录了无关位以及由 STOP 分隔的读取。OneWire 使用标准速率，不提供 ROM 搜索、高速或寄生供电。SMBus 组件计算包 PEC。GD32F403ZET6 和 GD32F470ZGT6 的 100 kHz 主机配置提供硬件超时，并使用 PB5 接收开漏告警、PB6 连接 SCL、PB7 连接 SDA。应用负责告警应答事务和物理时序测量。"

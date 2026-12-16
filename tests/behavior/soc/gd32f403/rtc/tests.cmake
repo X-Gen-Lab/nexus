@@ -11,7 +11,7 @@ nexus_google_test(
         "${gd403_rtc_spl}/Source/gd32f403_bkp.c"
         "${gd403_rtc_spl}/Source/gd32f403_rcu.c"
     INCLUDES "${gd403_rtc_soc}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::IORTC Nexus::Core Nexus::Arch
+    LIBRARIES Nexus::IORTC Nexus::CoreTime Nexus::Arch
 )
 include("${NEXUS_SOURCE_DIR}/cmake/platform/CMSISCore.cmake")
 nexus_use_cmsis_core(gd32f403_rtc_test)

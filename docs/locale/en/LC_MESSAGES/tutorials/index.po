@@ -7,18 +7,17 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 34939b8bea80a23e011b477b787248838108c9ce5732a002de7fd80ef36a9958\n"
+"X-Nexus-Source-SHA256: 753dbe5094a9e6e240a15ea0f3e85eaaa593e6692a8b0f07ca66a4b6fe193437\n"
 
 #: ../../../../../../docs/tutorials/index.md:8
 msgid "从第一个应用开始"
 msgstr "Start with the first application"
 
-#: ../../../../../../docs/tutorials/index.md:10
-msgid "没有硬件时先运行 Native 应用；需要 MCU 镜像时选择精确 F407 模板。 每条教程给出完整输入、命令和可观察的成功出口。"
+msgid "同一个 UART 应用可以在 Native 模型上验证故障恢复，也可以为 F407 核心板构建裸机镜像。每条教程都从当前源码取得输入。"
 msgstr ""
-"Without hardware, run a Native application first. For an MCU image, select "
-"the exact F407 template. Each tutorial provides complete inputs, commands "
-"and observable success criteria."
+"Use one UART application to verify fault recovery on the Native model or "
+"build a bare-metal image for the F407 core board. Each tutorial uses inputs "
+"from the current checkout."
 
 #: ../../../../../../docs/tutorials/index.md:21
 msgid ""

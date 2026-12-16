@@ -45,7 +45,8 @@ nx_result_t nx_owner_observer_bind(nx_owner_observer_t* observer,
     if (observer->owner != NULL) {
         return NX_ERROR_STATE;
     }
-    *observer = (nx_owner_observer_t){.owner = owner};
+    *observer = (nx_owner_observer_t){.owner = owner,
+                                      .last_observed = NX_DEADLINE_NEVER};
     return NX_SUCCESS;
 }
 /** \brief Observation clock failure cannot prevent mandatory recovery service.
@@ -71,22 +72,21 @@ nx_result_t nx_owner_observer_service(nx_owner_observer_t* observer,
     observation->service_result = result;
     observation->diagnostic_result = NX_SUCCESS;
     observation->observed_at = now;
-    increment(&observation->calls);
     if (result == NX_ERROR_BUSY) {
         increment(&observation->busy);
     } else if (result != NX_SUCCESS) {
         increment(&observation->errors);
     }
-    if (observer->observed && now < observer->last_observed) {
+    increment(&observation->calls);
+    const nx_time_us_t last = observer->last_observed;
+    if (now == NX_DEADLINE_NEVER || (last != NX_DEADLINE_NEVER && now < last)) {
         increment(&observation->clock_errors);
         observation->diagnostic_result = NX_ERROR_IO;
     } else {
-        if (observer->observed &&
-            now - observer->last_observed > observation->max_gap) {
-            observation->max_gap = now - observer->last_observed;
+        if (last != NX_DEADLINE_NEVER && now - last > observation->max_gap) {
+            observation->max_gap = now - last;
         }
         observer->last_observed = now;
-        observer->observed = true;
     }
     uintptr_t saved = owner->guard.enter(owner->guard.context);
     observation->has_active = false;

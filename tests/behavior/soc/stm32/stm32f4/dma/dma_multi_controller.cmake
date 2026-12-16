@@ -8,13 +8,14 @@ foreach(dma_multi_kind uart spi)
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/${dma_multi_kind}/${dma_multi_kind}.c"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/${dma_multi_kind}/${dma_multi_kind}_dma.c"
             "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4/model.c"
-        LIBRARIES Nexus::IO
+        LIBRARIES Nexus::IODMA Nexus::CoreTime
         INCLUDES "${NEXUS_SOURCE_DIR}/tests/integration/assemblies/dma_multi_controller"
             "${NEXUS_SOURCE_DIR}/tests/support/arm/stm32f4"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"
     )
     if(dma_multi_kind STREQUAL "spi")
+        target_link_libraries(${dma_multi_target} PRIVATE Nexus::IOSPIAsync)
         target_sources(
             ${dma_multi_target}
             PRIVATE "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/gpio/gpio.c"
@@ -24,6 +25,7 @@ foreach(dma_multi_kind uart spi)
             PRIVATE "${NEXUS_SOURCE_DIR}/io/private"
         )
     else()
+        target_link_libraries(${dma_multi_target} PRIVATE Nexus::IOUART)
         target_sources(
             ${dma_multi_target}
             PRIVATE

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 103cbb4c3cc4e87af887cbf084c3560ead1621d53af7368979d33ecadc1b801e\n"
+"X-Nexus-Source-SHA256: 1a5f73c0550c4fadba227f98ba86ac09a2abeadc55c499188fb34e594d8e853d\n"
 
 #: ../../../../../../../docs/reference/contracts/package-bindings.md:9
 msgid "声明式包与静态绑定合同"
@@ -175,9 +175,14 @@ msgstr "Resolve `facts`, `binding_files`, `cmake.entry`, `exports.roots` and `ex
 msgid "以 STM32F4 为例，`vendor_shared` 中的 `bxcan` 对应 `soc/stm32/common/bxcan`。 `verification_files` 中的 `tests/integration/assemblies/crc_assembly/consumer.c` 随所选包导出。导出文件本身不证明消费者已执行。"
 msgstr "For STM32F4, `bxcan` in `vendor_shared` refers to `soc/stm32/common/bxcan`. The selected package exports `tests/integration/assemblies/crc_assembly/consumer.c` through `verification_files`. Exporting the file alone does not show that the consumer ran."
 
-#: ../../../../../../../docs/reference/contracts/package-bindings.md:64
-msgid "0.4.0 的目标是由包声明消费者入口和验证归属。构建入口负责生成实际目标， 验证计划据此关联装配、编译上下文与执行结果。当前字段只描述导出范围， 新增验证字段须同步更新生产加载器、编辑器 schema 和拒绝用例。"
-msgstr "The goal for 0.4.0 is for each package to declare its consumer entry points and verification responsibilities. The build entry creates the actual targets. The verification plan associates them with assemblies, compilation contexts and execution results. The current export fields describe file scope only. New verification fields require matching updates to the production loader, editor schema and rejection tests."
+msgid ""
+"构建入口负责生成实际目标， 验证计划据此关联装配、编译上下文与执行结果。当前字段只描述导出范围， 新增验证字段须同步更新生产加载器、编辑器 schema"
+" 和拒绝用例。"
+msgstr ""
+"The build entry creates actual targets. The verification plan associates "
+"assemblies, compilation contexts and results with those targets. Current "
+"fields describe export scope only. Update the production loader, editor "
+"schema and rejection cases together when adding verification fields."
 
 #: ../../../../../../../docs/reference/contracts/package-bindings.md:58
 msgid "同一快照读取"
@@ -196,6 +201,9 @@ msgstr ""
 "private hardware projections cannot bypass that snapshot by reopening files "
 "to make independent decisions. Facts are read by the manifest's logical "
 "keys; filenames need not be `soc.json` or `routes.json`."
+
+msgid "路线文件可选 `gpio_pads`，其中 `modes` 声明已审的 input/output 方向， `pinmux` 给出该包的普通 GPIO 选择器，`source` 记录证据。每个 `exclude` 项含 `pins`、`reason` 和可选的精确设备目录 `devices`。解析器只对当前订货号已焊出、 有坐标且属于该 GPIO 控制器的引脚产生 `pad-<小写引脚名>`。方向取声明与控制器 模式的交集。生成路线使用显式路线相同的校验、板级预留、占用与查询路径。可选 `interrupt_lines` 按中断线编号列出 EXTI 控制器；只有该控制器授权的 pad 才生成 `exti-<小写引脚名>` 边沿路线，同样受封装、电气排除和板级占用约束。"
+msgstr "A route file may include `gpio_pads`. Its `modes` list declares the reviewed input and output directions, `pinmux` supplies the package selector for ordinary GPIO, and `source` records the evidence. Each `exclude` entry specifies `pins`, a `reason` and, optionally, the exact entries in the `devices` catalog. The resolver generates a `pad-<lowercase-pin>` route only when a pin is bonded on the selected ordering, has a coordinate and belongs to that GPIO controller. Directions are the intersection of the declared modes and the controller modes. Generated and explicit routes use the same validation, board reservations, resource claims and queries. Optional `interrupt_lines` entries identify the EXTI controller for each line. The resolver creates an `exti-<lowercase-pin>` edge route only for a pad admitted by that controller, subject to the same package, electrical exclusions and board claims."
 
 #: ../../../../../../../docs/reference/contracts/package-bindings.md:65
 msgid ""
@@ -300,6 +308,19 @@ msgstr ""
 "continue to be validated under their original domain contracts. Constraints "
 "requiring a shared clock source belong to the specific IP. Equal clock "
 "frequencies do not establish identical clock domain identity."
+
+#: ../lines-integration/docs/reference/contracts/package-bindings.md:104
+msgid ""
+"路线可以用 `clock_profiles` 限定已审运行档位。配置在静态装配时核对名称与选定 时钟计划。器件目录可用 "
+"`startup_vector_tail` 声明官方启动表在外部 IRQ 之后的 32 位字。链接检查校验字值和完整表长，外部 IRQ "
+"槽数独立取自器件事实。"
+msgstr ""
+"Routes may use `clock_profiles` to limit the reviewed run profiles. Static "
+"assembly checks the names and the selected clock plan. A device catalog may "
+"use `startup_vector_tail` to declare 32-bit words in the official startup "
+"table following the external IRQs. The link check verifies the words and the"
+" complete table length. The external IRQ slot count is taken separately from"
+" the device facts."
 
 #: ../../../../../../../docs/reference/contracts/package-bindings.md:104
 msgid ""
@@ -563,19 +584,3 @@ msgstr ""
 "These constant expressions access no registers and add no runtime "
 "interpreter. C owners still implement real register ordering, waits and "
 "failure handling."
-
-#: ../lines-integration/docs/reference/contracts/package-bindings.md:104
-msgid ""
-"路线可以用 `clock_profiles` 限定已审运行档位。配置在静态装配时核对名称与选定 时钟计划。器件目录可用 "
-"`startup_vector_tail` 声明官方启动表在外部 IRQ 之后的 32 位字。链接检查校验字值和完整表长，外部 IRQ "
-"槽数独立取自器件事实。"
-msgstr ""
-"Routes may use `clock_profiles` to limit the reviewed run profiles. Static "
-"assembly checks the names and the selected clock plan. A device catalog may "
-"use `startup_vector_tail` to declare 32-bit words in the official startup "
-"table following the external IRQs. The link check verifies the words and the"
-" complete table length. The external IRQ slot count is taken separately from"
-" the device facts."
-
-msgid "路线文件可选 `gpio_pads`，其中 `modes` 声明已审的 input/output 方向， `pinmux` 给出该包的普通 GPIO 选择器，`source` 记录证据。每个 `exclude` 项含 `pins`、`reason` 和可选的精确设备目录 `devices`。解析器只对当前订货号已焊出、 有坐标且属于该 GPIO 控制器的引脚产生 `pad-<小写引脚名>`。方向取声明与控制器 模式的交集。生成路线使用显式路线相同的校验、板级预留、占用与查询路径。可选 `interrupt_lines` 按中断线编号列出 EXTI 控制器；只有该控制器授权的 pad 才生成 `exti-<小写引脚名>` 边沿路线，同样受封装、电气排除和板级占用约束。"
-msgstr "A route file may include `gpio_pads`. Its `modes` list declares the reviewed input and output directions, `pinmux` supplies the package selector for ordinary GPIO, and `source` records the evidence. Each `exclude` entry specifies `pins`, a `reason` and, optionally, the exact entries in the `devices` catalog. The resolver generates a `pad-<lowercase-pin>` route only when a pin is bonded on the selected ordering, has a coordinate and belongs to that GPIO controller. Directions are the intersection of the declared modes and the controller modes. Generated and explicit routes use the same validation, board reservations, resource claims and queries. Optional `interrupt_lines` entries identify the EXTI controller for each line. The resolver creates an `exti-<lowercase-pin>` edge route only for a pad admitted by that controller, subject to the same package, electrical exclusions and board claims."

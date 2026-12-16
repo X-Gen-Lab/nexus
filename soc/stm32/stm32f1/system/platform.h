@@ -6,7 +6,7 @@
 #ifndef NEXUS_STM32F1_PLATFORM_H
 #define NEXUS_STM32F1_PLATFORM_H
 
-#include "nexus/core/platform_lifecycle.h"
+#include "nexus/platform/lifecycle.h"
 
 #ifdef __cplusplus
 extern "C" {

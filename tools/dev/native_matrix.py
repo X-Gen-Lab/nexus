@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+import hashlib
 import json
 import math
 import os
@@ -18,11 +19,16 @@ sys.path.insert(0, str(ROOT))
 
 from tools.dev import process
 from tools.dev.build_lock import build_lock, child_settings
-from tools.dev.presets import Presets
+from tools.dev.presets import Presets, native_commands
 from tools.evidence.common import (atomic_json, file_identity, parse_json,
                                    regular_file, sha256_value)
 
 PRESETS = ("native-debug", "native-release", "native-asan", "native-tsan")
+SANITIZER_OPTIONS = {
+    "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1",
+    "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1",
+    "TSAN_OPTIONS": "halt_on_error=1",
+}
 
 
 def capacity():
@@ -59,38 +65,26 @@ def selected_builds(presets, env):
     if len(presets) != len(set(presets)):
         raise ValueError("Native matrix presets must be unique")
     metadata = Presets(ROOT, env)
-    builds = []
-    for preset in presets:
-        configure = metadata.selected("configure", preset)
-        for kind in ("build", "test"):
-            if metadata.selected(kind, preset)["configurePreset"] != preset:
-                raise ValueError("Native matrix requires matching presets")
-        build = Path(configure["binaryDir"])
-        if (any(part.is_symlink() for part in (build, *build.parents)) or
-                not build.resolve().is_relative_to(ROOT.resolve()) or
-                build.resolve() == ROOT.resolve()):
-            raise ValueError("Native build must be an unaliased checkout tree")
-        builds.append(build.resolve())
+    builds = [Path(metadata.native(preset)["binaryDir"]) for preset in presets]
     if any(left == right or left in right.parents or right in left.parents
            for index, left in enumerate(builds) for right in builds[index + 1:]):
         raise ValueError("Native modes require disjoint build trees")
     return builds
 
 
-def snapshot_runtime(preset, build, destination):
-    """Preserve this mode before another command can replace shared reports."""
-    def copy_report(source, target, expected=None):
-        contents = regular_file(source).read_bytes()
-        with target.open("xb") as stream:
-            stream.write(contents)
-        identity = file_identity(target)
-        if expected is not None and identity["sha256"] != expected:
-            raise ValueError("Native runtime report changed: " + str(source))
+def runtime_evidence(preset, directory):
+    """Check only artifacts produced in this invocation's fresh directory."""
+    def checked_report(path, expected):
+        identity = file_identity(path)
+        if identity["sha256"] != sha256_value(expected):
+            raise ValueError("Native runtime report changed: " + str(path))
         return identity
 
-    runtime = copy_report(build / "tdd/execution.json",
-                          destination / "contracts.json")
-    document = parse_json(Path(runtime["path"]).read_bytes())
+    summary = regular_file(directory / "execution.json")
+    content = summary.read_bytes()
+    runtime = {"path": str(summary), "size": len(content),
+               "sha256": hashlib.sha256(content).hexdigest()}
+    document = parse_json(content)
     if (document.get("kind") != "development-contract-execution" or
             document.get("preset") != preset):
         raise ValueError("Native runtime report differs from the selected mode")
@@ -99,21 +93,15 @@ def snapshot_runtime(preset, build, destination):
         raise ValueError("Native runtime Google reports must be nonempty")
     reports = []
     names = set()
-    google = destination / "google"
-    google.mkdir()
     for suite in suites:
         name = suite["binary"]
         if (not isinstance(name, str) or name in {"", ".", ".."} or
                 Path(name).name != name or "\\" in name or name in names):
             raise ValueError("Native runtime Google report name is not unique or local")
         names.add(name)
-        filename = name + ".xml"
-        reports.append({"binary": name, "report": copy_report(
-            build / "tdd/google" / filename, google / filename,
-            sha256_value(suite["report_sha256"]))})
-    ctest = copy_report(build / "ctest-results.xml",
-                        destination / "ctest-results.xml",
-                        sha256_value(document["ctest"]["report_sha256"]))
+        reports.append({"binary": name, "report": checked_report(
+            directory / "google" / (name + ".xml"), suite["report_sha256"])})
+    ctest = checked_report(directory / "ctest-results.xml", document["ctest"]["report_sha256"])
     return {"runtime_report": runtime, "google_reports": reports,
             "ctest_report": ctest}
 
@@ -121,39 +109,33 @@ def snapshot_runtime(preset, build, destination):
 def execute_mode(preset, build, env, output, cancellation):
     """Configure/build once, then use existing complete runtime admission."""
     result = {"preset": preset, "status": "cancelled", "commands": []}
-    commands = (
-        ("configure", [sys.executable, "tools/dev/dev.py", "configure",
-                       "--preset", preset]),
-        ("build", [sys.executable, "tools/dev/dev.py", "build",
-                   "--preset", preset]),
-        ("test", [sys.executable, "scripts/ci/native_contracts.py",
-                  "--preset", preset]),
-    )
-    for stage, command in commands:
-        if cancellation.is_set():
-            return result
-        try:
+    stage = "configure"
+    try:
+        configure, compile_command = native_commands(preset, build, env)
+        runtime = output / preset / "runtime"
+        commands = (
+            ("configure", configure),
+            ("build", compile_command),
+            ("test", [sys.executable, "scripts/ci/native_contracts.py",
+                      "--matrix-run", str(build), str(runtime), "--preset", preset]),
+        )
+        for stage, command in commands:
+            if cancellation.is_set():
+                return result
             observed = process.run(command, cwd=ROOT, env=env,
                                    log=output / preset / (stage + ".txt"),
                                    stage=stage, cancel_event=cancellation)
-        except (OSError, ValueError) as error:
-            cancellation.set()
-            result.update({"status": "failed", "failed_stage": stage,
-                           "error": str(error)})
-            return result
-        result["commands"].append(str(observed.receipt_path))
-        if observed.returncode:
-            result.update({"status": "cancelled" if
-                           observed.returncode == 130 else "failed",
-                           "exit_code":
-                           observed.returncode, "failed_stage": stage})
-            cancellation.set()
-            return result
-    try:
-        result.update(snapshot_runtime(preset, build, output / preset))
+            result["commands"].append(str(observed.receipt_path))
+            if observed.returncode:
+                result.update({"status": "cancelled" if observed.returncode == 130 else "failed",
+                               "exit_code": observed.returncode, "failed_stage": stage})
+                cancellation.set()
+                return result
+        stage = "reports"
+        result.update(runtime_evidence(preset, runtime))
     except (OSError, ValueError, KeyError, TypeError) as error:
         cancellation.set()
-        result.update({"status": "failed", "failed_stage": "snapshot",
+        result.update({"status": "failed", "failed_stage": stage,
                        "error": str(error)})
         return result
     result["status"] = "passed"
@@ -161,7 +143,7 @@ def execute_mode(preset, build, env, output, cancellation):
 
 
 def main(arguments=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--presets", nargs="+", choices=PRESETS,
                         default=list(PRESETS))
     parser.add_argument("--jobs", type=int)
@@ -179,8 +161,7 @@ def main(arguments=None):
         cancellation.set()
     try:
         cpus, memory = capacity()
-        jobs = process.positive_integer(
-            cpus if args.jobs is None else args.jobs, "total jobs")
+        jobs = process.parallel_jobs(os.environ, requested=args.jobs, default=cpus)
         modes = process.positive_integer(args.parallel_modes, "parallel modes")
         reserve = process.positive_integer(args.memory_per_mode_mib,
                                            "memory per mode")
@@ -194,12 +175,10 @@ def main(arguments=None):
                 raise ValueError("Insufficient available memory for one mode")
             modes = min(modes, memory // reserve)
         modes = min(modes, jobs, len(args.presets))
-        env = process.execution_environment(os.environ, jobs=jobs // modes)
+        env = process.development_environment(ROOT, jobs=jobs // modes)
         # Sanitizer settings are explicit for every child. Each maintained
         # preset selects which runtime is linked; no test filters are added.
-        env.update({"ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1",
-                    "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1",
-                    "TSAN_OPTIONS": "halt_on_error=1"})
+        env.update(SANITIZER_OPTIONS)
         builds = selected_builds(args.presets, env)
         output = args.output or (ROOT / "build/quality/native-matrix" /
                  (str(time.time_ns()) + "-" + uuid.uuid4().hex))

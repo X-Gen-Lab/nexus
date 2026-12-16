@@ -7,7 +7,7 @@ nexus_google_test(
         "${f1_dir}/drivers/crc/crc.c"
         "${f1_dir}/drivers/identity/chip.c"
     INCLUDES "${f1_dir}" "${NEXUS_SOURCE_DIR}/io/private"
-    LIBRARIES Nexus::Arch Nexus::Core Nexus::IOCRC
+    LIBRARIES Nexus::Arch Nexus::CoreTime Nexus::IOCRC
 )
 nexus_use_cmsis_core(stm32f103_crc_uid_contracts)
 target_include_directories(

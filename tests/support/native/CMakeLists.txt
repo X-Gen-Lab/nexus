@@ -1,7 +1,10 @@
 include("${NEXUS_SOURCE_DIR}/drivers/ip/Engines.cmake")
 # Platform owns only the assembled models. NativeModel adds independent
 # fixtures, sharing every selected translation unit with the Platform.
-add_library(nexus_io_native STATIC drivers/time.c drivers/chip.c)
+add_library(nexus_native_clock STATIC drivers/time.c)
+target_link_libraries(nexus_native_clock PRIVATE Nexus::IOContract)
+add_library(nexus_io_native STATIC drivers/chip.c)
+target_link_libraries(nexus_io_native PRIVATE nexus_native_clock)
 nexus_link_io_domains(nexus_io_native ${NEXUS_REQUIRED_IO_DOMAINS})
 add_library(
     nexus_native_model
@@ -12,12 +15,29 @@ add_library(
     drivers/ethernet_frames.c
     drivers/usb_device.c
 )
-target_link_libraries(nexus_native_model PUBLIC nexus_io_native Nexus::IO)
+# Fixed public model ports and the IP engines below are explicit consumers.
+# A helper with no model (such as RS485) belongs to its own test target.
+target_link_libraries(
+    nexus_native_model
+    PUBLIC
+        nexus_io_native
+        Nexus::IOGPIO
+        Nexus::IOUART
+        Nexus::IOSPITransaction
+        Nexus::IOI2C
+        Nexus::IOFlash
+        Nexus::IOWatchdog
+        Nexus::IOEXTI
+        Nexus::IOTimer
+        Nexus::IOADC
+        Nexus::IOCAN
+        Nexus::IOEthernetFrames
+        Nexus::IOUSBDevice
+)
 target_include_directories(
     nexus_native_model
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
-nexus_apply_target_policy(nexus_native_model)
 add_library(Nexus::NativeModel ALIAS nexus_native_model)
 
 # Each driver group is compiled once, either for this assembly or only for
@@ -39,7 +59,9 @@ function(nexus_native_driver)
     if(model_UART IN_LIST uart_modes OR model_SPI IN_LIST spi_modes)
         set(owner nexus_io_native)
     endif()
-    target_sources(${owner} PRIVATE ${model_SOURCES})
+    if(model_SOURCES)
+        target_sources(${owner} PRIVATE ${model_SOURCES})
+    endif()
     if(model_DEPENDS)
         target_link_libraries(${owner} PUBLIC ${model_DEPENDS})
     endif()
@@ -57,11 +79,22 @@ foreach(kind i2c flash watchdog adc)
     )
 endforeach()
 nexus_native_driver(KINDS pwm SOURCES drivers/timer.c)
-nexus_native_driver(SPI short-poll SOURCES drivers/spi.c drivers/spi_async.c
-    DEPENDS Nexus::CoreTime
+# The byte and interrupt methods share an ops table. The DMA model has a
+# different face and is unnecessary for a polling transaction contract.
+add_library(
+    nexus_native_spi
+    STATIC
+    EXCLUDE_FROM_ALL
+    drivers/spi.c
+    drivers/spi_async.c
 )
+target_link_libraries(
+    nexus_native_spi
+    PRIVATE nexus_native_clock Nexus::CoreTime Nexus::IOWake Nexus::CoreRequest
+)
+nexus_native_driver(SPI short-poll DEPENDS nexus_native_spi Nexus::IOSPIAsync)
 nexus_native_driver(SPI async-model SOURCES drivers/spi_dma_transaction.c
-    DEPENDS Nexus::CoreTime
+    DEPENDS Nexus::IOSPIDMATransaction
 )
 nexus_native_driver(UART irq-words SOURCES drivers/uart_word.c
     DEPENDS Nexus::IOUARTWord Nexus::CoreTime
@@ -88,7 +121,14 @@ set_property(
     TARGET nexus_io_native
     PROPERTY NEXUS_STARTUP_USAGE_TARGET nexus_native_startup_usage
 )
-foreach(target nexus_io_native nexus_native_model)
+foreach(
+    target
+    nexus_io_native
+    nexus_native_model
+    nexus_native_clock
+    nexus_native_spi
+)
+    nexus_apply_target_policy(${target})
     target_link_libraries(
         ${target}
         PUBLIC nexus_arch
@@ -113,7 +153,7 @@ function(nexus_native_engine target engine)
         ${target}
         PRIVATE
             ${engine}
-            nexus_io
+            Nexus::IOContract
             nexus_arch
             nexus_build_options
             nexus_owned_warnings

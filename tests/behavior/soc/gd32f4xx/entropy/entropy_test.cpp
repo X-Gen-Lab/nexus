@@ -26,6 +26,7 @@ bool keep_seed_error;
 unsigned barriers;
 unsigned read_count;
 nx_time_us_t ticks;
+nx_time_us_t stable_at;
 nx_time_us_t read_clock(void*) {
     return ticks++;
 }
@@ -57,6 +58,7 @@ class Gd32Entropy : public testing::Test {
         disable_edges = enable_edges = 0U;
         flags_at_disable = 0U;
         ticks = 10U;
+        stable_at = 0U;
     }
     void TearDown() override {
         for (void* p : {rcu, registers, cortex}) {
@@ -67,6 +69,19 @@ class Gd32Entropy : public testing::Test {
     }
     void open() {
         ASSERT_EQ(nx_gd32_entropy_prepare(&state), NX_SUCCESS);
+    }
+    void expect_late_ready(nx_time_us_t at) {
+        auto_stable = false;
+        stable_at = at;
+        EXPECT_EQ(nx_gd32_entropy_prepare(&state), NX_ERROR_TIMEOUT);
+        EXPECT_EQ(ticks, at);
+        EXPECT_FALSE(state.mux);
+        EXPECT_EQ(enable_edges, 0U);
+        EXPECT_TRUE(state.oscillator);
+        EXPECT_TRUE(state.gate);
+        EXPECT_EQ(nx_gd32_entropy_close(&state), NX_SUCCESS);
+        EXPECT_EQ(RCU_ADDCTL & RCU_ADDCTL_IRC48MEN, 0U);
+        EXPECT_EQ(RCU_AHB2EN & RCU_AHB2EN_TRNGEN, 0U);
     }
     void put(uint32_t value) {
         TRNG_DATA = value;
@@ -150,6 +165,34 @@ TEST_F(Gd32Entropy, NoOscillatorStabilityIsBoundedAndCloseRestoresTheGate) {
     EXPECT_EQ(nx_gd32_entropy_close(&state), NX_SUCCESS);
     EXPECT_EQ(RCU_AHB2EN & RCU_AHB2EN_TRNGEN, 0U);
     EXPECT_EQ(RCU_ADDCTL & RCU_ADDCTL_IRC48MEN, 0U);
+}
+TEST_F(Gd32Entropy, OscillatorNeedsAFiniteBudgetBeforeTakingTheGates) {
+    ticks = NX_DEADLINE_NEVER - 2000U;
+    EXPECT_EQ(nx_gd32_entropy_prepare(&state), NX_ERROR_EXHAUSTED);
+    EXPECT_EQ(RCU_AHB2EN & RCU_AHB2EN_TRNGEN, 0U);
+    EXPECT_EQ(RCU_ADDCTL, 0U);
+    EXPECT_EQ(enable_edges, 0U);
+    EXPECT_EQ(nx_gd32_entropy_close(&state), NX_SUCCESS);
+
+    ticks = NX_DEADLINE_NEVER;
+    EXPECT_EQ(nx_gd32_entropy_prepare(&state), NX_ERROR_INVALID);
+    ticks = NX_DEADLINE_NEVER - 2001U;
+    ASSERT_EQ(nx_gd32_entropy_prepare(&state), NX_SUCCESS);
+    EXPECT_EQ(nx_gd32_entropy_close(&state), NX_SUCCESS);
+}
+TEST_F(Gd32Entropy, OscillatorReadyAtExpiryCannotSwitchTheMux) {
+    expect_late_ready(ticks + 2000U);
+}
+TEST_F(Gd32Entropy, LostTimebaseAtOscillatorReadyCannotSwitchTheMux) {
+    expect_late_ready(NX_DEADLINE_NEVER);
+}
+TEST_F(Gd32Entropy, OscillatorReadyJustBeforeExpiryCanStartTheGenerator) {
+    auto_stable = false;
+    stable_at = ticks + 1999U;
+    open();
+    EXPECT_EQ(ticks, stable_at);
+    EXPECT_EQ(enable_edges, 1U);
+    EXPECT_EQ(nx_gd32_entropy_close(&state), NX_SUCCESS);
 }
 TEST_F(Gd32Entropy, OtherClockConsumersPreventMuxTakeoverAndStopCanBeRetried) {
     RCU_APB2EN = RCU_APB2EN_SDIOEN;
@@ -274,8 +317,12 @@ extern "C" void nx_arch_dsb(void) {
         RCU_ADDCTL |= RCU_ADDCTL_IRC48MEN;
     if (auto_stable && (RCU_ADDCTL & RCU_ADDCTL_IRC48MEN) != 0U &&
         !(RCU_ADDCTL & RCU_ADDCTL_IRC48MSTB)) {
+        if (stable_at != 0U)
+            ticks = stable_at;
         RCU_ADDCTL |= RCU_ADDCTL_IRC48MSTB;
         RCU_ADDINT |= RCU_ADDINT_IRC48MSTBIF;
+    } else if (stable_at != 0U && (RCU_ADDCTL & RCU_ADDCTL_IRC48MEN)) {
+        auto_stable = true;
     }
     if (RCU_ADDINT & RCU_ADDINT_IRC48MSTBIC)
         RCU_ADDINT &= ~static_cast<uint32_t>(RCU_ADDINT_IRC48MSTBIC |

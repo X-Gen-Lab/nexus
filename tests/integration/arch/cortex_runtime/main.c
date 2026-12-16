@@ -123,7 +123,7 @@ void _start(void) {
     result_sink += (uint32_t)nx_arch_cycle_snapshot(&cycles);
     nx_arch_features_t features = nx_arch_features();
     result_sink += features.dcache_line_bytes;
-    result_sink += (uint32_t)nx_arch_security_state();
+    result_sink += (uint32_t)features.security_state;
     result_sink += (uint32_t)nx_arch_nonsecure_check(
         (const void*)0x20000000u, 32u, NX_ARCH_NONSECURE_READ);
     result_sink += (uint32_t)nx_arch_dcache_clean(0x20000000u, 32u);

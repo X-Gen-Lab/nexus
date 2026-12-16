@@ -5,7 +5,7 @@ nexus_google_test(nexus_crc_test
 nexus_google_test(nexus_native_chip_test
     SOURCES "${nexus_google_root}/io/native_chip_test.cpp"
         "${NEXUS_SOURCE_DIR}/tests/support/native/drivers/chip.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::IOContract
 )
 nexus_google_test(nexus_stm32_crc_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/crc/stm32_crc_test.cpp"
@@ -39,7 +39,7 @@ target_compile_options(
 nexus_google_test(nexus_stm32_chip_test STM32F4_LL
     SOURCES "${nexus_google_root}/soc/stm32/stm32f4/system/stm32_chip_test.cpp"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/identity/chip.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::IOContract Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
 )
 target_include_directories(

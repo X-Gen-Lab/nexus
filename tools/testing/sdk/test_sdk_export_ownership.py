@@ -79,6 +79,45 @@ class SDKExportOwnershipTests(unittest.TestCase):
         self.assertEqual(self.sdk.owned_source_files(
             self.root, entries, profile=profile), ())
 
+    def test_reference_assembly_requires_one_board_and_stays_with_its_owner(self):
+        self.default_scope()
+        (self.package / "soc.json").write_text(json.dumps({"variants": {"chip": {}}}))
+        board = self.root / "boards/demo"
+        assembly = board / "assemblies/app.toml"
+        assembly.parent.mkdir(parents=True)
+        facts = json.dumps({"soc_family": "reviewed", "soc": "chip"})
+        (board / "board.json").write_text(facts)
+        (self.root / "boards/other").mkdir()
+        (self.root / "boards/other/board.json").write_text(facts)
+        name = assembly.relative_to(self.root).as_posix()
+        for selector, exported in (('board = "demo"', True),
+                                   ('board_package = ".."', True),
+                                   ('board = "other"', False)):
+            with self.subTest(selector=selector):
+                assembly.write_text('backend = "baremetal"\n' + selector)
+                inputs = dict(self.sdk.resolve_selection(self.root).inputs)
+                self.assertEqual(name in inputs, exported)
+                if exported:
+                    self.assertEqual(inputs[name][0], self.sdk.digest(assembly.read_bytes()))
+        for selector in ('board = "demo"\nboard_package = ".."', 'board = "../demo"',
+                         'board_package = "../../other"', 'board = "C:demo"',
+                         'board = ""', ''):
+            with self.subTest(selector=selector), self.assertRaises(self.sdk.SDKError):
+                assembly.write_text('backend = "baremetal"\n' + selector)
+                self.sdk.resolve_selection(self.root)
+
+    def test_retired_component_choices_and_sources_are_absent_from_sdk(self):
+        members = self.sdk.default_source_files()
+        retired = ("components/control/", "components/ui/lvgl/",
+                   "components/algorithms/cmsis_nn/",
+                   "components/algorithms/include/nexus/algorithms/cmsis_nn.h",
+                   "components/devices/ov2640/", "components/devices/wm8978/")
+        self.assertFalse({name for name in members if name.startswith(retired)})
+        for choice in ("cmsis-nn", "lvgl", "ov2640"):
+            with self.subTest(choice=choice), self.assertRaisesRegex(
+                    self.sdk.SDKError, "component"):
+                self.sdk.resolve_selection(ROOT, components=(choice,))
+
     def test_component_selection_belongs_to_the_captured_source_root(self):
         from tools.dev.dependencies import required_submodules
         from tools.evidence.common import EvidenceError
@@ -348,6 +387,24 @@ class SDKExportOwnershipTests(unittest.TestCase):
                     selection, members, {unexpected: "a" * 64,
                                          "core/request.c": "b" * 64})
 
+    def test_multi_package_ownership_keeps_exclusions_with_their_owner(self):
+        self.default_scope()
+        other = self.second_package()
+        packages = self.sdk.source_packages
+        reviewed, unselected = (packages.load(path / "package.json")
+                                for path in (self.package, other))
+        for candidate, expected in (
+                (self.package / "drivers/new.c", True),
+                (self.package / "testing/private.c", False),
+                (self.package / "testing_more/public.c", True),
+                (other / "drivers/new.c", True),
+                (other / "testing/private.c", False),
+                (other / "../reviewed/drivers/new.c", False),
+                (other.parent / "other/drivers/new.c", False)):
+            with self.subTest(candidate=candidate):
+                for owners in ((unselected, reviewed), (reviewed, unselected)):
+                    self.assertEqual(packages.exports_any(owners, candidate), expected)
+
     def test_tracked_import_scope_comes_only_from_selected_package_facts(self):
         self.default_scope()
         (self.package / "soc.json").write_text(json.dumps({
@@ -359,6 +416,47 @@ class SDKExportOwnershipTests(unittest.TestCase):
                    "vendors/acme/inventory/driver.c": ("100644", "blob", "b" * 40)}
         self.assertEqual(self.sdk.owned_source_files(self.root, entries, profile=profile),
                          ("vendors/acme/reviewed/driver.c",))
+
+    def test_import_scope_is_projected_once_for_a_selection(self):
+        self.default_scope()
+        lock = "vendors/acme/reviewed/source.lock.json"
+        facts = self.package / "soc.json"
+        facts.write_text(json.dumps({"source_lock": lock}))
+        entries = {f"vendors/acme/{group}/{n}.c": ("100644", "blob", "a" * 40)
+                   for group in ("reviewed", "reviewed2") for n in range(8)}
+        with patch.object(self.sdk, "PurePosixPath",
+                          wraps=self.sdk.PurePosixPath) as paths:
+            selection = self.sdk.resolve_selection(self.root)
+            self.assertEqual(self.sdk.owned_source_files(
+                self.root, entries, selection=selection),
+                tuple(f"vendors/acme/reviewed/{n}.c" for n in range(8)))
+            self.assertEqual(self.sdk.reviewed_import_directories(
+                selection=selection), ("vendors/acme/reviewed",))
+            self.assertEqual(sum(call.args == (lock,) for call in paths.call_args_list), 1)
+        facts.write_text(json.dumps({"source_lock": lock.replace("reviewed", "reviewed2")}))
+        self.assertEqual(self.sdk.owned_source_files(self.root, entries),
+                         tuple(f"vendors/acme/reviewed2/{n}.c" for n in range(8)))
+
+    def test_regular_read_prepares_path_once_but_rechecks_after_read(self):
+        name = "soc/acme/reviewed/soc.json"
+        target = self.root / name
+        read = Path.read_bytes
+
+        def replace(path):
+            data = read(path)
+            replacement = path.with_suffix(".replacement")
+            replacement.write_bytes(data)
+            replacement.replace(path)
+            return data
+
+        with patch.object(self.sdk, "safe_relative",
+                          wraps=self.sdk.safe_relative) as normalized:
+            with patch.object(Path, "read_bytes", new=replace):
+                with self.assertRaisesRegex(ValueError, "changed during read"):
+                    self.sdk.stable_file(self.root, name)
+            normalized.assert_called_once_with(name)
+        target.write_bytes(b"new bytes")
+        self.assertEqual(self.sdk.stable_file(self.root, name)[0], b"new bytes")
 
     def test_publishable_import_fact_matches_the_same_source_tree(self):
         self.default_scope()

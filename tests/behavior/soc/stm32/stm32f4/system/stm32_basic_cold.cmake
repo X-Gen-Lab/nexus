@@ -5,7 +5,7 @@ nexus_google_test(nexus_stm32_basic_cold_test STM32F4_LL
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/adc/adc.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/flash/flash.c"
         "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/watchdog/watchdog.c"
-    LIBRARIES Nexus::IO
+    LIBRARIES Nexus::CoreTime Nexus::IOFlash Nexus::IOGPIO Nexus::Arch
     INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
         "${NEXUS_SOURCE_DIR}/arch/include"
 )

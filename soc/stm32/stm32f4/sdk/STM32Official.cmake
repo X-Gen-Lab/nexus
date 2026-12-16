@@ -58,7 +58,7 @@ function(_nexus_stm32f4_admit_inputs source)
             "${source}/vendors/st/stm32f4_hal" --lock
             "${source}/dependencies/stm32f4-hal.lock.json" --cmsis-source
             "${source}/vendors/st/cmsis_device_f4" --begin-configure
-            "${pending}"
+            "${pending}" --cmake-batches
         RESULT_VARIABLE result
         ERROR_VARIABLE error
         OUTPUT_VARIABLE identity
@@ -76,29 +76,94 @@ function(_nexus_stm32f4_admit_inputs source)
     # One projection of the admitted inputs owns configure dependencies too.
     # Exact absent candidates observe packed/loose refs and optional Git files
     # without depending on directories touched by ordinary Git lock traffic.
-    string(JSON count LENGTH "${identity}" configure_inputs)
-    if(count LESS 1)
+    # string(JSON) parses its whole argument on every call. Extract each
+    # batch once, then validate and register all paths in their original order.
+    string(
+        JSON kind
+        ERROR_VARIABLE error
+        TYPE "${identity}"
+        configure_input_count
+    )
+    string(
+        JSON total
+        ERROR_VARIABLE error
+        GET "${identity}"
+        configure_input_count
+    )
+    string(
+        JSON expected
+        ERROR_VARIABLE error
+        GET "${identity}"
+        configure_inputs_sha256
+    )
+    string(
+        JSON shape
+        ERROR_VARIABLE error
+        TYPE "${identity}"
+        configure_input_batches
+    )
+    if(
+        NOT kind STREQUAL "NUMBER"
+        OR NOT total MATCHES "^[1-9][0-9]*$"
+        OR NOT expected MATCHES "^[0-9a-f]+$"
+        OR NOT shape STREQUAL "ARRAY"
+    )
+        file(REMOVE "${pending}")
+        message(FATAL_ERROR "invalid STM32F4 configure inventory")
+    endif()
+    string(JSON batches LENGTH "${identity}" configure_input_batches)
+    if(batches LESS 1)
         file(REMOVE "${pending}")
         message(FATAL_ERROR "STM32F4 configure inputs are empty")
     endif()
-    math(EXPR last "${count} - 1")
-    foreach(index RANGE 0 ${last})
-        string(JSON path GET "${identity}" configure_inputs ${index})
-        if(
-            NOT IS_ABSOLUTE "${path}"
-            OR NOT EXISTS "${path}"
-            OR IS_DIRECTORY "${path}"
-            OR IS_SYMLINK "${path}"
-        )
+    set(seen 0)
+    set(projection "")
+    math(EXPR last_batch "${batches} - 1")
+    foreach(group RANGE 0 ${last_batch})
+        string(JSON kind TYPE "${identity}" configure_input_batches ${group})
+        if(NOT kind STREQUAL "ARRAY")
             file(REMOVE "${pending}")
-            message(FATAL_ERROR "STM32F4 configure input is not a regular file")
+            message(FATAL_ERROR "invalid STM32F4 configure input batch")
         endif()
-        set_property(
-            DIRECTORY "${CMAKE_SOURCE_DIR}"
-            APPEND
-            PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}"
-        )
+        string(JSON batch GET "${identity}" configure_input_batches ${group})
+        string(JSON count LENGTH "${batch}")
+        if(count LESS 1 OR count GREATER 64)
+            file(REMOVE "${pending}")
+            message(FATAL_ERROR "incomplete STM32F4 configure inputs")
+        endif()
+        set(chunk "")
+        math(EXPR last "${count} - 1")
+        foreach(index RANGE 0 ${last})
+            string(JSON path GET "${batch}" ${index})
+            if(
+                NOT IS_ABSOLUTE "${path}"
+                OR NOT EXISTS "${path}"
+                OR IS_DIRECTORY "${path}"
+                OR IS_SYMLINK "${path}"
+            )
+                file(REMOVE "${pending}")
+                message(
+                    FATAL_ERROR
+                    "STM32F4 configure input is not a regular file"
+                )
+            endif()
+            # CMake LENGTH counts bytes, matching the UTF-8 length prefix in Python.
+            string(LENGTH "${path}" size)
+            string(APPEND chunk "${size}:${path}")
+            set_property(
+                DIRECTORY "${CMAKE_SOURCE_DIR}"
+                APPEND
+                PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}"
+            )
+        endforeach()
+        string(APPEND projection "${chunk}")
+        math(EXPR seen "${seen} + ${count}")
     endforeach()
+    string(SHA256 actual "${projection}")
+    if(NOT seen EQUAL total OR NOT actual STREQUAL expected)
+        file(REMOVE "${pending}")
+        message(FATAL_ERROR "incomplete STM32F4 configure inputs")
+    endif()
     string(JSON count LENGTH "${identity}" configure_file_probes)
     if(count GREATER 0)
         math(EXPR last "${count} - 1")
@@ -327,6 +392,13 @@ function(nexus_stm32f407_uart_hal target)
     if(NOT ARGC EQUAL 1 OR NOT TARGET "${target}")
         message(FATAL_ERROR "STM32F407 UART HAL requires one owned target")
     endif()
+    nexus_stm32f407_uart_transport("${target}")
+    nexus_stm32f4_dma_hal("${target}")
+    nexus_stm32f4_rcc_hal("${target}")
+endfunction()
+
+# UART has a transport-specific profile. DMA and RCC have independent inputs.
+function(nexus_stm32f407_uart_transport target)
     nexus_stm32f4_device_definition("${target}" device)
     nexus_stm32f4_official("${target}")
     set(vendor "${target}_stm32f407_hal")
@@ -344,8 +416,6 @@ function(nexus_stm32f407_uart_hal target)
         OBJECT
         "${source}/vendors/st/stm32f4_hal/Src/stm32f4xx_hal_uart.c"
     )
-    nexus_stm32f4_dma_hal("${target}")
-    nexus_stm32f4_rcc_hal("${target}")
     nexus_stm32f4_official("${vendor}")
     target_compile_features("${vendor}" PRIVATE c_std_11)
     set_target_properties("${vendor}" PROPERTIES C_EXTENSIONS OFF)

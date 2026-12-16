@@ -28,7 +28,7 @@ foreach(rtc_part f407 f411 f446 f479)
     nexus_google_test(${rtc_target} STM32F4_LL
         SOURCES ${rtc_test_source} "${nexus_google_root}/soc/stm32/stm32f4/rtc/f407_rtc_model.cpp"
             "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4/drivers/rtc/rtc.c"
-        LIBRARIES Nexus::IO
+        LIBRARIES Nexus::CoreTime Nexus::IORTC
         INCLUDES "${NEXUS_SOURCE_DIR}/soc/stm32/stm32f4"
             "${NEXUS_SOURCE_DIR}/arch/include"
             "${NEXUS_SOURCE_DIR}/io/private"

@@ -11,7 +11,7 @@ nexus_google_test(gd32f4xx_sdram_test
         "${gd_exmc_spl}/Source/gd32f4xx_exmc.c"
         "${gd_exmc_soc}/drivers/tli/tli.c"
         "${gd_exmc_spl}/Source/gd32f4xx_tli.c"
-    LIBRARIES Nexus::IO Nexus::Arch
+    LIBRARIES Nexus::CoreTime Nexus::IODisplay Nexus::IOExternalBus Nexus::IOMemoryWindow Nexus::Arch
     INCLUDES "${gd_exmc_soc}/drivers/exmc" "${gd_exmc_soc}/private"
         "${gd_exmc_soc}/drivers/tli"
         "${NEXUS_SOURCE_DIR}/io/private"

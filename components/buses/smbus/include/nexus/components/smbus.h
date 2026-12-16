@@ -1,7 +1,7 @@
 /**
  * \file            smbus.h
- * \brief           Bounded packet PEC over one reviewed asynchronous I2C
- * binding \author          Nexus Team
+ * \brief           Packet PEC over blocking or asynchronous I2C
+ * \author          Nexus Team
  */
 #ifndef NEXUS_COMPONENTS_SMBUS_H
 #define NEXUS_COMPONENTS_SMBUS_H
@@ -18,7 +18,8 @@ extern "C" {
  *       Manual integration must supply the same wire address as the endpoint;
  *       an opaque endpoint does not provide runtime address authentication.
  *       Endpoint/controller identity is checked without opening hardware.
- *       Binding, faces, operations and opaque contexts outlive adapter stop.
+ *       Keep the binding, faces, operations and contexts live through the
+ *       blocking call or until the asynchronous adapter stops successfully.
  *       This is packet framing, not a hardware SMBTYPE/timeout/ALERT owner.
  */
 typedef struct {
@@ -28,7 +29,7 @@ typedef struct {
 } nx_smbus_binding_t;
 
 /** \brief Immutable payload and an explicitly writable terminal PEC byte.
- * \note Empty is {NULL,0,NULL}. Payload is1..32 bytes. A write-only packet
+ * \note Empty is {NULL,0,NULL}. Payload is 1..32 bytes. A write-only packet
  *       requires pec == data + payload_bytes in the same actual contiguous
  *       wire allocation, with that tail writable. No const cast or payload
  *       copy is made. Write/read uses pec=NULL; its only PEC ends the RX.
@@ -40,10 +41,11 @@ typedef struct {
 } nx_smbus_tx_t;
 
 /** \brief Caller-owned payload plus one byte reserved for received PEC.
- * \note Empty is {NULL,0,0}. Payload is1..32 bytes and capacity covers at
+ * \note Empty is {NULL,0,0}. Payload is 1..32 bytes and capacity covers at
  *       least payload_bytes+1. The whole capacity is disjoint from TX and
- *       all adapter, binding and transport metadata. RX bytes are untrusted
- *       until acquire-observed SETTLED reports SUCCESS and PEC_VALID.
+ *       all adapter, binding and transport metadata. Both modes require
+ *       SUCCESS and PEC_VALID before using RX. Check on blocking return or
+ *       after acquire-observed SETTLED on the outer asynchronous request.
  */
 typedef struct {
     uint8_t* data;
@@ -51,7 +53,7 @@ typedef struct {
     size_t capacity;
 } nx_smbus_rx_t;
 
-/** \brief Received-packet integrity, readable only after acquire-SETTLED.
+/** \brief Read integrity on blocking return or after acquire-SETTLED.
  * \note Writes remain NOT_CHECKED: an ACK does not prove peer PEC policy.
  *       CRC8 detects transmission errors; it provides no authentication.
  */
@@ -62,12 +64,17 @@ typedef enum {
 } nx_smbus_pec_state_t;
 
 /** \brief Execute one PEC packet through the binding's blocking transaction.
- * Supply the same caller-owned payload/tail storage as nx_smbus_prepare.
- * The single unmasked task owns the binding until return. Transport failures
- * leave received bytes untrusted and integrity NOT_CHECKED. A complete bad
- * PEC returns IO and PEC_ERROR. A verified read returns SUCCESS and PEC_VALID.
- * A write returns its transport outcome with NOT_CHECKED. Binding, opaque
- * provider metadata, output and all wire buffers must remain disjoint.
+ * \param[in] binding: Endpoint with a blocking operation and matching port.
+ * \param[in] tx: Immutable payload and optional writable PEC tail.
+ * \param[in] rx: Writable payload and reserved PEC capacity.
+ * \param[in] deadline: Finite absolute Core deadline in the port clock domain.
+ * \param[out] integrity: Unchanged on preflight rejection.
+ * \return A verified read returns SUCCESS and PEC_VALID. A bad PEC returns
+ *       IO and PEC_ERROR. Writes, transport failures and short transfers
+ *       leave integrity NOT_CHECKED. Never consume failed RX.
+ * \note One unmasked task owns the binding until return. Keep binding,
+ *       provider metadata, integrity and wire buffers disjoint. Return
+ *       releases the buffers even if the controller still needs recovery.
  */
 nx_result_t nx_smbus_transaction(const nx_smbus_binding_t* binding,
                                  nx_smbus_tx_t tx, nx_smbus_rx_t rx,
@@ -93,7 +100,7 @@ typedef struct {
     nx_smbus_pec_state_t pec;
 } nx_smbus_request_t;
 
-/** \brief Optional single-executor adapter; zero before its first initialize.
+/** \brief Zero the asynchronous adapter before its first initialization.
  * \note Private control after initialization, never copied or zeroed to revoke
  *       a borrow. Exactly two message headers support the one repeated START;
  *       there is no payload scratch, queue, allocation, task or hidden retry.
@@ -112,7 +119,7 @@ struct nx_smbus {
     bool in_call;
 };
 
-/** \brief Bind a preconfigured endpoint without opening or changing hardware.
+/** \brief Bind an asynchronous endpoint without opening or changing hardware.
  * \param[in,out] owner: Fresh zero or successfully stopped independent control.
  * \param[in] binding: Immutable matching transport/address,08h..77h.
  * \return SUCCESS or INVALID/UNSUPPORTED/CONTEXT/BUSY/EXHAUSTED.

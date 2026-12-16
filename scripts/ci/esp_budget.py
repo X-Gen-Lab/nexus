@@ -7,7 +7,7 @@ import sys
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.evidence.common import atomic_json, digest, load_json
+from tools.evidence.common import atomic_json, digest, fields, load_json, sha256_value
 
 
 def summarize(sections, image_bytes):
@@ -20,7 +20,8 @@ def summarize(sections, image_bytes):
     noinit = size(".noinit", ".dram0.noinit")
     return dict(flash_image=image_bytes, data=data, bss=bss, noinit=noinit,
                 internal_static=data + bss + noinit,
-                external_static=size(".ext_ram.bss", ".ext_ram.data", ".ext_ram.noinit"),
+                external_static=size(".ext_ram.bss", ".ext_ram.data", ".ext_ram.noinit",
+                                     ".ext_ram_noinit"),
                 iram=size(".iram0.vectors", ".iram0.text", ".iram0.text_end",
                           ".iram0.data", ".iram0.bss"),
                 rodata=size(".flash.rodata"), flash_text=size(".flash.text"))
@@ -54,8 +55,40 @@ def check_limits(values, limits):
         raise ValueError("Missing limits")
     for key, ceiling in limits.items():
         if (key not in values or type(ceiling) is not int or ceiling < 0
-                or type(values[key]) is not int or values[key] > ceiling):
+                or type(values[key]) is not int or not 0 <= values[key] <= ceiling):
             raise ValueError(f"Rejected {key}: {values.get(key)} with ceiling {ceiling}")
+
+
+def check_budget(label, observed, row):
+    for field in ("profile", "target", "cores", "idf", "tool", "config"):
+        if type(observed[field]) is not type(row[field]) or observed[field] != row[field]:
+            raise ValueError(f"{label}: budget is for a different {field}")
+    check_limits(observed["sizes"], row["ceilings"])
+
+
+def hosted_policy(root, assembly):
+    """IDF configurations may be shared across distinct board workloads."""
+    target = assembly.parent.name
+    label = target if assembly.stem == "example" else f"{target}-{assembly.stem}"
+    policies = load_json(root / "tests/integration/esp_budget" / (label + ".json"))
+    fields(policies, {label})
+    policy = policies[label]
+    fields(policy, {"profile", "target", "cores", "idf", "tool", "config", "ceilings"})
+    fields(policy["ceilings"], {"flash_image", "iram", "internal_static", "external_static"})
+    sha256_value(policy["tool"])
+    sha256_value(policy["config"])
+    if (policy["target"] != target or policy["profile"] != "full"
+            or type(policy["cores"]) is not int or policy["cores"] < 1):
+        raise ValueError(f"{label}: wrong hosted budget identity")
+    return label, policy
+
+
+def hosted_budget(root, assembly, image):
+    label, policy = hosted_policy(root, assembly)
+    observed = measure("full", image)
+    check_budget(label, observed, policy)
+    return dict(units="bytes", records={label: observed}, budgets_checked=[label],
+                ceilings=policy["ceilings"], assembly_sha256=digest(assembly))
 
 
 PROFILES = {
@@ -158,11 +191,7 @@ def main():
         if not limits:
             parser.error("No budgets")
         for label, row in limits.items():
-            observed = records[label]
-            for field in ("profile", "target", "cores", "idf", "tool", "config"):
-                if observed[field] != row[field]:
-                    raise ValueError(f"{label}: budget is for a different {field}")
-            check_limits(observed["sizes"], row["ceilings"])
+            check_budget(label, records[label], row)
     atomic_json(args.output, {"units": "bytes", "records": records, "deltas": deltas,
                               "selection_deltas": selections, "budgets_checked": sorted(limits)})
 

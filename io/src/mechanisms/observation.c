@@ -1,6 +1,6 @@
 /**
  * \file            observation.c
- * \brief           Pure timestamp checks and explicit service dispatch
+ * \brief           Pure timestamp checks and timing budgets
  * \author          Nexus Team
  * \version         1.0.0
  * \date            2026-10-17
@@ -8,9 +8,6 @@
  */
 #include "nexus/io/observation.h"
 #include "checked_overlap.h"
-#include "nexus/io/i2c.h"
-#include "nexus/io/spi.h"
-#include "nexus/io/uart.h"
 
 /** \brief Facts are supplied, never guessed from another observation kind. */
 static bool valid_timestamp(const nx_io_timestamp_t* stamp) {
@@ -87,41 +84,5 @@ nx_result_t nx_io_timestamp_budget(const nx_io_timestamp_t* first,
             result.verdict = NX_IO_TIMESTAMP_BUDGET_EXCEEDED;
     }
     *out = result;
-    return NX_SUCCESS;
-}
-
-/** \brief One dispatch does not invent provider progress or final state. */
-nx_result_t nx_uart_port_service_checked(const nx_uart_port_t* port) {
-    if (port == NULL || port->ops == NULL || port->context == NULL) {
-        return NX_ERROR_INVALID;
-    }
-    if (port->ops->service == NULL) {
-        return NX_ERROR_UNSUPPORTED;
-    }
-    port->ops->service(port->context);
-    return NX_SUCCESS;
-}
-
-/** \brief One dispatch preserves the selected provider and its exact owner. */
-nx_result_t nx_spi_port_service_checked(const nx_spi_port_t* port) {
-    if (port == NULL || port->ops == NULL || port->context == NULL) {
-        return NX_ERROR_INVALID;
-    }
-    if (port->ops->service == NULL) {
-        return NX_ERROR_UNSUPPORTED;
-    }
-    port->ops->service(port->context);
-    return NX_SUCCESS;
-}
-
-/** \brief No retry, allocation, request access or recovery is implicit. */
-nx_result_t nx_i2c_port_service_checked(const nx_i2c_port_t* port) {
-    if (port == NULL || port->ops == NULL || port->context == NULL) {
-        return NX_ERROR_INVALID;
-    }
-    if (port->ops->service == NULL) {
-        return NX_ERROR_UNSUPPORTED;
-    }
-    port->ops->service(port->context);
     return NX_SUCCESS;
 }

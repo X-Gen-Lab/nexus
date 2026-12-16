@@ -11,7 +11,7 @@ function(nexus_f103_encoder_contract target)
         INCLUDES
             "${f1_encoder_dir}"
             "${f1_encoder_dir}/drivers/encoder"
-        LIBRARIES Nexus::Arch Nexus::Core Nexus::IOEncoder Nexus::IOGPIO
+        LIBRARIES Nexus::Arch Nexus::IOEncoder Nexus::IOGPIO
     )
     nexus_use_cmsis_core(${target})
     target_include_directories(

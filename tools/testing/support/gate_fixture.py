@@ -27,10 +27,12 @@ class GateFixture(unittest.TestCase):
         (self.root / "CMakePresets.json").write_text(json.dumps({
             "version": 6,
             "configurePresets": [{"name": "native-debug",
-                                  "binaryDir": "${sourceDir}/build/native-debug"}]
+                                  "binaryDir": "${sourceDir}/build/native-debug"}],
+            "buildPresets": [{"name": "native-debug", "configurePreset": "native-debug"}],
+            "testPresets": [{"name": "native-debug", "configurePreset": "native-debug"}],
         }))
         (self.build / "google-contracts.json").write_text(json.dumps({
-            "schema": 1, "executables": [str(self.binary)]
+            "schema": 1, "executables": [str(self.binary)], "standalone": [str(self.ordinary)]
         }))
         # This fixture exercises orchestration with external commands replaced.
         self.enterContext(patch.object(tdd_gate, "affected_arm_links",
@@ -41,7 +43,7 @@ class GateFixture(unittest.TestCase):
         if "--report" in command:
             Path(command[command.index("--report") + 1]).write_text(
                 json.dumps({"passed": 1}))
-        elif "build" in command:
+        elif "--build" in command:
             self.events.append("preflight-build" if
                                log.name == "preflight-build.txt" else "build")
         elif "--gtest_list_tests" in command:

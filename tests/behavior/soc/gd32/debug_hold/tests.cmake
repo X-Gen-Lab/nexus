@@ -15,7 +15,7 @@ foreach(family IN ITEMS gd32f403 gd32f4xx)
     nexus_google_test(${target}
         SOURCES "${CMAKE_CURRENT_LIST_DIR}/debug_test.cpp"
             "${NEXUS_SOURCE_DIR}/soc/gd32/common/debug/debug_hold.c"
-        LIBRARIES Nexus::Core
+        LIBRARIES Nexus::CoreTypes
         INCLUDES "${NEXUS_SOURCE_DIR}/arch/include"
             "${NEXUS_SOURCE_DIR}/soc/gd32/common/debug/include" "${private_headers}"
     )

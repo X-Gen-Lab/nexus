@@ -117,6 +117,11 @@ nx_result_t nx_gd403_rtc_prepare(nx_gd403_rtc_t* state) {
     if (!retained_source() || !nx_gd403_system_ready())
         return NX_ERROR_STATE;
 
+    nx_time_us_t until;
+    nx_result_t result =
+        nx_deadline_finite_after(nx_time_now_us(), SYNC_US, &until);
+    if (result != NX_SUCCESS)
+        return result;
     state->effects = OWN_APB;
     RCU_APB1EN |= RTC_APB_GATES;
     nx_arch_dsb();
@@ -125,8 +130,7 @@ nx_result_t nx_gd403_rtc_prepare(nx_gd403_rtc_t* state) {
     if ((PMU_CTL & PMU_CTL_BKPWEN) != 0U)
         return unwind(state, NX_ERROR_BUSY);
 
-    const nx_time_us_t until = nx_deadline_after(nx_time_now_us(), SYNC_US);
-    nx_result_t result = wait_for(RTC_CTL_LWOFF, until);
+    result = wait_for(RTC_CTL_LWOFF, until);
     if (result != NX_SUCCESS)
         return unwind(state, result);
     if ((RTC_CTL & RTC_CTL_CMF) != 0U)
@@ -199,9 +203,9 @@ static nx_result_t counter_read(void* context, uint32_t* out) {
     if (admission != NX_SUCCESS)
         return admission;
 
-    const nx_time_us_t deadline =
-        nx_deadline_after(nx_time_now_us(), COUNTER_BUDGET_US);
-    if (deadline == NX_DEADLINE_NEVER)
+    nx_time_us_t deadline;
+    if (nx_deadline_finite_after(nx_time_now_us(), COUNTER_BUDGET_US,
+                                 &deadline) != NX_SUCCESS)
         return NX_ERROR_TIMEOUT;
 
     /* RM §15.3.2: the two halves may cross an APB resynchronization or carry.

@@ -33,7 +33,7 @@ foreach(eth_frames_family stm32)
             "${NEXUS_SOC_SOURCE_${eth_frames_soc}}/system/startup.c"
             "${NEXUS_SOC_SOURCE_${eth_frames_soc}}/drivers/gpio/gpio.c"
             "${NEXUS_SOC_SOURCE_${eth_frames_soc}}/drivers/ethernet/ethernet_frames.c"
-        LIBRARIES Nexus::CoreFault nexus_ip_dwmac_frames Nexus::IO Nexus::Arch
+        LIBRARIES Nexus::CoreFault nexus_ip_dwmac_frames Nexus::CoreTime Nexus::IOEthernetFrames Nexus::Arch
         INCLUDES
             "${eth_frames_bundle}"
             "${NEXUS_SOC_SOURCE_${eth_frames_soc}}"

@@ -86,13 +86,33 @@ python -B scripts/ci/esp_budget.py \
 `--selection` 允许变更配置，并列出新增、删除和修改的键。GPIO 测试限定在
 C3 示例板的 GPIO3 排针。socket 测试使用无效描述符，不发送外部数据。
 
-默认完整工程的门禁采用同目录四份 JSON。预算与实测编译器、IDF 版本、
-核数及配置摘要绑定。Flash 上限取下一 4 KiB 扇区边界，IRAM 取下一
-1 KiB，静态 DRAM 取下一 256 B。未启用 PSRAM 的默认工程不分配外部静态
-存储。发生超限时应检查链接图和新增保留符号，重新评审预算。下列示例的
-`target` 是 IDF 目标名，`out` 是对应的默认 Hosted 测试构建目录。
+## 六种 Hosted 装配的工程门禁
+
+每种装配有一份 JSON。默认装配使用目标名，其他装配追加变体名。预算与完整
+工作负载、编译器、IDF 版本、核数和配置摘要绑定。C3 默认装配与 SPI 的
+sdkconfig 摘要相同，所用控制器与引脚不同，必须按实际装配核对。
+Flash 上限取下一 4 KiB 扇区边界，IRAM 取下一 1 KiB，静态 DRAM 取下一
+256 B。超限时检查链接图和新增保留符号，重新评审预算。
+
+两个变体沿用上述规则。基线为 `3ed85a177` 的 Linux x86-64、锁定 IDF v6.0、
+Hosted 完整工程，下表各项为实测值和上限，单位为字节。
+
+| 装配 | 应用 BIN | IRAM | 内部静态 RAM | 外部静态 RAM |
+| --- | ---: | ---: | ---: | ---: |
+| [C3 SPI](esp32c3-spi.json) | 304016 / 307200 | 55296 / 56320 | 17204 / 17408 | 0 / 0 |
+| [S3 PSRAM](esp32s3-psram.json) | 349168 / 352256 | 69376 / 69632 | 23116 / 23296 | 0 / 0 |
+
+S3 N16R8 使用 [PSRAM 启动配置](../esp_idf/psram.defaults)。六个工程都没有
+向外部 RAM 放置静态数据。计量包括 `.ext_ram.bss` 和 `.ext_ram_noinit`，
+排除 `.ext_ram.dummy` 占位段。工程上限减实测值只表示工程预算余量。
+芯片空闲内存、外部 RAM 可用空间和运行期分配需要另行测量。
+
+按[构建指南](../../../docs/guides/esp-idf.md)在仓库根完成对应装配的构建。
+在同一终端执行下列命令。每次从本次实际镜像量取资源，生成 `memory.json`，
+在 `report.json` 记录其摘要。CI 按装配、配置、编译器和原始产物核对两份回执，
+从应用 BIN 和 ELF 节尺寸重算预算。单独的测量报告不能建立该资格。
 
 ```sh
-python -B scripts/ci/esp_budget.py --image "$target" full "$out/hosted_check.elf" \
-    --limits "tests/integration/esp_budget/$target.json" --output "$out/memory.json"
+python -B scripts/ci/esp_hosted.py --budget --build "$out" --target "$target" \
+    --root "$PWD" --assembly "$assembly" --output "$out/report.json"
 ```

@@ -7,10 +7,9 @@ source_language: en
 
 (reference.api.components.protocols.streams)=
 
-# Bounded protocol and user-interface sessions
+# Bounded protocol sessions
 
-These optional C11 mechanisms consume explicit bytes, existing byte/CAN faces
-or selected display/input callbacks. The application supplies storage, a
+These optional C11 mechanisms consume explicit bytes or existing byte/CAN faces. The application supplies storage, a
 serialized executor, protocol policy and finite deadlines. They create no
 UART/socket owner, worker, device scan or automatic command replay.
 
@@ -23,7 +22,6 @@ UART/socket owner, worker, device scan or automatic command replay.
 | `Nexus::UARTByteStream` | `uart_stream.h` | Copied bytes over one existing UART request/RX owner, with explicit service and final TX drain |
 | `Nexus::CANopen` | `canopen.h` | Fixed classic-CAN NMT slave, one heartbeat peer, expedited SDO and asynchronous RPDO/TPDO |
 | `Nexus::CiA402` | `cia402.h`, `cia402_position.h` | Selected Profile Velocity and absolute immediate single-point Profile Position over the real CANopen node |
-| `Nexus::LVGL` | `lvgl.h` | Single-owner RGB565 software GUI with caller arena/tile and settled display/input callbacks |
 
 ## Retain frame and response boundaries
 
@@ -110,23 +108,6 @@ users have joined; it does not stop or deenergize the actuator. The
 [selected profile contract](../../../../../components/protocols/canopen/README.md)
 owns the exact objects, handshake and restrictions.
 
-## Render only in the selected GUI executor
-
-Explicit `nexus_add_lvgl()` creates `Nexus::LVGL`. One task owns GUI calls,
-callbacks and the caller workspace, including the fixed 32 KiB TLSF pool;
-there is no libc heap or worker. Only one live GUI owner is permitted.
-Product UI implementation alone links `Nexus::LVGLProfile` to use selected
-official label/button APIs; ordinary business code keeps Nexus/application types.
-
-The caller supplies an aligned RGB565 tile, explicit elapsed milliseconds and
-a finite service deadline. Settled flush callbacks release every tile reference
-before returning, including errors. Deadline checks cannot preempt rendering
-or widget callbacks. Errors close GUI progress but do not erase the panel's
-recovery duties. Join all widget/event users before stop; successful stop
-invalidates widget pointers and releases arena/tile references. Display, touch
-and bus shutdown remain external. See the [selected GUI contract](../../../../../components/ui/lvgl/README.md)
-for pool-exhaustion fail-stop and complete scope.
-
 ## Separate local transfer from product update policy
 
 XMODEM validates sequence, complement and CRC before each bounded 128-byte write
@@ -207,11 +188,5 @@ qualification; hardware HIL remains `not_executed`.
 ### cia402_position.h
 
 ```{doxygenfile} components/protocols/canopen/include/nexus/components/cia402_position.h
-:project: nexus
-```
-
-### lvgl.h
-
-```{doxygenfile} components/ui/lvgl/include/nexus/components/lvgl.h
 :project: nexus
 ```

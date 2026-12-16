@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: db8ef307c52ea3a863f211b0d6ffa4494b14473addcfcb6a0ff54f49ba048fb7\n"
+"X-Nexus-Source-SHA256: 009b5c6c4356d723cff91ee8fb020a556f255316b75454cf4bccc463f5d4ba4f\n"
 
 #: ../../../../../../docs/reference/api/core.md:8
 msgid "Core: requests, status and time"
@@ -20,64 +20,71 @@ msgid ""
 "corresponding design and support records."
 msgstr "这些声明来自公共头文件。选择、生命周期、支持的执行模式和物理资源授权范围仍以对应设计及支持记录为准。"
 
-#: ../../../../../../docs/reference/api/core.md:14
-msgid "Cold lifecycle entry points"
-msgstr "冷态生命周期入口"
+msgid "Lifecycle ownership"
+msgstr "生命周期责任"
 
-#: ../../../../../../docs/reference/api/core.md:0
-msgid "Scope"
-msgstr "范围"
-
-#: ../../../../../../docs/reference/api/core.md:0
-msgid "Public entry and contract"
-msgstr "公共入口与合同"
-
-#: ../../../../../../docs/reference/api/core.md:0
-msgid "Reversible resource transactions"
-msgstr "可撤销资源事务"
-
-#: ../../../../../../docs/reference/api/core.md:0
 msgid ""
-"[`lifecycle.h`](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
-"SOURCE/core/include/nexus/core/lifecycle.h): `nx_lifecycle_start/stop` "
-"admits a static resource plan and retries retained reverse cleanup."
+"Use [Core resource transactions](https://github.com/X-Gen-"
+"Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/core/include/nexus/core/lifecycle.h) for reversible resources. Supply"
+" zero-initialized state, keep the plan and owner receipts alive, and retry "
+"retained reverse cleanup with `nx_lifecycle_stop`."
 msgstr ""
-"[`lifecycle.h`](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
-"SOURCE/core/include/nexus/core/lifecycle.h)：`nx_lifecycle_start/stop` "
-"对静态资源计划执行准入，并重试保留的逆序清理责任。"
-
-#: ../../../../../../docs/reference/api/core.md:0
-msgid "Complete platform coordination"
-msgstr "整平台协调"
-
-#: ../../../../../../docs/reference/api/core.md:0
-msgid ""
-"[`platform_lifecycle.h`](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
-"DOCUMENTATION-SOURCE/core/include/nexus/core/platform_lifecycle.h): "
-"`nx_platform_lifecycle_start/stop` coordinates System, shared resources and "
-"physical controllers, with independent primary/cleanup results and optional "
-"call-scoped diagnostics."
-msgstr ""
-"[`platform_lifecycle.h`](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
+"可撤销资源使用 [Core 资源事务](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
 "DOCUMENTATION-"
-"SOURCE/core/include/nexus/core/platform_lifecycle.h)：`nx_platform_lifecycle_start/stop`"
-" 协调 System、共享资源和物理 controller，提供独立的 primary／cleanup 结果与可选调用期诊断。"
+"SOURCE/core/include/nexus/core/lifecycle.h)。提供零初始化状态，保持计划和所有者收条有效，用 "
+"`nx_lifecycle_stop` 重试尚未完成的逆序清理。"
 
-#: ../../../../../../docs/reference/api/core.md:21
 msgid ""
-"The [Core contract](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-"
-"DOCUMENTATION-SOURCE/core/README.md) explains both mechanisms and their "
-"failure boundaries. Callers provide zero-initialized state, keep plans and "
-"owner receipts alive, serialize lifecycle calls and join users before stop. "
-"Factory lookup and ordinary I/O do not pass through either lifecycle engine."
-" Complete types, callback requirements and C/C++ declarations remain in the "
-"linked public headers; neither mechanism starts a scheduler or establishes "
-"physical support."
+"For an assembled platform use `nx_platform_start()` and `nx_platform_stop()`"
+" from `nexus_bindings.h`. Platform owns the plan for System, shared "
+"resources and physical controllers. Check the [result and diagnostic "
+"types](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/platform/include/nexus/platform/lifecycle.h) for primary errors, "
+"cleanup errors and retained effects. Serialize lifecycle calls and join "
+"users before stop. Factory lookup and ordinary I/O stay independent of this "
+"sequence."
 msgstr ""
-"[Core 合同](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
-"SOURCE/core/README.md)说明两种机制及其失败边界。调用者提供首次清零的状态，保持 plan 与 owner "
-"收条存活，串行执行生命周期调用，并在 stop 前等待退出使用者。factory 查询与正常 I/O 不经过这两个生命周期引擎。完整类型、回调要求和 "
-"C／C++ 声明由链接的公共头定义；这两种机制均不启动 scheduler，也不建立物理支持。"
+"已装配的平台使用 `nexus_bindings.h` 中的 `nx_platform_start()` 和 "
+"`nx_platform_stop()`。Platform 负责 "
+"System、共享资源和物理控制器的计划。通过[结果与诊断类型](https://github.com/X-Gen-"
+"Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/platform/include/nexus/platform/lifecycle.h)检查主错误、清理错误和保留效果。生命周期调用须串行，停止前须会合使用者。factory"
+" 查询和普通 I/O 独立于此流程。"
+
+#: ../../../../../../docs/reference/api/core.md:20
+msgid ""
+"Keep `primary` and `cleanup` separately. After a failed cold start, keep "
+"admission closed. If rollback fails or effects remain, the lifecycle owner "
+"keeps the contexts alive and retries `nx_platform_stop()` after addressing "
+"the fault. A failed stop may already have withdrawn some ports. Continue "
+"required drain service and retry stop without repeating application I/O. A "
+"failed resume with incomplete rollback requires a suspend retry because "
+"System remains live."
+msgstr ""
+"分别保存 `primary` 和 "
+"`cleanup`。冷启动失败后，继续拒绝新工作。若回滚失败或仍有未撤回的资源，生命周期所有者须保持上下文有效，处理故障后重试 "
+"`nx_platform_stop()`。停止失败时，部分端口可能已经撤回。继续执行必要的排空服务，重试停止时不要重复应用 "
+"I/O。恢复失败且回滚未完成时，System 仍在运行，须重试暂停。"
+
+#: ../../../../../../docs/reference/api/core.md:22
+msgid ""
+"`remaining_effects` can include permanent resources or a previously running "
+"platform. A refused restart gives the caller no right to stop that platform."
+" With a fresh zeroed diagnostic, `nx_platform_start_diagnosed()` reports "
+"`NX_PLATFORM_PHASE_CONTEXT` for a context refusal or a restart rejected "
+"before acquisition. Synchronous reentry preserves the diagnostic. The [robot"
+" consumer](https://github.com/X-Gen-Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/robot/node.c) separates admission, final indicator "
+"access and withdrawal so a retry never writes a released GPIO."
+msgstr ""
+"`remaining_effects` "
+"可能包含永久资源，也可能反映平台先前已在运行。重启遭拒不会授予调用者停止该平台的权利。使用新清零的诊断对象时，若执行上下文不合要求或重启在取得资源前遭拒，`nx_platform_start_diagnosed()`"
+" 报告 "
+"`NX_PLATFORM_PHASE_CONTEXT`。同步重入保留原有诊断。[机器人消费示例](https://github.com/X-Gen-"
+"Lab/nexus/blob/NEXUS-DOCUMENTATION-"
+"SOURCE/tests/integration/robot/node.c)将准入、最后一次访问指示灯和资源撤回分开处理，重试时不会写入已释放的 "
+"GPIO。"
 
 #: ../../../../../../docs/reference/api/core.md:30
 msgid "fault.h"
@@ -216,16 +223,13 @@ msgid ""
 "is a compile error. TCM is CPU-only data: never DMA or executable storage. "
 "CCM is also CPU-only data; placement never grants bus-master access. ADDSRAM"
 " DMA requires provider address, alignment and ownership validation. Ordinary"
-" storage, the main MSP and unselected images keep their existing layout. "
-"U575 SRAM4 selection also prepares reset-owned PWR/SRAM4/LPDMA run gates; "
-"autonomous operation and DMA borrow admission require their own provider."
+" storage, the main MSP and unselected images keep their existing layout."
 msgstr ""
 "这些属性用于变量定义，置于类型之前，每个声明只定义一个变量；它们不是函数或指令属性。每次使用都有独立的输入 section，便于回收未使用存储。DATA"
 " 在复位时从 Flash 复制初始值；BSS 在复位时清零；NOINIT 既不复制也不清零，读取前必须初始化。不承诺掉电保持。BSS/NOINIT "
 "拒绝非零初始值。存储按字对齐，并受显式 ELF 预算约束。未选入时使用会触发编译错误。TCM 仅用于 CPU 数据，绝不能用作 DMA "
 "或可执行存储。CCM 同样仅用于 CPU 数据，放置在其中不授予总线主设备访问权限。ADDSRAM DMA 仍须由 provider "
-"验证地址、对齐和所有权。普通存储、主 MSP 及未选入的镜像保留现有布局。U575 SRAM4 选择还会准备由复位流程拥有的 "
-"PWR/SRAM4/LPDMA 运行门控；自主运行及 DMA 借用接纳仍需各自的 provider。"
+"验证地址、对齐和所有权。普通存储、主 MSP 及未选入的镜像保留现有布局。"
 
 #: ../../../../../../docs/reference/api/core.md:46
 msgid "request.h"
@@ -980,9 +984,8 @@ msgstr "Copyright (c) 2026 Nexus Team"
 msgid "Context admission reason; callbacks never establish context."
 msgstr "上下文准入原因；回调不负责建立上下文。"
 
-#: ../../../../../../docs/reference/api/core.md:93
-msgid "Public observation of a serialized transaction, never a lock."
-msgstr "串行化事务的公共观测，不是锁。"
+msgid "BUSY guards callback reentry, never concurrent execution."
+msgstr "BUSY 防止回调重入，不提供并发保护。"
 
 #: ../../../../../../docs/reference/api/core.md:93
 msgid "Admit every entry before acquiring in fixed order."
@@ -1093,192 +1096,27 @@ msgstr ""
 msgid "Zero-initialized caller-owned engine state."
 msgstr "全零初始化、由调用者拥有的引擎状态。"
 
-#: ../../../../../../docs/reference/api/core.md:93
 msgid ""
 "Fields are readonly to callers after first use. cursor is the unreleased "
-"prefix, not a hardware receipt. primary keeps the most recent start failure;"
-" cleanup keeps the latest cleanup result independently. No config pointer is"
-" copied into RAM beyond bound plan identity. Separate live engines must own "
-"disjoint entry state and hardware responsibility."
+"prefix. ACTIVE requires the entire plan, DRAINING a nonempty prefix. primary"
+" keeps the most recent start failure; cleanup keeps the latest cleanup "
+"result independently. No config pointer is copied into RAM beyond bound plan"
+" identity. Separate live engines must own disjoint entry state and hardware "
+"responsibility."
 msgstr ""
-"首次使用后，调用者只读这些字段。cursor 表示尚未释放的前缀，不是硬件回执。primary 保存最近一次启动失败；cleanup "
-"独立保存最近清理结果。RAM 中除绑定计划身份外不复制配置指针。不同活动引擎的条目状态和硬件责任必须互不重叠。"
+"首次使用后，调用方只能读取字段。cursor 表示尚未释放的前缀。ACTIVE 要求持有完整计划，DRAINING 要求持有非空前缀。primary "
+"保留最近一次启动失败，cleanup 单独保留最新清理结果。除绑定计划的身份外，不向 RAM "
+"复制配置指针。并存的事务必须分别拥有互不重叠的条目状态和硬件责任。"
 
-#: ../../../../../../docs/reference/api/core.md:97
-msgid "platform_lifecycle.h"
-msgstr "platform_lifecycle.h"
+msgid "Platform results and diagnostics"
+msgstr "平台结果与诊断"
 
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "Static platform coordination and call-scoped diagnostics."
-msgstr "静态平台协调与调用期诊断。"
+msgid "Platform startup results and call-scoped diagnostics."
+msgstr "平台启动结果和仅在本次调用期间有效的诊断。"
 
 #: ../../../../../../docs/reference/api/core.md:99
 msgid "Cold lifecycle stage; errors remain in the normal result."
 msgstr "冷态生命周期阶段；错误仍由正常返回结果报告。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "A retained System or full prefix alone never implies readiness."
-msgstr "仅保留系统或完整的控制器前缀都不能证明平台已就绪。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "Check lifecycle admission for new application work."
-msgstr "检查平台生命周期是否允许接收新的应用工作。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid ""
-"Serialize the check and admission with lifecycle changes. Hardware health "
-"and per-port checks remain with the owners. Continue servicing outstanding "
-"loans during withdrawal."
-msgstr "将检查、准入与生命周期变更串行执行。各所有者仍须检查硬件健康状态和各端口的可用性。撤回期间继续服务尚未结清的借用。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[in] Serialized storage for this platform."
-msgstr "[in] 由调用者串行访问的平台状态存储。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "True only after a complete start or resume, outside calls."
-msgstr "只有完整启动或恢复成功，且当前没有生命周期调用在执行时才返回真。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "Start the selected system, resources and physical owners."
-msgstr "启动选定系统、资源及物理所有者。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid ""
-"Caller-serialized cold context only. Context is checked before effects and "
-"again before immediate rollback. Failed initialization withdraws the "
-"retained prefix in reverse order, stopping at the first refusal. Start of a "
-"live platform returns STATE; synchronous reentry returns BUSY without "
-"changing the supplied diagnostic output. An unresolved System cleanup binds "
-"the plan even with a missing effect mask. Conflicting success and cleanup "
-"error from System return STATE and retain the cleanup error. No allocation, "
-"discovery, scheduler or I/O forwarding."
-msgstr ""
-"仅限调用者串行控制的冷启动上下文。产生效果前和立即回滚前均检查上下文。初始化失败时逆序撤回已保留的前缀，遇到首次拒绝即停止。对已运行的平台再次启动返回 "
-"STATE。同步重入返回 BUSY，保持诊断输出不变。若系统清理尚未完成，即使缺少效果掩码也绑定原计划。系统同时报告成功和清理错误时返回 "
-"STATE，并保留清理错误。不分配内存，不发现设备，不启动调度器，也不转发 I/O。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[in] Immutable typed dispatch and resolved ordinals."
-msgstr "[in] 不可变的类型化分发及已解析序号。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[inout] Caller-owned zero or completely released storage."
-msgstr "[inout] 调用者拥有的全零或已完全释放存储。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[out] Optional call-scoped metadata; never retained."
-msgstr "[out] 可选调用期元数据；不保留。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "Primary result, independent cleanup result and effects."
-msgstr "主结果、独立清理结果及副作用。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "Retry remaining controllers, shared resources and system."
-msgstr "重试剩余控制器、共享资源及系统的释放。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid ""
-"Join direct writers, IRQ consumers and borrowers first. A refused context "
-"leaves the previous stage unchanged. After admission, any failure during "
-"withdrawal retains the remaining prefix and system; already released later "
-"controllers are not repeated. Service BUSY owners before retrying. Even an "
-"idle stop checks context and permanent resource guards. Synchronous reentry "
-"returns BUSY without writing diagnostic. Caller serialization and each "
-"owner's context/deadline contracts remain mandatory."
-msgstr ""
-"先等待所有直接写入者、IRQ "
-"消费者和借用者退出。上下文拒绝时保持原阶段。准入后若撤回失败，保留剩余前缀和系统，不重复释放已撤回的后序控制器。重试前先推进报告 BUSY "
-"的所有者。即使平台空闲，停止时也检查上下文和永久资源防护。同步重入返回 BUSY，不写诊断。调用者必须保证串行访问，并遵守每个所有者的上下文和期限合同。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[in] Exact live plan, or the original idle platform plan."
-msgstr "[in] 精确活动计划，或原空闲平台计划。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[inout] Same storage and retained concrete owner receipts."
-msgstr "[inout] 同一存储及保留的具体所有者回执。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[out] Optional call-scoped output; never retained."
-msgstr "[out] 可选调用期输出；不保留。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "SUCCESS only after all dedicated owners prove withdrawal."
-msgstr "仅在全部专属所有者证明已撤回后返回 SUCCESS。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "Drain controllers and shared resources while retaining System."
-msgstr "排空控制器和共享资源，同时保留 System。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid ""
-"Joins every application borrower first. Optional suspend hooks keep "
-"independent autonomous domains; absent hooks use ordinary release. This does"
-" not enter sleep, alter time, feed watchdogs or cancel loans. A suspended "
-"plan remains bound and cannot be replaced or fully stopped until resume "
-"reestablishes the retained owners. Repeating suspend checks context without "
-"releasing twice. Reentry returns BUSY."
-msgstr ""
-"先等待全部应用借用者退出。可选暂停钩子保留独立自治域。没有钩子时执行普通释放。本操作不进入睡眠、不改变时间、不喂看门狗，也不取消借用。暂停后计划仍保持绑定，在恢复重新建立保留的所有者前，不得更换计划或完全停止。重复暂停会检查上下文，不会重复释放。重入返回"
-" BUSY。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[in] Same immutable plan that established the live platform."
-msgstr "[in] 建立活动平台时使用的同一不可变计划。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[inout] Exact retained owner, serialized by the caller."
-msgstr "[inout] 精确保留的所有者，由调用者串行化。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[out] Optional call-scoped phase/ordinal, never retained."
-msgstr "[out] 可选调用期阶段／序号，不保留。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid ""
-"SUCCESS only after complete drain; BUSY/IO keeps the remaining prefix and "
-"System. Resume is refused until suspension completes."
-msgstr "仅在完全排空后返回 SUCCESS；BUSY／IO 保留剩余前缀及 System。挂起完成前拒绝恢复。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "Rebuild the same static cold controllers after System restoration."
-msgstr "System 恢复后重建同一组静态冷态控制器。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid ""
-"Does not invoke system_start, start a scheduler or replay requests. The SoC "
-"power owner establishes the replacement time epoch first. Each concrete "
-"cold/resume owner performs its real hardware admission; resources_resume "
-"reacquires shared pins/resources before controllers. Missing optional hooks "
-"use ordinary acquire/resources_acquire. Product code explicitly "
-"bridges/replaces deadlines and resubmits work."
-msgstr ""
-"不调用 system_start、不启动调度器，也不重放请求。SoC "
-"电源所有者先建立新时间纪元。各具体冷态／恢复所有者执行真实硬件准入；resources_resume 在控制器之前重新获取共享引脚／资源。缺少可选 "
-"hook 时采用普通 acquire／resources_acquire。产品代码显式桥接或替换截止时间并重新提交工作。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[in] Same immutable static connections, with System already live."
-msgstr "[in] 同一不可变静态连接，System 已经处于活动状态。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid ""
-"[inout] Successfully suspended owner, not a partially drained or ordinary "
-"stopped platform."
-msgstr "[inout] 已成功挂起的所有者，不得是部分排空或普通已停止的平台。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "[out] Optional call-scoped primary/cleanup metadata."
-msgstr "[out] 可选调用期主结果／清理元数据。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid ""
-"Primary/cleanup result; System remains retained even after a clean resume "
-"rollback. Failed drain requires a suspend retry. Repeated resume after "
-"success returns STATE."
-msgstr "主操作和清理结果。即使恢复回滚成功也保留系统。排空失败后须重试暂停。恢复成功后重复恢复返回 STATE。"
 
 #: ../../../../../../docs/reference/api/core.md:99
 msgid "Independent startup and cleanup results, retained effects."
@@ -1298,60 +1136,12 @@ msgstr ""
 msgid "Caller-owned metadata, accessed only during this call."
 msgstr "调用者拥有的元数据，仅在本次调用期间访问。"
 
-#: ../../../../../../docs/reference/api/core.md:99
+#: docs/reference/api/core.md:95
 msgid ""
 "Controller indices are resolved controller positions, not typed factory IDs."
-" SIZE_MAX means no controller. Success clears every field. Cleanup never "
-"replaces primary facts."
+" On success both phases are NX_PLATFORM_PHASE_NONE and both controller "
+"indices are SIZE_MAX (no controller). Cleanup never replaces primary facts."
 msgstr ""
-"控制器索引表示解析后的控制器位置，不是强类型 factory ID。SIZE_MAX 表示没有控制器。成功时清零全部字段。清理结果绝不覆盖主结果事实。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "Fixed platform connections, without per-controller state."
-msgstr "固定平台连接，不含逐控制器状态。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid ""
-"Callbacks dispatch exact typed owners; no runtime lookup, register "
-"interpreter or generic action stream is involved. Every admission finishes "
-"before system_start. A successful system_start establishes the system "
-"boundary; a failed one reports its own cleanup and retained effects. "
-"Resources may retain effects after failed acquisition and always receive "
-"release before the system. resources_release also checks permanent pre-C "
-"owners, even when no controller started. system_release receives true for a "
-"bound System, including a failed startup with unresolved cleanup. It "
-"receives false only for an idle stop. resources_resume (or its "
-"resources_acquire fallback) must confirm a live System before rebuilding "
-"owners, even on an empty platform. Controller acquire reports failed-step "
-"responsibility; release succeeds only after the concrete receipt is clear. "
-"Permanent SRAM, RTC and watchdog policy remains in those dedicated C owners."
-" permanent_effects marks pre-C effects on every failed start, including "
-"context rejection. At most UINT16_MAX physical controllers are permitted; "
-"larger plans reject before any owner callback."
-msgstr ""
-"回调直接分派给类型明确的所有者，不使用运行期查找、寄存器解释器或通用动作流。所有准入检查均在 system_start 前完成。system_start"
-" "
-"成功后建立系统边界，失败时报告自身清理结果与保留的效果。资源获取失败后可能仍有效果，且必须先于系统释放。即使没有控制器启动，resources_release"
-" 仍检查进入 C 运行环境前已生效的永久所有者。系统已绑定时 system_release "
-"收到真，包括启动失败后清理仍未完成的情况。只有空闲停止时才收到假。即使平台为空，resources_resume 或其后备操作 "
-"resources_acquire 也必须在重建所有者前确认系统仍可用。控制器获取操作报告失败步骤的清理责任。只有具体获取凭据已清除，释放才算成功。永久"
-" SRAM、RTC 和看门狗策略仍由各自的 C 所有者维护。每次启动失败都由 permanent_effects 标记进入 C "
-"前的效果，包括上下文拒绝。物理控制器最多为 UINT16_MAX 个。超限计划在调用任何所有者回调前被拒绝。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid "Zero-initialized storage for one serialized platform."
-msgstr "单个串行化平台使用的全零初始化存储。"
-
-#: ../../../../../../docs/reference/api/core.md:99
-msgid ""
-"Fields are read-only to callers. bound identifies the plan responsible for "
-"System cleanup. initialized counts the remaining physical-controller prefix,"
-" including a failed step that still owns effects. Only RUNNING admits new "
-"work. STOPPING only permits stop, SUSPENDING only suspend. operating rejects"
-" synchronous reentry and is not a lock. Plan, static connections and owner "
-"storage remain alive and unchanged until complete withdrawal. Separate "
-"platforms must own disjoint hardware and mutable owner storage."
-msgstr ""
-"调用者只能读取这些字段。bound 标识负责系统清理的计划。initialized 记录剩余物理控制器前缀的数量，包括仍持有效果的失败步骤。只有 "
-"RUNNING 允许接收新工作。STOPPING 只允许停止，SUSPENDING 只允许暂停。operating "
-"用于拒绝同步重入，不提供互斥。直到完全撤回前，计划、静态连接和所有者存储都必须保持有效且不变。不同平台不得共享硬件和可变所有者存储。"
+"控制器索引表示解析后的控制器位置，不是强类型 factory ID。"
+"成功时两个阶段均为 NX_PLATFORM_PHASE_NONE，两个控制器索引均为 SIZE_MAX（无控制器）。"
+"清理结果绝不覆盖主诊断。"

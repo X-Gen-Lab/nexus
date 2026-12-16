@@ -13,6 +13,10 @@ Owners serialize selected I/O operations using caller-owned bounded storage.
 Final request access, owner idleness, observer withdrawal and external executor
 joins are separate shutdown conditions.
 
+`Nexus::BusOwner` exposes the wait port declarations. To call `nx_wait_until`
+or `nx_wait_select`, link `Nexus::OSWait` directly or through an OS backend
+that provides it.
+
 ## Public declarations
 
 ### bus_owner.h

@@ -7,22 +7,20 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: 45c87c94c025ff5f781d920764f0320ab19537d1ea59986ade3ccba7914e29ca\n"
+"X-Nexus-Source-SHA256: fd2c8a76d12c6810a427af0f32beebfeaf3cfcc9a498469a58e96d2be5a7940f\n"
 
 #: ../../../../../../docs/explanation/io-model.md:9
 msgid "Static I/O resources and explicit data contracts"
 msgstr "静态 I/O 资源与显式数据合同"
 
-#: ../../../../../../docs/explanation/io-model.md:11
 msgid ""
 "Extend an I/O mode without hidden execution, ambiguous units or a second "
-"resource owner. Current MCU integration is the F4 package; exact supported "
-"modes remain listed in [current support](../reference/platforms/support.md)."
-" Public generic mechanisms and host models do not grant another chip or "
-"hardware mode."
+"resource owner. Check the exact supported modes in the [platform "
+"reference](../reference/platforms/support.md). Public generic mechanisms and"
+" host models do not grant another chip or hardware mode."
 msgstr ""
-"扩展 I/O 模式时，不引入隐藏执行、含糊单位或第二个资源所有者。当前 MCU 集成是 F4 "
-"包；精确支持的模式仍列于[当前支持](../reference/platforms/support.md)。公共通用机制与主机模型不会赋予其他芯片或硬件模式支持。"
+"扩展 I/O "
+"模式时，保持执行路径可见、单位明确、资源所有者唯一。按[平台参考](../reference/platforms/support.md)核对精确模式。公共通用机制和主机模型不授予其他芯片或硬件模式资格。"
 
 #: ../../../../../../docs/explanation/io-model.md:16
 msgid "Assembly and execution have different responsibilities"

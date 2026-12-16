@@ -22,11 +22,11 @@ if __name__ == "__main__":
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.configure.metadata import load_policy  # noqa: E402
 from tools.dev import process  # noqa: E402
-from tools.evidence.common import file_identity, regular_file  # noqa: E402
-from tools.maintenance.consumer_profiles import (BASE_CONSUMERS, EEPROM_CONSUMERS,
+from tools.evidence.common import atomic_json, file_identity, regular_file  # noqa: E402
+from tools.maintenance.consumer_profiles import (BASE_CONSUMERS, CONSUMER_POLICY, EEPROM_CONSUMERS,
                                      EEPROM_DIRECTORY, EEPROM_SOURCES,
                                      EEPROMConsumer, F103RB_CONSUMER,
-                                     FULL_CONSUMER_PACKAGES, MODERN_CONSUMERS,
+                                     FULL_CONSUMER_PACKAGES,
                                      SELECTED_CONSUMERS, SERVICE_CONSUMERS,
                                      ServiceConsumer, base_assembly, consumer_name,
                                      consumer_plan, service_directory, service_requires_retention,
@@ -126,8 +126,8 @@ def private_compile_inputs(entry, sdk, extra_private=(), *,
                     parts[:4] != ("soc", "stm32", "stm32f4", "include")):
                 return True
             if parts[0] == "platform":
-                return not (include_directory and len(parts) == 3 and
-                            parts[2] == "include" and (path / "nexus").is_dir())
+                return not (include_directory and len(parts) in {2, 3} and
+                            parts[-1] == "include" and (path / "nexus").is_dir())
             if parts[0] == "components":
                 if parts[:3] == ("components", "algorithms", "include"):
                     return not (root / "components/algorithms/include/nexus/algorithms").is_dir()
@@ -210,9 +210,9 @@ def prepare_consumer(prefix, directory, name, run_checked, *, fixture=False,
         'nexus_add_platform(ASSEMBLY "${NEXUS_ASSEMBLY_FILE}")\n'
         'find_package(Nexus CONFIG REQUIRED)\n'
         'add_executable(parent_plain parent.c)\n'
-        'nexus_add_firmware(installed_c SOURCES main.c LIBRARIES Nexus::Algorithms Nexus::Periodic)\n'
+        'nexus_add_firmware(installed_c SOURCES main.c LIBRARIES Nexus::AlgorithmsNumeric Nexus::Periodic)\n'
         'nexus_add_firmware(installed_cpp SOURCES main.cpp LIBRARIES '
-        'Nexus::Log Nexus::BMP280 Nexus::Storage Nexus::MappedStorage Nexus::AMPIPC Nexus::I3CController Nexus::UserIoBroker Nexus::UserIoAsync Nexus::Algorithms Nexus::Periodic'
+        'Nexus::Log Nexus::BMP280 Nexus::Storage Nexus::MappedStorage Nexus::AMPIPC Nexus::I3CController Nexus::UserIoBroker Nexus::UserIoAsync Nexus::AlgorithmsNumeric Nexus::Periodic'
         + (' Nexus::STM32F407Handoff' if arm and chip == "stm32" else '') + ')\n'
         'target_compile_options(installed_cpp PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions;-fno-rtti>")\n'
         'get_target_property(sdk_root Nexus::Config NEXUS_SOURCE_DIR)\n'
@@ -350,8 +350,6 @@ def service_sources(sdk, specification):
     if specification.scenario == "image_window":
         return {"main.c": verification / "main.c",
                 "layout.json": verification / "layout.json"}
-    if specification.scenario == "foc_control":
-        return {"main.c": verification / "main.c"}
     if specification.scenario == "smbus":
         return {"main.c": verification / "services.c",
                 "board/board.json": verification / "board/board.json"}
@@ -445,7 +443,6 @@ def prepare_service_consumer(prefix, directory, specification, run_checked, *,
         "f4_pwm_adc_loop": "",
         "f4_power_stage": "",
         "f4_freertos_stop": "",
-        "foc_control": "Nexus::DriveControl Nexus::CurrentControl Nexus::ModulationControl",
     }
     selected_setup = ""
     if specification.scenario == "common_components":
@@ -464,8 +461,8 @@ def prepare_service_consumer(prefix, directory, specification, run_checked, *,
     elif specification.scenario == "smart_components":
         selected_setup = (
             'add_library(installed_public STATIC application.c private_headers.c)\n'
-            'target_link_libraries(installed_public PRIVATE Nexus::AlgorithmsCMSISNN '
-            'Nexus::ATECC608B Nexus::LSM6DSOX Nexus::CANopen Nexus::LVGL)\n'
+            'target_link_libraries(installed_public PRIVATE '
+            'Nexus::ATECC608B Nexus::LSM6DSOX Nexus::CANopen)\n'
             'nexus_apply_target_policy(installed_public)\n'
             'nexus_target_warnings(installed_public STRICT)\n'
             'nexus_add_firmware(installed_services SOURCES composition.c\n'
@@ -866,18 +863,10 @@ def service_symbols(specification):
             symbols.update({"nx_stm32_power_stage_dc_prepare",
                             "nx_stm32_single_shunt_prepare"})
         return frozenset(symbols)
-    if specification.scenario == "foc_control":
-        return frozenset({"nx_platform_start", "nx_platform_stop",
-                          "nx_axis_initialize", "nx_axis_step",
-                          "nx_drive_initialize", "nx_drive_step",
-                          "nx_drive_reference_publish", "nx_drive_inhibit",
-                          "nx_drive_track_voltage", "nx_current_convert",
-                          "nx_modulation_phase_plan", "nx_motor_voltage_step"})
     if specification.scenario == "smart_components":
         return frozenset({"nx_platform_start", "nx_platform_stop",
-                          "nx_cmsis_nn_dense_s8", "arm_fully_connected_s8",
                           "nx_atecc608b_init", "nx_lsm6dsox_init",
-                          "nx_canopen_init", "nx_lvgl_init"})
+                          "nx_canopen_init"})
     if specification.scenario == "f4_freertos_stop":
         return frozenset({"nx_freertos_suppress_ticks_and_sleep",
                           "nx_stm32_freertos_stop_arm",
@@ -1038,16 +1027,10 @@ def service_scope(specification):
                 "ARM link and resources only. No live control session is "
                 "started. No physical current sampling, motor actuation, "
                 "measured timing, stack high-water mark or HIL qualification.")
-    if specification.scenario == "foc_control":
-        return ("Public C11 synthetic Axis-to-reference-to-Drive cycle with "
-                "calibrated current conversion, phase-shunt planning and "
-                "final voltage tracking. Native execution or F407 ARM link "
-                "and resources. No physical power stage, motor, sampling "
-                "aperture, measured timing or HIL qualification.")
     if specification.scenario == "smart_components":
-        return ("Public C11 CMSIS-NN known-vector execution and optional adapter "
-                "metadata/rejected admission. No sensor, signing, CANopen node "
-                "or GUI is started. Native execution or F407 ARM linkage and "
+        return ("Public C11 device and protocol adapter "
+                "metadata/rejected admission. No sensor, signing or CANopen "
+                "node is started. Native execution or F407 ARM linkage and "
                 "resources only; no hardware, network or timing qualification.")
     if specification.scenario == "f4_freertos_stop":
         return ("Selected F407 FreeRTOS lowpower/timebase STOP adapter and "
@@ -1326,6 +1309,7 @@ def check_service_image(sdk, source, build, specification, run_checked):
     before = {name: file_identity(path) for name, path in inputs.items()}
     runtime = None
     resources_identity = retention_identity = None
+    required = service_requires_retention(specification, resolved["controllers"])
     if specification.arm:
         resources_path = build / "bin/installed_services.resources.json"
         resources = json.loads(resources_path.read_text())
@@ -1343,7 +1327,6 @@ def check_service_image(sdk, source, build, specification, run_checked):
         if secure:
             retention_command += ["--component-owner", "f407-secure-services",
                                   "--consumer", str(source / "application.c")]
-        required = service_requires_retention(specification, resolved["controllers"])
         if required:
             run_checked(retention_command)
         retained = json.loads(retention_path.read_text()) if required else None
@@ -1516,6 +1499,39 @@ def positive_parallel(value):
         raise argparse.ArgumentTypeError(str(error)) from error
 
 
+def check_base_images(sdk, source, build, arm, run_checked):
+    """Bind the independent C and C++ programs to this build's inputs."""
+    database = build / "compile_commands.json"
+    inputs = {"compile_commands": file_identity(database),
+              "resolved": file_identity(build / "nexus/generated/resolved.json")}
+    public = [entry for entry in json.loads(database.read_bytes())
+              if Path(entry["file"]).name in {"main.c", "main.cpp"}]
+    if sorted(Path(entry["file"]) for entry in public) != [
+            source / "main.c", source / "main.cpp"]:
+        raise ValueError("Both base consumer translation units must compile")
+    if any(private_compile_inputs(entry, sdk) for entry in public):
+        raise ValueError("Private implementation input leaked into product source")
+    images = {}
+    for language in ("c", "cpp"):
+        target = "installed_" + language
+        executable = build / "bin" / (target + (".elf" if arm else ""))
+        image = {"elf": file_identity(executable)}
+        if arm:
+            for suffix in ("bin", "map", "resources.json"):
+                image[suffix] = file_identity(executable.with_suffix("." + suffix))
+            budget = json.loads(Path(image["resources.json"]["path"]).read_bytes())
+            if (budget["status"] != "passed" or budget.get("violations")
+                    or budget["elf"] != image["elf"] or budget["resolved"] != inputs["resolved"]):
+                raise ValueError("MCU consumer resource/configuration binding failed")
+        else:
+            run_checked([str(executable)])
+        images[language] = image
+    for item in [*inputs.values(), *(item for image in images.values() for item in image.values())]:
+        if file_identity(item["path"]) != item:
+            raise ValueError("Base inputs changed during observation")
+    return {"inputs": inputs, "images": images}
+
+
 def verify_consumer(kind, specification, prefix, output, identity, run_checked):
     """Execute one complete independent chain from the shared transport plan."""
     sdk = prefix / "share/nexus/src"
@@ -1527,23 +1543,7 @@ def verify_consumer(kind, specification, prefix, output, identity, run_checked):
         run_checked(command)
         run_checked(["cmake", "--build", str(build), "--parallel", "1",
                      "--target", "installed_c", "installed_cpp"])
-        commands = json.loads((build / "compile_commands.json").read_text())
-        for entry in commands:
-            if Path(entry["file"]).name not in {"main.c", "main.cpp"}:
-                continue
-            if private_compile_inputs(entry, sdk):
-                raise ValueError(
-                    "Private implementation input leaked into product source")
-        if arm:
-            for application in ("installed_c", "installed_cpp"):
-                resources = json.loads((build / "bin" /
-                    (application + ".resources.json")).read_text())
-                if resources["status"] != "passed":
-                    raise ValueError(
-                        "MCU consumer resource/configuration binding failed")
-        else:
-            for application in ("installed_c", "installed_cpp"):
-                run_checked([str(build / "bin" / application)])
+        return check_base_images(sdk, source, build, arm, run_checked)
     elif kind == "at24c02":
         return verify_eeprom(prefix, output, specification, identity, run_checked)
     elif kind == "services":
@@ -1569,7 +1569,6 @@ def verify_consumer(kind, specification, prefix, output, identity, run_checked):
         return image
     else:
         raise ValueError("Unknown consumer plan domain")
-    return None
 
 
 class ConsumerCancelled(Exception):
@@ -1697,6 +1696,7 @@ def main(argv=None):
     prefix, output = args.prefix.absolute(), args.output.absolute()
     records = []
     report = {"schema_version": 1, "kind": "source_sdk_consumer_verification",
+              "consumer_policy": CONSUMER_POLICY,
               "prefix": str(prefix), "status": "failed",
               "physical_status": "not_executed", "commands": records,
               "selected_images": [], "service_images": [],
@@ -1822,9 +1822,8 @@ def main(argv=None):
                                         identity, command_runner(
                                             position + 1, local_records[position]))
                 outcome["status"] = "passed"
-                if image is not None:
-                    outcome[{"services": "service_image", "at24c02": "eeprom_image",
-                             "selected": "selected_image"}[kind]] = image
+                outcome[{"base": "base_image", "services": "service_image",
+                         "at24c02": "eeprom_image", "selected": "selected_image"}[kind]] = image
             except ConsumerCancelled as error:
                 outcome["error"] = str(error)
             except Exception as error:
@@ -1901,8 +1900,6 @@ def main(argv=None):
             error.exit_code = 130
             remember_failure(0, error)
         if failures:
-            report["failures"] = failures
-            report["first_failure"] = failures[0]
             raise ValueError(failures[0]["error"])
         if len(results) != len(plan) or any(
                 item is None or item["status"] != "passed" for item in results):
@@ -1917,18 +1914,20 @@ def main(argv=None):
     except Exception as error:
         if not failures:
             remember_failure(0, error)
-        report["failures"] = failures
-        report["first_failure"] = failures[0]
-        report["error"] = failures[0]["error"]
-        print(f"Source SDK consumers rejected: {report['error']}",
-              file=sys.stderr)
     finally:
         if scratch is not None:
-            scratch.cleanup()
+            try:
+                scratch.cleanup()
+            except OSError as error:
+                remember_failure(0, ValueError(f"SDK archive cleanup failed: {error}"))
+    if failures:
+        report.update(status="failed", failures=failures,
+                      first_failure=failures[0], error=failures[0]["error"])
+        print(f"Source SDK consumers rejected: {report['error']}",
+              file=sys.stderr)
     if (output_prepared and output.is_dir() and
             (output / ".nexus-sdk-consumer-check").is_file()):
-        (output / "verification.json").write_text(
-            json.dumps(report, indent=2, sort_keys=True) + "\n")
+        atomic_json(output / "verification.json", report)
     return 0 if report["status"] == "passed" else 1
 
 

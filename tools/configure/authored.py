@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 
 from tools.configure.ir import Record, freeze
+from tools.configure.validation import board_reference
 from tools.configure.contracts import (
     CONTROLLER_CONTRACTS, CONTROLLER_KINDS, ENDPOINT_FIELDS, USB_ENDPOINT_FIELDS,
     EXTERNAL_ENDPOINT_FIELDS, EXTERNAL_ENDPOINT_KINDS, EXTERNAL_ENDPOINT_REQUIRED,
@@ -22,7 +23,6 @@ class AuthoredAssembly(Record):
     memory_budgets: Mapping
     layout: str | None
     source_fields: tuple[str, ...]
-    abi: str | None = None
     optimization: str = "Os"
     components: tuple[str, ...] = ()
     os: Mapping | None = None
@@ -51,7 +51,7 @@ MEMORY_FIELDS = {"main_stack_bytes", "libc_heap_bytes", "static_ram_limit_bytes"
                  "image_suffix_bytes", "regions"}
 TOP_REQUIRED = {"schema", "backend", "clock", "memory"}
 TOP_OPTIONAL = {"board", "board_package", "soc_package", "optimization",
-                "components", "layout", "abi", "os", "factory", "can_domain",
+                "components", "layout", "os", "factory", "can_domain",
                 "power", "hardware", "clock_parameters"}
 
 
@@ -70,19 +70,13 @@ def normalize(data, path, root, fail, obj, integer, text, *,
     obj(data, TOP_REQUIRED, TOP_OPTIONAL | KINDS | set(EXTERNAL_ENDPOINT_KINDS) | {"spi_device", "i2c_device", "usb_endpoint"},
         "assembly TOML")
     integer(data["schema"], 2, 2, "assembly schema")
-    if ("board" in data) == ("board_package" in data):
-        fail("Select exactly one Board id or explicit board_package")
-    if "board" in data:
-        name = text(data["board"], "Board id")
-        if "/" in name or "\\" in name or name in {".", ".."}:
-            fail("Board id cannot be a path; use explicit board_package")
+    name, package = board_reference(data)
+    if name is not None:
         package = builtin_board_directory(root, name, fail,
                                           test_support=test_support)
         if not (package / "board.json").is_file():
             fail(f"Unknown Board package id: {name}")
         package = str(package)
-    else:
-        package = text(data["board_package"], "Board package")
     memory = obj(data["memory"], {"main_stack_bytes"},
                  MEMORY_FIELDS - {"main_stack_bytes"},
                  "memory TOML")
@@ -157,7 +151,7 @@ def normalize(data, path, root, fail, obj, integer, text, *,
               "backend": data["backend"], "clock_profile": data["clock"],
               "controllers": controllers, "devices": devices,
               "memory_budgets": budgets, "layout": data.get("layout")}
-    for field in ("soc_package", "abi", "optimization", "components", "os", "factory", "can_domain", "power", "hardware", "clock_parameters"):
+    for field in ("soc_package", "optimization", "components", "os", "factory", "can_domain", "power", "hardware", "clock_parameters"):
         if field in data:
             result[field] = data[field]
     return AuthoredAssembly.create(result)
@@ -346,7 +340,6 @@ def editor_schema():
     properties["power"]["properties"]["mode"] = {"const": "fixed-run"}
     properties["power"]["properties"]["controllers"] = {"type": "array", "minItems": 1, "maxItems": 1, "items": {"type": "string"}, "uniqueItems": True}
     properties["components"] = {"type": "array", "items": {"type": "string"}, "uniqueItems": True}
-    properties["abi"] = record({"arch", "fpu", "float_abi"}, {"arch", "fpu", "float_abi"})
     properties["memory"] = record(MEMORY_FIELDS, {"main_stack_bytes"})
     properties["memory"]["properties"]["regions"] = {
         "type": "object", "additionalProperties": record(

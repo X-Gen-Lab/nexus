@@ -61,7 +61,7 @@ Python 模块。CMake 与 C 仍是受信构建代码，文件摘要只绑定身�
 `verification_files` 中的 `tests/integration/assemblies/crc_assembly/consumer.c`
 随所选包导出。导出文件本身不证明消费者已执行。
 
-0.4.0 的目标是由包声明消费者入口和验证归属。构建入口负责生成实际目标，
+构建入口负责生成实际目标，
 验证计划据此关联装配、编译上下文与执行结果。当前字段只描述导出范围，
 新增验证字段须同步更新生产加载器、编辑器 schema 和拒绝用例。
 
