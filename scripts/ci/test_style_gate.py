@@ -360,6 +360,22 @@ class StyleGateTests(unittest.TestCase):
         self.assertFalse(result["errors"])
         self.assertEqual(result["source_files_checked"], 1)
 
+    def test_full_check_reads_old_sources_only_for_sealed_debt(self):
+        bad = GOOD.replace(b"return 0;", b"return  0;")
+        (self.root / "src/legacy.c").write_bytes(bad)
+        self.baseline["format"]["src/legacy.c"] = gate.digest(bad)
+        self.write_baseline()
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: seal disposable format debt")
+        (self.root / "src/main.c").write_bytes(bad + b"// forbidden\n")
+        with patch.object(gate, "blob", wraps=gate.blob) as lookup:
+            report = self.check(full=True)
+        self.assertEqual(report["source_files_checked"], 2)
+        self.assertEqual(report["legacy_format_files"], 1)
+        self.assertTrue(any("src/main.c: run" in e for e in report["errors"]))
+        self.assertTrue(any("line_comment" in e for e in report["errors"]))
+        self.assertNotIn("src/main.c", [c.args[2] for c in lookup.call_args_list])
+
     def test_real_repository_configures_tdd_hook_without_bypass(self):
         configuration = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())
         matches = [hook for repo in configuration["repos"] for hook in repo["hooks"]
@@ -503,6 +519,7 @@ class StyleGateTests(unittest.TestCase):
         self.write_baseline()
         self.git("add", ".")
         self.git("commit", "-qm", "test: seal disposable historical debt")
+        self.assertFalse(self.check("src/main.c")["errors"])
         (self.root / "src/main.c").write_bytes(GOOD)
         self.git("add", "src/main.c")
         self.git("commit", "-qm", "test: fix disposable historical debt")

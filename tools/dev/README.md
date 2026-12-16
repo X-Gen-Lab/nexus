@@ -97,10 +97,46 @@ python tools/dev/dev.py docs check
 仓库中的 `check` 执行整仓风格检查和 `tdd_gate.py --all`。提交钩子的工具域选择、
 合并与交付要求见[工程手册](../../docs/reference/contracts/engineering.md)。
 
-`create` 创建外部工程；`timings` 直接汇总已有执行记录。普通 configure／build 不自动
-生成完整来源归档；需用于设备操作的精确映像身份时显式传入 `--record-provenance`。
+`create` 创建外部工程。普通 configure／build 不自动生成完整来源归档。
+需要用于设备操作的精确映像身份时，显式传入 `--record-provenance`。
 `flash`、`debug`、`monitor` 默认准备可审查的操作，通过各自显式执行选项接入设备。
 设备身份、探针、串口和映像必须匹配；规划或链接不能建立物理 HIL 通过状态。
+
+## 核对反馈耗时
+
+`timings` 只读已有记录。默认统计进程区间并集，扣除任务间的空闲。加 `--target`
+后还会从最早开始计到最晚结束，包含中间等待。仅选择同一轮、同一时钟的记录。
+
+| 目标 | 观察范围 | 上限 |
+| --- | --- | --- |
+| `module` | 单模块反馈 | 30 秒 |
+| `incremental` | 日常增量编译及聚焦测试 | 3 分钟 |
+| `commit` | 含标准钩子的单次 `git commit` 进程 | 5 分钟 |
+| `pr-warm` | 热缓存 PR | 15 分钟 |
+| `pr-cold` | 冷缓存 PR | 25 分钟 |
+| `integration` | 完整本地集成 | 75 分钟 |
+
+```sh
+python tools/dev/dev.py timings --target module build/quality/developer-command.command.json
+python tools/dev/dev.py timings --target incremental "$build_receipt" "$test_receipt"
+python tools/dev/dev.py timings --target pr-warm ci.json security.json --json latency.json
+```
+
+第一条只计最近一个命令。多步操作分别保留每个进程的 `receipt.json` 路径，
+将本轮编译和测试路径分别赋给 `build_receipt`、`test_receipt`。子步骤只能说明
+所选区间。提交使用包含钩子的单次 `git commit` 回执。集成命令自动报告规划到
+判定的时间，离线核对时只传整条 `verification.py execute --profile integration`
+的外层进程回执。
+
+PR 使用已下载的 GitHub Actions 单次工作流运行 JSON，包含 `CI` 及同一提交实际
+触发的 `Security Analysis`。若未触发后者，省略 `security.json`。工具按最早
+`created_at` 和最后 `updated_at` 计算，包含排队时间。先核对同次 Native 各模式
+的 `ccache/report.json` 中的 `cache_state`，再选择冷、热目标。状态混合或不明时
+不作冷、热对比。若导出未带仓库或 PR 编号，须另行核对两次运行的归属。
+
+成功完成后，耗时不超过上限显示 `within_target`，超出显示 `over_target`。
+失败或未完成显示 `unavailable`。耗时比较不改变门禁结果。正式发行独立验收，
+见[验证计划](../../scripts/ci/README.md)。
 
 ## 最小公开消费工程
 

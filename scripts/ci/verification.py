@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 if __package__ in (None, ""):
@@ -20,13 +21,16 @@ from scripts.ci.check_required_jobs import required_jobs
 from tools.evidence.common import atomic_json, digest as file_digest, load_json, sha256_value
 from tools.evidence.identity import canonical_digest as digest
 
-# CI 49039255013 plus local 3ed85a177 wall times for ARM and ESP. Estimates only order work.
+# Median local worker seconds from SW4/SW5 (363981e36) and B0S (893b86a37),
+# eight build slots across two workers. These estimates only order work.
 WORKER_SECONDS = {
-    "style": 145, "docs": 225, "sdk": 1479, "tidy": 1205, "cppcheck": 1587,
-    "tools": 643, "integration": 387,  # Suite steps in CI 49578234461
-    "native-debug": 353, "native-release": 295, "native-asan": 363, "native-tsan": 364,
-    "arch": 338, "threadx": 184, "os-security": 272,
-    "arm-empty": 319, "esp-hosted": 297,
+    "style": 906, "docs": 92, "sdk": 422, "tidy": 260, "cppcheck": 732,
+    "tools": 394, "integration": 255,
+    "native-debug": 456, "native-release": 348, "native-asan": 876, "native-tsan": 507,
+    "arch": 141, "threadx": 48, "os-security": 59,
+    "arm-empty": 716, "esp-hosted": 193,
+    "arm-1": 20, "arm-2": 22, "arm-3": 5, "arm-4": 6,
+    "feature-1": 77, "feature-2": 182,
 }
 
 
@@ -193,6 +197,7 @@ def local(args):
     from tools.dev import process
     from tools.dev.build_lock import build_lock
 
+    started = time.monotonic()
     output = args.output.absolute()
     inputs = dict(graph=args.graph, graph_sha256=args.graph_sha256)
     if args.command == "qualify":
@@ -211,6 +216,10 @@ def local(args):
         verification_run.arm(ROOT, output, jobs=jobs, fast=args.profile == "fast")
         return 0
     profile = args.profile or ("integration" if args.command == "inventory" else "developer")
+    if args.command == "execute" and profile == "release":
+        require(args.plan and (output / "plan.json").is_file(),
+                "release execution requires a frozen release plan and --plan digest; "
+                "use --profile integration for routine delivery")
     require(args.run_id.isdecimal() and args.attempt.isdecimal(), "invalid execution identity")
     expected = local_plan(profile, args.base, args.run_id, args.attempt, **inputs)
     require(not args.head or args.head == expected["source"]["checkout"],
@@ -247,7 +256,13 @@ def local(args):
             "qualification requires a clean checkout")
     with build_lock(ROOT / "build/verification-runtime"):
         verification_run.execute(ROOT, output, expected, jobs=jobs, workers=args.workers)
-        return decide(output, sha, **inputs)
+        status = decide(output, sha, **inputs)
+    if profile == "integration":
+        from tools.dev.timings import latency
+        cost = latency(profile, time.monotonic() - started, status == 0)
+        print(f"Integration {cost['elapsed_seconds']:.1f}s / {cost['limit_seconds']}s "
+              f"({cost['status']}, advisory)")
+    return status
 
 
 def projection(args):
@@ -344,7 +359,9 @@ def main():
     parser.add_argument("command", choices=("inventory", "plan", "execute", "qualify",
                                              "graph", "shadow", "arm", "result", "gate"))
     parser.add_argument("--profile", choices=qualification.PROFILES,
-                        help="local scope, fast is CRC feedback only, execution defaults to developer")
+                        help="execute defaults to developer (Native feedback). Use pr for changes, "
+                             "integration for routine delivery, release with a frozen --plan for "
+                             "release review. fast is CRC feedback only.")
     parser.add_argument("--detailed", action="store_true", help="expand available native test lists")
     parser.add_argument("--jobs", type=int, help="total build jobs, inherits NEXUS_BUILD_JOBS or 4")
     parser.add_argument("--workers", type=int, default=1, help="concurrent, disjoint local workers")

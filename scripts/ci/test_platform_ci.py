@@ -121,6 +121,19 @@ class WorkflowContracts(unittest.TestCase):
                 self.assertEqual(setup['with'].get('arm'), 'true',
                                  'Native Host C contracts compile real ARM objects')
 
+    def test_native_uses_event_tree_while_change_selection_keeps_history(self):
+        def checkout(job):
+            step, = (s for s in job['steps']
+                     if s.get('uses', '').startswith('actions/checkout@'))
+            return step['with']
+
+        builds = workflow('build-matrix.yml')['jobs']
+        ci = workflow('ci.yml')['jobs']
+        for job in (ci['changes'], ci['status-check'], builds['esp-hosted']):
+            self.assertEqual(checkout(job)['fetch-depth'], '0')
+        native = checkout(builds['native'])
+        self.assertNotIn('ref', native, 'PR builds must use the event merge tree')
+        self.assertEqual(native['fetch-depth'], '1')
 
     def test_production_arm_jobs_are_selected_from_reviewed_presets(self):
         from scripts.ci import assembly_chunks

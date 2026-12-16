@@ -68,11 +68,13 @@ class WorkerCommands(unittest.TestCase):
             self.assertIn("--require-build-schedule", test)
             for step in (configure, build, test):
                 self.assertEqual(step[step.index("--preset") + 1], preset)
-        _, build, test = self.commands("native-debug", profile="developer")
-        self.assertIn("tools/dev/dev.py", build)
-        self.assertIn("build", build)
-        self.assertIn("scripts/ci/native_contracts.py", test)
-        self.assertNotIn("--require-build-schedule", test)
+        # Only standalone developer feedback can reuse a compatible Ninja tree.
+        # The TDD runner still discovers and validates every Native case.
+        feedback = self.commands("native-debug", profile="developer")
+        self.assertEqual(len(feedback), 1)
+        command, = feedback
+        self.assertEqual(command[2:], ["scripts/ci/tdd_gate.py", "--preset",
+                                       "native-debug", "--tools", "none"])
 
     def test_full_tools_and_sdk(self):
         steps = self.commands("tools") + self.commands("integration")

@@ -1,6 +1,8 @@
 """Exercise candidate-bound execution and evidence admission independently of CI colors."""
 
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
+import io
 from pathlib import Path
 import subprocess
 import sys
@@ -65,6 +67,24 @@ class PolicyTests(unittest.TestCase):
                                         cwd=gate.ROOT, capture_output=True)
                 self.assertIn(b"does not match", result.stderr)
                 self.assertFalse((root / "decision.json").exists())
+
+    def test_full_local_plan_starts_long_checks_before_short_independent_jobs(self):
+        from scripts.ci.verification_run import _schedule
+
+        scope = dict(code=True, docs=True, tooling=True, workflows=False)
+        snapshot = dict(commit="1" * 40, dirty=False)
+        for profile in ("integration", "release"):
+            with mock.patch("tools.evidence.identity.observe_git_source", return_value=snapshot), \
+                    mock.patch("scripts.ci.verification_impact.select",
+                               return_value=(scope, dict(mode="full", history_verified=True))):
+                plan = gate.local_plan(profile, "2" * 40, "1", "1")
+            rows = plan["obligations"]
+            needs, order = _schedule(rows)
+            ready = [name for name in order if not needs[name]]
+            self.assertEqual(ready[0], "native-debug")
+            self.assertLess(ready.index("style"), ready.index("docs"))
+            self.assertLess(ready.index("native-asan"), ready.index("sdk"))
+            self.assertCountEqual(order, [row["id"] for row in rows])
 
     def test_only_assembly_commands_need_the_local_ci_identity(self):
         from scripts.ci.verification_run import _environment
@@ -284,6 +304,51 @@ class ExecutionTests(unittest.TestCase):
     def run_once(self):
         self.run_plan(self.root, self.output, self.plan, jobs=2, workers=2)
         return self.check(self.root, self.output, self.plan)
+
+    def local_cli(self, *args):
+        self.plan["source"].update(base="", attempt="1")
+        argv = ["verification", "execute", "--output", str(self.output),
+                "--run-id", "84", "--jobs", "2", *args]
+        with mock.patch.object(gate, "ROOT", self.root), mock.patch("sys.argv", argv), \
+                mock.patch.object(gate, "local_plan", return_value=self.plan) as regen:
+            status = gate.main()
+        self.assertEqual(regen.call_args.args[0], self.plan["profile"])
+        return status
+
+    def test_default_dirty_developer_run_is_feedback_not_delivery(self):
+        self.plan["profile"] = "developer"
+        self.plan["source"]["dirty"] = True
+        self.assertEqual(self.local_cli(), 0)
+        decision = load_json(self.output / "decision.json")
+        self.assertIs(decision.get("feedback_only"), True)
+        self.assertEqual(decision["profile"], "developer")
+
+    def test_integration_executes_directly_and_reports_elapsed_target(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(self.local_cli("--profile", "integration"), 0)
+        self.assertIn("within_target", output.getvalue())
+        self.assertFalse(load_json(self.output / "decision.json").get("feedback_only"))
+
+    def test_release_executes_only_the_frozen_plan_and_still_needs_review(self):
+        self.plan["profile"] = "release"
+        self.plan["source"].update(base="", attempt="1")
+        sha = gate.digest(self.plan)
+        args = ["--profile", "release"]
+        for supplied in ([], ["--plan", sha]):
+            with self.subTest(supplied=supplied), redirect_stderr(io.StringIO()) as diagnostic, \
+                    self.assertRaises(SystemExit):
+                self.local_cli(*args, *supplied)
+            self.assertIn("frozen release plan", diagnostic.getvalue())
+            self.assertFalse((self.output / "execution.json").exists())
+        atomic_json(self.output / "plan.json", self.plan)
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.local_cli(*args, "--plan", "f" * 64)
+        self.assertFalse((self.output / "execution.json").exists())
+        self.assertEqual(self.local_cli(*args, "--plan", sha), 2)
+        decision = load_json(self.output / "decision.json")
+        self.assertEqual(decision["blocked"], ["independent cold reproduction",
+                                               "independent release review"])
 
     def test_success_requires_fresh_exact_reports_and_raw_attempts(self):
         result = self.run_once()
