@@ -17,7 +17,31 @@
 政策不表示远端branch protection已开启。外部工具按已有lock预备，固件configure
 不下载缺失依赖。
 
-日常验证使用 clang-tidy。只有显式选择 `--profile release` 的计划才要求额外运行
+## 验证分层
+
+| 场景 | 入口 | 执行范围 |
+| --- | --- | --- |
+| 模块开发 | `dev.py build --target` 和 `dev.py test -R` | 只给本次改动提供反馈 |
+| 日常回归 | `verification.py execute` | 默认 `developer`，允许未提交改动，复用匹配的配置，重新执行全部 Native Debug 用例 |
+| 普通提交 | `git commit` | 保留标准 staged 检查和 commit-msg，按暂存内容选择相应完整模块 |
+| PR | 托管 CI 或本地 `--profile pr` | 按实际变更选取，未知范围保守展开 |
+| 完整软件交付 | `--profile integration` | 在干净检出执行完整集成矩阵，包含四种 Native 模式和 ARM、SDK 检查 |
+| 正式发行验证 | `--profile release` | 按冻结计划增加 Cppcheck，独立核验冷复现和发行审查 |
+| 专项审查 | 手动运行 Security Analysis 并选择 `include_cpp` | 针对选定提交执行 C++ CodeQL |
+
+日常集成交付到 `integration` 为止。只有交付范围明确要求发行验证时才启动
+发行计划。需要比较旧版性能时，单列同配置实验及结论。`native-release`
+是编译模式，和发行验证分开。核对[各阶段耗时](../../tools/dev/README.md#核对反馈耗时)
+时保留冷、热状态和原始失败。达到耗时目标不能代替任何检查。
+
+在已配置 Native Debug 的检出中，以下命令只编译和测试电流控制模块。
+
+```sh
+python tools/dev/dev.py build --preset native-debug --target nexus_current_control_test
+python tools/dev/dev.py test --preset native-debug -R '^nexus_current_control_test$'
+```
+
+适用的 PR 和完整集成使用 clang-tidy。只有显式选择 `--profile release` 的计划才要求额外运行
 cppcheck。两个分析器通过 `quality_tools.py` 读取 Native Debug 编译数据库，检查平台实现、
 厂商接入层、已有的 POSIX 模型、C API 合同、ESP-IDF 主机入口、SDK 验证消费者
 和机器人生命周期夹具。每次分析还在独占目录配置机器人的 Native Release
@@ -39,37 +63,57 @@ unittest，读取各模式的 CTest、GoogleTest 和静态分析清单。未生�
 `policy.claims` 的判据、风险和责任。空负载 ARM、独立消费者、不同构建模式和
 不同分析上下文保留各自的身份。
 
-以下示例在 Linux 执行一轮完整集成验证。先按[维护流程](../../docs/development/workflow.md)
+在 Linux 准备好 Native 依赖后，按以下方式做日常回归。每轮使用新的执行编号和目录。
+
+```sh
+run=$(date +%s%N)
+python -B scripts/ci/verification.py execute --run-id "$run" --output "build/verification/$run"
+```
+
+PR 和完整集成先按[维护流程](../../docs/development/workflow.md)
 准备锁定的主机、ARM、文档、工作流和分析工具。设置 `NEXUS_DOCS_TOOL_PREFIX`
 指向已安装的文档目录，准备匹配来源锁的 ESP-IDF、工具和 Python 环境，设置
 `IDF_COMPONENT_MANAGER=0`。使用没有本次目标产物的独立检出，保留原有工作树。
 各 Native 构建须能产生全新的 Ninja 记录，装配、SDK 和机器人目录也须未被占用。
 `--output` 仅隔离本轮计划、日志和分片回执，不改变各工具的构建目录。
 
+普通软件交付用下面一条执行命令完成计划、运行和判定。做 PR 验证时改用
+`--profile pr`，把 `base` 设为实际目标分支提交。示例假设只比较最新一次提交。
+
 ```sh
 set -eu
 base=$(git rev-parse HEAD^)
-run=$(date +%s)
+run=$(date +%s%N)
+python -B scripts/ci/verification.py execute --profile integration --base "$base" \
+    --run-id "$run" --output "build/verification/$run" --jobs 8 --workers 2
+```
+
+总编译槽在并行任务之间平分，装配命令每组至少需要四个槽。
+按可用内存限制 `--workers`。各项只执行一次，
+保留首次错误，阻塞依赖它的任务。用 `python tools/dev/dev.py timings <日志目录>`
+检查原始进程回执。集成命令输出从规划到判定的耗时，包含排队。
+`execution.json` 只记录执行区间。并行任务的时长不能直接相加。
+
+### 独立发行验证
+
+在干净的发行候选检出中生成计划，核对源码、范围及首次输出的摘要。执行时
+传入核对过的原始摘要。不同提交、计划、执行编号或轮次不能混用。
+
+```sh
+set -eu
+run=$(date +%s%N)
 out="build/verification/$run"
-python -B scripts/ci/verification.py plan --profile integration --base "$base" \
-    --run-id "$run" --output "$out"
+set -- --profile release --base "$(git rev-parse HEAD^)" --run-id "$run" --output "$out"
+python -B scripts/ci/verification.py plan "$@"
 sha=$(python -c 'import json,sys
 from tools.evidence.identity import canonical_digest
 print(canonical_digest(json.load(open(sys.argv[1], encoding="utf8"))))' "$out/plan.json")
-python -B scripts/ci/verification.py execute --profile integration --base "$base" \
-    --run-id "$run" --plan "$sha" --jobs 8 --workers 2 --output "$out"
-python -B scripts/ci/verification.py qualify --profile integration --plan "$sha" --output "$out"
-python -B scripts/ci/verification.py inventory --profile integration --base "$base" \
-    --run-id "$run" --detailed --output "$out"
+python -B scripts/ci/verification.py execute "$@" --plan "$sha" --jobs 8 --workers 2
 ```
 
-`execute` 也能直接创建计划。每次换用新执行编号和新目录。总编译槽在并行任务之间
-平分，装配命令每组至少需要四个槽。按可用内存限制 `--workers`。各项只执行一次，
-保留首次错误，阻塞依赖它的任务。用 `python tools/dev/dev.py timings <日志目录>`
-检查原始进程回执。并行时长有重叠，整轮耗时按 `execution.json` 的起止时间计算。
-
-默认 `execute` 执行 `developer`，只跑本地 Debug，允许未提交修改。`--profile pr`
-沿用变更范围。`integration` 和 `release` 对干净候选执行完整软件矩阵。
+独立核对者可用 `python -B scripts/ci/verification.py qualify "$@" --plan "$sha"`
+复核相同目录，或用 `python -B scripts/ci/verification.py inventory "$@" --detailed`
+检查清单。发行检查完成后仍需核验独立冷复现和发行审查。
 `plan` 不带 `--profile` 时属于现有 CI，与 `result`、`gate` 配套。保留计划摘要和
 原始构建目录，独立复核须使用相同输入和工具路径。`decision.json` 的 `PASS`、
 `FAIL`、`BLOCKED` 分别返回 0、1、2。缺证、运行中断、未做独立发行审查均不可

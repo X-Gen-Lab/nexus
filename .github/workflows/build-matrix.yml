@@ -127,7 +127,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: false
-          fetch-depth: 0
+          # Native workers need the event tree. CI selects changes and verifies ancestry.
+          fetch-depth: 1
       - uses: ./.github/actions/setup-build
         with:
           preset: ${{ matrix.preset }}

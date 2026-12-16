@@ -145,15 +145,14 @@ def commands(root: Path, output: Path, row: dict, jobs: int) -> list[list[str]]:
                         f"build/quality/{report}.txt")]
     if name in ("native-debug", "native-release", "native-asan", "native-tsan"):
         preset = ["--preset", name]
-        dev = "tools/dev/dev.py"
-        test = "scripts/ci/native_contracts.py"
-        configure = _python(dev, "configure", *preset)
         if name == "native-debug" and row.get("profile") == "developer":
-            build = _python(dev, "build", *preset, "--parallel", str(jobs))
-            return [configure, build, _python(test, *preset)]
-        return [configure, _python("scripts/ci/native_build.py", *preset,
-                                   "--shards", "4", "--parallel", str(jobs)),
-                _python(test, "--require-build-schedule", *preset)]
+            # Standalone Native feedback shares the hook's build lease and
+            # configuration checks. Runtime discovery and tests always rerun.
+            return [_python("scripts/ci/tdd_gate.py", *preset, "--tools", "none")]
+        return [_python("tools/dev/dev.py", "configure", *preset),
+                _python("scripts/ci/native_build.py", *preset,
+                        "--shards", "4", "--parallel", str(jobs)),
+                _python("scripts/ci/native_contracts.py", "--require-build-schedule", *preset)]
     if name in ("arch", "threadx", "os-security"):
         return _arm(root, row["reports"], jobs)
     if name == "esp-hosted":

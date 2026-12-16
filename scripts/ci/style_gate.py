@@ -255,12 +255,14 @@ def run_checks(root, filenames, *, all_files=False, base_ref="HEAD", staged=Fals
                             if cmake_format.owned_file(name)
                             and (root / name).is_file())
     errors = cmake_format.check_files(root, [root / name for name in cmake_selected])
+    # Only sealed entries can use unchanged source bytes to retain old debt.
+    sealed = baseline["format"].keys() | baseline["comments"]["files"].keys()
     records = []
     for name in sorted(selected):
         path = owned[name]
         contents = path.read_bytes()
         source_hash = digest(contents)
-        base_contents = blob(root, debt_base, name)
+        base_contents = blob(root, debt_base, name) if name in sealed else None
         unchanged = base_contents is not None and digest(base_contents) == source_hash
         # Checking every file still validates the formatter/configuration actually run.
         formatted = formatting.formatted_source(path, tool, root / ".clang-format")

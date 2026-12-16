@@ -22,6 +22,7 @@
 
 ## 交接
 
+- 按[验证分层](scripts/ci/README.md#验证分层)选择入口。开发先聚焦，普通 PR 按变更验证，完整软件交付用 `integration`。只有明确要求发行验证时才冻结 `release` 计划并安排独立冷复现。耗时目标用于排查等待，不得据此跳过检查或复用结论。
 - 跨域并行先固定基线、合同、文件归属和独占构建目录。新行为和修复先做真实 RED，再 GREEN 和重构。C 用 GoogleTest／GoogleMock，Python 用 unittest。聚焦编译复用实际编译数据库，保存失败证据并如实记录顺序。
 - 保留用户工作，检查完整暂存差异和删除项。执行 `python scripts/ci/style_gate.py <changed-files>` 与适用门禁。使用标准 pre-commit 和 commit-msg，不绕过、不自动暂存修复、不缩小验证范围或复用成功报告。`--tools none` 只用于单独运行 Native。
 - 按工程合同评估风险和批准范围，门禁变更须独立审查。重要 PR 对照基线与候选的复杂度和实际维护任务，区分人工与 AI 演练。

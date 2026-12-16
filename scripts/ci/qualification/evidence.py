@@ -296,6 +296,8 @@ def evaluate(root, output, plan):
     verdict = "FAIL" if failures else "BLOCKED" if missing else "PASS"
     feedback = (dict(feedback_only=True, selection=plan["impact"]["mode"])
                 if profile == "fast" else {})
+    if profile == "developer":
+        feedback["feedback_only"] = True
     return dict(schema=1, kind="verification-decision", source=plan["source"], **feedback,
                 profile=profile, plan=canonical_digest(plan), verdict=verdict,
                 obligations=len(plan["obligations"]),
