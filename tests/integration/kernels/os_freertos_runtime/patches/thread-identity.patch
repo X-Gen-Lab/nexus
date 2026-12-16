@@ -1,0 +1,77 @@
+--- a/portable/ThirdParty/GCC/Posix/port.c
++++ b/portable/ThirdParty/GCC/Posix/port.c
+@@ -63,0 +64 @@
++#include <stdatomic.h>
+@@ -105 +105,0 @@
+-static pthread_once_t hThreadKeyOnce = PTHREAD_ONCE_INIT;
+@@ -114 +113,0 @@
+-static pthread_key_t xThreadKey = 0;
+@@ -127,20 +126,5 @@
+-static void prvThreadKeyDestructor( void * pvData );
+-static void prvInitThreadKey( void );
+-static void prvMarkAsFreeRTOSThread( void );
+-static BaseType_t prvIsFreeRTOSThread( void );
+-static void prvDestroyThreadKey( void );
+-/*-----------------------------------------------------------*/
+-
+-static void prvThreadKeyDestructor( void * pvData )
+-{
+-    free( pvData );
+-}
+-/*-----------------------------------------------------------*/
+-
+-static void prvInitThreadKey( void )
+-{
+-    pthread_key_create( &xThreadKey, prvThreadKeyDestructor );
+-    /* Destroy xThreadKey when the process exits. */
+-    atexit( prvDestroyThreadKey );
+-}
+-/*-----------------------------------------------------------*/
++/* Each POSIX task and the tick thread mark themselves before unmasking
++ * signals. Cancellation can unwind a suspended tick handler, so the marker
++ * must not allocate memory or require a pthread key destructor. */
++_Static_assert( ATOMIC_INT_LOCK_FREE == 2, "Thread identity must be lock-free" );
++static _Thread_local atomic_uint uxFreeRTOSThread;
+@@ -150,10 +134 @@
+-    uint8_t * pucThreadData = NULL;
+-
+-    ( void ) pthread_once( &hThreadKeyOnce, prvInitThreadKey );
+-
+-    pucThreadData = malloc( 1 );
+-    configASSERT( pucThreadData != NULL );
+-
+-    *pucThreadData = 1;
+-
+-    pthread_setspecific( xThreadKey, pucThreadData );
++    atomic_store_explicit( &uxFreeRTOSThread, 1U, memory_order_relaxed );
+@@ -165,19 +140 @@
+-    uint8_t * pucThreadData = NULL;
+-    BaseType_t xRet = pdFALSE;
+-
+-    ( void ) pthread_once( &hThreadKeyOnce, prvInitThreadKey );
+-
+-    pucThreadData = ( uint8_t * ) pthread_getspecific( xThreadKey );
+-
+-    if( ( pucThreadData != NULL ) && ( *pucThreadData == 1 ) )
+-    {
+-        xRet = pdTRUE;
+-    }
+-
+-    return xRet;
+-}
+-/*-----------------------------------------------------------*/
+-
+-static void prvDestroyThreadKey( void )
+-{
+-    pthread_key_delete( xThreadKey );
++    return ( atomic_load_explicit( &uxFreeRTOSThread, memory_order_relaxed ) != 0U ) ? pdTRUE : pdFALSE;
+@@ -310 +266,0 @@
+-        hThreadKeyOnce.__sig = _PTHREAD_ONCE_SIG_init;
+@@ -312 +267,0 @@
+-        memset( ( void * ) &hThreadKeyOnce.__opaque, 0, sizeof( hThreadKeyOnce.__opaque ) );
+@@ -315 +269,0 @@
+-        hThreadKeyOnce = ( pthread_once_t ) PTHREAD_ONCE_INIT;
+@@ -334,3 +287,0 @@
+-    /* Check whether the current thread is a FreeRTOS thread.
+-     * This has to happen before the scheduler is signaled to exit
+-     * its loop to prevent data races on the thread key. */

@@ -11,6 +11,7 @@ REVIEW = "dependencies/reviews/revisions.json"
 PORTS = {
     "freertos/m7-integer": "os/freertos/patches",
     "freertos/mpu": "os/freertos/mpu/patches",
+    "freertos/posix": "tests/integration/kernels/os_freertos_runtime/patches",
     "threadx/linux": "os/threadx/patches",
 }
 

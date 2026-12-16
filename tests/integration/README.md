@@ -18,6 +18,13 @@ Native 构建将独立 C11 程序与行为测试一起注册到完整 CTest 图�
 POSIX port 和 STM32、GD32 模型有各自执行目标；仅配置输入和独立 ARM 工程由工具域及
 相应叶入口驱动。读取每个场景的源码、编译宏与 README 确定其验证范围。
 
+FreeRTOS V11.3.3 的 POSIX 端口用动态分配的线程标记识别任务。进程退出时
+删除线程键会遗失标记，取消停在时钟信号处理中的任务还会触发析构释放。
+仅 Native 夹具从锁定源文件[派生端口](kernels/os_freertos_runtime/prepare_posix.py)，
+使用线程局部的无锁原子标记。任务调度、时钟信号和取消回收仍由原端口执行。
+修订由[端口登记](../../dependencies/reviews/revisions.json)追踪。上游原版通过
+任务回收和进程退出的 ASan、TSan 用例后移除补丁及派生步骤。
+
 在仓库根、锁定工具与选定依赖准备完成后，配置并构建 Native 目标，再执行完整
 运行期计划：
 

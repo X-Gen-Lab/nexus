@@ -1,6 +1,7 @@
 """Independent fork and OS overlay revision contracts."""
 from copy import deepcopy
 from pathlib import Path
+import runpy
 import tempfile
 import unittest
 
@@ -20,7 +21,28 @@ class SourceRevisionTests(unittest.TestCase):
             "freertos", "googletest", "lwip", "letter_shell", "coremqtt",
             "mcuboot", "mbedtls", "tf_psa_crypto"})
         self.assertEqual(set(self.review["ports"]), {
-            "freertos/m7-integer", "freertos/mpu", "threadx/linux"})
+            "freertos/m7-integer", "freertos/mpu", "freertos/posix",
+            "threadx/linux"})
+
+    def test_posix_marker_is_host_only_and_rejects_unreviewed_inputs(self):
+        fixture = ROOT / "tests/integration/kernels/os_freertos_runtime"
+        prepare = runpy.run_path(str(fixture / "prepare_posix.py"))
+        source = ROOT / "ext/freertos/portable/ThirdParty/GCC/Posix/port.c"
+        original = source.read_bytes()
+        patch = fixture / "patches/thread-identity.patch"
+        derive = prepare["derive"]
+        port = derive(original, patch)
+        self.assertIn(b"_Thread_local", port)
+        self.assertNotIn(b"pthread_key_create", port)
+        self.assertNotIn(b"prvThreadKeyDestructor", port)
+        with self.assertRaises(ValueError):
+            derive(original + b"\n", patch)
+        with tempfile.TemporaryDirectory() as directory:
+            changed = Path(directory) / "substituted.patch"
+            changed.write_bytes(patch.read_bytes().replace(
+                b"memory_order_relaxed", b"memory_order_seq_cst"))
+            with self.assertRaises(ValueError):
+                derive(original, changed)
 
     def test_retention_branch_and_abbreviated_snapshot_are_not_revisions(self):
         for tag in ("main", "nexus/pins/" + "a" * 40, "nexus/foo/r0",

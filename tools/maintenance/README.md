@@ -51,7 +51,8 @@ python -B -m tools.maintenance.upstream_report --online
 在 [修订登记](../../dependencies/reviews/revisions.json) 维护组织标签与平台端口
 修订。来源锁和 gitlink 仍决定选材。按职责分开提交源码修正、获取地址、裁剪和
 发行生成物，保持子仓先于父仓发布。TF-PSA Crypto 独立定版，另核对两个 Framework
-路径的提交一致。平台的 M7、MPU 和 Linux 端口分别递增修订号。端口摘要绑定
+路径的提交一致。FreeRTOS 的 M7、MPU、POSIX 和 ThreadX 的 Linux 端口分别
+递增修订号。端口摘要绑定
 组名、修订号、所选内核提交及有序补丁原字节。更新基线或补丁时先复核输入与
 回放输出，再调整受影响组的修订及摘要。首轮登记以迁移前的端口组为 r1。
 
