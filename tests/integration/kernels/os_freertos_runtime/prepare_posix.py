@@ -1,4 +1,4 @@
-"""Derive only the Native fixture's reviewed FreeRTOS POSIX task marker."""
+"""Derive only the Native fixture's reviewed FreeRTOS POSIX host port."""
 import hashlib
 from pathlib import Path
 import runpy
@@ -8,7 +8,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 SOURCE = "c0c679f69a755a7f94a3ffe9b8b2bcd9e150ed4156ed974a2997ea985fb3d0b7"
-RESULT = "1d9c6b145949aad7b68eefb882d9957801ab5eb93a4554d78e8036ec7a99d87c"
+RESULT = "1d60744bba59ca3220be13dbba759c84da2172161648b991f9a55d537ec26577"
 
 
 def derive(raw, patch):

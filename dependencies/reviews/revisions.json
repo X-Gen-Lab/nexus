@@ -65,10 +65,10 @@
       "retire_when": "Official ports pass the MPU boundary, context and bootstrap tests."
     },
     "freertos/posix": {
-      "revision": 1,
-      "sha256": "c7b4f19a81cc2d3f7ea175333d62b8ae13d58869082a659079b5627c3af05f3e",
+      "revision": 2,
+      "sha256": "8ef65589451d00a0fadeda3a7b497daf07eab6200b86fb9b9577f94d51c072b6",
       "owner": "OS host tests",
-      "purpose": "Keep task identity valid during POSIX tick delivery, cancellation and process exit without heap cleanup.",
+      "purpose": "Keep thread identity local and synchronize host ticks with task handoff, reclamation and scheduler exit.",
       "retire_when": "The unmodified POSIX port passes host task reclamation and process exit under ASan and TSan."
     },
     "threadx/linux": {

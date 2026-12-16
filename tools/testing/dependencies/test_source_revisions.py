@@ -24,7 +24,7 @@ class SourceRevisionTests(unittest.TestCase):
             "freertos/m7-integer", "freertos/mpu", "freertos/posix",
             "threadx/linux"})
 
-    def test_posix_marker_is_host_only_and_rejects_unreviewed_inputs(self):
+    def test_posix_port_is_host_only_and_rejects_unreviewed_inputs(self):
         fixture = ROOT / "tests/integration/kernels/os_freertos_runtime"
         prepare = runpy.run_path(str(fixture / "prepare_posix.py"))
         source = ROOT / "ext/freertos/portable/ThirdParty/GCC/Posix/port.c"
@@ -35,6 +35,12 @@ class SourceRevisionTests(unittest.TestCase):
         self.assertIn(b"_Thread_local", port)
         self.assertNotIn(b"pthread_key_create", port)
         self.assertNotIn(b"prvThreadKeyDestructor", port)
+        timer = port.split(b"static void * prvTimerTickHandler(", 1)[1].split(
+            b"return NULL;", 1)[0]
+        self.assertIn(b"pthread_kill", timer)
+        self.assertNotIn(b"xTaskGetCurrentTaskHandle", timer)
+        scheduler = port.split(b"vPortStartFirstTask();", 1)[1]
+        self.assertLess(scheduler.index(b"sigwait("), scheduler.index(b"xSchedulerEnd"))
         with self.assertRaises(ValueError):
             derive(original + b"\n", patch)
         with tempfile.TemporaryDirectory() as directory:

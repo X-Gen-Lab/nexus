@@ -4,9 +4,27 @@
 +#include <stdatomic.h>
 @@ -105 +105,0 @@
 -static pthread_once_t hThreadKeyOnce = PTHREAD_ONCE_INIT;
-@@ -114 +113,0 @@
+@@ -110 +110 @@
+-static BaseType_t xSchedulerEnd = pdFALSE;
++static _Atomic BaseType_t xSchedulerEnd = pdFALSE;
+@@ -112 +112,13 @@
+-static bool xTimerTickThreadShouldRun;
++static atomic_bool xTimerTickThreadShouldRun;
++static pthread_t hTickTarget;
++static atomic_flag xTickLock = ATOMIC_FLAG_INIT;
++
++/* Only the timer and the scheduler with ticks masked take this lock. Keep
++ * the pthread alive through delivery, without reading a retiring task's TCB. */
++static void prvLockTickTarget( void )
++{
++    while( atomic_flag_test_and_set_explicit( &xTickLock, memory_order_acquire ) )
++    {
++    }
++}
++
+@@ -114 +125,0 @@
 -static pthread_key_t xThreadKey = 0;
-@@ -127,20 +126,5 @@
+@@ -127,20 +138,5 @@
 -static void prvThreadKeyDestructor( void * pvData );
 -static void prvInitThreadKey( void );
 -static void prvMarkAsFreeRTOSThread( void );
@@ -32,7 +50,7 @@
 + * must not allocate memory or require a pthread key destructor. */
 +_Static_assert( ATOMIC_INT_LOCK_FREE == 2, "Thread identity must be lock-free" );
 +static _Thread_local atomic_uint uxFreeRTOSThread;
-@@ -150,10 +134 @@
+@@ -150,10 +146 @@
 -    uint8_t * pucThreadData = NULL;
 -
 -    ( void ) pthread_once( &hThreadKeyOnce, prvInitThreadKey );
@@ -44,7 +62,7 @@
 -
 -    pthread_setspecific( xThreadKey, pucThreadData );
 +    atomic_store_explicit( &uxFreeRTOSThread, 1U, memory_order_relaxed );
-@@ -165,19 +140 @@
+@@ -165,19 +152 @@
 -    uint8_t * pucThreadData = NULL;
 -    BaseType_t xRet = pdFALSE;
 -
@@ -65,13 +83,38 @@
 -{
 -    pthread_key_delete( xThreadKey );
 +    return ( atomic_load_explicit( &uxFreeRTOSThread, memory_order_relaxed ) != 0U ) ? pdTRUE : pdFALSE;
-@@ -310 +266,0 @@
+@@ -295 +264,2 @@
+-    while( xSchedulerEnd != pdTRUE )
++    /* Consume the wake even if the first task stopped before this wait. */
++    do
+@@ -298 +268 @@
+-    }
++    } while( xSchedulerEnd != pdTRUE );
+@@ -310 +279,0 @@
 -        hThreadKeyOnce.__sig = _PTHREAD_ONCE_SIG_init;
-@@ -312 +267,0 @@
+@@ -312 +280,0 @@
 -        memset( ( void * ) &hThreadKeyOnce.__opaque, 0, sizeof( hThreadKeyOnce.__opaque ) );
-@@ -315 +269,0 @@
+@@ -315 +282,0 @@
 -        hThreadKeyOnce = ( pthread_once_t ) PTHREAD_ONCE_INIT;
-@@ -334,3 +287,0 @@
+@@ -334,3 +300,0 @@
 -    /* Check whether the current thread is a FreeRTOS thread.
 -     * This has to happen before the scheduler is signaled to exit
 -     * its loop to prevent data races on the thread key. */
+@@ -466,2 +430,3 @@
+-        Thread_t * thread = prvGetThreadFromTask( xTaskGetCurrentTaskHandle() );
+-        pthread_kill( thread->pthread, SIGALRM );
++        prvLockTickTarget();
++        pthread_kill( hTickTarget, SIGALRM );
++        atomic_flag_clear_explicit( &xTickLock, memory_order_release );
+@@ -480,0 +446 @@
++    hTickTarget = prvGetThreadFromTask( xTaskGetCurrentTaskHandle() )->pthread;
+@@ -589,0 +556,2 @@
++        /* The next task may delete the suspended task as soon as it wakes. */
++        const BaseType_t xDying = pxThreadToSuspend->xDying;
+@@ -592 +560 @@
+-        if( pxThreadToSuspend->xDying == pdTRUE )
++        if( xDying == pdTRUE )
+@@ -628,0 +597,3 @@
++        prvLockTickTarget();
++        hTickTarget = xThreadId->pthread;
++        atomic_flag_clear_explicit( &xTickLock, memory_order_release );
