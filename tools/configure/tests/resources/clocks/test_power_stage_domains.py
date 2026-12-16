@@ -29,7 +29,7 @@ class PowerStageDomainConfiguration(unittest.TestCase):
             path = Path(directory) / "assembly.toml"
             content = assembly.read_text().replace(
                 'board_package = "domain_board"',
-                'board_package = "' + str(ASSEMBLY.parent / "domain_board") + '"')
+                'board_package = "' + (ASSEMBLY.parent / "domain_board").as_posix() + '"')
             if right_only:
                 prefix, right = content.split("[pwm_adc.right]", 1)
                 content = prefix + "[pwm_adc.right]" + right.replace(before, after)
@@ -87,6 +87,25 @@ class PowerStageDomainConfiguration(unittest.TestCase):
                 "encoding": "numeric", "selectors": list(range(16))}))
         self.assertEqual(selected.routes[row["id"]]["adc"], "ADC7")
 
+    def test_only_power_stage_routes_require_explicit_trigger_latency(self):
+        path = ROOT / "soc/stm32/stm32f4/drivers/pwm_adc/binding.json"
+        facts = json.loads(path.read_text())["domains"]["coupled_io"]
+        pins = NumericPinMuxPolicy.from_validated({
+            "encoding": "numeric", "selectors": list(range(16))})
+        field = "power_stage_trigger_latency"
+        latency = facts.pop(field, None)
+        with self.assertRaisesRegex(ConfigurationError, "trigger latency"):
+            CoupledIoPolicy.from_validated(facts, pinmux=pins)
+        for key, value in (("adc_cycles", True), ("bus_cycles", 0),
+                           ("bus_clock_domain", ""), ("unknown", 1)):
+            invalid = {**facts, field: {**latency, key: value}}
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                CoupledIoPolicy.from_validated(invalid, pinmux=pins)
+        facts["routes"] = [r for r in facts["routes"] if "power_stage" not in r]
+        CoupledIoPolicy.from_validated(facts, pinmux=pins)
+        with self.assertRaisesRegex(ConfigurationError, "trigger latency"):
+            CoupledIoPolicy.from_validated({**facts, field: latency}, pinmux=pins)
+
     def test_single_axis_has_no_second_axis_or_angle_dependency(self):
         selected = resolve_ir(SINGLE)
         domain, = selected.power_stage_domains
@@ -134,6 +153,31 @@ class PowerStageDomainConfiguration(unittest.TestCase):
         self.assertIn("nx_stm32_adc_pair_config_t s_nx_pair_drive", source)
         self.assertIn(".pair = &s_nx_pair_drive", source)
 
+    def test_trigger_latency_applies_once_per_scan_or_parallel_pair(self):
+        for assembly, samples, span in (
+                (SINGLE, [0, 1], 3), (SINGLE, [1, 4], 7),
+                (SINGLE, [2, 2], 4), (PAIR, [2, 2], 3)):
+            with self.subTest(assembly=assembly, samples=samples):
+                selected = self.changed("sample_times = [0, 0]",
+                    f"sample_times = {samples}", assembly=assembly)
+                item, = selected.controllers
+                self.assertEqual(item.options.scan_span_us, span)
+
+    def test_trigger_latency_reaches_each_shared_or_quiet_window(self):
+        for assembly, before, last, reason, extra in (
+                (CENTER, "trigger_ticks = 700", 821, "center sampling", ()),
+                (ASSEMBLY, "trigger_ticks = 600", 662, "domain serial", ()),
+                (TDM, "compute_budget_us = 100", 260, "time slots",
+                 (("start_tolerance_us = 3", "start_tolerance_us = 4"),))):
+            field = before.split()[0]
+            changes = (("sample_times = [0, 0]", "sample_times = [0, 1]"), *extra)
+            with self.subTest(assembly=assembly):
+                self.changed(before, f"{field} = {last}", assembly=assembly,
+                             replacements=changes)
+                with self.assertRaisesRegex(ConfigurationError, reason):
+                    self.changed(before, f"{field} = {last + 1}", assembly=assembly,
+                                 replacements=changes)
+
     def test_pair_feature_is_selected_from_the_same_capture_record(self):
         for path, enabled in ((PAIR, True), (SINGLE, False)):
             selected = resolve_ir(path)
@@ -171,6 +215,20 @@ class PowerStageDomainConfiguration(unittest.TestCase):
         self.assertIn(".phase_offset_ticks = 500", source)
         self.assertIn("void TIM1_UP_TIM10_IRQHandler(void) {", source)
         self.assertEqual(source.count("void ADC_IRQHandler(void) {"), 1)
+
+    def test_tim1_trigger_uses_the_converter_in_the_selected_domain(self):
+        for assembly, adc in ((ASSEMBLY, 2), (TDM, 1)):
+            with self.subTest(assembly=assembly):
+                selected = resolve_ir(assembly)
+                right = next(c for c in selected.controllers if c.id == "right")
+                plan = selected.trigger_plan
+                edge, = (e for e in plan.edges if e.source == "right:trigger")
+                node, = (n for n in plan.nodes if n.id == edge.target)
+                self.assertEqual(node.clock_domain, f"controller:ADC{adc}")
+                self.assertEqual(right.options.adc_index, adc - 1)
+                _, source = bindings.emit(selected)
+                self.assertRegex(source, rf"s_nx_config_right = .*\.adc = ADC{adc},")
+                self.assertEqual(edge.route, f"TIM1:CC4:ADC{adc}:injected")
 
     def test_time_shared_feature_uses_the_selected_slot_record(self):
         for path, enabled in ((TDM, True), (SINGLE, False)):
@@ -241,6 +299,24 @@ class PowerStageDomainConfiguration(unittest.TestCase):
         _, source = bindings.emit(selected)
         self.assertNotIn("nx_stm32_power_stage_dc_t s_nx_", source)
         self.assertIn(".immediate_trigger = false", source)
+
+    def test_dc_link_point_latency_reaches_generated_rearm_limits(self):
+        selected = self.changed("sample_times = [0]", "sample_times = [2]", assembly=DC)
+        item, = selected.controllers
+        self.assertEqual(item.options.scan_span_us, 3)
+        _, source = bindings.emit(selected)
+        self.assertIn(".maximum_lateness_ticks = 123u", source)
+        self.assertIn(".aperture_ticks = 3u", source)
+
+    def test_dc_trigger_follows_update_irq_and_strict_rearm_guard(self):
+        for scale in (1, 2):
+            extra = (("tick_hz = 1000000", f"tick_hz = {scale * 1000000}"),)
+            with self.subTest(scale=scale):
+                self.changed("trigger_ticks = 600", f"trigger_ticks = {125 * scale}",
+                             assembly=DC, replacements=extra)
+                with self.assertRaisesRegex(ConfigurationError, "rearm"):
+                    self.changed("trigger_ticks = 600", f"trigger_ticks = {124 * scale}",
+                                 assembly=DC, replacements=extra)
 
     def test_dc_feature_is_selected_from_its_same_immutable_record(self):
         for path, enabled in ((DC, True), (SINGLE, False)):

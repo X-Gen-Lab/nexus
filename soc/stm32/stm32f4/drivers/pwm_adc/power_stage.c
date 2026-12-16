@@ -70,9 +70,59 @@ static uint32_t conversion_us(const nx_stm32_power_stage_config_t* c) {
         else if (converted > total)
             total = converted;
     }
-    return (uint32_t)((total * 1000000U + c->analog.clock_hz - 1U) /
-                      c->analog.clock_hz);
+    /* DS8626 Table 67 note 7: one external injected trigger adds three
+     * converter cycles and one APB2 cycle to the entire rank sequence. */
+    const uint64_t cycles_apb2 = (total + 3U) * NEXUS_CLOCK_ADC_DIV + 1U;
+    return (uint32_t)((cycles_apb2 * 1000000U + NEXUS_APB2_HZ - 1U) /
+                      NEXUS_APB2_HZ);
 }
+/** \brief Reserve the common IRQ or converter before admitting any plan. */
+static uint32_t commit_limit(const nx_stm32_power_stage_config_t* c,
+                             const nx_stm32_power_stage_domain_config_t* d) {
+    const uint32_t limit = c->commit_before_ticks;
+    if (d == NULL || d->count == 1U)
+        return limit;
+    const uint64_t unit = ticks_per_us(c);
+#if NEXUS_STM32_POWER_STAGE_TDM
+    if (d->time_shared) {
+        /* The next half-offset member arms at this member's period boundary.
+         * Each end reserves the startup tolerance and two clock quanta. */
+        const uint64_t margins =
+            2U * ((uint64_t)d->start_tolerance_us + 2U) * unit;
+        if (margins >= c->pwm.period_ticks)
+            return 0U;
+        const uint32_t slot = c->pwm.period_ticks - (uint32_t)margins;
+        return slot < limit ? slot : limit;
+    }
+#endif
+    uint64_t other_us = 0U;
+    uint32_t worst_irq = c->max_irq_delay_us;
+    for (size_t i = 0U; i < d->count; ++i) {
+        const nx_stm32_power_stage_config_t* peer = d->configurations[i];
+        if (peer != c)
+            other_us += peer->compute_budget_us;
+        if (peer->max_irq_delay_us > worst_irq)
+            worst_irq = peer->max_irq_delay_us;
+    }
+    const uint64_t reserve =
+        (other_us + worst_irq - c->max_irq_delay_us) * unit;
+    return reserve < limit ? limit - (uint32_t)reserve : 0U;
+}
+enum { REARM_US = 4U };
+static bool fits_commit(const nx_stm32_power_stage_config_t* c,
+                        uint32_t last_trigger, uint32_t scan_us,
+                        uint32_t limit) {
+    const uint64_t tail = (uint64_t)scan_us + c->max_irq_delay_us +
+                          c->compute_budget_us + REARM_US;
+    return last_trigger + tail * ticks_per_us(c) < limit;
+}
+#if NEXUS_STM32_POWER_STAGE_DC
+static bool can_arm_first(const nx_stm32_power_stage_config_t* c,
+                          uint32_t first_trigger) {
+    return first_trigger >
+           ((uint64_t)c->max_irq_delay_us + REARM_US) * ticks_per_us(c);
+}
+#endif
 static bool dc_profile(const nx_stm32_power_stage_config_t* c) {
 #if NEXUS_STM32_POWER_STAGE_DC
     return c->dc != NULL;
@@ -185,13 +235,17 @@ static bool config_valid(const nx_stm32_power_stage_config_t* c) {
     uint64_t deadtime = ((uint64_t)c->pwm.deadtime_ticks * c->pwm.tick_hz +
                          c->pwm.timer_hz - 1U) /
                         c->pwm.timer_hz;
-    uint64_t conversion = (uint64_t)conversion_us(c) * unit;
+    const uint32_t scan_us = conversion_us(c);
+    uint64_t conversion = (uint64_t)scan_us * unit;
     bool window;
     if (dc_profile(c)) {
 #if NEXUS_STM32_POWER_STAGE_DC
         window = c->dc->settling_ticks == deadtime + c->settling_ticks &&
                  c->dc->aperture_ticks == conversion &&
-                 c->trigger_ticks > c->dc->capture.rearm_guard_ticks;
+                 c->dc->capture.rearm_guard_ticks == REARM_US * unit &&
+                 c->dc->capture.maximum_lateness_ticks ==
+                     conversion + (uint64_t)c->max_irq_delay_us * unit &&
+                 can_arm_first(c, c->trigger_ticks);
 #else
         window = false;
 #endif
@@ -212,10 +266,7 @@ static bool config_valid(const nx_stm32_power_stage_config_t* c) {
             (uint64_t)c->trigger_ticks + conversion < c->pwm.period_ticks;
     }
     return window &&
-           (uint64_t)c->trigger_ticks + conversion +
-                   ((uint64_t)c->max_irq_delay_us + c->compute_budget_us + 4U) *
-                       unit <
-               c->commit_before_ticks;
+           fits_commit(c, c->trigger_ticks, scan_us, c->commit_before_ticks);
 }
 /** \brief Selected mode storage cannot overwrite any static hardware owner. */
 static bool dc_storage_valid(const nx_stm32_power_stage_t* s,
@@ -262,10 +313,18 @@ nx_result_t nx_stm32_power_stage_admit(const nx_stm32_power_stage_t* s,
     nx_result_t result = nx_stm32_waveform_admit(&s->pwm, &c->pwm);
     if (result == NX_SUCCESS && c->domain == NULL)
         result = nx_stm32_control_adc_admit(&s->analog, &c->analog);
-    if (result == NX_SUCCESS && c->domain != NULL && c->domain->owned &&
-        (domain_index(c->domain, s) == c->domain->config->count ||
-         (NX_AV_READ(&c->analog.adc->CR2) & ADC_CR2_ADON) != 0U))
-        result = NX_ERROR_BUSY;
+    if (result == NX_SUCCESS && c->domain != NULL && c->domain->owned) {
+        const nx_stm32_power_stage_domain_config_t* d = c->domain->config;
+        if (d == NULL)
+            return NX_ERROR_STATE;
+        const size_t index = domain_index(c->domain, s);
+        if (index == d->count)
+            return NX_ERROR_BUSY;
+        if (d->configurations[index] != c)
+            return NX_ERROR_INVALID;
+        if ((NX_AV_READ(&c->analog.adc->CR2) & ADC_CR2_ADON) != 0U)
+            return NX_ERROR_BUSY;
+    }
     if (result != NX_SUCCESS)
         return result;
     RCC_TypeDef* rcc = g_nx_stm32_system.rcc;
@@ -717,56 +776,48 @@ nx_result_t nx_stm32_power_stage_domain_admit(
 #if NEXUS_STM32_POWER_STAGE_TDM
         if (c->count != 2U || c->start_tolerance_us == 0U)
             return NX_ERROR_INVALID;
-        const nx_stm32_power_stage_config_t* a = c->configurations[0];
-        const nx_stm32_power_stage_config_t* b = c->configurations[1];
-        if (a == NULL || b == NULL || !config_valid(a) || !config_valid(b) ||
-            !a->pwm.center_aligned || !b->pwm.center_aligned ||
-            a->pair != NULL || b->pair != NULL ||
-            a->analog.adc != b->analog.adc || a->adc_index != b->adc_index ||
-            a->pwm.period_ticks != b->pwm.period_ticks ||
-            a->pwm.tick_hz != b->pwm.tick_hz || a->phase_offset_ticks != 0U ||
-            b->phase_offset_ticks != a->pwm.period_ticks / 2U)
-            return NX_ERROR_INVALID;
-        const uint64_t unit = ticks_per_us(a);
-        const uint64_t tolerance =
-            ((uint64_t)c->start_tolerance_us + 2U) * unit;
-        const uint64_t arm_a = a->pwm.period_ticks / 2U;
-        const uint64_t arm_b = b->phase_offset_ticks + arm_a;
-        const uint64_t end_a = a->trigger_ticks + ((uint64_t)conversion_us(a) +
-                                                   a->max_irq_delay_us +
-                                                   a->compute_budget_us + 4U) *
-                                                      unit;
-        const uint64_t end_b =
-            b->phase_offset_ticks + b->trigger_ticks +
-            ((uint64_t)conversion_us(b) + b->max_irq_delay_us +
-             b->compute_budget_us + 4U) *
-                unit;
-        if (tolerance >= arm_a || end_a + tolerance >= arm_b - tolerance ||
-            end_b + tolerance >= arm_a + a->pwm.period_ticks - tolerance)
-            return NX_ERROR_INVALID;
 #else
         return NX_ERROR_UNSUPPORTED;
 #endif
     }
     uint32_t selected = 0U;
+    const nx_stm32_power_stage_config_t* first = c->configurations[0];
     for (size_t i = 0U; i < c->count; ++i) {
         const nx_stm32_power_stage_config_t* a = c->configurations[i];
-        if (c->members[i] == NULL || a == NULL || a->domain != d ||
-            !config_valid(a) || !dc_storage_valid(c->members[i], a) ||
-            (dc_profile(a) && (c->time_shared || c->count != 1U)) ||
-            (!c->time_shared && (selected & converter_resources(a)) != 0U))
+        if (c->members[i] == NULL || !config_valid(a) || a->domain != d ||
+            !dc_storage_valid(c->members[i], a) ||
+            ((dc_profile(a) || a->pair != NULL) && c->count != 1U) ||
+            a->pwm.period_ticks != first->pwm.period_ticks ||
+            a->pwm.tick_hz != first->pwm.tick_hz ||
+            a->pwm.center_aligned != first->pwm.center_aligned ||
+            a->analog.common != first->analog.common ||
+            a->analog.clock_hz != first->analog.clock_hz ||
+            a->pwm.common.priority != first->pwm.common.priority)
             return NX_ERROR_INVALID;
+        if (c->time_shared) {
+            if (!a->pwm.center_aligned || a->analog.adc != first->analog.adc ||
+                a->adc_index != first->adc_index ||
+                a->phase_offset_ticks !=
+                    (i == 0U ? 0U : a->pwm.period_ticks / 2U))
+                return NX_ERROR_INVALID;
+        } else if (a->phase_offset_ticks != 0U ||
+                   (selected & converter_resources(a)) != 0U) {
+            return NX_ERROR_INVALID;
+        }
         selected |= converter_resources(a);
         for (size_t j = 0U; j < i; ++j)
             if (c->members[i] == c->members[j] ||
                 a->pwm.registers == c->configurations[j]->pwm.registers ||
                 (!c->time_shared &&
-                 a->analog.adc == c->configurations[j]->analog.adc) ||
-                a->analog.common != c->configurations[j]->analog.common ||
-                a->analog.clock_hz != c->configurations[j]->analog.clock_hz ||
-                a->pwm.common.priority !=
-                    c->configurations[j]->pwm.common.priority)
+                 a->analog.adc == c->configurations[j]->analog.adc))
                 return NX_ERROR_INVALID;
+    }
+    /* All peer configurations must be valid before inspecting their costs. */
+    for (size_t i = 0U; c->count > 1U && i < c->count; ++i) {
+        const nx_stm32_power_stage_config_t* a = c->configurations[i];
+        if (!fits_commit(a, a->trigger_ticks, conversion_us(a),
+                         commit_limit(a, c)))
+            return NX_ERROR_INVALID;
     }
     const uint32_t all =
         RCC_APB2ENR_ADC1EN | RCC_APB2ENR_ADC2EN | RCC_APB2ENR_ADC3EN;
@@ -971,14 +1022,14 @@ static bool plan_valid(const nx_stm32_power_stage_t* s,
         if (plan->duty_ticks[i] > maximum)
             maximum = plan->duty_ticks[i];
     }
+    const uint32_t limit =
+        commit_limit(c, c->domain != NULL ? c->domain->config : NULL);
 #if NEXUS_STM32_POWER_STAGE_DC
     if (dc_profile(c)) {
-        return plan->dc != NULL && nx_stm32_power_stage_dc_valid(c->dc, plan) &&
-               (uint64_t)plan->dc->sample_ticks[1] +
-                       ((uint64_t)s->scan_span_us + c->max_irq_delay_us +
-                        c->compute_budget_us + 4U) *
-                           ticks_per_us(c) <
-                   c->commit_before_ticks;
+        return plan->dc != NULL && can_arm_first(c, plan->trigger_ticks) &&
+               nx_stm32_power_stage_dc_valid(c->dc, plan) &&
+               fits_commit(c, plan->dc->sample_ticks[1], s->scan_span_us,
+                           limit);
     }
 #endif
     const uint64_t unit = ticks_per_us(c);
@@ -1002,10 +1053,7 @@ static bool plan_valid(const nx_stm32_power_stage_t* s,
                  plan->trigger_ticks;
     }
     return window &&
-           (uint64_t)plan->trigger_ticks + conversion +
-                   ((uint64_t)c->max_irq_delay_us + c->compute_budget_us + 4U) *
-                       unit <
-               c->commit_before_ticks;
+           fits_commit(c, plan->trigger_ticks, s->scan_span_us, limit);
 }
 static nx_result_t drain(nx_stm32_power_stage_t* s) {
     bool ok = suppress(s);
@@ -1350,8 +1398,9 @@ static nx_result_t state(const void* context, nx_power_stage_state_t* out) {
         .conversion_ticks = s->scan_span_us * ticks_per_us(c),
         .irq_ticks = c->max_irq_delay_us * ticks_per_us(c),
         .compute_ticks = c->compute_budget_us * ticks_per_us(c),
-        .rearm_ticks = 4U * ticks_per_us(c),
-        .commit_before_ticks = c->commit_before_ticks,
+        .rearm_ticks = REARM_US * ticks_per_us(c),
+        .commit_before_ticks =
+            commit_limit(c, c->domain != NULL ? c->domain->config : NULL),
         .completed_cycles = s->completed_cycles,
         .current_count = c->current_count,
         .current_phase_mask = c->current_phase_mask,
@@ -1364,6 +1413,18 @@ static nx_result_t state(const void* context, nx_power_stage_state_t* out) {
         .quarantined = s->quarantined};
     nx_arch_irq_restore(saved);
     return NX_SUCCESS;
+}
+static bool acknowledge_update(nx_stm32_power_stage_t* s) {
+    if (nx_stm32_av_write(&s->config->pwm.registers->SR, ~(uint32_t)TIM_SR_UIF,
+                          TIM_SR_UIF))
+        return true;
+    trip(s, NX_ERROR_IO);
+    return false;
+}
+/** \brief Only time-sharing shortens the actual converter ownership window. */
+static uint32_t release_limit(const nx_stm32_power_stage_config_t* c) {
+    return time_shared(c) ? commit_limit(c, c->domain->config)
+                          : c->commit_before_ticks;
 }
 static bool phase(nx_stm32_power_stage_t* s, nx_time_us_t now,
                   uint32_t observed_tick) {
@@ -1384,7 +1445,7 @@ static bool phase(nx_stm32_power_stage_t* s, nx_time_us_t now,
     TIM_TypeDef* timer = c->pwm.registers;
     uint32_t count = carrier_phase(c);
     bool update = (NX_AV_READ(&timer->SR) & TIM_SR_UIF) != 0U;
-    if (count < observed_tick || count >= c->commit_before_ticks ||
+    if (count < observed_tick || count >= release_limit(c) ||
         (c->pwm.center_aligned ? !s->overflow_seen
          : dc_profile(c)       ? update
                                : update == s->first_cycle) ||
@@ -1399,8 +1460,7 @@ static bool phase(nx_stm32_power_stage_t* s, nx_time_us_t now,
         trip(s, NX_ERROR_STATE);
         return false;
     }
-    NX_AV_WRITE(&timer->SR, ~(uint32_t)TIM_SR_UIF);
-    return (NX_AV_READ(&timer->SR) & TIM_SR_UIF) == 0U;
+    return acknowledge_update(s);
 }
 /** \brief A complete validated shadow group is released only inside its phase.
  */
@@ -1423,11 +1483,11 @@ static bool commit(nx_stm32_power_stage_t* s, const nx_power_stage_plan_t* plan,
     }
     const nx_stm32_power_stage_config_t* c = s->config;
     TIM_TypeDef* timer = c->pwm.registers;
+    const uint32_t limit = release_limit(c);
     nx_time_us_t now = NX_AV_NOW();
     if (!live(s) || now < began || now - began > c->compute_budget_us ||
         now < s->cycle_anchor ||
-        now - s->cycle_anchor >=
-            c->commit_before_ticks / ticks_per_us(c) - 2U) {
+        now - s->cycle_anchor >= limit / ticks_per_us(c) - 2U) {
         trip(s, NX_ERROR_TIMEOUT);
         return false;
     }
@@ -1464,9 +1524,8 @@ static bool commit(nx_stm32_power_stage_t* s, const nx_power_stage_plan_t* plan,
     uint32_t count = carrier_phase(c);
     if (fault(s) != NX_SUCCESS || !live(s) || now < began ||
         now - began > c->compute_budget_us || now < s->cycle_anchor ||
-        now - s->cycle_anchor >=
-            c->commit_before_ticks / ticks_per_us(c) - 2U ||
-        count < s->staged_trigger_ticks || count >= c->commit_before_ticks ||
+        now - s->cycle_anchor >= limit / ticks_per_us(c) - 2U ||
+        count < s->staged_trigger_ticks || count >= limit ||
         (NX_AV_READ(&timer->SR) & (TIM_SR_UIF | TIM_SR_BIF)) != 0U ||
         (NX_AV_READ(&c->analog.adc->SR) & (ADC_SR_JEOC | ADC_SR_JSTRT)) != 0U) {
         nx_arch_irq_restore(saved);
@@ -1669,7 +1728,8 @@ void nx_stm32_power_stage_update_irq(nx_stm32_power_stage_t* s) {
     TIM_TypeDef* timer = c->pwm.registers;
     if ((NX_AV_READ(&timer->SR) & TIM_SR_UIF) == 0U)
         return;
-    NX_AV_WRITE(&timer->SR, ~(uint32_t)TIM_SR_UIF);
+    if (!acknowledge_update(s))
+        return;
 #if NEXUS_STM32_POWER_STAGE_DC
     if (dc_profile(c)) {
         nx_time_us_t now = NX_AV_NOW();

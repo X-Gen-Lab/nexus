@@ -11,6 +11,7 @@ extern "C" {
 #include "gd32f4xx_provider.h"
 #include "gd32f4xx_timer.h"
 #include "nexus/arch/arch.h"
+#include "nexus/control/modulation.h"
 }
 #include <array>
 #include <cstring>
@@ -188,6 +189,43 @@ TEST_F(Group, PublishesAllThreeDutyValuesAndTheSampleTriggerInOneUpdate) {
     next = planned;
     update();
     EXPECT_EQ(applied, planned);
+    EXPECT_FALSE(mixed);
+}
+TEST_F(Group, ThreeShuntPlannerPublishesEveryPhaseAndItsActualSampleTrigger) {
+    open();
+    nx_modulation_config_t carrier{};
+    carrier.topology = NX_MODULATION_THREE_SHUNT;
+    carrier.alignment = NX_MODULATION_EDGE_ALIGNED;
+    carrier.period_ticks = cfg.period_ticks;
+    carrier.minimum_duty_ticks = 50U;
+    carrier.maximum_duty_ticks = 700U;
+    carrier.deadtime_ticks = 1U;
+    carrier.settling_ticks = 20U;
+    carrier.aperture_ticks = 4U;
+    carrier.conversion_ticks = 10U;
+    carrier.irq_ticks = 5U;
+    carrier.compute_ticks = 20U;
+    carrier.commit_before_ticks = 990U;
+    carrier.sensor_mask = 7U;
+    carrier.samples_per_trigger = 3U;
+    nx_modulation_output_t plan{};
+    ASSERT_EQ(nx_modulation_phase_plan(&carrier, nx_motor_ab_t{1.0F, 2.0F},
+                                       24.0F, &plan),
+              NX_SUCCESS);
+    ASSERT_EQ(plan.sample_count, 1U);
+    ASSERT_EQ(plan.samples[0].phase_mask, carrier.sensor_mask);
+    ASSERT_FALSE(plan.phase_shifted);
+    for (uint32_t tick : plan.start_ticks)
+        ASSERT_EQ(tick, 0U);
+
+    const nx_pwm_group_t phases{&nx_gd_group_ops, &g};
+    const nx_pwm_group_frame_t frame{plan.duty_ticks, 3U, plan.samples[0].tick};
+    next = {plan.duty_ticks[0], plan.duty_ticks[1], plan.duty_ticks[2],
+            plan.samples[0].tick};
+    ASSERT_EQ(nx_pwm_group_commit(&phases, &frame), NX_SUCCESS);
+    ASSERT_EQ(nx_pwm_group_start(&phases), NX_SUCCESS);
+    update();
+    EXPECT_EQ(applied, next);
     EXPECT_FALSE(mixed);
 }
 TEST_F(Group, AlienCompareChangeWithdrawsAllPhasesBeforeAnotherFrame) {

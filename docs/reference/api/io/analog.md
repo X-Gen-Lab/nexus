@@ -23,7 +23,7 @@ face; the ordinary PWM/ADC method tables and states do not grow to hold it.
 | --- | --- | --- |
 | `pwm_adc.h` / `Nexus::IOPWMADC` | A finite window with one fixed complete duty frame and triggered raw samples | Task submission/service; request, duty and samples borrowed until acquire-observed SETTLED |
 | `pwm_adc_loop.h` / `Nexus::IOPWMADCLoop` | A finite-lifetime continuous session; each complete scan invokes bounded compute and stages one complete duty group | Task prepare/start/service/stop; compute runs only in the selected ADC IRQ |
-| `power_stage.h` / `Nexus::IOPowerStage` | An independent complementary-output drive session with sequential raw currents/bus and encoder observation | Finite startup deadline; nonblocking long-lived borrow until explicit stop/fault and acquire-observed SETTLED |
+| `power_stage.h` / `Nexus::IOPowerStage` | A complementary-output session with a complete pulse and capture plan. The route selects phase or DC-link currents and optional bus voltage and encoder observations | Finite startup deadline; nonblocking long-lived borrow until explicit stop/fault and acquire-observed SETTLED |
 
 The current F407ZGT6 software reference selects TIM8 CH1..3, BKIN and ADC1_IN0.
 `finite-regular-dma` uses TIM8 TRGO, ADC regular conversion and DMA2 Stream4;
@@ -50,17 +50,24 @@ contracts, not measured worst-case control latency or physical qualification.
 
 ## Keep the selected electric-drive profile explicit
 
-`injected-power-stage` directly owns its selected TIM8, ADC shared domain and
-TIM4 route; it does not forward through another live `pwm_adc_loop` owner. The
-F407ZG software reference uses edge-aligned complementary PWM and four sequential
-ADC1 injected ranks: raw phase A/B/C followed by raw bus voltage. It does not
-establish simultaneous multi-ADC sampling or a real power-board connection.
+`injected-power-stage` directly owns its selected hardware through the declared
+shared ADC domain. The F407ZG `control.toml` reference selects TIM8, TIM4 and
+edge-aligned complementary PWM. Its four sequential ADC1 injected ranks read
+phases A/B/C and then bus voltage. Simultaneous capture, two axes and DC-link
+sensing each require a separate [reviewed assembly](../../../explanation/motor-control.md).
+No configuration establishes a physical power-board connection.
 
-`sample_at` is a scheduled trigger reference with declared `scan_span_us`, not a
-measured aperture. `angle_at` and `observed_at` are software observations, and
-`planned_apply_at` is the intended next update. The caller's explicit bridge
-owns calibration, skew/angle interpretation, quantization and final limitation
-feedback to the application’s control algorithm. See the
+`sample_at` identifies a scheduled trigger. The F407 state reports a
+`scan_span_us` bound per trigger, including external injection latency.
+For a DC-link pair, the callback sample also includes the interval between
+triggers. None of these times measure the analog aperture. `angle_at` and
+`observed_at` are software observations. `planned_apply_at` is the intended
+next update. The caller’s bridge handles calibration, skew, angle interpretation,
+quantization and feedback of the final limits to the control algorithm.
+
+Plan against the exclusive `commit_before_ticks` boundary from the provider
+state. It already accounts for shared-domain reservations. Budget the local
+scan, IRQ latency, computation and final write guard separately. See the
 [selected provider contract](../../../../soc/stm32/stm32f4/drivers/pwm_adc/README.md#电驱完整软件参考injected-power-stage)
 for the complete sampling-window inequalities and exact pins.
 

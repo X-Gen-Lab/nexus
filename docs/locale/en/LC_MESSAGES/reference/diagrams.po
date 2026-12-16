@@ -7,7 +7,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Nexus-Reviewed: true\n"
-"X-Nexus-Source-SHA256: ec53144fcabf9d8bb455731b967c1dfafdfc2094daf21898d3fd5d197d6069bf\n"
+"X-Nexus-Source-SHA256: d88aa925c656d2f2d2ff220b2e8efb2d3638a110c3b1cd3b2ba9713a776596e4\n"
 
 #: ../../../../../docs/reference/diagrams.md:8
 msgid "架构图册"
@@ -645,6 +645,43 @@ msgstr "FIG-34: Execution and shutdown for control and smart devices"
 msgid "{download}`可编辑 DOT <../assets/diagrams/control-smart-devices.dot>`。"
 msgstr ""
 "{download}`Editable DOT <../assets/diagrams/control-smart-devices.dot>`."
+
+#: docs/reference/diagrams.md:217
+msgid "FIG-35 电机与轴控制的调用和退出责任"
+msgstr "FIG-35 Motor and axis control calls and withdrawal responsibilities"
+
+#: docs/reference/diagrams.md:219
+msgid ""
+"实线是显式调用或数据交付，虚线是借用与退出责任。Axis 消费完整目标，Drive 交接有限参考和连续反馈；应用组合按标号连接 "
+"Current、独立电压计算与 Modulation， 完成最终电压 tracking，再返回完整计划。PowerStage 与所选共享域管理硬件， "
+"组件不创建任务或另一个 owner。图表示当前可选软件组合；精确 F407ZG 配置、 独立 ADC "
+"共同域和未实施的硬件模式分别列明，不授予物理电机资格。 详细责任见[电机与轴控制](../explanation/motor-control.md)。"
+msgstr ""
+"Solid lines are explicit calls or data delivery; dashed lines are borrowing "
+"and withdrawal duties. Axis consumes complete targets, while Drive exchanges"
+" finite references and continuous feedback. The application composition "
+"connects Current, independent voltage computation and Modulation in numbered"
+" order, performs final voltage tracking, then returns a complete plan. "
+"PowerStage and the selected shared domain manage hardware; components create"
+" no tasks or second owner. The figure shows the current optional software "
+"composition. Exact F407ZG configurations, independent-ADC common domains and"
+" unimplemented hardware modes are listed separately; no physical motor "
+"qualification is granted. See [motor and axis control](../explanation/motor-"
+"control.md) for detailed responsibilities."
+
+#: docs/reference/diagrams.md:226
+msgid "![FIG-35：电机与轴控制的调用和退出责任](../assets/diagrams/motor-control.svg)"
+msgstr ""
+"![FIG-35: Motor and axis control calls and withdrawal "
+"responsibilities](../assets/diagrams/motor-control.svg)"
+
+#: docs/reference/diagrams.md:226
+msgid "FIG-35：电机与轴控制的调用和退出责任"
+msgstr "FIG-35: Motor and axis control calls and withdrawal responsibilities"
+
+#: docs/reference/diagrams.md:228
+msgid "{download}`可编辑 DOT <../assets/diagrams/motor-control.dot>`。"
+msgstr "{download}`Editable DOT <../assets/diagrams/motor-control.dot>`."
 
 #: ../../../../../docs/reference/diagrams.md:231
 msgid "图资源维护"

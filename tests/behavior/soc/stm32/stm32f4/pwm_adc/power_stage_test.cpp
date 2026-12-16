@@ -34,6 +34,7 @@ struct Hardware {
     nx_stm32_power_stage_t* break_owner = nullptr;
     nx_stm32_power_stage_t* opening_owner = nullptr;
     nx_stm32_power_stage_t* compare_fault_owner = nullptr;
+    bool slot_ends_during_commit = false;
     uint32_t unready_sources = 0U;
 } * hw;
 struct Computation {
@@ -356,6 +357,42 @@ TEST_F(SharedPowerStage, LateWithdrawnAxisFlagsCannotReenterItsContext) {
     EXPECT_EQ(peer_computation.calls, 1U);
     EXPECT_EQ(nx_request_state(&session.base), NX_REQUEST_SETTLED);
 }
+TEST_F(SharedPowerStage, RefusedCycleAcknowledgeInhibitsOnlyTheAffectedAxis) {
+    both_running();
+    peer_irq(47U);
+    irq();
+    ASSERT_EQ(computation.calls, 1U);
+    peer_irq(147U, true);
+    computation.duty = 30U;
+    hardware.timer.SR |= TIM_SR_UIF;
+    hardware.refused = &hardware.timer.SR;
+    irq(167U);
+    EXPECT_EQ(computation.calls, 1U);
+    EXPECT_EQ(owner.staged_sequence, 1U);
+    EXPECT_EQ(hardware.timer.CCR1, 20U);
+    EXPECT_EQ(hardware.timer.BDTR & TIM_BDTR_MOE, 0U);
+    EXPECT_EQ(hardware.timer.CR1 & TIM_CR1_CEN, 0U);
+    EXPECT_EQ(hardware.timer.CCER, 0U);
+    EXPECT_EQ(hardware.adc.CR2 & (ADC_CR2_JEXTEN | ADC_CR2_ADON), 0U);
+    EXPECT_EQ(owner.fault, static_cast<uint32_t>(NX_ERROR_IO));
+    EXPECT_EQ(nx_request_state(&session.base), NX_REQUEST_ACTIVE);
+    hardware.refused = nullptr;
+    hardware.active[ADC_IRQn] = 1U;
+    EXPECT_EQ(nx_power_stage_service(&port), NX_ERROR_BUSY);
+    EXPECT_EQ(nx_request_state(&session.base), NX_REQUEST_QUARANTINED);
+    EXPECT_EQ(nx_power_stage_stop(&port), NX_ERROR_BUSY);
+    hardware.active[ADC_IRQn] = 0U;
+    EXPECT_EQ(nx_power_stage_service(&port), NX_ERROR_IO);
+    nx_result_t result = NX_SUCCESS;
+    size_t count = 0U;
+    ASSERT_EQ(nx_request_result(&session.base, &result, &count), NX_SUCCESS);
+    EXPECT_EQ(result, NX_ERROR_IO);
+    EXPECT_EQ(count, 1U);
+    EXPECT_NE(hardware.other_timer.BDTR & TIM_BDTR_MOE, 0U);
+    EXPECT_EQ(hardware.enabled[ADC_IRQn], 1U);
+    peer_irq(247U, true);
+    EXPECT_EQ(peer_computation.calls, 3U);
+}
 TEST_F(SharedPowerStage, TwoAxesCannotBorrowTheSameAlgorithmContext) {
     ASSERT_EQ(nx_stm32_power_stage_domain_prepare(&domain, &selection),
               NX_SUCCESS);
@@ -421,6 +458,90 @@ TEST_F(SharedPowerStage, DuplicatePhysicalAdcCannotMasqueradeAsAnotherIndex) {
     EXPECT_EQ(nx_stm32_power_stage_domain_prepare(&domain, &selection),
               NX_ERROR_INVALID);
     EXPECT_EQ(hardware.rcc.APB2ENR, 0U);
+}
+TEST_F(SharedPowerStage, SerialCallbacksMustFitBeforeTheDomainTakesClocks) {
+    config.commit_before_ticks = 91U;
+    EXPECT_EQ(nx_stm32_power_stage_domain_prepare(&domain, &selection),
+              NX_ERROR_INVALID);
+    EXPECT_EQ(hardware.rcc.APB2ENR, 0U);
+}
+TEST_F(SharedPowerStage, SerialBudgetCannotWrapPastAnEarlierCommit) {
+    config.pwm.period_ticks = peer_config.pwm.period_ticks = 200U;
+    peer_config.commit_before_ticks = 190U;
+    peer_config.compute_budget_us = 100U;
+    EXPECT_EQ(nx_stm32_power_stage_domain_admit(&domain, &selection),
+              NX_ERROR_INVALID);
+}
+TEST_F(SharedPowerStage, SerialBudgetRequiresTheSameCarrierOnBothAxes) {
+    peer_config.pwm.period_ticks = 102U;
+    EXPECT_EQ(nx_stm32_power_stage_domain_admit(&domain, &selection),
+              NX_ERROR_INVALID);
+    peer_config.pwm.period_ticks = 100U;
+    peer_config.pwm.tick_hz = 2000000U;
+    peer_config.trigger_ticks = 30U;
+    EXPECT_EQ(nx_stm32_power_stage_domain_admit(&domain, &selection),
+              NX_ERROR_INVALID);
+    peer_config.pwm.tick_hz = 1000000U;
+    peer_config.trigger_ticks = 60U;
+    peer_config.pwm.center_aligned = true;
+    EXPECT_EQ(nx_stm32_power_stage_domain_admit(&domain, &selection),
+              NX_ERROR_INVALID);
+    config.pwm.center_aligned = true;
+    peer_config.phase_offset_ticks = 50U;
+    EXPECT_EQ(nx_stm32_power_stage_domain_admit(&domain, &selection),
+              NX_ERROR_INVALID);
+}
+TEST_F(SharedPowerStage, MemberCannotReplaceItsAdmittedTimingConfiguration) {
+    ASSERT_EQ(nx_stm32_power_stage_domain_prepare(&domain, &selection),
+              NX_SUCCESS);
+    auto substitute = config;
+    substitute.compute_budget_us = 11U;
+    EXPECT_EQ(nx_stm32_power_stage_admit(&owner, &substitute),
+              NX_ERROR_INVALID);
+    EXPECT_EQ(nx_stm32_power_stage_admit(&owner, &config), NX_SUCCESS);
+}
+TEST_F(SharedPowerStage, PairedModeCannotShareTheCommonDomainWithAdcThree) {
+    nx_stm32_adc_pair_config_t pair = {};
+    pair.master = &hardware.adc;
+    pair.slave = &hardware.adc2;
+    pair.common = &hardware.common;
+    pair.channels[1] = 1U;
+    config.pair = &pair;
+    peer_config.adc_index = 2U;
+    peer_config.analog.adc = &hardware.adc3;
+    peer_config.analog.peers[1] = &hardware.adc2;
+    EXPECT_EQ(nx_stm32_power_stage_domain_admit(&domain, &selection),
+              NX_ERROR_INVALID);
+}
+TEST_F(SharedPowerStage, ChangingTriggerReservesPeerWorkAndWorstIrqDelay) {
+    for (auto* axis : {&config, &peer_config}) {
+        axis->pwm.period_ticks = 1000U;
+        axis->commit_before_ticks = 990U;
+        axis->compute_budget_us = 100U;
+    }
+    config.trigger_ticks = 600U;
+    peer_config.trigger_ticks = 400U;
+    config.max_irq_delay_us = 20U;
+    peer_config.max_irq_delay_us = 120U;
+    both_running();
+    nx_power_stage_state_t state = {};
+    ASSERT_EQ(nx_power_stage_state(&peer_port, &state), NX_SUCCESS);
+    EXPECT_EQ(state.commit_before_ticks, 890U);
+    ASSERT_EQ(nx_power_stage_state(&port, &state), NX_SUCCESS);
+    EXPECT_EQ(state.commit_before_ticks, 790U);
+    EXPECT_EQ(state.irq_ticks, 20U);
+    EXPECT_EQ(state.compute_ticks, 100U);
+    computation.trigger = 663U;
+    irq(606U);
+    ASSERT_EQ(hardware.timer.CCR4, 663U);
+    hardware.timer.SR |= TIM_SR_UIF;
+    computation.trigger = 664U;
+    irq(1669U);
+    EXPECT_EQ(computation.calls, 2U);
+    EXPECT_EQ(owner.staged_sequence, 1U);
+    EXPECT_EQ(hardware.timer.CCR4, 663U);
+    EXPECT_EQ(owner.fault, static_cast<uint32_t>(NX_ERROR_INVALID));
+    EXPECT_EQ(hardware.timer.BDTR & TIM_BDTR_MOE, 0U);
 }
 class PairedPowerStage : public PowerStage {
   protected:
@@ -492,6 +613,14 @@ TEST_F(PairedPowerStage, MissingSlaveCompletionHasABoundedIrqRetry) {
     EXPECT_EQ(hardware.timer.BDTR & TIM_BDTR_MOE, 0U);
     EXPECT_EQ(hardware.adc.CR1 & ADC_CR1_JEOCIE, 0U);
     EXPECT_NE(nx_request_state(&session.base), NX_REQUEST_SETTLED);
+}
+TEST_F(PairedPowerStage, OneExternalTriggerCoversBothParallelConversions) {
+    times[0] = times[1] = 2U;
+    pair.sample_times[0] = pair.sample_times[1] = 2U;
+    paired_running();
+    capture(true);
+    ASSERT_EQ(computation.calls, 1U);
+    EXPECT_EQ(computation.sample.scan_span_us, 3U);
 }
 class TimeSharedPowerStage : public SharedPowerStage {
   protected:
@@ -617,6 +746,19 @@ TEST_F(TimeSharedPowerStage, StoppingOneAxisCannotWithdrawAnotherActiveSlot) {
     EXPECT_EQ(peer_computation.calls, 1U);
     EXPECT_EQ(nx_request_state(&session.base), NX_REQUEST_SETTLED);
 }
+TEST_F(TimeSharedPowerStage, RefusedSlotUpdateInhibitsTheSharedDomain) {
+    synchronized();
+    hardware.refused = &hardware.other_timer.SR;
+    peer_overflow();
+    EXPECT_EQ(owner.fault, static_cast<uint32_t>(NX_ERROR_IO));
+    EXPECT_EQ(peer.fault, static_cast<uint32_t>(NX_ERROR_IO));
+    EXPECT_EQ(hardware.timer.BDTR & TIM_BDTR_MOE, 0U);
+    EXPECT_EQ(hardware.other_timer.BDTR & TIM_BDTR_MOE, 0U);
+    EXPECT_EQ(hardware.adc.CR2 & (ADC_CR2_JEXTEN | ADC_CR2_ADON), 0U);
+    EXPECT_EQ(domain.capture_owner, nullptr);
+    EXPECT_EQ(computation.calls, 1U);
+    EXPECT_EQ(peer_computation.calls, 0U);
+}
 TEST_F(TimeSharedPowerStage,
        UnownedResultsFaultTheGroupRatherThanGuessingAnAxis) {
     synchronized();
@@ -641,6 +783,49 @@ TEST_F(TimeSharedPowerStage, OverlappingReservedSlotsRejectBeforeTakingClocks) {
     EXPECT_EQ(nx_stm32_power_stage_domain_prepare(&domain, &selection),
               NX_ERROR_INVALID);
     EXPECT_EQ(hardware.rcc.APB2ENR, 0U);
+}
+TEST_F(TimeSharedPowerStage, NewTriggersMustFitTheSameCircularSlot) {
+    config.maximum_duty_ticks = 30U;
+    synchronized();
+    nx_power_stage_state_t state = {};
+    ASSERT_EQ(nx_power_stage_state(&port, &state), NX_SUCCESS);
+    EXPECT_EQ(state.commit_before_ticks, 92U);
+    peer_computation.trigger = 70U;
+    peer_overflow();
+    peer_capture();
+    ASSERT_EQ(peer.staged_trigger_ticks, 70U);
+    overflow(154U);
+    computation.trigger = 71U;
+    irq(167U);
+    EXPECT_EQ(computation.calls, 2U);
+    EXPECT_EQ(owner.staged_sequence, 1U);
+    EXPECT_EQ(owner.fault, static_cast<uint32_t>(NX_ERROR_INVALID));
+    EXPECT_EQ(hardware.timer.BDTR & TIM_BDTR_MOE, 0U);
+    EXPECT_EQ(hardware.other_timer.BDTR & TIM_BDTR_MOE, 0U);
+}
+TEST_F(TimeSharedPowerStage, CarrierAtTheSlotLimitCannotEnterTheCallback) {
+    synchronized();
+    peer_overflow();
+    hardware.now = 117U;
+    hardware.other_timer.CNT = 8U;
+    hardware.adc.SR |= ADC_SR_JEOC;
+    hardware.isr = true;
+    nx_stm32_power_stage_domain_adc_irq(&domain);
+    hardware.isr = false;
+    EXPECT_EQ(peer_computation.calls, 0U);
+    EXPECT_EQ(hardware.other_timer.BDTR & TIM_BDTR_MOE, 0U);
+    EXPECT_EQ(hardware.timer.BDTR & TIM_BDTR_MOE, 0U);
+}
+TEST_F(TimeSharedPowerStage, CompareWriteCannotReleaseAfterTheSlotLimit) {
+    synchronized();
+    peer_overflow();
+    hardware.slot_ends_during_commit = true;
+    peer_capture();
+    EXPECT_EQ(peer_computation.calls, 1U);
+    EXPECT_EQ(peer.staged_sequence, 0U);
+    EXPECT_EQ(peer.fault, static_cast<uint32_t>(NX_ERROR_TIMEOUT));
+    EXPECT_EQ(hardware.other_timer.BDTR & TIM_BDTR_MOE, 0U);
+    EXPECT_EQ(hardware.timer.BDTR & TIM_BDTR_MOE, 0U);
 }
 TEST_F(PowerStage, ElectricalSessionDoesNotRequireAQuadratureEncoder) {
     config.encoder = nullptr;
@@ -767,6 +952,22 @@ TEST_F(PowerStage, CenterUpdatePublisherMustJoinBeforeSessionSettlement) {
     EXPECT_EQ(nx_power_stage_stop(&port), NX_SUCCESS);
     EXPECT_EQ(nx_request_state(&session.base), NX_REQUEST_SETTLED);
 }
+TEST_F(PowerStage, RefusedCenterUpdateCannotOpenTheDownSlopeGate) {
+    config.pwm.center_aligned = true;
+    running();
+    hardware.refused = &hardware.timer.SR;
+    overflow(54U);
+    EXPECT_EQ(hardware.timer.BDTR & TIM_BDTR_MOE, 0U);
+    EXPECT_EQ(hardware.timer.DIER, 0U);
+    EXPECT_EQ(hardware.adc.CR2 & (ADC_CR2_JEXTEN | ADC_CR2_ADON), 0U);
+    EXPECT_FALSE(owner.capture_armed);
+    EXPECT_EQ(owner.fault, static_cast<uint32_t>(NX_ERROR_IO));
+    EXPECT_EQ(nx_request_state(&session.base), NX_REQUEST_ACTIVE);
+    hardware.refused = nullptr;
+    irq();
+    EXPECT_EQ(computation.calls, 0U);
+    EXPECT_EQ(nx_power_stage_service(&port), NX_ERROR_IO);
+}
 TEST_F(PowerStage, CenterCannotArmAnotherCycleWhilePreviousCaptureIsMissing) {
     config.pwm.center_aligned = true;
     running();
@@ -813,12 +1014,49 @@ TEST_F(PowerStage, TimingFactsLetConsumersUseTheExactSelectedBudgets) {
     ASSERT_EQ(nx_power_stage_state(&port, &state), NX_SUCCESS);
     EXPECT_EQ(state.deadtime_ticks, 1U);
     EXPECT_EQ(state.settling_ticks, config.settling_ticks);
-    EXPECT_GT(state.aperture_ticks, 0U);
-    EXPECT_LE(state.aperture_ticks, state.conversion_ticks);
+    /* DS8626 Table 67 note 7 gives (4 * 15 + 3) / 21 + 1 / 84 > 3 us. */
+    EXPECT_EQ(state.scan_span_us, 4U);
+    EXPECT_EQ(state.aperture_ticks, 4U);
+    EXPECT_EQ(state.conversion_ticks, 4U);
     EXPECT_EQ(state.irq_ticks, 5U);
     EXPECT_EQ(state.compute_ticks, 10U);
     EXPECT_EQ(state.rearm_ticks, 4U);
     EXPECT_EQ(state.commit_before_ticks, 95U);
+}
+TEST_F(PowerStage, ExternalTriggerLatencyCountsAgainstTheStrictCommitLimit) {
+    config.commit_before_ticks = 83U;
+    ASSERT_EQ(nx_stm32_power_stage_prepare(&owner, &config), NX_ERROR_INVALID);
+    EXPECT_EQ(hardware.rcc.APB2ENR, 0U);
+    config.commit_before_ticks = 84U;
+    running();
+    irq(68U);
+    ASSERT_EQ(computation.calls, 1U);
+    EXPECT_EQ(computation.sample.scan_span_us, 4U);
+    EXPECT_EQ(owner.staged_sequence, 1U);
+}
+TEST_F(PowerStage, SequentialRanksShareOneExternalTriggerDelay) {
+    config.current_count = 2U;
+    config.current_phase_mask = 3U;
+    config.sample_bus = false;
+    config.analog.channel_count = 2U;
+    times[0] = 1U;
+    times[1] = 4U;
+    running();
+    irq(71U);
+    ASSERT_EQ(computation.calls, 1U);
+    EXPECT_EQ(computation.sample.scan_span_us, 7U);
+}
+TEST_F(PowerStage, ScanCeilingPrecedesConversionToCarrierTicks) {
+    config.pwm.tick_hz = 2000000U;
+    config.pwm.period_ticks = 200U;
+    config.trigger_ticks = 120U;
+    config.commit_before_ticks = 190U;
+    prepared();
+    nx_power_stage_state_t state = {};
+    ASSERT_EQ(nx_power_stage_state(&port, &state), NX_SUCCESS);
+    EXPECT_EQ(state.scan_span_us, 4U);
+    EXPECT_EQ(state.conversion_ticks, 8U);
+    EXPECT_EQ(state.rearm_ticks, 8U);
 }
 TEST_F(PowerStage, CenterRefusesAnAlreadyOwnedUpdateVectorPeer) {
     config.pwm.center_aligned = true;
@@ -913,6 +1151,14 @@ class DcPowerStage : public PowerStage {
         nx_stm32_power_stage_adc_irq(&owner);
         hardware.isr = false;
     }
+    void next_update() {
+        hardware.now = 104U;
+        hardware.timer.CNT = 0U;
+        hardware.timer.SR |= TIM_SR_UIF;
+        hardware.isr = true;
+        nx_stm32_power_stage_update_irq(&owner);
+        hardware.isr = false;
+    }
 };
 TEST_F(DcPowerStage,
        TwoActiveVectorCapturesComputeExactlyOnceAndRearmAtUpdate) {
@@ -931,12 +1177,7 @@ TEST_F(DcPowerStage,
     EXPECT_EQ(computation.dc_capture.sequence, 0U);
     EXPECT_EQ(computation.sample.scan_span_us, 21U);
     EXPECT_EQ(hardware.adc.CR2 & ADC_CR2_JEXTEN, 0U);
-    hardware.now = 104U;
-    hardware.timer.CNT = 0U;
-    hardware.timer.SR |= TIM_SR_UIF;
-    hardware.isr = true;
-    nx_stm32_power_stage_update_irq(&owner);
-    hardware.isr = false;
+    next_update();
     EXPECT_NE(hardware.adc.CR2 & ADC_CR2_JEXTEN, 0U);
     dc_irq(134U, 2101U);
     dc_irq(154U, 1899U);
@@ -945,6 +1186,52 @@ TEST_F(DcPowerStage,
     ASSERT_EQ(nx_power_stage_stop(&port), NX_SUCCESS);
     dc_irq(155U, 2000U);
     EXPECT_EQ(computation.calls, 2U);
+}
+TEST_F(DcPowerStage, RefusedUpdateCannotRearmTheFirstCapture) {
+    dc_running();
+    dc_irq(34U, 2100U);
+    dc_irq(54U, 1900U);
+    ASSERT_EQ(computation.calls, 1U);
+    hardware.refused = &hardware.timer.SR;
+    next_update();
+    EXPECT_EQ(owner.fault, static_cast<uint32_t>(NX_ERROR_IO));
+    EXPECT_FALSE(owner.capture_armed);
+    EXPECT_EQ(hardware.timer.BDTR & TIM_BDTR_MOE, 0U);
+    EXPECT_EQ(hardware.adc.CR2 & (ADC_CR2_JEXTEN | ADC_CR2_ADON), 0U);
+    EXPECT_EQ(nx_request_state(&session.base), NX_REQUEST_ACTIVE);
+    hardware.refused = nullptr;
+    EXPECT_EQ(nx_power_stage_service(&port), NX_ERROR_IO);
+}
+TEST_F(DcPowerStage, CompleteObservationIncludesTheLastTriggerLatency) {
+    times[0] = dc_config.capture.sample_time = 2U;
+    dc_config.capture.maximum_lateness_ticks = 8U;
+    dc_config.aperture_ticks = 3U;
+    dc_running();
+    dc_irq(37U, 2100U);
+    dc_irq(57U, 1900U);
+    ASSERT_EQ(computation.calls, 1U);
+    EXPECT_EQ(computation.sample.scan_span_us, 23U);
+}
+TEST_F(DcPowerStage, ColdTriggerMustLeaveTimeForUpdateAndRearm) {
+    config.trigger_ticks = 9U;
+    EXPECT_EQ(nx_stm32_power_stage_prepare(&owner, &config), NX_ERROR_INVALID);
+    EXPECT_EQ(hardware.rcc.APB2ENR, 0U);
+}
+TEST_F(DcPowerStage, FirstPointMustOutlastTheUpdateIrqAndRearmGuard) {
+    dc_prepared();
+    session.initial.duty_ticks[0] = 3U;
+    session.initial.trigger_ticks = computation.dc_plan.sample_ticks[0] = 9U;
+    ASSERT_EQ(nx_power_stage_start(&port, &session), NX_ERROR_INVALID);
+    EXPECT_EQ(nx_request_state(&session.base), NX_REQUEST_READY);
+    session.initial.trigger_ticks = computation.dc_plan.sample_ticks[0] = 10U;
+    ASSERT_EQ(nx_power_stage_start(&port, &session), NX_SUCCESS);
+}
+TEST_F(DcPowerStage, SelectedLatenessAndRearmMustMatchPublishedTiming) {
+    dc_config.capture.maximum_lateness_ticks = 5U;
+    EXPECT_EQ(nx_stm32_power_stage_admit(&owner, &config), NX_ERROR_INVALID);
+    dc_config.capture.maximum_lateness_ticks = 6U;
+    dc_config.capture.rearm_guard_ticks = 3U;
+    EXPECT_EQ(nx_stm32_power_stage_admit(&owner, &config), NX_ERROR_INVALID);
 }
 TEST_F(DcPowerStage, EqualDutyInitialPlanCannotSilentlyInventExcitation) {
     dc_prepared();
@@ -993,9 +1280,18 @@ TEST_F(DcPowerStage, FailedTimerInhibitStillAttemptsConverterWithdrawal) {
     hardware.refused = &hardware.timer.BDTR;
     EXPECT_EQ(nx_power_stage_stop(&port), NX_ERROR_BUSY);
     EXPECT_EQ(hardware.adc.CR2 & (ADC_CR2_JEXTEN | ADC_CR2_ADON), 0U);
-    EXPECT_NE(owner.active, nullptr);
+    EXPECT_EQ(owner.active, &session);
+    EXPECT_EQ(nx_request_state(&session.base), NX_REQUEST_QUARANTINED);
+    EXPECT_EQ(nx_power_stage_stop(&port), NX_ERROR_BUSY);
+    nx_result_t result = NX_SUCCESS;
+    size_t count = 0U;
+    EXPECT_EQ(nx_request_result(&session.base, &result, &count), NX_ERROR_BUSY);
+    EXPECT_EQ(owner.active, &session);
     hardware.refused = nullptr;
     EXPECT_EQ(nx_power_stage_stop(&port), NX_SUCCESS);
+    ASSERT_EQ(nx_request_result(&session.base, &result, &count), NX_SUCCESS);
+    EXPECT_EQ(result, NX_ERROR_CANCELLED);
+    EXPECT_EQ(count, 0U);
 }
 TEST_F(DcPowerStage,
        UpdatePriorityReceiptRestoresAndRetriesWithoutLosingOwner) {
@@ -1350,6 +1646,8 @@ extern "C" void nx_av_model_write(volatile uint32_t* reg, uint32_t value) {
         hw->compare_fault_owner = nullptr;
         nx_stm32_power_stage_break_irq(owner);
     }
+    if (reg == &hw->other_timer.CCR2 && hw->slot_ends_during_commit)
+        hw->other_timer.CNT = 8U;
     if (reg == &hw->timer.EGR && (value & TIM_EGR_UG) != 0)
         hw->timer.SR |= TIM_SR_UIF;
     if (reg == &hw->other_timer.EGR && (value & TIM_EGR_UG) != 0U)

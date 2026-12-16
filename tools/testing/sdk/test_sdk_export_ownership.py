@@ -106,9 +106,32 @@ class SDKExportOwnershipTests(unittest.TestCase):
                 assembly.write_text('backend = "baremetal"\n' + selector)
                 self.sdk.resolve_selection(self.root)
 
+    def test_control_leaves_ship_without_adding_supplier_dependencies(self):
+        from tools.configure import component_catalog
+        from tools.dev.dependencies import required_submodules
+
+        members = self.sdk.default_source_files()
+        catalogue = component_catalog.load()
+        # The default package already includes the selected board's CMSIS and HAL.
+        base = self.sdk.resolve_selection(ROOT).direct_dependencies
+        paths = required_submodules("sdk", root=ROOT)
+        for leaf in ("motor", "current", "modulation", "axis", "drive"):
+            with self.subTest(leaf=leaf):
+                choice = leaf + "-control"
+                self.assertIn(choice, catalogue)
+                self.assertEqual(catalogue[choice].target, f"Nexus::{leaf.title()}Control")
+                self.assertEqual(required_submodules(
+                    "sdk", components=(choice,), root=ROOT), paths)
+                self.assertEqual(self.sdk.resolve_selection(
+                    ROOT, components=(choice,)).direct_dependencies, base)
+                directory = f"components/control/{leaf}"
+                for name in ("CMakeLists.txt", f"include/nexus/control/{leaf}.h",
+                             f"src/{leaf}.c"):
+                    self.assertIn(f"{directory}/{name}", members)
+
     def test_retired_component_choices_and_sources_are_absent_from_sdk(self):
         members = self.sdk.default_source_files()
-        retired = ("components/control/", "components/ui/lvgl/",
+        retired = ("components/ui/lvgl/",
                    "components/algorithms/cmsis_nn/",
                    "components/algorithms/include/nexus/algorithms/cmsis_nn.h",
                    "components/devices/ov2640/", "components/devices/wm8978/")

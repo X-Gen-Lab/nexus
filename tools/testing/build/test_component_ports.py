@@ -194,7 +194,9 @@ int main(void) {
         # The application supplies its monotonic clock, never a hardware provider.
         profiles = {
             (): ("Debounce", "Timers", "FSM", "EventFanout", "AMPIPC",
-                 "Framing", "ATClient", "WallClock", "ModbusTCP", "XModem", "Log"),
+                 "Framing", "ATClient", "WallClock", "ModbusTCP", "XModem", "Log",
+                 "MotorControl", "CurrentControl", "AxisControl", "DriveControl",
+                 "ModulationControl", "ModulationPhase", "ModulationBus"),
             ("time",): ("BMP280", "Periodic", "USBRole"),
             ("request",): ("I3CController",),
             ("request", "time"): ("BusOwner", "OwnerObserver", "MappedStorage"),

@@ -1,14 +1,18 @@
-# Nexus 嵌入式基础平台
+# Nexus 嵌入式基础与实时控制平台
 
-Nexus 为资源受限的 MCU 提供 C11 接口、静态装配和显式的资源管理。产品选择硬件、执行方式和组件，保留自己的任务、调度、分区和恢复策略。
+Nexus 面向机器人、工业控制和智能硬件，为资源受限的 MCU 提供 C11 接口、静态装配和显式的资源管理。产品选择硬件、执行方式和组件，保留自己的任务、调度、分区和恢复策略。
 
 [在线文档](https://x-gen-lab.github.io/nexus/) · [源码文档](docs/index.md) · [架构候选与迁移](docs/development/roadmap.md) · [公共示例](https://github.com/X-Gen-Lab/nexus-examples)
+
+本页相对链接按完整源码检出编写。使用已安装 SDK 时，请按 SDK manifest 中的
+source commit 检出同版本的 `X-Gen-Lab/nexus`，从该检出阅读文档与测试。
 
 ## 选择接入路径
 
 | 想完成的任务 | 从这里开始 | 需要准备 |
 | --- | --- | --- |
 | 在已有 C 工程中计算 CRC | [独立计算 CRC](docs/guides/cmake-consumption.md)，只链接 `Nexus::AlgorithmsCRC` | 固定版本源码、C11 编译器和 CMake。无需 Python、板卡、子模块或装配文件 |
+| 试用电机与轴控制 | 从[独立 Clarke 变换](docs/guides/control-and-smart-devices.md)开始，按需组合[电流环、轴与电驱](docs/explanation/motor-control.md) | 可选 Tier 2 候选。纯计算无需板卡，F407 软件参考的硬件时序与实板资格待验证 |
 | 从板卡生成 MCU 固件 | [首次 F407 构建](docs/tutorials/first-f407.md)，或使用下方预设 | 按[支持范围](docs/reference/platforms/support.md)选料号、板卡和模式，准备所选依赖和交叉工具链 |
 | 在现有厂商 SDK 中复用代码 | 保留原生启动、驱动和调度，按需引入[独立组件](docs/guides/cmake-consumption.md)。需要统一端口时再评估 [ESP-IDF 托管接入](docs/guides/esp-idf.md) | 沿用产品工具链。使用[可搬移源码包](docs/guides/use-source-sdk.md)时另需配套校验工具 |
 

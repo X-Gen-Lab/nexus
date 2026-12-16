@@ -36,8 +36,9 @@ ASSEMBLY_TESTS = ("scripts/ci/test_platform_ci.py",
                   "scripts/ci/test_declared_io_assemblies.py")
 INSTALLER_TESTS = ("scripts/ci/test_install_dev_tools.py",
                    "scripts/ci/test_cmake_format.py")
+PORT_CLIENTS = "tools/testing/build/test_core_ports.py"
 CMAKE_TESTS = ("tools/testing/build/test_cmake_helpers.py",
-               "tools/testing/build/test_core_ports.py",
+               PORT_CLIENTS,
                "tools/testing/build/test_component_ports.py",
                "tools/testing/build/test_ip_engines.py",
                "tools/testing/build/test_runtime_boundaries.py",
@@ -180,6 +181,8 @@ def changed_suites(names):
             return tuple(SUITES)
         elif name.startswith(FIRMWARE_ROOTS):
             suffix = Path(name).suffix.lower()
+            if name.startswith("components/control/") and suffix == ".c":
+                selected.add("testing")
             if suffix in {".c", ".s", ".cpp", ".cc"}:
                 # Native Google contracts always execute. MCU compilation uses
                 # the explicit ARM fixtures, not an inferred path matrix.
@@ -375,6 +378,10 @@ def commit_tool_plan(names):
                     files += tuple(f"{SUITES['configure']}/{module}"
                                    for module, inputs in BOARD_FACT_CONTRACTS.items()
                                    if name in inputs)
+        # Native links the complete platform. Exercise the standalone control
+        # clients too, while retaining the resource checks on public headers.
+        if name.startswith("components/control/") and Path(name).suffix in {".c", ".h"}:
+            files = (*(files or ()), PORT_CLIENTS)
         if (files is None and name.startswith(".github/workflows/")
                 and Path(name).suffix in {".yml", ".yaml"}):
             files = ASSEMBLY_TESTS + ("scripts/ci/test_lint_workflows.py",

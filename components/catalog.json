@@ -2,6 +2,31 @@
   "schema_version": 1,
   "components": [
     {
+      "id": "current-control",
+      "entry": "",
+      "target": "Nexus::CurrentControl"
+    },
+    {
+      "id": "motor-control",
+      "entry": "",
+      "target": "Nexus::MotorControl"
+    },
+    {
+      "id": "modulation-control",
+      "entry": "",
+      "target": "Nexus::ModulationControl"
+    },
+    {
+      "id": "axis-control",
+      "entry": "",
+      "target": "Nexus::AxisControl"
+    },
+    {
+      "id": "drive-control",
+      "entry": "",
+      "target": "Nexus::DriveControl"
+    },
+    {
       "id": "bus-owner",
       "entry": "",
       "target": "Nexus::BusOwner"
