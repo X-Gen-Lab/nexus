@@ -6,6 +6,10 @@
 #ifndef NEXUS_STM32F407_USB_HOST_H
 #define NEXUS_STM32F407_USB_HOST_H
 #include "drivers/usb/stm32f407_usb_phy.h"
+/* The paired LL header declares host channels only for the HCD profile. */
+#ifndef HAL_HCD_MODULE_ENABLED
+#define HAL_HCD_MODULE_ENABLED
+#endif
 #ifndef USE_HAL_HCD_REGISTER_CALLBACKS
 #define USE_HAL_HCD_REGISTER_CALLBACKS 1U
 #endif

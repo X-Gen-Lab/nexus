@@ -14,7 +14,6 @@
 
 namespace {
 using testing::_;
-using testing::Invoke;
 using testing::StrictMock;
 
 /** \brief Model only the external settled parallel transport and clock. */
@@ -59,26 +58,25 @@ class Bus {
         const std::vector<uint16_t> copy(expected);
         EXPECT_CALL(*this, Write(_, copy.size(), _, _))
             .InSequence(order)
-            .WillOnce(Invoke([copy](const uint16_t* v, size_t n, size_t* done,
-                                    nx_time_us_t) {
+            .WillOnce([copy](const uint16_t* v, size_t n, size_t* done,
+                             nx_time_us_t) {
                 EXPECT_EQ(std::vector<uint16_t>(v, v + n), copy);
                 *done = n;
                 return NX_SUCCESS;
-            }));
+            });
     }
     void id(uint16_t high = 0x93U, uint16_t low = 0x41U) {
         cmd(0xd3U);
         EXPECT_CALL(*this, Read(_, 4U, _, _))
             .InSequence(order)
-            .WillOnce(
-                Invoke([=](uint16_t* v, size_t n, size_t* done, nx_time_us_t) {
-                    v[0] = 0U;
-                    v[1] = 0U;
-                    v[2] = high;
-                    v[3] = low;
-                    *done = n;
-                    return NX_SUCCESS;
-                }));
+            .WillOnce([=](uint16_t* v, size_t n, size_t* done, nx_time_us_t) {
+                v[0] = 0U;
+                v[1] = 0U;
+                v[2] = high;
+                v[3] = low;
+                *done = n;
+                return NX_SUCCESS;
+            });
     }
     void ready(nx_ili9341_t& device, uint8_t madctl = 0U) {
         config.madctl = madctl;
@@ -168,10 +166,10 @@ TEST(ILI9341, WrongIdentityReadLengthIsNotSuccess) {
     bus.cmd(0xd3U);
     EXPECT_CALL(bus, Read(_, 4U, _, _))
         .InSequence(bus.order)
-        .WillOnce(Invoke([](uint16_t*, size_t, size_t* done, nx_time_us_t) {
+        .WillOnce([](uint16_t*, size_t, size_t* done, nx_time_us_t) {
             *done = 3U;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(nx_ili9341_initialize(&device, &cfg, 500000U), NX_ERROR_IO);
     EXPECT_EQ(device.phase, NX_ILI9341_UNCERTAIN);
 }
@@ -246,11 +244,10 @@ TEST(ILI9341, PartialPixelFailureReportsPrefixAndReleasesSpan) {
     bus.window();
     EXPECT_CALL(bus, Write(_, 4U, _, _))
         .InSequence(bus.order)
-        .WillOnce(
-            Invoke([](const uint16_t*, size_t, size_t* done, nx_time_us_t) {
-                *done = 2U;
-                return NX_ERROR_IO;
-            }));
+        .WillOnce([](const uint16_t*, size_t, size_t* done, nx_time_us_t) {
+            *done = 2U;
+            return NX_ERROR_IO;
+        });
     const std::array<uint16_t, 4> pixels{};
     size_t done = 99U;
     EXPECT_EQ(nx_ili9341_write(&device, 1U, 3U, 2U, 2U, pixels.data(), 4U,
@@ -270,11 +267,10 @@ TEST(ILI9341, SuccessfulShortPixelTransferIsProtocolFailure) {
     bus.window();
     EXPECT_CALL(bus, Write(_, 4U, _, _))
         .InSequence(bus.order)
-        .WillOnce(
-            Invoke([](const uint16_t*, size_t, size_t* done, nx_time_us_t) {
-                *done = 3U;
-                return NX_SUCCESS;
-            }));
+        .WillOnce([](const uint16_t*, size_t, size_t* done, nx_time_us_t) {
+            *done = 3U;
+            return NX_SUCCESS;
+        });
     const std::array<uint16_t, 4> pixels{};
     size_t done{};
     EXPECT_EQ(nx_ili9341_write(&device, 1U, 3U, 2U, 2U, pixels.data(), 4U,

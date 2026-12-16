@@ -1199,11 +1199,11 @@ TEST_F(F407Rtc, RisingEdgeTamperObservesAnInputTransitionDuringEnable) {
         standby_observer->Call(p, v);
     };
     EXPECT_CALL(observer, Call(testing::_, testing::_))
-        .WillRepeatedly(testing::Invoke([](volatile uint32_t* p, uint32_t v) {
+        .WillRepeatedly([](volatile uint32_t* p, uint32_t v) {
             auto& model = g_f407_rtc_model;
             if (p == &model.rtc.TAFCR && (v & RTC_TAFCR_TAMP1E))
                 model.gpio_c.IDR |= 1U << 13U;
-        }));
+        });
     nx_rtc_capture_config_t capture{};
     capture.timestamp_pin = capture.tamper1_pin = 1U;
     capture.tamper_mask = 1U;
@@ -1319,13 +1319,12 @@ TEST_F(F407Rtc, CrystalProvisionQuietsPc13BeforeStartingLse) {
     testing::MockFunction<void(volatile uint32_t*, uint32_t)> observer;
     unsigned starts = 0U;
     EXPECT_CALL(observer, Call(testing::_, testing::_))
-        .WillRepeatedly(
-            testing::Invoke([&](volatile uint32_t* reg, uint32_t value) {
-                if (reg == &model.rcc.BDCR && (value & RCC_BDCR_LSEON)) {
-                    ++starts;
-                    EXPECT_EQ(3U, (model.gpio_c.MODER >> 26U) & 3U);
-                }
-            }));
+        .WillRepeatedly([&](volatile uint32_t* reg, uint32_t value) {
+            if (reg == &model.rcc.BDCR && (value & RCC_BDCR_LSEON)) {
+                ++starts;
+                EXPECT_EQ(3U, (model.gpio_c.MODER >> 26U) & 3U);
+            }
+        });
     standby_observer = &observer;
     model.observe_write = [](volatile uint32_t* reg, uint32_t value) {
         standby_observer->Call(reg, value);

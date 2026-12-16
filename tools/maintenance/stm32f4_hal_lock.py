@@ -29,11 +29,11 @@ from tools.configure import dependencies  # noqa: E402
 from tools.configure.packages import find as find_package  # noqa: E402
 
 ORIGIN = "https://github.com/STMicroelectronics/stm32f4xx-hal-driver.git"
-COMMIT = "b6f0ed3829f3829eb358a2e7417d80bba1a42db7"
-TREE = "c06437ed858db67d09135260d2f56af6261550dd"
+COMMIT = "6ef30cf0ef6cc29ad518f37b9e6de89b6b815f90"
+TREE = "95786322d6c72fcfbbcf5866f4354a58a8f95188"
 CMSIS_ORIGIN = "https://github.com/STMicroelectronics/cmsis_device_f4.git"
-CMSIS_COMMIT = "3c77349ce04c8af401454cc51f85ea9a50e34fc1"
-CMSIS_TREE = "26649e108263847b8755bfbd57cd2bce99afd629"
+CMSIS_COMMIT = "8c79dcf2f1d866d139a5d66240083ae6194b6dd1"
+CMSIS_TREE = "5b5747054a01f97b3b44103080f84bf97a4d4836"
 DIRECTORY = "vendors/st/stm32f4_hal"
 CMSIS_DIRECTORY = "vendors/st/cmsis_device_f4"
 LOCK_NAME = "dependencies/stm32f4-hal.lock.json"
@@ -90,7 +90,7 @@ REVIEWED_FILES = frozenset({
 })
 PAIRING = {
     "repository": "https://github.com/STMicroelectronics/STM32CubeF4.git",
-    "release": "v1.28.3", "commit": "94cae6e83f00e276a11957e7833c01ac3d0bd7af",
+    "release": "v1.29.0", "commit": "94895b5f5f42522741f49d902ad9b8af32ded191",
     "cmsis_repository": CMSIS_ORIGIN, "cmsis_commit": CMSIS_COMMIT,
 }
 
@@ -105,7 +105,7 @@ def contract(lock):
             lock["kind"] != "nexus-reviewed-official-driver"):
         raise ValueError("Unsupported STM32F4 official driver lock schema")
     if (lock["repository"] != ORIGIN or lock["commit"] != COMMIT or
-            lock["release"] != "v1.8.5" or
+            lock["release"] != "v1.8.6" or
             lock["selected_api"] != (
                 "stm32f4-reviewed-hal-ll-controllers") or
             lock["pairing"] != PAIRING):

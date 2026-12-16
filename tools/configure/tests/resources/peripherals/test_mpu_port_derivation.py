@@ -41,8 +41,8 @@ class MpuPortDerivationTests(unittest.TestCase):
         PORT.prepare_veneers(self.veneers, veneers)
         self.assertEqual(numbers.read_bytes(), self.numbers.read_bytes())
         self.assertEqual(hashlib.sha256(veneers.read_bytes()).hexdigest(),
-                         "35462285967e070d382df217072f80aa51"
-                         "ee7877e62322f8d21b0f24864c2365")
+                         "6face471f9d61acc11f68e05b7a63f2d3e"
+                         "bd89c40f5fa46dbfb41b61c78c1c71")
 
     def test_number_header_drift_is_rejected_before_output(self):
         source = self.directory / "mpu_syscall_numbers.h"

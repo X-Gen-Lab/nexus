@@ -1,6 +1,6 @@
 # MCUboot scratch 交换与试运行
 
-本 profile 在同一锁定 MCUboot 2.4.0 源码上提供单镜像 scratch swap、TEST、显式
+本 profile 与[覆盖模式](../README.md)共用锁定的 MCUboot 源码，提供单镜像 scratch swap、TEST、显式
 confirm 和未确认 revert。它使用真实官方 bootutil、TinyCrypt P256／SHA256 和既有
 Nexus Flash region bridge；覆盖模式的 API、双 area 操作布局和永久更新语义保持独立。
 

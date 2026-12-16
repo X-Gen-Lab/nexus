@@ -25,7 +25,7 @@ ES022 Rev 11 §2.13.1～3 的范围由单通道、两包 RX FIFO 余量、可容
 [RM0008 Rev 21 表 30 与 §28](https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32-bit-mcus-stmicroelectronics.pdf) · [ES022 Rev 11 §2.13](https://www.st.com/resource/en/errata_sheet/es022-stm32f105xx-and-stm32f107xx-device-errata-stmicroelectronics.pdf)
 ## STM32F107VC 的 ST Host Core 枚举参考
 
-选择 `f107vc-st-host.toml` 启用 ST Host Core 3.5.3。装配保留一个 DWC 硬件通道，
+选择 `f107vc-st-host.toml` 启用[来源锁](../../../../dependencies/stm32-usb-host.lock.json)指定的 ST Host Core。装配保留一个 DWC 硬件通道，
 提供彼此独立的 EP0 OUT 和 EP0 IN 逻辑 pipe。管道参数由驱动复制，尺寸查询读取静态
 参数和缓冲范围。相同通道的前一包完成并撤回 FIFO 和 IRQ 引用后，驱动才切换方向或
 写入新的地址和最大包长。硬件关闭或重配失败时保留逻辑管道，调用者继续处理关闭，
@@ -56,7 +56,7 @@ Native 模型覆盖收发、短包、NAK、取消和逻辑切换。实板状态�
 发送一个字节并校验回显。类状态、四份 staging 和两个方向的 pipe 均由应用静态
 持有，复用同一个物理通道。关闭仍等待 transport 停机及撤回，再释放类引用。
 
-ST MSC 3.5.3 类的初始化依赖分配器，其扇区读写会在类函数内阻塞等待 URB 和
+配套 ST MSC 类的初始化依赖分配器，其扇区读写会在类函数内阻塞等待 URB 和
 `Timer`。当前 bridge 的包结算和 Timer 都在调用者显式 `step` 中推进。MSC 需要
 独立的非阻塞类接入和验证，本参考的验收范围是 vendor Bulk 回显。物理状态为
 `not_executed`。

@@ -586,10 +586,10 @@ TEST_F(Stm32UartReceive,
     ASSERT_EQ(nx_uart_port_rx_start(&port, &stream), NX_SUCCESS);
     testing::InSequence sequence;
     EXPECT_CALL(hardware, Target(0U, address(payload[2])))
-        .WillOnce(testing::Invoke([this](unsigned bank, uint32_t target) {
+        .WillOnce([this](unsigned bank, uint32_t target) {
             EXPECT_EQ(slots[0].state, NX_STREAM_SLOT_FILLING);
             apply_target(bank, target);
-        }));
+        });
     EXPECT_CALL(hardware, Target(1U, address(payload[0])));
     receive.CR |= DMA_SxCR_CT;
     receive.NDTR = 5U;
@@ -640,11 +640,11 @@ TEST_F(Stm32UartReceive,
     state.continuous = true;
     ASSERT_EQ(nx_uart_port_rx_start(&port, &stream), NX_SUCCESS);
     EXPECT_CALL(hardware, Target(0U, address(payload[2])))
-        .WillOnce(testing::Invoke([this](unsigned bank, uint32_t target) {
+        .WillOnce([this](unsigned bank, uint32_t target) {
             receive.CR &= ~static_cast<uint32_t>(DMA_SxCR_CT);
             apply_target(bank, target);
             const_cast<uint32_t&>(dma.LISR) |= (1U << 19U);
-        }));
+        });
     receive.CR |= DMA_SxCR_CT;
     receive.NDTR = 4U;
     const_cast<uint32_t&>(dma.LISR) = (1U << 21U);
@@ -846,9 +846,9 @@ TEST_F(Stm32UartReceive,
     state.continuous = true;
     ASSERT_EQ(nx_uart_port_rx_start(&port, &stream), NX_SUCCESS);
     EXPECT_CALL(hardware, Target(0U, address(payload[2])))
-        .WillOnce(testing::Invoke([this](unsigned bank, uint32_t target) {
+        .WillOnce([this](unsigned bank, uint32_t target) {
             apply_target(bank, target + 4U);
-        }));
+        });
     receive.CR |= DMA_SxCR_CT;
     receive.NDTR = 5U;
     const_cast<uint32_t&>(dma.LISR) = (1U << 21U);
@@ -881,10 +881,10 @@ TEST_F(Stm32UartReceive,
     nx_request_initialize(&request.base);
     ASSERT_EQ(nx_uart_tx_prepare(&request, &byte, 1U, 1000U), NX_SUCCESS);
     EXPECT_CALL(hardware, Direction(8U, 0U))
-        .WillOnce(testing::Invoke([this](uint32_t, uint32_t) {
+        .WillOnce([this](uint32_t, uint32_t) {
             EXPECT_EQ(state.uart.active, nullptr);
             return NX_SUCCESS;
-        }));
+        });
     ASSERT_EQ(nx_uart_port_submit(&rs485, &request), NX_SUCCESS);
     ASSERT_EQ(nx_native_clock_advance(10U), NX_SUCCESS);
     nx_uart_port_service(&rs485);

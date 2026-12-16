@@ -6,12 +6,12 @@ import re
 import sys
 
 PINS = {
-    "stm32f4xx_hal_hcd.c": "f9dcf87244d2d5127d42afe2debb8098df56559fd51e72b26e65c6ee4e16218e",
-    "stm32f4xx_ll_usb.c": "a4a3827fba7ad9d0df9457a87e1bf31ede88eeeb9dc750b3fff639f59c8dff5c",
+    "stm32f4xx_hal_hcd.c": "aca1d35e3d39102cd64a664e51d1a2c5f1e889d3a427fc5ae06f728454522c36",
+    "stm32f4xx_ll_usb.c": "b29a513885cd53bb8fbc9a12eca5cd6fe45e73b01a3da4e11ca36b935409dba9",
 }
 COUNTS = {
-    "stm32f4xx_hal_hcd.c": {"register-read": 8, "register-write": 8, "rx-status-pop": 1},
-    "stm32f4xx_ll_usb.c": {"register-read": 19, "register-write": 27,
+    "stm32f4xx_hal_hcd.c": {"register-read": 12, "register-write": 10, "rx-status-pop": 1},
+    "stm32f4xx_ll_usb.c": {"register-read": 23, "register-write": 28,
                            "fifo-write": 1, "fifo-read": 2},
 }
 REGISTER = (r"(?:USBx->(?:GRSTCTL|GINTSTS)|USBx_HOST->HAINT|"

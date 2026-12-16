@@ -82,25 +82,25 @@ TEST(UARTOwnerContract, QuarantineRetainsPayloadUntilProviderDrainProof) {
     const uint8_t bytes[] = {1, 2};
     nx_uart_owner_operation_t operation{bytes, sizeof(bytes)};
     EXPECT_CALL(provider, submit(&executor.inner))
-        .WillOnce(::testing::Invoke([](nx_uart_tx_request_t* request) {
+        .WillOnce([](nx_uart_tx_request_t* request) {
             return nx_request_admit(&request->base, NX_REQUEST_ACTIVE);
-        }));
+        });
     ASSERT_EQ(bridge.start(bridge.context, &operation, NX_DEADLINE_NEVER),
               NX_SUCCESS);
-    EXPECT_CALL(provider, service()).WillOnce(::testing::Invoke([&] {
+    EXPECT_CALL(provider, service()).WillOnce([&] {
         EXPECT_EQ(
             nx_request_transition(&executor.inner.base, NX_REQUEST_QUARANTINED),
             NX_SUCCESS);
-    }));
+    });
     nx_result_t result = NX_SUCCESS;
     size_t transferred = 0;
     EXPECT_EQ(bridge.service(bridge.context, &result, &transferred),
               NX_ERROR_IO);
     EXPECT_TRUE(executor.pending);
     EXPECT_EQ(executor.inner.data, bytes);
-    EXPECT_CALL(provider, service()).WillOnce(::testing::Invoke([&] {
+    EXPECT_CALL(provider, service()).WillOnce([&] {
         nx_request_settle(&executor.inner.base, NX_ERROR_CANCELLED, 0);
-    }));
+    });
     EXPECT_EQ(bridge.service(bridge.context, &result, &transferred),
               NX_SUCCESS);
     EXPECT_EQ(result, NX_ERROR_CANCELLED);

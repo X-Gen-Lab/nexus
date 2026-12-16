@@ -173,7 +173,7 @@ class STM32OfficialCMakeTests(unittest.TestCase):
         self.assertEqual(lines[1], "public-NOTFOUND")
         self.assertEqual(lines[2], "empty.c")
         self.assertEqual(lines[3], "links-NOTFOUND")
-        self.assertEqual(lines[4], "b6f0ed3829f3829eb358a2e7417d80bba1a42db7")
+        self.assertEqual(lines[4], "6ef30cf0ef6cc29ad518f37b9e6de89b6b815f90")
         built = subprocess.run([
             shutil.which("cmake"), "--build", str(self.root / "build")],
             capture_output=True, text=True, timeout=60)

@@ -27,6 +27,12 @@ def function(text: str, name: str) -> str:
     return matches[0].group()
 
 
+def model_link_addresses(body: str) -> str:
+    """Use the target link map for linker symbols in the host model."""
+    return re.sub(r"\( uint32_t \) (__\w+__)",
+                  r"nx_mpu_model_link_address(\1)", body)
+
+
 def generate(source: Path, output: Path) -> None:
     with tempfile.TemporaryDirectory() as temporary:
         derived = Path(temporary) / "port.c"
@@ -34,7 +40,7 @@ def generate(source: Path, output: Path) -> None:
         text = derived.read_text()
     version7 = PORT.port_name(source) in {"ARM_CM3_MPU", "ARM_CM4_MPU"}
     dispatcher = "vSVCHandler_C" if version7 else "vPortSVCHandler_C"
-    body = function(text, dispatcher)
+    body = model_link_addresses(function(text, dispatcher))
     body = PORT.unique_replace(body, "( ( uint8_t * ) ulPC )[ -2 ]",
                                "nx_mpu_model_opcode(ulPC)")
     if version7:
@@ -72,9 +78,7 @@ void vPortYield(void);
 #define portNVIC_SYS_CTRL_STATE_REG (*nx_mpu_model_register(NX_MPU_REG_FAULT))
 ''' + body[:body.index("\n{")].split(" /*")[0] + ";\n" + body
     if version7:
-        setup = function(text, "prvSetupMPU")
-        setup = re.sub(r"\( uint32_t \) (__\w+__)",
-                       r"nx_mpu_model_link_address(\1)", setup)
+        setup = model_link_addresses(function(text, "prvSetupMPU"))
         model += (function(text, "prvGetMPURegionSizeSetting") + setup +
                   "void nx_mpu_model_setup(void) { prvSetupMPU(); }\n")
     model += ("void nx_mpu_model_dispatch(uint32_t *frame, uint32_t return_state) { " +

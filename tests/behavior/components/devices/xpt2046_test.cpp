@@ -15,7 +15,6 @@
 
 namespace {
 using testing::_;
-using testing::Invoke;
 using testing::StrictMock;
 
 /** \brief Mock only external completed 24-clock SPI and pen/clock observations.
@@ -67,8 +66,8 @@ class TouchBus {
                  uint16_t format_bits = 0U) {
         EXPECT_CALL(*this, Transfer(_, _, 3U, _, _))
             .InSequence(sequence)
-            .WillOnce(Invoke([=](const uint8_t* tx, uint8_t* rx, size_t,
-                                 nx_time_us_t, size_t* transferred) {
+            .WillOnce([=](const uint8_t* tx, uint8_t* rx, size_t, nx_time_us_t,
+                          size_t* transferred) {
                 EXPECT_EQ(tx[0], command);
                 EXPECT_EQ(tx[1], 0U);
                 EXPECT_EQ(tx[2], 0U);
@@ -82,23 +81,23 @@ class TouchBus {
                     callback();
                 }
                 return result;
-            }));
+            });
     }
     void level_contact(bool down, nx_result_t result = NX_SUCCESS) {
         EXPECT_CALL(*this, Level(_))
             .InSequence(sequence)
-            .WillOnce(Invoke([=](bool* out) {
+            .WillOnce([=](bool* out) {
                 *out = !down;
                 return result;
-            }));
+            });
     }
     void contact(bool down, nx_result_t result = NX_SUCCESS) {
         EXPECT_CALL(*this, Pen(_))
             .InSequence(sequence)
-            .WillOnce(Invoke([=](uint32_t* out) {
+            .WillOnce([=](uint32_t* out) {
                 *out = down ? 0U : 1U;
                 return result;
-            }));
+            });
     }
 };
 const nx_spi_endpoint_ops_t TouchBus::spi_ops = {TouchBus::transfer, nullptr,
@@ -250,21 +249,21 @@ TEST_F(XPT2046, SlowConversionCannotPublishDespiteWideCallerDeadline) {
     EXPECT_CALL(bus, Transfer(_, _, 3U, _, _))
         .Times(testing::AtMost(1))
         .InSequence(bus.sequence)
-        .WillOnce(Invoke([](const uint8_t*, uint8_t* rx, size_t, nx_time_us_t,
-                            size_t* done) {
+        .WillOnce([](const uint8_t*, uint8_t* rx, size_t, nx_time_us_t,
+                     size_t* done) {
             rx[0] = 0U;
             rx[1] = 0U;
             rx[2] = 8U;
             *done = 3U;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_CALL(bus, Pen(_))
         .Times(testing::AtMost(1))
         .InSequence(bus.sequence)
-        .WillOnce(Invoke([](uint32_t* level) {
+        .WillOnce([](uint32_t* level) {
             *level = 0U;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(nx_xpt2046_sample(&device, &output, 100000U), NX_ERROR_TIMEOUT);
     unchanged(before);
     EXPECT_FALSE(device.initialized);
@@ -298,20 +297,20 @@ TEST_F(XPT2046, FiniteConversionBudgetCannotOverflowIntoAnInfiniteDeadline) {
 
 TEST_F(XPT2046, EndpointReceivesTheEarlierOfConversionAndCallerDeadlines) {
     EXPECT_CALL(bus, Transfer(_, _, 3U, 1610U, _))
-        .WillOnce(Invoke([](const uint8_t*, uint8_t* rx, size_t, nx_time_us_t,
-                            size_t* done) {
+        .WillOnce([](const uint8_t*, uint8_t* rx, size_t, nx_time_us_t,
+                     size_t* done) {
             std::memset(rx, 0, 3U);
             *done = 3U;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(nx_xpt2046_init(&device, &config, 100000U), NX_SUCCESS);
     EXPECT_CALL(bus, Transfer(_, _, 3U, 1000U, _))
-        .WillOnce(Invoke([](const uint8_t*, uint8_t* rx, size_t, nx_time_us_t,
-                            size_t* done) {
+        .WillOnce([](const uint8_t*, uint8_t* rx, size_t, nx_time_us_t,
+                     size_t* done) {
             std::memset(rx, 0, 3U);
             *done = 3U;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(nx_xpt2046_stop(&device, 1000U), NX_SUCCESS);
 }
 

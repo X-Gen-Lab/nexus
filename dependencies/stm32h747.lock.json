@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "nexus-reviewed-device-source",
   "repository": "https://github.com/STMicroelectronics/cmsis-device-h7.git",
-  "commit": "8f922cdc7cc6de2344e75ddd657889f4ff761790",
+  "commit": "277b283ad9ab79ea85ee42920e371b019d7defb0",
   "selected_part": "STM32H747xx",
   "files": {
     "Include/stm32h747xx.h": {
@@ -11,15 +11,15 @@
     },
     "Include/stm32h7xx.h": {
       "bytes": 11834,
-      "sha256": "99ac7d4598e20d9bd74e0e001f0e63c2a8eb0a3584242d9e442be31ceb616cb9"
+      "sha256": "7e020d255ea1bacb4c347f907bad694561e1df9af14384146aa356e021728b07"
     },
     "Include/system_stm32h7xx.h": {
-      "bytes": 2422,
-      "sha256": "e0f13c2971d34bda571aed454880b3608093cd9a5f7420a763e8c2bda34e826a"
+      "bytes": 2445,
+      "sha256": "e77e7dfe5ff780928c28cf37576135050e5af7bf31776400ac700e8b917d24be"
     },
     "LICENSE.md": {
-      "bytes": 11348,
-      "sha256": "49d37f1f2e5c1f9fc9da194b44ffbfa41f966b7cf446fbab4d1e2b0c1e3d20df"
+      "bytes": 11347,
+      "sha256": "053a83960032ab6bbd2231a3b6300bde3b4e526dcf11a61394907c0bdaacd713"
     },
     "Source/Templates/gcc/startup_stm32h747xx.s": {
       "bytes": 29907,

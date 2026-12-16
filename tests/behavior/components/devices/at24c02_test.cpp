@@ -16,7 +16,6 @@
 
 namespace {
 using testing::_;
-using testing::Invoke;
 using testing::StrictMock;
 
 /** \brief Mock only the addressed, fully settled public bus and its clock. */
@@ -49,8 +48,8 @@ class Bus {
               std::function<void()> after = {}) {
         EXPECT_CALL(*this, Transaction(_, 1U, _, _))
             .InSequence(order)
-            .WillOnce(Invoke([=](nx_i2c_message_t* messages, size_t,
-                                 nx_time_us_t, size_t* transferred) {
+            .WillOnce([=](nx_i2c_message_t* messages, size_t, nx_time_us_t,
+                          size_t* transferred) {
                 EXPECT_FALSE(messages[0].read);
                 EXPECT_EQ(messages[0].length, bytes.size() + 1U);
                 EXPECT_EQ(messages[0].buffer.tx[0], address);
@@ -65,14 +64,14 @@ class Bus {
                     after();
                 }
                 return outcome;
-            }));
+            });
     }
     void ready(nx_result_t outcome = NX_SUCCESS,
                std::function<void()> after = {}, bool short_success = false) {
         EXPECT_CALL(*this, Transaction(_, 1U, _, _))
             .InSequence(order)
-            .WillOnce(Invoke([=](nx_i2c_message_t* messages, size_t,
-                                 nx_time_us_t, size_t* transferred) {
+            .WillOnce([=](nx_i2c_message_t* messages, size_t, nx_time_us_t,
+                          size_t* transferred) {
                 EXPECT_TRUE(messages[0].read);
                 EXPECT_EQ(messages[0].length, 1U);
                 messages[0].buffer.rx[0] = 0xa5U;
@@ -82,7 +81,7 @@ class Bus {
                     after();
                 }
                 return outcome;
-            }));
+            });
     }
 };
 
@@ -103,8 +102,8 @@ class At24C02Test : public testing::Test {
                      bool short_success = false) {
         EXPECT_CALL(bus, Transaction(_, 2U, _, _))
             .InSequence(bus.order)
-            .WillOnce(Invoke([=](nx_i2c_message_t* messages, size_t,
-                                 nx_time_us_t, size_t* transferred) {
+            .WillOnce([=](nx_i2c_message_t* messages, size_t, nx_time_us_t,
+                          size_t* transferred) {
                 EXPECT_FALSE(messages[0].read);
                 EXPECT_EQ(messages[0].length, 1U);
                 EXPECT_EQ(messages[0].buffer.tx[0], offset);
@@ -116,7 +115,7 @@ class At24C02Test : public testing::Test {
                     after();
                 }
                 return outcome;
-            }));
+            });
     }
 };
 

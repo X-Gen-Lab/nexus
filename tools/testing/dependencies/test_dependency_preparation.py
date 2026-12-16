@@ -33,7 +33,7 @@ class DependencyPreparationTests(unittest.TestCase):
         self.seed = self.area / "seed"
         self.seed.mkdir()
         self.git(self.seed, "init", "-q")
-        (self.seed / "source.txt").write_text("fixture source\n")
+        (self.seed / "source.txt").write_bytes(b"fixture source\n")
         self.git(self.seed, "add", ".")
         self.commit(self.seed)
         self.selected = self.git(self.seed, "rev-parse", "HEAD")
@@ -103,6 +103,60 @@ class DependencyPreparationTests(unittest.TestCase):
         self.assertFalse(receipt["network_authorized"])
         self.assertEqual(receipt["recursive_submodules"],
                          [{"path": self.module, "commit": self.selected}])
+
+    def test_new_checkouts_keep_original_bytes_at_each_selected_depth(self):
+        parent = source_catalogue.dependency("mbedtls")
+        child = source_catalogue.dependency("mbedtls_framework")
+        original = {"source.c": b"plain\n", "source.txt": b"automatic\n",
+                    "manual.dat": b"original\r\n", "build.cmd": b"explicit\r\n"}
+        # Assemble two local supplier trees, then prepare a clean parent clone.
+        for owner in (self.seed, self.checkout):
+            (owner / ".gitattributes").write_bytes(
+                b"*.txt text=auto\n*.cmd text eol=crlf\n")
+            for name, data in original.items():
+                (owner / name).write_bytes(data)
+            if owner == self.checkout:
+                self.git(owner, "-c", "protocol.file.allow=always", "submodule",
+                         "add", "-q", self.seed.as_posix(), "framework")
+            self.git(owner, "add", ".")
+            self.commit(owner)
+        fresh = self.area / "fresh"
+        self.git(self.area, "init", "-q", str(fresh))
+        self.git(fresh, "-c", "protocol.file.allow=always", "submodule",
+                 "add", "-q", self.checkout.as_posix(), parent.path)
+        self.commit(fresh)
+        clone = self.area / "clone"
+        self.git(self.area, "clone", "-q", str(fresh), str(clone))
+        git = dependencies._git
+
+        def windows_checkout(root, *args, **options):
+            return git(root, "-c", "protocol.file.allow=always",
+                       "-c", "core.autocrlf=true", "-c", "core.eol=crlf",
+                       *args, **options)
+
+        with patch.object(dependencies, "_git", side_effect=windows_checkout):
+            for item in (parent, child):
+                dependencies._update_submodules(clone / (item.parent or "."), [item])
+                dependencies._check_endings(clone / item.path, item)
+                for name, data in original.items():
+                    with self.subTest(module=item.path, file=name):
+                        self.assertEqual((clone / item.path / name).read_bytes(), data)
+
+    def test_git_clean_converted_checkout_is_diagnosed_before_sync(self):
+        file = self.checkout / "source.txt"
+        self.git(self.checkout, "config", "core.autocrlf", "true")
+        file.unlink()
+        self.git(self.checkout, "checkout", "--", "source.txt")
+        self.assertEqual(self.git(self.checkout, "status", "--porcelain"), "")
+        self.assertEqual(file.read_bytes(), b"fixture source\r\n")
+        with patch.object(dependencies, "_available_sources") as remote:
+            for network in (False, True):
+                with self.subTest(network=network), self.assertRaisesRegex(
+                        EvidenceError, self.module + ".*core.autocrlf=false"):
+                    self.prepare(network=network)
+            remote.assert_not_called()
+        self.assertEqual(file.read_bytes(), b"fixture source\r\n")
+        self.assertEqual(self.git(self.checkout, "config", "core.autocrlf"), "true")
 
     def test_inherited_git_routing_cannot_select_another_repository(self):
         environment = {"GIT_DIR": str(self.seed / ".git"),

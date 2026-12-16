@@ -1,5 +1,5 @@
 {
-  "commit": "626ee412334a5ed2e5b320af5a8d77d69f03a558",
+  "commit": "25664ddc3a7624ae9627ae8c4c672073dc5b2539",
   "files": {
     "Include/stm32g474xx.h": {
       "bytes": 1392046,
@@ -7,7 +7,7 @@
     },
     "Include/stm32g4xx.h": {
       "bytes": 8920,
-      "sha256": "6c074c8813dce7f1349f99d5f941b75276d44e3983618d4f3773de060adc80ff"
+      "sha256": "493603c55af538bc431713b4f9880b5e242447cea232ca7459d3ca59c71dd48d"
     },
     "Include/system_stm32g4xx.h": {
       "bytes": 2252,

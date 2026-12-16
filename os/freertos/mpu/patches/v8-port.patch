@@ -1,6 +1,6 @@
 --- upstream/port.c
 +++ reviewed/port.c
-@@ -34,6 +34,8 @@
+@@ -35,6 +35,8 @@
  /* Scheduler includes. */
  #include "FreeRTOS.h"
  #include "task.h"
@@ -9,7 +9,7 @@
  
  /* MPU includes. */
  #include "mpu_wrappers.h"
-@@ -443,7 +445,7 @@
+@@ -487,7 +489,7 @@
  /**
   * @brief C part of SVC handler.
   */
@@ -18,7 +18,7 @@
  
  #if ( ( configENABLE_MPU == 1 ) && ( configUSE_MPU_WRAPPERS_V1 == 0 ) )
  
-@@ -1030,7 +1032,7 @@
+@@ -1105,7 +1107,7 @@
  }
  /*-----------------------------------------------------------*/
  
@@ -27,15 +27,15 @@
  {
      #if ( ( configENABLE_MPU == 1 ) && ( configUSE_MPU_WRAPPERS_V1 == 1 ) )
          #if defined( __ARMCC_VERSION )
-@@ -1107,6 +1109,7 @@
-         #endif /* configENABLE_TRUSTZONE */
- 
-         case portSVC_START_SCHEDULER:
-+            if( nx_freertos_mpu_start_consume(&xNexusMpuStart, pulCallerStackAddress, ulNexusExceptionReturn) == pdFALSE ) { return; }
-             #if ( configENABLE_TRUSTZONE == 1 )
+@@ -1206,6 +1208,7 @@
+                 ( ulPC <= ( uint32_t ) __privileged_functions_end__ ) )
              {
-                 /* De-prioritize the non-secure exceptions so that the
-@@ -1620,6 +1623,7 @@
+             #endif /* configENABLE_MPU */
++                if( nx_freertos_mpu_start_consume(&xNexusMpuStart, pulCallerStackAddress, ulNexusExceptionReturn) == pdFALSE ) { return; }
+                 #if ( configENABLE_TRUSTZONE == 1 )
+                 {
+                     /* De-prioritize the non-secure exceptions so that the
+@@ -1775,6 +1778,7 @@
  
  BaseType_t xPortStartScheduler( void ) /* PRIVILEGED_FUNCTION */
  {

@@ -69,23 +69,22 @@ class UartRs485 : public testing::Test {
         ON_CALL(hardware, Validate(testing::_))
             .WillByDefault(testing::Return(NX_SUCCESS));
         ON_CALL(hardware, Write(testing::_, testing::_))
-            .WillByDefault(
-                testing::Invoke([this](uint32_t set, uint32_t reset) {
-                    if ((set & 8U) != 0U) {
-                        de = true;
-                    }
-                    if ((reset & 8U) != 0U) {
-                        de = false;
-                    }
-                    return NX_SUCCESS;
-                }));
+            .WillByDefault([this](uint32_t set, uint32_t reset) {
+                if ((set & 8U) != 0U) {
+                    de = true;
+                }
+                if ((reset & 8U) != 0U) {
+                    de = false;
+                }
+                return NX_SUCCESS;
+            });
         ON_CALL(hardware, Start(testing::_))
-            .WillByDefault(testing::Invoke([this](nx_uart_tx_request_t* inner) {
+            .WillByDefault([this](nx_uart_tx_request_t* inner) {
                 EXPECT_TRUE(de);
                 EXPECT_EQ(nx_request_state(&inner->base), NX_REQUEST_QUEUED);
                 executing = inner;
                 return nx_request_transition(&inner->base, NX_REQUEST_ACTIVE);
-            }));
+            });
         ON_CALL(hardware, Cancel(testing::_))
             .WillByDefault(testing::Return(NX_SUCCESS));
         ON_CALL(hardware, Stop()).WillByDefault(testing::Return(NX_SUCCESS));
@@ -133,13 +132,11 @@ TEST_F(UartRs485, UnrepresentableSetupRejectsBeforeDirectionOrBorrow) {
 TEST_F(UartRs485, ExhaustionAfterDirectionIsAcceptedAndActuallyWithdrawn) {
     ASSERT_EQ(NX_SUCCESS, nx_uart_tx_prepare(&request, payload, sizeof(payload),
                                              NX_DEADLINE_NEVER));
-    EXPECT_CALL(hardware, Write(8U, 0U))
-        .WillOnce(testing::Invoke([this](uint32_t, uint32_t) {
-            de = true;
-            EXPECT_EQ(NX_SUCCESS,
-                      nx_native_clock_configure(true, UINT64_MAX - 5U));
-            return NX_SUCCESS;
-        }));
+    EXPECT_CALL(hardware, Write(8U, 0U)).WillOnce([this](uint32_t, uint32_t) {
+        de = true;
+        EXPECT_EQ(NX_SUCCESS, nx_native_clock_configure(true, UINT64_MAX - 5U));
+        return NX_SUCCESS;
+    });
     EXPECT_CALL(hardware, Write(0U, 8U)).Times(1);
     EXPECT_CALL(hardware, Start(testing::_)).Times(0);
     ASSERT_EQ(NX_SUCCESS, nx_uart_port_submit(&port, &request));
@@ -249,11 +246,10 @@ TEST_F(UartRs485, FailedDirectionWithdrawalQuarantinesUntilActualRetry) {
     EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_QUARANTINED);
     EXPECT_EQ(state.active, &request);
     EXPECT_EQ(state.inner.data, nullptr);
-    EXPECT_CALL(hardware, Write(0U, 8U))
-        .WillOnce(testing::Invoke([this](uint32_t, uint32_t) {
-            de = false;
-            return NX_SUCCESS;
-        }));
+    EXPECT_CALL(hardware, Write(0U, 8U)).WillOnce([this](uint32_t, uint32_t) {
+        de = false;
+        return NX_SUCCESS;
+    });
     nx_uart_port_service(&port);
     EXPECT_FALSE(de);
     EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_SETTLED);
@@ -392,10 +388,10 @@ TEST_F(UartRs485, ActiveLowSignalOwnsPolarityThroughSetupAndWireHold) {
     ASSERT_EQ(NX_SUCCESS, nx_uart_port_submit(&low_port, &request));
     ASSERT_EQ(NX_SUCCESS, nx_native_clock_advance(10U));
     EXPECT_CALL(hardware, Start(testing::_))
-        .WillOnce(testing::Invoke([this](nx_uart_tx_request_t* inner) {
+        .WillOnce([this](nx_uart_tx_request_t* inner) {
             executing = inner;
             return nx_request_transition(&inner->base, NX_REQUEST_ACTIVE);
-        }));
+        });
     nx_uart_port_service(&low_port);
     ASSERT_NE(nullptr, executing);
     nx_request_settle(&executing->base, NX_SUCCESS, sizeof(payload));

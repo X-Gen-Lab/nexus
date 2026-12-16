@@ -18,10 +18,10 @@ from tools.maintenance import source_catalogue, source_checkout  # noqa: E402
 
 ITEM = source_catalogue.dependency('mcuboot')
 LOCK = ROOT / ITEM.source_lock
-COMMIT = '62471ebd5825ef05b7c10922a15ed70f8ade9426'
-TREE = 'aefe4e15fe0e2a04205ea38b9cec45a40c556735'
+COMMIT = 'd14df0e694c121bb2a2b1257daf3e7b6c81f585d'
+TREE = '8467f0a6cbc4e3e5a99571dac6fa88f0eced4cf5'
 REVIEWED_FILE_MAP_SHA256 = (
-    '0ebd5342b64bd1c9415d657f3de86e1d8f124d16f6201634abfb1072a1d1247c'
+    'd2e6542766b1804c6cb9f8066bac2fde532821336cbd3124bd75444bb93f49be'
 )
 
 
@@ -30,9 +30,9 @@ def contract(lock):
     fields(lock, {'schema', 'name', 'version', 'commit', 'tree',
                   'upstream_commit', 'upstream_url', 'fetch_url', 'path',
                   'license', 'admission', 'files'}, 'MCUboot source lock')
-    expected = {'name': ITEM.identifier, 'version': '2.4.0', 'commit': COMMIT,
+    expected = {'name': ITEM.identifier, 'version': '2.5.0', 'commit': COMMIT,
                 'tree': TREE, 'upstream_commit':
-                '6d3b3d2c38ab20c242e5b9abb04d050086383eb2',
+                '725d63c9d5bc1bb572d802e7a768daf504186daf',
                 'upstream_url': ITEM.upstream_url, 'fetch_url': ITEM.fetch_url,
                 'path': ITEM.path,
                 'license': 'Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause',

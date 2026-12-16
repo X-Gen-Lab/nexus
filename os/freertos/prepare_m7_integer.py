@@ -12,8 +12,8 @@ SPEC.loader.exec_module(PATCH)
 
 
 SOURCE_IDENTITIES = {
-    "port.c": "037f78c536c8cf8dff0cc46b5a0f11e997fdbed1828ad6072a18d4848d7a9f3b",
-    "portmacro.h": "8cd1066faa43ef966ec0e971dabdd82b5f2f00bd38ea86de84969dd7833072f7",
+    "port.c": "fe24f4711ca4df21d5f9e444b327c4039192f90f2e8ad9b3dde0c62e98fa42c9",
+    "portmacro.h": "6c2a2e8b6de61418ed883382441ab779f34e6053f195e5042b8c502c30fdb5f0",
 }
 
 

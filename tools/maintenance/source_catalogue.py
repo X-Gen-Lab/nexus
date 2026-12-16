@@ -104,7 +104,7 @@ ALL_DEPENDENCIES = (
         "https://github.com/FreeRTOS/FreeRTOS-Kernel.git",
         "https://github.com/X-Gen-Lab/FreeRTOS-Kernel.git",
         "runtime", "LICENSE.md", "dependencies/freertos.lock.json",
-        sdk_export_sha256="c1dd563d5b13b9d54ee64f8f7aa901917c809c92da5a353cbae697835d725f89"),
+        sdk_export_sha256="deaa226ffa889b0043fd0a54afaff68711d68244621af7d97b32c095338e45f7"),
     SourceDependency("cmsis_core", "vendors/arm/CMSIS_6",
         "https://github.com/ARM-software/CMSIS_6.git",
         "https://github.com/X-Gen-Lab/CMSIS_6.git",

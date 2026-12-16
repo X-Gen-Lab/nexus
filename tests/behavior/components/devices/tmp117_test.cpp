@@ -17,7 +17,6 @@
 
 namespace {
 using testing::_;
-using testing::Invoke;
 using testing::StrictMock;
 
 /** \brief Model only external settled register exchanges, not the driver. */
@@ -46,8 +45,8 @@ class Bus {
               std::function<void()> after = {}) {
         EXPECT_CALL(*this, Exchange(_, 1U, _, 2U, _))
             .InSequence(order)
-            .WillOnce(Invoke([=](const uint8_t* tx, size_t, uint8_t* rx, size_t,
-                                 nx_time_us_t) {
+            .WillOnce([=](const uint8_t* tx, size_t, uint8_t* rx, size_t,
+                          nx_time_us_t) {
                 EXPECT_EQ(tx[0], reg);
                 if (result == NX_SUCCESS) {
                     rx[0] = static_cast<uint8_t>(word >> 8U);
@@ -57,13 +56,13 @@ class Bus {
                     after();
                 }
                 return result;
-            }));
+            });
     }
     void write(uint16_t word, nx_result_t result = NX_SUCCESS,
                std::function<void()> after = {}) {
         EXPECT_CALL(*this, Exchange(_, 3U, nullptr, 0U, _))
             .InSequence(order)
-            .WillOnce(Invoke(
+            .WillOnce(
                 [=](const uint8_t* tx, size_t, uint8_t*, size_t, nx_time_us_t) {
                     EXPECT_EQ(tx[0], 1U);
                     EXPECT_EQ(tx[1], static_cast<uint8_t>(word >> 8U));
@@ -72,7 +71,7 @@ class Bus {
                         after();
                     }
                     return result;
-                }));
+                });
     }
     void initialize(int16_t offset = 0) {
         read(0x0fU, 0x0117U);
@@ -551,8 +550,8 @@ TEST(TMP117I2C, ExactRepeatedStartReadAndWritesAreSettledAndCounted) {
     uint8_t pointer = 0x0fU;
     uint8_t read[2]{};
     EXPECT_CALL(provider, Transaction(_, 2U, 100U, _))
-        .WillOnce(Invoke([&](nx_i2c_message_t* messages, size_t, nx_time_us_t,
-                             size_t* transferred) {
+        .WillOnce([&](nx_i2c_message_t* messages, size_t, nx_time_us_t,
+                      size_t* transferred) {
             EXPECT_FALSE(messages[0].read);
             EXPECT_EQ(messages[0].length, 1U);
             EXPECT_EQ(messages[0].buffer.tx[0], pointer);
@@ -562,20 +561,20 @@ TEST(TMP117I2C, ExactRepeatedStartReadAndWritesAreSettledAndCounted) {
             messages[1].buffer.rx[1] = 0x17U;
             *transferred = 3U;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(port.exchange(port.context, &pointer, 1U, read, 2U, 100U),
               NX_SUCCESS);
     EXPECT_EQ(read[1], 0x17U);
     const uint8_t write[3]{1U, 6U, 0U};
     EXPECT_CALL(provider, Transaction(_, 1U, 100U, _))
-        .WillOnce(Invoke([&](nx_i2c_message_t* messages, size_t, nx_time_us_t,
-                             size_t* transferred) {
+        .WillOnce([&](nx_i2c_message_t* messages, size_t, nx_time_us_t,
+                      size_t* transferred) {
             EXPECT_FALSE(messages[0].read);
             EXPECT_EQ(messages[0].length, 3U);
             EXPECT_EQ(std::memcmp(messages[0].buffer.tx, write, 3U), 0);
             *transferred = 3U;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(port.exchange(port.context, write, 3U, nullptr, 0U, 100U),
               NX_SUCCESS);
 }
@@ -591,19 +590,19 @@ TEST(TMP117I2C, ShortSuccessAndTransportErrorsNeverPretendFullRegisters) {
     uint8_t pointer = 0U;
     uint8_t read[2]{};
     EXPECT_CALL(provider, Transaction(_, 2U, 100U, _))
-        .WillOnce(Invoke(
+        .WillOnce(
             [](nx_i2c_message_t*, size_t, nx_time_us_t, size_t* transferred) {
                 *transferred = 2U;
                 return NX_SUCCESS;
-            }));
+            });
     EXPECT_EQ(port.exchange(port.context, &pointer, 1U, read, 2U, 100U),
               NX_ERROR_IO);
     EXPECT_CALL(provider, Transaction(_, 2U, 100U, _))
-        .WillOnce(Invoke(
+        .WillOnce(
             [](nx_i2c_message_t*, size_t, nx_time_us_t, size_t* transferred) {
                 *transferred = 1U;
                 return NX_ERROR_ARBITRATION;
-            }));
+            });
     EXPECT_EQ(port.exchange(port.context, &pointer, 1U, read, 2U, 100U),
               NX_ERROR_ARBITRATION);
 }

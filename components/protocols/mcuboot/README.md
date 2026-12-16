@@ -4,8 +4,8 @@
 选定的 TEST／confirm／revert 软件实现；两个 profile 使用不同公开 target 和操作
 scope，可存在于同一构建图的不同最终镜像。
 
-本组件集成 MCUboot 2.4.0 普通 API，固定组织提交
-`62471ebd5825ef05b7c10922a15ed70f8ade9426`。它复用官方 bootutil，以及同一提交内
+本组件集成 MCUboot 2.5.0 普通 API，上游和组织提交见
+[来源锁](../../../dependencies/mcuboot.lock.json)。它复用官方 bootutil，以及同一提交内
 TinyCrypt P256／SHA256 与 vendored ASN.1 parser。已审软件目标为 STM32F407VET6；
 其他硬件、电源、时钟与 Flash 模式需要各自准入证据。
 
@@ -16,7 +16,9 @@ trailer 对齐，以及非 ECC 的 4 字节 Flash 编程单元。FIH 明确关�
 
 目录分开保存通用 C11 控制头 `include/nexus`、显式 Flash 装配端口 `port` 和私有
 上游配置 `profile`。`private/upstream_profile.cmake` 在主机和 ARM 参考共用官方
-内核源列表，不增加运行时转发层。bootloader 和 application control 独立最终链接。
+内核源列表。两个 profile 在导入上游目标的函数内固定关闭
+`MCUBOOT_USE_PSA_CRYPTO`，避免调用方配置引入未选源码，同时保留调用方原值。
+bootloader 和 application control 独立最终链接。
 
 ```text
 boot 镜像                              应用
@@ -38,8 +40,8 @@ boot 镜像                              应用
 的固定 GNU／LLVM 链接配置要求 `--gc-sections`，丢弃未选供应商 allocator 分支；
 不提供 allocator 实现或隐藏 heap。
 
-创建目标前核对 catalogue、精确 Git commit／tree、父 index gitlink、声明和全部
-80 个已审文件 hash。Source SDK 先通过自身 manifest，再准入无 Git payload。
+创建目标前核对 catalogue、精确 Git commit／tree、父 index gitlink、声明和来源锁中
+每份文件的 SHA-256。Source SDK 先通过自身 manifest，再准入无 Git payload。
 Development source override 仅建立开发证据，不能代替生产或 SDK 资格。
 
 BootStorage 与 TLS 的 CMake crypto-ABI 不兼容，同一最终消费者混链会在 CMake

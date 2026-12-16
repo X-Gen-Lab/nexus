@@ -22,7 +22,7 @@ class GdCdcTests(unittest.TestCase):
             self.assertNotIn("nx_stm32", bindings)
             assembly = root / "assembly.toml"
             src = (self.fixture / assembly.name).read_text().replace(
-                "../gd32f470_usbfs/board", str(self.board))
+                "../gd32f470_usbfs/board", self.board.as_posix())
             for component in ("st-usb-device", "st-usb-host"):
                 with self.subTest(component=component):
                     assembly.write_text(src.replace("schema=2", f'schema=2\ncomponents=["{component}"]'))

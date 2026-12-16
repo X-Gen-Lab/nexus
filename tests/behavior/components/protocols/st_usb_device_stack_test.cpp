@@ -16,7 +16,6 @@ extern "C" {
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 using testing::_;
-using testing::Invoke;
 using testing::NiceMock;
 using testing::Return;
 
@@ -165,12 +164,12 @@ class StUsbDeviceStack : public testing::Test {
                 n < 2U ? NX_USB_PROFILE_CONTROL : NX_USB_PROFILE_BULK};
             slots[n].storage = staging[n];
             slots[n].capacity = sizeof(staging[n]);
-            ON_CALL(endpoints[n], Submit(_)).WillByDefault(Invoke([](auto* r) {
+            ON_CALL(endpoints[n], Submit(_)).WillByDefault([](auto* r) {
                 return nx_request_admit(&r->base, NX_REQUEST_ACTIVE);
-            }));
-            ON_CALL(endpoints[n], Cancel(_)).WillByDefault(Invoke([](auto* r) {
+            });
+            ON_CALL(endpoints[n], Cancel(_)).WillByDefault([](auto* r) {
                 return nx_request_transition(&r->base, NX_REQUEST_DRAINING);
-            }));
+            });
             ON_CALL(endpoints[n], Stall(_)).WillByDefault(Return(NX_SUCCESS));
         }
         profile = {&device,
@@ -197,21 +196,20 @@ class StUsbDeviceStack : public testing::Test {
         callbacks.GetHSConfigDescriptor = HighConfigurationDescriptor;
         callbacks.GetDeviceQualifierDescriptor = QualifierDescriptor;
         callbacks.GetOtherSpeedConfigDescriptor = OtherSpeedDescriptor;
-        ON_CALL(transport, State(_)).WillByDefault(Invoke([this](auto* out) {
+        ON_CALL(transport, State(_)).WillByDefault([this](auto* out) {
             *out = latest;
             return NX_SUCCESS;
-        }));
+        });
         ON_CALL(transport, Read(_, _, _))
-            .WillByDefault(
-                Invoke([this](auto* out, size_t capacity, size_t* count) {
-                    *count = events.empty() || capacity == 0U ? 0U : 1U;
-                    if (*count != 0U) {
-                        *out = events.front();
-                        events.pop_front();
-                    }
-                    return *count == 0U ? NX_ERROR_EMPTY : NX_SUCCESS;
-                }));
-        ON_CALL(transport, Stop()).WillByDefault(Invoke([this]() {
+            .WillByDefault([this](auto* out, size_t capacity, size_t* count) {
+                *count = events.empty() || capacity == 0U ? 0U : 1U;
+                if (*count != 0U) {
+                    *out = events.front();
+                    events.pop_front();
+                }
+                return *count == 0U ? NX_ERROR_EMPTY : NX_SUCCESS;
+            });
+        ON_CALL(transport, Stop()).WillByDefault([this]() {
             for (auto& slot : slots)
                 if (slot.pending &&
                     nx_request_state(&slot.request.base) != NX_REQUEST_SETTLED)
@@ -219,7 +217,7 @@ class StUsbDeviceStack : public testing::Test {
                                       0U);
             latest.started = false;
             return NX_SUCCESS;
-        }));
+        });
     }
     void Start() {
         ASSERT_EQ(NX_SUCCESS, nx_usb_profile_validate(&profile));
@@ -283,14 +281,14 @@ TEST_F(StUsbDeviceStack, ExplicitInitializationCopiesOnlyPrivateCoreRecords) {
 TEST_F(StUsbDeviceStack, OfficialGetDescriptorBorrowsOnlyOwnedStaging) {
     Start();
     Setup(0x80U, 6U, 0x100U, 18U);
-    EXPECT_CALL(endpoints[0], Submit(_)).WillOnce(Invoke([this](auto* r) {
+    EXPECT_CALL(endpoints[0], Submit(_)).WillOnce([this](auto* r) {
         EXPECT_EQ(staging[0], r->in);
         EXPECT_EQ(18U, r->length);
         EXPECT_EQ(latest.epoch, r->control_epoch);
         EXPECT_EQ(NX_USB_DATA, r->stage);
         EXPECT_EQ(0, std::memcmp(r->in, device_descriptor, r->length));
         return nx_request_admit(&r->base, NX_REQUEST_ACTIVE);
-    }));
+    });
     Step();
     EXPECT_TRUE(slots[0].pending);
 }
@@ -376,12 +374,12 @@ TEST_F(StUsbDeviceStack, ShortOutCopiesOnlyConfirmedBytesBeforeClassCallback) {
                                               output.data(), 70U));
     staging[3][0] = 0x12U;
     staging[3][1] = 0x34U;
-    EXPECT_CALL(driver, DataOut(1U)).WillOnce(Invoke([&output](uint8_t) {
+    EXPECT_CALL(driver, DataOut(1U)).WillOnce([&output](uint8_t) {
         EXPECT_EQ(0x12U, output[0]);
         EXPECT_EQ(0x34U, output[1]);
         EXPECT_EQ(0xa5U, output[2]);
         return USBD_OK;
-    }));
+    });
     Finish(3U, 2U);
     Step();
     EXPECT_EQ(2U, USBD_LL_GetRxDataSize(&stack.middleware, 1U));
@@ -510,10 +508,10 @@ TEST_F(StUsbDeviceStack, CoreOutTailDoesNotBorrowItsOversizedMaxArgument) {
               nx_st_usb_device_stack_initialize(&stack, &guarded_rx.config,
                                                 &descriptors, &callbacks));
     Setup(0x40U, 0x55U, 0U, sizeof(guarded_rx.bytes));
-    EXPECT_CALL(driver, Setup(_, _)).WillOnce(Invoke([this](auto* core, auto*) {
+    EXPECT_CALL(driver, Setup(_, _)).WillOnce([this](auto* core, auto*) {
         return static_cast<uint8_t>(USBD_CtlPrepareRx(
             core, guarded_rx.bytes, sizeof(guarded_rx.bytes)));
-    }));
+    });
     Step();
     ASSERT_EQ(64U, slots[1].request.length);
     Finish(1U, 64U);

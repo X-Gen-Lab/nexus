@@ -68,20 +68,8 @@ F4_SELECTED_API = 'stm32f4-reviewed-hal-ll-controllers'
 class OfficialHeaderClosureTests(unittest.TestCase):
     def test_f4_closes_exact_headers_and_reviewed_controller_sources(self):
         from tools.maintenance import stm32f4_hal_lock as f4
-        additions = {
-            'Inc/stm32f4xx_hal_eth.h': {
-                'bytes': 89154,
-                'sha256': '596e6eb83351a5cb3cad97750f2c7536069c278bb58fc52ccce74a0bfc34beb5'},
-            'Inc/stm32f4xx_hal_def.h': {
-                'bytes': 7563,
-                'sha256': 'c8eb3f7b393f8c5a0c32e16ccfa101c83ddb59e96bd42239b8a5c5d4da83e97f'},
-            'Inc/Legacy/stm32_hal_legacy.h': {
-                'bytes': 240833,
-                'sha256': '8c2d2feb90e8ed88fe5756f3f1616a2b67aa1cd0858da8b130ed69607688c8c0'}}
         original = json.loads((ROOT / f4.LOCK_NAME).read_text())
         candidate = copy.deepcopy(original)
-        candidate['files'].update(additions)
-        candidate['selected_api'] = F4_SELECTED_API
         for name in F4_REQUIRED_FILES:
             data = subprocess.run(
                 ['git', '-C', str(ROOT / f4.DIRECTORY), 'cat-file', 'blob',

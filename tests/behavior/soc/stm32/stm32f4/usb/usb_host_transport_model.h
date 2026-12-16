@@ -5,6 +5,9 @@
  */
 #ifndef NEXUS_USB_HOST_TRANSPORT_MODEL_H
 #define NEXUS_USB_HOST_TRANSPORT_MODEL_H
+/* The forced model include must select the vendor profile before LL types. */
+#include "stm32f4xx_hal_conf.h"
+
 #include "drivers/usb/stm32f407_usb_host.h"
 #ifdef __cplusplus
 extern "C" {

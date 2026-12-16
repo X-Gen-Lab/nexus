@@ -12,6 +12,17 @@
 | docs-build.yml | 锁定工具、文档测试、Doxygen 和严格中英文站点构建 |
 | docs-publish.yml | 复用本次 Pages 制品部署；main 手动入口只构建文档一次再部署 |
 | security.yml | 依赖审计、CodeQL 和秘密扫描 |
+| dependency-review.yml | 每月一次或手动对照顶层 gitlink、上游正式标签、镜像和 STM32Cube 配套 |
+
+依赖维护者可在完整平台仓库根目录手动运行
+`python -B -m tools.maintenance.upstream_report --online`。它只读当前提交与公开标签，
+无需初始化子模块。月度工作流只上传本次 JSON，不修改来源锁、不创建升级 PR。
+报告单列 Mbed TLS 锁中的 TF-PSA Crypto 与共用 Framework 镜像引用，递归检出仍由
+准备器按实际选择核验。报告中的 `different` 包含组织修订和厂商配套。
+新标签在镜像中缺失只作为观察结果。若查询失败、现有保留引用或组织修订与所选提交
+不符、同名候选标签冲突或已有套件标签漂移，检查失败，维护者根据
+`failures` 逐项复查对应仓库。正式标签按命名规则筛选，发行状态、许可、配套和
+兼容性仍须在升级时按[依赖维护流程](../../docs/development/dependencies.md)审查。
 
 Security Analysis 在 PR、push、合并队列和定时运行时执行 Python CodeQL、依赖审计和
 秘密扫描。只有手动运行并明确选择 `include_cpp` 时，才另行跟踪 C++ 构建和分析。

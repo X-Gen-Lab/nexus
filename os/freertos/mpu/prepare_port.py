@@ -16,33 +16,33 @@ SPEC.loader.exec_module(PATCH)
 PATCH_ROOT = Path(__file__).with_name("patches")
 
 HASHES = {
-    "ARM_CM3_MPU": "db5c79a7e3a28be646fab96729ac6620d5154392c6dd2e9d0debabe8690911e7",
-    "ARM_CM4_MPU": "6df67233a5a97a6539c205e73b59507b697142afffed426d2efd0111a7fc9b20",
+    "ARM_CM3_MPU": "0e2ee7360ff19d01d015f6e06741036504e90a94d92a0efbd3c32b2e2f5222df",
+    "ARM_CM4_MPU": "cd5ff09c117bd461c683936792c4fd8cfb2f3d304bd71fd2cad65e3f7ca6c209",
 }
 ORIGINAL = "portMPU_REGION_ATTRIBUTE_REG = ( portMPU_REGION_READ_WRITE | portMPU_REGION_EXECUTE_NEVER ) |"
 
-PORT_V8_HASH = "0896f3232a773b553d8eb57a6fed8838a0c555386fdbb28bef791161339b6c65"
+PORT_V8_HASH = "0b417d63963e6a629123d46188e12953d0206e8801c551adaa37fe733a0070cc"
 HASHES.update({name: PORT_V8_HASH for name in (
     "ARM_CM23_NTZ/non_secure", "ARM_CM33_NTZ/non_secure",
     "ARM_CM55_NTZ/non_secure", "ARM_CM85_NTZ/non_secure")})
 ASSEMBLY_HASHES = {
-    "ARM_CM23_NTZ/non_secure": "54a6bcb679672ae11faa06cf96a5a0b018da1ce0fe8446665ab95b1d11823b15",
-    **{name: "524ffdb5144274bd0636431b787a933057e748373e5bcdce217d5a166e2ebbe9" for name in (
+    "ARM_CM23_NTZ/non_secure": "e1e3bd143b46c3aaa11466aa9e410a677ef5f01c1f2e6eb39e9e220838c7c83c",
+    **{name: "c47fb9f364128fa56c37ee4e1a47266b581b2cae9f2daa4a472482c76d3e6338" for name in (
         "ARM_CM33_NTZ/non_secure", "ARM_CM55_NTZ/non_secure", "ARM_CM85_NTZ/non_secure")},
 }
 
 
 VENEER_HASHES = {
-    "ARM_CM3_MPU": "58830afa90dc33943e5cd0a5b49aec398a733a7ffaf1c910e623d155466ba449",
-    "ARM_CM4_MPU": "58830afa90dc33943e5cd0a5b49aec398a733a7ffaf1c910e623d155466ba449",
-    "ARM_CM23_NTZ/non_secure": "2ce9bcd94fb291f35d9ccd5e037ae405a7f68b73fe1054a511c54d4153e5f3b1",
-    "ARM_CM33_NTZ/non_secure": "620a82d247820b4f0ab8b158eb1411b29e21b308155d42176b9ffaaf4f95fd93",
-    "ARM_CM55_NTZ/non_secure": "620a82d247820b4f0ab8b158eb1411b29e21b308155d42176b9ffaaf4f95fd93",
-    "ARM_CM85_NTZ/non_secure": "620a82d247820b4f0ab8b158eb1411b29e21b308155d42176b9ffaaf4f95fd93",
+    "ARM_CM3_MPU": "9621f9ebafa7ae924816a2ab5e2e6db39ed5d716facb9ac41ecc1b4be311e139",
+    "ARM_CM4_MPU": "9621f9ebafa7ae924816a2ab5e2e6db39ed5d716facb9ac41ecc1b4be311e139",
+    "ARM_CM23_NTZ/non_secure": "e43399d18508627001cc4ccde52477c69a6896f02899503bb25672fd15df1e64",
+    "ARM_CM33_NTZ/non_secure": "6d2ef0092c7c7dda12fa0678b48a2fd7f2fb2c868dee1541380052b491cbb40b",
+    "ARM_CM55_NTZ/non_secure": "6d2ef0092c7c7dda12fa0678b48a2fd7f2fb2c868dee1541380052b491cbb40b",
+    "ARM_CM85_NTZ/non_secure": "6d2ef0092c7c7dda12fa0678b48a2fd7f2fb2c868dee1541380052b491cbb40b",
 }
 
 
-NUMBERS_HASH = "6701d2eac55e478e90d62ff2947b0d2c7f5157f3b344bcfec47ac80186c57816"
+NUMBERS_HASH = "6210156a842b8f0443de86b0077c02ff776c766b74d8a5d215301caaf20b1256"
 
 
 def port_name(source: Path) -> str:
@@ -70,7 +70,7 @@ def publish(output: Path, text: str) -> None:
     """Only complete, validated transformations reach the build output."""
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(output.name + ".tmp")
-    temporary.write_text(text, encoding="utf-8")
+    temporary.write_text(text, encoding="utf-8", newline="\n")
     temporary.replace(output)
 
 

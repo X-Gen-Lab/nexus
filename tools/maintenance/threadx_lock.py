@@ -23,8 +23,8 @@ from tools.maintenance import source_catalogue  # noqa: E402
 
 ORIGIN = "https://github.com/eclipse-threadx/threadx.git"
 # An installed SDK cannot derive the upstream tree from a partial source export.
-SDK_REVISION = ("93387b0a60382a29579bbad5045c68328e3751df",
-                "42be790d602cb76f55090e5a7c418df7ea2b3428")
+SDK_REVISION = ("b2868c3d2849aab95d04cedcf8885d3f81798c86",
+                "d3bbd506ce26d4b3c507e03ecc3b3e8e9704fff7")
 PORTS = frozenset({"linux", "cortex_m3", "cortex_m4"})
 # These official Cortex-M helpers are not composed by the reviewed GNU port: Nexus
 # owns bootstrap/exception entry and uses the selected interrupt-control path.
@@ -90,7 +90,7 @@ def contract(lock):
     if (lock["repository"] != ORIGIN or not isinstance(lock["commit"], str) or
             not HEX40.fullmatch(lock["commit"]) or
             not isinstance(lock["tag"], str) or
-            not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]{6}_rel", lock["tag"])):
+            not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]{6}[a-z]?_rel", lock["tag"])):
         raise ValueError("Exact official ThreadX origin, commit and release required")
     common = path_list(lock["common"], "common/src", ".c", 185)
     fields(lock["ports"], PORTS, "ThreadX ports")
@@ -174,7 +174,7 @@ def verify(source, lock_path, port, *, packaged_commit=None):
                 Path(git(source, "rev-parse", "--show-toplevel")) != source or
                 git(source, "rev-parse", "HEAD") != lock["commit"] or
                 git(source, "config", "--get-all", "remote.origin.url") != approved_fetch or
-                git(source, "rev-parse", lock["tag"] + "^{commit}") != lock["commit"]):
+                git(source, "rev-parse", "refs/tags/" + lock["tag"] + "^{commit}") != lock["commit"]):
             raise ValueError("ThreadX checkout differs from exact official locked revision")
     elif packaged_commit != lock["commit"]:
         raise ValueError("Packaged ThreadX dependency commit differs from source lock")

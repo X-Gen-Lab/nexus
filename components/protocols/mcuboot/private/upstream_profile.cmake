@@ -2,6 +2,8 @@
 # Author: Nexus Team
 function(nexus_mcuboot_upstream_target source)
     if(NOT TARGET bootutil)
+        # Keep both TinyCrypt profiles independent of the caller's PSA setting.
+        set(MCUBOOT_USE_PSA_CRYPTO OFF)
         add_subdirectory(
             "${source}/boot/bootutil"
             "${CMAKE_CURRENT_BINARY_DIR}/upstream-bootutil"

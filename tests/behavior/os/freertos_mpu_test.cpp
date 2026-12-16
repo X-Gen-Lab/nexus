@@ -106,11 +106,10 @@ class FreeRtosMpu : public testing::Test {
             .WillByDefault(testing::Return(nx_arch_irq_masks_t{0U, 0U, 0U}));
         ON_CALL(kernel, scheduler())
             .WillByDefault(testing::Return(taskSCHEDULER_RUNNING));
-        ON_CALL(kernel, layout(testing::_))
-            .WillByDefault(testing::Invoke([this](auto* output) {
-                *output = memory;
-                return NX_SUCCESS;
-            }));
+        ON_CALL(kernel, layout(testing::_)).WillByDefault([this](auto* output) {
+            *output = memory;
+            return NX_SUCCESS;
+        });
         ON_CALL(kernel, current())
             .WillByDefault(testing::Return(
                 reinterpret_cast<TaskHandle_t>(uintptr_t{0x5678U})));
@@ -127,7 +126,7 @@ class FreeRtosMpu : public testing::Test {
 
 TEST_F(FreeRtosMpu, CreatesActualRestrictedStaticTaskWithProtectedCompleteTcb) {
     EXPECT_CALL(kernel, create(testing::_, testing::_))
-        .WillOnce(testing::Invoke([this](const auto* input, auto* output) {
+        .WillOnce([this](const auto* input, auto* output) {
             EXPECT_EQ(input->pvTaskCode, user_entry);
             EXPECT_EQ(input->puxStackBuffer, config.stack);
             EXPECT_EQ(input->pxTaskBuffer, &task->control);
@@ -147,7 +146,7 @@ TEST_F(FreeRtosMpu, CreatesActualRestrictedStaticTaskWithProtectedCompleteTcb) {
             EXPECT_EQ(input->xRegions[1].ulLengthInBytes, 0U);
             *output = handle;
             return pdPASS;
-        }));
+        });
     EXPECT_EQ(nx_freertos_mpu_task_start(task, &config), NX_SUCCESS);
     EXPECT_EQ(task->handle, handle);
     EXPECT_CALL(kernel, create(testing::_, testing::_)).Times(0);
@@ -294,7 +293,7 @@ TEST_F(FreeRtosMpu, AcceptsExactReadOnlyDataAndNoContextWithoutExtraMapping) {
     config.context = nullptr;
     config.context_bytes = 0;
     EXPECT_CALL(kernel, create(testing::_, testing::_))
-        .WillOnce(testing::Invoke([this](const auto* input, auto* output) {
+        .WillOnce([this](const auto* input, auto* output) {
 #if NEXUS_ARCH_MPU_VERSION == 7
             EXPECT_EQ(input->xRegions[0].ulParameters & (0x7UL << 24),
                       portMPU_REGION_READ_ONLY);
@@ -306,7 +305,7 @@ TEST_F(FreeRtosMpu, AcceptsExactReadOnlyDataAndNoContextWithoutExtraMapping) {
 #endif
             *output = handle;
             return pdPASS;
-        }));
+        });
     EXPECT_EQ(nx_freertos_mpu_task_start(task, &config), NX_SUCCESS);
 }
 
@@ -321,11 +320,11 @@ TEST_F(FreeRtosMpu, KernelAdmissionFailureRetainsNoHandle) {
 TEST_F(FreeRtosMpu, V8AcceptsGranularRegionWithoutPowerOfTwoWidening) {
     region[0].bytes = 96;
     EXPECT_CALL(kernel, create(testing::_, testing::_))
-        .WillOnce(testing::Invoke([this](const auto* input, auto* output) {
+        .WillOnce([this](const auto* input, auto* output) {
             EXPECT_EQ(input->xRegions[0].ulLengthInBytes, 96U);
             *output = handle;
             return pdPASS;
-        }));
+        });
     EXPECT_EQ(nx_freertos_mpu_task_start(task, &config), NX_SUCCESS);
 }
 #endif

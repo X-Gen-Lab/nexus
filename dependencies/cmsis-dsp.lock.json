@@ -5,8 +5,8 @@
   "path": "vendors/arm/CMSIS_DSP",
   "upstream_url": "https://github.com/ARM-software/CMSIS-DSP.git",
   "fetch_url": "https://github.com/X-Gen-Lab/CMSIS-DSP.git",
-  "commit": "9f64ba31591e527c505951943b4b95b0eb2f834b",
-  "tree": "91e7380669cb4ecb0cdefeb253ed52eb1f97b479",
+  "commit": "4b6f26593e9d3b24a9bc93b3646a3a859238eae2",
+  "tree": "64702d40fbc292525288677ced2ff35099e03c50",
   "license": {
     "path": "LICENSE",
     "expression": "Apache-2.0"
@@ -30,7 +30,7 @@
     "Include/arm_vec_math_f16.h": "ad82dce0d40d2d3b9e6846422f71e704fac3e44b8748d37cac3db3463a2eacf3",
     "Include/dsp/basic_math_functions.h": "2fd5814907f67fa95d2df2942e50fee41ee33cbeb8d3812c417e66a2fcf58d64",
     "Include/dsp/basic_math_functions_f16.h": "6c337c3c05954359b4c01419c9bde1681e988f83a937be42ba0626c00a77fa42",
-    "Include/dsp/bayes_functions.h": "ee9da4421968acd59395fba4fe041e4a382a18b2679218734f7c2d2aea1bd364",
+    "Include/dsp/bayes_functions.h": "744b0b6dc2d9b6eee25bef6db0ba627834d1bd30909c409f8d09f215c6b5f70f",
     "Include/dsp/bayes_functions_f16.h": "f2e9c3d423f05d42165c572b0bb2a89efa08b975227449f43cbe1b72b0ac4b66",
     "Include/dsp/complex_math_functions.h": "3dd99889fa6e95a6e398025f06b1deb9fb304dd6618dbaaf8e9cc0240424af03",
     "Include/dsp/complex_math_functions_f16.h": "d2a276231271679b9a50e8d0a59677e1812a271b07a5e8c2ec77472df9695f32",

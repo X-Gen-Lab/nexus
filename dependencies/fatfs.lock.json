@@ -5,8 +5,8 @@
   "path": "ext/fatfs",
   "upstream_url": "https://github.com/STMicroelectronics/stm32-mw-fatfs.git",
   "fetch_url": "https://github.com/X-Gen-Lab/stm32-mw-fatfs.git",
-  "commit": "dd9126e957ae841a13ccbe2115d39a1fb7414126",
-  "tree": "c209e3e0e10868f5348515e1fe33602df5868183",
+  "commit": "620520d23f72b49503f7cd030a14197a3598a36a",
+  "tree": "09f6b3c62718d09d5d0a5e4495f14ff41db524f2",
   "license": {
     "path": "LICENSE.md",
     "expression": "BSD-3-Clause"

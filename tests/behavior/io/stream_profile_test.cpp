@@ -136,10 +136,10 @@ TEST_F(StreamProfile, AdcRateExceedingEnvelopeRejectsBeforeInfoOrStart) {
 TEST_F(StreamProfile, AdcUsesActualWholeScanStorageBeforeStarting) {
     Initialize(400U);
     EXPECT_CALL(boundary, AdcInfo(testing::_))
-        .WillOnce(testing::Invoke([](nx_adc_info_t* info) {
+        .WillOnce([](nx_adc_info_t* info) {
             *info = {12U, 3300U, 2U};
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_CALL(boundary, AdcStart(&stream, 1000U))
         .WillOnce(testing::Return(NX_ERROR_IO));
     EXPECT_EQ(NX_ERROR_IO,
@@ -148,10 +148,10 @@ TEST_F(StreamProfile, AdcUsesActualWholeScanStorageBeforeStarting) {
 TEST_F(StreamProfile, AdcProfileCannotUnderstateSelectedScanByteWidth) {
     adc_profile.budget.unit_bytes = 2U;
     EXPECT_CALL(boundary, AdcInfo(testing::_))
-        .WillOnce(testing::Invoke([](nx_adc_info_t* info) {
+        .WillOnce([](nx_adc_info_t* info) {
             *info = {12U, 3300U, 2U};
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(NX_ERROR_INVALID,
               nx_adc_stream_profile_start(&adc_profile, &stream, 1000U));
 }

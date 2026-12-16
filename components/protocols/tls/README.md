@@ -7,9 +7,11 @@
 
 ## 架构与目标
 
-无参数 `nexus_add_tls()` 根据组织的精确 Mbed TLS 4.1.1／TF-PSA-Crypto source lock
-创建可选 `Nexus::TLS`。仅定义 helper 不会配置或链接厂商库；Native Google 合同和
-选择该组件的产品显式调用它。当前只有一个固定 profile 和一个串行 PSA 所有者。
+无参数 `nexus_add_tls()` 按[来源锁](../../../dependencies/mbedtls.lock.json)选择
+Mbed TLS 4.3.0 与 TF-PSA Crypto 1.3.0，创建可选的 `Nexus::TLS`。两处 Framework
+引用同一提交。构建使用官方发行包中的生成文件，保持 `GEN_FILES=OFF`。
+Native Google 合同和选择该组件的产品显式调用 helper 时才配置厂商库。
+当前只有一个固定 profile 和一个串行 PSA 所有者。
 
 产品执行者调用 Nexus TLS 客户端；客户端通过 `nx_byte_stream_t` 读写传输，官方
 Mbed TLS／PSA CTR DRBG 使用调用者 arena 和显式熵端口。可信 UTC 与单调 deadline
@@ -83,7 +85,8 @@ entropy-driver API，再经库的调理和 CTR DRBG。runtime 拒绝默认／未
 server 产品 API、TLS 1.3、renegotiation、session resumption、多 session 并发、
 PEM／文件加载、证书策略或吊销服务；对端与证书链必须适合此 profile，不能当作通用
 互联网 TLS 配置。实际预处理配置禁用 PQCP／MLDSA、内建平台熵和 external-raw-RNG
-绕过。未使用官方 lwIP `altcp_mbedtls`，因为其旧私有头假设不兼容 Mbed TLS 4.1。
+绕过。lwIP 的 `altcp_mbedtls` 依赖当前 Mbed TLS 未提供的私有头
+`mbedtls/ssl_internal.h`，本组件通过 `nx_byte_stream_t` 接入传输。
 
 ## 源码与验证入口
 

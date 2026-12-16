@@ -17,7 +17,6 @@ namespace {
 using ::testing::_;
 using ::testing::AnyNumber;
 using ::testing::DoDefault;
-using ::testing::Invoke;
 using ::testing::NiceMock;
 using ::testing::Return;
 
@@ -80,45 +79,42 @@ class BusClear : public ::testing::Test {
 
     /** \brief Install external electrical behavior without running recovery. */
     void SetUp() override {
-        ON_CALL(pins, acquire()).WillByDefault(Invoke([this]() {
+        ON_CALL(pins, acquire()).WillByDefault([this]() {
             leased = true;
             scl_low = false;
             sda_low = false;
             return NX_SUCCESS;
-        }));
-        ON_CALL(pins, drive(_, _))
-            .WillByDefault(Invoke([this](bool scl, bool sda) {
-                EXPECT_TRUE(leased);
-                if (scl_low && !scl && !sda) {
-                    ++pulses;
-                }
-                scl_low = scl;
-                sda_low = sda;
-                drives.emplace_back(scl, sda);
-                return NX_SUCCESS;
-            }));
+        });
+        ON_CALL(pins, drive(_, _)).WillByDefault([this](bool scl, bool sda) {
+            EXPECT_TRUE(leased);
+            if (scl_low && !scl && !sda) {
+                ++pulses;
+            }
+            scl_low = scl;
+            sda_low = sda;
+            drives.emplace_back(scl, sda);
+            return NX_SUCCESS;
+        });
         EXPECT_CALL(pins, drive(_, _))
             .Times(AnyNumber())
             .WillRepeatedly(DoDefault());
-        ON_CALL(pins, sample(_, _))
-            .WillByDefault(Invoke([this](bool* scl, bool* sda) {
-                EXPECT_TRUE(leased);
-                *scl = !scl_low && now >= scl_stretch_until;
-                *sda = !sda_low && !stuck_sda && pulses >= release_after;
-                return NX_SUCCESS;
-            }));
-        ON_CALL(pins, wait(_))
-            .WillByDefault(Invoke([this](nx_time_us_t target) {
-                EXPECT_GT(target, now);
-                waits.push_back(target);
-                now = target;
-                return NX_SUCCESS;
-            }));
-        ON_CALL(pins, release()).WillByDefault(Invoke([this]() {
+        ON_CALL(pins, sample(_, _)).WillByDefault([this](bool* scl, bool* sda) {
+            EXPECT_TRUE(leased);
+            *scl = !scl_low && now >= scl_stretch_until;
+            *sda = !sda_low && !stuck_sda && pulses >= release_after;
+            return NX_SUCCESS;
+        });
+        ON_CALL(pins, wait(_)).WillByDefault([this](nx_time_us_t target) {
+            EXPECT_GT(target, now);
+            waits.push_back(target);
+            now = target;
+            return NX_SUCCESS;
+        });
+        ON_CALL(pins, release()).WillByDefault([this]() {
             EXPECT_TRUE(leased);
             leased = false;
             return NX_SUCCESS;
-        }));
+        });
     }
 
     /** \brief Bind reviewed timings and a separate caller-owned session. */
@@ -266,16 +262,16 @@ TEST_F(BusClear, FiniteInitialStretchCompletesWithoutRecoveryPulses) {
 TEST_F(BusClear, DeadlineDuringPulsePreservesTimeoutAndIndependentSTOPSuccess) {
     ASSERT_EQ(initialize(), NX_SUCCESS);
     EXPECT_CALL(pins, sample(_, _))
-        .WillOnce(Invoke([](bool* scl, bool* sda) {
+        .WillOnce([](bool* scl, bool* sda) {
             *scl = true;
             *sda = false;
             return NX_SUCCESS;
-        }))
-        .WillRepeatedly(Invoke([this](bool* scl, bool* sda) {
+        })
+        .WillRepeatedly([this](bool* scl, bool* sda) {
             *scl = !scl_low;
             *sda = !sda_low;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(nx_i2c_bus_clear_run(&clear, 15, 100, &result), NX_ERROR_TIMEOUT);
     EXPECT_EQ(result.primary, NX_ERROR_TIMEOUT);
     EXPECT_EQ(result.cleanup, NX_SUCCESS);
@@ -290,16 +286,16 @@ TEST_F(BusClear, PrimaryPinErrorIsPreservedAfterSuccessfulSTOPAndRelease) {
         .WillOnce(Return(NX_ERROR_PERMISSION))
         .WillRepeatedly(DoDefault());
     EXPECT_CALL(pins, sample(_, _))
-        .WillOnce(Invoke([](bool* scl, bool* sda) {
+        .WillOnce([](bool* scl, bool* sda) {
             *scl = true;
             *sda = false;
             return NX_SUCCESS;
-        }))
-        .WillRepeatedly(Invoke([this](bool* scl, bool* sda) {
+        })
+        .WillRepeatedly([this](bool* scl, bool* sda) {
             *scl = !scl_low;
             *sda = !sda_low;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(nx_i2c_bus_clear_run(&clear, 100, 200, &result),
               NX_ERROR_PERMISSION);
     EXPECT_EQ(result.primary, NX_ERROR_PERMISSION);
@@ -414,14 +410,14 @@ TEST_F(BusClear, WaitFailurePreservesItsPrimaryAndAllowsBoundedSTOPCleanup) {
     ASSERT_EQ(initialize(), NX_SUCCESS);
     scl_stretch_until = 12;
     EXPECT_CALL(pins, wait(_))
-        .WillOnce(Invoke([this](nx_time_us_t target) {
+        .WillOnce([this](nx_time_us_t target) {
             now = target;
             return NX_ERROR_CANCELLED;
-        }))
-        .WillRepeatedly(Invoke([this](nx_time_us_t target) {
+        })
+        .WillRepeatedly([this](nx_time_us_t target) {
             now = target;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(nx_i2c_bus_clear_run(&clear, 100, 200, &result),
               NX_ERROR_CANCELLED);
     EXPECT_EQ(result.primary, NX_ERROR_CANCELLED);
@@ -431,11 +427,11 @@ TEST_F(BusClear, WaitFailurePreservesItsPrimaryAndAllowsBoundedSTOPCleanup) {
 
 TEST_F(BusClear, SuccessfulLateLeaseReturnReportsTimeoutWithoutInventingLease) {
     ASSERT_EQ(initialize(), NX_SUCCESS);
-    EXPECT_CALL(pins, release()).WillOnce(Invoke([this]() {
+    EXPECT_CALL(pins, release()).WillOnce([this]() {
         leased = false;
         now = 201;
         return NX_SUCCESS;
-    }));
+    });
     EXPECT_EQ(nx_i2c_bus_clear_run(&clear, 100, 200, &result),
               NX_ERROR_TIMEOUT);
     EXPECT_EQ(result.primary, NX_SUCCESS);
@@ -470,11 +466,11 @@ TEST_F(BusClear, FailedPhysicalSCLLowCannotCountAPulseOrReturnTheLease) {
     ASSERT_EQ(initialize(), NX_SUCCESS);
     release_after = 1;
     EXPECT_CALL(pins, sample(_, _))
-        .WillRepeatedly(Invoke([this](bool* scl, bool* sda) {
+        .WillRepeatedly([this](bool* scl, bool* sda) {
             *scl = true;
             *sda = !sda_low && pulses >= release_after;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_CALL(pins, release()).Times(0);
     EXPECT_EQ(nx_i2c_bus_clear_run(&clear, 100, 200, &result), NX_ERROR_IO);
     EXPECT_EQ(result.primary, NX_ERROR_IO);
@@ -486,11 +482,11 @@ TEST_F(BusClear, FailedPhysicalSCLLowCannotCountAPulseOrReturnTheLease) {
 TEST_F(BusClear, STOPRequiresObservedSDALowBeforeReleasingItsClock) {
     ASSERT_EQ(initialize(), NX_SUCCESS);
     EXPECT_CALL(pins, sample(_, _))
-        .WillRepeatedly(Invoke([this](bool* scl, bool* sda) {
+        .WillRepeatedly([this](bool* scl, bool* sda) {
             *scl = !scl_low;
             *sda = true;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_CALL(pins, drive(false, true)).Times(0);
     EXPECT_CALL(pins, release()).Times(0);
     EXPECT_EQ(nx_i2c_bus_clear_run(&clear, 100, 200, &result), NX_ERROR_IO);
@@ -502,14 +498,13 @@ TEST_F(BusClear, STOPRequiresObservedSDALowBeforeReleasingItsClock) {
 
 TEST_F(BusClear, SCLFallingDuringSTOPSetupDoesNotReleaseSDAOrInventSTOP) {
     ASSERT_EQ(initialize(), NX_SUCCESS);
-    EXPECT_CALL(pins, wait(_))
-        .WillRepeatedly(Invoke([this](nx_time_us_t target) {
-            now = target;
-            if (!scl_low && sda_low) {
-                scl_stretch_until = now + 1000;
-            }
-            return NX_SUCCESS;
-        }));
+    EXPECT_CALL(pins, wait(_)).WillRepeatedly([this](nx_time_us_t target) {
+        now = target;
+        if (!scl_low && sda_low) {
+            scl_stretch_until = now + 1000;
+        }
+        return NX_SUCCESS;
+    });
     EXPECT_CALL(pins, drive(false, false)).Times(0);
     EXPECT_CALL(pins, release()).Times(0);
     EXPECT_EQ(nx_i2c_bus_clear_run(&clear, 100, 200, &result), NX_ERROR_IO);
@@ -521,14 +516,13 @@ TEST_F(BusClear, SCLFallingDuringSTOPSetupDoesNotReleaseSDAOrInventSTOP) {
 TEST_F(BusClear, ShortenedPhysicalHighPeriodDoesNotCountACompletedPulse) {
     ASSERT_EQ(initialize(), NX_SUCCESS);
     release_after = 1;
-    EXPECT_CALL(pins, wait(_))
-        .WillRepeatedly(Invoke([this](nx_time_us_t target) {
-            now = target;
-            if (!scl_low && !sda_low) {
-                scl_stretch_until = now + 1000;
-            }
-            return NX_SUCCESS;
-        }));
+    EXPECT_CALL(pins, wait(_)).WillRepeatedly([this](nx_time_us_t target) {
+        now = target;
+        if (!scl_low && !sda_low) {
+            scl_stretch_until = now + 1000;
+        }
+        return NX_SUCCESS;
+    });
     EXPECT_CALL(pins, release()).Times(0);
     EXPECT_EQ(nx_i2c_bus_clear_run(&clear, 100, 200, &result), NX_ERROR_IO);
     EXPECT_EQ(result.primary, NX_ERROR_IO);

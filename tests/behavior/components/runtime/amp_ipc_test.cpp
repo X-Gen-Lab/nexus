@@ -14,7 +14,6 @@ namespace {
 using ::testing::_;
 using ::testing::AnyNumber;
 using ::testing::InSequence;
-using ::testing::Invoke;
 using ::testing::NiceMock;
 using ::testing::Return;
 class Port {
@@ -32,35 +31,34 @@ class Port {
     uint32_t last_epoch[2] = {};
     void defaults() {
         ON_CALL(*this, Claim)
-            .WillByDefault(
-                Invoke([this](const void* owner, const nx_amp_wire_slot_t*,
-                              nx_amp_role_t role, uint32_t local_epoch) {
-                    if (owners[role] != nullptr) {
-                        return NX_ERROR_BUSY;
-                    }
-                    if (local_epoch <= last_epoch[role]) {
-                        return NX_ERROR_STATE;
-                    }
-                    owners[role] = owner;
-                    last_epoch[role] = local_epoch;
-                    return NX_SUCCESS;
-                }));
-        ON_CALL(*this, Unclaim).WillByDefault(Invoke([this](const void* owner) {
+            .WillByDefault([this](const void* owner, const nx_amp_wire_slot_t*,
+                                  nx_amp_role_t role, uint32_t local_epoch) {
+                if (owners[role] != nullptr) {
+                    return NX_ERROR_BUSY;
+                }
+                if (local_epoch <= last_epoch[role]) {
+                    return NX_ERROR_STATE;
+                }
+                owners[role] = owner;
+                last_epoch[role] = local_epoch;
+                return NX_SUCCESS;
+            });
+        ON_CALL(*this, Unclaim).WillByDefault([this](const void* owner) {
             for (auto& entry : owners) {
                 if (entry == owner) {
                     entry = nullptr;
                 }
             }
-        }));
+        });
         ON_CALL(*this, Clean).WillByDefault(Return(NX_SUCCESS));
         ON_CALL(*this, Invalidate).WillByDefault(Return(NX_SUCCESS));
-        ON_CALL(*this, Acquire).WillByDefault(Invoke([](const uint32_t* word) {
+        ON_CALL(*this, Acquire).WillByDefault([](const uint32_t* word) {
             return __atomic_load_n(word, __ATOMIC_ACQUIRE);
-        }));
+        });
         ON_CALL(*this, Release)
-            .WillByDefault(Invoke([](uint32_t* word, uint32_t value) {
+            .WillByDefault([](uint32_t* word, uint32_t value) {
                 __atomic_store_n(word, value, __ATOMIC_RELEASE);
-            }));
+            });
         ON_CALL(*this, Stopped).WillByDefault(Return(NX_ERROR_BUSY));
     }
 };
@@ -442,10 +440,10 @@ TEST_F(AmpIpc, ResetDuringAckInvalidateStillRetainsBorrow) {
     auto view = receive();
     ASSERT_EQ(nx_amp_ipc_finish(view.ticket), NX_SUCCESS);
     EXPECT_CALL(port, Invalidate(&wire[0].receipt, 64))
-        .WillOnce(Invoke([this](const void*, size_t) {
+        .WillOnce([this](const void*, size_t) {
             port.Release(&receiver_boot.value, 12);
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(nx_amp_ipc_poll(ticket), NX_ERROR_STATE);
     EXPECT_TRUE(tx_slots[0].active);
     port.Release(&receiver_boot.value, 11);

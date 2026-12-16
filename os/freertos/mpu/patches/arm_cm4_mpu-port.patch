@@ -1,6 +1,6 @@
 --- upstream/port.c
 +++ reviewed/port.c
-@@ -38,6 +38,8 @@
+@@ -40,6 +40,8 @@
  /* Scheduler includes. */
  #include "FreeRTOS.h"
  #include "task.h"
@@ -8,8 +8,8 @@
 +static PRIVILEGED_DATA nx_freertos_mpu_start_t xNexusMpuStart;
  #include "mpu_syscall_numbers.h"
  
- #ifndef __VFP_FP__
-@@ -190,7 +192,7 @@
+ #ifndef __ARM_FP
+@@ -204,7 +206,7 @@
   * C portion of the SVC handler.  The SVC handler is split between an asm entry
   * and a C wrapper for simplicity of coding and maintenance.
   */
@@ -18,7 +18,7 @@
  
  /*
   * Function to enable the VFP.
-@@ -389,6 +391,7 @@
+@@ -403,6 +405,7 @@
              "blt syscall_enter              \n"
              "cmp r2, %1                     \n"
              "beq syscall_exit               \n"
@@ -26,7 +26,7 @@
              "b vSVCHandler_C                \n"
              "                               \n"
              "syscall_enter:                 \n"
-@@ -428,7 +431,7 @@
+@@ -442,7 +445,7 @@
  #endif /* #if ( configUSE_MPU_WRAPPERS_V1 == 0 ) */
  /*-----------------------------------------------------------*/
  
@@ -35,7 +35,7 @@
  {
      uint8_t ucSVCNumber;
      uint32_t ulPC;
-@@ -455,6 +458,7 @@
+@@ -469,6 +472,7 @@
      switch( ucSVCNumber )
      {
          case portSVC_START_SCHEDULER:
@@ -43,7 +43,7 @@
              prvRestoreContextOfFirstTask();
              break;
  
-@@ -816,6 +820,7 @@
+@@ -836,6 +840,7 @@
   */
  BaseType_t xPortStartScheduler( void )
  {
@@ -51,7 +51,7 @@
      /* Errata 837070 workaround must only be enabled on Cortex-M7 r0p0
       * and r0p1 cores. */
      #if ( configENABLE_ERRATA_837070_WORKAROUND == 1 )
-@@ -991,6 +996,8 @@
+@@ -1011,6 +1016,8 @@
          " dsb                   \n"
          " isb                   \n"
          " svc %0                \n" /* System call to start first task. */
@@ -60,7 +60,7 @@
          " nop                   \n"
          " .ltorg                \n"
          ::"i" ( portSVC_START_SCHEDULER ) : "memory" );
-@@ -1240,16 +1247,12 @@
+@@ -1258,16 +1265,12 @@
           * exported from linker scripts. */
          extern uint32_t * __privileged_functions_start__;
          extern uint32_t * __privileged_functions_end__;
@@ -77,7 +77,7 @@
          extern uint32_t __privileged_data_start__[];
          extern uint32_t __privileged_data_end__[];
      #endif /* if defined( __ARMCC_VERSION ) */
-@@ -1264,13 +1267,13 @@
+@@ -1282,13 +1285,13 @@
      if( portMPU_TYPE_REG == portEXPECTED_MPU_TYPE_VALUE )
      {
          /* First setup the unprivileged flash for unprivileged read only access. */
@@ -93,7 +93,7 @@
                                         ( portMPU_REGION_ENABLE );
  
          /* Setup the privileged flash for privileged only access.  This is where
-@@ -1296,14 +1299,15 @@
+@@ -1314,14 +1317,15 @@
                                         prvGetMPURegionSizeSetting( ( uint32_t ) __privileged_data_end__ - ( uint32_t ) __privileged_data_start__ ) |
                                         ( portMPU_REGION_ENABLE );
  

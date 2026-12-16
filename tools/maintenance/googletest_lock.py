@@ -20,7 +20,7 @@ from tools.evidence.common import git_observation_environment  # noqa: E402
 from tools.maintenance import cmsis_device_lock, source_catalogue  # noqa: E402
 
 ORIGIN = "https://github.com/google/googletest.git"
-UPSTREAM_COMMIT = "6910c9d9165801d8827d628cb72eb7ea9dd538c5"
+UPSTREAM_COMMIT = "063de7e9578f82b369302001269680b4b1553359"
 DIRECTORY = "ext/googletest"
 LOCK_NAME = "dependencies/googletest.lock.json"
 SCOPE = "host GoogleTest/GoogleMock targets only; no configure-time network"

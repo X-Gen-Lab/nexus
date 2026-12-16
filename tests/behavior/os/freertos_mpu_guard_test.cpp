@@ -47,9 +47,9 @@ class MpuStartGuard : public testing::Test {
                  reinterpret_cast<uintptr_t>(&memory) + sizeof(memory)};
         memory.frame[6] = static_cast<uint32_t>(facts.startup_pc);
         memory.frame[7] = 1U << 24;
-        ON_CALL(registers, snapshot()).WillByDefault(testing::Invoke([this]() {
+        ON_CALL(registers, snapshot()).WillByDefault([this]() {
             return facts;
-        }));
+        });
     }
     void TearDown() override {
         s_registers = nullptr;

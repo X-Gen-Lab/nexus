@@ -1,9 +1,9 @@
 {
-  "commit": "b6f0ed3829f3829eb358a2e7417d80bba1a42db7",
+  "commit": "6ef30cf0ef6cc29ad518f37b9e6de89b6b815f90",
   "files": {
     "Inc/Legacy/stm32_hal_legacy.h": {
-      "bytes": 240833,
-      "sha256": "8c2d2feb90e8ed88fe5756f3f1616a2b67aa1cd0858da8b130ed69607688c8c0"
+      "bytes": 242798,
+      "sha256": "dba6b809891f54c7b4e03db3f33e1a90998b77217647cbc3411ff3b763e68978"
     },
     "Inc/stm32f4xx_hal.h": {
       "bytes": 12683,
@@ -11,7 +11,7 @@
     },
     "Inc/stm32f4xx_hal_cryp.h": {
       "bytes": 28104,
-      "sha256": "11e0bb4c8c154cd36f2033ea9ebe5475beb1960fe939f5e616886736b3a84dca"
+      "sha256": "93560d717cd1934de5cf934069fb6307553719f08aae4160221774526da4f0b8"
     },
     "Inc/stm32f4xx_hal_dcmi.h": {
       "bytes": 23596,
@@ -42,16 +42,16 @@
       "sha256": "fee84421ee7847ba1e77614bd77a1ab248020330ee367befe20d13bfb5f652ba"
     },
     "Inc/stm32f4xx_hal_eth.h": {
-      "bytes": 89154,
-      "sha256": "596e6eb83351a5cb3cad97750f2c7536069c278bb58fc52ccce74a0bfc34beb5"
+      "bytes": 90459,
+      "sha256": "20c5391ec1a9132c25d38fb33335dc6d6d8dbb31318111acd0dc6ffbcbdea4df"
     },
     "Inc/stm32f4xx_hal_flash.h": {
       "bytes": 14303,
       "sha256": "10be06c6e06fcf4eb11e236641948aed861898fea235c606ae221fa72bc46638"
     },
     "Inc/stm32f4xx_hal_flash_ex.h": {
-      "bytes": 64011,
-      "sha256": "7c206f5dbed3c147a6f090ab808933132a1b06b8339623ad7174fd0a222e981c"
+      "bytes": 65035,
+      "sha256": "ec432eb3ee203e9c76bb5e91c99afef2e95f2165618418c6c09d5ae9cdf7aed6"
     },
     "Inc/stm32f4xx_hal_flash_ramfunc.h": {
       "bytes": 2206,
@@ -62,8 +62,8 @@
       "sha256": "0b40fc83363b64d3c7396a202be7a914ceaa7735ab0fa81d566ed320102b23fb"
     },
     "Inc/stm32f4xx_hal_gpio_ex.h": {
-      "bytes": 81141,
-      "sha256": "4091beefc5bf8b250f376d400f43ca028ef7378e1c7ba5c9eb5de64ec74231c0"
+      "bytes": 80322,
+      "sha256": "bdc665d9868a8cd010d836945d789ba7fedee5848fa391f4bd333edcd4ab535a"
     },
     "Inc/stm32f4xx_hal_hash.h": {
       "bytes": 26521,
@@ -74,20 +74,20 @@
       "sha256": "53ca0a8b7accf52f6145bd2f1814c170955bf5df64d97e4ecf23b0d844b5a484"
     },
     "Inc/stm32f4xx_hal_hcd.h": {
-      "bytes": 12683,
-      "sha256": "dc3cba48cf78efca0773b21fa9e63e55a752af87728ba12876600e78557db31e"
+      "bytes": 12963,
+      "sha256": "e195111ea42ddf6e96c19d5f29b4e78e945f3938736acccf3650838c2f060e7f"
     },
     "Inc/stm32f4xx_hal_ltdc.h": {
       "bytes": 33297,
       "sha256": "55295c5f9a25878a808b1f38f54166b98711833933c9f4abc31db1a555634a7b"
     },
     "Inc/stm32f4xx_hal_ltdc_ex.h": {
-      "bytes": 2368,
-      "sha256": "7ce0aeb345f4183b6bff0b24ab448a99c15a8af4729525b3d4569a0e899ad10b"
+      "bytes": 2505,
+      "sha256": "6f8641a48b047355a69351a697796549180d2aa6609c7f89c853081b26efa4c9"
     },
     "Inc/stm32f4xx_hal_pcd.h": {
-      "bytes": 19273,
-      "sha256": "6694ecb5f99106582053b1080ea192b9685131a789c37e14cd75e0952c6d6026"
+      "bytes": 19313,
+      "sha256": "358607abda11b2495dcb0402c6604309f6fb77794781eb5ede097d785f75484c"
     },
     "Inc/stm32f4xx_hal_pcd_ex.h": {
       "bytes": 3368,
@@ -182,28 +182,28 @@
       "sha256": "c4d24c2b7b8d799b8583eaf29db4ead644c4b772b116a6976912031c6c1d8903"
     },
     "Inc/stm32f4xx_ll_sdmmc.h": {
-      "bytes": 60818,
-      "sha256": "46fafb73c1c6fe5390a5a80049a28a443877c03f6dc42586cac11294f5f5a642"
+      "bytes": 60648,
+      "sha256": "87c0e799022ea52dca20c2398030e727104fab3f52f7521e2737f817347b6367"
     },
     "Inc/stm32f4xx_ll_spi.h": {
-      "bytes": 66631,
-      "sha256": "3b053ed6c58bc9ae4de03fcae86f64a14fb86ad4a36ef27a3bdf1524e93e9b54"
+      "bytes": 66636,
+      "sha256": "34b55023d7c3c64f087b34e42ac4fa0a3f1f0c873a54df3e0cfdd25cbacf120d"
     },
     "Inc/stm32f4xx_ll_system.h": {
       "bytes": 70672,
       "sha256": "d634a419a55e99b4a641fecc055e1f602d8a418bd7d822cf2f812a0965ac9a3e"
     },
     "Inc/stm32f4xx_ll_tim.h": {
-      "bytes": 174976,
-      "sha256": "0d7eb3fd74100ee33cf592c6edb2e340d85ac320364702a6cc1d0e9d22da66d2"
+      "bytes": 174975,
+      "sha256": "13c443a2aeb92409e0596dc3120fe7b41488e879f09caed06511dc3cda662d77"
     },
     "Inc/stm32f4xx_ll_usart.h": {
       "bytes": 97617,
       "sha256": "982c4448c49ddc7c6c71bd788e5354f05e96aca5e98edd0626f8ffcaefc65e79"
     },
     "Inc/stm32f4xx_ll_usb.h": {
-      "bytes": 23090,
-      "sha256": "b9b9f9da33abf806bf1a79018138ef6cab3e4e657316c299740809d86f239758"
+      "bytes": 25300,
+      "sha256": "13bd4bd0a03a5e89ee9c7b4f38aca736b85b04a5c743a956594db05f1dde872c"
     },
     "Inc/stm32f4xx_ll_utils.h": {
       "bytes": 10642,
@@ -214,16 +214,16 @@
       "sha256": "f554a0fcd1339ef7a8a93f6082bb93ac68f405f53071a8aac12299d609973ad1"
     },
     "LICENSE.md": {
-      "bytes": 1485,
-      "sha256": "376c82bcef0be563bf59b93d05cfdd4b6295e4660b55b31dd8a883bf1d6637f7"
+      "bytes": 1484,
+      "sha256": "1a0c3a2cf55d2d808048d452c6598d441f89890d62d0890147459ec6db61037a"
     },
     "Src/stm32f4xx_hal_cryp.c": {
-      "bytes": 234530,
-      "sha256": "7f685430ec5e2df8198ec27f3251fa95b59f913bdacf6716deafffd19962afe7"
+      "bytes": 235047,
+      "sha256": "3e7ff49c4f47227f0f028747037543cb7a4c6c7171a0833ad8118433998dfd7b"
     },
     "Src/stm32f4xx_hal_dcmi.c": {
-      "bytes": 37504,
-      "sha256": "a38a3771744813b2edfd3b732ebd87a9efe028156572cb1dec3fb13b199ab5e0"
+      "bytes": 37475,
+      "sha256": "f16b2353947d78c9270c11ea66ed63b2d9c4ac8d25fdbd6aa7478a75abc9328d"
     },
     "Src/stm32f4xx_hal_dma.c": {
       "bytes": 39525,
@@ -234,20 +234,20 @@
       "sha256": "f32f52062b9f1b177b4a2e69363d2beef12aa1286d1f7ac02fae86f16af69087"
     },
     "Src/stm32f4xx_hal_gpio.c": {
-      "bytes": 18844,
-      "sha256": "408908b15477b6ce2b0b9703caabcb053293d98f2f109d6e6940e076a6a3902b"
+      "bytes": 18736,
+      "sha256": "8cdbe4b272b7113f3d02d531073c5e686ddd14a856db4d3e82eb31ee8c24cf4c"
     },
     "Src/stm32f4xx_hal_hash.c": {
       "bytes": 134837,
       "sha256": "bb6a64009355f7a0ebc5f4849fcf51d1df91c18f6282068e7bc2affe21376eb4"
     },
     "Src/stm32f4xx_hal_hcd.c": {
-      "bytes": 55024,
-      "sha256": "f9dcf87244d2d5127d42afe2debb8098df56559fd51e72b26e65c6ee4e16218e"
+      "bytes": 59531,
+      "sha256": "aca1d35e3d39102cd64a664e51d1a2c5f1e889d3a427fc5ae06f728454522c36"
     },
     "Src/stm32f4xx_hal_ltdc.c": {
-      "bytes": 71901,
-      "sha256": "87523d495b85cc8b19e86f137bbbdfeb6bdf2202d42d43dfbb8e078302d8b19e"
+      "bytes": 71920,
+      "sha256": "dbe15010c27128dabd474b395106ac23887f118e3297a6c5d6fa563e669d3f52"
     },
     "Src/stm32f4xx_hal_qspi.c": {
       "bytes": 96623,
@@ -282,12 +282,12 @@
       "sha256": "5e4c9e660da34ad94144d901bd68aba78095889c77a2b4a36afc4528102ad6af"
     },
     "Src/stm32f4xx_ll_sdmmc.c": {
-      "bytes": 50299,
-      "sha256": "888999f70d05daa37f57dc144c6cd31aa50259ac30d73a33ed628e663247f7a4"
+      "bytes": 49897,
+      "sha256": "3bd2c052ded5dca2c7c29203a64b32c71a9e444096c62cdf25b4d20508f7ea84"
     },
     "Src/stm32f4xx_ll_usb.c": {
-      "bytes": 64816,
-      "sha256": "a4a3827fba7ad9d0df9457a87e1bf31ede88eeeb9dc750b3fff639f59c8dff5c"
+      "bytes": 67066,
+      "sha256": "b29a513885cd53bb8fbc9a12eca5cd6fe45e73b01a3da4e11ca36b935409dba9"
     }
   },
   "kind": "nexus-reviewed-official-driver",
@@ -296,13 +296,13 @@
     "path": "LICENSE.md"
   },
   "pairing": {
-    "cmsis_commit": "3c77349ce04c8af401454cc51f85ea9a50e34fc1",
+    "cmsis_commit": "8c79dcf2f1d866d139a5d66240083ae6194b6dd1",
     "cmsis_repository": "https://github.com/STMicroelectronics/cmsis_device_f4.git",
-    "commit": "94cae6e83f00e276a11957e7833c01ac3d0bd7af",
-    "release": "v1.28.3",
+    "commit": "94895b5f5f42522741f49d902ad9b8af32ded191",
+    "release": "v1.29.0",
     "repository": "https://github.com/STMicroelectronics/STM32CubeF4.git"
   },
-  "release": "v1.8.5",
+  "release": "v1.8.6",
   "repository": "https://github.com/STMicroelectronics/stm32f4xx-hal-driver.git",
   "schema_version": 1,
   "selected_api": "stm32f4-reviewed-hal-ll-controllers"

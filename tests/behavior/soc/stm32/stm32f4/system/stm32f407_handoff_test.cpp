@@ -14,7 +14,6 @@
 #include <tuple>
 #include <vector>
 using ::testing::_;
-using ::testing::Invoke;
 using ::testing::NiceMock;
 using ::testing::Return;
 
@@ -80,22 +79,20 @@ class F407Handoff : public ::testing::Test {
                      {kDebugIdentity, 0x10010413U},
                      {kVector, kStack},
                      {kVector + 4U, kPc}};
-        ON_CALL(cpu, Read(_)).WillByDefault(Invoke([this](uintptr_t address) {
+        ON_CALL(cpu, Read(_)).WillByDefault([this](uintptr_t address) {
             reads.push_back(address);
             uint32_t value = registers[address];
             if (address == kSystick) {
                 registers[address] &= ~(1U << 16U);
             }
             return value;
-        }));
+        });
         ON_CALL(cpu, Read16(kFlashDensity))
             .WillByDefault(Return(kFlashBytes / 1024U));
-        ON_CALL(cpu, Control()).WillByDefault(Invoke([this] {
-            return control;
-        }));
+        ON_CALL(cpu, Control()).WillByDefault([this] { return control; });
         ON_CALL(cpu, Tail(_, _, _))
             .WillByDefault(
-                Invoke([](uint32_t, uint32_t, uint32_t) { throw Transfer{}; }));
+                [](uint32_t, uint32_t, uint32_t) { throw Transfer{}; });
     }
     void TearDown() override {
         EXPECT_EQ(nx_clock_domain_reopen(barrier), NX_SUCCESS);

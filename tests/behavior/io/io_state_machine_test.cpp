@@ -385,20 +385,18 @@ TEST(IOProviderSequences,
     ASSERT_EQ(nx_request_slot_bind(&slot, &request.base, &epoch), NX_SUCCESS);
     nx_request_observer_t observer{};
     ASSERT_EQ(nx_request_observer_bind(&observer, &slot, epoch), NX_SUCCESS);
-    EXPECT_CALL(dependency, Submit(&request))
-        .WillOnce(testing::Invoke([](nx_i2c_request_t* r) {
-            return nx_request_admit(&r->base, NX_REQUEST_ACTIVE);
-        }));
+    EXPECT_CALL(dependency, Submit(&request)).WillOnce([](nx_i2c_request_t* r) {
+        return nx_request_admit(&r->base, NX_REQUEST_ACTIVE);
+    });
     ASSERT_EQ(nx_i2c_endpoint_submit(&endpoint, &request), NX_SUCCESS);
-    EXPECT_CALL(dependency, Cancel(&request))
-        .WillOnce(testing::Invoke([](nx_i2c_request_t* r) {
-            return nx_request_transition(&r->base, NX_REQUEST_DRAINING);
-        }));
+    EXPECT_CALL(dependency, Cancel(&request)).WillOnce([](nx_i2c_request_t* r) {
+        return nx_request_transition(&r->base, NX_REQUEST_DRAINING);
+    });
     ASSERT_EQ(nx_i2c_port_cancel(&port, &request), NX_SUCCESS);
-    EXPECT_CALL(dependency, Service()).WillOnce(testing::Invoke([&] {
+    EXPECT_CALL(dependency, Service()).WillOnce([&] {
         ASSERT_EQ(nx_request_transition(&request.base, NX_REQUEST_QUARANTINED),
                   NX_SUCCESS);
-    }));
+    });
     nx_i2c_port_service(&port);
     nx_request_observation_t out{};
     ASSERT_EQ(nx_request_observer_sample(&observer, 1000U, &out), NX_SUCCESS);
@@ -410,9 +408,9 @@ TEST(IOProviderSequences,
     EXPECT_CALL(dependency, Stop()).WillOnce(testing::Return(NX_ERROR_BUSY));
     EXPECT_EQ(nx_i2c_port_stop(&port), NX_ERROR_BUSY);
     EXPECT_EQ(slot.request, &request.base);
-    EXPECT_CALL(dependency, Service()).WillOnce(testing::Invoke([&] {
+    EXPECT_CALL(dependency, Service()).WillOnce([&] {
         nx_request_settle(&request.base, NX_ERROR_CANCELLED, 1U);
-    }));
+    });
     nx_i2c_port_service(&port);
     ASSERT_EQ(nx_request_observer_sample(&observer, 1001U, &out), NX_SUCCESS);
     EXPECT_TRUE(out.settled);

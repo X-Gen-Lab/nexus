@@ -26,6 +26,8 @@ from tools.configure.metadata import (  # noqa: E402
 from tools.evidence.common import git_observation_environment  # noqa: E402
 from tools.maintenance import source_catalogue  # noqa: E402
 
+_H7_COMMIT = "277b283ad9ab79ea85ee42920e371b019d7defb0"
+
 REVIEWED_DEVICES = {
     "STM32F103RBT6": {
         "origin": "https://github.com/STMicroelectronics/cmsis-device-f1.git",
@@ -42,7 +44,7 @@ REVIEWED_DEVICES = {
     },
     "STM32H743ZIT6": {
         "origin": "https://github.com/STMicroelectronics/cmsis-device-h7.git",
-        "commit": "8f922cdc7cc6de2344e75ddd657889f4ff761790",
+        "commit": _H7_COMMIT,
         "directory": "vendors/st/cmsis_device_h7",
         "lock_name": "dependencies/stm32h7.lock.json",
         "files": frozenset({
@@ -56,7 +58,7 @@ REVIEWED_DEVICES = {
     # This does not identify an ordering suffix, PCB or supported SoC provider.
     "STM32H747xx": {
         "origin": "https://github.com/STMicroelectronics/cmsis-device-h7.git",
-        "commit": "8f922cdc7cc6de2344e75ddd657889f4ff761790",
+        "commit": _H7_COMMIT,
         "directory": "vendors/st/cmsis_device_h7",
         "lock_name": "dependencies/stm32h747.lock.json",
         "files": frozenset({

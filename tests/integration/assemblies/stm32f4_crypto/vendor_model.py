@@ -6,7 +6,7 @@ import re
 import sys
 
 PINS = {
-    "stm32f4xx_hal_cryp.c": "7f685430ec5e2df8198ec27f3251fa95b59f913bdacf6716deafffd19962afe7",
+    "stm32f4xx_hal_cryp.c": "3e7ff49c4f47227f0f028747037543cb7a4c6c7171a0833ad8118433998dfd7b",
     "stm32f4xx_hal_hash.c": "bb6a64009355f7a0ebc5f4849fcf51d1df91c18f6282068e7bc2affe21376eb4",
 }
 COUNTS = {

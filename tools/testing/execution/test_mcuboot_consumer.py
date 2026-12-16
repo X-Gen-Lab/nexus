@@ -138,11 +138,19 @@ class MCUbootConsumerTests(unittest.TestCase):
 
     def test_full_boot_public_target_supplies_its_complete_fixed_link_profile(self):
         build, result = self.configure(
+            'set(MCUBOOT_USE_PSA_CRYPTO ON)\n'
             'nexus_add_mcuboot_boot()\nnexus_add_mcuboot_boot()\n'
+            'if(NOT MCUBOOT_USE_PSA_CRYPTO)\n'
+            'message(FATAL_ERROR "MCUboot modified the caller profile")\nendif()\n'
             'nexus_add_firmware(boot SOURCES boot.c\n'
             f' "{ROOT}/cmake/package/verification/mcuboot_boot/public_key.c"\n'
             ' LIBRARIES Nexus::MCUBootBootStorage)\n')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        files = {Path(entry['file']).name for entry in
+                 json.loads((build / 'compile_commands.json').read_text())}
+        self.assertNotIn('encrypted_psa.c', files)
+        self.assertNotIn('fault_injection_hardening_delay_rng_psa.c', files)
+        self.assertIn('fault_injection_hardening_delay_rng_mbedtls.c', files)
         result = subprocess.run([self.cmake, '--build', str(build), '--target',
                                  'boot', '--parallel', '1'],
             env=self.environment, capture_output=True, text=True,

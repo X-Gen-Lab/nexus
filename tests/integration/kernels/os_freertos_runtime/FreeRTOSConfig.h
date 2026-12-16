@@ -52,6 +52,10 @@
 #define xPortPendSVHandler                  PendSV_Handler
 #define xPortSysTickHandler                 SysTick_Handler
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /**
  * \brief           Stop an invariant violation before continuing corrupted
  *                  state
@@ -60,6 +64,10 @@
  * \note            Application may override weak fail-stop to record/reset.
  */
 void nx_freertos_assert_failed(const char* file, unsigned line);
+#ifdef __cplusplus
+}
+#endif
+
 #define configASSERT(expression)                                               \
     do {                                                                       \
         if (!(expression)) {                                                   \

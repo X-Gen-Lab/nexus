@@ -124,7 +124,7 @@ class ExactSupportSelectionTests(unittest.TestCase):
         self.assertEqual(selected["backend"], "freertos")
         self.assertEqual(selected["kernel"], [{
             "path": "ext/freertos",
-            "commit": "062e1e0d8b176ae73d257ac928766b33bea17b6f"}])
+            "commit": "8b4e24e249cce37c0ae22595054ef04421dfb0b5"}])
         self.assertEqual(selected["port"], "GCC/ARM_CM4F")
         self.assertEqual(selected["tick"],
                          {"source": "systick", "hz": 1000,
