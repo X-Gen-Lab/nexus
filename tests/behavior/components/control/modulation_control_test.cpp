@@ -317,6 +317,152 @@ TEST(ModulationControl, HalfQuantumRoundsUpForEachCarrierShape) {
     }
 }
 
+TEST(ModulationControl, MidpointPreservesTheSignOfTinyPhaseOffsets) {
+    auto c = profile();
+    c.maximum_duty_ticks = 952;
+    c.samples_per_trigger = 3;
+    nx_modulation_output_t out{};
+    constexpr float tiny = std::numeric_limits<float>::denorm_min();
+    for (float bus : {24.0F, 0x1p60F, std::numeric_limits<float>::max()}) {
+        for (float x : {tiny, 0x1p-125F, 0x1p-100F}) {
+            for (float a : {x, -x}) {
+                ASSERT_EQ(nx_modulation_phase_plan(&c, {a, 0}, bus, &out),
+                          NX_SUCCESS);
+                /* Exact widths are 501 +/- 750*a/bus. Even a double cannot
+                 * retain these offsets after adding the common mode. */
+                EXPECT_EQ(out.duty_ticks[0], a > 0 ? 502U : 500U);
+                EXPECT_EQ(out.duty_ticks[1], a > 0 ? 500U : 502U);
+                EXPECT_EQ(out.duty_ticks[2], a > 0 ? 500U : 502U);
+                ASSERT_EQ(nx_modulation_phase_plan(&c, {0, a}, bus, &out),
+                          NX_SUCCESS);
+                EXPECT_EQ(out.duty_ticks[0], 502U);
+                EXPECT_EQ(out.duty_ticks[1], a > 0 ? 502U : 500U);
+                EXPECT_EQ(out.duty_ticks[2], a > 0 ? 500U : 502U);
+            }
+        }
+    }
+}
+
+TEST(ModulationControl, MixedMagnitudesRetainTheMiddlePhasePolarity) {
+    auto c = profile();
+    c.maximum_duty_ticks = 952;
+    nx_modulation_output_t out{};
+    constexpr float tiny = std::numeric_limits<float>::denorm_min();
+    for (float bus : {24.0F, std::numeric_limits<float>::max()}) {
+        for (float a : {-tiny, tiny}) {
+            ASSERT_EQ(nx_modulation_phase_plan(&c, {a, 1}, bus, &out),
+                      NX_SUCCESS);
+            EXPECT_EQ(out.duty_ticks[0], a > 0 ? 502U : 500U);
+        }
+    }
+}
+
+TEST(ModulationControl, NonzeroBetaDecidesAnOtherwiseExactHalfQuantum) {
+    auto c = profile();
+    constexpr float a = 0x1.800002p0F;
+    nx_modulation_output_t out{};
+    for (float b : {std::numeric_limits<float>::denorm_min(), 0x1p-60F}) {
+        for (float beta : {-b, b}) {
+            ASSERT_EQ(nx_modulation_phase_plan(&c, {a, beta}, 2 * a, &out),
+                      NX_SUCCESS);
+            EXPECT_EQ(out.duty_ticks[0], 876U);
+            EXPECT_EQ(out.duty_ticks[1], beta < 0 ? 124U : 126U);
+            EXPECT_EQ(out.duty_ticks[2], beta > 0 ? 124U : 126U);
+            ASSERT_EQ(nx_modulation_phase_plan(&c, {-a, beta}, 2 * a, &out),
+                      NX_SUCCESS);
+            EXPECT_EQ(out.duty_ticks[0], 124U);
+            EXPECT_EQ(out.duty_ticks[1], beta < 0 ? 874U : 876U);
+            EXPECT_EQ(out.duty_ticks[2], beta > 0 ? 874U : 876U);
+        }
+    }
+    c.period_ticks = c.commit_before_ticks = 1024;
+    c.minimum_duty_ticks = 128;
+    c.maximum_duty_ticks = 896;
+    ASSERT_EQ(nx_modulation_phase_plan(&c, {a, 0}, 2 * a, &out), NX_SUCCESS);
+    EXPECT_FALSE(out.limited);
+    ASSERT_EQ(nx_modulation_phase_plan(&c, {a, 0x1p-60F}, 2 * a, &out),
+              NX_SUCCESS);
+    EXPECT_TRUE(out.limited);
+}
+
+TEST(ModulationControl, IrrationalSpanDistinguishesBothSidesOfAQuantum) {
+    struct Adjacent {
+        uint32_t period;
+        float beta;
+        float bus;
+        uint32_t mid;
+        uint32_t offset;
+        bool over;
+    };
+    /* Pell pairs satisfy u^2 - 3*v^2 = 1 or -2. The sign determines
+     * which side of the odd tick the irrational offset falls on. */
+    constexpr Adjacent cases[] = {
+        {3060, 0x1.c657dp+3F, 0x1.bd9b04p+4F, 1530, 1351, false},
+        {34, 0x1.349bbp+2F, 0x1.c658a4p+4F, 18, 5, true}};
+    auto c = profile();
+    c.aperture_ticks = c.conversion_ticks = c.compute_ticks = 1;
+    c.deadtime_ticks = c.settling_ticks = c.irq_ticks = c.rearm_ticks = 0;
+    c.samples_per_trigger = 3;
+    nx_modulation_output_t out{};
+    for (const auto& test : cases) {
+        c.period_ticks = c.commit_before_ticks = test.period;
+        c.minimum_duty_ticks = 4;
+        c.maximum_duty_ticks = 2 * test.mid - 4;
+        for (float alpha : {0.0F, 0.25F * test.beta}) {
+            ASSERT_EQ(nx_modulation_phase_plan(&c, {alpha, test.beta}, test.bus,
+                                               &out),
+                      NX_SUCCESS);
+            const uint32_t delta =
+                test.over ? test.offset + 1 : test.offset - 1;
+            EXPECT_EQ(out.duty_ticks[1], test.mid + delta);
+            EXPECT_EQ(out.duty_ticks[2], test.mid - delta);
+        }
+        c.minimum_duty_ticks = ((test.period / 2) | 1U) - test.offset;
+        c.maximum_duty_ticks = c.minimum_duty_ticks + 2 * test.offset;
+        ASSERT_EQ(nx_modulation_phase_plan(&c, {0, test.beta}, test.bus, &out),
+                  NX_SUCCESS);
+        EXPECT_EQ(out.limited, test.over);
+    }
+    c.period_ticks = c.commit_before_ticks = 328;
+    c.minimum_duty_ticks = 4;
+    c.maximum_duty_ticks = 324;
+    constexpr float bus = 0x1.bb5204p+4F;
+    constexpr nx_motor_ab_t request{bus / 4, 0x1.5d978p-1F};
+    ASSERT_EQ(nx_modulation_phase_plan(&c, request, bus, &out), NX_SUCCESS);
+    EXPECT_EQ(out.duty_ticks[0], 228U);
+    EXPECT_EQ(out.duty_ticks[1], 112U);
+    EXPECT_EQ(out.duty_ticks[2], 100U);
+    c.minimum_duty_ticks = 100;
+    c.maximum_duty_ticks = 230;
+    ASSERT_EQ(nx_modulation_phase_plan(&c, request, bus, &out), NX_SUCCESS);
+    EXPECT_FALSE(out.limited);
+}
+
+TEST(ModulationControl, LargeCarrierRoundingChecksTheAdjacentBoundary) {
+    auto c = profile();
+    c.alignment = NX_MODULATION_EDGE_ALIGNED;
+    c.samples_per_trigger = 3;
+    c.period_ticks = c.commit_before_ticks = 16664892;
+    c.minimum_duty_ticks = 50;
+    c.maximum_duty_ticks = 16664842;
+    c.aperture_ticks = c.conversion_ticks = c.compute_ticks = 1;
+    c.deadtime_ticks = c.settling_ticks = c.irq_ticks = c.rearm_ticks = 0;
+    nx_modulation_output_t out{};
+    ASSERT_EQ(nx_modulation_phase_plan(&c, {-0x1.8b253ap+3F, 0}, 0x1.7d6ddap+4F,
+                                       &out),
+              NX_SUCCESS);
+    EXPECT_EQ(out.duty_ticks[0], 1858384U);
+    EXPECT_EQ(out.duty_ticks[1], 14806509U);
+    EXPECT_EQ(out.duty_ticks[2], 14806509U);
+    EXPECT_EQ(out.samples[0].tick, 15735699U);
+    const auto before = out;
+    c.capture_end_ticks = 14806509;
+    EXPECT_EQ(nx_modulation_phase_plan(&c, {-0x1.8b253ap+3F, 0}, 0x1.7d6ddap+4F,
+                                       &out),
+              NX_ERROR_UNSUPPORTED);
+    EXPECT_EQ(std::memcmp(&out, &before, sizeof(out)), 0);
+}
+
 TEST(ModulationControl, SignedNonzeroHalfWidthsAlwaysRoundUp) {
     const auto c = profile();
     nx_modulation_output_t out{};

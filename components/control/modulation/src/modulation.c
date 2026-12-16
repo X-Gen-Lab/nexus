@@ -11,6 +11,7 @@
 #include "modulation_private.h"
 #include <float.h>
 #include <math.h>
+#include <string.h>
 
 #define NX_MODULATION_INV_SQRT3  0.57735026918962576451F
 #define NX_MODULATION_SQRT3_HALF 0.86602540378443864676F
@@ -109,19 +110,87 @@ static float difference(projection_t a, float x, projection_t b, float y) {
     return gap + fmaf(-b.error, y, a.error * x);
 }
 
-static int32_t pulse_units(uint32_t twice_origin, projection_t delta,
-                           projection_t range, float units) {
-    const float ratio = delta.value / range.value;
-    /* Keep the integer common mode separate. Rounding around the nearest
-     * half-unit avoids losing the residual at a large absolute width. */
-    const bool odd = (twice_origin & 1U) != 0U;
-    const float half = ratio < 0.0F ? -0.5F : 0.5F;
-    const int32_t whole = (int32_t)(ratio * units + (odd ? half : 0.0F));
-    const float threshold = (float)whole + (odd ? 0.0F : half);
-    const float distance =
-        difference(delta, units, range, threshold) / range.value;
-    return (int32_t)(twice_origin / 2U) + whole +
-           (odd || ratio >= 0.0F ? 1 : 0) + (int32_t)floorf(distance);
+/* Reserve 32 epsilon^2 for low-part operations on the projections and
+ * products. In pulse units allow another eight epsilon for the division
+ * and bias of the short residual. Neither guard changes the threshold. */
+#define NX_MODULATION_GAP_GUARD    (32.0F * FLT_EPSILON * FLT_EPSILON)
+#define NX_MODULATION_SIGN_UNKNOWN 2
+
+/* Read the binary32 sign, biased exponent and trailing significand using
+ * the same byte order as uint32_t. A subnormal has no implicit bit. */
+_Static_assert(sizeof(float) == sizeof(uint32_t) && FLT_RADIX == 2 &&
+                   FLT_MANT_DIG == 24 && FLT_MIN_EXP == -125 &&
+                   FLT_MAX_EXP == 128,
+               "carrier thresholds require IEEE binary32");
+
+static int64_t scaled_mantissa(float x, int32_t k, int* exponent) {
+    uint32_t word;
+    memcpy(&word, &x, sizeof(word));
+    int32_t m = (int32_t)(word & 0x7fffffU);
+    const int field = (int)((word >> 23U) & 255U);
+    if (field != 0)
+        m += 1 << 23;
+    *exponent = field != 0 ? field : 1;
+    return (int64_t)((word >> 31U) != 0U ? -m : m) * k;
+}
+
+/* Return zero if a nonzero term cannot be aligned within 59 bits. */
+static int64_t align_mantissa(int64_t term, int shift) {
+    if (shift >= 59 ||
+        (term < 0 ? -term : term) >= (INT64_C(1) << (59 - shift)))
+        return 0;
+    return term * (INT64_C(1) << shift);
+}
+
+/* Both carry numerators lie strictly between -2^62 and 2^62. */
+static int64_t carry30(int64_t n) {
+    return ((n + (INT64_C(1) << 62)) >> 30) - (INT64_C(1) << 32);
+}
+
+/* Resolve A*alpha + C*bus + B*beta*sqrt(3) at a rounding or clipping
+ * boundary. Only opposite nonzero terms require comparing squares. */
+static int projection_sign(nx_motor_ab_t v, float bus, int32_t a, int32_t b,
+                           int32_t c) {
+    int ea, eb, ec;
+    int64_t x = scaled_mantissa(v.alpha, a, &ea);
+    int64_t z = scaled_mantissa(bus, c, &ec);
+    if (z != 0 && x == 0) {
+        x = z;
+        ea = ec;
+    } else if (z != 0) {
+        /* When both rational terms matter, span >= 1.5*|alpha| and
+         * the threshold is in the unsaturated range or at its edge.
+         * Refuse any violation of the alignment bounds before shifting. */
+        if (ea > ec)
+            return NX_MODULATION_SIGN_UNKNOWN;
+        z = align_mantissa(z, ec - ea);
+        if (z == 0)
+            return NX_MODULATION_SIGN_UNKNOWN;
+        x += z;
+    }
+    int64_t y = scaled_mantissa(v.beta, b, &eb);
+    if (x == 0 || y == 0 || (x < 0) == (y < 0))
+        return (x + y > 0) - (x + y < 0);
+    /* The unshifted beta term has fewer than 52 bits. Even after
+     * addition, |x| < 2^59 + 2^52 < sqrt(3)*2^59. A shift reaching
+     * bit 59 therefore already decides which opposite sign dominates. */
+    if (ea > eb)
+        x = align_mantissa(x, ea - eb);
+    else if (eb > ea)
+        y = align_mantissa(y, eb - ea);
+    if (x == 0 || y == 0)
+        return (x + y) < 0 ? 1 : -1;
+    /* Sign of x^2 - 3*y^2 using two base-2^30 digits per magnitude. */
+    const int sign = x < 0 ? -1 : 1;
+    if (x < 0)
+        x = -x;
+    if (y < 0)
+        y = -y;
+    int32_t xl = (int32_t)(x & 0x3fffffff), yl = (int32_t)(y & 0x3fffffff);
+    int32_t xh = (int32_t)(x >> 30), yh = (int32_t)(y >> 30);
+    int64_t carry = carry30((int64_t)xl * xl - 3 * (int64_t)yl * yl);
+    carry = carry30(carry + 2 * ((int64_t)xl * xh - 3 * (int64_t)yl * yh));
+    return carry + (int64_t)xh * xh - 3 * (int64_t)yh * yh < 0 ? -sign : sign;
 }
 
 static nx_result_t pulses(const nx_modulation_config_t* config,
@@ -173,19 +242,62 @@ static nx_result_t pulses(const nx_modulation_config_t* config,
     const float scale = bus > maximum || span.value > maximum ? 0x1p-24F : 1.0F;
     const projection_t capacity = {bus * scale, 0.0F};
     const projection_t extent = {span.value * scale, span.error * scale};
-    output->limited = difference(extent, period, capacity, available) > 0.0F;
+
+    /* Twice each phase in the basis alpha, sqrt(3)*beta. */
+    static const int8_t x[3] = {2, -1, -1};
+    static const int8_t y[3] = {0, 1, -1};
+    const int32_t dx = x[upper] - x[lower];
+    const int32_t dy = y[upper] - y[lower];
+    const float excess = difference(extent, period, capacity, available);
+    output->limited = excess > 0.0F;
+    if (fabsf(excess) <= NX_MODULATION_GAP_GUARD * capacity.value * available) {
+        const int sign = projection_sign(
+            requested, bus, dx * (int32_t)period_units,
+            dy * (int32_t)period_units, -2 * (int32_t)(high - low));
+        if (sign == NX_MODULATION_SIGN_UNKNOWN)
+            return NX_ERROR_EXHAUSTED;
+        output->limited = sign > 0;
+    }
     const projection_t range = output->limited ? extent : capacity;
     const float units = output->limited ? available : period;
     /* The three phases sum to zero, so subtracting the midpoint of the
      * extreme pair is equivalent to adding half the median phase. */
-    const projection_t median = phase[3U - upper - lower];
+    const unsigned mid = 3U - upper - lower;
+    const projection_t median = phase[mid];
     for (size_t phase_index = 0U; phase_index < 3U; ++phase_index) {
-        projection_t delta =
+        const projection_t delta =
             add(phase[phase_index].value, 0.5F * median.value,
                 phase[phase_index].error + 0.5F * median.error);
-        delta.value *= scale;
-        delta.error *= scale;
-        const int32_t width = pulse_units(low + high, delta, range, units);
+
+        /* Keep the common mode integral. A large rounded quotient can
+         * skip the adjacent boundary, so locate the nearest integer in
+         * the residual before deciding whether to round up. */
+        const float ratio = delta.value * scale / range.value;
+        const bool odd = ((low + high) & 1U) != 0U;
+        const int32_t whole = (int32_t)(ratio * units);
+        const projection_t offset = {delta.value * scale, delta.error * scale};
+        const float gap = difference(offset, units, range, (float)whole);
+        const float distance = gap / range.value + (odd ? 0.0F : 0.5F);
+        const int32_t nearest =
+            (int32_t)(distance + (distance < 0 ? -0.5F : 0.5F));
+        bool below = distance < (float)nearest;
+        if (fabsf(distance - (float)nearest) <=
+            NX_MODULATION_GAP_GUARD * units + 8 * FLT_EPSILON) {
+            /* t is twice the signed threshold, including its half bit.
+             * In saturation the denominator uses the extreme pair. */
+            const int32_t u = (int32_t)units;
+            const int32_t t = 2 * (whole + nearest) - (odd ? 0 : 1);
+            const int32_t cut = output->limited ? t : 0;
+            const int sign = projection_sign(
+                requested, bus, (2 * x[phase_index] + x[mid]) * u - dx * cut,
+                (2 * y[phase_index] + y[mid]) * u - dy * cut,
+                output->limited ? 0 : -2 * t);
+            if (sign == NX_MODULATION_SIGN_UNKNOWN)
+                return NX_ERROR_EXHAUSTED;
+            below = sign < 0;
+        }
+        const int32_t width = (int32_t)((low + high) / 2U) + whole +
+                              (odd ? 1 : 0) + nearest - (below ? 1 : 0);
         const uint32_t count =
             quantum * (width < (int32_t)low    ? low
                        : width > (int32_t)high ? high
