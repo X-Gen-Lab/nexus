@@ -131,7 +131,9 @@ static nx_result_t pulses(const nx_modulation_config_t* config,
         config->alignment == NX_MODULATION_CENTER_ALIGNED ? 2U : 1U;
     const uint32_t low = config->minimum_duty_ticks / quantum;
     const uint32_t high = config->maximum_duty_ticks / quantum;
-    const float period = (float)(config->period_ticks / quantum);
+    /* The center-aligned contract requires even carrier and duty ticks. */
+    const uint32_t period_units = config->period_ticks / quantum;
+    const float period = (float)period_units;
     const float available = (float)(high - low);
     if (bus < FLT_MIN && (available / period) * bus == 0.0F)
         return NX_ERROR_EXHAUSTED;
@@ -158,7 +160,8 @@ static nx_result_t pulses(const nx_modulation_config_t* config,
             ? 0U
             : positive;
     const unsigned lower =
-        requested.alpha - phase[negative].value < phase[negative].error
+        upper != 0U &&
+                requested.alpha - phase[negative].value < phase[negative].error
             ? 0U
             : negative;
     const projection_t span = add(phase[upper].value, -phase[lower].value,
