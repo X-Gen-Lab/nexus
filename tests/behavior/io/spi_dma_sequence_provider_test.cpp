@@ -512,15 +512,13 @@ class SPIDMAProviderOwner : public SPIDMAProviderSequence {
 TEST_F(SPIDMAProviderOwner, BothDmaIrqsWakeAfterFactsWhileOneCsSpansChain) {
     ASSERT_EQ(nx_spi_dma_owner_attach_wake(&owner_binding, &wake, 5U),
               NX_SUCCESS);
-    EXPECT_CALL(notifications, Call())
-        .Times(4)
-        .WillRepeatedly(testing::Invoke([&] {
-            EXPECT_FALSE(nx_arch_irq_is_masked());
-            EXPECT_NE(state.active, nullptr);
-            EXPECT_EQ(sequence.active, &executor.inner);
-            EXPECT_NE(nx_request_state(&outer), NX_REQUEST_SETTLED);
-            return NX_SUCCESS;
-        }));
+    EXPECT_CALL(notifications, Call()).Times(4).WillRepeatedly([&] {
+        EXPECT_FALSE(nx_arch_irq_is_masked());
+        EXPECT_NE(state.active, nullptr);
+        EXPECT_EQ(sequence.active, &executor.inner);
+        EXPECT_NE(nx_request_state(&outer), NX_REQUEST_SETTLED);
+        return NX_SUCCESS;
+    });
     ASSERT_NO_FATAL_FAILURE(StartOwner());
     EXPECT_EQ(CS, 1U << 16U);
     Complete();

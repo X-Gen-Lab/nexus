@@ -24,7 +24,6 @@ extern "C" nx_time_us_t nx_time_now_us(void);
 #include <vector>
 
 using testing::_;
-using testing::Invoke;
 using testing::Return;
 using testing::StrictMock;
 
@@ -314,15 +313,14 @@ class UsbHostHal : public testing::Test {
                                    NX_USB_HOST_FULL_SPEED, NX_USB_HOST_BULK};
         EXPECT_CALL(hal, Open(&state.hal, number, pipe.endpoint_address, 3U, 1U,
                               EP_TYPE_BULK, mps))
-            .WillOnce(
-                Invoke([this, number](HCD_HandleTypeDef*, uint8_t, uint8_t,
-                                      uint8_t, uint8_t, uint8_t, uint16_t) {
-                    Channel(number)->HCINTMSK = 0x55U;
-                    auto* host = reinterpret_cast<USB_OTG_HostTypeDef*>(
-                        reinterpret_cast<uintptr_t>(core) + USB_OTG_HOST_BASE);
-                    host->HAINTMSK |= 1U << number;
-                    return HAL_OK;
-                }));
+            .WillOnce([this, number](HCD_HandleTypeDef*, uint8_t, uint8_t,
+                                     uint8_t, uint8_t, uint8_t, uint16_t) {
+                Channel(number)->HCINTMSK = 0x55U;
+                auto* host = reinterpret_cast<USB_OTG_HostTypeDef*>(
+                    reinterpret_cast<uintptr_t>(core) + USB_OTG_HOST_BASE);
+                host->HAINTMSK |= 1U << number;
+                return HAL_OK;
+            });
         ASSERT_EQ(nx_usb_host_open(&port, 0U, &pipe), NX_SUCCESS);
     }
     void Submit(bool in = true, size_t length = 3U) {
@@ -337,13 +335,13 @@ class UsbHostHal : public testing::Test {
                    static_cast<uint16_t>(in ? channels[number].pipe.max_packet
                                             : length),
                    0U))
-            .WillOnce(Invoke([this, number](HCD_HandleTypeDef* h, uint8_t,
-                                            uint8_t, uint8_t, uint8_t,
-                                            uint8_t* data, uint16_t, uint8_t) {
+            .WillOnce([this, number](HCD_HandleTypeDef* h, uint8_t, uint8_t,
+                                     uint8_t, uint8_t, uint8_t* data, uint16_t,
+                                     uint8_t) {
                 h->hc[number].xfer_buff = data;
                 Channel(number)->HCCHAR |= USB_OTG_HCCHAR_CHENA;
                 return HAL_OK;
-            }));
+            });
         ASSERT_EQ(nx_usb_host_submit(&port, 0U, &request), NX_SUCCESS);
     }
     void Complete(uint32_t count = 3U, HCD_URBStateTypeDef result = URB_DONE) {
@@ -357,11 +355,11 @@ class UsbHostHal : public testing::Test {
             return;
         }
         EXPECT_CALL(hal, Halt(&state.hal, _))
-            .WillRepeatedly(Invoke([this](HCD_HandleTypeDef*, uint8_t ch) {
+            .WillRepeatedly([this](HCD_HandleTypeDef*, uint8_t ch) {
                 Channel(ch)->HCCHAR &=
                     ~static_cast<uint32_t>(USB_OTG_HCCHAR_CHENA);
                 return HAL_OK;
-            }));
+            });
         EXPECT_CALL(hal, Stop(&state.hal)).WillRepeatedly(Return(HAL_OK));
         EXPECT_CALL(hal, FlushRx(core)).WillRepeatedly(Return(HAL_OK));
         EXPECT_CALL(hal, FlushTx(core, 0x10U)).WillRepeatedly(Return(HAL_OK));
@@ -779,14 +777,13 @@ TEST_F(UsbHostHal, ControlDataUsesOfficialLlToPreserveExplicitDataZeroPid) {
               NX_SUCCESS);
     EXPECT_CALL(hal, Submit(_, _, _, _, _, _, _, _)).Times(0);
     EXPECT_CALL(hal, StartPacket(core, &state.hal.hc[0], 0U))
-        .WillOnce(
-            Invoke([this](USB_OTG_GlobalTypeDef*, auto* channel, uint8_t) {
-                EXPECT_EQ(channel->data_pid, HC_PID_DATA0);
-                EXPECT_EQ(channel->xfer_buff, bytes);
-                EXPECT_EQ(channel->xfer_len, 64U);
-                Channel(0U)->HCCHAR |= USB_OTG_HCCHAR_CHENA;
-                return HAL_OK;
-            }));
+        .WillOnce([this](USB_OTG_GlobalTypeDef*, auto* channel, uint8_t) {
+            EXPECT_EQ(channel->data_pid, HC_PID_DATA0);
+            EXPECT_EQ(channel->xfer_buff, bytes);
+            EXPECT_EQ(channel->xfer_len, 64U);
+            Channel(0U)->HCCHAR |= USB_OTG_HCCHAR_CHENA;
+            return HAL_OK;
+        });
     EXPECT_EQ(nx_usb_host_submit(&port, 0U, &request), NX_SUCCESS);
 }
 
@@ -1098,12 +1095,12 @@ TEST_P(UsbHostFiniteDrain, UnrepresentableGraceRetainsTheLoanInQuarantine) {
                                   false, UINT64_MAX - 1U));
     EXPECT_CALL(hal,
                 Submit(&state.hal, 0U, 0U, EP_TYPE_BULK, 1U, bytes, 3U, 0U))
-        .WillOnce(Invoke([this](HCD_HandleTypeDef* h, uint8_t, uint8_t, uint8_t,
-                                uint8_t, uint8_t* data, uint16_t, uint8_t) {
+        .WillOnce([this](HCD_HandleTypeDef* h, uint8_t, uint8_t, uint8_t,
+                         uint8_t, uint8_t* data, uint16_t, uint8_t) {
             h->hc[0].xfer_buff = data;
             Channel(0U)->HCCHAR |= USB_OTG_HCCHAR_CHENA;
             return HAL_OK;
-        }));
+        });
     ASSERT_EQ(NX_SUCCESS, nx_usb_host_submit(&port, 0U, &request));
     ASSERT_EQ(NX_SUCCESS,
               nx_native_clock_advance(UINT64_MAX - GetParam() - 100U));

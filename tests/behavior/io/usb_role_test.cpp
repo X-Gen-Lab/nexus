@@ -13,7 +13,6 @@
 
 using testing::_;
 using testing::InSequence;
-using testing::Invoke;
 using testing::Return;
 using testing::StrictMock;
 
@@ -48,11 +47,10 @@ class UsbRole : public testing::Test {
         ASSERT_EQ(nx_usb_role_initialize(&role, &config), NX_SUCCESS);
     }
     void Vbus(bool present) {
-        EXPECT_CALL(hardware, Present(_))
-            .WillOnce(Invoke([present](bool* value) {
-                *value = present;
-                return NX_SUCCESS;
-            }));
+        EXPECT_CALL(hardware, Present(_)).WillOnce([present](bool* value) {
+            *value = present;
+            return NX_SUCCESS;
+        });
     }
     void StartHost() {
         ASSERT_EQ(nx_usb_role_request(&role, NX_USB_ROLE_HOST, 1000U),

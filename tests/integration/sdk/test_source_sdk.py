@@ -558,6 +558,7 @@ class SourceSDKSelectionTests(unittest.TestCase):
                      "ext/googletest/LICENSE",
                      "tests/cmake/GoogleTest.cmake",
                      "dependencies/source/googletest-1.16.0.tar.gz",
+                     "dependencies/source/googletest-1.18.0.tar.gz",
                      "dependencies/source/googletest-LICENSE.txt",
                      "tests/behavior/core/core_lifecycle_test.cpp"):
             with self.subTest(name=name):

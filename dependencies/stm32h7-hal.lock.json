@@ -1,9 +1,9 @@
 {
-  "commit": "a1996eed9172b59887bafaaa0ea1816ea14d48b5",
+  "commit": "65e5c7e40456f4d76d79f972738a16cb3a17762c",
   "files": {
     "Inc/Legacy/stm32_hal_legacy.h": {
-      "bytes": 241600,
-      "sha256": "37a057e32410712dbe30a3ec74a6cc838f767ae1c616f1b767687bede5dff68a"
+      "bytes": 242798,
+      "sha256": "dba6b809891f54c7b4e03db3f33e1a90998b77217647cbc3411ff3b763e68978"
     },
     "Inc/stm32h7xx_hal.h": {
       "bytes": 67326,
@@ -18,12 +18,12 @@
       "sha256": "580b7f7d97482fe435f5c3c4086f017a090ba186201db2af7c68567094e868e8"
     },
     "Inc/stm32h7xx_hal_qspi.h": {
-      "bytes": 37405,
-      "sha256": "ed55223d786dfba78b8fb9e30c64898558c3c7044f2fdc689069decceb528648"
+      "bytes": 37445,
+      "sha256": "6cc78dc3fed2f1791aec2a455de7628ec891f31e9b0d04ad996eab254e20a93d"
     },
     "Inc/stm32h7xx_ll_adc.h": {
-      "bytes": 477383,
-      "sha256": "0de1d50a9dd51caca179a2b761f43b24880149516ba3e884b01cbfadc77721a1"
+      "bytes": 477870,
+      "sha256": "feb7ec1c79ac30d485be91f9bb684fb0c226b7dc5948d023c6e192f62689a934"
     },
     "Inc/stm32h7xx_ll_bus.h": {
       "bytes": 325702,
@@ -50,16 +50,16 @@
       "sha256": "0a739716ed496ee660c25a16b0e90a40bb83998fb83107fa778164dd6419403a"
     },
     "LICENSE.md": {
-      "bytes": 1485,
-      "sha256": "376c82bcef0be563bf59b93d05cfdd4b6295e4660b55b31dd8a883bf1d6637f7"
+      "bytes": 1484,
+      "sha256": "1a0c3a2cf55d2d808048d452c6598d441f89890d62d0890147459ec6db61037a"
     },
     "Src/stm32h7xx_hal_mdma.c": {
       "bytes": 62926,
       "sha256": "674d7a273d208509e2941cb88d9419f549cbdfd35d4aa81b2da135bf1c1a30ad"
     },
     "Src/stm32h7xx_hal_qspi.c": {
-      "bytes": 90497,
-      "sha256": "cd8e278936fe6c09d59949b6b05b3a2e52c5f3ae3d33ab7f7729ea33690845fc"
+      "bytes": 90515,
+      "sha256": "f3f1a5f3edb0716bbc9f67a89bb70a13de5033c079a14151694844df99afed9a"
     }
   },
   "kind": "nexus-reviewed-official-driver",
@@ -68,13 +68,13 @@
     "path": "LICENSE.md"
   },
   "pairing": {
-    "cmsis_commit": "8f922cdc7cc6de2344e75ddd657889f4ff761790",
+    "cmsis_commit": "277b283ad9ab79ea85ee42920e371b019d7defb0",
     "cmsis_repository": "https://github.com/STMicroelectronics/cmsis-device-h7.git",
-    "commit": "5abb9764b32e11a6557b90bf39531528019b5761",
-    "release": "v1.13.0",
+    "commit": "4a358b8aad71369e1af744ad54e28235c578882f",
+    "release": "v1.13.1",
     "repository": "https://github.com/STMicroelectronics/STM32CubeH7.git"
   },
-  "release": "STM32CubeH7-v1.13.0-pinned-driver",
+  "release": "STM32CubeH7-v1.13.1-pinned-driver",
   "repository": "https://github.com/STMicroelectronics/stm32h7xx_hal_driver.git",
   "schema_version": 1,
   "selected_api": "stm32h743-ll-inline-i2c-hsem-hal-qspi-reference"

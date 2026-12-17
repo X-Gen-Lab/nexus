@@ -1,12 +1,44 @@
 # Real kernel POSIX execution; not a native API shim or MCU memory estimate.
 set(kernel_root "${NEXUS_SOURCE_DIR}/ext/freertos")
+set(posix_source "${kernel_root}/portable/ThirdParty/GCC/Posix/port.c")
+set(posix_patch "${CMAKE_CURRENT_SOURCE_DIR}/patches/thread-identity.patch")
+file(SHA256 "${posix_patch}" posix_digest)
+string(SUBSTRING "${posix_digest}" 0 12 posix_id)
+# Keep the /Posix/port.c suffix used by the permanent-task fault observer.
+set(posix_directory "${CMAKE_CURRENT_BINARY_DIR}/${posix_id}/Posix")
+set(prepare "${CMAKE_CURRENT_SOURCE_DIR}/prepare_posix.py")
+set_property(
+    DIRECTORY
+    APPEND
+    PROPERTY
+        CMAKE_CONFIGURE_DEPENDS
+            "${posix_source}"
+            "${prepare}"
+            "${NEXUS_SOURCE_DIR}/os/reviewed_patch.py"
+            "${posix_patch}"
+)
+file(MAKE_DIRECTORY "${posix_directory}")
+execute_process(
+    COMMAND
+        "${Python3_EXECUTABLE}" -B "${prepare}" "${posix_source}"
+        "${posix_directory}/port.c"
+    COMMAND_ERROR_IS_FATAL ANY
+)
+# Instrument the reviewed host port without changing the upstream kernel objects.
+set_property(
+    SOURCE "${posix_directory}/port.c"
+    APPEND
+    PROPERTY
+        COMPILE_OPTIONS
+            "$<TARGET_PROPERTY:nexus_sanitizer_options,INTERFACE_COMPILE_OPTIONS>"
+)
 add_library(
     contract_freertos_posix
     STATIC
     "${kernel_root}/tasks.c"
     "${kernel_root}/queue.c"
     "${kernel_root}/list.c"
-    "${kernel_root}/portable/ThirdParty/GCC/Posix/port.c"
+    "${posix_directory}/port.c"
 )
 target_include_directories(
     contract_freertos_posix

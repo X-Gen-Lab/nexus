@@ -12,7 +12,6 @@
 #include <gtest/gtest.h>
 namespace {
 using ::testing::_;
-using ::testing::Invoke;
 using ::testing::NiceMock;
 using ::testing::Return;
 class Port {
@@ -30,16 +29,16 @@ class Port {
     MOCK_METHOD(nx_result_t, Reset, ());
     const void* owner = nullptr;
     void defaults() {
-        ON_CALL(*this, Claim).WillByDefault(Invoke([this](const void* value) {
+        ON_CALL(*this, Claim).WillByDefault([this](const void* value) {
             if (owner != nullptr) {
                 return NX_ERROR_BUSY;
             }
             owner = value;
             return NX_SUCCESS;
-        }));
-        ON_CALL(*this, Release).WillByDefault(Invoke([this](const void*) {
+        });
+        ON_CALL(*this, Release).WillByDefault([this](const void*) {
             owner = nullptr;
-        }));
+        });
         ON_CALL(*this, Ready).WillByDefault(Return(NX_SUCCESS));
         ON_CALL(*this, Quiescent).WillByDefault(Return(NX_ERROR_BUSY));
         ON_CALL(*this, Reset).WillByDefault(Return(NX_ERROR_BUSY));
@@ -124,9 +123,8 @@ class I3cController : public ::testing::Test {
     }
     void observe(nx_i3c_observation_t value) {
         EXPECT_CALL(port, Pump(_, _, _, _, _))
-            .WillOnce(
-                Invoke([value](const uint8_t*, size_t, uint8_t*, size_t,
-                               nx_i3c_observation_t* out) { *out = value; }));
+            .WillOnce([value](const uint8_t*, size_t, uint8_t*, size_t,
+                              nx_i3c_observation_t* out) { *out = value; });
     }
     void drain_success() {
         EXPECT_CALL(port, Quiescent()).WillOnce(Return(NX_SUCCESS));
@@ -137,16 +135,15 @@ TEST_F(I3cController, FiniteTxIsBatchedAndFrameCompleteStillNeedsWireProof) {
     auto ticket = submit();
     EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_ACTIVE);
     EXPECT_CALL(port, Pump(bytes, 8, nullptr, 0, _))
-        .WillOnce(
-            Invoke([](const uint8_t*, size_t, uint8_t*, size_t,
-                      nx_i3c_observation_t* out) { out->transmitted = 8; }));
+        .WillOnce([](const uint8_t*, size_t, uint8_t*, size_t,
+                     nx_i3c_observation_t* out) { out->transmitted = 8; });
     ASSERT_EQ(nx_i3c_service(&controller), NX_SUCCESS);
     EXPECT_CALL(port, Pump(bytes + 8, 4, nullptr, 0, _))
-        .WillOnce(Invoke([](const uint8_t*, size_t, uint8_t*, size_t,
-                            nx_i3c_observation_t* out) {
+        .WillOnce([](const uint8_t*, size_t, uint8_t*, size_t,
+                     nx_i3c_observation_t* out) {
             out->transmitted = 4;
             out->complete = true;
-        }));
+        });
     ASSERT_EQ(nx_i3c_service(&controller), NX_SUCCESS);
     EXPECT_EQ(nx_request_state(&request.base), NX_REQUEST_DRAINING);
     EXPECT_EQ(nx_i3c_service(&controller), NX_ERROR_BUSY);
@@ -161,12 +158,12 @@ TEST_F(I3cController, FiniteTxIsBatchedAndFrameCompleteStillNeedsWireProof) {
 TEST_F(I3cController, FiniteRxWritesOnlySuppliedAggregateSpan) {
     submit(true, 5);
     EXPECT_CALL(port, Pump(nullptr, 0, bytes, 5, _))
-        .WillOnce(Invoke([](const uint8_t*, size_t, uint8_t* rx, size_t count,
-                            nx_i3c_observation_t* out) {
+        .WillOnce([](const uint8_t*, size_t, uint8_t* rx, size_t count,
+                     nx_i3c_observation_t* out) {
             std::memset(rx, 0x5a, count);
             out->received = count;
             out->complete = true;
-        }));
+        });
     ASSERT_EQ(nx_i3c_service(&controller), NX_SUCCESS);
     drain_success();
     EXPECT_EQ(bytes[4], 0x5a);
@@ -438,11 +435,11 @@ TEST_F(I3cController, CccWhitelistRejectsAddressMutationAndWrongLengths) {
     ASSERT_EQ(nx_i3c_request_prepare(&request, NX_I3C_CCC, endpoint, 0x8d,
                                      bytes, 6, true, false, 100),
               NX_SUCCESS);
-    EXPECT_CALL(port, Begin(_)).WillOnce(Invoke([](const nx_i3c_command_t* c) {
+    EXPECT_CALL(port, Begin(_)).WillOnce([](const nx_i3c_command_t* c) {
         EXPECT_EQ(c->kind, NX_I3C_CCC);
         EXPECT_EQ(c->address, 0x12);
         EXPECT_EQ(c->ccc, 0x8d);
-    }));
+    });
     nx_i3c_ticket_t ticket = {};
     EXPECT_EQ(nx_i3c_submit(&controller, &request, &ticket), NX_SUCCESS);
 }

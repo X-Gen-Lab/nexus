@@ -21,10 +21,10 @@ from tools.maintenance.lwip_lock import git  # noqa: E402
 
 LOCK_NAME = "dependencies/mbedtls.lock.json"
 LOCK = ROOT / LOCK_NAME
-COMMIT = "d840a13e087a8742d5a060a4a4a42a33ac41e3ab"
-TREE = "e172b547acb578fd0c1f937786d94a07a3b15111"
+COMMIT = "606aa99768ff1385c8149415caaafb62e351092d"
+TREE = "26d4d8432839dbf964f39fa3ce9532b808953d65"
 REVIEWED_LOCK_SHA256 = (
-    "9cb0d21de1a525e569f7fe8a629572349ebd15710845f0999b2258c326b1e713")
+    "721a122316cce68c3782cb510ce418eab47f975cf78b1e511e448392358f3d2e")
 
 
 def mounts():
@@ -46,7 +46,7 @@ def contract(lock):
     fields(lock, {"schema", "name", "version", "admission", "generation",
                   "generated_archive", "repositories"}, "TLS source lock")
     if (type(lock["schema"]) is not int or lock["schema"] != 1 or
-            lock["name"] != "mbedtls" or lock["version"] != "4.1.1" or
+            lock["name"] != "mbedtls" or lock["version"] != "4.3.0" or
             lock["admission"] != "organization_gitlink" or
             lock["generation"] != "GEN_FILES=OFF"):
         raise ValueError("Exact reviewed TLS source lock required")
@@ -209,7 +209,7 @@ def verify(source, lock_path=LOCK, *, development=False, source_sdk=False,
         if snapshot(path)[1] != identity:
             raise ValueError("TLS inputs changed during observation")
     observe()
-    return {"name": "mbedtls", "version": "4.1.1", "commit": COMMIT,
+    return {"name": "mbedtls", "version": lock["version"], "commit": COMMIT,
             "tree": TREE, "verified_mounts": len(selected),
             "verified_files": len(identities),
             "generation": "GEN_FILES=OFF", "scope": (

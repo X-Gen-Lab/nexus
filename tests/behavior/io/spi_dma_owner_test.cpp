@@ -13,7 +13,6 @@
 
 namespace {
 using testing::_;
-using testing::Invoke;
 using testing::Return;
 
 class Provider {
@@ -97,13 +96,13 @@ class SPIDMAOwner : public testing::Test {
         nx_bus_owner_stop(&owner);
         if (executor.pending) {
             testing::Mock::VerifyAndClearExpectations(&provider);
-            EXPECT_CALL(provider, Service()).WillRepeatedly(Invoke([&] {
+            EXPECT_CALL(provider, Service()).WillRepeatedly([&] {
                 if (nx_request_state(&executor.inner.base) !=
                     NX_REQUEST_SETTLED) {
                     nx_request_settle(&executor.inner.base, NX_ERROR_CANCELLED,
                                       0U);
                 }
-            }));
+            });
             EXPECT_CALL(provider, Cancel(_)).WillRepeatedly(Return(NX_SUCCESS));
         }
         for (unsigned i = 0U; i < 8U && !nx_bus_owner_idle(&owner); ++i) {
@@ -120,22 +119,22 @@ class SPIDMAOwner : public testing::Test {
     }
     void Start() {
         EXPECT_CALL(provider, Submit(&executor.inner))
-            .WillOnce(Invoke([&](nx_spi_dma_transaction_request_t* inner) {
+            .WillOnce([&](nx_spi_dma_transaction_request_t* inner) {
                 EXPECT_EQ(guarded, 0U);
                 EXPECT_EQ(inner->segments, segments);
                 EXPECT_EQ(inner->count, 2U);
                 EXPECT_EQ(inner->word_bits, 16U);
                 EXPECT_EQ(inner->base.deadline, 1000U);
                 return nx_request_admit(&inner->base, NX_REQUEST_ACTIVE);
-            }));
+            });
         ASSERT_EQ(nx_bus_owner_service(&owner), NX_SUCCESS);
         EXPECT_EQ(nx_request_state(&outer), NX_REQUEST_ACTIVE);
     }
     void Complete(nx_result_t result, size_t words) {
-        EXPECT_CALL(provider, Service()).WillOnce(Invoke([&] {
+        EXPECT_CALL(provider, Service()).WillOnce([&] {
             EXPECT_EQ(guarded, 0U);
             nx_request_settle(&executor.inner.base, result, words);
-        }));
+        });
         ASSERT_EQ(nx_bus_owner_service(&owner), NX_SUCCESS);
         EXPECT_EQ(nx_request_state(&outer), NX_REQUEST_SETTLED);
         EXPECT_EQ(outer.result, result);
@@ -161,10 +160,10 @@ TEST_F(SPIDMAOwner, RejectsForeignBusBeforeOuterAdmissionOrProviderCall) {
 TEST_F(SPIDMAOwner, RealSlotsRetainEntireChainAndReportWords) {
     ASSERT_NO_FATAL_FAILURE(Enqueue());
     ASSERT_NO_FATAL_FAILURE(Start());
-    EXPECT_CALL(provider, Service()).WillOnce(Invoke([&] {
+    EXPECT_CALL(provider, Service()).WillOnce([&] {
         EXPECT_EQ(guarded, 0U);
         EXPECT_EQ(executor.inner.segments, segments);
-    }));
+    });
     EXPECT_EQ(nx_bus_owner_service(&owner), NX_ERROR_BUSY);
     EXPECT_EQ(nx_request_state(&outer), NX_REQUEST_ACTIVE);
     EXPECT_EQ(executor.inner.segments, segments);
@@ -195,12 +194,12 @@ TEST_F(SPIDMAOwner,
        AlreadySettledAdmissionStillPublishesOnlyThroughOwnerService) {
     ASSERT_NO_FATAL_FAILURE(Enqueue());
     EXPECT_CALL(provider, Submit(&executor.inner))
-        .WillOnce(Invoke([](nx_spi_dma_transaction_request_t* inner) {
+        .WillOnce([](nx_spi_dma_transaction_request_t* inner) {
             nx_result_t admitted =
                 nx_request_admit(&inner->base, NX_REQUEST_ACTIVE);
             nx_request_settle(&inner->base, NX_SUCCESS, 2U);
             return admitted;
-        }));
+        });
     EXPECT_EQ(nx_bus_owner_service(&owner), NX_SUCCESS);
     EXPECT_EQ(nx_request_state(&outer), NX_REQUEST_ACTIVE);
     EXPECT_CALL(provider, Service());
@@ -241,10 +240,10 @@ TEST_F(SPIDMAOwner, ActiveCancellationKeepsQuarantinedChainBorrowUntilDrain) {
     EXPECT_CALL(provider, Cancel(&executor.inner)).WillOnce(Return(NX_SUCCESS));
     EXPECT_EQ(nx_bus_owner_service(&owner), NX_ERROR_BUSY);
     EXPECT_EQ(nx_request_state(&outer), NX_REQUEST_DRAINING);
-    EXPECT_CALL(provider, Service()).WillOnce(Invoke([&] {
+    EXPECT_CALL(provider, Service()).WillOnce([&] {
         (void)nx_request_transition(&executor.inner.base,
                                     NX_REQUEST_QUARANTINED);
-    }));
+    });
     EXPECT_EQ(nx_bus_owner_service(&owner), NX_ERROR_IO);
     EXPECT_EQ(nx_request_state(&outer), NX_REQUEST_QUARANTINED);
     EXPECT_EQ(executor.inner.segments, segments);
@@ -257,9 +256,9 @@ TEST_F(SPIDMAOwner, LateCancelCannotOverrideAlreadyLatchedProviderSuccess) {
     ASSERT_NO_FATAL_FAILURE(Start());
     ASSERT_EQ(nx_bus_owner_cancel(&owner, ticket), NX_SUCCESS);
     EXPECT_CALL(provider, Service())
-        .WillOnce(Invoke(
-            [&] { nx_request_settle(&executor.inner.base, NX_SUCCESS, 2U); }))
-        .WillOnce(Invoke([] {}));
+        .WillOnce(
+            [&] { nx_request_settle(&executor.inner.base, NX_SUCCESS, 2U); })
+        .WillOnce([] {});
     EXPECT_EQ(nx_bus_owner_service(&owner), NX_SUCCESS);
     EXPECT_EQ(outer.result, NX_SUCCESS);
     EXPECT_EQ(outer.transferred, 2U);

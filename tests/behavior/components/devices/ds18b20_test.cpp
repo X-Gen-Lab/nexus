@@ -17,7 +17,6 @@
 
 using testing::_;
 using testing::AnyNumber;
-using testing::Invoke;
 using testing::StrictMock;
 constexpr std::array<uint8_t, 8> rom{0x28U, 1U, 2U, 3U, 4U, 5U, 6U, 0x9eU};
 
@@ -91,13 +90,13 @@ class Ds18b20 : public testing::Test {
         config.external_vdd = true;
         EXPECT_CALL(wire, Now(_, _))
             .Times(AnyNumber())
-            .WillRepeatedly(Invoke([this](nx_onewire_t*, nx_time_us_t* out) {
+            .WillRepeatedly([this](nx_onewire_t*, nx_time_us_t* out) {
                 if (wire.clock_hook)
                     wire.clock_hook();
                 if (wire.clock_status == NX_SUCCESS)
                     *out = wire.now;
                 return wire.clock_status;
-            }));
+            });
     }
     void TearDown() override {
         current_wire = nullptr;
@@ -119,9 +118,9 @@ class Ds18b20 : public testing::Test {
             bus = config.bus;
         EXPECT_CALL(wire, Exchange(bus, _, expected.size(), _, bits, _))
             .InSequence(wire.sequence)
-            .WillOnce(Invoke([=](nx_onewire_t*, const uint8_t* tx, size_t count,
-                                 uint8_t* rx, size_t received_bits,
-                                 nx_time_us_t deadline) {
+            .WillOnce([=](nx_onewire_t*, const uint8_t* tx, size_t count,
+                          uint8_t* rx, size_t received_bits,
+                          nx_time_us_t deadline) {
                 EXPECT_NE(NX_DEADLINE_NEVER, deadline);
                 EXPECT_EQ(expected, std::vector<uint8_t>(tx, tx + count));
                 if (hook)
@@ -134,7 +133,7 @@ class Ds18b20 : public testing::Test {
                         std::copy(response.begin(), response.end(), rx);
                 }
                 return status;
-            }));
+            });
     }
     void identity(std::array<uint8_t, 8> value = rom) {
         exchange({0x33U}, 64U, {value.begin(), value.end()});

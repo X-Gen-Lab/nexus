@@ -737,7 +737,7 @@ TEST(NativeTask, ControlCannotOccupyTheSuppliedStack) {
     testing::StrictMock<ResourceBoundary> resources;
     EXPECT_CALL(resources, initialize(testing::A<pthread_attr_t*>()))
         .Times(testing::AnyNumber())
-        .WillRepeatedly(testing::Invoke(__real_pthread_attr_init));
+        .WillRepeatedly(__real_pthread_attr_init);
     ON_CALL(resources, create(testing::_, testing::_, testing::_, testing::_))
         .WillByDefault(testing::Return(EAGAIN));
     EXPECT_CALL(resources,
@@ -838,7 +838,7 @@ TEST(NativeTask, CreationExhaustionDoesNotRetainEntryOrContext) {
     auto entry = [](void* context) { ++*static_cast<unsigned*>(context); };
     testing::StrictMock<ResourceBoundary> resources;
     EXPECT_CALL(resources, initialize(testing::A<pthread_attr_t*>()))
-        .WillOnce(testing::Invoke(__real_pthread_attr_init));
+        .WillOnce(__real_pthread_attr_init);
     EXPECT_CALL(resources, create(&task.thread, testing::_, testing::_, &task))
         .WillOnce(testing::Return(EAGAIN));
     selectedResources = &resources;
@@ -892,11 +892,11 @@ TEST(NativeNotify, PartialDestroyRetriesOnlyOwnedResources) {
     testing::StrictMock<ResourceBoundary> resources;
     testing::InSequence order;
     EXPECT_CALL(resources, destroy(&notification.condition))
-        .WillOnce(testing::Invoke(__real_pthread_cond_destroy));
+        .WillOnce(__real_pthread_cond_destroy);
     EXPECT_CALL(resources, destroy(&notification.mutex))
         .WillOnce(testing::Return(EBUSY));
     EXPECT_CALL(resources, destroy(&notification.mutex))
-        .WillOnce(testing::Invoke(__real_pthread_mutex_destroy));
+        .WillOnce(__real_pthread_mutex_destroy);
     selectedResources = &resources;
     EXPECT_EQ(nx_notify_destroy(&notification), NX_ERROR_BUSY);
     EXPECT_EQ(nx_notify_port(&notification).context, nullptr);
@@ -914,13 +914,13 @@ TEST(NativeQueue, PartialDestroyRetriesOnlyOwnedResources) {
     testing::StrictMock<ResourceBoundary> resources;
     testing::InSequence order;
     EXPECT_CALL(resources, destroy(&queue.queue.readable))
-        .WillOnce(testing::Invoke(__real_pthread_cond_destroy));
+        .WillOnce(__real_pthread_cond_destroy);
     EXPECT_CALL(resources, destroy(&queue.queue.writable))
         .WillOnce(testing::Return(EBUSY));
     EXPECT_CALL(resources, destroy(&queue.queue.writable))
-        .WillOnce(testing::Invoke(__real_pthread_cond_destroy));
+        .WillOnce(__real_pthread_cond_destroy);
     EXPECT_CALL(resources, destroy(&queue.queue.mutex))
-        .WillOnce(testing::Invoke(__real_pthread_mutex_destroy));
+        .WillOnce(__real_pthread_mutex_destroy);
     selectedResources = &resources;
     EXPECT_EQ(nx_channel_destroy(&queue), NX_ERROR_BUSY);
     EXPECT_FALSE(queue.queue.initialized);
@@ -934,15 +934,15 @@ TEST(NativeQueue, FailedCreationCanFinishItsFailedRollback) {
     testing::StrictMock<ResourceBoundary> resources;
     testing::InSequence order;
     EXPECT_CALL(resources, initialize(&queue.queue.readable, testing::_))
-        .WillOnce(testing::Invoke(__real_pthread_cond_init));
+        .WillOnce(__real_pthread_cond_init);
     EXPECT_CALL(resources, initialize(&queue.queue.writable, testing::_))
         .WillOnce(testing::Return(EAGAIN));
     EXPECT_CALL(resources, destroy(&queue.queue.readable))
         .WillOnce(testing::Return(EBUSY));
     EXPECT_CALL(resources, destroy(&queue.queue.readable))
-        .WillOnce(testing::Invoke(__real_pthread_cond_destroy));
+        .WillOnce(__real_pthread_cond_destroy);
     EXPECT_CALL(resources, destroy(&queue.queue.mutex))
-        .WillOnce(testing::Invoke(__real_pthread_mutex_destroy));
+        .WillOnce(__real_pthread_mutex_destroy);
     selectedResources = &resources;
     EXPECT_EQ(nx_channel_init(&queue, storage, sizeof(storage), 1,
                               sizeof(uint32_t), 16U),

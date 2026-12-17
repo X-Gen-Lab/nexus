@@ -450,6 +450,21 @@ class STM32U5LockTests(DeviceLockContracts, unittest.TestCase):
     family = "u5"
 
 
+class CubeInventoryPairingTests(unittest.TestCase):
+    def test_device_views_use_the_exact_cube_driver_pairing(self):
+        locks = ROOT / "dependencies"
+        for family, views in (("g4", ("g4",)), ("h7", ("h7", "h747"))):
+            driver = json.loads((locks / f"stm32{family}-hal.lock.json").read_bytes())
+            pairing = driver["pairing"]
+            with self.subTest(family=family):
+                self.assertNotIn("compatibility", pairing)
+            for view in views:
+                with self.subTest(view=view):
+                    device = json.loads((locks / f"stm32{view}.lock.json").read_bytes())
+                    self.assertEqual(device["repository"], pairing["cmsis_repository"])
+                    self.assertEqual(device["commit"], pairing["cmsis_commit"])
+
+
 class STM32H747ReferenceLockTests(unittest.TestCase):
     def test_pair_reference_uses_separate_selector_without_widening_h743(self):
         reference = cmsis_device_lock.REVIEWED_DEVICES.get("STM32H747xx")

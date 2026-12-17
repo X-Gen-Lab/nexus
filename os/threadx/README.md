@@ -1,7 +1,7 @@
 # ThreadX：真实内核的显式静态适配
 
-本后端使用官方 Eclipse ThreadX 内核。受审来源为 `v6.5.2.202603_rel`，
-提交 `93387b0a60382a29579bbad5045c68328e3751df`，保留原 MIT 许可。
+本后端使用官方 Eclipse ThreadX 内核，保留原 MIT 许可。
+[来源锁](../../dependencies/threadx.lock.json)记录正式发行标签、精确提交及文件摘要。
 当前集成范围包括 Linux GNU、所选 STM32F4 Cortex-M4 GNU 配置，以及
 STM32F103RB HSI8 的 Cortex-M3 GNU 软件参考。板卡和策略见
 [ThreadX 选择合同](../../docs/reference/contracts/os/threadx.md)。

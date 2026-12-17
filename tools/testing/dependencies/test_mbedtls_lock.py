@@ -40,10 +40,20 @@ class MbedTLSLockTests(unittest.TestCase):
     def test_lock_preserves_curated_versions_generated_material_and_licenses(self):
         module = importlib.import_module('tools.maintenance.mbedtls_lock')
         lock = module.load_lock()
-        self.assertEqual(lock['version'], '4.1.1')
+        self.assertEqual(lock['version'], '4.3.0')
         self.assertEqual(module.record(lock, 'mbedtls')['commit'],
-                         'd840a13e087a8742d5a060a4a4a42a33ac41e3ab')
-        self.assertEqual(module.record(lock, 'tf_psa_crypto')['version'], '1.1.1')
+                         '606aa99768ff1385c8149415caaafb62e351092d')
+        self.assertEqual(module.record(lock, 'mbedtls')['tree'], module.TREE)
+        self.assertEqual(lock['generated_archive']['sha256'],
+                         '1c87cba094cb40f097ebe0eba440a74939b71dab4e1d0d566bc90749ff381d18')
+        self.assertEqual(module.record(lock, 'mbedtls')['upstream_commit'],
+                         'eafb4a72592addfd5ba1326caad2f3e9adef49ad')
+        crypto = module.record(lock, 'tf_psa_crypto')
+        self.assertEqual(crypto['version'], '1.3.0')
+        self.assertEqual(crypto['upstream_commit'],
+                         '1161f3fc92b07e4d9f88a80ea735891de20308a7')
+        self.assertEqual(module.record(lock, 'mbedtls_framework')['commit'],
+                         'ced31491c5ec907a6be533512f19dc1779230ac1')
         generated = sum(len(value['generated_files'])
                         for value in lock['repositories'].values())
         self.assertEqual(generated, 11)
@@ -105,6 +115,7 @@ class MbedTLSActualGitTests(unittest.TestCase):
             destination = self.root / item.path
             destination.parent.mkdir(parents=True, exist_ok=True)
             self.git(self.root, 'clone', '--shared', '--no-checkout',
+                     '-c', 'core.autocrlf=false', '-c', 'core.eol=lf',
                      str(ROOT / item.path), str(destination))
             self.git(destination, 'config', 'remote.origin.url', item.fetch_url)
             self.git(destination, 'sparse-checkout', 'init', '--no-cone')
@@ -141,13 +152,14 @@ class MbedTLSActualGitTests(unittest.TestCase):
         result = self.verify()
         self.assertEqual(result['scope'], 'organization_gitlink')
         self.assertEqual(result['verified_mounts'], 4)
-        self.assertEqual(result['verified_files'], 386)
+        self.assertEqual(result['verified_files'], 389)
         self.assertFalse(result['software_qualified'])
 
 
     def test_changed_parent_index_and_wrong_org_origin_reject(self):
         self.git(self.root, 'update-index', '--cacheinfo', '160000',
-                 '0a8fda272a5a0abef3b47c91bed37185d5a726b1', 'ext/mbedtls')
+                 self.module.record(self.lock, 'mbedtls')['upstream_commit'],
+                 'ext/mbedtls')
         with self.assertRaisesRegex(ValueError, 'Gitlink'):
             self.verify()
         self.git(self.root, 'update-index', '--cacheinfo', '160000',
@@ -224,7 +236,7 @@ class MbedTLSSDKPayloadTests(unittest.TestCase):
     def test_source_sdk_is_exact_closed_bytes_with_bound_four_mount_records(self):
         result = self.verify()
         self.assertEqual(result['scope'], 'source_sdk_payload')
-        self.assertEqual(result['verified_files'], 386)
+        self.assertEqual(result['verified_files'], 389)
         self.records[-1]['tree'] = '0' * 40
         with self.assertRaisesRegex(ValueError, 'identity'):
             self.verify()
@@ -246,13 +258,13 @@ class MbedTLSSDKPayloadTests(unittest.TestCase):
         specification = importlib.util.spec_from_file_location('tls_sdk', path)
         sdk = importlib.util.module_from_spec(specification)
         specification.loader.exec_module(sdk)
+        required = sdk.required_files(ROOT, sdk.source_profile(components=("tls",)))
         for item in self.module.mounts():
             files = set(self.module.record(self.lock, item.identifier)['files'])
             entries = sdk.dependency_entries(ROOT, item.path)
             self.assertEqual(set(entries), files)
             self.assertTrue({item.path + '/' + name for name in files}.issubset(
-                sdk.required_files(ROOT, sdk.source_profile(
-                    components=("tls",)))))
+                required))
 
 
 if __name__ == '__main__':

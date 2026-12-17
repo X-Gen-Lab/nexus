@@ -13,12 +13,12 @@ from tools.configure.metadata import fields, parse_json  # noqa: E402
 from tools.maintenance import cmsis_device_lock, source_catalogue  # noqa: E402
 
 REVIEWED = {
-    "device": ("2.11.4", "2a0a3521ac4d84e6e494d37bed615e2d36c373f5",
-               "b78e0cae5656ff8ac54f361521929162d96b6543",
-               "8d0f585659f1666ca4fdbb13816a95b09189c30e62874fbbebfdd0cc93cd08c6"),
-    "host": ("3.5.3", "9d46e44c858a77bf126920b7bcc258d59afa89b1",
-             "fbc51c288c27e751943e3ea74f52d6fb716d762a",
-             "875c3a9f8d7990ca087a77d390ac6b5be792967f5c49241a6d3117a1565b14be"),
+    "device": ("2.11.6", "2df324bd60d4b0bb27404fd70b1c089b467f0e09",
+               "6493612a277fec5adc045e1577a805737fcca09a",
+               "52b96a3a6e297db29d3d4cb1b404af361c052c3ef75d43419e9ee76218ee94cb"),
+    "host": ("3.5.5", "d013fac0f8b97e8316a79ef946a7dbab4ef4431d",
+             "615336756bb71ccffce3f9ab3d70e42f01c07b80",
+             "716b0f75179da09f61e4b2eeeaee6a19570375a65e4a78e730829240c112916b"),
 }
 
 
@@ -51,8 +51,9 @@ def verify(root, role, *, source_sdk=False):
     mapping = json.dumps(lock["files"], sort_keys=True, separators=(",", ":"))
     if hashlib.sha256(mapping.encode()).hexdigest() != mapping_hash:
         raise ValueError("ST USB source file map differs from the reviewed lock")
-    hal = parse_json((root / "dependencies/stm32f4-hal.lock.json").read_bytes())
-    if lock["pairing"] != hal["pairing"]:
+    hal_lock = root / "dependencies/stm32f4-hal.lock.json"
+    hal, hal_identity = cmsis_device_lock.stable_snapshot(hal_lock)
+    if lock["pairing"] != parse_json(hal)["pairing"]:
         raise ValueError("ST USB requires its exact official CubeF4 pairing")
     if source.is_symlink() or source.resolve() != source or not source.is_dir():
         raise ValueError("ST USB sources require a canonical regular directory")
@@ -62,8 +63,8 @@ def verify(root, role, *, source_sdk=False):
     else:
         cmsis_device_lock.verify_git(source, {"commit": commit},
                                       {"origin": item.upstream_url})
-    inputs = [str(root / item.source_lock), str(Path(__file__).resolve())]
-    identities = []
+    inputs = [str(root / item.source_lock), str(hal_lock), str(Path(__file__).resolve())]
+    identities = [(hal_lock, hal_identity)]
     for name, expected in sorted(lock["files"].items()):
         path = source / name
         raw, identity = cmsis_device_lock.stable_snapshot(path)

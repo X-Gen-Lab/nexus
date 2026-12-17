@@ -69,7 +69,7 @@ class TargetFactory : public testing::Test {
         now = 100U;
         system_leaf = &system;
         ON_CALL(system, Preflight()).WillByDefault(testing::Return(NX_SUCCESS));
-        ON_CALL(system, Start()).WillByDefault(testing::Invoke([] {
+        ON_CALL(system, Start()).WillByDefault([] {
             RCC->CR =
                 RCC_CR_HSEON | RCC_CR_HSERDY | RCC_CR_PLLON | RCC_CR_PLLRDY;
             RCC->PLLCFGR = NEXUS_CLOCK_PLLCFGR;
@@ -78,11 +78,11 @@ class TargetFactory : public testing::Test {
             g_nx_stm32_system.started = true;
             ++g_nx_stm32_system.time_epoch;
             return 0;
-        }));
-        ON_CALL(system, Stop()).WillByDefault(testing::Invoke([] {
+        });
+        ON_CALL(system, Stop()).WillByDefault([] {
             g_nx_stm32_system.started = false;
             return 0;
-        }));
+        });
         port = nx_factory_i2c_target(NX_I2C_TARGET_ID_TARGET);
         ASSERT_NE(nullptr, port);
         state = static_cast<nx_stm32_i2c_target_state_t*>(port->context);

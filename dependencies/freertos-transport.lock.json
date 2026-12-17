@@ -2,8 +2,8 @@
   "schema": 1,
   "kind": "freertos-transport",
   "dependency": "freertos",
-  "upstream_base": "dbf70559b27d39c1fdb68dfb9a32140b6a6777a0",
-  "selected_commit": "062e1e0d8b176ae73d257ac928766b33bea17b6f",
+  "upstream_base": "89592801dd8b73329a7583719b7e3567b50910e5",
+  "selected_commit": "8b4e24e249cce37c0ae22595054ef04421dfb0b5",
   "changed_paths": [
     ".gitmodules"
   ],

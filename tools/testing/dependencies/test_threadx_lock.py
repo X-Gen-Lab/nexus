@@ -255,6 +255,36 @@ class ThreadXLockTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.verify()
 
+    def test_official_base_and_hotfix_release_tags_verify(self):
+        for tag in ("v6.5.2.202603_rel", "v6.5.2.202603b_rel"):
+            with self.subTest(tag=tag):
+                if tag != self.seed_lock["tag"]:
+                    self.git("tag", tag)
+                self.lock["tag"] = tag
+                self.write_lock()
+                self.assertEqual(self.verify()["commit"], self.lock["commit"])
+
+    def test_pre_release_or_malformed_hotfix_rejected(self):
+        for suffix in ("_pre", "b_pre", "B_rel", "bb_rel", "1_rel", "b_rel_rc"):
+            tag = "v6.5.2.202603" + suffix
+            with self.subTest(tag=tag), self.assertRaisesRegex(
+                    ValueError, "release required"):
+                threadx_lock.contract({**self.lock, "tag": tag})
+
+    def test_release_branch_cannot_replace_tag(self):
+        self.lock["tag"] = "v6.5.1.202602_rel"
+        self.git("branch", self.lock["tag"])
+        self.write_lock()
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_release_tag_must_resolve_to_locked_head(self):
+        self.git("commit", "--quiet", "--allow-empty", "-m", "same tree, new commit")
+        self.lock["commit"] = self.git("rev-parse", "HEAD")
+        self.write_lock()
+        with self.assertRaisesRegex(ValueError, "locked revision"):
+            self.verify()
+
     def test_wrong_head_tag_or_origin_reject(self):
         self.lock["commit"] = "a" * 40
         self.write_lock()
@@ -265,7 +295,7 @@ class ThreadXLockTests(unittest.TestCase):
         self.write_lock()
         with self.assertRaises(ValueError):
             self.verify()
-        self.lock["tag"] = "v6.5.2.202603_rel"
+        self.lock["tag"] = self.seed_lock["tag"]
         self.write_lock()
         self.git("remote", "set-url", "origin", "https://example.com/threadx.git")
         with self.assertRaises(ValueError):

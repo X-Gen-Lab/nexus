@@ -259,7 +259,7 @@ function(nexus_stm32f4_official target)
         "${target}"
         PROPERTIES
             NEXUS_STM32F4_OFFICIAL_REVISION
-                "b6f0ed3829f3829eb358a2e7417d80bba1a42db7"
+                "6ef30cf0ef6cc29ad518f37b9e6de89b6b815f90"
     )
 endfunction()
 

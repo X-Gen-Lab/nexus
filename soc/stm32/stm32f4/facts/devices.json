@@ -4,7 +4,7 @@
   "sdk": {
     "directory": "vendors/st/cmsis_device_f4",
     "dependency": "cmsis_device_f4",
-    "commit": "3c77349ce04c8af401454cc51f85ea9a50e34fc1",
+    "commit": "8c79dcf2f1d866d139a5d66240083ae6194b6dd1",
     "core_directory": "vendors/arm/CMSIS_6",
     "core_dependency": "cmsis_core",
     "core_commit": "af1b110e46a1720349f6f125e386e126767699bd"
@@ -2642,108 +2642,108 @@
   ],
   "inputs": {
     "Include/stm32f401xc.h": {
-      "bytes": 644272,
-      "sha256": "95973f02f75e1332038aab85ca92c112b28170c7e16a1adfc2ec53c2da81ddd7"
+      "bytes": 644555,
+      "sha256": "f0c3703e752098314383eded7b0ba23e83edfe779f9fa1da9d8aa3f185dc4fb0"
     },
     "Include/stm32f401xe.h": {
-      "bytes": 644272,
-      "sha256": "9db8f3e317c6029ebdd1538f827885cf538850a20b17ac8491247e783134098c"
+      "bytes": 644555,
+      "sha256": "43fcc46381c6da7bc94b691ba76370f9fe959189a9720dda5db57f93b1eb5bc4"
     },
     "Include/stm32f405xx.h": {
-      "bytes": 1087221,
-      "sha256": "10c3b2dfc2b358d62a55668a7085ef07c44fc01abca8f2a08c2640a538040c7b"
+      "bytes": 1087506,
+      "sha256": "8b8782442e2dd0387b5724607327800cea7d43f09a0a75607e96c87a167b4623"
     },
     "Include/stm32f407xx.h": {
-      "bytes": 1193992,
-      "sha256": "ae1ab57d8ab750f64f04fd73476bc2760c761e18e45bde648e0bc350c9a1d9ac"
+      "bytes": 1194277,
+      "sha256": "9187d896fe3c9c34a42c1460ffbb805eb3325d38e3cebde80933ff779a8c2971"
     },
     "Include/stm32f410cx.h": {
-      "bytes": 532455,
-      "sha256": "97f187dd74c2bb5f9c385e106f05305a4d57f8ea99809741688af01e6f94f15c"
+      "bytes": 532738,
+      "sha256": "c8c6e8fbe2be8a0a551a5ce3d538aac9116e91328919e1c848bd080748a7f1f0"
     },
     "Include/stm32f410rx.h": {
-      "bytes": 532729,
-      "sha256": "99ce3d9d6c79295895b8c5e62bd96336b4d3b2b25cf20779c3aa55808901cff6"
+      "bytes": 533012,
+      "sha256": "e8bf4be6a05f5f4ca4ce972aa8e5bbfefa2d3593d9eb5e122a4cbbca64dfb7e0"
     },
     "Include/stm32f410tx.h": {
-      "bytes": 528769,
-      "sha256": "df9c85850ae219f714516391ec5411a5158a56eb8feb38102f5541f861c36df8"
+      "bytes": 529052,
+      "sha256": "d40fc0250d807ddd4717eb89b358921b3234aa39bfd92cb5142b989ef72c54d6"
     },
     "Include/stm32f411xe.h": {
-      "bytes": 647441,
-      "sha256": "37eb4283db7ea17197e6e2b4a855e87fb639c9ca8eaf4777aa389a096235013d"
+      "bytes": 647724,
+      "sha256": "ac5ee31aa74d01181b4e869090f231ae290297347ee161e5aeaef56ce148aa1c"
     },
     "Include/stm32f412cx.h": {
-      "bytes": 1025541,
-      "sha256": "4e0bb0a4ceb802588afbd1b00901eebf0aadaa7a06ce3ba8e0ed8452c09c691c"
+      "bytes": 1026420,
+      "sha256": "37c48cfbc7b23a8f1045787b4bee3167ca4373f80c84bf3198c31f7c261503e9"
     },
     "Include/stm32f412rx.h": {
-      "bytes": 1105300,
-      "sha256": "f6f9e3325f00d7ce855620119d0e40b320c3eadd4a7ff6f2d0b122fb1347d60d"
+      "bytes": 1106179,
+      "sha256": "adbf7d6c988a214896dce2a1e58acd2e3e6e69907309b31c6dcf11d3d4d13ef2"
     },
     "Include/stm32f412vx.h": {
-      "bytes": 1106134,
-      "sha256": "c236f631a09d786eb147c337e2f6daa22c458c76bba1b75d8210c77dd1c77326"
+      "bytes": 1107013,
+      "sha256": "a9f5b2b9c90908e5bcd77d63f5f1acf8b84ed39c95541d5d3f5440e3a99f1917"
     },
     "Include/stm32f412zx.h": {
-      "bytes": 1107873,
-      "sha256": "fa43291ea83bd2cb90aba7c77bff5d115a5cebcaca8304318440b84cc0be5fcf"
+      "bytes": 1108752,
+      "sha256": "104b124cda7a2fdd931bf3f19daa47ffdd25a46d67b53a5286f2c60d2eb21eb8"
     },
     "Include/stm32f413xx.h": {
-      "bytes": 1181780,
-      "sha256": "c95708771e67593cc8a1bcbc479887f5859a6ecb625137dce8ac01910416a951"
+      "bytes": 1182065,
+      "sha256": "3434403536253abdd82b0582a39838283f6ab75b2f902e9187c4a4de3327341d"
     },
     "Include/stm32f415xx.h": {
-      "bytes": 1107328,
-      "sha256": "b3d3a183f097fa8c6590cf85e1ac55f334f115d14cdd1eaa912ffe6a5b153e81"
+      "bytes": 1107613,
+      "sha256": "1d7249660e67b24d8e7b9c9940429f7c46a6bd2e5db7c9798df0e2fe43f82cf4"
     },
     "Include/stm32f417xx.h": {
-      "bytes": 1213775,
-      "sha256": "e2f45f99fa4245924aefd7493afda633e24dc6ebc29c470a05f4597a3ae57786"
+      "bytes": 1214060,
+      "sha256": "015b32f87a471791d352894eca2d454d9be6dbb59491d13dee235843b5e9dafa"
     },
     "Include/stm32f423xx.h": {
-      "bytes": 1192637,
-      "sha256": "d8807ed9cfaca7db4d6016c6edce156ce4ad7c0ee18e3877eb4561a1fee57604"
+      "bytes": 1192922,
+      "sha256": "220962e8a0d45fc1f6c90f634bbd6840c2b2a76b0317af6fedac4ed02d62ab4c"
     },
     "Include/stm32f427xx.h": {
-      "bytes": 1286127,
-      "sha256": "eaffa1727f6308e959efb89eaec234080b775c2480bb8aba488d53393aea68c1"
+      "bytes": 1286411,
+      "sha256": "0d20d13bc16956ad5d8d0b2b85235f970903d31e39d909ee74c052f0936df060"
     },
     "Include/stm32f429xx.h": {
-      "bytes": 1311476,
-      "sha256": "d0cdc158b50180069860ece77ee91e4ef59c1694361ee1beb4f7bca6fba7e2d5"
+      "bytes": 1311760,
+      "sha256": "b04e9e038972c7e1a069ecddb85deac429ef8308b2d595aca5d706fd7e8887fc"
     },
     "Include/stm32f437xx.h": {
-      "bytes": 1307491,
-      "sha256": "b2469c20eb317dbe7ad0233e8b87fad7b3fb5979ada251f07aad24794b680ff1"
+      "bytes": 1307775,
+      "sha256": "075acc8d023a159414aa76e810d5f62e94c3b9546e2f965e4d84df1770b8fd61"
     },
     "Include/stm32f439xx.h": {
-      "bytes": 1332176,
-      "sha256": "93db23fb0177780eaf153bb2548c2c4feebda337c96f231b0456333b337bf81c"
+      "bytes": 1332460,
+      "sha256": "88b0428a6ef5ae05ffe2963518f9cc87b336866389f50d6968f7a87b5f7969e0"
     },
     "Include/stm32f446xx.h": {
-      "bytes": 1216200,
-      "sha256": "39cf70838356fcd3b3dbdd7ca0542c204b582a9b90a7a31c519651fde7a39a65"
+      "bytes": 1216483,
+      "sha256": "0fef076602f1903892690c19d3fc0ccb83d61171d31912096ce04a66019fc5bc"
     },
     "Include/stm32f469xx.h": {
-      "bytes": 1533995,
-      "sha256": "e23d90256aaf214bb8ac64e6c3667108553edb3cab899ec0269c8b639cfe58a0"
+      "bytes": 1534279,
+      "sha256": "278011142ab7b67e2052cfff2aaf02ce7601eb93a8ded7909a1691e39aa2cb6e"
     },
     "Include/stm32f479xx.h": {
-      "bytes": 1554886,
-      "sha256": "47441656ee21c3ca7591bbeaaa1ffb15e012b5f7d054d311ecd387c33e74893b"
+      "bytes": 1555170,
+      "sha256": "5996f8bd08ee72349b41a9528c143b26b90e079016102db99eed9f0a3eae6a7c"
     },
     "Include/stm32f4xx.h": {
       "bytes": 11928,
-      "sha256": "a19edea6b2f4df2ab3c567782c4d313a52319c4303bd56ad7dd1d0e077014657"
+      "sha256": "26c7213c428989f2616b8e9850a0673d6d56ff161438b200d7a87316c6809007"
     },
     "Include/system_stm32f4xx.h": {
       "bytes": 2214,
       "sha256": "02c067d5a135f540c03215dc834b1e60a97bbd4e55bfd3994b0c82a15ea3012a"
     },
     "LICENSE.md": {
-      "bytes": 9757,
-      "sha256": "dadb755f51d36614173b28c5790cb4a991e8f4cc822e5b634fd66a4f4145824d"
+      "bytes": 9756,
+      "sha256": "438d3731b7775cf53569ad192b091df1beb9faa1f1722f925b46dc8634ae11cb"
     },
     "Source/Templates/gcc/startup_stm32f401xc.s": {
       "bytes": 20147,

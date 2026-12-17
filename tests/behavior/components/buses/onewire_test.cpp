@@ -16,7 +16,6 @@
 #include <vector>
 using testing::_;
 using testing::AnyNumber;
-using testing::Invoke;
 using testing::StrictMock;
 class Pin {
   public:
@@ -75,18 +74,16 @@ class OneWire : public testing::Test {
     std::vector<uint64_t> slot_gaps;
     std::function<void()> write_hook;
     void SetUp() override {
-        EXPECT_CALL(pin, Clock())
-            .Times(AnyNumber())
-            .WillRepeatedly(Invoke([this] {
-                ++clocks;
-                auto value = time;
-                if (!freeze_clock)
-                    ++time;
-                return value;
-            }));
+        EXPECT_CALL(pin, Clock()).Times(AnyNumber()).WillRepeatedly([this] {
+            ++clocks;
+            auto value = time;
+            if (!freeze_clock)
+                ++time;
+            return value;
+        });
         EXPECT_CALL(pin, Write(_, _))
             .Times(AnyNumber())
-            .WillRepeatedly(Invoke([this](uint32_t set, uint32_t reset) {
+            .WillRepeatedly([this](uint32_t set, uint32_t reset) {
                 ++writes;
                 EXPECT_EQ(0U, set & reset);
                 EXPECT_EQ(1U, set | reset);
@@ -145,10 +142,10 @@ class OneWire : public testing::Test {
                 if (!high)
                     time += write_latency;
                 return !high && fail_low ? NX_ERROR_IO : NX_SUCCESS;
-            }));
+            });
         EXPECT_CALL(pin, Read(_))
             .Times(AnyNumber())
-            .WillRepeatedly(Invoke([this](uint32_t* out) {
+            .WillRepeatedly([this](uint32_t* out) {
                 ++reads;
                 const bool presence_low = presence && reset_release &&
                                           time >= reset_release + 20U &&
@@ -160,7 +157,7 @@ class OneWire : public testing::Test {
                 if (rx_bits)
                     time += read_latency;
                 return NX_SUCCESS;
-            }));
+            });
     }
     void open() {
         ASSERT_EQ(NX_SUCCESS, nx_onewire_init(&owner, &config, 100000U));

@@ -1,0 +1,82 @@
+{
+  "forks": {
+    "coremqtt": {
+      "tag": "nexus/v2.3.1/r1",
+      "owner": "MQTT",
+      "purpose": "Omit the unused CMock test checkout for the MQTT 3.1.1 consumer.",
+      "retire_when": "The upstream source prepares offline without the unused test checkout."
+    },
+    "freertos": {
+      "tag": "nexus/V11.3.3/r1",
+      "owner": "OS",
+      "purpose": "Redirect the two official port submodules to the reviewed mirrors.",
+      "retire_when": "Both upstream nested sources satisfy the controlled fetch contract unchanged."
+    },
+    "googletest": {
+      "tag": "nexus/v1.18.0/r1",
+      "owner": "Native tests",
+      "purpose": "Disable shallow regular expression assignment in the host test runtime.",
+      "retire_when": "The unmodified release passes RECopyTest on POSIX and Windows."
+    },
+    "letter_shell": {
+      "tag": "nexus/snapshot/03432e824ca889d961743b437bce3f837c47bb86/r1",
+      "owner": "Diagnostics",
+      "purpose": "Use unsigned shifts for key bytes in the selected parser.",
+      "retire_when": "The unmodified release passes the parser high-byte and UBSan cases."
+    },
+    "lwip": {
+      "tag": "nexus/STABLE-2_2_1_RELEASE/r1",
+      "owner": "Network",
+      "purpose": "Keep the bounded RX pool for the loaned receive profile.",
+      "retire_when": "Upstream passes the loaned RX and capacity-rejection tests at the same RAM budget."
+    },
+    "mbedtls": {
+      "tag": "nexus/mbedtls-4.3.0/r1",
+      "owner": "TLS",
+      "purpose": "Supply release-generated sources and bind the reviewed crypto graph.",
+      "retire_when": "Official sources build offline with GEN_FILES=OFF and the same selected graph."
+    },
+    "mcuboot": {
+      "tag": "nexus/v2.5.0/r1",
+      "owner": "Boot",
+      "purpose": "Omit unused submodules from the selected bootutil source graph.",
+      "retire_when": "Upstream prepares offline without selecting additional provider sources."
+    },
+    "tf_psa_crypto": {
+      "tag": "nexus/tf-psa-crypto-1.3.0/r1",
+      "owner": "TLS",
+      "purpose": "Supply release-generated files and the selected classic crypto graph.",
+      "retire_when": "Generated sources and Framework reproduce offline without the additional graph."
+    }
+  },
+  "ports": {
+    "freertos/m7-integer": {
+      "revision": 2,
+      "sha256": "4d88140932fb933529c7bc1ecbc51b74ca707ef081e3aa73333820f4eb333f86",
+      "owner": "OS",
+      "purpose": "Provide the integer-only M7 port and erratum handling.",
+      "retire_when": "The official port meets the same ABI, erratum and resource requirements."
+    },
+    "freertos/mpu": {
+      "revision": 2,
+      "sha256": "14791ae677bfb851ad25424d0e106f0cd137a3866037ad89767711df5d152a7a",
+      "owner": "OS",
+      "purpose": "Keep exact grants, context entry and syscall selection for maintained MPU ports.",
+      "retire_when": "Official ports pass the MPU boundary, context and bootstrap tests."
+    },
+    "freertos/posix": {
+      "revision": 2,
+      "sha256": "8ef65589451d00a0fadeda3a7b497daf07eab6200b86fb9b9577f94d51c072b6",
+      "owner": "OS host tests",
+      "purpose": "Keep thread identity local and synchronize host ticks with task handoff, reclamation and scheduler exit.",
+      "retire_when": "The unmodified POSIX port passes host task reclamation and process exit under ASan and TSan."
+    },
+    "threadx/linux": {
+      "revision": 2,
+      "sha256": "991defca81c8d770207c1b27050a7a239b7d0a2e20dcf90aefdb22d6ff6a1635",
+      "owner": "OS",
+      "purpose": "Keep monotonic timing and deterministic host scheduling.",
+      "retire_when": "The unmodified Linux port passes the same timing and scheduling tests."
+    }
+  }
+}

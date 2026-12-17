@@ -25,7 +25,6 @@ nx_stm32_system_t g_nx_stm32_system;
 #include <vector>
 
 using testing::_;
-using testing::Invoke;
 using testing::Return;
 using testing::StrictMock;
 
@@ -295,12 +294,12 @@ class UsbOtgCold : public testing::Test {
             return result;
         EXPECT_CALL(hcd, Submit(&owner.host.hal, 0U, 0U, EP_TYPE_BULK, 1U,
                                 bytes, sizeof(bytes), 0U))
-            .WillOnce(Invoke([this](auto* h, auto, auto, auto, auto,
-                                    auto* payload, auto, auto) {
+            .WillOnce([this](auto* h, auto, auto, auto, auto, auto* payload,
+                             auto, auto) {
                 h->hc[0].xfer_buff = payload;
                 HostChannel()->HCCHAR |= USB_OTG_HCCHAR_CHENA;
                 return HAL_OK;
-            }));
+            });
         return nx_usb_host_submit(face, 0U, &host_request);
     }
     nx_result_t ReceiveSetup(const uint8_t (&setup)[8]) {
@@ -383,7 +382,7 @@ class UsbOtgCold : public testing::Test {
         nx_request_initialize(&late.base);
         nx_request_initialize(&host_request.base);
         EXPECT_CALL(hcd, Init(_)).WillRepeatedly(Return(HAL_OK));
-        EXPECT_CALL(hcd, Start(_)).WillRepeatedly(Invoke([this](auto* h) {
+        EXPECT_CALL(hcd, Start(_)).WillRepeatedly([this](auto* h) {
             ++host_starts;
             h->Instance->GINTSTS |= USB_OTG_GINTSTS_CMOD;
             h->Instance->GUSBCFG =
@@ -396,24 +395,20 @@ class UsbOtgCold : public testing::Test {
                 reinterpret_cast<uintptr_t>(h->Instance) + 0x410U) =
                 (1U << 16U) | 96U;
             return HAL_OK;
-        }));
-        EXPECT_CALL(hcd, Stop(_)).WillRepeatedly(Invoke([this](auto*) {
+        });
+        EXPECT_CALL(hcd, Stop(_)).WillRepeatedly([this](auto*) {
             ++host_stops;
             return HAL_OK;
-        }));
-        EXPECT_CALL(hcd, Halt(_, _))
-            .WillRepeatedly(Invoke([](auto* h, uint8_t n) {
-                auto* channel = reinterpret_cast<USB_OTG_HostChannelTypeDef*>(
-                    reinterpret_cast<uintptr_t>(h->Instance) + 0x500U +
-                    32U * n);
-                channel->HCCHAR &= ~static_cast<uint32_t>(USB_OTG_HCCHAR_CHENA);
-                return HAL_OK;
-            }));
+        });
+        EXPECT_CALL(hcd, Halt(_, _)).WillRepeatedly([](auto* h, uint8_t n) {
+            auto* channel = reinterpret_cast<USB_OTG_HostChannelTypeDef*>(
+                reinterpret_cast<uintptr_t>(h->Instance) + 0x500U + 32U * n);
+            channel->HCCHAR &= ~static_cast<uint32_t>(USB_OTG_HCCHAR_CHENA);
+            return HAL_OK;
+        });
         EXPECT_CALL(hcd, FlushRx(_)).WillRepeatedly(Return(HAL_OK));
         EXPECT_CALL(hcd, FlushTx(_, _)).WillRepeatedly(Return(HAL_OK));
-        EXPECT_CALL(hcd, Irq(_)).WillRepeatedly(Invoke([this](auto*) {
-            ++host_irqs;
-        }));
+        EXPECT_CALL(hcd, Irq(_)).WillRepeatedly([this](auto*) { ++host_irqs; });
     }
     void TearDown() override {
         hardware->hold_flush = hardware->hold_disable = hardware->hold_clear =
@@ -687,12 +682,12 @@ TEST_F(UsbOtgCold, OvercurrentRetainsHostPacketUntilHaltAndDrainProveOff) {
                                   false, false, PacketDeadline()));
     EXPECT_CALL(hcd, Submit(&owner.host.hal, 0U, 0U, EP_TYPE_BULK, 1U, bytes,
                             sizeof(bytes), 0U))
-        .WillOnce(Invoke(
+        .WillOnce(
             [this](auto* h, auto, auto, auto, auto, auto* payload, auto, auto) {
                 h->hc[0].xfer_buff = payload;
                 HostChannel()->HCCHAR |= USB_OTG_HCCHAR_CHENA;
                 return HAL_OK;
-            }));
+            });
     ASSERT_EQ(NX_SUCCESS, nx_usb_host_submit(host_face, 0U, &packet));
     EXPECT_CALL(hcd, Halt(&owner.host.hal, 0U))
         .WillRepeatedly(Return(HAL_BUSY));
@@ -707,10 +702,10 @@ TEST_F(UsbOtgCold, OvercurrentRetainsHostPacketUntilHaltAndDrainProveOff) {
     (void)Drive(4U);
     EXPECT_EQ(&packet, channels[0].request);
     testing::Mock::VerifyAndClearExpectations(&hcd);
-    EXPECT_CALL(hcd, Halt(_, _)).WillRepeatedly(Invoke([this](auto*, auto) {
+    EXPECT_CALL(hcd, Halt(_, _)).WillRepeatedly([this](auto*, auto) {
         HostChannel()->HCCHAR &= ~static_cast<uint32_t>(USB_OTG_HCCHAR_CHENA);
         return HAL_OK;
-    }));
+    });
     EXPECT_CALL(hcd, Stop(_)).WillRepeatedly(Return(HAL_OK));
     EXPECT_CALL(hcd, FlushRx(_)).WillRepeatedly(Return(HAL_OK));
     EXPECT_CALL(hcd, FlushTx(_, _)).WillRepeatedly(Return(HAL_OK));
@@ -1176,7 +1171,7 @@ TEST_P(UsbOtgRemoteHs, RuntimeAndRequestJoinBeforeThePhyPassesToHost) {
                               &owner.host)));
     ASSERT_EQ(NX_SUCCESS, nx_usb_device_remote_wakeup(Face(), &pulse));
     ASSERT_TRUE(Signal());
-    EXPECT_CALL(hcd, Init(_)).WillOnce(Invoke([this](auto*) {
+    EXPECT_CALL(hcd, Init(_)).WillOnce([this](auto*) {
         /* This assertion runs at the actual next-owner acquisition point. */
         EXPECT_EQ(NX_REQUEST_SETTLED, nx_request_state(&pulse.base));
         EXPECT_EQ(nullptr, remote.request);
@@ -1186,7 +1181,7 @@ TEST_P(UsbOtgRemoteHs, RuntimeAndRequestJoinBeforeThePhyPassesToHost) {
         EXPECT_EQ(nullptr, owner.device_hs_receipt.config);
         EXPECT_EQ(0U, owner.device_hs_receipt.leases);
         return HAL_OK;
-    }));
+    });
     ASSERT_EQ(NX_SUCCESS, Request(NX_USB_OTG_HOST));
     EXPECT_EQ(NX_ERROR_BUSY, nx_usb_otg_service(&port));
     EXPECT_TRUE(Signal());

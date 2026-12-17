@@ -14,7 +14,6 @@
 #include <gtest/gtest.h>
 namespace nexus_mcuboot_test {
 using ::testing::_;
-using ::testing::Invoke;
 using ::testing::Return;
 using ::testing::StrictMock;
 
@@ -63,11 +62,10 @@ class Memory : public ::testing::Test {
             .WillRepeatedly(Return(&physical));
         EXPECT_CALL(mock, Read(_, _, _))
             .Times(::testing::AnyNumber())
-            .WillRepeatedly(
-                Invoke([this](uint32_t offset, void* data, size_t length) {
-                    std::memcpy(data, bytes.data() + offset, length);
-                    return NX_SUCCESS;
-                }));
+            .WillRepeatedly([this](uint32_t offset, void* data, size_t length) {
+                std::memcpy(data, bytes.data() + offset, length);
+                return NX_SUCCESS;
+            });
     }
     void TearDown() override {
         active = nullptr;
@@ -75,26 +73,26 @@ class Memory : public ::testing::Test {
     void allow_programs() {
         EXPECT_CALL(mock, Program(_, _, _, 1000U))
             .Times(::testing::AnyNumber())
-            .WillRepeatedly(Invoke([this](uint32_t offset, const void* data,
-                                          size_t length, nx_time_us_t) {
+            .WillRepeatedly([this](uint32_t offset, const void* data,
+                                   size_t length, nx_time_us_t) {
                 const auto* input = static_cast<const uint8_t*>(data);
                 for (size_t index = 0U; index < length; ++index) {
                     bytes[offset + index] &= input[index];
                 }
                 ++programs;
                 return NX_SUCCESS;
-            }));
+            });
     }
     void allow_erases() {
         EXPECT_CALL(mock, Erase(_, _, 1000U))
             .Times(::testing::AnyNumber())
             .WillRepeatedly(
-                Invoke([this](uint32_t offset, size_t length, nx_time_us_t) {
+                [this](uint32_t offset, size_t length, nx_time_us_t) {
                     std::fill(bytes.begin() + offset,
                               bytes.begin() + offset + length, 0xffU);
                     ++erases;
                     return NX_SUCCESS;
-                }));
+                });
     }
     StrictMock<Device> mock;
     const std::array<nx_flash_erase_span_t, 3> spans{

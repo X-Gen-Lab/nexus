@@ -36,17 +36,9 @@
     "path": "LICENSE.md"
   },
   "pairing": {
-    "cmsis_commit": "626ee412334a5ed2e5b320af5a8d77d69f03a558",
+    "cmsis_commit": "25664ddc3a7624ae9627ae8c4c672073dc5b2539",
     "cmsis_repository": "https://github.com/STMicroelectronics/cmsis-device-g4.git",
     "commit": "d11b194a9f05d1b143d154771f3dbc282c8052a5",
-    "compatibility": {
-      "files": [
-        "Include/stm32g4xx.h"
-      ],
-      "kind": "reviewed_comment_only_child",
-      "paired_cmsis_commit": "25664ddc3a7624ae9627ae8c4c672073dc5b2539",
-      "scope": "two comment apostrophes; no declarations or macros changed"
-    },
     "release": "v1.6.3",
     "repository": "https://github.com/STMicroelectronics/STM32CubeG4.git"
   },

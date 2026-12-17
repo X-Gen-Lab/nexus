@@ -25,17 +25,21 @@ unchanged. See [vendor boundaries](README.md) for build and Source SDK scope.
 
 ## STMicroelectronics dependencies
 
-These existing Device and HAL/LL pins are unchanged by the Core migration.
-Repository URLs are maintained in the root `.gitmodules`; the family names
-below describe Nexus integration scope, not support for every device in a pack.
+The root [`.gitmodules`](../.gitmodules) lists the approved fetch URLs.
+The [platform support matrix](../docs/reference/platforms/support.md) defines
+which devices and boards the platform supports. G4, H5, H7 and U5 are inventory.
 
 | Nexus family | CMSIS Device gitlink | HAL/LL gitlink |
 | --- | --- | --- |
 | STM32F103 | `cmsis_device_f1`: `c8e9a4a4f16b6d2cb2a2083cbe5161025280fb22` | `stm32f1_hal`: `fee494a92b5ad331f92ad21f76c66a5cb83773ee` |
-| STM32F407 | `cmsis_device_f4`: `3c77349ce04c8af401454cc51f85ea9a50e34fc1` | `stm32f4_hal`: `b6f0ed3829f3829eb358a2e7417d80bba1a42db7` |
-| STM32G474 | `cmsis_device_g4`: `626ee412334a5ed2e5b320af5a8d77d69f03a558` | `stm32g4_hal`: `f5929f431f9effe45fbe18f5337e4753ced9ac92` |
-| STM32H743 | `cmsis_device_h7`: `8f922cdc7cc6de2344e75ddd657889f4ff761790` | `stm32h7_hal`: `a1996eed9172b59887bafaaa0ea1816ea14d48b5` |
+| STM32F407 | `cmsis_device_f4`: `8c79dcf2f1d866d139a5d66240083ae6194b6dd1` | `stm32f4_hal`: `6ef30cf0ef6cc29ad518f37b9e6de89b6b815f90` |
+| STM32G474 | `cmsis_device_g4`: `25664ddc3a7624ae9627ae8c4c672073dc5b2539` | `stm32g4_hal`: `f5929f431f9effe45fbe18f5337e4753ced9ac92` |
+| STM32H563 | `cmsis_device_h5`: `884b8dc78e41cbfca008363342b17f4a9e8641f7` | `stm32h5_hal`: `56e28dbebd720e3df2866dfaf438b525e9e8af04` |
+| STM32H743 | `cmsis_device_h7`: `277b283ad9ab79ea85ee42920e371b019d7defb0` | `stm32h7_hal`: `65e5c7e40456f4d76d79f972738a16cb3a17762c` |
 | STM32U575 | `cmsis_device_u5`: `624374fa1e21ca195d6f2102ac0caaa50d0ea4c8` | `stm32u5_hal`: `2552682ee5a0d6f826a6435750fc9267be65868b` |
+
+The [STM32H747 device lock](../dependencies/stm32h747.lock.json) selects its
+own files from the same H7 Device commit as the STM32H743.
 
 ## GigaDevice imports
 
@@ -46,11 +50,17 @@ Changing the effective Core include source does not modify these imported files.
 
 ## Initialize and update
 
-From the repository root, initialize the committed dependency graph:
+In a clean checkout, prepare only the dependencies selected by the build
+preset. To check the Qiming bare-metal sources offline, run the following
+command from the repository root.
 
 ```sh
-git submodule update --init --recursive
+python tools/dev/dev.py prepare --scope preset --preset stm32-qiming-baremetal
 ```
+
+If sources are missing and network access is permitted, repeat the command with
+`--allow-network`. For a mismatched checkout, preserve local edits and follow
+the [dependency maintenance guide](../docs/development/dependencies.md).
 
 An intentional upgrade reviews the upstream release and exact commit, licenses,
 Device/Core compatibility, selected build graph and Source SDK closure. Change
@@ -60,5 +70,4 @@ replace a reviewed pin with an upstream branch's latest commit or edit vendor
 files to repair Nexus integration. Firmware configuration does not download
 dependencies.
 
-Documentation source review: 2026-10-25. Actual execution receipts and their
-source identities remain separate from this version inventory.
+Execution records and their source identities remain separate from this inventory.

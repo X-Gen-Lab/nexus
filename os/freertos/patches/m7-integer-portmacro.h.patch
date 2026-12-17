@@ -5,7 +5,7 @@
 + * errata 837070 BASEPRI raises preserve incoming PRIMASK.
 + * Original FreeRTOS copyright and MIT license remain below. */
  /*
-  * FreeRTOS Kernel V11.1.0
+  * FreeRTOS Kernel V11.3.3
   * Copyright (C) 2021 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 @@ -211,15 +214,18 @@
  

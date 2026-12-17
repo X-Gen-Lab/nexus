@@ -38,7 +38,7 @@ TEST(IrqWakeProvider, UartLatchesRxBeforeWakeAndStopsPublishingOnDetach) {
     const nx_irq_wake_t wake = {&observer, IrqWakeObserver::callback, true};
     EXPECT_EQ(nx_uart_port_attach_wake(&port, &wake, 6U), NX_ERROR_PERMISSION);
     ASSERT_EQ(nx_uart_port_attach_wake(&port, &wake, 5U), NX_SUCCESS);
-    EXPECT_CALL(observer, notify()).WillOnce(testing::Invoke([&port]() {
+    EXPECT_CALL(observer, notify()).WillOnce([&port]() {
         uint8_t byte = 0U;
         size_t count = 0U;
         EXPECT_EQ(nx_uart_port_read_bytes(&port, &byte, 1U, &count),
@@ -46,7 +46,7 @@ TEST(IrqWakeProvider, UartLatchesRxBeforeWakeAndStopsPublishingOnDetach) {
         EXPECT_EQ(byte, 42U);
         EXPECT_EQ(count, 1U);
         return NX_SUCCESS;
-    }));
+    });
     EXPECT_EQ(nx_native_uart_receive_instance(&state, 42U, 0U), NX_SUCCESS);
     ASSERT_EQ(nx_uart_port_attach_wake(&port, nullptr, 0U), NX_SUCCESS);
     EXPECT_EQ(nx_native_uart_receive_instance(&state, 43U, 0U), NX_SUCCESS);

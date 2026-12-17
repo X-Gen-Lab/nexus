@@ -4,7 +4,7 @@ import importlib.util
 import io
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 import subprocess
 import tempfile
@@ -144,6 +144,14 @@ class WorkflowLintTests(unittest.TestCase):
     def reject(self, pattern):
         with self.assertRaisesRegex(LINT.WorkflowError, pattern):
             self.lint()
+
+    def test_windows_tool_lock_matches_the_git_index_spelling(self):
+        module = importlib.util.module_from_spec(SPEC)
+        with patch.object(dependencies, "ACTIONLINT_LOCK",
+                          PureWindowsPath(dependencies.ACTIONLINT_LOCK)):
+            SPEC.loader.exec_module(module)
+        inputs = module.capture(self.root, self.git("ls-files", "--stage", "-z"))
+        self.assertIn("dependencies/actionlint.lock.json", inputs)
 
     def test_ordinary_commit_triggers_only_for_real_workflow_inputs(self):
         self.assertTrue(LINT.changed_inputs(self.root))  # first commit

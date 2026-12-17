@@ -34,12 +34,12 @@ class Bmp280Timing : public testing::Test {
     nx_bmp280_t device{};
     void SetUp() override {
         ON_CALL(port, Exchange(testing::_, testing::_, testing::_, testing::_))
-            .WillByDefault(testing::Invoke(
+            .WillByDefault(
                 [](const uint8_t*, uint8_t* rx, size_t bytes, nx_time_us_t) {
                     if (rx != nullptr)
                         std::memset(rx, 0, bytes);
                     return NX_SUCCESS;
-                }));
+                });
         device.initialized = true;
         device.transport = {&port, Exchange, {ReadClock, &port}};
     }
@@ -57,21 +57,19 @@ TEST_F(Bmp280Timing, ExhaustionDuringConfigurationRetainsNoSoftwareConversion) {
     testing::InSequence sequence;
     EXPECT_CALL(port,
                 Exchange(testing::_, testing::NotNull(), 2U, NX_DEADLINE_NEVER))
-        .WillOnce(testing::Invoke(
-            [](const uint8_t* tx, uint8_t* rx, size_t, nx_time_us_t) {
-                EXPECT_EQ(0xf3U, tx[0]);
-                rx[1] = 0U;
-                return NX_SUCCESS;
-            }));
+        .WillOnce([](const uint8_t* tx, uint8_t* rx, size_t, nx_time_us_t) {
+            EXPECT_EQ(0xf3U, tx[0]);
+            rx[1] = 0U;
+            return NX_SUCCESS;
+        });
     EXPECT_CALL(port,
                 Exchange(testing::_, testing::IsNull(), 2U, NX_DEADLINE_NEVER))
-        .WillOnce(testing::Invoke(
-            [this](const uint8_t* tx, uint8_t*, size_t, nx_time_us_t) {
-                EXPECT_EQ(0x74U, tx[0]);
-                EXPECT_EQ(0x25U, tx[1]);
-                port.now = UINT64_MAX - 7999U;
-                return NX_SUCCESS;
-            }));
+        .WillOnce([this](const uint8_t* tx, uint8_t*, size_t, nx_time_us_t) {
+            EXPECT_EQ(0x74U, tx[0]);
+            EXPECT_EQ(0x25U, tx[1]);
+            port.now = UINT64_MAX - 7999U;
+            return NX_SUCCESS;
+        });
     EXPECT_EQ(NX_ERROR_EXHAUSTED, nx_bmp280_begin(&device, NX_DEADLINE_NEVER));
     EXPECT_FALSE(device.measuring);
     nx_bmp280_sample_t sample{123, 456U};

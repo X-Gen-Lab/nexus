@@ -477,10 +477,10 @@ TEST_F(PlatformCold, SystemReleaseOrdersBarrierBeforeActualSystemWithdrawal) {
     testing::StrictMock<SystemStopMock> stop;
     system_stop = &stop;
     EXPECT_CALL(stop, Stop(&g_nx_stm32_system, 17U))
-        .WillOnce(testing::Invoke([](nx_stm32_system_t*, uint32_t) {
+        .WillOnce([](nx_stm32_system_t*, uint32_t) {
             EXPECT_GT(barriers, 0U);
             return -1;
-        }));
+        });
     EXPECT_EQ(NX_ERROR_IO,
               nx_stm32_platform_system_release(&g_nx_stm32_system, true, 17U));
     EXPECT_GT(barriers, 0U);

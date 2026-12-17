@@ -16,10 +16,10 @@ ROOT = Path(source_catalogue.__file__).resolve().parents[2]
 
 class StUsbInventoryTests(unittest.TestCase):
     RELEASES = (
-        ("stm32_usb_device", "usb_device", "stm32-mw-usb-device", "2.11.4",
-         "2a0a3521ac4d84e6e494d37bed615e2d36c373f5"),
-        ("stm32_usb_host", "usb_host", "stm32-mw-usb-host", "3.5.3",
-         "9d46e44c858a77bf126920b7bcc258d59afa89b1"),
+        ("stm32_usb_device", "usb_device", "stm32-mw-usb-device", "2.11.6",
+         "2df324bd60d4b0bb27404fd70b1c089b467f0e09"),
+        ("stm32_usb_host", "usb_host", "stm32-mw-usb-host", "3.5.5",
+         "d013fac0f8b97e8316a79ef946a7dbab4ef4431d"),
     )
 
     def test_target_admission_and_direct_helper_projection_share_vendor_facts(self):
@@ -87,6 +87,7 @@ class StUsbInventoryTests(unittest.TestCase):
 
     def test_gitlinks_and_locks_bind_the_reviewed_official_cube_tuple(self):
         hal = json.loads((ROOT / "dependencies/stm32f4-hal.lock.json").read_text())
+        self.assertEqual(hal["pairing"]["release"], "v1.29.0")
         for identifier, _, _, version, commit in self.RELEASES:
             with self.subTest(identifier=identifier):
                 item = source_catalogue.dependency(identifier)
@@ -105,12 +106,23 @@ class StUsbInventoryTests(unittest.TestCase):
         for role, row in zip(("device", "host"), self.RELEASES):
             with self.subTest(role=role):
                 identity = st_usb_lock.verify(ROOT, role)
+                self.assertIn(str(ROOT / "dependencies/stm32f4-hal.lock.json"),
+                              identity["configure_inputs"])
                 self.assertEqual(identity["commit"], row[4])
                 self.assertEqual(identity["version"], row[3])
                 filename = "usbh_core.c" if role == "host" else "usbd_core.c"
                 self.assertIn(str(ROOT / "vendors/st" / ("usb_" + role) /
                                   "Core/Src" / filename),
                               identity["configure_inputs"])
+
+    def test_middleware_admission_refuses_a_mismatched_cube_pairing(self):
+        for role in ("device", "host"):
+            lock = st_usb_lock.read_lock(ROOT, role)
+            lock["pairing"]["cmsis_commit"] = "0" * 40
+            with self.subTest(role=role), patch.object(st_usb_lock, "read_lock",
+                                                     return_value=lock):
+                with self.assertRaisesRegex(ValueError, "official CubeF4 pairing"):
+                    st_usb_lock.verify(ROOT, role)
 
     def test_middleware_admission_refuses_wrong_role_and_tampered_file_map(self):
         with self.assertRaises(ValueError):

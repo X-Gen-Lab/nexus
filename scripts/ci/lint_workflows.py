@@ -23,7 +23,7 @@ from tools.evidence.common import EvidenceError, separate_outputs
 
 CONFIGS = (".github/actionlint.yaml", ".github/actionlint.yml")
 PYTHON_LOCK = "dependencies/workflow-tools.txt"
-TOOL_LOCK = str(dependencies.ACTIONLINT_LOCK)
+TOOL_LOCK = dependencies.ACTIONLINT_LOCK.as_posix()
 
 
 class WorkflowError(ValueError):

@@ -47,7 +47,8 @@ class ReviewedMountTests(unittest.TestCase):
 
     def git(self, root, *arguments):
         return subprocess.check_output(
-            ["git", "-C", str(root), *arguments], text=True,
+            ["git", "-C", str(root), "-c", "core.autocrlf=false",
+             "-c", "core.eol=lf", *arguments], text=True,
             stderr=subprocess.STDOUT, timeout=10,
             env={key: value for key, value in os.environ.items()
                  if not key.startswith("GIT_")}).strip()
@@ -252,13 +253,13 @@ class ReviewedMountTests(unittest.TestCase):
                          (alias["commit"], alias["tree"]))
 
     def test_unknown_leaf_declaration_and_gitlink_reject_in_every_observer(self):
-        import shutil
         from tools.dev import dependencies
         root, entries = self.prepared_root()
         selected = entries[:-1]
         crypto = root / self.crypto_source.path
         self.git(crypto, "update-index", "--force-remove", "framework")
-        shutil.rmtree(crypto / "framework")
+        # Let TemporaryDirectory clean up read-only Git objects on Windows.
+        (crypto / "framework").rename(self.area / "removed-framework")
         (crypto / ".gitmodules").write_bytes(b"")
         self.git(crypto, "add", ".gitmodules")
         self.commit(crypto, "reviewed selected leaf")

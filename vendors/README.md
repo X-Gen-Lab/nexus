@@ -17,7 +17,7 @@ Device、startup 和 HAL／LL／SPL。公共产品接口使用 Nexus 类型。Ar
 | `st/cmsis_device_{f1,f4,g4,h7,u5}` | 五个已登记 STM32 family 的官方 Device 库存，精确 gitlink | 保留上游通知；不建立五个 family 的生产支持 |
 | `st/stm32{f1,f4,g4,h7,u5}_hal` | 对应官方 HAL／LL 子模块，精确 gitlink | 保留上游通知 |
 | `st/cmsis_device_h5`、`st/stm32h5_hal` | 已退役 H563 I3C 参考保留的 Device／HAL 库存 | 目录存在不建立完整 H5 SoC／Board 支持 |
-| `st/usb_device`、`st/usb_host` | 官方 Device v2.11.4／Host v3.5.3，匹配 STM32CubeF4 v1.28.3；组织 fork 与精确 gitlink | SLA0044 Rev5，保留原始 LICENSE；只供 ST 器件相关集成 |
+| `st/usb_device`、`st/usb_host` | STM32CubeF4 v1.29.0 配套的 Device v2.11.6 和 Host v3.5.5，按精确 gitlink 获取 | SLA0044 Rev6，保留原始 `LICENSE.md`，只供 ST 器件相关集成 |
 | `gigadevice/gd32f30x` | 官方 GD32F30x 3.0.3 选定头与 startup，逐文件 source lock | 原始 BSD-3-Clause、Apache-2.0 与 GigaDevice 通知，见该目录 README／LICENSES |
 | [`gigadevice/gd32f403`](gigadevice/gd32f403/README.md) | 官方 GD32F403 Firmware 子树，版本以归档锁为准 | BSD-3-Clause、Apache-2.0 与 GigaDevice 通知，见该目录 LICENSES |
 | `gigadevice/gd32f4xx` | 官方 GD32F4xx 3.3.3 Firmware 子树，逐文件 source lock | BSD-3-Clause、Apache-2.0 与两份原始 Arm Cortex-M 分发通知，见该目录 README／LICENSES |

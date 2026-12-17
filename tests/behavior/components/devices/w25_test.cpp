@@ -17,7 +17,6 @@
 
 namespace {
 using testing::_;
-using testing::Invoke;
 using testing::StrictMock;
 
 /** \brief Model only settled whole-CS SPI exchanges and the external clock. */
@@ -47,8 +46,8 @@ class Bus {
                  std::function<void()> after = {}) {
         EXPECT_CALL(*this, Transfer(_, _, bytes.size(), _, _))
             .InSequence(order)
-            .WillOnce(Invoke([=](const uint8_t* tx, uint8_t* rx, size_t length,
-                                 nx_time_us_t deadline, size_t* transferred) {
+            .WillOnce([=](const uint8_t* tx, uint8_t* rx, size_t length,
+                          nx_time_us_t deadline, size_t* transferred) {
                 EXPECT_NE(tx, nullptr);
                 EXPECT_NE(transferred, nullptr);
                 EXPECT_NE(deadline, NX_DEADLINE_NEVER);
@@ -68,7 +67,7 @@ class Bus {
                     after();
                 }
                 return result;
-            }));
+            });
     }
     void status1(uint8_t status, nx_result_t result = NX_SUCCESS) {
         command({0x05U, 0xffU}, {0U, status}, result);

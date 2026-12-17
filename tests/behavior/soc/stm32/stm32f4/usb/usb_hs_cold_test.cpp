@@ -21,7 +21,6 @@ nx_stm32_system_t g_nx_stm32_system;
 #include <sys/mman.h>
 
 using testing::_;
-using testing::Invoke;
 using testing::NiceMock;
 using testing::Return;
 
@@ -93,14 +92,14 @@ class UsbHsCold : public testing::Test {
         hardware->endpoint_numbers = 6U;
         hardware->registers[0x10U / 4U] = 1U << 31U;
         HsPads::active = &pads;
-        ON_CALL(pads, Clock(_)).WillByDefault(Invoke([](unsigned bank) {
+        ON_CALL(pads, Clock(_)).WillByDefault([](unsigned bank) {
             RCC->AHB1ENR |= 1U << bank;
             return NX_SUCCESS;
-        }));
+        });
         ON_CALL(pads, Configure(_)).WillByDefault(Return(NX_SUCCESS));
-        ON_CALL(pads, Capture(_)).WillByDefault(Invoke([](uint8_t pin) {
+        ON_CALL(pads, Capture(_)).WillByDefault([](uint8_t pin) {
             return static_cast<uint16_t>(pin == 14U ? 0x123U : 0x456U);
-        }));
+        });
         ASSERT_EQ(nx_native_clock_configure(true, 100U), NX_SUCCESS);
         RCC->CR = RCC_CR_HSEON | RCC_CR_HSERDY | RCC_CR_PLLON | RCC_CR_PLLRDY;
         RCC->PLLCFGR = NEXUS_CLOCK_PLLCFGR;

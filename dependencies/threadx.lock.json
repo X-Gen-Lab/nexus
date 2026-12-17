@@ -2,9 +2,9 @@
   "bootstrap_replacement": {
     "cortex_m3": "owned os/threadx/m4.c and m4_vectors.S supply Cortex-M3 SysTick and bootstrap",
     "cortex_m4": "owned os/threadx/m4.c replaces sample bootstrap; owned m4_vectors.S exact exception entry",
-    "linux": "build-local reviewed prepare_linux.py derivative replaces only original tx_initialize_low_level.c"
+    "linux": "build-local reviewed prepare_linux.py derivatives replace tx_initialize_low_level.c and tx_thread_schedule.c"
   },
-  "commit": "93387b0a60382a29579bbad5045c68328e3751df",
+  "commit": "b2868c3d2849aab95d04cedcf8885d3f81798c86",
   "common": [
     "common/src/tx_thread_delete.c",
     "common/src/tx_thread_reset.c",
@@ -216,7 +216,7 @@
   "files": {
     "common/inc/tx_api.h": {
       "bytes": 119338,
-      "sha256": "0d5dce7ce5cc80208b31dcd403817f447686c28dfcce7fd049108fb84da61657"
+      "sha256": "f55d61d15ed1749c0799091e85e6e0128fdef3e767b6dbf2aad57994dce467c5"
     },
     "common/inc/tx_block_pool.h": {
       "bytes": 5537,
@@ -1003,8 +1003,8 @@
       "sha256": "6192b53a14cae68063ce673c9b0d9f4946472683ef7d21604bb6ebe403a1a06d"
     },
     "ports/cortex_m3/gnu/inc/tx_port.h": {
-      "bytes": 32475,
-      "sha256": "33f9bd7cb6495f38a3ac6e843d1b17e6e87997b7bb49d8b688d260ae5a60e3ec"
+      "bytes": 32476,
+      "sha256": "507d12634243d221e474559674d827db3e5fa07cdab6f1aec8c0c6fefdc5a41f"
     },
     "ports/cortex_m3/gnu/src/tx_thread_context_restore.S": {
       "bytes": 4416,
@@ -1035,8 +1035,8 @@
       "sha256": "12515a26e5bee5d7b42d90c0fe66a5bed3ae969a31c0c04e0b0aa422549b2a46"
     },
     "ports/cortex_m4/gnu/inc/tx_port.h": {
-      "bytes": 32475,
-      "sha256": "9fbcdbfb384b005cedad0f044aefabcca8b62196557c847474ebb8de5ec47381"
+      "bytes": 32476,
+      "sha256": "d1a239c45be421c9e5413d91ace1c4d5c75aa580e21de3f1649d502a50fade54"
     },
     "ports/cortex_m4/gnu/src/tx_thread_context_restore.S": {
       "bytes": 4416,
@@ -1067,8 +1067,8 @@
       "sha256": "d634dc422a3a640f424509c941892fa267a3383f26f33b70c9f2478e48019422"
     },
     "ports/linux/gnu/inc/tx_port.h": {
-      "bytes": 27058,
-      "sha256": "1a28b92bf8a1343b1e91a13727121953842849e80e1e9af8de1d9429dbc43736"
+      "bytes": 27059,
+      "sha256": "5aaad57fd1118da1192eb061ea6b7638908abe00890bd70f091933896892041f"
     },
     "ports/linux/gnu/src/tx_initialize_low_level.c": {
       "bytes": 15951,
@@ -1159,5 +1159,5 @@
   },
   "repository": "https://github.com/eclipse-threadx/threadx.git",
   "schema_version": 1,
-  "tag": "v6.5.2.202603_rel"
+  "tag": "v6.5.2.202603b_rel"
 }

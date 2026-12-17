@@ -18,7 +18,6 @@
 #include <utility>
 #include <vector>
 using ::testing::_;
-using ::testing::Invoke;
 using ::testing::NiceMock;
 using ::testing::Return;
 
@@ -75,7 +74,7 @@ class ArchCacheControl : public ::testing::Test {
         ON_CALL(cpu, Exception()).WillByDefault(Return(0U));
         ON_CALL(cpu, Masks())
             .WillByDefault(Return(nx_arch_irq_masks_t{1U, 0U, 0U}));
-        ON_CALL(cpu, Read(_)).WillByDefault(Invoke([this](uintptr_t address) {
+        ON_CALL(cpu, Read(_)).WillByDefault([this](uintptr_t address) {
             reads.push_back(address);
             events.emplace_back('r', address, 0U);
             if (address == kCcsidr) {
@@ -83,30 +82,30 @@ class ArchCacheControl : public ::testing::Test {
                                                   : instruction_geometry;
             }
             return registers[address];
-        }));
+        });
         ON_CALL(cpu, Write(_, _))
-            .WillByDefault(Invoke([this](uintptr_t address, uint32_t value) {
+            .WillByDefault([this](uintptr_t address, uint32_t value) {
                 writes.emplace_back(address, value);
                 events.emplace_back('w', address, value);
                 if (address != blocked_register || value != blocked_value) {
                     registers[address] = value;
                 }
-            }));
-        ON_CALL(cpu, Dsb()).WillByDefault(Invoke([this] {
+            });
+        ON_CALL(cpu, Dsb()).WillByDefault([this] {
             events.emplace_back('d', 0U, 0U);
-        }));
-        ON_CALL(cpu, Isb()).WillByDefault(Invoke([this] {
+        });
+        ON_CALL(cpu, Isb()).WillByDefault([this] {
             events.emplace_back('i', 0U, 0U);
-        }));
+        });
         ON_CALL(cpu, CleanDisable(_, _))
-            .WillByDefault(Invoke([this](uint32_t last_set, uint32_t ccr) {
+            .WillByDefault([this](uint32_t last_set, uint32_t ccr) {
                 leaf_sets.push_back(last_set);
                 events.emplace_back('l', last_set, ccr);
                 if (!block_leaf) {
                     registers[kCcr] = ccr;
                 }
                 return registers[kCcr];
-            }));
+            });
     }
     void TearDown() override {
         hardware = nullptr;

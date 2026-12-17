@@ -1,6 +1,6 @@
 --- upstream/portasm.c
 +++ reviewed/portasm.c
-@@ -206,6 +206,8 @@
+@@ -246,6 +246,8 @@
          "   dsb                                             \n"
          "   isb                                             \n"
          "   svc %0                                          \n" /* System call to start the first task. */
@@ -9,7 +9,7 @@
          "   nop                                             \n"
          ::"i" ( portSVC_START_SCHEDULER ) : "memory"
      );
-@@ -434,6 +436,7 @@
+@@ -539,6 +541,7 @@
              "blt syscall_enter              \n"
              "cmp r2, %1                     \n"
              "beq syscall_exit               \n"

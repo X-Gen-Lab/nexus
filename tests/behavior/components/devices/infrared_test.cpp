@@ -15,7 +15,6 @@
 
 namespace {
 using testing::_;
-using testing::Invoke;
 using testing::StrictMock;
 
 TEST(InfraredLayout, BoundSourceConfigurationFitsFortyBytes) {
@@ -226,11 +225,11 @@ TEST_F(Infrared, PollReadsExactlyOneCopiedPublicEventWithoutSourceOwnership) {
     StrictMock<EdgeSource> source;
     const nx_exti_port_t port{&edge_ops, &source};
     EXPECT_CALL(source, Read(_, 1U, _))
-        .WillOnce(Invoke([&](nx_exti_event_t* events, size_t, size_t* count) {
+        .WillOnce([&](nx_exti_event_t* events, size_t, size_t* count) {
             *events = {time, 0U, NX_EXTI_FALLING};
             *count = 1U;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(NX_ERROR_EMPTY, nx_infrared_nec_poll(&owner, &port).result);
     EXPECT_EQ(NX_SUCCESS, nx_infrared_nec_stop(&owner));
 }
@@ -240,7 +239,7 @@ TEST_F(Infrared, ReadCallbackCannotReenterFeedInitStopOrPoll) {
     StrictMock<EdgeSource> source;
     const nx_exti_port_t port{&edge_ops, &source};
     EXPECT_CALL(source, Read(_, 1U, _))
-        .WillOnce(Invoke([&](nx_exti_event_t*, size_t, size_t* count) {
+        .WillOnce([&](nx_exti_event_t*, size_t, size_t* count) {
             const nx_exti_event_t event{time, 0U, NX_EXTI_FALLING};
             EXPECT_EQ(NX_ERROR_BUSY,
                       nx_infrared_nec_feed(&owner, &event).result);
@@ -250,7 +249,7 @@ TEST_F(Infrared, ReadCallbackCannotReenterFeedInitStopOrPoll) {
                       nx_infrared_nec_poll(&owner, &port).result);
             *count = 0U;
             return NX_ERROR_EMPTY;
-        }));
+        });
     EXPECT_EQ(NX_ERROR_EMPTY, nx_infrared_nec_poll(&owner, &port).result);
     EXPECT_FALSE(owner.in_call);
 }
@@ -261,10 +260,10 @@ TEST_F(Infrared, FailedOrInconsistentPortReadInvalidatesRepeatEligibility) {
     StrictMock<EdgeSource> source;
     const nx_exti_port_t port{&edge_ops, &source};
     EXPECT_CALL(source, Read(_, 1U, _))
-        .WillOnce(Invoke([](nx_exti_event_t*, size_t, size_t* count) {
+        .WillOnce([](nx_exti_event_t*, size_t, size_t* count) {
             *count = 0U;
             return NX_ERROR_IO;
-        }));
+        });
     EXPECT_EQ(NX_ERROR_IO, nx_infrared_nec_poll(&owner, &port).result);
     EXPECT_FALSE(owner.last_valid);
     EXPECT_NE(NX_SUCCESS, Repeat().result);
@@ -338,10 +337,10 @@ TEST_F(Infrared, InvalidPortCountCannotPublishOrRetainAnOlderCommand) {
         StrictMock<EdgeSource> source;
         const nx_exti_port_t port{&edge_ops, &source};
         EXPECT_CALL(source, Read(_, 1U, _))
-            .WillOnce(Invoke([&](nx_exti_event_t*, size_t, size_t* count) {
+            .WillOnce([&](nx_exti_event_t*, size_t, size_t* count) {
                 *count = status == NX_SUCCESS ? 2U : 1U;
                 return status;
-            }));
+            });
         EXPECT_EQ(NX_ERROR_IO, nx_infrared_nec_poll(&owner, &port).result);
         EXPECT_FALSE(owner.last_valid);
         EXPECT_FALSE(owner.in_call);
@@ -365,11 +364,11 @@ TEST_F(Infrared, ConsumedInvalidSourceFactCannotPreserveAnOlderRepeatCommand) {
     StrictMock<EdgeSource> source;
     const nx_exti_port_t port{&edge_ops, &source};
     EXPECT_CALL(source, Read(_, 1U, _))
-        .WillOnce(Invoke([&](nx_exti_event_t* event, size_t, size_t* count) {
+        .WillOnce([&](nx_exti_event_t* event, size_t, size_t* count) {
             *event = {time + 1U, 8U, NX_EXTI_FALLING};
             *count = 1U;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(NX_ERROR_INVALID, nx_infrared_nec_poll(&owner, &port).result);
     EXPECT_FALSE(owner.last_valid);
     EXPECT_FALSE(owner.clock_fault);

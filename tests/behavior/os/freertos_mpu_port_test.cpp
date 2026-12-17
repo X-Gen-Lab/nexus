@@ -72,7 +72,8 @@ extern "C" uint32_t nx_mpu_model_link_address(const void* symbol) {
         return 0x08000000;
     }
     if (symbol == __privileged_functions_end__) {
-        return 0x08080000;
+        /* The v8 linker exports an inclusive limit, v7 the next byte. */
+        return NEXUS_ARCH_MPU_VERSION == 8 ? 0x0807ffffU : 0x08080000U;
     }
     if (symbol == __privileged_data_start__) {
         return 0x20000000;
@@ -124,18 +125,15 @@ class ActualMpuPort : public testing::Test {
         regs[NX_MPU_REG_TYPE] = 8U << 8;
         ON_CALL(hardware, opcode(testing::_))
             .WillByDefault(testing::Return(uint8_t{portSVC_START_SCHEDULER}));
-        ON_CALL(hardware, snapshot()).WillByDefault(testing::Invoke([this]() {
-            return facts;
-        }));
+        ON_CALL(hardware, snapshot()).WillByDefault([this]() { return facts; });
         ON_CALL(hardware, reg(testing::_))
-            .WillByDefault(
-                testing::Invoke([this](unsigned index) -> volatile uint32_t* {
-                    flush();
-                    if (index == NX_MPU_REG_ATTRIBUTES) {
-                        pending = true;
-                    }
-                    return &regs.at(index);
-                }));
+            .WillByDefault([this](unsigned index) -> volatile uint32_t* {
+                flush();
+                if (index == NX_MPU_REG_ATTRIBUTES) {
+                    pending = true;
+                }
+                return &regs.at(index);
+            });
     }
     void TearDown() override {
         s_hardware = nullptr;
@@ -151,6 +149,20 @@ TEST_F(ActualMpuPort, OriginalSpecialSvcRestoresOnlyForProtectedOneShotOrigin) {
     nx_mpu_model_dispatch(s_frame, BOOT_RETURN);
     EXPECT_EQ(xNexusMpuStart.phase, 2U);
 }
+
+#if NEXUS_ARCH_MPU_VERSION == 8
+TEST_F(ActualMpuPort, PortChecksPrivilegedRangeBeforeReadingBootstrapState) {
+    xNexusMpuStart.phase = 1;
+    facts.exception = 11;
+    EXPECT_CALL(hardware, snapshot()).Times(0);
+    EXPECT_CALL(hardware, restore()).Times(0);
+    for (uint32_t pc : {0x07fffffeU, 0x08080000U}) {
+        s_frame[6] = pc;
+        nx_mpu_model_dispatch(s_frame, BOOT_RETURN);
+        EXPECT_EQ(xNexusMpuStart.phase, 1U);
+    }
+}
+#endif
 
 class InvalidSpecialSvc : public ActualMpuPort,
                           public testing::WithParamInterface<int> {};

@@ -105,6 +105,9 @@ extern "C" uint32_t nx_usb_transport_read(const volatile uint32_t* reg) {
                                                 USB_OTG_GRSTCTL_TXFFLSH);
         Flush(core, flags);
     }
+    /* LL polls the current mode after selecting the Host role in GUSBCFG. */
+    if (reg == &core->GINTSTS && (core->GUSBCFG & USB_OTG_GUSBCFG_FHMOD) != 0U)
+        core->GINTSTS |= USB_OTG_GINTSTS_CMOD;
     if (offset >= 0x500U && offset < 0x700U && offset % 32U == 0U) {
         auto* channel = Channel(core, (offset - 0x500U) / 32U);
         if (!Device(core).hold_halt &&
@@ -188,15 +191,9 @@ extern "C" void nx_usb_transport_irq_disable(int irq) {
 extern "C" bool nx_usb_transport_irq_enabled(int irq) {
     return irq_enabled[static_cast<size_t>(irq)];
 }
-extern "C" void HAL_Delay(uint32_t milliseconds) {
-    EXPECT_EQ(
-        nx_native_clock_advance(static_cast<uint64_t>(milliseconds) * 1000U),
-        NX_SUCCESS);
-    for (auto* core : {USB_OTG_FS, USB_OTG_HS}) {
-        if ((core->GUSBCFG & USB_OTG_GUSBCFG_FHMOD) != 0U)
-            core->GINTSTS |= USB_OTG_GINTSTS_CMOD;
-    }
-}
+/* The official LL poll budget uses the same HCLK as the Host model. */
+uint32_t SystemCoreClock = NX_USB_HOST_AHB_HZ;
+
 extern "C" uint32_t HAL_GetTick(void) {
     return static_cast<uint32_t>(nx_time_now_us() / 1000U);
 }

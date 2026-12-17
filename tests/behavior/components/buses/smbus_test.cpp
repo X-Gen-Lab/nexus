@@ -58,10 +58,10 @@ class SMBus : public testing::Test {
         ON_CALL(hardware, Matches(&controller))
             .WillByDefault(testing::Return(true));
         ON_CALL(hardware, Submit(testing::_))
-            .WillByDefault(testing::Invoke([this](nx_i2c_request_t* inner) {
+            .WillByDefault([this](nx_i2c_request_t* inner) {
                 executing = inner;
                 return nx_request_admit(&inner->base, NX_REQUEST_ACTIVE);
-            }));
+            });
         ON_CALL(hardware, Cancel(testing::_))
             .WillByDefault(testing::Return(NX_SUCCESS));
         ASSERT_EQ(NX_SUCCESS, nx_smbus_initialize(&owner, &binding));
@@ -110,7 +110,7 @@ TEST_F(SMBus, ConstPayloadAndExplicitWritablePecTailHaveSeparateRights) {
     Write();
     EXPECT_EQ(0xEEU, tx[3]);
     EXPECT_CALL(hardware, Submit(testing::_))
-        .WillOnce(testing::Invoke([this](nx_i2c_request_t* inner) {
+        .WillOnce([this](nx_i2c_request_t* inner) {
             EXPECT_NE(NX_REQUEST_READY, nx_request_state(&request.base));
             EXPECT_EQ(1U, inner->count);
             EXPECT_FALSE(inner->messages[0].read);
@@ -119,7 +119,7 @@ TEST_F(SMBus, ConstPayloadAndExplicitWritablePecTailHaveSeparateRights) {
             EXPECT_EQ(0x38U, tx[3]);
             executing = inner;
             return nx_request_admit(&inner->base, NX_REQUEST_ACTIVE);
-        }));
+        });
     ASSERT_EQ(NX_SUCCESS, nx_smbus_submit(&owner, &request));
     EXPECT_THAT((std::array<uint8_t, 3>{{tx[0], tx[1], tx[2]}}),
                 testing::ElementsAre(0x10U, 0x20U, 0x30U));
@@ -276,13 +276,13 @@ TEST_F(SMBus, RepeatedSuccessfulStopDoesNotCallOrReopenTheTransport) {
 TEST_F(SMBus, TransportCallbackReentryCannotCloseOrResubmitThePacket) {
     Write();
     EXPECT_CALL(hardware, Submit(testing::_))
-        .WillOnce(testing::Invoke([this](nx_i2c_request_t* inner) {
+        .WillOnce([this](nx_i2c_request_t* inner) {
             EXPECT_EQ(NX_ERROR_BUSY, nx_smbus_stop(&owner));
             EXPECT_EQ(NX_ERROR_BUSY, nx_smbus_submit(&owner, &request));
             EXPECT_EQ(NX_ERROR_BUSY, nx_smbus_service(&owner));
             executing = inner;
             return nx_request_admit(&inner->base, NX_REQUEST_ACTIVE);
-        }));
+        });
     ASSERT_EQ(NX_SUCCESS, nx_smbus_submit(&owner, &request));
     EXPECT_FALSE(owner.closing);
     EXPECT_EQ(NX_SUCCESS, Complete(NX_SUCCESS, 4U));

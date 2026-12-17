@@ -107,7 +107,20 @@ def _revisions(root: Path, item, expected: str, actual: str, *, migrating: bool)
     return revisions
 
 
-def _inspect_sources(root: Path, selected, *, migrating: bool):
+def _check_endings(path, item):
+    """Catch implicit LF conversion that Git can report as a clean checkout."""
+    for line in _git(path, "ls-files", "--eol").stdout.splitlines():
+        metadata = line.partition("\t")[0].split()
+        # Respect upstream files explicitly checked out as CRLF. The source
+        # locks still validate their original selected bytes independently.
+        if metadata[:2] == ["i/lf", "w/crlf"] and "eol=crlf" not in metadata:
+            raise EvidenceError(
+                f"dependency line endings differ: git -C {item.path} ls-files --eol. "
+                "Preserve local work and prepare a fresh checkout with "
+                "core.autocrlf=false and core.eol=lf")
+
+
+def _inspect_sources(root: Path, selected, *, migrating: bool, checked_endings):
     require_safe_directory(root)
     require_clean_repository(root)
     top = gitlinks(root, None)
@@ -130,6 +143,9 @@ def _inspect_sources(root: Path, selected, *, migrating: bool):
         require_clean_repository(path)
         check_origin(path, item, migrating=migrating)
         actual = _git(path, "rev-parse", "HEAD").stdout.strip()
+        if (path, actual) not in checked_endings:
+            _check_endings(path, item)
+            checked_endings.add((path, actual))
         allowed = _revisions(root, item, expected, actual, migrating=migrating)
         if actual != expected and (not migrating or actual not in allowed):
             raise EvidenceError("dependency revision is not approved: " + item.path)
@@ -200,7 +216,8 @@ def _update_submodules(owner: Path, modules):
     location = modules[0].parent or "root"
     for action, arguments in (
             ("sync", ("submodule", "sync")),
-            ("update", ("-c", "submodule.recurse=false", "submodule", "update",
+            ("update", ("-c", "core.autocrlf=false", "-c", "core.eol=lf",
+                        "-c", "submodule.recurse=false", "submodule", "update",
                         "--init", "--checkout", "--jobs", "2"))):
         result = _git(owner, *arguments, "--", *paths, check=False)
         if not result.returncode:
@@ -225,7 +242,9 @@ def prepare(root: Path, scope: str, *, family: str | None = None,
 
 def _prepare_sources(root, selected, allow_network):
     """Verify each selected top-level source and its pinned descendants once."""
-    closure = _inspect_sources(root, selected, migrating=allow_network)
+    checked_endings = set()
+    closure = _inspect_sources(root, selected, migrating=allow_network,
+                               checked_endings=checked_endings)
     if allow_network and selected:
         _available_sources(root, closure)
         advertised = {record["path"] for record in closure}
@@ -235,7 +254,8 @@ def _prepare_sources(root, selected, allow_network):
         # selected children. Never let Git discover or retrieve a dependency
         # that has not passed the catalogue and owning-tree audit.
         while parents:
-            closure = _inspect_sources(root, selected, migrating=True)
+            closure = _inspect_sources(root, selected, migrating=True,
+                                       checked_endings=checked_endings)
             _available_sources(root, [record for record in closure
                                       if record["path"] not in advertised])
             advertised.update(record["path"] for record in closure)
@@ -247,7 +267,8 @@ def _prepare_sources(root, selected, allow_network):
                 _update_submodules(root / parent.path, children)
                 descendants.extend(children)
             parents = descendants
-        closure = _inspect_sources(root, selected, migrating=False)
+        closure = _inspect_sources(root, selected, migrating=False,
+                                   checked_endings=checked_endings)
     if "ext/freertos" in selected:
         from tools.maintenance import freertos_transport
         freertos_transport.verify(root, parent_index=False,

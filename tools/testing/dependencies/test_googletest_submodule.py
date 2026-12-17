@@ -14,7 +14,7 @@ from tools.maintenance import source_catalogue
 ROOT = Path(__file__).resolve().parents[3]
 ORIGIN = "https://github.com/google/googletest.git"
 FETCH = source_catalogue.dependency("googletest").fetch_url
-UPSTREAM_COMMIT = "6910c9d9165801d8827d628cb72eb7ea9dd538c5"
+UPSTREAM_COMMIT = "063de7e9578f82b369302001269680b4b1553359"
 
 
 class GoogleTestSubmoduleTests(unittest.TestCase):
@@ -36,13 +36,13 @@ class GoogleTestSubmoduleTests(unittest.TestCase):
         (self.source / "CMakeLists.txt").write_text(
             "cmake_minimum_required(VERSION 3.31)\n"
             "project(googletest-distribution LANGUAGES CXX)\n"
-            "set(GOOGLETEST_VERSION 1.16.0)\n"
+            "set(GOOGLETEST_VERSION 1.18.0)\n"
             "add_library(gmock_main INTERFACE)\n"
             "add_library(GTest::gmock_main ALIAS gmock_main)\n")
         (self.source / "LICENSE").write_text("Fixture notice\n")
         self.git(self.source, "add", ".")
         self.git(self.source, "commit", "--quiet", "-m", "source fixture")
-        self.lock = {"schema": 1, "name": "googletest", "version": "1.16.0",
+        self.lock = {"schema": 1, "name": "googletest", "version": "1.18.0",
             "commit": self.git(self.source, "rev-parse", "HEAD"),
             "upstream_commit": UPSTREAM_COMMIT,
             "path": "ext/googletest", "url": ORIGIN,

@@ -14,7 +14,6 @@
 
 namespace {
 using testing::_;
-using testing::Invoke;
 using testing::Return;
 using testing::StrictMock;
 
@@ -121,11 +120,10 @@ TEST(ExternalBusAPI, ParallelDispatchPreservesExactWordsAndDeadline) {
     size_t transferred = 99U;
     EXPECT_CALL(provider, Command(0x1234U, 700U)).WillOnce(Return(NX_SUCCESS));
     EXPECT_CALL(provider, Write(words, 2U, _, 700U))
-        .WillOnce(
-            Invoke([](const uint16_t*, size_t n, size_t* t, nx_time_us_t) {
-                *t = n;
-                return NX_SUCCESS;
-            }));
+        .WillOnce([](const uint16_t*, size_t n, size_t* t, nx_time_us_t) {
+            *t = n;
+            return NX_SUCCESS;
+        });
     EXPECT_EQ(nx_parallel16_endpoint_command(&face, 0x1234U, 700U), NX_SUCCESS);
     EXPECT_EQ(
         nx_parallel16_endpoint_write(&face, words, 2U, &transferred, 700U),
@@ -164,18 +162,18 @@ TEST(ExternalBusAPI, SuccessRequiresCompletePrefixAndFailureRetainsPrefix) {
     uint16_t words[2]{};
     size_t transferred = 90U;
     EXPECT_CALL(provider, Read(words, 2U, _, 700U))
-        .WillOnce(Invoke([](uint16_t*, size_t, size_t* t, nx_time_us_t) {
+        .WillOnce([](uint16_t*, size_t, size_t* t, nx_time_us_t) {
             *t = 1U;
             return NX_SUCCESS;
-        }))
-        .WillOnce(Invoke([](uint16_t*, size_t, size_t* t, nx_time_us_t) {
+        })
+        .WillOnce([](uint16_t*, size_t, size_t* t, nx_time_us_t) {
             *t = 1U;
             return NX_ERROR_TIMEOUT;
-        }))
-        .WillOnce(Invoke([](uint16_t*, size_t, size_t* t, nx_time_us_t) {
+        })
+        .WillOnce([](uint16_t*, size_t, size_t* t, nx_time_us_t) {
             *t = 3U;
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(nx_parallel16_endpoint_read(&face, words, 2U, &transferred, 700U),
               NX_ERROR_IO);
     EXPECT_EQ(transferred, 1U);
@@ -217,10 +215,10 @@ TEST(ExternalBusAPI, GeometryDispatchIsReadonlyAndUsesTheExactOwner) {
     const nx_memory_window_port_t face{&Provider::memory_ops, &provider};
     nx_memory_window_geometry_t geometry{123U, 456U, false};
     EXPECT_CALL(provider, Geometry(&geometry))
-        .WillOnce(Invoke([](nx_memory_window_geometry_t* out) {
+        .WillOnce([](nx_memory_window_geometry_t* out) {
             *out = {0x68000000U, 0x100000U, true};
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_EQ(nx_memory_window_port_geometry(&face, &geometry), NX_SUCCESS);
     EXPECT_EQ(geometry.address, 0x68000000U);
     EXPECT_EQ(geometry.bytes, 0x100000U);

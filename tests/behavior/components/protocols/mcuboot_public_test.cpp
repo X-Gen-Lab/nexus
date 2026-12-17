@@ -75,11 +75,11 @@ TEST_F(PublicControl, NoAuthorizedOperationCannotModifyFlash) {
 
 TEST_F(PublicControl, PartialPermanentRequestNeverReportsTestAsPermanent) {
     EXPECT_CALL(mock, Program(0x60000U - 16U, _, 16U, 1000U))
-        .WillOnce(Invoke([this](uint32_t offset, const void* data,
-                                size_t length, nx_time_us_t) {
+        .WillOnce([this](uint32_t offset, const void* data, size_t length,
+                         nx_time_us_t) {
             std::memcpy(bytes.data() + offset, data, length);
             return NX_SUCCESS;
-        }));
+        });
     EXPECT_CALL(mock, Program(0x60000U - 24U, _, 4U, 1000U))
         .WillOnce(Return(NX_ERROR_IO));
     EXPECT_EQ(NX_ERROR_IO, nx_mcuboot_request(NX_MCUBOOT_REQUEST_PERMANENT));
